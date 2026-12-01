@@ -20,10 +20,10 @@ test('PC1 and PC2 name sets are disjoint (a task is never matched by both machin
 });
 
 test('profile selection: PC2 worker takes generic/PC2 names, never PC1; PC1 worker takes only PC1', () => {
-  const rows = [task('a1', 'Claude Code PC1'), task('b2', 'Pilot Harness (Claude Code PC2)'), task('c3', 'Claude'), task('d4', 'Claude Code'), task('e5', 'Pilot Harness')];
+  const rows = [task('a1', 'Claude Code PC1'), task('b2', 'Pilot Harness (Claude Code PC2)'), task('c3', 'Claude'), task('d4', 'Claude Code'), task('e5', 'Pilot Harness'), task('f6', 'Claude Code PC2')];
   const cfg = (p) => ({ ...D, ...MACHINE_PROFILES[p] });
   assert.deepEqual(harnessTasks(rows, cfg('PC1')).map((t) => t.id), ['a1']);
-  assert.deepEqual(harnessTasks(rows, cfg('PC2')).map((t) => t.id).sort(), ['b2', 'c3', 'd4', 'e5']);
+  assert.deepEqual(harnessTasks(rows, cfg('PC2')).map((t) => t.id).sort(), ['b2', 'c3', 'd4', 'e5', 'f6']);
 });
 
 test('PC1 profile makes no idle QUEUE EMPTY run; PC2 still does', () => {
