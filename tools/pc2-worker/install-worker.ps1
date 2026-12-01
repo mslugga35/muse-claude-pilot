@@ -1,9 +1,11 @@
 # Install (or reinstall) the PC2 worker task 'MuseOps-PC2Worker' (owner-approved 2026-11-25, T-20261125-01).
 # Every 10 minutes, current user, no admin rights, no end date. Copies the code to %LOCALAPPDATA%\muse-ops-worker\app.
 # The worker prompt (private, not in this public repo) must be at %LOCALAPPDATA%\muse-ops-worker\worker-prompt.md.
-param([switch]$Validate)
+# -Machine PC1|PC2 (default PC2 = unchanged). The choice is written to profile.json in the app folder at install time;
+# worker.js reads it from there. config.json can never change it. PC1 = task 'MuseOps-PC1Worker', works ONLY tasks for 'Claude Code PC1'.
+param([ValidateSet('PC1', 'PC2')][string]$Machine = 'PC2', [switch]$Validate)
 $ErrorActionPreference = 'Stop'
-$TaskName = if ($Validate) { 'MuseOps-PC2Worker-VALIDATE' } else { 'MuseOps-PC2Worker' }
+$TaskName = "MuseOps-${Machine}Worker" + $(if ($Validate) { '-VALIDATE' } else { '' })
 $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 $app = if ($Validate) { Join-Path $env:TEMP 'muse-ops-worker-validate' } else { Join-Path $home_ 'app' }
 $src = Split-Path $PSScriptRoot -Parent
@@ -11,6 +13,7 @@ foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Forc
 Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js') (Join-Path $app 'pc2-worker')
 Copy-Item -Force (Join-Path $src 'wake-poller\lib.js'), (Join-Path $src 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
 Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
+@{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
 '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
 if (-not $Validate -and -not (Test-Path (Join-Path $home_ 'worker-prompt.md'))) { Write-Warning 'worker-prompt.md missing: runs will log NO_PROMPT_FILE until it exists.' }
 
@@ -25,7 +28,7 @@ $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhen
 if ($Validate) { $settings.Enabled = $false }
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($every10, $logon) -Settings $settings -Principal $principal `
-  -Description 'Muse ops: every 10 min, if a board task for Pilot Harness is open, runs ONE capped headless Claude Code session for it. Pause: create PAUSE in %LOCALAPPDATA%\muse-ops-worker.' -Force | Out-Null
+  -Description "Muse ops ($Machine): every 10 min, if a board task for this machine is open, runs ONE capped headless Claude Code session for it. Pause: create PAUSE in %LOCALAPPDATA%\muse-ops-worker." -Force | Out-Null
 $t = Get-ScheduledTask -TaskName $TaskName
 if ($Validate) {
   try {
