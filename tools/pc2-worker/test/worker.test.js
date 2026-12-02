@@ -6,8 +6,9 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 // Tests must not depend on how much memory the machine running them has free (PC2 is often low): pin it.
 os.freemem = () => 8 * 1024 ** 3;
-import { WORKER_DEFAULTS as D, harnessTasks, decideRun, recordStart, runsToday, runPrompt, readingFromStream, usageGate, recordSkip, inactivitySummary, consecutiveFailures, circuitState, dropDuplicateTitles, usageSummary } from '../lib.js';
+import { WORKER_DEFAULTS as D, harnessTasks, decideRun, recordStart, runsToday, runPrompt, readingFromStream, usageGate, recordSkip, inactivitySummary, consecutiveFailures, circuitState, dropDuplicateTitles, usageSummary, alertsFor } from '../lib.js';
 import { checkOnce } from '../worker.js';
+import { wallClock } from '../../wake-poller/lib.js';
 
 const T = (s) => new Date(s);
 const NOON = T('2026-11-25T17:00:00Z'); // 12:00 ET
@@ -241,11 +242,40 @@ test('scheduling: DEPLOY lane first, then this repo, then other projects; a task
 });
 
 test('low memory: the run is skipped (LOW_MEMORY), nothing else is touched', async () => {
-  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: empty(), freeMemoryMB: 900 }).reason, 'LOW_MEMORY');
+  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: empty(), freeMemoryMB: 700 }).reason, 'LOW_MEMORY');
+  // 2026-12-02 regression: 813-1385 MB free skipped 15 checks under the old 1500 MB gate. Those levels now run.
+  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: empty(), freeMemoryMB: 813 }).action, 'RUN');
   assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: empty(), freeMemoryMB: 4000 }).action, 'RUN');
   const h = home(); fs.writeFileSync(path.join(h, 'worker-prompt.md'), 'x'); const sp = fakeSpawn(0);
-  const r = await checkOnce({ home: h, now: NOON, env, spawnImpl: sp.impl, readTasks: async () => [task('a1')], freeMemImpl: () => 800 * 1048576 });
+  const r = await checkOnce({ home: h, now: NOON, env, spawnImpl: sp.impl, readTasks: async () => [task('a1')], freeMemImpl: () => 600 * 1048576 });
   assert.equal(r.outcome, 'LOW_MEMORY'); assert.equal(sp.calls.length, 0);
+});
+
+test('a LOW_MEMORY stretch of 30 min is logged ONCE (LOW_MEMORY_STREAK) and flagged in the day alerts', async () => {
+  const h = home(); fs.writeFileSync(path.join(h, 'worker-prompt.md'), 'x'); const sp = fakeSpawn(0);
+  const at = (m) => new Date(+NOON + m * 60 * 1000);
+  for (const m of [0, 10, 20, 30, 40]) {
+    await checkOnce({ home: h, now: at(m), env, spawnImpl: sp.impl, readTasks: async () => [task('a1')], freeMemImpl: () => 600 * 1048576 });
+  }
+  const lines = fs.readFileSync(path.join(h, 'worker.log'), 'utf8').split('\n').filter((l) => l.includes('"LOW_MEMORY_STREAK"'));
+  assert.equal(lines.length, 1, 'logged exactly once per stretch');
+  assert.equal(sp.calls.length, 0);
+  const s = JSON.parse(fs.readFileSync(path.join(h, 'state.json'), 'utf8'));
+  const a = alertsFor(s, wallClock(NOON, 'America/New_York').date);
+  assert.equal(a.lowMemoryStreak, true); assert.ok(a.lowMemoryLongestMinutes >= 40);
+  // A short dip is not a streak.
+  assert.equal(alertsFor({ periods: [{ reason: 'LOW_MEMORY', from: NOON.toISOString(), to: NOON.toISOString() }] }, wallClock(NOON, 'America/New_York').date).lowMemoryStreak, false);
+});
+
+test('a NEW LOW_MEMORY stretch after a different skip logs LOW_MEMORY_STREAK again', async () => {
+  const h = home(); fs.writeFileSync(path.join(h, 'worker-prompt.md'), 'x'); const sp = fakeSpawn(0);
+  const at = (m) => new Date(+NOON + m * 60 * 1000);
+  const check = (m) => checkOnce({ home: h, now: at(m), env, spawnImpl: sp.impl, readTasks: async () => [task('a1')], freeMemImpl: () => 600 * 1048576 });
+  for (const m of [0, 10, 20]) await check(m);
+  fs.writeFileSync(path.join(h, 'PAUSE'), ''); await check(30); fs.rmSync(path.join(h, 'PAUSE'));
+  for (const m of [40, 50, 60]) await check(m);
+  const lines = fs.readFileSync(path.join(h, 'worker.log'), 'utf8').split('\n').filter((l) => l.includes('"LOW_MEMORY_STREAK"'));
+  assert.equal(lines.length, 2, 'one line per stretch');
 });
 
 test('after a run, the worker cleans up only the descendant processes of that run', async () => {
@@ -432,8 +462,8 @@ test('G6 owner-visible alerts: fuse hit, breaker opened, daily ceiling hit and b
   for (const r of ['FUSE', 'CIRCUIT_OPEN', 'TASK_DAILY_CEILING']) st = recordSkip(st, r, NOON);
   st.blocked = { a1: { since: NOON.toISOString(), failures: 3 } };
   const u = usageSummary(st, '2026-11-25');
-  assert.deepEqual(u.alerts, { fuseHit: true, circuitOpened: true, taskDailyCeilingHit: true, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
-  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, circuitOpened: false, taskDailyCeilingHit: false, blockedTasks: [] });
+  assert.deepEqual(u.alerts, { fuseHit: true, circuitOpened: true, taskDailyCeilingHit: true, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
+  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, circuitOpened: false, taskDailyCeilingHit: false, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
 });
 
 test('checkOnce: a blocked task is logged once as TASK_BLOCKED and listed in usage-summary.json; repeated failures stop retries', async () => {
