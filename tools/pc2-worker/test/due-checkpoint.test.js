@@ -66,3 +66,17 @@ test('C3: the over-quota class, G1, low memory and an open breaker all still out
   const fails = Array.from({ length: 5 }, (_, i) => ({ taskId: `x${i}`, startedAt: `2026-11-26T1${i}:00:00Z`, endedAt: `2026-11-26T1${i}:05:00Z`, outcome: 'EXITED_ERROR' }));
   assert.equal(decideRun({ now: new Date('2026-11-26T15:30:00Z'), openRows: [cp('2026-11-26T15:00:00Z')], state: { ...state, runs: fails }, boardRows: [] }).reason, 'CIRCUIT_OPEN');
 });
+
+// ---- Codex round 2 (C3: gap, G2, G3 with a due checkpoint) ----
+test('r2-C3: the minimum gap, G2 failure blocking and G3 backoff all still hold for a due checkpoint', () => {
+  const due = cp('2026-11-26T16:50:00Z');
+  // gap: any run 1 minute ago -> SKIP, even though cp1 is due
+  const gap = recordStart(state, 'rv1', new Date(+LATE - 60000));
+  assert.equal(decideRun({ now: LATE, openRows: [due], state: gap, boardRows: [] }).action, 'SKIP');
+  // cp1 attempted BEFORE its time (14:00) so it is still due, but its runs failed
+  const failed = (n) => ({ runs: Array.from({ length: n }, (_, i) => ({ taskId: 'cp1', startedAt: `2026-11-26T1${i}:00:00Z`, endedAt: `2026-11-26T1${i}:05:00Z`, outcome: 'EXITED_ERROR' })), attempts: { ...state.attempts, cp1: { count: n, lastAt: '2026-11-26T14:00:00Z' } } });
+  // G2: 3 consecutive failures block it outright, even when nothing else is open
+  assert.notEqual(decideRun({ now: LATE, openRows: [due], state: failed(3), boardRows: [] }).taskId, 'cp1');
+  // G3: 1 failure at 14:00 -> 6 h backoff not over at 17:00 -> rv1 (verdict) runs instead
+  assert.equal(decideRun({ now: LATE, openRows: [due, task('rv1')], state: failed(1), boardRows: [review] }).taskId, 'rv1');
+});
