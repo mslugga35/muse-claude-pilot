@@ -126,3 +126,20 @@ test('C7: one Muse post = exactly one run, through the real decideRun -> recordS
   assert.equal(d2.action, 'SKIP');
   assert.equal(d2.waiting?.b1, 'BLOCKED_OWNER');
 });
+
+// ---- review round 2 (Codex r2 C1, C3) ----
+test('r2-C1: a trusted label with an unknown sender number never unparks; only the authoritative Muse number does', () => {
+  const a = task('b1', { blocked: OWNER_NOTE, blocked_at: '2026-11-25T15:00:00Z' });
+  for (const via of ['Muse', 'owner', 'Claude', 'lilSlug (Muse)']) {
+    const rows = [{ author: 'you', via, via_number: '1111-9999-9999-9999', brief: 'b1 go', when: POST_1130 }];
+    assert.equal(boardBlockedSkip(a, rows, NOON, empty()), 'BLOCKED_OWNER', via);
+  }
+  assert.equal(boardBlockedSkip(a, [{ author: 'you', via: 'anything', via_number: MUSE, brief: 'b1 go', when: POST_1130 }], NOON, empty()), null);
+});
+
+test('r2-C3: minute-precision ISO timestamps with an offset are valid', () => {
+  assert.equal(strictTime('2026-11-25T15:00Z'), Date.parse('2026-11-25T15:00:00Z'));
+  assert.equal(strictTime('2026-11-25T10:00-05:00'), Date.parse('2026-11-25T15:00:00Z'));
+  const a = task('b1', { blocked: OWNER_NOTE, blocked_at: '2026-11-25T15:00Z' });
+  assert.equal(boardBlockedSkip(a, [museSays('b1 go', POST_1130)], NOON, empty()), null);
+});
