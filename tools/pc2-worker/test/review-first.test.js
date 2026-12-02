@@ -68,3 +68,23 @@ test('C3: corrupt, missing or inherited attempt records never get verdict priori
   // rv1 has no OWN record = never attempted, so it runs first as before (not via verdict priority)
   assert.equal(decideRun({ now: LATE, openRows: [task('gen1'), task('rv1')], state: inherited, boardRows: rows }).taskId, 'rv1');
 });
+
+// ---- Codex round 2 (C2 breaker + memory gate, C3 discriminating inherited-record case) ----
+test('r2-C2: an open circuit breaker and the low-memory gate stop a verdict-bearing task', () => {
+  const rows = [post('[REVIEW] rv1: CHANGES REQUESTED', Y('11:50am'))];
+  const fails = Array.from({ length: 5 }, (_, i) => ({ taskId: `x${i}`, startedAt: `2026-11-26T1${i}:00:00Z`, endedAt: `2026-11-26T1${i}:05:00Z`, outcome: 'EXITED_ERROR' }));
+  const tripped = { ...both(), runs: fails };
+  const d = decideRun({ now: new Date('2026-11-26T15:30:00Z'), openRows: [task('gen1'), task('rv1')], state: tripped, boardRows: rows });
+  assert.equal(d.reason, 'CIRCUIT_OPEN');
+  const lm = decideRun({ now: LATE, openRows: [task('gen1'), task('rv1')], state: both(), boardRows: rows, freeMemoryMB: 100 });
+  assert.equal(lm.reason, 'LOW_MEMORY');
+});
+test('r2-C3: an inherited (prototype) attempt record is ignored, so it cannot buy verdict priority', () => {
+  const rows = [post('[REVIEW] rv1: CHANGES REQUESTED', Y('11:50am'))];
+  const proto = { rv1: { count: 1, lastAt: '2026-11-25T16:00:00Z' } };
+  const inherited = { runs: [], attempts: Object.create(proto) };
+  // both never attempted (own records) -> stable order keeps new2 first; if the prototype record were accepted,
+  // rv1 would get verdict class 0 and jump ahead.
+  const d = decideRun({ now: LATE, openRows: [task('new2', { created_at: '2026-11-25T09:00:00Z' }), task('rv1')], state: inherited, boardRows: rows });
+  assert.equal(d.taskId, 'new2');
+});
