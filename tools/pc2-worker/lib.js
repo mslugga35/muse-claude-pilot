@@ -361,7 +361,10 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   // Fairness, not a stop: a task past maxRunsPerTaskPerDay goes behind every task under it, but still runs if nothing
   // else is ready.
   const over = (t) => (runsTodayFor(t.id) >= cfg.maxRunsPerTaskPerDay ? 1 : 0);
-  const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || lastAt(x) - lastAt(y));
+  // Feedback first (charter §3a: a review blocking active work outranks new work): inside a lane, a task with a trusted
+  // non-harness post newer than its last attempt (a review verdict, revision request or answer) goes ahead of the rest.
+  const fresh = (t) => { const a = attempts[t.id]; const fb = a && boardRows ? lastFeedbackAt(t, boardRows, now) : null; return fb && +fb > Date.parse(a.lastAt) ? 0 : 1; };
+  const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   const pick = ordered.find((t) => {
     if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) return false; // G1
     const a = attempts[t.id];
