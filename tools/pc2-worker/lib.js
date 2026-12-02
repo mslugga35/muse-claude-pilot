@@ -155,6 +155,29 @@ export function lastFeedbackAt(task, rows, now) {
   return null;
 }
 
+/**
+ * Board-blocked parking (owner 2026-12-02). A task whose board row carries a `blocked` note waits for that blocker (an
+ * owner action, credential, decision or another task) and is NOT retried on a timer. It becomes workable again only when
+ * (a) the block is cleared on the board (unblock / reassign / done clear the field), or (b) an owner-account,
+ * non-harness post about the task (Muse, the owner, another agent) is newer than blocked_at AND newer than the worker's
+ * last attempt: its dependency may have changed, so one run checks. Without a board read it stays parked (fail closed:
+ * never spend a run on a known blocker). Worker-side technical failures are separate and keep the G2/G3 backoff.
+ * Returns null (workable) or a reason: BLOCKED_OWNER (the note names an owner/credential/approval step) or BOARD_BLOCKED.
+ */
+const OWNER_BLOCK = /\b(owner|matt|approv\w*|credential\w*|password|api key|sign[- ]?in|log ?in|login|decision|classifier|passphrase)\b/i;
+export function boardBlockedSkip(task, rows, now, state = {}) {
+  const note = String(task.blocked || '').trim();
+  if (!note) return null;
+  const reason = OWNER_BLOCK.test(note) ? 'BLOCKED_OWNER' : 'BOARD_BLOCKED';
+  if (!rows) return reason;
+  const fb = lastFeedbackAt(task, rows, now);
+  const since = Date.parse(task.blocked_at || '');
+  if (!fb || !Number.isFinite(since) || +fb <= since) return reason;
+  const a = Object.hasOwn(state.attempts || {}, task.id) ? state.attempts[task.id] : null;
+  if (a && Date.parse(a.lastAt) >= +fb) return reason; // already checked this change once
+  return null;
+}
+
 /** Per-day usage summary for the owner's daily report (no LLM): runs, minutes, list-price equivalent, outcomes. */
 export function usageSummary(state, date, cfg = WORKER_DEFAULTS) {
   const runs = (state.runs || []).filter((r) => wallClock(new Date(r.startedAt), cfg.timeZone).date === date);
@@ -277,7 +300,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const circuit = circuitState(state, now, cfg);
   if (circuit.open) return { action: 'SKIP', reason: 'CIRCUIT_OPEN', until: circuit.until };
   const all = dropDuplicateTitles(harnessTasks(openRows, cfg));
-  const skipped = boardRows ? all.map((t) => [t.id, boardSkip(t, boardRows, now)]).filter(([, r]) => r) : [];
+  const skipped = all.map((t) => [t.id, boardBlockedSkip(t, boardRows, now, state) || (boardRows ? boardSkip(t, boardRows, now) : null)]).filter(([, r]) => r);
   const tasks = all.filter((t) => !skipped.some(([id]) => id === t.id));
   if (all.length && !tasks.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
   if (runsToday(state, now, cfg) >= cfg.fuseRunsPerDay) return { action: 'SKIP', reason: tasks.length ? 'FUSE' : 'NO_HARNESS_TASKS' };
