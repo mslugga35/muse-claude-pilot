@@ -72,9 +72,11 @@ test('C4/F3: quota class and the G1 hard cap still win over fresh feedback', () 
 
 test('C4: after recordStart the same review no longer promotes the task (no promotion loop)', () => {
   const rows = [review];
-  const s1 = recordStart(state, 'rv1', new Date('2026-11-25T16:55:00Z'));
-  const later = new Date('2026-11-25T17:10:00Z'); // past the 10-min gap after the recorded start
-  assert.equal(decideRun({ now: later, openRows: [task('new1'), task('rv1')], state: s1, boardRows: rows }).taskId, 'new1');
+  // both retry-eligible at LATE; old1 attempted earlier, so WITHOUT promotion old1 must win. A comparator that still
+  // promoted rv1 on the already-consumed review (16:50 < its 16:55 restart) would pick rv1 and fail this test.
+  const s1 = recordStart(two, 'rv1', new Date('2026-11-25T16:55:00Z'));
+  assert.equal(decideRun({ now: LATE, openRows: [task('rv1'), task('old1')], state: s1, boardRows: rows }).taskId, 'old1');
+  assert.equal(decideRun({ now: LATE, openRows: [task('rv1'), task('old1')], state: two, boardRows: rows }).taskId, 'rv1'); // control: before the restart it IS promoted
 });
 
 test('C1/C3: garbage lastAt never promotes and never unparks', () => {
@@ -91,4 +93,20 @@ test('C2: an id that names an inherited Object member is looked up as its own re
   assert.deepEqual([d.action, d.taskId], ['RUN', 'isPrototypeOf']);
   const s = recordStart({ runs: [], attempts: {} }, 'isPrototypeOf', NOON);
   assert.equal(s.attempts.isPrototypeOf.count, 1);
+});
+
+// ---- Codex round 2 (C1, C1a, C3a) ----
+test('r2: corrupt own attempt records fail closed: never picked, never promoted, never unparked, ranked last', () => {
+  for (const rec of [1, 'x', true, { count: 1, lastAt: '0' }, { count: 1 }]) {
+    const bad = { runs: [], attempts: { rv1: rec, old1: { count: 1, lastAt: '2026-11-25T09:00:00Z' } } };
+    const d = decideRun({ now: LATE, openRows: [task('rv1'), task('old1')], state: bad, boardRows: [revAt('Yesterday, Wed, Nov 25, 11:50am EST')] });
+    assert.equal(d.taskId, 'old1', JSON.stringify(rec));
+    const alone = decideRun({ now: LATE, openRows: [task('rv1')], state: bad, boardRows: [] });
+    assert.notEqual(alone.taskId, 'rv1', JSON.stringify(rec));
+    const parked = task('rv1', { blocked: 'waiting on owner', blocked_at: '2026-11-25T15:00:00Z' });
+    const museRow = [{ ...review, via: 'Muse', via_number: MUSE, brief: 'rv1 go' }];
+    assert.equal(boardBlockedSkip(parked, museRow, NOON, bad), 'BLOCKED_OWNER', JSON.stringify(rec));
+  }
+  const s = recordStart({ runs: [], attempts: { rv1: 'x' } }, 'rv1', NOON);
+  assert.equal(s.attempts.rv1.count, 1);
 });
