@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, runPromptForContinuation, usageSummary, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -40,7 +40,7 @@ export function readProfile(dir = path.dirname(fileURLToPath(import.meta.url))) 
 function loadCfg(home, profile) {
   let over = {};
   try { over = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')); } catch { /* defaults */ }
-  for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
+  for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted|delegate|continuation|anchor/i.test(k)) throw new Error(`config.json may not set ${k}`);
   const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
   return { ...WORKER_DEFAULTS, ...over, ...fromProfile };
 }
@@ -144,7 +144,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, recordStart(state, d.taskId, now)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
-    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl });
+    let prompt = null;
+    if (d.continuation) {
+      log(home, 'CONTINUATION', { id: d.taskId, anchor: d.continuation.anchor.id, step: d.continuation.step });
+      prompt = runPromptForContinuation(d.continuation.task, d.continuation.anchor, d.continuation.step);
+    }
+    const res = await runClaude({ home, cfg, taskId: d.taskId, prompt, spawnImpl });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -208,10 +213,10 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
-function runClaude({ home, cfg, taskId, spawnImpl }) {
+function runClaude({ home, cfg, taskId, prompt = null, spawnImpl }) {
   const promptFile = path.join(home, 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
-  const args = ['-p', runPrompt(taskId), '--append-system-prompt-file', promptFile, '--permission-mode', 'auto',
+  const args = ['-p', prompt || runPrompt(taskId), '--append-system-prompt-file', promptFile, '--permission-mode', 'auto',
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);
