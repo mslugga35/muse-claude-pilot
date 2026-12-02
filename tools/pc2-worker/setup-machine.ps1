@@ -79,7 +79,7 @@ $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
 $p = "You are the $Machine worker self-test. Use only the crosswalk tools, agent `"$boardName`", crosswalk museclaudepilot. " +
   "1) tasks add: title `"SELF-TEST $Machine $stamp (setup-machine.ps1)`", for `"$boardName`", details `"Installer self-test; closes itself.`". " +
   "2) tasks claim that id. 3) tasks done that id, note `"self-test: added, claimed, closed by $Machine`". " +
-  "4) post one fyi line for Muse: `"[HARNESS $Machine] SELF-TEST OK $stamp: can add, claim and close tasks as '$boardName'`" with idempotency_key `"selftest-$Machine-$stamp`". " +
+  "4) post one fyi line for Muse: `"[HARNESS $Machine] SELF-TEST OK ${stamp}: can add, claim and close tasks as '$boardName'`" with idempotency_key `"selftest-$Machine-$stamp`". " +
   "Print only: SELFTEST OK <task id> <post id>, or SELFTEST FAILED <reason>."
 $wd = Join-Path $env:TEMP ("selftest-" + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $wd | Out-Null
 Push-Location $wd
