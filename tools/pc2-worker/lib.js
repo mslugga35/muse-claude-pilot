@@ -168,15 +168,20 @@ export function lastFeedbackAt(task, rows, now) {
  */
 const OWNER_BLOCK = /\b(owners?|owner's|matt|approv\w*|credential\w*|passwords?|api[- ]?keys?|sign(?:ing|s|ed)?[- ]?(?:in|on)|log(?:ging|s|ged)?[- ]?(?:in|on)|logins?|decisions?|decide\w*|classifiers?|passphrases?)\b/i;
 // Strict board timestamp: ISO date-time WITH an explicit offset, and a real calendar date (no '0', no Feb 30, no host-zone guess).
-const ISO_TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
-export function strictTime(s) {
+const ISO_TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})$/;
+// roundUp: sub-millisecond digits round UP (deadlines: never release early). Default truncates (blocked_at: a later
+// signal must still compare as later).
+export function strictTime(s, { roundUp = false } = {}) {
   const m = ISO_TS.exec(String(s || ''));
   if (!m) return null;
   const [y, mo, d, h, mi, sec] = m.slice(1, 7).map((v) => Number(v ?? 0)); // omitted seconds = 0
-  const probe = new Date(Date.UTC(y, mo - 1, d, h, mi, sec));
+  const probe = new Date(0);
+  probe.setUTCFullYear(y, mo - 1, d); // setUTCFullYear, not Date.UTC: years 0-99 are not remapped to 19xx
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d || h > 23 || mi > 59 || sec > 59) return null;
-  const t = Date.parse(s);
-  return Number.isFinite(t) ? t : null;
+  let t = Date.parse(s);
+  if (!Number.isFinite(t)) return null;
+  if (roundUp && /[1-9]/.test((m[7] || '').slice(3))) t += 1;
+  return t;
 }
 /**
  * Newest post that may unpark a blocked task (stricter than lastFeedbackAt): owner account, a sender NUMBER on the
@@ -194,6 +199,20 @@ export function unparkSignalAt(task, rows, now, cfg = WORKER_DEFAULTS) {
     if (at) return at;
   }
   return null;
+}
+/**
+ * Scheduled checkpoints (owner 2026-12-02: deadlines must survive session closures and memory reaps). A trusted task whose
+ * details carry ONE line `NOT-BEFORE: <ISO date-time with offset>` is skipped (zero cost, no LLM call) until that time,
+ * then becomes an ordinary task. More than one such line, or an invalid time, parks it as NOT_BEFORE_INVALID (fail closed).
+ * Only delays work: it never admits a task the trust filter refused and never shortens any other wait.
+ */
+export function notBeforeSkip(task, now) {
+  // Every line STARTING with the directive counts (whole rest of line captured), so a malformed value is never ignored.
+  const lines = [...String(task.details || '').matchAll(/^[ \t]*NOT-BEFORE:(.*)$/gim)];
+  if (!lines.length) return null;
+  const t = lines.length === 1 ? strictTime(lines[0][1].trim(), { roundUp: true }) : null;
+  if (t === null) return 'NOT_BEFORE_INVALID';
+  return +now < t ? 'NOT_BEFORE' : null;
 }
 export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAULTS) {
   const note = String(task.blocked || '').trim();
@@ -331,7 +350,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   if (circuit.open) return { action: 'SKIP', reason: 'CIRCUIT_OPEN', until: circuit.until };
   // Parked (board-blocked) rows come out BEFORE title de-dupe, so a parked old copy never hides a workable newer one.
   const trusted = harnessTasks(openRows, cfg);
-  const parked = trusted.map((t) => [t.id, boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
+  const parked = trusted.map((t) => [t.id, notBeforeSkip(t, now) || boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
   const all = dropDuplicateTitles(trusted.filter((t) => !parked.some(([id]) => id === t.id)));
   const skipped = [...parked, ...all.map((t) => [t.id, boardRows ? boardSkip(t, boardRows, now) : null]).filter(([, r]) => r)];
   const tasks = all.filter((t) => !skipped.some(([id]) => id === t.id));
