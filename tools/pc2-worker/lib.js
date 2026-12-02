@@ -85,9 +85,11 @@ export function refusedTasks(openRows, cfg = WORKER_DEFAULTS) {
     .map((t) => ({ id: String(t.id).slice(0, 20), by: String(t.by || '').slice(0, 40), via: String(t.via || '').slice(0, 40) }));
 }
 
+// Ids the worker uses internally (IDLE run) or that alias Object prototype keys in state.attempts: never a board task.
+const RESERVED_IDS = new Set(['idle', '__proto__', 'constructor', 'prototype', 'hasownproperty', 'tostring', 'valueof']);
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
   return (openRows || [])
-    .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id))
+    .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => cfg.harnessNames.includes(String(t.for || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()))
@@ -164,15 +166,43 @@ export function lastFeedbackAt(task, rows, now) {
  * never spend a run on a known blocker). Worker-side technical failures are separate and keep the G2/G3 backoff.
  * Returns null (workable) or a reason: BLOCKED_OWNER (the note names an owner/credential/approval step) or BOARD_BLOCKED.
  */
-const OWNER_BLOCK = /\b(owner|matt|approv\w*|credential\w*|password|api key|sign[- ]?in|log ?in|login|decision|classifier|passphrase)\b/i;
-export function boardBlockedSkip(task, rows, now, state = {}) {
+const OWNER_BLOCK = /\b(owners?|owner's|matt|approv\w*|credential\w*|passwords?|api[- ]?keys?|sign(?:ing|s|ed)?[- ]?(?:in|on)|log(?:ging|s|ged)?[- ]?(?:in|on)|logins?|decisions?|decide\w*|classifiers?|passphrases?)\b/i;
+// Strict board timestamp: ISO date-time WITH an explicit offset, and a real calendar date (no '0', no Feb 30, no host-zone guess).
+const ISO_TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+export function strictTime(s) {
+  const m = ISO_TS.exec(String(s || ''));
+  if (!m) return null;
+  const [y, mo, d, h, mi, sec = '0'] = m.slice(1, 7).map(Number);
+  const probe = new Date(Date.UTC(y, mo - 1, d, h, mi, sec));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d || h > 23 || mi > 59 || sec > 59) return null;
+  const t = Date.parse(s);
+  return Number.isFinite(t) ? t : null;
+}
+/**
+ * Newest post that may unpark a blocked task (stricter than lastFeedbackAt): owner account, a sender number present and
+ * not the harness, a NON-EMPTY label on the same trusted list the task filter uses, and the exact board id (no TASK_ID
+ * alias: those repeat across tasks). Board times are whole minutes, so a post in the same minute as blocked_at or the
+ * last attempt does not count (fails closed: a missed wake, never an extra run).
+ */
+export function unparkSignalAt(task, rows, now, cfg = WORKER_DEFAULTS) {
+  const keys = [task.id];
+  for (const r of rows || []) { // newest first
+    const via = String(r.via || '').trim().toLowerCase();
+    if (!fromOwnerAccount(r) || isHarness(r) || !String(r.via_number || '').trim()) continue;
+    if (!via || !cfg.trustedVia.includes(via) || !mentions(r, keys)) continue;
+    const at = parseWhen(r.when, now);
+    if (at) return at;
+  }
+  return null;
+}
+export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAULTS) {
   const note = String(task.blocked || '').trim();
   if (!note) return null;
   const reason = OWNER_BLOCK.test(note) ? 'BLOCKED_OWNER' : 'BOARD_BLOCKED';
   if (!rows) return reason;
-  const fb = lastFeedbackAt(task, rows, now);
-  const since = Date.parse(task.blocked_at || '');
-  if (!fb || !Number.isFinite(since) || +fb <= since) return reason;
+  const fb = unparkSignalAt(task, rows, now, cfg);
+  const since = strictTime(task.blocked_at);
+  if (!fb || since === null || +fb <= since) return reason;
   const a = Object.hasOwn(state.attempts || {}, task.id) ? state.attempts[task.id] : null;
   if (a && Date.parse(a.lastAt) >= +fb) return reason; // already checked this change once
   return null;
@@ -299,9 +329,13 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   if (running) return { action: 'SKIP', reason: 'RUN_IN_PROGRESS' };
   const circuit = circuitState(state, now, cfg);
   if (circuit.open) return { action: 'SKIP', reason: 'CIRCUIT_OPEN', until: circuit.until };
-  const all = dropDuplicateTitles(harnessTasks(openRows, cfg));
-  const skipped = all.map((t) => [t.id, boardBlockedSkip(t, boardRows, now, state) || (boardRows ? boardSkip(t, boardRows, now) : null)]).filter(([, r]) => r);
+  // Parked (board-blocked) rows come out BEFORE title de-dupe, so a parked old copy never hides a workable newer one.
+  const trusted = harnessTasks(openRows, cfg);
+  const parked = trusted.map((t) => [t.id, boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
+  const all = dropDuplicateTitles(trusted.filter((t) => !parked.some(([id]) => id === t.id)));
+  const skipped = [...parked, ...all.map((t) => [t.id, boardRows ? boardSkip(t, boardRows, now) : null]).filter(([, r]) => r)];
   const tasks = all.filter((t) => !skipped.some(([id]) => id === t.id));
+  if (trusted.length && !tasks.length && parked.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
   if (all.length && !tasks.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
   if (runsToday(state, now, cfg) >= cfg.fuseRunsPerDay) return { action: 'SKIP', reason: tasks.length ? 'FUSE' : 'NO_HARNESS_TASKS' };
   const last = (state.runs || []).reduce((m, r) => Math.max(m, Date.parse(r.startedAt) || 0), 0);

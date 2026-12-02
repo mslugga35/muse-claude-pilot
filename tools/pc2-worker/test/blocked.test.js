@@ -69,3 +69,60 @@ test('unblocked ordinary tasks behave exactly as before', () => {
   const d = decideRun({ now: NOON, openRows: [task('a1'), task('a2')], state: empty(), boardRows: [] });
   assert.deepEqual([d.action, d.taskId], ['RUN', 'a1']);
 });
+
+// ---- review round 1 (Codex C1-C7, Security Engineer L1-L3) ----
+import { recordStart, harnessTasks, strictTime } from '../lib.js';
+const POST_1130 = 'Today, Wed, Nov 25, 11:30am EST'; // 16:30Z
+
+test('C1: only a numbered, trusted, non-empty label can unpark', () => {
+  const a = task('b1', { blocked: OWNER_NOTE, blocked_at: '2026-11-25T15:00:00Z' });
+  const unknownNum = [{ author: 'you', via: 'Muse', brief: 'b1 go', when: POST_1130 }];
+  const untrustedLabel = [{ author: 'you', via: 'Some Integration', via_number: '1111-0000-0000-0001', brief: 'b1 go', when: POST_1130 }];
+  const emptyLabel = [{ author: 'you', via: '', via_number: '1111-0000-0000-0002', brief: 'b1 go', when: POST_1130 }];
+  const otherAccount = [{ author: 'someone', via: 'Muse', via_number: MUSE, brief: 'b1 go', when: POST_1130 }];
+  for (const rows of [unknownNum, untrustedLabel, emptyLabel, otherAccount]) assert.equal(boardBlockedSkip(a, rows, NOON, empty()), 'BLOCKED_OWNER');
+  assert.equal(boardBlockedSkip(a, [museSays('b1 go', POST_1130)], NOON, empty()), null);
+});
+
+test('C2/SE3: a TASK_ID alias shared with another task never unparks; only the exact board id does', () => {
+  const a = task('b1', { blocked: OWNER_NOTE, blocked_at: '2026-11-25T15:00:00Z', details: 'depends on T-20261125-01' });
+  assert.equal(boardBlockedSkip(a, [museSays('T-20261125-01 still waiting', POST_1130)], NOON, empty()), 'BLOCKED_OWNER');
+});
+
+test('C3: malformed, impossible or zone-less blocked_at stays parked', () => {
+  for (const at of ['0', '2026-02-30T15:00:00Z', '2026-11-25T15:00:00', '2026-11-25 15:00Z', '2026-11-25T24:00:00Z', '']) {
+    const a = task('b1', { blocked: OWNER_NOTE, blocked_at: at });
+    assert.equal(boardBlockedSkip(a, [museSays('b1 go', POST_1130)], NOON, empty()), 'BLOCKED_OWNER', at);
+  }
+  assert.equal(strictTime('2026-12-02T18:39:55.189+00:00'), Date.parse('2026-12-02T18:39:55.189Z'));
+});
+
+test('C4: a parked older copy does not hide a workable newer task with the same title', () => {
+  const old = task('o1', { title: 'same job', created_at: '2026-11-25T09:00:00Z', blocked: OWNER_NOTE, blocked_at: '2026-11-25T15:00:00Z' });
+  const fresh = task('n1', { title: 'same job', created_at: '2026-11-25T11:00:00Z' });
+  assert.deepEqual([decideRun({ now: NOON, openRows: [old, fresh], state: empty(), boardRows: [] }).taskId], ['n1']);
+});
+
+test('C5/SE1: reserved and prototype ids are never board tasks', () => {
+  const rows = ['IDLE', 'idle', '__proto__', 'constructor', 'prototype', 'toString'].map((id) => task(id));
+  assert.deepEqual(harnessTasks([...rows, task('ok1')]).map((t) => t.id), ['ok1']);
+});
+
+test('C6: owner-block wording variants are labelled BLOCKED_OWNER', () => {
+  for (const note of ['waiting on decisions', 'requires signing in to ChatGPT', 'needs the owners go-ahead', 'login to Stripe', 'API keys missing', 'logging in on PC1']) {
+    assert.equal(boardBlockedSkip(task('b1', { blocked: note, blocked_at: '2026-11-25T15:00:00Z' }), null, NOON), 'BLOCKED_OWNER', note);
+  }
+});
+
+test('C7: one Muse post = exactly one run, through the real decideRun -> recordStart -> decideRun path', () => {
+  const a = task('b1', { blocked: OWNER_NOTE, blocked_at: '2026-11-25T15:00:00Z' });
+  const rows = [museSays('b1: owner ran it, check again', POST_1130)];
+  let state = empty();
+  const d1 = decideRun({ now: NOON, openRows: [a], state, boardRows: rows });
+  assert.deepEqual([d1.action, d1.taskId], ['RUN', 'b1']);
+  state = recordStart(state, d1.taskId, NOON);
+  const later = new Date(+NOON + 60 * 60 * 1000);
+  const d2 = decideRun({ now: later, openRows: [a], state, boardRows: rows });
+  assert.equal(d2.action, 'SKIP');
+  assert.equal(d2.waiting?.b1, 'BLOCKED_OWNER');
+});
