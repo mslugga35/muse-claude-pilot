@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Ylianst/MeshCentral/master/meshcentral-config-schema.json",
+  "__comment__": "tznojh/ldeewq 2026-12-02. HOST is replaced at install. Behind Caddy (TLS on 443); MeshCentral listens on 127.0.0.1:4430 only.",
+  "settings": {
+    "cert": "HOST",
+    "WANonly": true,
+    "port": 4430,
+    "portBind": "127.0.0.1",
+    "aliasPort": 443,
+    "redirPort": 0,
+    "mpsPort": 0,
+    "tlsOffload": "127.0.0.1",
+    "trustedProxy": "127.0.0.1",
+    "exactPorts": true,
+    "selfUpdate": false,
+    "allowLoginToken": false,
+    "allowFraming": false,
+    "agentPong": 300,
+    "browserPong": 300,
+    "authLog": "/opt/meshcentral/meshcentral-data/auth.log",
+    "autoBackup": { "backupIntervalHours": 24, "keepLastDaysBackup": 7, "backupPath": "/opt/meshcentral/meshcentral-backups" }
+  },
+  "domains": {
+    "": {
+      "title": "Ops Remote",
+      "newAccounts": false,
+      "certUrl": "https://HOST:443/",
+      "passwordRequirements": { "min": 16, "max": 128, "upper": 1, "lower": 1, "numeric": 1, "nonalpha": 1, "force2factor": true, "skip2factor": "", "otp2factor": true, "email2factor": false, "sms2factor": false, "push2factor": false, "backupcode2factor": true, "hint": false },
+      "maxInvalidLogin": { "time": 10, "count": 5, "coolofftime": 30 },
+      "agentInviteCodes": false,
+      "agentNoProxy": true,
+      "geoLocation": false,
+      "novnc": false,
+      "mstsc": false,
+      "ssh": false
+    }
+  }
+}

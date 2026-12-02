@@ -1,0 +1,45 @@
+# MeshCentral (tznojh/ldeewq, 2026-12-02). Isolated: own user, own dir, localhost-only port, hard resource caps.
+[Unit]
+Description=MeshCentral remote management (owner remote access to PC1/PC2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=meshcentral
+Group=meshcentral
+WorkingDirectory=/opt/meshcentral
+# V8 heap kept well under the cgroup cap so GC works before the kernel OOM-kills.
+Environment=NODE_ENV=production NODE_OPTIONS=--max-old-space-size=180
+ExecStart=/usr/bin/node /opt/meshcentral/node_modules/meshcentral
+Restart=on-failure
+RestartSec=10
+# Owner condition 6: hard 300 MB memory limit + CPU restriction.
+MemoryHigh=250M
+MemoryMax=300M
+MemorySwapMax=50M
+CPUQuota=50%
+CPUWeight=20
+TasksMax=200
+Nice=10
+IOSchedulingClass=idle
+# Hardening: no privilege gain, read-only system, writable only in its own dir.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/meshcentral
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
