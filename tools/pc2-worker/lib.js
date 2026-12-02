@@ -169,7 +169,9 @@ export function lastFeedbackAt(task, rows, now) {
 const OWNER_BLOCK = /\b(owners?|owner's|matt|approv\w*|credential\w*|passwords?|api[- ]?keys?|sign(?:ing|s|ed)?[- ]?(?:in|on)|log(?:ging|s|ged)?[- ]?(?:in|on)|logins?|decisions?|decide\w*|classifiers?|passphrases?)\b/i;
 // Strict board timestamp: ISO date-time WITH an explicit offset, and a real calendar date (no '0', no Feb 30, no host-zone guess).
 const ISO_TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})$/;
-export function strictTime(s) {
+// roundUp: sub-millisecond digits round UP (deadlines: never release early). Default truncates (blocked_at: a later
+// signal must still compare as later).
+export function strictTime(s, { roundUp = false } = {}) {
   const m = ISO_TS.exec(String(s || ''));
   if (!m) return null;
   const [y, mo, d, h, mi, sec] = m.slice(1, 7).map((v) => Number(v ?? 0)); // omitted seconds = 0
@@ -178,7 +180,7 @@ export function strictTime(s) {
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d || h > 23 || mi > 59 || sec > 59) return null;
   let t = Date.parse(s);
   if (!Number.isFinite(t)) return null;
-  if (/[1-9]/.test((m[7] || '').slice(3))) t += 1; // sub-millisecond digits: round UP, never earlier than written
+  if (roundUp && /[1-9]/.test((m[7] || '').slice(3))) t += 1;
   return t;
 }
 /**
@@ -208,7 +210,7 @@ export function notBeforeSkip(task, now) {
   // Every line STARTING with the directive counts (whole rest of line captured), so a malformed value is never ignored.
   const lines = [...String(task.details || '').matchAll(/^[ \t]*NOT-BEFORE:(.*)$/gim)];
   if (!lines.length) return null;
-  const t = lines.length === 1 ? strictTime(lines[0][1].trim()) : null;
+  const t = lines.length === 1 ? strictTime(lines[0][1].trim(), { roundUp: true }) : null;
   if (t === null) return 'NOT_BEFORE_INVALID';
   return +now < t ? 'NOT_BEFORE' : null;
 }

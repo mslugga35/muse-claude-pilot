@@ -49,8 +49,9 @@ test('C1: a directive line with extra tokens or odd spacing is never ignored (fa
   assert.equal(notBeforeSkip(task('cp1', { details: '  NOT-BEFORE:   2026-11-25T20:27Z  \r\nrest' }), NOON), 'NOT_BEFORE');
 });
 test('C2: sub-millisecond deadlines round up, never release early', () => {
-  const t = strictTime('2026-11-25T20:27:00.000001Z');
-  assert.equal(t, Date.parse('2026-11-25T20:27:00.000Z') + 1);
+  assert.equal(strictTime('2026-11-25T20:27:00.000001Z', { roundUp: true }), Date.parse('2026-11-25T20:27:00.000Z') + 1);
+  // C4 (round 2): blocked_at keeps truncation, so feedback strictly later still counts as later
+  assert.equal(strictTime('2026-11-25T20:26:59.999999Z'), Date.parse('2026-11-25T20:26:59.999Z'));
   assert.equal(notBeforeSkip(task('cp1', { details: 'NOT-BEFORE: 2026-11-25T20:27:00.000001Z' }), new Date('2026-11-25T20:27:00.000Z')), 'NOT_BEFORE');
   assert.equal(strictTime('2026-11-25T20:27:00.123000Z'), Date.parse('2026-11-25T20:27:00.123Z'));
 });
