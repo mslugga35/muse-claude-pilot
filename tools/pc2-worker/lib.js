@@ -195,6 +195,19 @@ export function unparkSignalAt(task, rows, now, cfg = WORKER_DEFAULTS) {
   }
   return null;
 }
+/**
+ * Scheduled checkpoints (owner 2026-12-02: deadlines must survive session closures and memory reaps). A trusted task whose
+ * details carry ONE line `NOT-BEFORE: <ISO date-time with offset>` is skipped (zero cost, no LLM call) until that time,
+ * then becomes an ordinary task. More than one such line, or an invalid time, parks it as NOT_BEFORE_INVALID (fail closed).
+ * Only delays work: it never admits a task the trust filter refused and never shortens any other wait.
+ */
+export function notBeforeSkip(task, now) {
+  const lines = [...String(task.details || '').matchAll(/^[ \t]*NOT-BEFORE:[ \t]*(\S*)[ \t]*\r?$/gim)];
+  if (!lines.length) return null;
+  const t = lines.length === 1 ? strictTime(lines[0][1]) : null;
+  if (t === null) return 'NOT_BEFORE_INVALID';
+  return +now < t ? 'NOT_BEFORE' : null;
+}
 export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAULTS) {
   const note = String(task.blocked || '').trim();
   if (!note) return null;
@@ -331,7 +344,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   if (circuit.open) return { action: 'SKIP', reason: 'CIRCUIT_OPEN', until: circuit.until };
   // Parked (board-blocked) rows come out BEFORE title de-dupe, so a parked old copy never hides a workable newer one.
   const trusted = harnessTasks(openRows, cfg);
-  const parked = trusted.map((t) => [t.id, boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
+  const parked = trusted.map((t) => [t.id, notBeforeSkip(t, now) || boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
   const all = dropDuplicateTitles(trusted.filter((t) => !parked.some(([id]) => id === t.id)));
   const skipped = [...parked, ...all.map((t) => [t.id, boardRows ? boardSkip(t, boardRows, now) : null]).filter(([, r]) => r)];
   const tasks = all.filter((t) => !skipped.some(([id]) => id === t.id));
