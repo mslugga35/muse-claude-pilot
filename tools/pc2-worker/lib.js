@@ -214,6 +214,17 @@ export function notBeforeSkip(task, now) {
   if (t === null) return 'NOT_BEFORE_INVALID';
   return +now < t ? 'NOT_BEFORE' : null;
 }
+/**
+ * A checkpoint is DUE when it has exactly one valid NOT-BEFORE line, that time has passed, and the task has not been
+ * attempted since then (attemptAt = its last valid attempt, or null when never attempted). Ordering only.
+ */
+export function dueCheckpoint(task, attemptAtMs, now) {
+  const lines = [...String(task.details || '').matchAll(/^[ \t]*NOT-BEFORE:(.*)$/gim)];
+  if (lines.length !== 1) return false;
+  const t = strictTime(lines[0][1].trim(), { roundUp: true });
+  if (t === null || +now < t) return false;
+  return attemptAtMs === null || attemptAtMs < t;
+}
 export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAULTS) {
   const note = String(task.blocked || '').trim();
   if (!note) return null;
@@ -411,6 +422,9 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   // 31), so plain feedback-first did not put a CHANGES verdict on in-flight work ahead.
   const fresh = (t) => {
     const at = attemptAt(attemptOf(state, t.id));
+    // Charter §3.2: a deadline is acted on at the first poll at or after it. A checkpoint whose NOT-BEFORE time has
+    // passed (and that has not run since then) goes first in its lane, ahead of reviews and feedback.
+    if (dueCheckpoint(t, at, now)) return -1;
     if (at === null || !boardRows) return 2;
     const rv = reviewVerdictAt(t, boardRows, now);
     if (rv && +rv > at) return 0;
