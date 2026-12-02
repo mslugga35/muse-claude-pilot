@@ -203,10 +203,17 @@ export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAU
   const fb = unparkSignalAt(task, rows, now, cfg);
   const since = strictTime(task.blocked_at);
   if (!fb || since === null || +fb <= since) return reason;
-  const a = Object.hasOwn(state.attempts || {}, task.id) ? state.attempts[task.id] : null;
-  if (a && Date.parse(a.lastAt) >= +fb) return reason; // already checked this change once
+  const a = attemptOf(state, task.id);
+  if (a) { const at = attemptAt(a); if (at === null || at >= +fb) return reason; } // checked this change once, or unreadable: stay parked
   return null;
 }
+/** Own-property attempt record only (a task id like 'isPrototypeOf' never resolves to an inherited Object member). */
+export function attemptOf(state, id) {
+  const all = state && state.attempts;
+  return all && Object.hasOwn(all, id) && all[id] && typeof all[id] === 'object' ? all[id] : null;
+}
+/** The attempt's lastAt as a strictly validated time, or null when missing/garbage. */
+export function attemptAt(a) { return a ? strictTime(a.lastAt) : null; }
 
 /** Per-day usage summary for the owner's daily report (no LLM): runs, minutes, list-price equivalent, outcomes. */
 export function usageSummary(state, date, cfg = WORKER_DEFAULTS) {
@@ -352,7 +359,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const blocked = {};
   // Fairness: never-attempted tasks first, then the one attempted longest ago (a busy old task must not starve a new one,
   // e.g. a DEPLOY task waiting behind a long review thread). Ties keep oldest-created first.
-  const lastAt = (t) => (attempts[t.id] ? Date.parse(attempts[t.id].lastAt) : -Infinity);
+  const lastAt = (t) => (attemptOf(state, t.id) ? Date.parse(attemptOf(state, t.id).lastAt) : -Infinity);
   const today = wallClock(now, cfg.timeZone).date;
   const runsTodayFor = (id) => (state.runs || []).filter((r) => r.taskId === id && wallClock(new Date(r.startedAt), cfg.timeZone).date === today).length;
   // Priority lanes: DEPLOY tasks first (finishing approved work), then operation infrastructure (this repo), then the
@@ -363,11 +370,11 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const over = (t) => (runsTodayFor(t.id) >= cfg.maxRunsPerTaskPerDay ? 1 : 0);
   // Feedback first (charter §3a: a review blocking active work outranks new work): inside a lane, a task with a trusted
   // non-harness post newer than its last attempt (a review verdict, revision request or answer) goes ahead of the rest.
-  const fresh = (t) => { const a = attempts[t.id]; const fb = a && boardRows ? lastFeedbackAt(t, boardRows, now) : null; return fb && +fb > Date.parse(a.lastAt) ? 0 : 1; };
+  const fresh = (t) => { const at = attemptAt(attemptOf(state, t.id)); const fb = at !== null && boardRows ? lastFeedbackAt(t, boardRows, now) : null; return fb && +fb > at ? 0 : 1; };
   const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   const pick = ordered.find((t) => {
     if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) return false; // G1
-    const a = attempts[t.id];
+    const a = attemptOf(state, t.id);
     if (!a) return true;
     // New feedback (a review, revision or answer) since the last attempt makes the task workable now: that is progress,
     // not a retry, so it neither waits for retryAfterHours nor counts toward maxAttemptsPerTask.
@@ -391,7 +398,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
 export function recordStart(state, taskId, now) {
   if (taskId === 'IDLE') return { ...state, runs: [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-200) };
   const attempts = { ...(state.attempts || {}) };
-  const prev = attempts[taskId] || { count: 0 };
+  const prev = attemptOf(state, taskId) || { count: 0 };
   // (a run started because of new feedback still records lastAt, so the same feedback never triggers twice)
   attempts[taskId] = { count: prev.count + 1, lastAt: now.toISOString() };
   const runs = [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-200);
