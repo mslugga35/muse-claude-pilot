@@ -39,3 +39,21 @@ test('NOT-BEFORE never admits an untrusted task', () => {
   const d = decideRun({ now: NOON, openRows: [evil], state: empty(), boardRows: [] });
   assert.notEqual(d.taskId, 'ev1'); // at most the daily IDLE check, never the refused task
 });
+
+// ---- Codex round 1 (C1 HIGH, C2 MEDIUM, C3 LOW) ----
+import { strictTime } from '../lib.js';
+test('C1: a directive line with extra tokens or odd spacing is never ignored (fails closed)', () => {
+  for (const details of ['NOT-BEFORE: 2026-11-25T20:27:00Z UTC', 'not-before:2026-11-25T20:27Z later', 'NOT-BEFORE: 2026-11-25T20:27Z\r\nNOT-BEFORE: junk']) {
+    assert.equal(notBeforeSkip(task('cp1', { details }), new Date('2030-01-01T00:00Z')), 'NOT_BEFORE_INVALID', details);
+  }
+  assert.equal(notBeforeSkip(task('cp1', { details: '  NOT-BEFORE:   2026-11-25T20:27Z  \r\nrest' }), NOON), 'NOT_BEFORE');
+});
+test('C2: sub-millisecond deadlines round up, never release early', () => {
+  const t = strictTime('2026-11-25T20:27:00.000001Z');
+  assert.equal(t, Date.parse('2026-11-25T20:27:00.000Z') + 1);
+  assert.equal(notBeforeSkip(task('cp1', { details: 'NOT-BEFORE: 2026-11-25T20:27:00.000001Z' }), new Date('2026-11-25T20:27:00.000Z')), 'NOT_BEFORE');
+  assert.equal(strictTime('2026-11-25T20:27:00.123000Z'), Date.parse('2026-11-25T20:27:00.123Z'));
+});
+test('C3: four-digit years 0000-0099 are not remapped to 19xx', () => {
+  assert.equal(new Date(strictTime('0050-01-01T00:00Z')).getUTCFullYear(), 50);
+});
