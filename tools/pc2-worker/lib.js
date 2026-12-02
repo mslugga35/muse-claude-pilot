@@ -222,10 +222,20 @@ export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAU
   const fb = unparkSignalAt(task, rows, now, cfg);
   const since = strictTime(task.blocked_at);
   if (!fb || since === null || +fb <= since) return reason;
-  const a = Object.hasOwn(state.attempts || {}, task.id) ? state.attempts[task.id] : null;
-  if (a && Date.parse(a.lastAt) >= +fb) return reason; // already checked this change once
+  const a = attemptOf(state, task.id);
+  if (a) { const at = attemptAt(a); if (at === null || at >= +fb) return reason; } // checked this change once, or unreadable: stay parked
   return null;
 }
+/**
+ * Own-property attempt record only (a task id like 'isPrototypeOf' never resolves to an inherited Object member).
+ * Returns null when there is NO record; any present record (even a corrupt one) is returned so callers fail closed on it.
+ */
+export function attemptOf(state, id) {
+  const all = state && state.attempts;
+  return all && typeof all === 'object' && Object.hasOwn(all, id) && all[id] != null ? all[id] : null;
+}
+/** The attempt's lastAt as a strictly validated time, or null when the record is corrupt or its time is garbage. */
+export function attemptAt(a) { return a && typeof a === 'object' ? strictTime(a.lastAt) : null; }
 
 /** Per-day usage summary for the owner's daily report (no LLM): runs, minutes, list-price equivalent, outcomes. */
 export function usageSummary(state, date, cfg = WORKER_DEFAULTS) {
@@ -371,7 +381,8 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const blocked = {};
   // Fairness: never-attempted tasks first, then the one attempted longest ago (a busy old task must not starve a new one,
   // e.g. a DEPLOY task waiting behind a long review thread). Ties keep oldest-created first.
-  const lastAt = (t) => (attempts[t.id] ? Date.parse(attempts[t.id].lastAt) : -Infinity);
+  // never attempted = -Infinity (first); corrupt record = +Infinity (last; it is also never picked below)
+  const lastAt = (t) => { const a = attemptOf(state, t.id); if (!a) return -Infinity; const at = attemptAt(a); return at === null ? Infinity : at; };
   const today = wallClock(now, cfg.timeZone).date;
   const runsTodayFor = (id) => (state.runs || []).filter((r) => r.taskId === id && wallClock(new Date(r.startedAt), cfg.timeZone).date === today).length;
   // Priority lanes: DEPLOY tasks first (finishing approved work), then operation infrastructure (this repo), then the
@@ -380,20 +391,25 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   // Fairness, not a stop: a task past maxRunsPerTaskPerDay goes behind every task under it, but still runs if nothing
   // else is ready.
   const over = (t) => (runsTodayFor(t.id) >= cfg.maxRunsPerTaskPerDay ? 1 : 0);
-  const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || lastAt(x) - lastAt(y));
+  // Feedback first (charter §3a: a review blocking active work outranks new work): inside a lane, a task with a trusted
+  // non-harness post newer than its last attempt (a review verdict, revision request or answer) goes ahead of the rest.
+  const fresh = (t) => { const at = attemptAt(attemptOf(state, t.id)); const fb = at !== null && boardRows ? lastFeedbackAt(t, boardRows, now) : null; return fb && +fb > at ? 0 : 1; };
+  const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   const pick = ordered.find((t) => {
     if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) return false; // G1
-    const a = attempts[t.id];
+    const a = attemptOf(state, t.id);
     if (!a) return true;
+    const at = attemptAt(a);
+    if (at === null) return false; // corrupt attempt record: fail closed (never treated as never-attempted)
     // New feedback (a review, revision or answer) since the last attempt makes the task workable now: that is progress,
     // not a retry, so it neither waits for retryAfterHours nor counts toward maxAttemptsPerTask.
     const fb = boardRows ? lastFeedbackAt(t, boardRows, now) : null;
-    if (fb && fb > Date.parse(a.lastAt)) return true;
+    if (fb && +fb > at) return true;
     const fails = consecutiveFailures(state, t.id, now, cfg);
     if (fails >= cfg.maxConsecutiveFailures) { blocked[t.id] = { failures: fails }; return false; } // G2
     if (a.count >= cfg.maxAttemptsPerTask) return false;
     // G3: exponential backoff after failures (6 h, 12 h, ...); a run that did not fail keeps the plain retry delay
-    return now - Date.parse(a.lastAt) >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1);
+    return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1);
   });
   if (!pick) {
     const ceiling = tasks.length && tasks.every((t) => runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay);
@@ -407,7 +423,8 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
 export function recordStart(state, taskId, now) {
   if (taskId === 'IDLE') return { ...state, runs: [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-200) };
   const attempts = { ...(state.attempts || {}) };
-  const prev = attempts[taskId] || { count: 0 };
+  const p = attemptOf(state, taskId);
+  const prev = p && typeof p === 'object' && Number.isFinite(p.count) ? p : { count: 0 };
   // (a run started because of new feedback still records lastAt, so the same feedback never triggers twice)
   attempts[taskId] = { count: prev.count + 1, lastAt: now.toISOString() };
   const runs = [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-200);
