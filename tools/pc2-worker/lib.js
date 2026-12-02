@@ -2,12 +2,27 @@
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
 import { inWakeWindow, wallClock, parseWhen, DEFAULTS as POLLER } from '../wake-poller/lib.js';
 
+// Machine profiles (owner 2026-12-01). Fixed at INSTALL time (profile.json written by install-worker.ps1 next to worker.js),
+// never settable from config.json. The name lists must stay disjoint so a task is only ever picked up by one machine.
+export const MACHINE_PROFILES = Object.freeze({
+  PC2: Object.freeze({ machine: 'PC2', harnessNames: Object.freeze(['pilot harness (claude code pc2)', 'claude code pc2', 'claude', 'claude code', 'pilot harness']) }),
+  // PC1 takes ONLY tasks addressed to 'Claude Code PC1'; PC2 keeps the generic names. No idle QUEUE EMPTY post from PC1
+  // (PC2 already makes the one daily idle check; two would be a duplicate post).
+  PC1: Object.freeze({ machine: 'PC1', harnessNames: Object.freeze(['claude code pc1']), idleCheckPerDay: false }),
+});
+/** Validates the installed profile name; anything unknown throws (fail closed, never fall back to another machine's names). */
+export function resolveProfile(name = 'PC2') {
+  const key = String(name).trim().toUpperCase();
+  if (!Object.hasOwn(MACHINE_PROFILES, key)) throw new Error(`unknown machine profile ${String(name).slice(0, 20)}`);
+  return MACHINE_PROFILES[key];
+}
+
 export const WORKER_DEFAULTS = Object.freeze({
   timeZone: 'America/New_York',
   // Continuous operation (owner 2026-11-25, OPERATING MODEL v2): all day, every day. Spend is bounded by the caps below.
   windowStart: '00:00',
   windowEnd: '23:59',
-  harnessNames: ['pilot harness (claude code pc2)', 'claude', 'claude code', 'pilot harness'],
+  harnessNames: MACHINE_PROFILES.PC2.harnessNames,
   // Only tasks created from the owner's own account count (Crosswalk marks them by: 'you'; Muse and the owner both post
   // from it). A task added by any other board member is never worked, whatever it is addressed to.
   trustedBy: ['you'],

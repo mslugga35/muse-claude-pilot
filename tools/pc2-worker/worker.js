@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -31,11 +31,18 @@ function saveState(home, s) {
   const f = path.join(home, 'state.json');
   fs.writeFileSync(`${f}.tmp`, JSON.stringify(s, null, 2)); fs.renameSync(`${f}.tmp`, f);
 }
-function loadCfg(home) {
+/** Machine profile written by install-worker.ps1 (profile.json beside this file). Missing = PC2 (the original install); unreadable or unknown = error. */
+export function readProfile(dir = path.dirname(fileURLToPath(import.meta.url))) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(dir, 'profile.json'), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return resolveProfile('PC2'); throw e; }
+  return resolveProfile(JSON.parse(raw).machine);
+}
+function loadCfg(home, profile) {
   let over = {};
   try { over = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
-  return { ...WORKER_DEFAULTS, ...over };
+  const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
+  return { ...WORKER_DEFAULTS, ...over, ...fromProfile };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -97,9 +104,9 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, dryRun = false } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
-  const cfg = loadCfg(home);
+  const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
   // Lock held for the whole run (stale after the run timeout + 10 min), so two runs can never overlap.
   const lock = acquireLock(home, now, (cfg.runTimeoutMinutes + 10) * 60 * 1000);
@@ -127,7 +134,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, recordStart(state, d.taskId, now)); // recorded BEFORE starting: a crash never causes a rapid re-run
-    log(home, 'RUN_START', { taskId: d.taskId, title: d.title });
+    log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
     const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;

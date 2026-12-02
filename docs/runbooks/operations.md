@@ -10,6 +10,7 @@ says stop. Spend is bounded by caps, not by hours.
 | Verifier routine (cloud) `trig_017pEXRVsm22g9jigM5LN3No` | claude.ai routines; read-only | `50 23 * * *` UTC (6:50 PM ET) | daily `[VERIFY <date>]` post for Pilot Harness |
 | Wake poller `MusePilot-WakePoller` | PC2 Task Scheduler, `%LOCALAPPDATA%\muse-wake-poller` | every 5 min, 24/7 (`config.json` can narrow it) | `Get-ScheduledTaskInfo MusePilot-WakePoller`; `poller.log` |
 | PC2 worker `MuseOps-PC2Worker` | PC2 Task Scheduler, `%LOCALAPPDATA%\muse-ops-worker` | every 10 min, 24/7; no daily cap (works while there is work); pauses on a subscription refusal until the reset; never runs with paid extra usage on; one task per run; one idle check/day | `worker.log`, `runs\*.jsonl`, `usage-summary.json` |
+| PC1 worker `MuseOps-PC1Worker` | PC1 Task Scheduler, `%LOCALAPPDATA%\muse-ops-worker` (PC1's own copy) | same code and caps as the PC2 worker (`-Machine PC1` profile); takes ONLY tasks addressed `Claude Code PC1`; no idle check (PC2 makes the one daily one). Pause: create `PAUSE` in that folder. Uninstall: `Unregister-ScheduledTask -TaskName MuseOps-PC1Worker -Confirm:$false`. Install steps: `docs/engineering-notes/pc1wrk.md` | `worker.log`, `runs\*.jsonl`, `usage-summary.json` on PC1 |
 | Muse (PM/QA) | Muse's own scheduler | about every 9–15 min | board activity |
 
 ## Recovery behaviour
