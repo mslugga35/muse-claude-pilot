@@ -230,7 +230,21 @@ export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAU
  * Own-property attempt record only (a task id like 'isPrototypeOf' never resolves to an inherited Object member).
  * Returns null when there is NO record; any present record (even a corrupt one) is returned so callers fail closed on it.
  */
-export function attemptOf(state, id) {
+export function attemptOf(state, id) { return attemptOfImpl(state, id); }
+/**
+ * Newest REVIEW VERDICT about the task: an owner-account, non-harness post naming the EXACT board id whose brief is a
+ * review verdict ([REVIEW] / [MUSE REVIEW] tag, CHANGES REQUESTED, REVISE). Ordering only: never admits or unparks.
+ */
+const VERDICT = /\[(?:MUSE )?REVIEW\]|\bCHANGES REQUESTED\b|\bREVISE\b/i;
+export function reviewVerdictAt(task, rows, now) {
+  for (const r of rows || []) { // newest first
+    if (!fromOwnerAccount(r) || isHarness(r) || !mentions(r, [task.id]) || !VERDICT.test(String(r.brief || ''))) continue;
+    const at = parseWhen(r.when, now);
+    if (at) return at;
+  }
+  return null;
+}
+function attemptOfImpl(state, id) {
   const all = state && state.attempts;
   return all && typeof all === 'object' && Object.hasOwn(all, id) && all[id] != null ? all[id] : null;
 }
@@ -393,7 +407,16 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const over = (t) => (runsTodayFor(t.id) >= cfg.maxRunsPerTaskPerDay ? 1 : 0);
   // Feedback first (charter §3a: a review blocking active work outranks new work): inside a lane, a task with a trusted
   // non-harness post newer than its last attempt (a review verdict, revision request or answer) goes ahead of the rest.
-  const fresh = (t) => { const at = attemptAt(attemptOf(state, t.id)); const fb = at !== null && boardRows ? lastFeedbackAt(t, boardRows, now) : null; return fb && +fb > at ? 0 : 1; };
+  // Review verdicts outrank general feedback: on a busy board most tasks have some newer post (measured 12-02: 13 of
+  // 31), so plain feedback-first did not put a CHANGES verdict on in-flight work ahead.
+  const fresh = (t) => {
+    const at = attemptAt(attemptOf(state, t.id));
+    if (at === null || !boardRows) return 2;
+    const rv = reviewVerdictAt(t, boardRows, now);
+    if (rv && +rv > at) return 0;
+    const fb = lastFeedbackAt(t, boardRows, now);
+    return fb && +fb > at ? 1 : 2;
+  };
   const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   const pick = ordered.find((t) => {
     if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) return false; // G1
