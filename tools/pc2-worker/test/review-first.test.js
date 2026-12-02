@@ -38,3 +38,33 @@ test('lanes and the daily quota still outrank a verdict', () => {
   const rows = [post('[MUSE REVIEW] rv1: REVISE', Y('11:50am'))];
   assert.equal(decideRun({ now: LATE, openRows: [task('rv1'), task('dp1', { title: 'DEPLOY x' })], state, boardRows: rows }).taskId, 'dp1');
 });
+
+// ---- Codex round 1 (C1-C3, test coverage) ----
+import { recordStart } from '../lib.js';
+const both = (extra = {}) => ({ runs: [], attempts: { gen1: { count: 1, lastAt: '2026-11-25T09:00:00Z' }, rv1: { count: 1, lastAt: '2026-11-25T16:00:00Z' }, ...extra } });
+test('C1: general feedback alone still promotes the MORE recently attempted task over a quiet older one', () => {
+  const rows = [post('rv1 note', Y('11:50am'))]; // only rv1 has fresh (non-verdict) feedback
+  assert.equal(decideRun({ now: LATE, openRows: [task('gen1'), task('rv1')], state: both(), boardRows: rows }).taskId, 'rv1');
+});
+test('C2: the over-quota class outranks a verdict in the same lane', () => {
+  const rows = [post('[REVIEW] rv1: CHANGES REQUESTED', 'Today, Thu, Nov 26, 10:00am EST')]; // 15:00Z, after rv1's runs
+  const s = { ...both(), runs: [{ taskId: 'rv1', startedAt: '2026-11-26T13:00:00Z' }, { taskId: 'rv1', startedAt: '2026-11-26T14:00:00Z' }] };
+  assert.equal(decideRun({ now: LATE, openRows: [task('gen1'), task('rv1')], state: s, boardRows: rows }).taskId, 'gen1');
+});
+test('C2: a verdict never bypasses board parking, NOT-BEFORE, the trust filter or the minimum gap', () => {
+  const rows = [post('[REVIEW] rv1: CHANGES REQUESTED', Y('11:50am'))];
+  const parked = task('rv1', { blocked: 'waiting on owner', blocked_at: '2026-11-25T15:00:00Z' });
+  const later = task('rv1', { details: 'NOT-BEFORE: 2026-11-27T00:00Z' });
+  const refused = task('rv1', { via: 'Pilot Harness (Claude Code PC2)' });
+  for (const t of [parked, later, refused]) assert.equal(decideRun({ now: LATE, openRows: [task('gen1'), t], state: both(), boardRows: rows }).taskId, 'gen1');
+  const gap = recordStart(both(), 'gen1', new Date(+LATE - 60000));
+  assert.equal(decideRun({ now: LATE, openRows: [task('gen1'), task('rv1')], state: gap, boardRows: rows }).action, 'SKIP');
+});
+test('C3: corrupt, missing or inherited attempt records never get verdict priority', () => {
+  const rows = [post('[REVIEW] rv1: CHANGES REQUESTED', Y('11:50am'))];
+  const corrupt = both({ rv1: { count: 1, lastAt: '0' } });
+  assert.equal(decideRun({ now: LATE, openRows: [task('gen1'), task('rv1')], state: corrupt, boardRows: rows }).taskId, 'gen1');
+  const inherited = { runs: [], attempts: Object.assign(Object.create({ rv1: { count: 1, lastAt: '2026-11-25T16:00:00Z' } }), { gen1: { count: 1, lastAt: '2026-11-25T09:00:00Z' } }) };
+  // rv1 has no OWN record = never attempted, so it runs first as before (not via verdict priority)
+  assert.equal(decideRun({ now: LATE, openRows: [task('gen1'), task('rv1')], state: inherited, boardRows: rows }).taskId, 'rv1');
+});
