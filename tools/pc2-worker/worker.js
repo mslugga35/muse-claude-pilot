@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -129,7 +129,16 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, blocked: d.blocked, refused: refused.length ? refused : undefined });
-      if (!running) { try { saveState(home, trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home)); } catch { /* reporting only */ } }
+      if (!running) {
+        try {
+          const s = trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home);
+          if (lowMemoryStreakJustHit(s, cfg)) {
+            const p = s.periods[s.periods.length - 1]; p.streakLogged = true;
+            log(home, 'LOW_MEMORY_STREAK', { since: p.from, freeMemoryMB: d.freeMemoryMB, minFreeMemoryMB: cfg.minFreeMemoryMB, open: openRows.length });
+          }
+          saveState(home, s);
+        } catch { /* reporting only */ }
+      }
       return { outcome: d.reason, until: d.until };
     }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }

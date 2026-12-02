@@ -39,7 +39,11 @@ export const WORKER_DEFAULTS = Object.freeze({
   maxAttemptsPerTask: 3, // then it is left for Muse/owner with the evidence already on the board
   runTimeoutMinutes: 45, // the claude process is killed after this (was 60: one run held the only lane for an hour)
   maxRunsPerTaskPerDay: 2, // fairness: past this, a task yields to any other ready task (it is not a stop: alone, it runs)
-  minFreeMemoryMB: 1500, // below this, skip the run (LOW_MEMORY) instead of risking a failed run or slowing other apps
+  // Below this, skip the run (LOW_MEMORY) instead of risking a failed run or slowing other apps. Was 1500: on the 16 GB
+  // PC2 that skipped 15 checks in a row (2026-12-02 04:57-07:17 ET, 813-1385 MB free) and a P0 task sat unseen (xd0z3w).
+  // A headless run needs ~300-500 MB.
+  minFreeMemoryMB: 800,
+  lowMemoryAlertMinutes: 30, // a LOW_MEMORY stretch this long is logged once (LOW_MEMORY_STREAK) and flagged in alerts
   maxBudgetUsd: 8, // passed to claude --max-budget-usd
   // T-20261125-06 safeguards (owner: usage, repeated failures, duplicates). None of these is a work target.
   hardMaxRunsPerTaskPerDay: 6, // G1: one task never takes more than this many runs a day, even with fresh feedback
@@ -171,8 +175,12 @@ export function usageSummary(state, date, cfg = WORKER_DEFAULTS) {
 export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
   const reasons = (state.periods || []).filter((p) => wallClock(new Date(p.from), cfg.timeZone).date === date).map((p) => p.reason);
   const hit = (r) => reasons.includes(r);
+  const lowMem = (state.periods || []).filter((p) => p.reason === 'LOW_MEMORY' && wallClock(new Date(p.from), cfg.timeZone).date === date)
+    .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + 10);
   return {
     fuseHit: hit('FUSE'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
+    lowMemoryLongestMinutes: lowMem.length ? Math.max(...lowMem) : 0,
+    lowMemoryStreak: lowMem.some((m) => m >= cfg.lowMemoryAlertMinutes),
     blockedTasks: Object.entries(state.blocked || {}).map(([id, b]) => ({ id, since: b.since, failures: b.failures })),
   };
 }
@@ -228,6 +236,13 @@ export function recordSkip(state, reason, now) {
   if (last && last.reason === reason && now - Date.parse(last.to) <= 25 * MIN) periods[periods.length - 1] = { ...last, to: iso };
   else periods.push({ reason, from: iso, to: iso });
   return { ...state, periods: periods.slice(-400) };
+}
+
+/** True exactly once per LOW_MEMORY stretch: when the open period has just reached cfg.lowMemoryAlertMinutes (checks ~10 min apart). */
+export function lowMemoryStreakJustHit(state, cfg = WORKER_DEFAULTS) {
+  const p = (state.periods || [])[(state.periods || []).length - 1];
+  if (!p || p.reason !== 'LOW_MEMORY' || p.streakLogged) return false;
+  return Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + 10 >= cfg.lowMemoryAlertMinutes;
 }
 
 /** Minutes per inactivity reason on an Eastern date, plus the periods of 30 min or more. */
