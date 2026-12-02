@@ -34,3 +34,35 @@ test('a due checkpoint never bypasses the trust filter or board parking', () => 
   const parked = { ...cp('2026-11-26T16:50:00Z'), blocked: 'waiting on owner', blocked_at: '2026-11-26T12:00:00Z' };
   for (const c of [refused, parked]) assert.equal(decideRun({ now: LATE, openRows: [task('rv1'), c], state, boardRows: [review] }).taskId, 'rv1');
 });
+
+// ---- Codex round 1 (C1 falsy corrupt records; C2/C3 coverage) ----
+import { boardBlockedSkip } from '../lib.js';
+test('C1: falsy/primitive OWN attempt records are corrupt: never picked, never due, never unparked', () => {
+  for (const v of [null, false, 0, '', 'x', 7]) {
+    const s = { runs: [], attempts: { rv1: { count: 1, lastAt: '2026-11-25T09:00:00Z' }, cp1: v } };
+    const d = decideRun({ now: LATE, openRows: [task('rv1'), cp('2026-11-26T16:50:00Z')], state: s, boardRows: [review] });
+    assert.equal(d.taskId, 'rv1', String(v));
+    const alone = decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z')], state: s, boardRows: [] });
+    assert.notEqual(alone.taskId, 'cp1', String(v));
+    const parked = task('cp1', { blocked: 'waiting on owner', blocked_at: '2026-11-25T15:00:00Z' });
+    const muse = [{ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: 'cp1 go', when: 'Yesterday, Wed, Nov 25, 11:50am EST' }];
+    assert.equal(boardBlockedSkip(parked, muse, LATE, s), 'BLOCKED_OWNER', String(v));
+  }
+});
+test('C2: once run past its time, an ELIGIBLE checkpoint is not promoted again (a verdict task beats it)', () => {
+  const ran = recordStart(state, 'cp1', new Date('2026-11-26T16:55:00Z'));
+  // fresh general feedback on cp1 (after its 16:55 run) makes it eligible; rv1 has a verdict -> rv1 must win
+  const rows = [review, { author: 'you', via: 'Codex Review Relay (x)', brief: 'cp1 note', when: 'Today, Thu, Nov 26, 11:58am EST' }];
+  const later = new Date('2026-11-26T17:10:00Z');
+  assert.equal(decideRun({ now: later, openRows: [cp('2026-11-26T16:50:00Z'), task('rv1')], state: ran, boardRows: rows }).taskId, 'rv1');
+});
+test('C3: the over-quota class, G1, low memory and an open breaker all still outrank a due checkpoint', () => {
+  const q = { ...state, runs: [{ taskId: 'cp1', startedAt: '2026-11-26T13:00:00Z', outcome: 'EXITED_OK' }, { taskId: 'cp1', startedAt: '2026-11-26T14:00:00Z', outcome: 'EXITED_OK' }] };
+  // cp1 has runs today but no attempt record after its time -> still due, yet over quota: rv1 (verdict) wins
+  assert.equal(decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z'), task('rv1')], state: q, boardRows: [review] }).taskId, 'rv1');
+  const g1 = { ...state, runs: Array.from({ length: 6 }, (_, i) => ({ taskId: 'cp1', startedAt: `2026-11-26T1${i}:00:00Z`, outcome: 'EXITED_OK' })) };
+  assert.notEqual(decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z')], state: g1, boardRows: [] }).taskId, 'cp1');
+  assert.equal(decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z')], state, boardRows: [], freeMemoryMB: 100 }).reason, 'LOW_MEMORY');
+  const fails = Array.from({ length: 5 }, (_, i) => ({ taskId: `x${i}`, startedAt: `2026-11-26T1${i}:00:00Z`, endedAt: `2026-11-26T1${i}:05:00Z`, outcome: 'EXITED_ERROR' }));
+  assert.equal(decideRun({ now: new Date('2026-11-26T15:30:00Z'), openRows: [cp('2026-11-26T15:00:00Z')], state: { ...state, runs: fails }, boardRows: [] }).reason, 'CIRCUIT_OPEN');
+});

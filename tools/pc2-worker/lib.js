@@ -255,9 +255,14 @@ export function reviewVerdictAt(task, rows, now) {
   }
   return null;
 }
+// An OWN attempt entry that is not a usable object (null, false, 0, '', a string...) is corrupt local state. It must
+// never look like "never attempted": every caller fails closed on it (never picked, never prioritised, never unparked).
+export const CORRUPT_ATTEMPT = Object.freeze({ corrupt: true });
 function attemptOfImpl(state, id) {
   const all = state && state.attempts;
-  return all && typeof all === 'object' && Object.hasOwn(all, id) && all[id] != null ? all[id] : null;
+  if (!all || typeof all !== 'object' || !Object.hasOwn(all, id)) return null; // genuinely no record
+  const v = all[id];
+  return v && typeof v === 'object' ? v : CORRUPT_ATTEMPT;
 }
 /** The attempt's lastAt as a strictly validated time, or null when the record is corrupt or its time is garbage. */
 export function attemptAt(a) { return a && typeof a === 'object' ? strictTime(a.lastAt) : null; }
@@ -421,7 +426,9 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   // Review verdicts outrank general feedback: on a busy board most tasks have some newer post (measured 12-02: 13 of
   // 31), so plain feedback-first did not put a CHANGES verdict on in-flight work ahead.
   const fresh = (t) => {
-    const at = attemptAt(attemptOf(state, t.id));
+    const a = attemptOf(state, t.id);
+    const at = attemptAt(a);
+    if (a && at === null) return 2; // corrupt record: no priority of any kind (it is also never picked)
     // Charter §3.2: a deadline is acted on at the first poll at or after it. A checkpoint whose NOT-BEFORE time has
     // passed (and that has not run since then) goes first in its lane, ahead of reviews and feedback.
     if (dueCheckpoint(t, at, now)) return -1;
