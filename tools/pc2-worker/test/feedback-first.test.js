@@ -71,7 +71,8 @@ test('C4/F3: quota class and the G1 hard cap still win over fresh feedback', () 
 });
 
 test('C4: after recordStart the same review no longer promotes the task (no promotion loop)', () => {
-  const rows = [review];
+  const rows = [revAt('Yesterday, Wed, Nov 25, 11:50am EST')]; // the clock is Thu Nov 26 here, so the label says Yesterday
+
   // both retry-eligible at LATE; old1 attempted earlier, so WITHOUT promotion old1 must win. A comparator that still
   // promoted rv1 on the already-consumed review (16:50 < its 16:55 restart) would pick rv1 and fail this test.
   const s1 = recordStart(two, 'rv1', new Date('2026-11-25T16:55:00Z'));
