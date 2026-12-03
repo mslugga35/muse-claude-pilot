@@ -67,3 +67,7 @@ guard changes. Mutation-check the guard before calling the test done.
   stays parked under a Muse unpark signal, no throw) + string control. G2 test runs with `maxAttemptsPerTask: 10`.
 - Tests: `npm test` 188/188. Mutations: restoring the coercing `String(s || '')` fails c2r1-C1; removing only G2's
   `return false` fails r2-C3. Both restored.
+- Round 2 (diff-only, a4ae3d7..c5db906): PASS, 0 objections ("closes C1 and C2 without introducing a defect").
+  CI `test` + GitGuardian green on c5db906. Review JSONs: board files `reviews/tnclb1/codex-c2r1.json`, `codex-c2r2.json`.
+- Merge NOT done by the worker: worker rules 9/10 require Muse's explicit APPROVE and a DEPLOY task for any merge in an
+  unattended run, stricter than the v25 standing authorization the task cites. Handed to Muse.
