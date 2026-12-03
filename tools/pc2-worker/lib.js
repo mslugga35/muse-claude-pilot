@@ -453,6 +453,11 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     if (fb && +fb > at) return true;
     const fails = consecutiveFailures(state, t.id, now, cfg);
     if (fails >= cfg.maxConsecutiveFailures) { blocked[t.id] = { failures: fails }; return false; } // G2
+    // A checkpoint whose NOT-BEFORE passed since its last attempt is a new scheduled run, not a retry (charter §3.2):
+    // it skips the plain retry delay and the attempts cap. A FAILING checkpoint (fails > 0) keeps the G3 backoff, so a
+    // broken checkpoint never hammers. Still bounded by G1 (daily per-task ceiling, above), G2 (consecutive failures,
+    // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
+    if (fails === 0 && dueCheckpoint(t, at, now)) return true;
     if (a.count >= cfg.maxAttemptsPerTask) return false;
     // G3: exponential backoff after failures (6 h, 12 h, ...); a run that did not fail keeps the plain retry delay
     return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1);

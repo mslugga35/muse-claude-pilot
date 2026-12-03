@@ -127,3 +127,27 @@ test('c2r1-C1: array / object / number lastAt is CORRUPT: never picked, never du
   const ok = { runs: [], attempts: { cp1: { count: 1, lastAt: '2026-11-25T09:00:00Z' } } };
   assert.equal(decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z')], state: ok, boardRows: [] }).taskId, 'cp1');
 });
+
+// ---- Independent review 12-03 (Adversarial Evaluator): a due checkpoint is eligible, not just first in order ----
+test('r3-1: a due checkpoint with an earlier SUCCESSFUL attempt skips the retry delay and the attempts cap', () => {
+  const ok = (count, lastAt) => ({ runs: [{ taskId: 'cp1', startedAt: lastAt, endedAt: lastAt, outcome: 'EXITED_OK' }], attempts: { ...state.attempts, cp1: { count, lastAt } } });
+  // A: attempted at 14:00 (ok), due at 16:50, polled at 17:00 -> runs now (plain 6 h retry delay does not apply)
+  assert.equal(decideRun({ now: LATE, openRows: [task('n1'), cp('2026-11-26T16:50:00Z')], state: ok(1, '2026-11-26T14:00:00Z'), boardRows: [] }).taskId, 'cp1');
+  // B: attempts cap reached (3) but due since its last attempt -> runs
+  assert.equal(decideRun({ now: LATE, openRows: [task('n1'), cp('2026-11-26T16:50:00Z')], state: ok(3, '2026-11-26T14:00:00Z'), boardRows: [] }).taskId, 'cp1');
+  // control: the same records with a NOT-BEFORE still in the future -> not picked
+  assert.notEqual(decideRun({ now: LATE, openRows: [task('n1'), cp('2026-11-26T18:00:00Z')], state: ok(3, '2026-11-26T14:00:00Z'), boardRows: [] }).taskId, 'cp1');
+});
+test('r3-2: a checkpoint that snoozes itself to a time already past is bounded by the per-task daily ceiling', () => {
+  let s = { runs: [], attempts: {} };
+  let t = new Date('2026-11-26T14:00:00Z');
+  let ran = 0;
+  for (let i = 0; i < 30; i++) {
+    // each run "snoozes" by setting NOT-BEFORE to 1 minute after its own start (already past at the next poll)
+    const nb = s.attempts.cp1 ? new Date(Date.parse(s.attempts.cp1.lastAt) + 60000).toISOString() : '2026-11-26T13:00:00Z';
+    const d = decideRun({ now: t, openRows: [cp(nb)], state: s, boardRows: [] });
+    if (d.taskId === 'cp1') { ran++; s = recordStart(s, 'cp1', t); s.runs[s.runs.length - 1].outcome = 'EXITED_OK'; }
+    t = new Date(+t + 11 * 60000);
+  }
+  assert.ok(ran <= WORKER_DEFAULTS.hardMaxRunsPerTaskPerDay, `ran ${ran}`);
+});
