@@ -73,10 +73,30 @@ test('r2-C3: the minimum gap, G2 failure blocking and G3 backoff all still hold 
   // gap: any run 1 minute ago -> SKIP, even though cp1 is due
   const gap = recordStart(state, 'rv1', new Date(+LATE - 60000));
   assert.equal(decideRun({ now: LATE, openRows: [due], state: gap, boardRows: [] }).action, 'SKIP');
-  // cp1 attempted BEFORE its time (14:00) so it is still due, but its runs failed
-  const failed = (n) => ({ runs: Array.from({ length: n }, (_, i) => ({ taskId: 'cp1', startedAt: `2026-11-26T1${i}:00:00Z`, endedAt: `2026-11-26T1${i}:05:00Z`, outcome: 'EXITED_ERROR' })), attempts: { ...state.attempts, cp1: { count: n, lastAt: '2026-11-26T14:00:00Z' } } });
-  // G2: 3 consecutive failures block it outright, even when nothing else is open
-  assert.notEqual(decideRun({ now: LATE, openRows: [due], state: failed(3), boardRows: [] }).taskId, 'cp1');
-  // G3: 1 failure at 14:00 -> 6 h backoff not over at 17:00 -> rv1 (verdict) runs instead
-  assert.equal(decideRun({ now: LATE, openRows: [due, task('rv1')], state: failed(1), boardRows: [review] }).taskId, 'rv1');
+  // cp1's n failed runs start at day+hour, one hour apart; its attempt record's lastAt is the LAST failed run's start
+  // (recordStart writes both at the same instant). All before the 16:50 NOT-BEFORE time, so cp1 is still due.
+  const failed = (n, day, hour) => {
+    const at = (i) => `${day}T${String(hour + i).padStart(2, '0')}:00:00Z`;
+    const runs = Array.from({ length: n }, (_, i) => ({ taskId: 'cp1', startedAt: at(i), endedAt: at(i).replace(':00:00Z', ':05:00Z'), outcome: 'EXITED_ERROR' }));
+    return { runs, attempts: { ...state.attempts, cp1: { count: n, lastAt: at(n - 1) } } };
+  };
+  // G2: 3 consecutive failures block it outright, even when nothing else is open. The failures are a day old, so the
+  // G3 backoff (6 h x 2^2 = 24 h after 25th 12:00) is already over at 26th 17:00: only G2 can be the reason, and the
+  // SKIP carries cp1 in its blocked map (only the G2 branch writes it).
+  const g2 = decideRun({ now: LATE, openRows: [due], state: failed(3, '2026-11-25', 10), boardRows: [] });
+  assert.equal(g2.action, 'SKIP');
+  assert.equal(g2.reason, 'ALL_ATTEMPTED_RECENTLY');
+  assert.deepEqual(g2.blocked, { cp1: { failures: 3 } });
+  // control: the same fixture with 2 failures (under G2; G3 12 h after 25th 11:00 is over) IS picked
+  assert.equal(decideRun({ now: LATE, openRows: [due], state: failed(2, '2026-11-25', 10), boardRows: [] }).taskId, 'cp1');
+  // G3: 1 failure at 14:00 (run start = attempt lastAt) -> 6 h backoff not over at 17:00 -> rv1 (verdict) runs instead
+  const g3 = failed(1, '2026-11-26', 14);
+  assert.equal(g3.runs[0].startedAt, g3.attempts.cp1.lastAt);
+  assert.equal(decideRun({ now: LATE, openRows: [due, task('rv1')], state: g3, boardRows: [review] }).taskId, 'rv1');
+  // G3 alone: cp1 is not G2-blocked, it is simply not ready yet
+  const g3alone = decideRun({ now: LATE, openRows: [due], state: g3, boardRows: [] });
+  assert.equal(g3alone.reason, 'ALL_ATTEMPTED_RECENTLY');
+  assert.equal(g3alone.blocked, undefined);
+  // control: past the 6 h backoff (20:00) the same fixture is picked
+  assert.equal(decideRun({ now: new Date('2026-11-26T20:00:00Z'), openRows: [due], state: g3, boardRows: [] }).taskId, 'cp1');
 });
