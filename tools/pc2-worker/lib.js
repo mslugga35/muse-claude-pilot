@@ -32,7 +32,13 @@ export const WORKER_DEFAULTS = Object.freeze({
   // Work whenever there is work (owner 2026-11-25, T-20261125-05: "dont worry about the limit and work if i hit the
   // limit i hit the limit"). No fixed daily cap. When the subscription refuses calls, the worker pauses until the reset
   // time Claude Code reports, then resumes on its own. It never runs while paid extra usage is on (OVERAGE_GUARD).
-  fuseRunsPerDay: 40, // runaway fuse (a loop bug), not a work target: real runs take 15-45 min each
+  // Hard loop backstop ONLY (a bug that starts runs in a tight loop). It was 40 and acted as the real limiter: on 2026-12-03 it
+  // stopped work with ~16 trusted tasks waiting. The everyday limits are now per task (attempts, backoff, daily ceiling,
+  // consecutive failures) plus the usage ceiling below; this just has to be far above any legitimate day.
+  fuseRunsPerDay: 120,
+  // Usage ceiling: stop STARTING runs while a subscription window is at or above this fraction (0..1), until that window
+  // resets. Fed by the rate_limit_event of the previous run (no extra calls). Window names as Claude Code reports them.
+  usageCeiling: Object.freeze({ five_hour: 0.9, seven_day: 0.9 }),
   idleCheckPerDay: true, // with no open harness task: at most ONE short run per day (QUEUE EMPTY + next known item)
   minGapMinutes: 10, // between run starts (= the scheduler interval: back-to-back when there is work)
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
@@ -292,7 +298,7 @@ export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
   const lowMem = (state.periods || []).filter((p) => p.reason === 'LOW_MEMORY' && wallClock(new Date(p.from), cfg.timeZone).date === date)
     .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + 10);
   return {
-    fuseHit: hit('FUSE'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
+    fuseHit: hit('FUSE'), usageCeilingHit: hit('USAGE_CEILING'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
     lowMemoryLongestMinutes: lowMem.length ? Math.max(...lowMem) : 0,
     lowMemoryStreak: lowMem.some((m) => m >= cfg.lowMemoryAlertMinutes),
     blockedTasks: Object.entries(state.blocked || {}).map(([id, b]) => ({ id, since: b.since, failures: b.failures })),
@@ -330,13 +336,22 @@ export function readingFromStream(text, observedAt = new Date()) {
  * or a skip { reason, until? }:
  *  OVERAGE_GUARD: paid extra usage is on or in use. Owner rule: never spend it without approval, so no runs.
  *  LIMIT_PAUSE: the subscription refused calls; resume automatically after the reported reset time.
+ *  USAGE_CEILING: a window (five_hour / seven_day) is at or above cfg.usageCeiling; hold new runs until it resets.
  */
-export function usageGate(reading, now) {
+export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
   if (!reading) return null;
   if (reading.overageEnabled || reading.isUsingOverage) return { reason: 'OVERAGE_GUARD' };
   const refusals = [{ status: reading.status, resetsAt: reading.resetsAt }, ...Object.values(reading.windows || {})];
   for (const w of refusals) {
     if (/rejected/.test(String(w.status || '')) && w.resetsAt && now < w.resetsAt) return { reason: 'LIMIT_PAUSE', until: new Date(w.resetsAt).toISOString() };
+  }
+  // Usage ceiling (before the subscription refuses): a window at or above its threshold holds new runs until it resets.
+  // A reading whose window already reset is stale and ignored (the next run refreshes it).
+  for (const [name, limit] of Object.entries(cfg.usageCeiling || {})) {
+    const w = (reading.windows || {})[name];
+    if (w && Number.isFinite(w.utilization) && w.utilization >= limit && w.resetsAt && now < w.resetsAt) {
+      return { reason: 'USAGE_CEILING', window: name, utilization: w.utilization, until: new Date(w.resetsAt).toISOString() };
+    }
   }
   return null;
 }
@@ -383,7 +398,7 @@ export function runsToday(state, now, cfg = WORKER_DEFAULTS) {
  * running: true when a previous worker run is still alive (lock held).
  */
 export function decideRun({ now, openRows, state, running, paused, boardRows = null, freeMemoryMB = Infinity, cfg = WORKER_DEFAULTS }) {
-  const gate = usageGate(state.limits, now);
+  const gate = usageGate(state.limits, now, cfg);
   if (gate) return { action: 'SKIP', ...gate };
   if (paused) return { action: 'SKIP', reason: 'PAUSED' };
   if (!inWakeWindow(now, cfg)) return { action: 'SKIP', reason: 'OUT_OF_WINDOW' };
@@ -442,7 +457,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   };
   const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   const pick = ordered.find((t) => {
-    if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) return false; // G1
+    if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) { blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' }; return false; } // G1: repeat guard, reported so the owner sees it
     const a = attemptOf(state, t.id);
     if (!a) return true;
     const at = attemptAt(a);
@@ -459,8 +474,10 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
     if (fails === 0 && dueCheckpoint(t, at, now)) return true;
     if (a.count >= cfg.maxAttemptsPerTask) return false;
-    // G3: exponential backoff after failures (6 h, 12 h, ...); a run that did not fail keeps the plain retry delay
-    return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1);
+    // G3: exponential backoff (6 h, 12 h, 24 h ...). The exponent is the larger of the failure streak and the number of
+    // earlier attempts without new feedback, so a task that keeps coming back unchanged (OK runs, no board progress) waits
+    // longer each time instead of a flat retryAfterHours.
+    return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1, a.count - 1);
   });
   if (!pick) {
     const ceiling = tasks.length && tasks.every((t) => runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay);

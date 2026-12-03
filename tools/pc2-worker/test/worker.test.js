@@ -462,8 +462,8 @@ test('G6 owner-visible alerts: fuse hit, breaker opened, daily ceiling hit and b
   for (const r of ['FUSE', 'CIRCUIT_OPEN', 'TASK_DAILY_CEILING']) st = recordSkip(st, r, NOON);
   st.blocked = { a1: { since: NOON.toISOString(), failures: 3 } };
   const u = usageSummary(st, '2026-11-25');
-  assert.deepEqual(u.alerts, { fuseHit: true, circuitOpened: true, taskDailyCeilingHit: true, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
-  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, circuitOpened: false, taskDailyCeilingHit: false, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
+  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
+  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
 });
 
 test('checkOnce: a blocked task is logged once as TASK_BLOCKED and listed in usage-summary.json; repeated failures stop retries', async () => {

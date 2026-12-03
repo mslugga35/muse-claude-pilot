@@ -50,8 +50,13 @@ function trackBlocked(state, blocked, now, home) {
   const prev = state.blocked || {};
   const next = {};
   for (const [id, b] of Object.entries(blocked || {})) {
-    next[id] = prev[id] || { since: now.toISOString(), failures: b.failures };
-    if (!prev[id]) log(home, 'TASK_BLOCKED', { taskId: id, failures: b.failures, reason: 'consecutive failed runs; left for Muse/owner until new feedback' });
+    next[id] = prev[id] || { since: now.toISOString(), failures: b.failures, reason: b.reason };
+    if (!prev[id]) {
+      const why = b.reason === 'RUNS_PER_DAY'
+        ? 'repeat guard: daily run ceiling for this task; resumes tomorrow, or Muse can reassign it to the other machine on the board'
+        : 'consecutive failed runs; left for Muse/owner until new feedback';
+      log(home, 'TASK_BLOCKED', { taskId: id, failures: b.failures, reason: why });
+    }
   }
   return { ...state, blocked: next };
 }
@@ -128,7 +133,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
-      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, blocked: d.blocked, refused: refused.length ? refused : undefined });
+      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, blocked: d.blocked, refused: refused.length ? refused : undefined });
       if (!running) {
         try {
           const s = trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home);
