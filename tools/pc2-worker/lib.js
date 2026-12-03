@@ -172,7 +172,9 @@ const ISO_TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}
 // roundUp: sub-millisecond digits round UP (deadlines: never release early). Default truncates (blocked_at: a later
 // signal must still compare as later).
 export function strictTime(s, { roundUp = false } = {}) {
-  const m = ISO_TS.exec(String(s || ''));
+  // Only a primitive string is a timestamp: never coerce (['2026-…Z'] would pass, an object with a bad toString throws).
+  if (typeof s !== 'string') return null;
+  const m = ISO_TS.exec(s);
   if (!m) return null;
   const [y, mo, d, h, mi, sec] = m.slice(1, 7).map((v) => Number(v ?? 0)); // omitted seconds = 0
   const probe = new Date(0);
@@ -214,6 +216,17 @@ export function notBeforeSkip(task, now) {
   if (t === null) return 'NOT_BEFORE_INVALID';
   return +now < t ? 'NOT_BEFORE' : null;
 }
+/**
+ * A checkpoint is DUE when it has exactly one valid NOT-BEFORE line, that time has passed, and the task has not been
+ * attempted since then (attemptAt = its last valid attempt, or null when never attempted). Ordering only.
+ */
+export function dueCheckpoint(task, attemptAtMs, now) {
+  const lines = [...String(task.details || '').matchAll(/^[ \t]*NOT-BEFORE:(.*)$/gim)];
+  if (lines.length !== 1) return false;
+  const t = strictTime(lines[0][1].trim(), { roundUp: true });
+  if (t === null || +now < t) return false;
+  return attemptAtMs === null || attemptAtMs < t;
+}
 export function boardBlockedSkip(task, rows, now, state = {}, cfg = WORKER_DEFAULTS) {
   const note = String(task.blocked || '').trim();
   if (!note) return null;
@@ -244,9 +257,14 @@ export function reviewVerdictAt(task, rows, now) {
   }
   return null;
 }
+// An OWN attempt entry that is not a usable object (null, false, 0, '', a string...) is corrupt local state. It must
+// never look like "never attempted": every caller fails closed on it (never picked, never prioritised, never unparked).
+export const CORRUPT_ATTEMPT = Object.freeze({ corrupt: true });
 function attemptOfImpl(state, id) {
   const all = state && state.attempts;
-  return all && typeof all === 'object' && Object.hasOwn(all, id) && all[id] != null ? all[id] : null;
+  if (!all || typeof all !== 'object' || !Object.hasOwn(all, id)) return null; // genuinely no record
+  const v = all[id];
+  return v && typeof v === 'object' ? v : CORRUPT_ATTEMPT;
 }
 /** The attempt's lastAt as a strictly validated time, or null when the record is corrupt or its time is garbage. */
 export function attemptAt(a) { return a && typeof a === 'object' ? strictTime(a.lastAt) : null; }
@@ -410,7 +428,12 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   // Review verdicts outrank general feedback: on a busy board most tasks have some newer post (measured 12-02: 13 of
   // 31), so plain feedback-first did not put a CHANGES verdict on in-flight work ahead.
   const fresh = (t) => {
-    const at = attemptAt(attemptOf(state, t.id));
+    const a = attemptOf(state, t.id);
+    const at = attemptAt(a);
+    if (a && at === null) return 2; // corrupt record: no priority of any kind (it is also never picked)
+    // Charter §3.2: a deadline is acted on at the first poll at or after it. A checkpoint whose NOT-BEFORE time has
+    // passed (and that has not run since then) goes first in its lane, ahead of reviews and feedback.
+    if (dueCheckpoint(t, at, now)) return -1;
     if (at === null || !boardRows) return 2;
     const rv = reviewVerdictAt(t, boardRows, now);
     if (rv && +rv > at) return 0;
@@ -435,6 +458,11 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     if (fb && +fb > at) return true;
     const fails = consecutiveFailures(state, t.id, now, cfg);
     if (fails >= cfg.maxConsecutiveFailures) { blocked[t.id] = { failures: fails }; return false; } // G2
+    // A checkpoint whose NOT-BEFORE passed since its last attempt is a new scheduled run, not a retry (charter §3.2):
+    // it skips the plain retry delay and the attempts cap. A FAILING checkpoint (fails > 0) keeps the G3 backoff, so a
+    // broken checkpoint never hammers. Still bounded by G1 (daily per-task ceiling, above), G2 (consecutive failures,
+    // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
+    if (fails === 0 && dueCheckpoint(t, at, now)) return true;
     if (a.count >= cfg.maxAttemptsPerTask) return false;
     // G3: exponential backoff after failures (6 h, 12 h, ...); a run that did not fail keeps the plain retry delay
     return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1);
