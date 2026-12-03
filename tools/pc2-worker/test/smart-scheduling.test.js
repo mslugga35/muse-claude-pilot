@@ -95,3 +95,27 @@ test('owner-visible alerts include a usage-ceiling hit', () => {
   assert.equal(alertsFor(st, '2026-12-03').usageCeilingHit, true);
   assert.equal(usageSummary(st, '2026-12-03').fuse, 120);
 });
+
+test('min gap: short (2 min after it ended) after a clean run, full 10 min after a failed/unfinished run or near the ceiling', async () => {
+  const { gapMs } = await import('../lib.js');
+  const rows = [task('a1'), task('b2', { created_at: '2026-12-01T11:00:00Z' })];
+  const ok = (extra = {}) => ({ ...recordStart(empty(), 'a1', NOON), ...extra });
+  const end = (s, outcome, mins) => { const r = s.runs[s.runs.length - 1]; Object.assign(r, { outcome, endedAt: new Date(+NOON + mins * 60000).toISOString() }); return s; };
+  // clean 3-min run: next allowed at +5 min (3 + 2), not before
+  let s = end(ok(), 'EXITED_OK', 3);
+  assert.equal(gapMs(s, D), 5 * 60000);
+  assert.equal(decideRun({ now: new Date(+NOON + 4 * 60000), openRows: rows, state: s }).reason, 'MIN_GAP');
+  assert.equal(decideRun({ now: new Date(+NOON + 5 * 60000), openRows: rows, state: s }).action, 'RUN');
+  // failed run: full 10 min from start
+  s = end(ok(), 'EXITED_ERROR', 3);
+  assert.equal(gapMs(s, D), 10 * 60000);
+  assert.equal(decideRun({ now: new Date(+NOON + 6 * 60000), openRows: rows, state: s }).reason, 'MIN_GAP');
+  // still running / no end recorded: full gap
+  assert.equal(gapMs(ok(), D), 10 * 60000);
+  // near the usage ceiling (0.85 >= 0.9 - 0.1): conservative pace even after a clean run
+  s = end(ok({ limits: reading({ seven_day: win(0.85) }) }), 'EXITED_OK', 3);
+  assert.equal(gapMs(s, D), 10 * 60000);
+  // option removed via config: back to the flat gap
+  s = end(ok(), 'EXITED_OK', 3);
+  assert.equal(gapMs(s, { ...D, minGapAfterOkMinutes: undefined }), 10 * 60000);
+});

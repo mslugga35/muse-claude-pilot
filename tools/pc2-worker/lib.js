@@ -40,7 +40,10 @@ export const WORKER_DEFAULTS = Object.freeze({
   // resets. Fed by the rate_limit_event of the previous run (no extra calls). Window names as Claude Code reports them.
   usageCeiling: Object.freeze({ five_hour: 0.9, seven_day: 0.9 }),
   idleCheckPerDay: true, // with no open harness task: at most ONE short run per day (QUEUE EMPTY + next known item)
-  minGapMinutes: 10, // between run starts (= the scheduler interval: back-to-back when there is work)
+  minGapMinutes: 10, // between run starts after a failed, killed or unfinished run (or near the usage ceiling)
+  // After a clean run (EXITED_OK, ended) the next one may start this soon after it ENDED: 12-03 accounting showed the flat
+  // 10-min gap idled PC2 ~3.3 h/day with ~3-min runs and tasks waiting. Budget is still guarded by usageCeiling + fuse.
+  minGapAfterOkMinutes: 2,
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
   maxAttemptsPerTask: 3, // then it is left for Muse/owner with the evidence already on the board
   runTimeoutMinutes: 45, // the claude process is killed after this (was 60: one run held the only lane for an hour)
@@ -386,6 +389,26 @@ export function inactivitySummary(state, date, cfg = WORKER_DEFAULTS) {
   return { minutesByReason: byReason, periods: long.slice(-30) };
 }
 
+/**
+ * Required gap (ms) between run starts. Short (minGapAfterOkMinutes, counted from when the last run ENDED) only when
+ * the last run finished EXITED_OK and no usage window is within 0.1 of its ceiling; otherwise the full minGapMinutes
+ * from its start (failed/killed/unfinished runs, or close to the limit, keep the conservative pace).
+ */
+export function gapMs(state, cfg = WORKER_DEFAULTS) {
+  const runs = state.runs || [];
+  const last = runs.reduce((m, r) => (!m || Date.parse(r.startedAt) > Date.parse(m.startedAt) ? r : m), null);
+  if (!last) return cfg.minGapMinutes * MIN;
+  const windows = (state.limits && state.limits.windows) || {};
+  const nearCeiling = Object.entries(cfg.usageCeiling || {}).some(([name, limit]) => {
+    const u = windows[name] && windows[name].utilization;
+    return Number.isFinite(u) && u >= limit - 0.1;
+  });
+  const okGap = cfg.minGapAfterOkMinutes;
+  if (last.outcome !== 'EXITED_OK' || !last.endedAt || nearCeiling || !Number.isFinite(okGap)) return cfg.minGapMinutes * MIN;
+  // Measured from the start, so add the run's own length: start + duration + short gap.
+  return Math.max(0, Date.parse(last.endedAt) - Date.parse(last.startedAt)) + okGap * MIN;
+}
+
 /** Runs started on the same Eastern date as now. */
 export function runsToday(state, now, cfg = WORKER_DEFAULTS) {
   const today = wallClock(now, cfg.timeZone).date;
@@ -415,7 +438,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   if (all.length && !tasks.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
   if (runsToday(state, now, cfg) >= cfg.fuseRunsPerDay) return { action: 'SKIP', reason: tasks.length ? 'FUSE' : 'NO_HARNESS_TASKS' };
   const last = (state.runs || []).reduce((m, r) => Math.max(m, Date.parse(r.startedAt) || 0), 0);
-  if (last && now - last < cfg.minGapMinutes * MIN) return { action: 'SKIP', reason: tasks.length ? 'MIN_GAP' : 'NO_HARNESS_TASKS' };
+  if (last && now - last < gapMs(state, cfg)) return { action: 'SKIP', reason: tasks.length ? 'MIN_GAP' : 'NO_HARNESS_TASKS' };
   if (tasks.length === 0) {
     // Low-cost monitoring: one idle check per Eastern day, never more, and only after 08:00 ET so it lands in the
     // owner's day. Everything else about an empty queue is Muse's discovery job.
