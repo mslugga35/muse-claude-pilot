@@ -172,7 +172,9 @@ const ISO_TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}
 // roundUp: sub-millisecond digits round UP (deadlines: never release early). Default truncates (blocked_at: a later
 // signal must still compare as later).
 export function strictTime(s, { roundUp = false } = {}) {
-  const m = ISO_TS.exec(String(s || ''));
+  // Only a primitive string is a timestamp: never coerce (['2026-…Z'] would pass, an object with a bad toString throws).
+  if (typeof s !== 'string') return null;
+  const m = ISO_TS.exec(s);
   if (!m) return null;
   const [y, mo, d, h, mi, sec] = m.slice(1, 7).map((v) => Number(v ?? 0)); // omitted seconds = 0
   const probe = new Date(0);

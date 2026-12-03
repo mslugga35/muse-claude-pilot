@@ -57,3 +57,13 @@ conditions hold, with a backup of `%LOCALAPPDATA%\muse-ops-worker\app` first.
 A negative assertion (`notEqual(taskId, X)`) on a fixture where several gates apply proves nothing about which gate
 fired. Rule: a guard test asserts the guard's own signal (blocked map, reason) and has a control where only that
 guard changes. Mutation-check the guard before calling the test done.
+
+## Review cycle 2 (Codex)
+- Round 1 (full PR vs main 658f7b6, head a4ae3d7): CHANGES. C1 MEDIUM: `strictTime` coerced non-strings
+  (`String(s || '')`), so a JSON array `['<ISO>']` lastAt passed validation and an object with `toString: null` threw.
+  C2 LOW: the G2 test could pass with only G2's `return false` removed, because the attempt cap (also 3) rejected it.
+- Fix (bug class: coerced timestamps): `strictTime` returns null for any non-string, which covers attempt `lastAt` and
+  board `blocked_at` (all 3 callers). Test c2r1-C1: array / object / number lastAt is corrupt (skipped alone, peer runs,
+  stays parked under a Muse unpark signal, no throw) + string control. G2 test runs with `maxAttemptsPerTask: 10`.
+- Tests: `npm test` 188/188. Mutations: restoring the coercing `String(s || '')` fails c2r1-C1; removing only G2's
+  `return false` fails r2-C3. Both restored.

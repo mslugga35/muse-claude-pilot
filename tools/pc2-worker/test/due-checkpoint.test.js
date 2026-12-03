@@ -1,7 +1,7 @@
 // Charter §3.2: a due NOT-BEFORE checkpoint runs at the first poll at/after its time, ahead of reviews in its lane.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRun, dueCheckpoint, recordStart } from '../lib.js';
+import { decideRun, dueCheckpoint, recordStart, WORKER_DEFAULTS, strictTime, attemptAt } from '../lib.js';
 
 const LATE = new Date('2026-11-26T17:00:00Z');
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`, created_at: '2026-11-25T10:00:00Z', ...extra });
@@ -83,12 +83,15 @@ test('r2-C3: the minimum gap, G2 failure blocking and G3 backoff all still hold 
   // G2: 3 consecutive failures block it outright, even when nothing else is open. The failures are a day old, so the
   // G3 backoff (6 h x 2^2 = 24 h after 25th 12:00) is already over at 26th 17:00: only G2 can be the reason, and the
   // SKIP carries cp1 in its blocked map (only the G2 branch writes it).
-  const g2 = decideRun({ now: LATE, openRows: [due], state: failed(3, '2026-11-25', 10), boardRows: [] });
+  // The attempt cap (maxAttemptsPerTask, default 3) is raised so it cannot supply the rejection in G2's place: with G2's
+  // `return false` removed, the 3-failure fixture would run and this test fails (Codex c2r1-C2).
+  const cfgG2 = { ...WORKER_DEFAULTS, maxAttemptsPerTask: 10 };
+  const g2 = decideRun({ now: LATE, openRows: [due], state: failed(3, '2026-11-25', 10), boardRows: [], cfg: cfgG2 });
   assert.equal(g2.action, 'SKIP');
   assert.equal(g2.reason, 'ALL_ATTEMPTED_RECENTLY');
   assert.deepEqual(g2.blocked, { cp1: { failures: 3 } });
   // control: the same fixture with 2 failures (under G2; G3 12 h after 25th 11:00 is over) IS picked
-  assert.equal(decideRun({ now: LATE, openRows: [due], state: failed(2, '2026-11-25', 10), boardRows: [] }).taskId, 'cp1');
+  assert.equal(decideRun({ now: LATE, openRows: [due], state: failed(2, '2026-11-25', 10), boardRows: [], cfg: cfgG2 }).taskId, 'cp1');
   // G3: 1 failure at 14:00 (run start = attempt lastAt) -> 6 h backoff not over at 17:00 -> rv1 (verdict) runs instead
   const g3 = failed(1, '2026-11-26', 14);
   assert.equal(g3.runs[0].startedAt, g3.attempts.cp1.lastAt);
@@ -99,4 +102,28 @@ test('r2-C3: the minimum gap, G2 failure blocking and G3 backoff all still hold 
   assert.equal(g3alone.blocked, undefined);
   // control: past the 6 h backoff (20:00) the same fixture is picked
   assert.equal(decideRun({ now: new Date('2026-11-26T20:00:00Z'), openRows: [due], state: g3, boardRows: [] }).taskId, 'cp1');
+});
+
+// ---- Codex cycle 2 round 1 (C1: a non-string lastAt is corrupt, never coerced) ----
+test('c2r1-C1: array / object / number lastAt is CORRUPT: never picked, never due, never unparked; a peer runs; no throw', () => {
+  const badToString = { toString: null };
+  assert.equal(strictTime(['2026-11-26T09:00:00Z']), null);
+  assert.equal(strictTime(badToString), null); // String(obj) would throw here
+  assert.equal(strictTime(Date.parse('2026-11-26T09:00:00Z')), null);
+  assert.equal(strictTime('2026-11-26T09:00:00Z') !== null, true); // control: a real string still parses
+  for (const lastAt of [['2026-11-25T09:00:00Z'], badToString, Date.parse('2026-11-25T09:00:00Z')]) {
+    const s = { runs: [], attempts: { rv1: { count: 1, lastAt: '2026-11-25T09:00:00Z' }, cp1: { count: 1, lastAt } } };
+    assert.equal(attemptAt(s.attempts.cp1), null);
+    // alone: skipped (fail closed), not "never attempted"
+    assert.notEqual(decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z')], state: s, boardRows: [] }).taskId, 'cp1');
+    // an eligible peer still runs (no throw, no starvation)
+    assert.equal(decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z'), task('rv1')], state: s, boardRows: [review] }).taskId, 'rv1');
+    // parked + a qualifying Muse unpark signal: stays parked
+    const parked = task('cp1', { blocked: 'waiting on owner', blocked_at: '2026-11-25T15:00:00Z' });
+    const muse = [{ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: 'cp1 go', when: 'Yesterday, Wed, Nov 25, 11:50am EST' }];
+    assert.equal(boardBlockedSkip(parked, muse, LATE, s), 'BLOCKED_OWNER');
+  }
+  // control: the same record with a string lastAt IS picked when alone (proves the fixture is otherwise runnable)
+  const ok = { runs: [], attempts: { cp1: { count: 1, lastAt: '2026-11-25T09:00:00Z' } } };
+  assert.equal(decideRun({ now: LATE, openRows: [cp('2026-11-26T16:50:00Z')], state: ok, boardRows: [] }).taskId, 'cp1');
 });
