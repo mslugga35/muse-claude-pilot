@@ -9,7 +9,7 @@
 #   4. If the read-only Crosswalk key is not stored yet, runs ..\wake-poller\set-credentials.ps1 -Only crosswalk (hidden
 #      prompt; DPAPI-encrypted for this Windows user). Make the key first at crosswalk.to/keys: scope READ, room
 #      museclaudepilot. The key is never printed or written anywhere else.
-#   5. Runs install-worker.ps1 -Machine <Machine> (registers MuseOps-<Machine>Worker, every 10 min).
+#   5. Runs install-worker.ps1 -Machine <Machine> (registers MuseOps-<Machine>Worker, every 3 min).
 #   6. SELF-TEST: (a) one worker dry run (reads the board, starts nothing), which must log a CHECK line without
 #      CONFIG_ERROR / BOARD_READ_FAILED (proves the key works);
 #      (b) one capped headless Claude run that adds a SELF-TEST task for this machine's board name, claims it and checks
