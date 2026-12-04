@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, CrosswalkBoard, parseLinkedTaskId, parseTaskInfo, parseId, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
+  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, CrosswalkBoard, fixtureRunner, resolveStateFile, sleepSync, parseLinkedTaskId, parseTaskInfo, parseId, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
 } from '../autofail.js';
 
 const T0 = Date.parse('2026-12-04T15:00:00Z');
@@ -502,23 +502,77 @@ test('stale lock takeover creates a fresh lock atomically and never renames a lo
   second(); assert.ok(!fs.existsSync(`${file}.lock`));
 });
 
-test('reply parsers accept JSON and plain text, and fail closed on a task without a title', () => {
+
+// ---------- review round 4 ----------
+// Header lines captured from the live board (open on a post linked to a task, and on a post with no link).
+const LINKED = '--- post #mo0ees in museclaudepilot by you via <agent> on <date>, task: #jpxz1q (open) BUILD (owner v38): repeated ... ---';
+const UNLINKED = '--- post #mo0ees in museclaudepilot by you via <agent> on <date> BUILD (owner v38): repeated ... ---';
+test('parser: the verbatim linked header returns { id, status }; the no-link header returns null', () => {
+  assert.deepEqual(parseLinkedTaskId(`${LINKED}\nbody text`, 'mo0ees'), { id: 'jpxz1q', status: 'open' });
+  assert.deepEqual(parseLinkedTaskId(LINKED.replace('(open)', '(done)'), 'mo0ees'), { id: 'jpxz1q', status: 'done' });
+  assert.equal(parseLinkedTaskId(`${UNLINKED}\nbody mentions task: #zzzzzz (open) but not in the header`, 'mo0ees'), null);
+  assert.equal(parseLinkedTaskId('{"id":"mo0ees","task":null}', 'mo0ees'), null);
+  assert.equal(parseLinkedTaskId('[]', 'mo0ees'), null);
+});
+
+test('parser fails closed: header missing, other post id, JSON shapes, plain-text link formats all THROW', () => {
+  const bad = [
+    '', 'nothing useful', 'Post p1abc\nlinked task: t9x8y7', 'task: #jpxz1q (open)', // no header line
+    '{"id":"mo0ees","task":"jpxz1q"}', '{"id":"mo0ees","tasks":[{"id":"jpxz1q"}]}', '{"id":"mo0ees"}', '{"tasks":[1]}', // JSON, not an explicit null/[]
+    LINKED.replace('#mo0ees', '#other1'), // a different post
+    LINKED.replace('post #mo0ees in', 'post #mo0ees2 in'), // id that only starts with ours
+    '--- post #mo0ees in museclaudepilot ..., task: #(open) x ---', // link marker but unreadable
+  ];
+  for (const text of bad) assert.throws(() => parseLinkedTaskId(text, 'mo0ees'), /open reply|bad anchor/, `should throw: ${text.slice(0, 50)}`);
+  assert.throws(() => parseLinkedTaskId(LINKED, 'bad id!'), /bad anchor/);
+});
+
+test('reply parsers: ids and task info', () => {
   assert.equal(parseId('{"id":"abc123"}'), 'abc123'); assert.equal(parseId('posted id: k3n9x2'), 'k3n9x2'); assert.equal(parseId('nothing'), null);
-  assert.equal(parseLinkedTaskId('{"id":"p1","task":"t9x8y7"}', 'p1'), 't9x8y7');
-  assert.equal(parseLinkedTaskId('{"id":"p1","tasks":[{"id":"t9x8y7"}]}', 'p1'), 't9x8y7');
-  assert.equal(parseLinkedTaskId('Post p1abc\nlinked task: t9x8y7', 'p1abc'), 't9x8y7');
-  assert.equal(parseLinkedTaskId('{"id":"p1","task":null}', 'p1'), null); assert.equal(parseLinkedTaskId('Post p1abc\nno link', 'p1abc'), null);
   assert.deepEqual(parseTaskInfo('{"id":"t","title":"[AUTOFAIL] j: x","status":"done"}'), { title: '[AUTOFAIL] j: x', done: true });
   assert.deepEqual(parseTaskInfo('title: [AUTOFAIL] j: x\nstatus: open'), { title: '[AUTOFAIL] j: x', done: false });
   assert.throws(() => parseTaskInfo('{"id":"t"}'), /no title/);
 });
 
-test('CrosswalkBoard.findLinkedTask: linked [AUTOFAIL] task, none linked, foreign task, open failure', async () => {
-  const mk = (open, get) => { const b = new CrosswalkBoard({ key: 'k' }); b.tool = async (name) => { if (name === 'open') return open(); return get(); }; return b; };
-  const linked = mk(() => '{"id":"an1x","task":"tk77"}', () => '{"id":"tk77","title":"[AUTOFAIL] j: x","status":"open"}');
-  assert.deepEqual(await linked.findLinkedTask('an1x'), { id: 'tk77', title: '[AUTOFAIL] j: x', done: false });
-  assert.equal(await mk(() => '{"id":"an1x","task":null}', () => '').findLinkedTask('an1x'), null);
-  assert.equal(await mk(() => '{"id":"an1x","task":"tk77"}', () => '{"title":"other","status":"open"}').findLinkedTask('an1x'), null);
-  await assert.rejects(() => mk(() => { throw new Error('open failed'); }, () => '').findLinkedTask('an1x'), /open failed/);
-  await assert.rejects(() => mk(() => '{"id":"zzzz"}', () => '').findLinkedTask('an1x'), /not in reply/);
+test('CrosswalkBoard.findLinkedTask: linked [AUTOFAIL] task, none linked, foreign task; unreadable replies throw', async () => {
+  const mk = (open, get) => { const b = new CrosswalkBoard({ key: 'k' }); b.tool = async (name) => (name === 'open' ? open() : get()); return b; };
+  const info = '{"id":"jpxz1q","title":"[AUTOFAIL] j: x","status":"open"}';
+  assert.deepEqual(await mk(() => LINKED, () => info).findLinkedTask('mo0ees'), { id: 'jpxz1q', title: '[AUTOFAIL] j: x', done: false });
+  assert.equal((await mk(() => LINKED.replace('(open)', '(done)'), () => info).findLinkedTask('mo0ees')).done, true);
+  assert.equal(await mk(() => UNLINKED, () => info).findLinkedTask('mo0ees'), null);
+  assert.equal(await mk(() => LINKED, () => '{"title":"other","status":"open"}').findLinkedTask('mo0ees'), null);
+  await assert.rejects(() => mk(() => { throw new Error('open failed'); }, () => '').findLinkedTask('mo0ees'), /open failed/);
+  await assert.rejects(() => mk(() => '{"id":"mo0ees","task":"jpxz1q"}', () => info).findLinkedTask('mo0ees'), /open reply/);
+});
+
+test('lifecycle from fixtures: two polls create ONE [TEST] task, a third poll with a newer OK closes it', async () => {
+  const fx = (n) => fixtureRunner(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', 'fixtures', n));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'af-'));
+  const prod = resolveStateFile({ stateDir: dir }); const file = resolveStateFile({ stateDir: dir, label: 'TEST' });
+  assert.notEqual(file, prod); assert.match(file, /autofail-state-TEST\.json$/);
+  const b = fakeBoard();
+  const go = (name, iso) => run({ runSsh: fx(name), board: b, stateFile: file, now: new Date(iso), label: 'TEST' });
+  const r1 = await go('fail-1.txt', '2026-12-04T15:01:00Z'); assert.equal(r1.ok, true); assert.equal(b.tasks.length, 0);
+  const r2 = await go('fail-2.txt', '2026-12-04T15:06:00Z'); assert.equal(r2.ok, true);
+  assert.equal(b.tasks.length, 1); assert.ok(b.tasks[0].title.startsWith('[AUTOFAIL][TEST] fixture-job:'));
+  assert.match([...b.anchors.keys()][0], /^autofail-autofail:test-[0-9a-f]{12}-2026-12-04$/);
+  const r3 = await go('ok.txt', '2026-12-04T15:11:00Z'); assert.equal(r3.ok, true);
+  assert.equal(b.done.length, 1); assert.equal(b.done[0].id, 'tk1');
+  assert.equal(fs.existsSync(prod), false); // production state untouched
+});
+
+test('run-autofail.ps1: DPAPI key file, key set only for the child, never echoed, missing key logs AUTOFAIL_KEY_MISSING', () => {
+  const ps = fs.readFileSync(new URL('../run-autofail.ps1', import.meta.url), 'utf8');
+  assert.match(ps, /board-key\.dpapi/); assert.match(ps, /ConvertTo-SecureString/); assert.match(ps, /AUTOFAIL_KEY_MISSING/);
+  assert.match(ps, /exit 2/); assert.match(ps, /Remove-Item Env:CROSSWALK_AUTOFAIL_KEY/);
+  assert.ok(!/Write-Host|Write-Output|Out-File|echo /i.test(ps)); // nothing prints
+  assert.ok(!/Add-Content[^\n]*\$env:CROSSWALK/i.test(ps)); // the key never reaches a log line
+});
+
+test('lock race: if the token in the lock file changed after 50 ms, the run exits and leaves the other lock alone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'af-')); const file = path.join(dir, 'autofail-state.json'); const lock = `${file}.lock`;
+  const r = acquireLock(file, Date.now(), 15 * 60 * 1000, () => fs.writeFileSync(lock, JSON.stringify({ token: 'someone-else', at: new Date().toISOString() })));
+  assert.equal(r, null);
+  assert.equal(JSON.parse(fs.readFileSync(lock, 'utf8')).token, 'someone-else');
+  const t0 = Date.now(); sleepSync(50); assert.ok(Date.now() - t0 >= 45);
 });

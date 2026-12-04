@@ -146,9 +146,12 @@ export function defaultStateFile(env = process.env) {
   const dir = env.AUTOFAIL_STATE_DIR || path.join(env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'muse-ops-worker');
   return path.join(dir, 'autofail-state.json');
 }
-export function resolveStateFile({ stateDir, env = process.env } = {}) {
-  return stateDir ? path.join(stateDir, 'autofail-state.json') : defaultStateFile(env);
+export function resolveStateFile({ stateDir, env = process.env, label = '' } = {}) {
+  const base = stateDir ? path.join(stateDir, 'autofail-state.json') : defaultStateFile(env);
+  return label ? base.replace(/\.json$/, `-${label}.json`) : base; // a labelled (test) run never shares production state
 }
+/** Replaces the ssh runner with recorded output (--fixture): no network, nothing on Hetzner is touched. */
+export function fixtureRunner(file) { return async () => fs.readFileSync(file, 'utf8'); }
 export function loadState(file) {
   if (!fs.existsSync(file)) return { version: 1, keys: {}, day: { date: '', created: 0 } };
   const s = JSON.parse(fs.readFileSync(file, 'utf8')); // corrupt file throws: fail closed
@@ -170,7 +173,8 @@ export function saveState(file, state) {
  * 'wx' fails on a fresh file and we back off. staleMs (15 min) MUST exceed the longest possible run: the ssh timeout
  * (60 s) plus every board call (20 s each), or a live run could lose its lock.
  */
-export function acquireLock(file, now = Date.now(), staleMs = 15 * 60 * 1000) {
+export const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+export function acquireLock(file, now = Date.now(), staleMs = 15 * 60 * 1000, wait = () => sleepSync(50)) {
   const lock = `${file}.lock`;
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const token = `${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
@@ -178,6 +182,9 @@ export function acquireLock(file, now = Date.now(), staleMs = 15 * 60 * 1000) {
     try {
       const fd = fs.openSync(lock, 'wx');
       fs.writeSync(fd, JSON.stringify({ token, at: new Date(now).toISOString() })); fs.closeSync(fd);
+      // Race check: after 50 ms our random token must still be what the lock file holds, else another run won: exit.
+      wait();
+      try { if (JSON.parse(fs.readFileSync(lock, 'utf8')).token !== token) return null; } catch { return null; }
       return () => { try { if (JSON.parse(fs.readFileSync(lock, 'utf8')).token === token) fs.rmSync(lock, { force: true }); } catch { /* gone or not ours */ } };
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
@@ -196,7 +203,7 @@ const iso = (ms) => new Date(ms).toISOString();
 const shortCause = (c) => redactSecrets(c).replace(/\s+/g, ' ').trim().slice(0, 70);
 const sha1 = (s) => crypto.createHash('sha1').update(String(s)).digest('hex');
 /** Unique marker written into the task details; used to find our own task if the add reply was lost. */
-export const tagFor = (key) => `autofail:${sha1(key).slice(0, 12)}`;
+export const tagFor = (key, label = '') => `autofail:${label ? `${label.toLowerCase()}-` : ''}${sha1(key).slice(0, 12)}`;
 
 function taskDetails(ks, now) {
   const isUnit = ks.kind === 'unit';
@@ -240,7 +247,9 @@ const ours = (t) => t && typeof t.id === 'string' && String(t.title || '').start
  * idempotency key. A later poll finds a pending key's task by tag and adopts it instead of creating another.
  * A board error leaves that key unhandled (retried next poll) and is returned in errors.
  */
-export async function processPoll({ parsed, state, board, now = new Date(), persist = () => {} }) {
+export async function processPoll({ parsed, state, board, now = new Date(), persist = () => {}, label = '' }) {
+  if (label && !/^[A-Za-z0-9]{1,12}$/.test(label)) throw new Error('bad label');
+  const prefix = label ? `[AUTOFAIL][${label}]` : '[AUTOFAIL]'; // a labelled run never shares a tag or a title prefix with production
   const nowMs = +now; const today = iso(nowMs).slice(0, 10);
   const actions = []; const errors = [];
   if (state.day.date !== today) state.day = { date: today, created: 0 };
@@ -328,8 +337,8 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         if (state.day.created >= CONFIG.dailyNewCap) { overflow.push(ks); continue; }
       }
       creating = true;
-      const title = `[AUTOFAIL] ${ks.job}: ${shortCause(ks.causeRaw)}`.slice(0, 200);
-      const tag = tagFor(ks.key);
+      const title = `${prefix} ${ks.job}: ${shortCause(ks.causeRaw)}`.slice(0, 200);
+      const tag = tagFor(ks.key, label);
       const id = await createWithAnchor({ h: ks, f: { tag: 'pendingTag', anchor: 'anchorId' }, tag, brief: `[AUTOFAIL-ANCHOR] ${tag} ${ks.job}`.slice(0, 300), today,
         spec: { title, for: CONFIG.assignee, details: taskDetails(ks, now) }, board, persist });
       adopt(ks, id); actions.push({ type: 'CREATE', key: ks.key, task: id, title });
@@ -348,7 +357,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         await board.addPost({ brief: `[AUTOFAIL] rollup: ${overflow.length} more failing`, body: list, task: state.day.rollupTaskId, idempotencyKey: `autofail-roll-${today}-${digest}` });
         actions.push({ type: 'ROLLUP_UPDATE', task: state.day.rollupTaskId, keys: overflow.map((k) => k.key) });
       } else {
-        const tag = `autofail:roll-${today}`;
+        const tag = `autofail:${label ? `${label.toLowerCase()}-` : ''}roll-${today}`;
         let id = null;
         if (state.day.rollupPending && state.day.rollupAnchorId) {
           const t = await board.findLinkedTask(state.day.rollupAnchorId);
@@ -356,7 +365,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         }
         if (!id) {
           id = await createWithAnchor({ h: state.day, f: { tag: 'rollupPending', anchor: 'rollupAnchorId' }, tag, brief: `[AUTOFAIL-ANCHOR] ${tag} rollup`, today, board, persist,
-            spec: { title: `[AUTOFAIL] rollup: ${overflow.length} more failing services (daily cap of ${CONFIG.dailyNewCap} reached)`, for: CONFIG.assignee, details: `Past the daily cap of ${CONFIG.dailyNewCap} new auto-tasks (UTC day). Still failing:\n${list}\nOpened automatically by tools/autofail (no LLM).` } });
+            spec: { title: `${prefix} rollup: ${overflow.length} more failing services (daily cap of ${CONFIG.dailyNewCap} reached)`, for: CONFIG.assignee, details: `Past the daily cap of ${CONFIG.dailyNewCap} new auto-tasks (UTC day). Still failing:\n${list}\nOpened automatically by tools/autofail (no LLM).` } });
         }
         state.day.rollupTaskId = id; state.day.rollupPending = null; state.day.rollupAnchorId = null;
         actions.push({ type: 'ROLLUP', task: id, keys: overflow.map((k) => k.key) });
@@ -379,15 +388,27 @@ const validId = (x) => (/^\w{2,20}$/.test(String(x ?? '')) ? String(x) : null);
 export function parseId(text) {
   try { const o = JSON.parse(text); return validId(o?.id ?? o?.post_id ?? o?.task_id ?? o?.task?.id ?? o?.post?.id); } catch { return validId(/"?\b(?:id|post_id|task_id)"?\s*[:=]\s*"?(\w{2,20})/i.exec(String(text))?.[1]); }
 }
-/** Linked task id from an opened post, or null. */
+/**
+ * Linked task of an opened anchor post, from the FIRST header line of the real `open` reply:
+ *   --- post #<anchorId> in <crosswalk> by ... on <date>, task: #<taskId> (<status>) <brief> ---
+ * Returns { id, status } when the header carries `task: #id (status)`, null ONLY when the header is present and has no
+ * `task: #` (the explicit no-link signal; JSON `task: null` / `[]` also count). Everything else THROWS (unknown: the
+ * caller stays pending and creates nothing): header not found, other post id, JSON-shaped replies, other formats.
+ */
 export function parseLinkedTaskId(text, anchorId) {
-  try {
-    const o = JSON.parse(text); const c = o?.task ?? o?.task_id ?? o?.linked_task ?? o?.linked_tasks?.[0] ?? o?.tasks?.[0] ?? o?.post?.task ?? null;
-    return validId(c && typeof c === 'object' ? c.id : c);
-  } catch {
-    const id = validId(/\b(?:linked[_ ]tasks?|task(?:[_ ]id)?)\b"?\s*[:=]\s*"?(\w{2,20})/i.exec(String(text))?.[1]);
-    return id && !/^(none|null|nil)$/i.test(id) && id !== anchorId ? id : null;
+  if (!/^\w{2,20}$/.test(String(anchorId))) throw new Error('bad anchor id');
+  const raw = String(text ?? '');
+  if (/^\s*[\[{]/.test(raw)) {
+    let o; try { o = JSON.parse(raw); } catch { throw new Error('open reply: unparseable'); }
+    if ((Array.isArray(o) && o.length === 0) || (o && typeof o === 'object' && !Array.isArray(o) && Object.hasOwn(o, 'task') && o.task === null)) return null;
+    throw new Error('open reply: unexpected JSON shape');
   }
+  const head = raw.split(/\r?\n/).find((l) => l.startsWith(`--- post #${anchorId} in `));
+  if (!head) throw new Error('open reply: anchor post header not found');
+  const m = /\btask: #([a-z0-9]{4,12}) \((\w+)\)/.exec(head);
+  if (m) return { id: m[1], status: m[2].toLowerCase() };
+  if (/\btask: #/.test(head)) throw new Error('open reply: unreadable task link');
+  return null;
 }
 /** { title, done } from a tasks get reply. Throws when there is no title (unknown: fail closed). */
 export function parseTaskInfo(text) {
@@ -438,11 +459,10 @@ export class CrosswalkBoard extends Crosswalk {
   async findLinkedTask(anchorId) {
     if (!/^\w{2,20}$/.test(String(anchorId))) throw new Error('bad anchor id');
     const text = await this.tool('open', { ids: [anchorId], peek: true });
-    if (!String(text).includes(anchorId)) throw new Error('crosswalk open: anchor post not in reply');
-    const id = parseLinkedTaskId(text, anchorId);
-    if (!id) return null;
-    const info = parseTaskInfo(await this.tool('tasks', { action: 'get', id }));
-    return info.title.startsWith('[AUTOFAIL]') ? { id, title: info.title, done: info.done } : null;
+    const link = parseLinkedTaskId(text, anchorId); // throws unless the header is clear
+    if (!link) return null;
+    const info = parseTaskInfo(await this.tool('tasks', { action: 'get', id: link.id }));
+    return info.title.startsWith('[AUTOFAIL]') ? { id: link.id, title: info.title, done: link.status === 'done' || info.done } : null;
   }
   addPost({ brief, body, task, idempotencyKey }) {
     return this.tool('post', { crosswalk: CONFIG.boardName, brief, body, task, fyi: true, idempotency_key: idempotencyKey });
@@ -460,7 +480,7 @@ export function dryBoard() {
 }
 
 /** Full run. Returns { actions, errors, ok }. Never writes to the board or state on a read/parse failure. A concurrent run exits untouched. */
-export async function run({ runSsh, board, stateFile, now = new Date(), dryRun = false, log = () => {} }) {
+export async function run({ runSsh, board, stateFile, now = new Date(), dryRun = false, log = () => {}, label = '' }) {
   const release = dryRun ? () => {} : acquireLock(stateFile, +now);
   if (!release) { log('another run holds the lock; exiting'); return { actions: [], errors: [], ok: true, skipped: 'LOCKED', events: 0 }; }
   try {
@@ -469,7 +489,7 @@ export async function run({ runSsh, board, stateFile, now = new Date(), dryRun =
       log(`ERROR ${redactSecrets(e.message)}`); return { actions: [], errors: [redactSecrets(e.message)], ok: false };
     }
     const state = loadState(stateFile);
-    const { actions, errors } = await processPoll({ parsed, state, board: dryRun ? dryBoard() : board, now, persist: () => { if (!dryRun) saveState(stateFile, state); } });
+    const { actions, errors } = await processPoll({ parsed, state, board: dryRun ? dryBoard() : board, now, label, persist: () => { if (!dryRun) saveState(stateFile, state); } });
     if (!dryRun) saveState(stateFile, state); // also stores the consecutive-poll counters
     return { actions, errors, ok: errors.length === 0, events: parsed.events.length, unmatched: parsed.unmatched };
   } finally { release(); }
