@@ -54,12 +54,13 @@ const repoOf = (c) => (/mslugga35\/([\w.-]+)/.exec(c || '') || /gh-file\.js ([\w
 const g = (tool_name, tool_input, o = { taskId: 'r1', repo: repoOf(tool_input?.command) }) => guardDecision({ tool_name, tool_input }, o).block;
 
 test('a review run reads only the repo its own task names', () => {
+  assert.equal(guardDecision({ tool_name: 'Bash', tool_input: { command: `node ${reviewReaderPath()} secret-repo a32697b "x -R mslugga35/allowed"` } }, { taskId: 'r1', repo: 'allowed' }).block, true, 'a path cannot pose as the repo');
   assert.equal(reviewRepo('[REVIEW] mslugga35/peteypete-hoodies#1 @a32697b'), 'peteypete-hoodies');
   for (const t of ['[REVIEW] other/x#1', '[REVIEW] something', undefined]) assert.equal(reviewRepo(t), '');
   const run = (command, repo) => g('Bash', { command }, { taskId: 'r1', repo });
   for (const c of ['gh pr view 1 -R mslugga35/peteypete-hoodies', 'gh pr diff 1 -R mslugga35/peteypete-hoodies', `node ${reviewReaderPath()} peteypete-hoodies a32697b package.json`]) {
     assert.equal(run(c, 'peteypete-hoodies'), false, c);
-    for (const other of ['thehiddenbag', 'peteypete', '']) assert.equal(run(c, other), true, `${c} / ${other}`);
+    for (const other of ['thehiddenbag', 'peteypete', 'undefined', '']) assert.equal(run(c, other), true, `${c} / ${other}`);
   }
 });
 

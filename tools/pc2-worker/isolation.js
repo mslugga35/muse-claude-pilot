@@ -77,7 +77,9 @@ const BASH_FORMS = [
 export function reviewRepo(title) {
   return (/^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#\d{1,6}\b/i.exec(String(title || '')) || [])[1] || '';
 }
-const commandRepo = (c) => (/ -R mslugga35\/([\w.-]+)/.exec(c) || /gh-file\.js ([\w.-]+) /.exec(c) || [])[1];
+// Read from its fixed position in the two command forms, never searched for: a quoted path may contain spaces and "-R".
+const READER_REPO = new RegExp(`^node ${escapeRe(reviewReaderPath())} ([\\w.-]+) `);
+const commandRepo = (c) => (/^gh pr [a-z]+ \d+ -R mslugga35\/([\w.-]+)(?: |$)/.exec(c) || READER_REPO.exec(c) || [])[1];
 function reviewBlock(tool, input, taskId, devRoot, repo) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
