@@ -81,11 +81,12 @@ try {
   $pwPlain = [Convert]::ToBase64String($bytes) + 'aZ9!'
   $pw = ConvertTo-SecureString $pwPlain -AsPlainText -Force
   if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Set-LocalUser -Name $user -Password $pw; Enable-LocalUser $user }
-  else { New-LocalUser -Name $user -Password $pw -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Muse ops worker: automation identity, standard user' | Out-Null }
+  else { New-LocalUser -Name $user -Password $pw -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Muse ops worker (standard automation user)' | Out-Null }
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user -ErrorAction SilentlyContinue
   if (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.Name -like "*\$user" }) { throw "$user is an Administrator; the worker must be a standard user." }
   $sid = (Get-LocalUser $user).SID.Value
-  New-Item -Force -Path $hideKey | Out-Null; New-ItemProperty -Force -Path $hideKey -Name $user -Value 0 -PropertyType DWord | Out-Null
+  # Never New-Item -Force on an existing key: it would wipe the other hidden accounts listed there.
+  if (-not (Test-Path $hideKey)) { New-Item -Force -Path $hideKey | Out-Null }; New-ItemProperty -Force -Path $hideKey -Name $user -Value 0 -PropertyType DWord | Out-Null
   if (-not $native) { icacls $claudeDir /grant "*${sid}:(OI)(CI)RX" /T /Q | Out-Null }
 
   Step "Read-only code, config and instructions in $base"

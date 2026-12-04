@@ -16,6 +16,8 @@ try {
   $g = [Console]::In.ReadLine()
   if (-not $g) { throw 'missing github token' }
   # gh keeps it in this user's own credential store; git uses it through gh. No environment variable.
+  # Continue: under Stop, PowerShell 5.1 turns any stderr line of a 2>$null command into an error. The exit code decides.
+  $ErrorActionPreference = 'Continue'
   $g | & gh auth login --hostname github.com --git-protocol https --with-token 2>$null
   $g = $null
   if ($LASTEXITCODE -ne 0) { throw 'gh auth login failed (check the GitHub token)' }
