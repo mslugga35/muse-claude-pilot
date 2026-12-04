@@ -46,12 +46,13 @@ function loadCfg(home, profile) {
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
-function trackBlocked(state, blocked, now, home) {
+export function trackBlocked(state, blocked, now, home) {
   const prev = state.blocked || {};
   const next = {};
   for (const [id, b] of Object.entries(blocked || {})) {
-    next[id] = prev[id] || { since: now.toISOString(), failures: b.failures, reason: b.reason };
-    if (!prev[id]) {
+    const same = prev[id] && prev[id].reason === b.reason;
+    next[id] = same ? { ...prev[id], failures: b.failures } : { since: now.toISOString(), failures: b.failures, reason: b.reason };
+    if (!same) {
       const why = b.reason === 'RUNS_PER_DAY'
         ? 'repeat guard: daily run ceiling for this task; resumes tomorrow, or Muse can reassign it to the other machine on the board'
         : 'consecutive failed runs; left for Muse/owner until new feedback';

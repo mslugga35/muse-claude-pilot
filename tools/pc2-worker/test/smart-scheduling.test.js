@@ -252,3 +252,17 @@ test('C1/C2/C4: RUNS_PER_DAY blocks are returned on RUN decisions too, alerts ca
   assert.equal(D.checkIntervalMinutes, 3);
   assert.equal(usageSummary(recordSkip(empty(), 'MIN_GAP', NOON), '2026-12-03').inactivity.minutesByReason.MIN_GAP, 3);
 });
+
+test('round 2: daily-cap blocks survive a pace-hold SKIP; a stale window never shortens the gap rule', async () => {
+  const { gapMs } = await import('../lib.js');
+  let s = { ...empty(), ...week(0.5) };
+  for (let i = 0; i < D.hardMaxRunsPerTaskPerDay; i += 1) s = recordStart(s, 'a1', new Date(+at(70) - (80 - i * 10) * 60000));
+  const d = decideRun({ now: at(70), openRows: [task('a1')], state: s });
+  assert.deepEqual([d.reason, d.blocked], ['AHEAD_OF_BUDGET', { a1: { failures: 0, reason: 'RUNS_PER_DAY' } }]);
+  // gap: a seven_day window at 0.85 whose reset passed (seconds or ms) is ignored, so the short gap applies
+  const run = { taskId: 'a1', startedAt: NOON.toISOString(), endedAt: new Date(+NOON + 3 * 60000).toISOString(), outcome: 'EXITED_OK' };
+  for (const resetsAt of [(+NOON - H) / 1000, +NOON - H]) {
+    const st = { runs: [run], attempts: {}, limits: reading({ seven_day: { utilization: 0.85, resetsAt, status: 'allowed' } }) };
+    assert.equal(gapMs(st, { ...D, weeklyPace: { ...D.weeklyPace, enabled: false } }, NOON), 5 * 60000);
+  }
+});

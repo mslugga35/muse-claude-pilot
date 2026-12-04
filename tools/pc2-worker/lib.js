@@ -475,7 +475,8 @@ export function gapMs(state, cfg = WORKER_DEFAULTS, now = new Date()) {
   const windows = (state.limits && state.limits.windows) || {};
   const nearCeiling = Object.entries(windows).some(([name, w]) => {
     const limit = ceilingFor(name, cfg);
-    return limit !== undefined && w && Number.isFinite(w.utilization) && w.utilization >= limit - 0.1;
+    const at = w && toMs(w.resetsAt); // a window that already reset is stale: ignore it, as the ceiling gate does
+    return limit !== undefined && w && Number.isFinite(w.utilization) && at && +now < at && w.utilization >= limit - 0.1;
   });
   const okGap = cfg.minGapAfterOkMinutes;
   if (last.outcome !== 'EXITED_OK' || !last.endedAt || nearCeiling || !Number.isFinite(okGap)) return cfg.minGapMinutes * MIN;
@@ -566,11 +567,11 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const hold = paceGate(state, now, cfg);
   const exempt = (t) => /^\s*\[P0\]/i.test(String(t.title || '')) || dueCheckpoint(t, attemptAt(attemptOf(state, t.id)), now);
   const pool = hold && hold.reason === 'AHEAD_OF_BUDGET' ? tasks.filter(exempt) : tasks;
-  if (hold && !pool.length) return { action: 'SKIP', ...hold, open: tasks.length, blocked: undefined };
-  const ordered = [...pool].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   // G1 blocks are computed for EVERY candidate up front so they are reported on RUN as well as SKIP decisions.
   for (const t of tasks) if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' };
   const blockedOut = Object.keys(blocked).length ? blocked : undefined;
+  if (hold && !pool.length) return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedOut };
+  const ordered = [...pool].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   const pick = ordered.find((t) => {
     if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) { blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' }; return false; } // G1: repeat guard, reported so the owner sees it
     const a = attemptOf(state, t.id);
