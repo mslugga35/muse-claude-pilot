@@ -36,6 +36,11 @@ export function guardDecision(raw, { legacy = false } = {}) {
   // Only the board's MCP server may be used (Gmail, Drive, other connectors can reach employer mail and files).
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
+  // Dedicated identity: the board is for working its own task. It cannot add, reassign or delete tasks, or message outside the board.
+  if (!legacy && /^mcp__crosswalk__tasks$/i.test(tool) && !['list', 'get', 'status', 'claim', 'release', 'done', 'block'].includes(p.tool_input?.action)) return { block: true, reason: 'isolation-guard: this worker may only read, claim, release, block or finish tasks' };
+  if (!legacy && /^mcp__crosswalk__post$/i.test(tool) && p.tool_input?.to !== undefined) return { block: true, reason: 'isolation-guard: posts go to the board only' };
+  // Nothing that prints or opens the worker's own sign-ins (GitHub token, Claude login).
+  if (!legacy && /\bgh(\.exe)?["']?\s+(auth|config|secret)\b|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json|credential\s+(fill|get)/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
   // No local files through the web tools.
   if (/^web(fetch|search)$/i.test(tool) && /file:/i.test(blob)) return { block: true, reason: 'isolation-guard: file: URLs are not allowed' };
   // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off), nor its

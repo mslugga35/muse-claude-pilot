@@ -44,7 +44,8 @@ function loadCfg(home, profile) {
   try { over = JSON.parse(fs.readFileSync(path.join(configDir(home), 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
   const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
-  return { ...WORKER_DEFAULTS, ...over, ...fromProfile };
+  // A dedicated identity runs reviews only (owner v52); config.json cannot change that.
+  return { ...WORKER_DEFAULTS, ...over, ...fromProfile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -263,13 +264,26 @@ export function writeIsolationSettings(home) {
   return file;
 }
 
+/**
+ * Reviews-only tool list (owner v52, Option A). The env scrub that protects the run's keys switches auto mode off, so every tool
+ * must be named. Only these exist or are allowed: board tasks/posts, files inside the run's own folder, and READ-ONLY GitHub
+ * commands. No Edit/Write, no git, no general shell. Mode is 'default' on purpose: anything not listed is denied.
+ */
+export function reviewReader() { return fileURLToPath(new URL('./gh-file.js', import.meta.url)).replace(/\\/g, '/'); }
+export function reviewToolArgs() {
+  const allowed = ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__open', 'mcp__crosswalk__post',
+    'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`];
+  return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Bash,ToolSearch', '--allowedTools', allowed.join(',')];
+}
+
 function runClaude({ home, cfg, taskId, spawnImpl }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
   try { settingsFile = writeIsolationSettings(home); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId), '--append-system-prompt-file', promptFile, '--settings', settingsFile, '--permission-mode', 'auto',
+  const args = ['-p', runPrompt(taskId, cfg.reviewOnly ? { reviewReader: reviewReader() } : {}), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+    ...(cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
   // Only the worker's own user settings (never settings files inside the repos it works on), and only the board MCP server.
