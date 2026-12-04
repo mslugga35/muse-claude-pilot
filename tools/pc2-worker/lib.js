@@ -42,12 +42,18 @@ export const WORKER_DEFAULTS = Object.freeze({
   // Usage ceiling: stop STARTING runs while ANY subscription window in the latest reading (five_hour, seven_day, and model-specific
   // ones such as seven_day_opus / seven_day_sonnet) is at or above its ceiling, until that window resets. A window without its own
   // entry uses `default`. Fed by the previous run's rate_limit_event (no extra calls). An empty map disables it.
-  usageCeiling: Object.freeze({ five_hour: 0.9, seven_day: 0.9, default: 0.9 }),
+  // seven_day 0.85 = the owner's 85% weekly use with a 15% reserve (2026-12-03): a hard stop for every run, P0 and the
+  // worker reserve included.
+  usageCeiling: Object.freeze({ five_hour: 0.9, seven_day: 0.85, default: 0.9 }),
   // Weekly pace governor (owner 2026-12-03). The weekly reset is Wed 12:00 ET (week start = seven_day.resetsAt - 7 days).
   // targets = cumulative seven_day utilization wanted by the END of each day after the reset (Wed ... Tue); linear in between,
   // held at the last value after Tue 23:59. A run starts only while utilization + estimated run cost <= target(now) + slack.
   // enabled:false restores the pre-governor behaviour.
-  weeklyPace: Object.freeze({ enabled: true, targets: Object.freeze([0.12, 0.24, 0.36, 0.49, 0.61, 0.73, 0.85]), slack: 0.02, defaultRunCost: 0.005, behindMargin: 0.05 }),
+  // workerReserve (owner 2026-12-04): interactive sessions must not starve the worker. Even when the ACCOUNT is ahead of the
+  // line, the worker may still run while its OWN consumption this week (sum of its runs' utilAfter - utilBefore, which also
+  // counts any concurrent interactive use, so it over-counts = conservative) + the run estimate stays within
+  // workerReserve x target(now). The usage ceilings still apply on top. Per machine: split it when PC1's worker runs too.
+  weeklyPace: Object.freeze({ enabled: true, targets: Object.freeze([0.12, 0.24, 0.36, 0.49, 0.61, 0.73, 0.85]), slack: 0.02, defaultRunCost: 0.005, behindMargin: 0.05, workerReserve: 0.3 }),
   idleCheckPerDay: true, // with no open harness task: at most ONE short run per day (QUEUE EMPTY + next known item)
   minGapMinutes: 10, // between run starts after a failed, killed or unfinished run (or near the usage ceiling)
   // After a clean run (EXITED_OK, ended) the next one may start this soon after it ENDED: 12-03 accounting showed the flat
@@ -429,8 +435,29 @@ export function paceGate(state, now, cfg = WORKER_DEFAULTS) {
   }
   const estimate = estRunCost(state, now, cfg);
   if (p.utilization + estimate <= p.target + wp.slack) return null;
+  const own = workerWeekUse(state, now);
+  if (wp.workerReserve > 0 && own !== null && own + estimate <= wp.workerReserve * p.target) return null; // worker's own share
   const r3 = (x) => Math.round(x * 1000) / 1000;
-  return { reason: 'AHEAD_OF_BUDGET', utilization: r3(p.utilization), target: r3(p.target), estimate: r3(estimate) };
+  return { reason: 'AHEAD_OF_BUDGET', utilization: r3(p.utilization), target: r3(p.target), estimate: r3(estimate), workerUse: own === null ? null : r3(own) };
+}
+
+/**
+ * This worker's own seven_day consumption since the current week's reset: the sum of its runs' positive
+ * utilAfter - utilBefore. null without a fresh seven_day reading. A run with no measured delta counts the default run cost
+ * (never zero: an unmeasured run must not make the reserve look unused).
+ */
+export function workerWeekUse(state, now, cfg = WORKER_DEFAULTS) {
+  const w = state.limits && state.limits.windows && state.limits.windows.seven_day;
+  const at = w && toMs(w.resetsAt);
+  if (!at || +now >= at) return null;
+  const weekStart = at - 7 * 24 * 3600000;
+  let sum = 0;
+  for (const r of state.runs || []) {
+    if (!(Date.parse(r.startedAt) >= weekStart)) continue;
+    const d = Number.isFinite(r.utilBefore) && Number.isFinite(r.utilAfter) ? r.utilAfter - r.utilBefore : null;
+    sum += d === null ? cfg.weeklyPace.defaultRunCost : Math.max(0, d);
+  }
+  return sum;
 }
 
 // ---- Inactivity accounting (for the daily report) ----

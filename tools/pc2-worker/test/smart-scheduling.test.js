@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORKER_DEFAULTS as D, decideRun, recordStart, usageGate, usageSummary, alertsFor, recordSkip } from '../lib.js';
+import { WORKER_DEFAULTS as D, decideRun as decideRunRaw, recordStart, usageGate, usageSummary, alertsFor, recordSkip } from '../lib.js';
+// The pace tests below check the line itself, so they run with no worker reserve; the reserve has its own tests at the end.
+const NR = { ...D, weeklyPace: { ...D.weeklyPace, workerReserve: 0 } };
+const decideRun = (o) => decideRunRaw({ cfg: NR, ...o });
 
 const T = (s) => new Date(s);
 const NOON = T('2026-12-03T17:00:00Z');
@@ -265,4 +268,25 @@ test('round 2: daily-cap blocks survive a pace-hold SKIP; a stale window never s
     const st = { runs: [run], attempts: {}, limits: reading({ seven_day: { utilization: 0.85, resetsAt, status: 'allowed' } }) };
     assert.equal(gapMs(st, { ...D, weeklyPace: { ...D.weeklyPace, enabled: false } }, NOON), 5 * 60000);
   }
+});
+
+test('worker reserve (owner 12-04): interactive overspend cannot starve the worker; its own share and the 0.85 stop still hold', async () => {
+  const { workerWeekUse } = await import('../lib.js');
+  // at(60): target 0.36, reserve 0.3 x 0.36 = 0.108. Account at 0.50 (interactive overspent), worker used nothing yet: runs.
+  const st = { ...empty(), ...week(0.5) };
+  assert.equal(decideRunRaw({ now: at(60), openRows: rows, state: st }).taskId, 'a1');
+  // the worker's own runs this week: 0.05 + 0.06 measured = 0.11, + estimate > 0.108 -> held, and the skip says why
+  const run = (h, b, a) => ({ taskId: 'x', startedAt: at(h).toISOString(), endedAt: at(h).toISOString(), outcome: 'EXITED_OK', utilBefore: b, utilAfter: a });
+  const used = { ...st, runs: [run(10, 0.1, 0.15), run(20, 0.2, 0.26), run(-5, 0, 0.5)] }; // the run before the reset does not count
+  assert.ok(Math.abs(workerWeekUse(used, at(60)) - 0.11) < 1e-9);
+  const d = decideRunRaw({ now: at(60), openRows: rows, state: used });
+  assert.deepEqual([d.reason, d.workerUse], ['AHEAD_OF_BUDGET', 0.11]);
+  // an unmeasured run counts the default cost, never zero
+  assert.equal(workerWeekUse({ ...st, runs: [{ taskId: 'x', startedAt: at(10).toISOString() }] }, at(60)), D.weeklyPace.defaultRunCost);
+  // no fresh reading: no reserve figure (the probe rule decides instead)
+  assert.equal(workerWeekUse(empty(), at(60)), null);
+  // the hard weekly stop: 0.85 holds everything, reserve and [P0] included
+  const full = { ...empty(), ...week(0.85) };
+  assert.equal(decideRunRaw({ now: at(60), openRows: [task('p1', { title: '[P0] urgent' })], state: full }).reason, 'USAGE_CEILING');
+  assert.equal(D.usageCeiling.seven_day, 0.85);
 });
