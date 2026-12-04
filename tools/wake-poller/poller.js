@@ -143,6 +143,15 @@ export class Crosswalk {
     throw new Error('crosswalk board read truncated');
   }
 
+  /** One task by id. The only call outside read/open, and read-only by construction: tool, action and id shape are fixed here. */
+  async getTask(id) {
+    if (typeof id !== 'string' || !/^[a-z0-9]{6}$/.test(id)) return null;
+    const r = await this.rpc('tools/call', { name: 'tasks', arguments: { agent: this.agent, action: 'get', id } });
+    if (r?.isError) return null;
+    const t = JSON.parse((r?.content || []).find((c) => c.type === 'text')?.text || 'null')?.task;
+    return t && t.id === id ? t : null;
+  }
+
   /** One id per call, so a post body can never impersonate another post's block. */
   async openPost(id) {
     if (!/^\w{2,20}$/.test(id)) return null;

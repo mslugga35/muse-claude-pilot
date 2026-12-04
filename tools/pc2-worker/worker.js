@@ -91,9 +91,10 @@ export function boardOpenRows(out) {
 /**
  * Tasks past the board's 100-row cap (oldest first, so the NEWEST are the hidden ones; 2026-12-04, yz2ltu). A board post by the
  * owner's account may name one as "[TASK <id>]"; the worker then reads that task itself. The post is only a pointer: who created
- * the task, who it is for and whether it is open come from the board, and harnessTasks still decides. Max 8 lookups per check.
+ * the task, who it is for and whether it is open come from the board, and harnessTasks still decides. Newest posts first, at most
+ * 25 lookups per check, so finished tasks that were once named cannot crowd out a new one.
  */
-export const MAX_TASK_POINTERS = 8;
+export const MAX_TASK_POINTERS = 25;
 export function taskPointers(rows, open) {
   const known = new Set((open || []).map((t) => t.id));
   const ids = [];
@@ -103,23 +104,17 @@ export function taskPointers(rows, open) {
   }
   return ids.slice(0, MAX_TASK_POINTERS);
 }
-/** The one task call the pre-check may make: a fixed, read-only "get" (the poller client itself allows no task calls). */
-async function getTask(cw, id) {
-  const r = await cw.rpc('tools/call', { name: 'tasks', arguments: { agent: cw.agent, action: 'get', id } });
-  if (r?.isError) return null;
-  const t = JSON.parse((r?.content || []).find((c) => c.type === 'text')?.text || 'null')?.task;
-  return t && t.id === id && t.crosswalk === POLLER.crosswalk ? t : null;
-}
-
 export async function readOpenTasks({ key, fetchImpl = fetch }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
   await cw.connect();
   const out = JSON.parse(await cw.call('read', { action: 'all', crosswalk: `${POLLER.crosswalk}/tasks`, peek: true, scope: 'agent', budget_tokens: 12000 }));
   const open = boardOpenRows(out);
   // Posts are read only when a harness task is open, so an empty queue costs one small read and no LLM call.
-  const rows = open.length ? await cw.boardRows(POLLER.crosswalk, 3) : [];
+  const rows = open.length || open.truncated ? await cw.boardRows(POLLER.crosswalk, 3) : [];
   for (const id of taskPointers(rows, open)) {
-    try { const t = await getTask(cw, id); if (t && t.status === 'open') open.push(t); } catch { /* next check tries again */ }
+    let t;
+    try { t = await cw.getTask(id); } catch { break; } // board trouble: the next check tries again
+    if (t && t.status === 'open' && t.crosswalk === POLLER.crosswalk) open.push(t);
   }
   return { open, rows };
 }
@@ -299,7 +294,7 @@ export function writeIsolationSettings(home, taskId = '') {
  */
 export const reviewReader = reviewReaderPath;
 export function reviewToolArgs() {
-  const allowed = ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__open', 'mcp__crosswalk__post',
+  const allowed = ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__post',
     'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`];
   return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Bash,ToolSearch', '--allowedTools', allowed.join(',')];
 }

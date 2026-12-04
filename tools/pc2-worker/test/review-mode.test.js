@@ -8,6 +8,7 @@ import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, runPrompt, resolv
 import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks } from '../worker.js';
 import { guardDecision } from '../isolation.js';
 import { ghArgs } from '../gh-file.js';
+import { Crosswalk } from '../../wake-poller/poller.js';
 
 const row = (id, title) => ({ id, title, status: 'open', by: 'you', via: 'Claude', for: 'Claude Code PC1', created_at: '2026-12-04T14:06:40Z' });
 const REVIEW = row('r1', '[REVIEW] mslugga35/x#1 @abcdef1');
@@ -24,7 +25,7 @@ test('the tool list grants no edit, write or general shell permission', () => {
   assert.equal(a[a.indexOf('--permission-mode') + 1], 'default');
   assert.deepEqual(a[a.indexOf('--tools') + 1].split(','), ['Read', 'Glob', 'Grep', 'Bash', 'ToolSearch']);
   const allowed = a[a.indexOf('--allowedTools') + 1].split(',');
-  assert.deepEqual(allowed, ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__open', 'mcp__crosswalk__post',
+  assert.deepEqual(allowed, ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__post',
     'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`]);
 });
 
@@ -59,7 +60,7 @@ test('the guard lets a run change only its own task, whatever a pull request say
     assert.equal(g('mcp__crosswalk__tasks', { action, id: '' }, {}), true, 'no task id given to the guard: nothing can be changed');
   }
   for (const action of ['add', 'update', 'drop', 'unblock', 'fail', undefined]) assert.equal(g('mcp__crosswalk__tasks', { action, id: 'r1' }), true, String(action));
-  for (const tool of ['files', 'mail', 'secrets', 'remove', 'tune', 'account', 'crosswalks']) assert.equal(g(`mcp__crosswalk__${tool}`, {}), true, tool);
+  for (const tool of ['open', 'files', 'mail', 'secrets', 'remove', 'tune', 'account', 'crosswalks']) assert.equal(g(`mcp__crosswalk__${tool}`, {}), true, tool);
   assert.equal(g('mcp__claude_ai_crosswalk__tasks', { action: 'add' }, { legacy: true }), false, 'legacy PC2 worker unchanged');
 });
 
@@ -68,10 +69,11 @@ test('posts go to the one board, to council agents, about the own task', () => {
   assert.equal(g('mcp__crosswalk__post', ok), false);
   assert.equal(g('mcp__crosswalk__post', { ...ok, follows_write_rules: true }), false);
   for (const crosswalk of ['museclaudepilot', 'museclaudepilot/tasks']) assert.equal(g('mcp__crosswalk__read', { action: 'all', crosswalk }), false);
-  for (const crosswalk of [undefined, 'notes', 'inbox', 'museclaudepilot2']) assert.equal(g('mcp__crosswalk__read', { action: 'all', crosswalk }), true, String(crosswalk));
+  assert.equal(g('mcp__crosswalk__read', { action: 'new', crosswalk: 'museclaudepilot', triggers: [] }), true, 'unlisted read option');
+  for (const crosswalk of [undefined, 'notes', 'inbox', 'museclaudepilot2', ['museclaudepilot']]) assert.equal(g('mcp__crosswalk__read', { action: 'all', crosswalk }), true, String(crosswalk));
   assert.equal(g('mcp__crosswalk__post', { ...ok, for: ['Pilot Harness (Claude Code PC2)', 'Muse'] }), false);
   for (const bad of [{ crosswalk: 'notes' }, { crosswalk: undefined }, { to: '1111-2222-3333-4444' }, { url: 'https://x' }, { when: { start: '2026-12-05' } }, { replaces: 'a' },
-    { task: 'other' }, { for: 'owner' }, { for: '@someone' }, { for: ['Muse', 'owner'] }, { for: 'Claude' }, { for: 'CC Engineer' }, { agent: 'Muse' }, { follows_write_rules: 'x' }]) assert.equal(g('mcp__crosswalk__post', { ...ok, ...bad }), true, JSON.stringify(bad));
+    { task: 'other' }, { for: 'owner' }, { for: '@someone' }, { for: ['Muse', 'owner'] }, { for: 'Claude' }, { for: 'CC Engineer' }, { agent: 'Muse' }, { agent: ['Claude Code PC1'] }, { follows_write_rules: 'x' }]) assert.equal(g('mcp__crosswalk__post', { ...ok, ...bad }), true, JSON.stringify(bad));
 });
 
 test('only the exact read-only commands pass the guard', () => {
@@ -101,15 +103,16 @@ test('the normal run prompt is unchanged outside reviews-only mode', () => {
 test('a task past the 100-row cap is found through a [TASK id] post, and only its own board record counts', async () => {
   const post = (brief, author = 'you') => ({ author, brief });
   assert.deepEqual(taskPointers([post('see [TASK yz2ltu] and [TASK yz2ltu]'), post('[TASK aaaaaa]', 'someone'), post('[TASK known1] [TASK BAD] task zzzzzz')], [{ id: 'known1' }]), ['yz2ltu']);
-  assert.equal(taskPointers(Array.from({ length: 30 }, (_, i) => post(`[TASK aaaa${10 + i}]`)), []).length, 8);
+  assert.equal(taskPointers(Array.from({ length: 30 }, (_, i) => post(`[TASK aaaa${10 + i}]`)), []).length, 25);
   const board = { yz2ltu: { ...REVIEW, id: 'yz2ltu', crosswalk: 'museclaudepilot' }, closed: { ...REVIEW, id: 'closed', status: 'done', crosswalk: 'museclaudepilot' },
     strang: { ...REVIEW, id: 'strang', via: 'Grok Bot', crosswalk: 'museclaudepilot' }, elsewh: { ...REVIEW, id: 'elsewh', crosswalk: 'notes' } };
-  const calls = [];
+  const calls = []; let down = false; let list = [DEPLOY];
   const fetchImpl = async (url, { body }) => {
     const m = JSON.parse(body); let text = '{}';
+    if (down && m.params?.name === 'tasks') { calls.push(['tasks', 'get']); throw new Error('network'); }
     if (m.method === 'tools/call') {
       const a = m.params.arguments; calls.push([m.params.name, a.action]);
-      text = m.params.name === 'tasks' ? JSON.stringify({ kind: 'task', task: board[a.id] }) : a.crosswalk.endsWith('/tasks') ? JSON.stringify({ open: [DEPLOY] })
+      text = m.params.name === 'tasks' ? JSON.stringify({ kind: 'task', task: board[a.id] }) : a.crosswalk.endsWith('/tasks') ? JSON.stringify({ open: list })
         : JSON.stringify({ feed: [post('[TASK yz2ltu] [TASK closed] [TASK strang] [TASK elsewh]')] });
     }
     return { status: 200, headers: new Map(), text: async () => JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text }] } }) };
@@ -118,4 +121,10 @@ test('a task past the 100-row cap is found through a [TASK id] post, and only it
   assert.deepEqual(open.map((x) => x.id), ['d1', 'yz2ltu', 'strang']);
   assert.deepEqual(harnessTasks(open, { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true }).map((x) => x.id), ['yz2ltu'], 'the trust filter still refuses the untrusted creator');
   assert.ok(calls.every(([n, a]) => n === 'read' || (n === 'tasks' && a === 'get')), 'reads only');
+  list = Array(100).fill(null); // a capped list with no usable row still leads to the pointers
+  assert.deepEqual((await readOpenTasks({ key: 'k', fetchImpl })).open.map((x) => x.id), ['yz2ltu', 'strang']);
+  down = true; list = [DEPLOY]; calls.length = 0;
+  assert.deepEqual((await readOpenTasks({ key: 'k', fetchImpl })).open.map((x) => x.id), ['d1']);
+  assert.equal(calls.filter(([n]) => n === 'tasks').length, 1, 'stops at the first failed lookup');
+  for (const id of ['x', 'ABCDEF', 'abc-ef', ['yz2ltu'], undefined]) assert.equal(await new Crosswalk({ url: 'x', key: 'k', agent: 'a', fetchImpl: () => { throw new Error('must not call'); } }).getTask(id), null);
 });
