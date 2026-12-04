@@ -435,7 +435,7 @@ export function paceGate(state, now, cfg = WORKER_DEFAULTS) {
   }
   const estimate = estRunCost(state, now, cfg);
   if (p.utilization + estimate <= p.target + wp.slack) return null;
-  const own = workerWeekUse(state, now);
+  const own = workerWeekUse(state, now, cfg);
   if (wp.workerReserve > 0 && own !== null && own + estimate <= wp.workerReserve * p.target) return null; // worker's own share
   const r3 = (x) => Math.round(x * 1000) / 1000;
   return { reason: 'AHEAD_OF_BUDGET', utilization: r3(p.utilization), target: r3(p.target), estimate: r3(estimate), workerUse: own === null ? null : r3(own) };
@@ -590,7 +590,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     return fb && +fb > at ? 1 : 2;
   };
   // Ahead of the weekly pace line only P0 tasks (title starts with "[P0]") and due scheduled checkpoints still run; the usage
-  // ceilings (five_hour, weekly 0.9) apply to them too, they were checked above. PROBE_WAIT holds everything.
+  // ceilings (five_hour, weekly 0.85) apply to them too, they were checked above. PROBE_WAIT holds everything.
   const hold = paceGate(state, now, cfg);
   const exempt = (t) => /^\s*\[P0\]/i.test(String(t.title || '')) || dueCheckpoint(t, attemptAt(attemptOf(state, t.id)), now);
   const pool = hold && hold.reason === 'AHEAD_OF_BUDGET' ? tasks.filter(exempt) : tasks;
@@ -633,13 +633,13 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
 
 /** Record a run start in state (pure: returns a new state). */
 export function recordStart(state, taskId, now) {
-  if (taskId === 'IDLE') return { ...state, runs: [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-200) };
+  if (taskId === 'IDLE') return { ...state, runs: [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-500) };
   const attempts = { ...(state.attempts || {}) };
   const p = attemptOf(state, taskId);
   const prev = p && typeof p === 'object' && Number.isFinite(p.count) ? p : { count: 0 };
   // (a run started because of new feedback still records lastAt, so the same feedback never triggers twice)
   attempts[taskId] = { count: prev.count + 1, lastAt: now.toISOString() };
-  const runs = [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-200);
+  const runs = [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-500); // 60/day fuse x 7 days = 420: keep a full week for workerWeekUse
   return { ...state, runs, attempts };
 }
 
