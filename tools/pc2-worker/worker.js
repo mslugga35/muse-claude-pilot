@@ -64,11 +64,32 @@ export function trackBlocked(state, blocked, now, home) {
   return { ...state, blocked: next };
 }
 
+/**
+ * Every open task row in a board tasks read. The board files tasks addressed to the reading key's own agent under
+ * for_you, NOT under open (2026-12-04: the PC1 worker's key saw all 9 'Claude Code PC1' tasks there and logged
+ * NO_HARNESS_TASKS because only open was read). The trust and name filters in harnessTasks still decide what is worked.
+ * The board returns at most 100 rows (for_you first, then open oldest first); hitting that cap is flagged so a hidden
+ * newer task never looks like an empty queue.
+ */
+export const BOARD_ROW_CAP = 100;
+export function boardOpenRows(out) {
+  const seen = new Set();
+  const rows = [];
+  for (const t of [...((out && out.for_you) || []), ...((out && out.open) || [])]) {
+    if (!t || typeof t.id !== 'string' || seen.has(t.id)) continue;
+    seen.add(t.id);
+    rows.push(t);
+  }
+  const total = rows.length + (((out && out.waiting) || []).length);
+  if (total >= BOARD_ROW_CAP) rows.truncated = true;
+  return rows;
+}
+
 export async function readOpenTasks({ key, fetchImpl = fetch }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
   await cw.connect();
   const out = JSON.parse(await cw.call('read', { action: 'all', crosswalk: `${POLLER.crosswalk}/tasks`, peek: true, scope: 'agent', budget_tokens: 12000 }));
-  const open = out.open || [];
+  const open = boardOpenRows(out);
   // Posts are read only when a harness task is open, so an empty queue costs one small read and no LLM call.
   const rows = open.length ? await cw.boardRows(POLLER.crosswalk, 3) : [];
   return { open, rows };
@@ -126,6 +147,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try { const r = await readTasks({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }); if (Array.isArray(r)) openRows = r; else { openRows = r.open; boardRows = r.rows; } } catch (e) {
         log(home, 'CHECK', { outcome: 'BOARD_READ_FAILED', error: String(e.message).slice(0, 120) }); return { outcome: 'BOARD_READ_FAILED' };
       }
+      if (openRows && openRows.truncated) log(home, 'BOARD_LIST_TRUNCATED', { rows: openRows.length, cap: BOARD_ROW_CAP, note: 'newer tasks may be hidden; board needs closing of finished/stale tasks' });
       // A watch failure is logged and never blocks task work.
       try { await checkWatches({ home, now, key: env.CROSSWALK_POLLER_KEY, fetchImpl, rows: boardRows, readRows: readWatchRows, dryRun }); } catch (e) {
         log(home, 'WATCH', { outcome: 'READ_FAILED', error: String(e.message).slice(0, 120) });
