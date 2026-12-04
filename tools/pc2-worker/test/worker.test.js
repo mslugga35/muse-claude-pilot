@@ -452,7 +452,7 @@ test('G5 duplicate open tasks with the same title: only the oldest is worked; TA
   const c = task('c3', { title: 'T-20261125-06 other', details: 'T-20261125-06', created_at: '2026-11-25T11:00:00Z' });
   const d = task('d4', { title: 'T-20261125-06 another', details: 'T-20261125-06', created_at: '2026-11-25T12:00:00Z' });
   assert.deepEqual(dropDuplicateTitles(harnessTasks([a, b, c, d])).map((t) => t.id), ['a1', 'c3', 'd4']);
-  const st = { runs: [{ taskId: 'a1', startedAt: new Date(+NOON - 3 * H).toISOString() }], attempts: { a1: { count: 1, lastAt: new Date(+NOON - 3 * H).toISOString() } } };
+  const st = { runs: [{ taskId: 'a1', startedAt: new Date(+NOON - 3 * H).toISOString(), outcome: 'EXITED_OK' }], attempts: { a1: { count: 1, lastAt: new Date(+NOON - 3 * H).toISOString() } } };
   assert.equal(decideRun({ now: NOON, openRows: [a, b], state: st }).reason, 'ALL_ATTEMPTED_RECENTLY', 'b2 is a duplicate of a1: not started');
   assert.equal(decideRun({ now: NOON, openRows: [a, task('b2', { title: 'something else' })], state: st }).taskId, 'b2', 'falsifier: different title runs');
 });
