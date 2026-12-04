@@ -8,6 +8,7 @@ const H = 3600000;
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'claude code pc2', title: `t ${id}`, created_at: '2026-12-01T10:00:00Z', ...extra });
 const empty = () => ({ runs: [], attempts: {} });
 const reading = (windows, extra = {}) => ({ observedAt: NOON.toISOString(), status: 'allowed', resetsAt: null, windows, overageEnabled: false, isUsingOverage: false, ...extra });
+const fresh = reading({ seven_day: { utilization: 0, resetsAt: +NOON + 30 * 24 * 3600000, status: 'allowed' } }); // far from any pace limit
 const win = (utilization, resetsAt = +NOON + 3 * H) => ({ utilization, resetsAt, status: 'allowed' });
 
 test('empty queue: no run except the single daily idle check (and none at all when it is disabled)', () => {
@@ -57,7 +58,7 @@ test('backoff after one failed run is still 6 h', () => {
 });
 
 test('repeat guard: a task at its daily run ceiling is parked and reported as RUNS_PER_DAY, other tasks still run', () => {
-  let s = empty();
+  let s = { ...empty(), limits: fresh };
   for (let i = 0; i < D.hardMaxRunsPerTaskPerDay; i += 1) s = recordStart(s, 'a1', new Date(+NOON - (10 - i) * 600000));
   const only = decideRun({ now: NOON, openRows: [task('a1')], state: s });
   assert.equal(only.reason, 'TASK_DAILY_CEILING');
@@ -81,19 +82,19 @@ test('usage ceiling: at or above the threshold no new run starts until that wind
   assert.equal(usageGate(reading({ seven_day: win(0.5) }), NOON, { ...D, usageCeiling: {} }), null);
 });
 
-test('hard fuse is a high backstop: 40 runs no longer stop work, the runaway limit still does', () => {
-  assert.equal(D.fuseRunsPerDay, 120);
+test('hard fuse is a 60/day runaway backstop: 40 runs do not stop work, the 60th does', () => {
+  assert.equal(D.fuseRunsPerDay, 60);
   const base = T('2026-12-03T05:10:00Z');
-  const mk = (n) => ({ attempts: {}, runs: Array.from({ length: n }, (_, i) => ({ taskId: `x${i}`, startedAt: new Date(+base + i * 60000).toISOString(), outcome: 'EXITED_OK' })) });
+  const mk = (n) => ({ attempts: {}, limits: fresh, runs: Array.from({ length: n }, (_, i) => ({ taskId: `x${i}`, startedAt: new Date(+base + i * 60000).toISOString(), outcome: 'EXITED_OK' })) });
   assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(40) }).taskId, 'a1');
-  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(119) }).taskId, 'a1');
-  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(120) }).reason, 'FUSE');
+  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(59) }).taskId, 'a1');
+  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(60) }).reason, 'FUSE');
 });
 
 test('owner-visible alerts include a usage-ceiling hit', () => {
   const st = recordSkip(empty(), 'USAGE_CEILING', NOON);
   assert.equal(alertsFor(st, '2026-12-03').usageCeilingHit, true);
-  assert.equal(usageSummary(st, '2026-12-03').fuse, 120);
+  assert.equal(usageSummary(st, '2026-12-03').fuse, 60);
 });
 
 test('min gap: short (2 min after it ended) after a clean run, full 10 min after a failed/unfinished run or near the ceiling', async () => {
@@ -101,9 +102,10 @@ test('min gap: short (2 min after it ended) after a clean run, full 10 min after
   const rows = [task('a1'), task('b2', { created_at: '2026-12-01T11:00:00Z' })];
   const ok = (extra = {}) => ({ ...recordStart(empty(), 'a1', NOON), ...extra });
   const end = (s, outcome, mins) => { const r = s.runs[s.runs.length - 1]; Object.assign(r, { outcome, endedAt: new Date(+NOON + mins * 60000).toISOString() }); return s; };
-  // clean 3-min run: next allowed at +5 min (3 + 2), not before
-  let s = end(ok(), 'EXITED_OK', 3);
-  assert.equal(gapMs(s, D), 5 * 60000);
+  // clean 3-min run while well behind the pace line (needs a reading): next allowed at +5 min (3 + 2), not before
+  const behind = { limits: reading({ seven_day: win(0.05, +NOON + 3 * 24 * H) }) };
+  let s = end(ok(behind), 'EXITED_OK', 3);
+  assert.equal(gapMs(s, D, NOON), 5 * 60000);
   assert.equal(decideRun({ now: new Date(+NOON + 4 * 60000), openRows: rows, state: s }).reason, 'MIN_GAP');
   assert.equal(decideRun({ now: new Date(+NOON + 5 * 60000), openRows: rows, state: s }).action, 'RUN');
   // failed run: full 10 min from start
@@ -116,6 +118,114 @@ test('min gap: short (2 min after it ended) after a clean run, full 10 min after
   s = end(ok({ limits: reading({ seven_day: win(0.85) }) }), 'EXITED_OK', 3);
   assert.equal(gapMs(s, D), 10 * 60000);
   // option removed via config: back to the flat gap
-  s = end(ok(), 'EXITED_OK', 3);
-  assert.equal(gapMs(s, { ...D, minGapAfterOkMinutes: undefined }), 10 * 60000);
+  s = end(ok(behind), 'EXITED_OK', 3);
+  assert.equal(gapMs(s, { ...D, minGapAfterOkMinutes: undefined }, NOON), 10 * 60000);
+});
+
+// ---- Weekly pace governor ----
+const DAY = 24 * H;
+// A week that started at WEEK0 (Wed 12:00 ET = 17:00Z); `at(h)` is h hours into it. resetsAt = WEEK0 + 7 days.
+const WEEK0 = +T('2026-12-02T17:00:00Z');
+const at = (h) => new Date(WEEK0 + h * H);
+const week = (u, extra = {}) => ({ limits: reading({ seven_day: { utilization: u, resetsAt: WEEK0 + 7 * DAY, status: 'allowed' } }), ...extra });
+const rows = [task('a1')];
+// Day 3 (Fri) ends at 12 + 24*2 = 60 h with target 0.36; at 60 h the line is exactly 0.36.
+
+test('pace governor: ahead of the line -> AHEAD_OF_BUDGET with utilization, target and estimate; on pace -> RUN', () => {
+  const ahead = decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.40) } });
+  assert.deepEqual([ahead.action, ahead.reason, ahead.utilization, ahead.target, ahead.estimate], ['SKIP', 'AHEAD_OF_BUDGET', 0.4, 0.36, 0.005]);
+  // 0.36 + 0.005 <= 0.36 + 0.02 -> run; the slack edge: 0.375 + 0.005 = 0.38 <= 0.38 -> run, 0.376 -> hold
+  assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.36) } }).taskId, 'a1');
+  assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.375) } }).taskId, 'a1');
+  assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.376) } }).reason, 'AHEAD_OF_BUDGET');
+  // the idle check (after 08:00 ET) is held too
+  assert.equal(decideRun({ now: at(70), openRows: [], state: { ...empty(), ...week(0.5) } }).reason, 'AHEAD_OF_BUDGET');
+});
+
+test('pace target: linear between the end-of-day points, 0 at the reset, held at 0.85 after Tue 23:59', async () => {
+  const { paceTarget } = await import('../lib.js');
+  const r = WEEK0 + 7 * DAY;
+  assert.equal(paceTarget(r, at(0)), 0);
+  assert.equal(paceTarget(r, at(12)), 0.12);
+  assert.ok(Math.abs(paceTarget(r, at(6)) - 0.06) < 1e-9);
+  assert.ok(Math.abs(paceTarget(r, at(24)) - 0.18) < 1e-9); // halfway Wed-end 0.12 -> Thu-end 0.24
+  assert.ok(Math.abs(paceTarget(r, at(156)) - 0.85) < 1e-9);
+  assert.equal(paceTarget(r, at(165)), 0.85);
+});
+
+test('pace: the per-run estimate is the median of positive per-run deltas over 7 days (default 0.005)', async () => {
+  const { estRunCost } = await import('../lib.js');
+  const run = (h, b, a) => ({ taskId: 'x', startedAt: at(h).toISOString(), utilBefore: b, utilAfter: a });
+  const st = { runs: [run(1, 0.10, 0.11), run(2, 0.11, 0.15), run(3, 0.15, 0.15), run(4, 0.15, 0.1505), run(0.5, 0.1, 0.4)] };
+  // deltas 0.01, 0.04, 0.0005, 0.3 (zero ignored) -> median of 4 = (0.01 + 0.04) / 2
+  assert.ok(Math.abs(estRunCost(st, at(5)) - 0.025) < 1e-9);
+  assert.equal(estRunCost({ runs: [] }, at(5)), 0.005);
+  assert.equal(estRunCost(st, at(5 + 7 * 24)), 0.005, 'older than 7 days: ignored');
+  // a bigger estimate holds the run: 0.36 + 0.025 > 0.38
+  assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...week(0.36), ...st } }).reason, 'AHEAD_OF_BUDGET');
+});
+
+test('pace: behind the line by more than 0.05 after a clean run keeps the 2-min gap, otherwise 10 min', async () => {
+  const { gapMs } = await import('../lib.js');
+  const clean = (u) => ({ runs: [{ taskId: 'a1', startedAt: at(59).toISOString(), endedAt: new Date(+at(59) + 3 * 60000).toISOString(), outcome: 'EXITED_OK' }], attempts: {}, ...week(u) });
+  assert.equal(gapMs(clean(0.20), D, at(60)), 5 * 60000); // 0.36 - 0.20 > 0.05
+  assert.equal(gapMs(clean(0.33), D, at(60)), 10 * 60000); // only 0.03 behind
+  const st = clean(0.20);
+  assert.equal(decideRun({ now: new Date(+at(59) + 6 * 60000), openRows: rows, state: st }).action, 'RUN');
+  assert.equal(decideRun({ now: new Date(+at(59) + 6 * 60000), openRows: rows, state: clean(0.33) }).reason, 'MIN_GAP');
+});
+
+test('pace: no reading, or a reading whose window has reset, allows ONE probe run per hour', () => {
+  const none = decideRun({ now: at(60), openRows: rows, state: empty() });
+  assert.equal(none.taskId, 'a1');
+  const afterProbe = recordStart(empty(), 'a1', at(60));
+  const soon = (m) => new Date(+at(60) + m * 60000);
+  // no reading came back: the next check inside the hour waits (past the 10-min gap so that is not the reason)
+  assert.equal(decideRun({ now: soon(30), openRows: [task('b2')], state: afterProbe }).reason, 'PROBE_WAIT');
+  assert.equal(decideRun({ now: soon(61), openRows: [task('b2')], state: afterProbe }).taskId, 'b2');
+  // stale: the reading's window reset an hour ago
+  const stale = { ...week(0.9), runs: [{ taskId: 'x', startedAt: at(100).toISOString(), outcome: 'EXITED_OK', endedAt: at(100).toISOString() }] };
+  const afterReset = new Date(WEEK0 + 7 * DAY + H);
+  assert.equal(decideRun({ now: afterReset, openRows: rows, state: stale }).taskId, 'a1', 'stale 0.90 reading is not trusted: probe allowed');
+  const probed = recordStart(stale, 'a1', afterReset);
+  assert.equal(decideRun({ now: new Date(+afterReset + 30 * 60000), openRows: [task('b2')], state: probed }).reason, 'PROBE_WAIT');
+});
+
+test('usage ceiling covers every window in the reading, incl. model-specific ones (default 0.9)', () => {
+  const r = reading({ five_hour: win(0.2), seven_day: win(0.3), seven_day_opus: win(0.92), seven_day_sonnet: win(0.4) });
+  const d = decideRun({ now: NOON, openRows: rows, state: { ...empty(), limits: r } });
+  assert.deepEqual([d.reason, d.window], ['USAGE_CEILING', 'seven_day_opus']);
+  assert.equal(usageGate(reading({ seven_day_sonnet: win(0.89) }), NOON), null);
+  assert.equal(usageGate(reading({ future_window: win(0.9) }), NOON).window, 'future_window');
+  assert.equal(usageGate(reading({ seven_day_opus: win(0.5) }), NOON, { ...D, usageCeiling: { seven_day_opus: 0.4, default: 0.9 } }).window, 'seven_day_opus');
+});
+
+test('pace: enabled:false restores the old behaviour (no AHEAD_OF_BUDGET, no probe limit, old gap rule)', async () => {
+  const { gapMs } = await import('../lib.js');
+  const off = { ...D, weeklyPace: { ...D.weeklyPace, enabled: false } };
+  assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.9) }, cfg: { ...off, usageCeiling: {} } }).taskId, 'a1');
+  assert.equal(decideRun({ now: at(60), openRows: [task('b2')], state: recordStart(empty(), 'a1', at(59)), cfg: off }).taskId, 'b2');
+  const st = { runs: [{ taskId: 'a1', startedAt: at(59).toISOString(), endedAt: new Date(+at(59) + 3 * 60000).toISOString(), outcome: 'EXITED_OK' }], attempts: {} };
+  assert.equal(gapMs(st, off, at(60)), 5 * 60000, 'short gap after a clean run with no reading, as before');
+});
+
+test('pace: resetsAt in epoch seconds or milliseconds gives the same answer', () => {
+  const secs = { ...empty(), limits: reading({ seven_day: { utilization: 0.40, resetsAt: (WEEK0 + 7 * DAY) / 1000, status: 'allowed' } }) };
+  const ms = week(0.40);
+  for (const state of [secs, { ...empty(), ...ms }]) {
+    const d = decideRun({ now: at(60), openRows: rows, state });
+    assert.deepEqual([d.reason, d.target], ['AHEAD_OF_BUDGET', 0.36]);
+  }
+  // ceiling and LIMIT_PAUSE also read seconds
+  const hot = reading({ seven_day: { utilization: 0.95, resetsAt: (+at(60) + H) / 1000, status: 'allowed' } });
+  assert.equal(usageGate(hot, at(60)).until, new Date(+at(60) + H).toISOString());
+});
+
+test('daily report: aheadOfBudgetMinutes and the latest {utilization, target}', () => {
+  let st = { ...empty(), ...week(0.40) };
+  st = recordSkip(st, 'AHEAD_OF_BUDGET', at(60));
+  st = recordSkip(st, 'AHEAD_OF_BUDGET', new Date(+at(60) + 10 * 60000));
+  const u = usageSummary(st, '2026-12-05', D, at(60)); // at(60) = Fri 05:00 ET
+  assert.equal(u.alerts.aheadOfBudgetMinutes, 20);
+  assert.deepEqual(u.pace, { utilization: 0.4, target: 0.36 });
 });

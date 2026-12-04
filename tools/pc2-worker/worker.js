@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -133,7 +133,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
-      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, blocked: d.blocked, refused: refused.length ? refused : undefined });
+      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, refused: refused.length ? refused : undefined });
       if (!running) {
         try {
           const s = trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home);
@@ -159,6 +159,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage
     // status). Keep the latest: the next check pauses on a refusal until the reset, and never runs with extra usage on.
     let reading = null; try { reading = readingFromStream(fs.readFileSync(res.outFile, 'utf8')); } catch { /* no output */ }
+    // Weekly utilization before/after this one run (same window only): feeds the pace governor's per-run cost estimate.
+    const u7 = (l) => (l && l.windows && l.windows.seven_day && Number.isFinite(l.windows.seven_day.utilization) ? l.windows.seven_day : null);
+    const before = u7(s2.limits); const after = u7(reading);
+    if (last && before && after && toMs(before.resetsAt) === toMs(after.resetsAt)) Object.assign(last, { utilBefore: before.utilization, utilAfter: after.utilization });
     if (reading) s2.limits = reading;
     saveState(home, s2);
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
@@ -202,7 +206,7 @@ export function writeUsage(home, now = new Date(), cfg = WORKER_DEFAULTS) {
   const state = loadState(home);
   const today = wallClock(now, cfg.timeZone).date;
   const yesterday = wallClock(new Date(+now - 24 * 3600 * 1000), cfg.timeZone).date;
-  const out = { generatedAt: now.toISOString(), today: usageSummary(state, today, cfg), yesterday: usageSummary(state, yesterday, cfg) };
+  const out = { generatedAt: now.toISOString(), today: usageSummary(state, today, cfg, now), yesterday: usageSummary(state, yesterday, cfg, now) };
   fs.writeFileSync(path.join(home, 'usage-summary.json'), JSON.stringify(out, null, 2));
   return out;
 }

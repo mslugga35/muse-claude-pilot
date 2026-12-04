@@ -35,10 +35,18 @@ export const WORKER_DEFAULTS = Object.freeze({
   // Hard loop backstop ONLY (a bug that starts runs in a tight loop). It was 40 and acted as the real limiter: on 2026-12-03 it
   // stopped work with ~16 trusted tasks waiting. The everyday limits are now per task (attempts, backoff, daily ceiling,
   // consecutive failures) plus the usage ceiling below; this just has to be far above any legitimate day.
-  fuseRunsPerDay: 120,
-  // Usage ceiling: stop STARTING runs while a subscription window is at or above this fraction (0..1), until that window
-  // resets. Fed by the rate_limit_event of the previous run (no extra calls). Window names as Claude Code reports them.
-  usageCeiling: Object.freeze({ five_hour: 0.9, seven_day: 0.9 }),
+  // 2026-12-03 owner (OWNER-DECISIONS v47): temporary 60/day runaway backstop for the first learning week; the weekly
+  // pace governor (weeklyPace below) is the real limiter.
+  fuseRunsPerDay: 60,
+  // Usage ceiling: stop STARTING runs while ANY subscription window in the latest reading (five_hour, seven_day, and model-specific
+  // ones such as seven_day_opus / seven_day_sonnet) is at or above its ceiling, until that window resets. A window without its own
+  // entry uses `default`. Fed by the previous run's rate_limit_event (no extra calls). An empty map disables it.
+  usageCeiling: Object.freeze({ five_hour: 0.9, seven_day: 0.9, default: 0.9 }),
+  // Weekly pace governor (owner 2026-12-03). The weekly reset is Wed 12:00 ET (week start = seven_day.resetsAt - 7 days).
+  // targets = cumulative seven_day utilization wanted by the END of each day after the reset (Wed ... Tue); linear in between,
+  // held at the last value after Tue 23:59. A run starts only while utilization + estimated run cost <= target(now) + slack.
+  // enabled:false restores the pre-governor behaviour.
+  weeklyPace: Object.freeze({ enabled: true, targets: Object.freeze([0.12, 0.24, 0.36, 0.49, 0.61, 0.73, 0.85]), slack: 0.02, defaultRunCost: 0.005, behindMargin: 0.05 }),
   idleCheckPerDay: true, // with no open harness task: at most ONE short run per day (QUEUE EMPTY + next known item)
   minGapMinutes: 10, // between run starts after a failed, killed or unfinished run (or near the usage ceiling)
   // After a clean run (EXITED_OK, ended) the next one may start this soon after it ENDED: 12-03 accounting showed the flat
@@ -279,7 +287,7 @@ function attemptOfImpl(state, id) {
 export function attemptAt(a) { return a && typeof a === 'object' ? strictTime(a.lastAt) : null; }
 
 /** Per-day usage summary for the owner's daily report (no LLM): runs, minutes, list-price equivalent, outcomes. */
-export function usageSummary(state, date, cfg = WORKER_DEFAULTS) {
+export function usageSummary(state, date, cfg = WORKER_DEFAULTS, now = new Date()) {
   const runs = (state.runs || []).filter((r) => wallClock(new Date(r.startedAt), cfg.timeZone).date === date);
   const sum = (k) => runs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const byTask = {};
@@ -290,6 +298,7 @@ export function usageSummary(state, date, cfg = WORKER_DEFAULTS) {
     byTask, outcomes: runs.reduce((a, r) => { a[r.outcome || 'RUNNING'] = (a[r.outcome || 'RUNNING'] || 0) + 1; return a; }, {}),
     note: 'list-price equivalent as reported by Claude Code; billed against the owner subscription, not dollars',
     inactivity: inactivitySummary(state, date, cfg), latestUsageReading: state.limits || null,
+    pace: currentPace(state, now, cfg), // { utilization, target } or null
     alerts: alertsFor(state, date, cfg),
   };
 }
@@ -302,6 +311,7 @@ export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
     .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + 10);
   return {
     fuseHit: hit('FUSE'), usageCeilingHit: hit('USAGE_CEILING'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
+    aheadOfBudgetMinutes: inactivitySummary(state, date, cfg).minutesByReason.AHEAD_OF_BUDGET || 0,
     lowMemoryLongestMinutes: lowMem.length ? Math.max(...lowMem) : 0,
     lowMemoryStreak: lowMem.some((m) => m >= cfg.lowMemoryAlertMinutes),
     blockedTasks: Object.entries(state.blocked || {}).map(([id, b]) => ({ id, since: b.since, failures: b.failures })),
@@ -346,17 +356,80 @@ export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
   if (reading.overageEnabled || reading.isUsingOverage) return { reason: 'OVERAGE_GUARD' };
   const refusals = [{ status: reading.status, resetsAt: reading.resetsAt }, ...Object.values(reading.windows || {})];
   for (const w of refusals) {
-    if (/rejected/.test(String(w.status || '')) && w.resetsAt && now < w.resetsAt) return { reason: 'LIMIT_PAUSE', until: new Date(w.resetsAt).toISOString() };
+    const at = toMs(w.resetsAt);
+    if (/rejected/.test(String(w.status || '')) && at && now < at) return { reason: 'LIMIT_PAUSE', until: new Date(at).toISOString() };
   }
-  // Usage ceiling (before the subscription refuses): a window at or above its threshold holds new runs until it resets.
+  // Usage ceiling (before the subscription refuses): any window at or above its threshold holds new runs until it resets.
   // A reading whose window already reset is stale and ignored (the next run refreshes it).
-  for (const [name, limit] of Object.entries(cfg.usageCeiling || {})) {
-    const w = (reading.windows || {})[name];
-    if (w && Number.isFinite(w.utilization) && w.utilization >= limit && w.resetsAt && now < w.resetsAt) {
-      return { reason: 'USAGE_CEILING', window: name, utilization: w.utilization, until: new Date(w.resetsAt).toISOString() };
+  for (const [name, w] of Object.entries(reading.windows || {})) {
+    const limit = ceilingFor(name, cfg);
+    const at = w && toMs(w.resetsAt);
+    if (limit !== undefined && w && Number.isFinite(w.utilization) && w.utilization >= limit && at && now < at) {
+      return { reason: 'USAGE_CEILING', window: name, utilization: w.utilization, until: new Date(at).toISOString() };
     }
   }
   return null;
+}
+
+/** Ceiling for any window name: its own entry, else cfg.usageCeiling.default (undefined = no ceiling). */
+function ceilingFor(name, cfg) {
+  const c = cfg.usageCeiling || {};
+  return c[name] !== undefined ? c[name] : c.default;
+}
+
+/** Reset times arrive as epoch seconds or milliseconds: always return ms (or null). */
+export function toMs(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n < 1e11 ? n * 1000 : n;
+}
+
+/** Cumulative seven_day utilization wanted at `now` for a window that resets at resetsAtMs (see weeklyPace). */
+export function paceTarget(resetsAtMs, now, wp = WORKER_DEFAULTS.weeklyPace) {
+  const h = (+now - (resetsAtMs - 7 * 24 * 3600000)) / 3600000; // hours since the weekly reset
+  // Day k ends 12 h + 24 h x k after Wed 12:00 (Wed is a half day), so the points are [0h,0], [12h,t0], [36h,t1] ...
+  const pts = [[0, 0], ...wp.targets.map((v, i) => [12 + 24 * i, v])];
+  if (h <= 0) return 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    if (h <= pts[i][0]) return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * ((h - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]));
+  }
+  return pts[pts.length - 1][1];
+}
+
+/** Median of the positive seven_day utilization jumps measured across one worker run each, last 7 days; default when none. */
+export function estRunCost(state, now, cfg = WORKER_DEFAULTS) {
+  const since = +now - 7 * 24 * 3600000;
+  const d = (state.runs || []).filter((r) => Date.parse(r.startedAt) >= since && Number.isFinite(r.utilBefore) && Number.isFinite(r.utilAfter) && r.utilAfter > r.utilBefore)
+    .map((r) => r.utilAfter - r.utilBefore).sort((a, b) => a - b);
+  if (!d.length) return cfg.weeklyPace.defaultRunCost;
+  return d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2;
+}
+
+/** { utilization, target } from a fresh seven_day reading, or null when there is none (missing, or its window has reset). */
+export function currentPace(state, now, cfg = WORKER_DEFAULTS) {
+  const w = state.limits && state.limits.windows && state.limits.windows.seven_day;
+  const at = w && toMs(w.resetsAt);
+  if (!w || !Number.isFinite(w.utilization) || !at || +now >= at || !cfg.weeklyPace) return null;
+  return { utilization: w.utilization, target: paceTarget(at, now, cfg.weeklyPace) };
+}
+
+/**
+ * Weekly pace governor. null = go; AHEAD_OF_BUDGET when utilization + estimated run cost > target + slack; PROBE_WAIT when
+ * there is no usable reading (none, or its window reset) and a run already started within the last hour: one probe an hour
+ * refreshes the reading without letting a missing reading mean "unlimited".
+ */
+export function paceGate(state, now, cfg = WORKER_DEFAULTS) {
+  const wp = cfg.weeklyPace;
+  if (!wp || !wp.enabled) return null;
+  const p = currentPace(state, now, cfg);
+  if (!p) {
+    const last = (state.runs || []).reduce((m, r) => Math.max(m, Date.parse(r.startedAt) || 0), 0);
+    return last && +now - last < 3600000 ? { reason: 'PROBE_WAIT' } : null;
+  }
+  const estimate = estRunCost(state, now, cfg);
+  if (p.utilization + estimate <= p.target + wp.slack) return null;
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  return { reason: 'AHEAD_OF_BUDGET', utilization: r3(p.utilization), target: r3(p.target), estimate: r3(estimate) };
 }
 
 // ---- Inactivity accounting (for the daily report) ----
@@ -394,17 +467,22 @@ export function inactivitySummary(state, date, cfg = WORKER_DEFAULTS) {
  * the last run finished EXITED_OK and no usage window is within 0.1 of its ceiling; otherwise the full minGapMinutes
  * from its start (failed/killed/unfinished runs, or close to the limit, keep the conservative pace).
  */
-export function gapMs(state, cfg = WORKER_DEFAULTS) {
+export function gapMs(state, cfg = WORKER_DEFAULTS, now = new Date()) {
   const runs = state.runs || [];
   const last = runs.reduce((m, r) => (!m || Date.parse(r.startedAt) > Date.parse(m.startedAt) ? r : m), null);
   if (!last) return cfg.minGapMinutes * MIN;
   const windows = (state.limits && state.limits.windows) || {};
-  const nearCeiling = Object.entries(cfg.usageCeiling || {}).some(([name, limit]) => {
-    const u = windows[name] && windows[name].utilization;
-    return Number.isFinite(u) && u >= limit - 0.1;
+  const nearCeiling = Object.entries(windows).some(([name, w]) => {
+    const limit = ceilingFor(name, cfg);
+    return limit !== undefined && w && Number.isFinite(w.utilization) && w.utilization >= limit - 0.1;
   });
   const okGap = cfg.minGapAfterOkMinutes;
   if (last.outcome !== 'EXITED_OK' || !last.endedAt || nearCeiling || !Number.isFinite(okGap)) return cfg.minGapMinutes * MIN;
+  // With the pace governor on, the short gap is only for catching up: more than behindMargin under the target line.
+  if (cfg.weeklyPace && cfg.weeklyPace.enabled) {
+    const t = currentPace(state, now, cfg);
+    if (!t || t.target - t.utilization <= cfg.weeklyPace.behindMargin) return cfg.minGapMinutes * MIN;
+  }
   // Measured from the start, so add the run's own length: start + duration + short gap.
   return Math.max(0, Date.parse(last.endedAt) - Date.parse(last.startedAt)) + okGap * MIN;
 }
@@ -433,18 +511,22 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const parked = trusted.map((t) => [t.id, notBeforeSkip(t, now) || boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
   const all = dropDuplicateTitles(trusted.filter((t) => !parked.some(([id]) => id === t.id)));
   const skipped = [...parked, ...all.map((t) => [t.id, boardRows ? boardSkip(t, boardRows, now) : null]).filter(([, r]) => r)];
-  const tasks = all.filter((t) => !skipped.some(([id]) => id === t.id));
+  const ready = all.filter((t) => !skipped.some(([id]) => id === t.id));
+  const tasks = ready;
   if (trusted.length && !tasks.length && parked.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
   if (all.length && !tasks.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
   if (runsToday(state, now, cfg) >= cfg.fuseRunsPerDay) return { action: 'SKIP', reason: tasks.length ? 'FUSE' : 'NO_HARNESS_TASKS' };
   const last = (state.runs || []).reduce((m, r) => Math.max(m, Date.parse(r.startedAt) || 0), 0);
-  if (last && now - last < gapMs(state, cfg)) return { action: 'SKIP', reason: tasks.length ? 'MIN_GAP' : 'NO_HARNESS_TASKS' };
+  if (last && now - last < gapMs(state, cfg, now)) return { action: 'SKIP', reason: tasks.length ? 'MIN_GAP' : 'NO_HARNESS_TASKS' };
   if (tasks.length === 0) {
     // Low-cost monitoring: one idle check per Eastern day, never more, and only after 08:00 ET so it lands in the
     // owner's day. Everything else about an empty queue is Muse's discovery job.
     const today = wallClock(now, cfg.timeZone);
     const idleToday = (state.runs || []).some((r) => r.taskId === 'IDLE' && wallClock(new Date(r.startedAt), cfg.timeZone).date === today.date);
-    if (cfg.idleCheckPerDay && !idleToday && today.minutes >= 8 * 60) return { action: 'RUN', taskId: 'IDLE', title: 'idle check', open: 0 };
+    if (cfg.idleCheckPerDay && !idleToday && today.minutes >= 8 * 60) {
+      const hold = paceGate(state, now, cfg);
+      return hold ? { action: 'SKIP', ...hold } : { action: 'RUN', taskId: 'IDLE', title: 'idle check', open: 0 };
+    }
     return { action: 'SKIP', reason: 'NO_HARNESS_TASKS' };
   }
   const attempts = state.attempts || {};
@@ -506,6 +588,8 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     const ceiling = tasks.length && tasks.every((t) => runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay);
     return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: Object.keys(blocked).length ? blocked : undefined };
   }
+  const hold = paceGate(state, now, cfg);
+  if (hold) return { action: 'SKIP', ...hold, open: tasks.length };
   if (freeMemoryMB < cfg.minFreeMemoryMB) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB) };
   return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length };
 }

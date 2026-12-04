@@ -15,6 +15,7 @@ const NOON = T('2026-11-25T17:00:00Z'); // 12:00 ET
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`,
   created_at: '2026-11-24T10:00:00Z', ...extra });
 const empty = () => ({ runs: [], attempts: {} });
+const onPace = { windows: { seven_day: { utilization: 0, resetsAt: Date.parse('2027-01-01T00:00:00Z') } } }; // fresh reading far from any pace limit
 
 test('only open tasks for the harness count, oldest first; ids validated', () => {
   const rows = [task('b2', { created_at: '2026-11-25T01:00:00Z' }), task('a1'), task('c3', { for: 'Muse' }),
@@ -53,7 +54,7 @@ test('empty queue: one idle check per Eastern day after 08:00 ET, never more', (
 });
 
 test('runs the oldest task, then respects the gap, the retry delay and the per-task cap', () => {
-  let s = empty();
+  let s = { ...empty(), limits: onPace };
   const rows = [task('a1'), task('b2', { created_at: '2026-11-25T01:00:00Z' })];
   const d1 = decideRun({ now: NOON, openRows: rows, state: s });
   assert.deepEqual([d1.action, d1.taskId], ['RUN', 'a1']);
@@ -70,7 +71,7 @@ test('runs the oldest task, then respects the gap, the retry delay and the per-t
 });
 
 test('no fixed daily cap: 6+ runs keep going; only the runaway fuse (Eastern date) stops a loop', () => {
-  let s = empty();
+  let s = { ...empty(), limits: onPace };
   for (let i = 0; i < 6; i += 1) s = recordStart(s, `x${i}`, new Date(+T('2026-11-25T13:10:00Z') + i * 30 * 60000));
   assert.equal(decideRun({ now: T('2026-11-25T23:00:00Z'), openRows: [task('a1')], state: s }).action, 'RUN', 'owner: never stop at six');
   for (let i = 6; i < D.fuseRunsPerDay; i += 1) s = recordStart(s, `x${i}`, new Date(+T('2026-11-25T13:10:00Z') + i * 60000));
@@ -462,8 +463,8 @@ test('G6 owner-visible alerts: fuse hit, breaker opened, daily ceiling hit and b
   for (const r of ['FUSE', 'CIRCUIT_OPEN', 'TASK_DAILY_CEILING']) st = recordSkip(st, r, NOON);
   st.blocked = { a1: { since: NOON.toISOString(), failures: 3 } };
   const u = usageSummary(st, '2026-11-25');
-  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
-  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
+  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
+  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
 });
 
 test('checkOnce: a blocked task is logged once as TASK_BLOCKED and listed in usage-summary.json; repeated failures stop retries', async () => {
