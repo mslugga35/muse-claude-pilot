@@ -9,7 +9,10 @@ const nameWords = (name) => lower(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 // 'pc' and 'mslugga' (the tags without their number), with any punctuation allowed between the characters.
 const PREFIXES = [...new Set(Object.values(NAMES.machines).flatMap((m) => m.tags.map((t) => t.replace(/\d+$/, ''))))];
 const GAP = '[\\W_]*';
-const MENTIONS = PREFIXES.map((p) => [p, new RegExp(`${[...p].join(GAP)}${GAP}(\\d+)((?:\\s*(?:[/&+]|and|or)\\s*\\d+)*)`, 'g')]);
+// A second machine in shorthand: 'PC1/2', 'PC1 and 2', 'PC1-2'. One digit standing alone, so '/2026' and 'and 1st' are not one.
+const ALSO = '(?:(?:\\s*(?:[/&+]|and|or)\\s*|[-\u2010-\u2015])\\d(?![a-z0-9]))';
+// The main number has no end boundary on purpose: 'PC1PC2' must still count as naming PC1.
+const MENTIONS = PREFIXES.map((p) => [p, new RegExp(`${[...p].join(GAP)}${GAP}(\\d+)(${ALSO}*)`, 'g')]);
 /**
  * Every machine a name mentions, as tags. Read from the raw text, not from words, so 'PC 1', 'P.C.1' and 'HarnessPC1' all
  * count, and 'PC1/2' means both. A plain number after a tag ('PC2 2026') is not a machine.

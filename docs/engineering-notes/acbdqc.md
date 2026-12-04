@@ -46,11 +46,14 @@ None. The trust filter (who may add tasks) is unchanged and still applies to eve
 - "Claude Code (PC1/PC2)" is claimed by neither PC, per the hard rule. One such task is open today (`k3thhv`).
 
 ## Tests (exact commands and results)
-- `npm test` on PC2: 249 pass, 0 fail. `node --test tools/pc2-worker/test/names.test.js`: 59 pass, 0 fail.
-- Mutations: other-machine rule removed, 16 fail; other-agent rule removed, 5 fail; own-tag requirement removed, 8 fail.
+- `npm test` on PC2: 256 pass, 0 fail. `node --test tools/pc2-worker/test/names.test.js`: 66 pass, 0 fail.
+- Mutations: other-machine rule removed, 20 fail; other-agent rule removed, 5 fail; own-tag requirement removed, 8 fail.
 - Codex review round 1: 4 MEDIUM findings, all fixed with a regression test. C1: "P.C.1" slipped past the other-machine rule.
   C2: a plain number after the tag ("PC2 2026") dropped the task. C3: a malformed assignee could stop the whole check (old
   bug). C4: a name note containing "DONE" could be read as a task status.
+- Codex round 2 (diff only): C3 and C4 confirmed fixed; 2 MEDIUM findings on the new parser. "PC2-1" was claimed by PC2, and
+  "PC2 and 1st shift" was dropped. Both fixed with tests. Not changed: "PC2nd shift" counts as naming PC2, because
+  requiring an end boundary there would let "PC1PC2" past the other-machine rule.
 - The installer's file layout, copied to a temp folder, loads. `install-worker.ps1` parses with 0 errors. The installer was
   not run.
 

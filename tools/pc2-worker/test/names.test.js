@@ -42,7 +42,13 @@ table(PC2, [
   ['Claude Code PC2 / PC_1', null],
   ['Claude Code PC2 and MSLUGGA-35', null],
   ['Claude Code PC2 and 1', null],
+  ['Claude Code PC2-1', null],
+  ['Claude Code PC1PC2', null],
+  ['Claude Code PC2PC1', null],
   // a plain number is not a machine
+  ['Claude Code PC2 and 1st shift', 'variant'],
+  ['Claude Code PC2/2026', 'variant'],
+  ['Claude Code PC-2', 'variant'],
   ['Claude Code PC2 2026', 'variant'],
   ['Claude Code PC2, 1 task', 'variant'],
   [{ toString: null }, null],
@@ -67,6 +73,7 @@ table(PC1, [
   ['Pilot Harness', null],
   ['Claude Code PC2', null],
   ['Claude Code (PC1/PC2)', null],
+  ['Claude Code PC1-2', null],
   ['Claude Code PC1 Launcher (interactive)', 'other'],
 ]);
 
