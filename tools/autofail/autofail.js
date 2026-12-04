@@ -146,7 +146,10 @@ export function defaultStateFile(env = process.env) {
   const dir = env.AUTOFAIL_STATE_DIR || path.join(env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'muse-ops-worker');
   return path.join(dir, 'autofail-state.json');
 }
+export const LABEL_RE = /^[A-Z][A-Z0-9_-]{0,15}$/;
+export function validateLabel(label) { if (label && !LABEL_RE.test(label)) throw new Error('bad label (must match ^[A-Z][A-Z0-9_-]{0,15}$)'); return label || ''; }
 export function resolveStateFile({ stateDir, env = process.env, label = '' } = {}) {
+  validateLabel(label); // before the label is used in a file name: no path traversal
   const base = stateDir ? path.join(stateDir, 'autofail-state.json') : defaultStateFile(env);
   return label ? base.replace(/\.json$/, `-${label}.json`) : base; // a labelled (test) run never shares production state
 }
@@ -248,7 +251,8 @@ const ours = (t) => t && typeof t.id === 'string' && String(t.title || '').start
  * A board error leaves that key unhandled (retried next poll) and is returned in errors.
  */
 export async function processPoll({ parsed, state, board, now = new Date(), persist = () => {}, label = '' }) {
-  if (label && !/^[A-Za-z0-9]{1,12}$/.test(label)) throw new Error('bad label');
+  validateLabel(label);
+  const lp = label ? `${label.toLowerCase()}-` : '';
   const prefix = label ? `[AUTOFAIL][${label}]` : '[AUTOFAIL]'; // a labelled run never shares a tag or a title prefix with production
   const nowMs = +now; const today = iso(nowMs).slice(0, 10);
   const actions = []; const errors = [];
@@ -306,7 +310,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         if (ks.newThisPoll && triggered(ks, now) && ks.lastUpdateDay !== today) {
           await board.addPost({
             brief: `[AUTOFAIL] ${ks.job} still failing: ${count24(ks, now)} failures in 24 h, last ${iso(ks.lastFailTs)}`,
-            body: `Cause (redacted): ${redactSecrets(ks.causeRaw).slice(0, 500)}\nLog: ${ks.logPath}`, task: ks.taskId, idempotencyKey: `autofail-upd-${ks.key}-${today}`,
+            body: `Cause (redacted): ${redactSecrets(ks.causeRaw).slice(0, 500)}\nLog: ${ks.logPath}`, task: ks.taskId, idempotencyKey: `autofail-${lp}upd-${ks.key}-${today}`,
           });
           ks.lastUpdateDay = today; actions.push({ type: 'UPDATE', key: ks.key, task: ks.taskId }); persist();
         }
@@ -325,7 +329,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
       if (!ks.pendingTag && ks.closedTaskId && nowMs - ks.closedAt < CONFIG.reopenMs && ks.newThisPoll > 0 && ks.rolledDate !== today) {
         if (state.day.created >= CONFIG.dailyNewCap) { overflow.push(ks); continue; }
         await board.reopenTask(ks.closedTaskId);
-        await board.addPost({ brief: `[AUTOFAIL] ${ks.job} failed again after auto-close (reopened)`, body: `Cause (redacted): ${redactSecrets(ks.causeRaw).slice(0, 500)}\nLog: ${ks.logPath}`, task: ks.closedTaskId, idempotencyKey: `autofail-reopen-${ks.key}-${today}` }).catch(() => {});
+        await board.addPost({ brief: `[AUTOFAIL] ${ks.job} failed again after auto-close (reopened)`, body: `Cause (redacted): ${redactSecrets(ks.causeRaw).slice(0, 500)}\nLog: ${ks.logPath}`, task: ks.closedTaskId, idempotencyKey: `autofail-${lp}reopen-${ks.key}-${today}` }).catch(() => {});
         const reopened = ks.closedTaskId;
         adopt(ks, reopened); actions.push({ type: 'REOPEN', key: ks.key, task: reopened }); continue;
       }
@@ -354,7 +358,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
     try {
       if (state.day.rollupTaskId) {
         const digest = sha1(overflow.map((k) => k.key).sort().join('\n')).slice(0, 16);
-        await board.addPost({ brief: `[AUTOFAIL] rollup: ${overflow.length} more failing`, body: list, task: state.day.rollupTaskId, idempotencyKey: `autofail-roll-${today}-${digest}` });
+        await board.addPost({ brief: `[AUTOFAIL] rollup: ${overflow.length} more failing`, body: list, task: state.day.rollupTaskId, idempotencyKey: `autofail-${lp}roll-${today}-${digest}` });
         actions.push({ type: 'ROLLUP_UPDATE', task: state.day.rollupTaskId, keys: overflow.map((k) => k.key) });
       } else {
         const tag = `autofail:${label ? `${label.toLowerCase()}-` : ''}roll-${today}`;
@@ -392,7 +396,7 @@ export function parseId(text) {
  * Linked task of an opened anchor post, from the FIRST header line of the real `open` reply:
  *   --- post #<anchorId> in <crosswalk> by ... on <date>, task: #<taskId> (<status>) <brief> ---
  * Returns { id, status } when the header carries `task: #id (status)`, null ONLY when the header is present and has no
- * `task: #` (the explicit no-link signal; JSON `task: null` / `[]` also count). Everything else THROWS (unknown: the
+ * `task: #` (the explicit no-link signal; JSON `task: null` also counts, `[]` does not). Everything else THROWS (unknown: the
  * caller stays pending and creates nothing): header not found, other post id, JSON-shaped replies, other formats.
  */
 export function parseLinkedTaskId(text, anchorId) {
@@ -400,7 +404,7 @@ export function parseLinkedTaskId(text, anchorId) {
   const raw = String(text ?? '');
   if (/^\s*[\[{]/.test(raw)) {
     let o; try { o = JSON.parse(raw); } catch { throw new Error('open reply: unparseable'); }
-    if ((Array.isArray(o) && o.length === 0) || (o && typeof o === 'object' && !Array.isArray(o) && Object.hasOwn(o, 'task') && o.task === null)) return null;
+    if (o && typeof o === 'object' && !Array.isArray(o) && Object.hasOwn(o, 'task') && o.task === null) return null; // `[]` is ambiguous: it throws
     throw new Error('open reply: unexpected JSON shape');
   }
   const head = raw.split(/\r?\n/).find((l) => l.startsWith(`--- post #${anchorId} in `));

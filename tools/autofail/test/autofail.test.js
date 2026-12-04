@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, CrosswalkBoard, fixtureRunner, resolveStateFile, sleepSync, parseLinkedTaskId, parseTaskInfo, parseId, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
 } from '../autofail.js';
@@ -512,7 +513,6 @@ test('parser: the verbatim linked header returns { id, status }; the no-link hea
   assert.deepEqual(parseLinkedTaskId(LINKED.replace('(open)', '(done)'), 'mo0ees'), { id: 'jpxz1q', status: 'done' });
   assert.equal(parseLinkedTaskId(`${UNLINKED}\nbody mentions task: #zzzzzz (open) but not in the header`, 'mo0ees'), null);
   assert.equal(parseLinkedTaskId('{"id":"mo0ees","task":null}', 'mo0ees'), null);
-  assert.equal(parseLinkedTaskId('[]', 'mo0ees'), null);
 });
 
 test('parser fails closed: header missing, other post id, JSON shapes, plain-text link formats all THROW', () => {
@@ -575,4 +575,41 @@ test('lock race: if the token in the lock file changed after 50 ms, the run exit
   assert.equal(r, null);
   assert.equal(JSON.parse(fs.readFileSync(lock, 'utf8')).token, 'someone-else');
   const t0 = Date.now(); sleepSync(50); assert.ok(Date.now() - t0 >= 45);
+});
+
+// ---------- review round 5 ----------
+test('an empty JSON array is ambiguous and throws; only the exact header without a task link is "no link"', () => {
+  assert.throws(() => parseLinkedTaskId('[]', 'mo0ees'), /open reply/);
+  assert.throws(() => parseLinkedTaskId('  [ ]  ', 'mo0ees'), /open reply/);
+  assert.equal(parseLinkedTaskId(UNLINKED, 'mo0ees'), null);
+});
+
+test('label validation: bad labels are rejected before any state path is built; CLI needs --label with --fixture/--now', async () => {
+  for (const bad of ['../x', 'a', 'TEST/..', 'TEST\\x', 'T E', 'T'.repeat(17), '1TEST']) assert.throws(() => resolveStateFile({ stateDir: os.tmpdir(), label: bad }), /bad label/, bad);
+  assert.match(resolveStateFile({ stateDir: os.tmpdir(), label: 'TEST_1-b'.toUpperCase() }), /autofail-state-TEST_1-B\.json$/);
+  const { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'af-'));
+  const runJs = fileURLToPath(new URL('../run.js', import.meta.url));
+  const fx = fileURLToPath(new URL('../fixtures/fail-1.txt', import.meta.url));
+  for (const args of [['--fixture', fx], ['--now', '2026-12-04T15:00:00Z'], ['--label', '../evil', '--fixture', fx]]) {
+    const r = spawnSync(process.execPath, [runJs, '--dry-run', '--state-dir', dir, ...args], { encoding: 'utf8' });
+    assert.notEqual(r.status, 0, args.join(' ')); assert.deepEqual(fs.readdirSync(dir), []); // nothing was created
+  }
+});
+
+test('run-autofail.ps1 loads the key whenever -DryRun is not set (also with -Fixture)', () => {
+  const ps = fs.readFileSync(new URL('../run-autofail.ps1', import.meta.url), 'utf8');
+  assert.match(ps, /if \(-not \$DryRun\) \{/); assert.ok(!/-not \$DryRun -and -not \$Fixture/.test(ps));
+});
+
+test('update, reopen and rollup idempotency keys are label-scoped like the anchor keys', async () => {
+  const st = fresh(); const b = fakeBoard(); const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  const go = (text, now) => processPoll({ parsed: parseOutput(text, now), state: st, board: b, now, label: 'TEST' });
+  await go(output({ alerts }), at(0));
+  await go(output({ alerts, oks: [okLine('j', T0 + 60000)] }), at(2));
+  await go(output({ alerts: [...alerts, alertLine('j', 'x', T0 + 3 * 60000)], oks: [okLine('j', T0 + 60000)] }), at(5)); // reopen
+  const mk = (names) => output({ alerts: names.flatMap((n) => [0, 1, 2].map((i) => alertLine(n, 'x', T0 - (i + 1) * 60000))) });
+  await go(mk(['a', 'b', 'c', 'd', 'e', 'f']), at(6)); await go(mk(['a', 'b', 'c', 'd', 'e', 'f', 'g']), at(7)); // rollup post
+  const keys = b.posts.map((p) => p.idempotencyKey);
+  assert.ok(keys.length >= 2 && keys.every((k) => k.startsWith('autofail-test-')), keys.join(','));
 });

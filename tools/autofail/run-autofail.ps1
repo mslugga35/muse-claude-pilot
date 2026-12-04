@@ -18,7 +18,7 @@ try {
   if ($Label) { $a += @('--label', $Label) }
   if ($Fixture) { $a += @('--fixture', $Fixture) }
   if ($Now) { $a += @('--now', $Now) }
-  if (-not $DryRun -and -not $Fixture) {
+  if (-not $DryRun) { # -Fixture alone still needs the key (the board is real); -DryRun never does
     if (-not (Test-Path -LiteralPath $keyFile)) { Write-AutofailLog 'AUTOFAIL_KEY_MISSING'; exit 2 }
     $secure = Get-Content -LiteralPath $keyFile -Raw | ConvertTo-SecureString
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)

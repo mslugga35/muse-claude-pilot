@@ -4,7 +4,7 @@
 //   --fixture replays recorded ssh output (Hetzner is not touched); --label prefixes titles [AUTOFAIL][LABEL] and uses its own state file.
 // Day buckets (daily cap, one update per day) are UTC dates. A second concurrent run exits at once (lock file).
 // Env: CROSSWALK_AUTOFAIL_KEY (dedicated write key; not needed for --dry-run), AUTOFAIL_STATE_DIR.
-import { run, sshRunner, fixtureRunner, CrosswalkBoard, resolveStateFile, redactSecrets } from './autofail.js';
+import { run, sshRunner, fixtureRunner, CrosswalkBoard, resolveStateFile, validateLabel, redactSecrets } from './autofail.js';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -13,6 +13,12 @@ const stateDir = i >= 0 ? args[i + 1] : undefined;
 const opt = (n) => { const k = args.indexOf(n); return k >= 0 ? args[k + 1] : undefined; };
 const label = opt('--label') || ''; const fixture = opt('--fixture'); const nowArg = opt('--now');
 const out = (s) => process.stdout.write(`${redactSecrets(s)}\n`);
+
+// Replay options are test-only: they need a valid --label, checked before any state file or board is touched.
+try {
+  validateLabel(label);
+  if ((fixture || nowArg) && !label) throw new Error('--fixture and --now require --label');
+} catch (e) { process.stderr.write(`autofail: ${e.message}\n`); process.exit(2); }
 
 try {
   const key = process.env.CROSSWALK_AUTOFAIL_KEY;
