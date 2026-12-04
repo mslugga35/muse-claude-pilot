@@ -462,8 +462,8 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     if (a.count >= cfg.maxAttemptsPerTask) return false;
     // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
     // can outlive a dead worker, and nothing here can prove it stopped. A second crash in a row gets the G3 backoff.
-    const lastRun = (state.runs || []).findLast((r) => r.taskId === t.id);
-    if (fails === 1 && !lastRun.outcome) return now - at >= cfg.crashResumeMinutes * MIN;
+    const [last1, last2] = (state.runs || []).filter((r) => r.taskId === t.id).slice(-2).reverse();
+    if (fails > 0 && !last1.outcome && (!last2 || last2.outcome)) return now - at >= cfg.crashResumeMinutes * MIN;
     // G3: exponential backoff after failures (6 h, 12 h, ...); a run that did not fail keeps the plain retry delay
     return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1);
   });

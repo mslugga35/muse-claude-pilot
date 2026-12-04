@@ -29,7 +29,8 @@ once. A second crash in a row gets the normal backoff.
 - The attempts cap, the daily ceiling and the 3-failures stop all still apply.
 
 ## Tests
-- `npm test`: see the PR for the run on the exact head. New file: `tools/pc2-worker/test/crash-resume.test.js` (5 tests; the main one fails without the fix).
+- `npm test`: see the PR for the run on the exact head. New file: `tools/pc2-worker/test/crash-resume.test.js` (6 tests; the main one fails without the fix).
+- Codex review, read-only: round 1 found 1 defect (a crash right after an ordinary failure still waited 12 h). Fixed, with a test.
 - One existing fixture changed: the G5 duplicate-title test had an earlier run with no outcome. It now says `EXITED_OK`.
 - POC-004 rehearsal (installed code → this branch): crash before any post 6 h → 2 h; crash after RECEIVED 6 h → 2 h 10 min.
 

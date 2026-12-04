@@ -22,6 +22,12 @@ test('a run that reported a failure keeps the 6 h delay', () => {
   assert.equal(pick(failed, after(361)).action, 'RUN');
 });
 
+test('a crash right after an ordinary failure still resumes after 2 h', () => {
+  const failedFirst = { ...crashed, runs: [{ taskId: 'cr1', startedAt: after(-400).toISOString(), outcome: 'EXITED_ERROR' }, crashed.runs[0]] };
+  assert.equal(pick(failedFirst, after(119)).reason, 'ALL_ATTEMPTED_RECENTLY');
+  assert.equal(pick(failedFirst, after(120)).action, 'RUN');
+});
+
 test('a second crash in a row falls back to the normal backoff (no crash loop)', () => {
   const twice = started(crashed, after(120));
   assert.equal(pick(twice, after(120 + 180)).reason, 'ALL_ATTEMPTED_RECENTLY');
