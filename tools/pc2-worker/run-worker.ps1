@@ -6,13 +6,17 @@ $ErrorActionPreference = 'Stop'
 $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 try {
   $own = Join-Path $home_ 'creds'
-  if (Test-Path (Join-Path $own 'crosswalk-key.xml')) {
+  if (Test-Path (Join-Path $own 'crosswalk-key.bin')) {
     # Dedicated worker identity (worker-identity.ps1): the worker's OWN keys, DPAPI-encrypted for this Windows user only.
-    $sec = { param($n) (Import-Clixml (Join-Path $own "$n.xml")).GetNetworkCredential().Password }
+    # GitHub is not here: gh keeps that token in this user's own credential store (no environment variable).
+    Add-Type -AssemblyName System.Security
+    $sec = { param($n) [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $own "$n.bin")), $null, 'CurrentUser')) }
     $env:CROSSWALK_POLLER_KEY = & $sec 'crosswalk-key'
     $env:CROSSWALK_WORKER_KEY = $env:CROSSWALK_POLLER_KEY
-    if (Test-Path (Join-Path $own 'claude-token.xml')) { $env:CLAUDE_CODE_OAUTH_TOKEN = & $sec 'claude-token' }
-    if (Test-Path (Join-Path $own 'github-token.xml')) { $env:GH_TOKEN = & $sec 'github-token' }
+    $env:CLAUDE_CODE_OAUTH_TOKEN = & $sec 'claude-token'
+    # Read-only config + instructions live next to the code (C:\ProgramData\MuseOps\<PC>), not in the writable profile.
+    $cfgDir = Split-Path $PSScriptRoot -Parent
+    if (Test-Path (Join-Path $cfgDir 'worker-prompt.md')) { $env:MUSE_WORKER_CONFIG_DIR = $cfgDir }
   } else {
     $env:CROSSWALK_POLLER_KEY = (Import-Clixml (Join-Path $env:LOCALAPPDATA 'muse-wake-poller\creds\crosswalk-key.xml')).GetNetworkCredential().Password
   }
@@ -27,5 +31,5 @@ try {
   Add-Content -Path (Join-Path $home_ 'worker.log') -Value $line
   exit 1
 } finally {
-  foreach ($v in 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'GH_TOKEN') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'MUSE_WORKER_CONFIG_DIR') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 }

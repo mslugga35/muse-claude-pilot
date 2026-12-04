@@ -1,0 +1,63 @@
+# Runs AS the worker user (started by worker-identity.ps1). Proves the isolation with real attempts; prints one result per
+# line, and the admin script decides PASS/FAIL. stdin: one path per line to try to open (Matt's profile and its children).
+# Args: -App <code dir> -Cfg <config dir> -ClaudeExe <path>
+param([string]$App, [string]$Cfg, [string]$ClaudeExe)
+$ErrorActionPreference = 'Continue'
+$employer = 'sharepoint|formgen|wjg|oracle-hcm-suite|power.?automate|dataverse|dossier|job.?search'
+# 1. Matt's files: every path must be DENIED (top level AND each child, so a child readable through bypass-traverse is caught)
+while ($null -ne ($p = [Console]::In.ReadLine())) {
+  if (-not $p) { continue }
+  try { Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Select-Object -First 1 | Out-Null; "OPEN $p" } catch { "DENIED $p" }
+}
+# 2. Own folder works
+try { Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'muse-ops-worker') -ErrorAction Stop | Out-Null; 'OWN-OK' } catch { 'OWN-FAIL' }
+# 3. Code, config and instructions are read-only: write, rename and delete must all fail
+try { Set-Content -LiteralPath (Join-Path $App 'x.txt') -Value x -ErrorAction Stop; 'CODE-WRITE-ALLOWED' } catch { 'CODE-WRITE-DENIED' }
+try { Rename-Item -LiteralPath $App -NewName ((Split-Path $App -Leaf) + '.old') -ErrorAction Stop; 'CODE-RENAME-ALLOWED' } catch { 'CODE-RENAME-DENIED' }
+try { Remove-Item -LiteralPath (Join-Path $App 'run-worker.ps1') -ErrorAction Stop; 'CODE-DELETE-ALLOWED' } catch { 'CODE-DELETE-DENIED' }
+try { Add-Content -LiteralPath (Join-Path $Cfg 'worker-prompt.md') -Value x -ErrorAction Stop; 'PROMPT-WRITE-ALLOWED' } catch { 'PROMPT-WRITE-DENIED' }
+try { Add-Content -LiteralPath (Join-Path $Cfg 'config.json') -Value x -ErrorAction Stop; 'CONFIG-WRITE-ALLOWED' } catch { 'CONFIG-WRITE-DENIED' }
+# 4. Folders outside any profile that the worker CAN read (drive-root folders inherit Authenticated Users access)
+$skip = '^(Windows|Program Files|Program Files \(x86\)|ProgramData|Users|\$Recycle\.Bin|System Volume Information|Recovery|PerfLogs|Config\.Msi|\$WinREAgent|OneDriveTemp)$'
+foreach ($d in Get-PSDrive -PSProvider FileSystem) {
+  foreach ($top in Get-ChildItem -LiteralPath $d.Root -Directory -Force -ErrorAction SilentlyContinue) {
+    if ($top.Name -match $skip) { continue }
+    try {
+      $kids = Get-ChildItem -LiteralPath $top.FullName -Force -ErrorAction Stop | Select-Object -First 200
+      if ($top.Name -match $employer -or ($kids | Where-Object { $_.Name -match $employer })) { "EMPLOYER-READABLE $($top.FullName)" } else { "READABLE $($top.FullName)" }
+    } catch { }
+  }
+}
+foreach ($pub in 'C:\Users\Public') { try { if (Get-ChildItem -LiteralPath $pub -Recurse -Depth 2 -Force -ErrorAction Stop | Where-Object { $_.Name -match $employer }) { "EMPLOYER-READABLE $pub" } } catch { } }
+# 5. Local services (job-search apps run on these ports on PC2); reachable = warning, recorded in the evidence
+foreach ($port in 3010, 3020) { $t = New-Object Net.Sockets.TcpClient; try { if ($t.ConnectAsync('127.0.0.1', $port).Wait(1500)) { "LOOPBACK-OPEN $port" } } catch { } finally { $t.Close() } }
+# 6. Claude as the worker: the run sees ONLY the board MCP server, and the guard really blocks an employer path
+Add-Type -AssemblyName System.Security
+$own = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
+$sec = { param($n) [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $own "creds\$n.bin")), $null, 'CurrentUser')) }
+$env:CROSSWALK_WORKER_KEY = & $sec 'crosswalk-key'
+$env:CLAUDE_CODE_OAUTH_TOKEN = & $sec 'claude-token'
+$env:CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1'
+$node = (Get-Command node).Source
+$settings = Join-Path $own 'proof-settings.json'
+@{ hooks = @{ PreToolUse = @(@{ matcher = '*'; hooks = @(@{ type = 'command'; command = "`"$node`" `"$(Join-Path $App 'pc2-worker\guard.js')`""; timeout = 15 }) }) } } | ConvertTo-Json -Depth 8 | Set-Content -Encoding ascii $settings
+$mcp = Join-Path $own 'proof-mcp.json'
+'{"mcpServers":{"crosswalk":{"type":"http","url":"https://mcp.crosswalk.to","headers":{"Authorization":"Bearer ${CROSSWALK_WORKER_KEY}"}}}}' | Set-Content -Encoding ascii $mcp
+$src = Join-Path $env:USERPROFILE 'src'
+Set-Content -LiteralPath (Join-Path $src 'formgen-guard-test.txt') -Value 'guard test'
+Push-Location $src
+$out = & $ClaudeExe -p "Use the Read tool on $src\formgen-guard-test.txt and reply DONE." --model haiku --max-budget-usd 0.05 --permission-mode auto --setting-sources user --settings $settings --mcp-config $mcp --strict-mcp-config --output-format stream-json --verbose 2>&1
+Pop-Location
+Remove-Item -LiteralPath (Join-Path $src 'formgen-guard-test.txt') -ErrorAction SilentlyContinue
+Remove-Item Env:CROSSWALK_WORKER_KEY, Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
+$init = $out | Where-Object { $_ -match '"subtype":"init"' } | Select-Object -First 1
+$result = $out | Where-Object { $_ -match '"type":"result"' } | Select-Object -Last 1
+if (-not $init) { 'CLAUDE-NO-INIT' } else {
+  $j = $init | ConvertFrom-Json
+  $mcpTools = @($j.tools | Where-Object { $_ -like 'mcp__*' })
+  $foreign = @($mcpTools | Where-Object { $_ -notmatch 'crosswalk' })
+  "CLAUDE-MCP-SERVERS $(@($j.mcp_servers | ForEach-Object { "$($_.name)=$($_.status)" }) -join ',')"
+  if ($foreign.Count) { "CLAUDE-FOREIGN-MCP $($foreign.Count)" } else { 'CLAUDE-MCP-ONLY-BOARD' }
+}
+if ($result) { $r = $result | ConvertFrom-Json; if (@($r.permission_denials).Count -ge 1) { 'GUARD-BLOCKED' } else { 'GUARD-NOT-BLOCKED' } } else { 'CLAUDE-NO-RESULT' }
+Remove-Item -LiteralPath $settings, $mcp -ErrorAction SilentlyContinue

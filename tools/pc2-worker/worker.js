@@ -37,9 +37,11 @@ export function readProfile(dir = path.dirname(fileURLToPath(import.meta.url))) 
   try { raw = fs.readFileSync(path.join(dir, 'profile.json'), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return resolveProfile('PC2'); throw e; }
   return resolveProfile(JSON.parse(raw).machine);
 }
+/** Read-only config + instructions folder: C:\ProgramData\MuseOps\<PC> for a dedicated identity (set by run-worker.ps1), else the home. */
+export function configDir(home) { return process.env.MUSE_WORKER_CONFIG_DIR || home; }
 function loadCfg(home, profile) {
   let over = {};
-  try { over = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')); } catch { /* defaults */ }
+  try { over = JSON.parse(fs.readFileSync(path.join(configDir(home), 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
   const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
   return { ...WORKER_DEFAULTS, ...over, ...fromProfile };
@@ -236,7 +238,7 @@ export function writeIsolationSettings(home) {
 }
 
 function runClaude({ home, cfg, taskId, spawnImpl }) {
-  const promptFile = path.join(home, 'worker-prompt.md');
+  const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
@@ -244,14 +246,15 @@ function runClaude({ home, cfg, taskId, spawnImpl }) {
   const args = ['-p', runPrompt(taskId), '--append-system-prompt-file', promptFile, '--settings', settingsFile, '--permission-mode', 'auto',
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
-  if (process.env.CROSSWALK_WORKER_KEY) args.push('--mcp-config', writeBoardMcpConfig(home), '--strict-mcp-config');
+  // Only the worker's own user settings (never settings files inside the repos it works on), and only the board MCP server.
+  if (process.env.CROSSWALK_WORKER_KEY) args.push('--setting-sources', 'user', '--mcp-config', writeBoardMcpConfig(home), '--strict-mcp-config');
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);
   const out = fs.openSync(outFile, 'w');
   return new Promise((resolve) => {
     // shell: false and the real executable, so the prompt argument can never be re-parsed by a shell.
     // The read-only board key is for the pre-check only: never inherited by the headless run.
-    const env = { ...process.env };
+    const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
     for (const k of Object.keys(env)) if (/CROSSWALK_POLLER_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
