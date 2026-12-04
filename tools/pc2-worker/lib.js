@@ -36,6 +36,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   idleCheckPerDay: true, // with no open harness task: at most ONE short run per day (QUEUE EMPTY + next known item)
   minGapMinutes: 10, // between run starts (= the scheduler interval: back-to-back when there is work)
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
+  crashResumeMinutes: 120, // a run that died with no outcome (PC crash, reboot) is resumed after this, once, instead
   maxAttemptsPerTask: 3, // then it is left for Muse/owner with the evidence already on the board
   runTimeoutMinutes: 45, // the claude process is killed after this (was 60: one run held the only lane for an hour)
   maxRunsPerTaskPerDay: 2, // fairness: past this, a task yields to any other ready task (it is not a stop: alone, it runs)
@@ -459,6 +460,10 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
     if (fails === 0 && dueCheckpoint(t, at, now)) return true;
     if (a.count >= cfg.maxAttemptsPerTask) return false;
+    // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
+    // can outlive a dead worker, and nothing here can prove it stopped. A second crash in a row gets the G3 backoff.
+    const lastRun = (state.runs || []).findLast((r) => r.taskId === t.id);
+    if (fails === 1 && !lastRun.outcome) return now - at >= cfg.crashResumeMinutes * MIN;
     // G3: exponential backoff after failures (6 h, 12 h, ...); a run that did not fail keeps the plain retry delay
     return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1);
   });
