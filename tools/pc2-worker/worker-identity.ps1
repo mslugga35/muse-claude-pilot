@@ -23,7 +23,12 @@ $task = "MuseOps-${Machine}Worker"
 $tools = Split-Path $PSScriptRoot -Parent
 $ownerProfile = $env:USERPROFILE
 $claudeDir = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code'
-$claudeExe = Join-Path $claudeDir 'bin\claude.exe'
+$npmExe = Join-Path $claudeDir 'bin\claude.exe'
+$nativeExe = Join-Path $ownerProfile '.local\bin\claude.exe'
+# npm install: the worker gets read access to that one package folder. Native install: the single claude.exe is copied into
+# $base (read-only for the worker), so nothing in the owner's profile is opened. Re-run this script to update that copy.
+$native = -not (Test-Path $npmExe)
+$claudeExe = if ($native) { $nativeExe } else { $npmExe }
 $base = Join-Path $env:ProgramData "MuseOps\$Machine"
 $app = Join-Path $base 'app'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
@@ -38,7 +43,7 @@ if ($Remove) {
   $old = Get-ChildItem $bakDir -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
   if ($old) { Register-ScheduledTask -TaskName $task -Xml (Get-Content $old.FullName -Raw) -Force | Out-Null; Write-Host "Restored the previous $task from $($old.Name)." }
   Get-CimInstance Win32_Process | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq $user } catch { $false } } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Disable-LocalUser $user; icacls $claudeDir /remove:g $user /T /Q | Out-Null; Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue; Write-Host "Disabled $user (files kept)." }
+  if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Disable-LocalUser $user; if (Test-Path $claudeDir) { icacls $claudeDir /remove:g $user /T /Q | Out-Null }; Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue; Write-Host "Disabled $user (files kept)." }
   Write-Host 'Also revoke the worker''s keys: crosswalk.to/keys, github.com/settings/personal-access-tokens, claude.ai/settings (the setup-token).'
   return
 }
@@ -50,7 +55,7 @@ Write-Host "  user exists: $([bool](Get-LocalUser $user -ErrorAction SilentlyCon
 if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
 foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
-if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $claudeExe" }
+if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
 foreach ($f in 'lib.js', 'worker.js', 'isolation.js', 'guard.js', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
 & git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
@@ -81,7 +86,7 @@ try {
   if (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.Name -like "*\$user" }) { throw "$user is an Administrator; the worker must be a standard user." }
   $sid = (Get-LocalUser $user).SID.Value
   New-Item -Force -Path $hideKey | Out-Null; New-ItemProperty -Force -Path $hideKey -Name $user -Value 0 -PropertyType DWord | Out-Null
-  icacls $claudeDir /grant "*${sid}:(OI)(CI)RX" /T /Q | Out-Null
+  if (-not $native) { icacls $claudeDir /grant "*${sid}:(OI)(CI)RX" /T /Q | Out-Null }
 
   Step "Read-only code, config and instructions in $base"
   if (Test-Path $base) { Remove-Item -Recurse -Force $base }
@@ -94,7 +99,13 @@ try {
   @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
   '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
   [IO.File]::WriteAllText((Join-Path $base 'worker-prompt.md'), $prompt)
-  icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" /T /Q | Out-Null
+  if ($native) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $base 'bin') | Out-Null
+    $claudeExe = Join-Path $base 'bin\claude.exe'
+    Copy-Item -Force $nativeExe $claudeExe
+  }
+  # No /T: with it, icacls leaves every FILE with an empty ACL (nobody can read it). Set on the top folder, everything inherits.
+  icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" /Q | Out-Null
 
   # Runs one of the constant setup scripts AS the worker; data lines go to its stdin.
   function As-Worker([string]$file, [string[]]$argv = @(), [string[]]$stdin = @()) {
