@@ -1,14 +1,17 @@
 // PC2 worker: pure decision logic (no I/O), so every rule is unit-tested.
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
 import { inWakeWindow, wallClock, parseWhen, DEFAULTS as POLLER } from '../wake-poller/lib.js';
+import { NAMES, isOurs, matchName } from './names.js';
 
 // Machine profiles (owner 2026-12-01). Fixed at INSTALL time (profile.json written by install-worker.ps1 next to worker.js),
-// never settable from config.json. The name lists must stay disjoint so a task is only ever picked up by one machine.
+// never settable from config.json. The names come from harness-names.json (the one shared list; matching rules: names.js).
+// They must stay disjoint so a task is only ever picked up by one machine.
+const namesOf = (m) => Object.freeze([...NAMES.machines[m].names]);
 export const MACHINE_PROFILES = Object.freeze({
-  PC2: Object.freeze({ machine: 'PC2', harnessNames: Object.freeze(['pilot harness (claude code pc2)', 'claude code pc2', 'claude', 'claude code', 'pilot harness']) }),
-  // PC1 takes ONLY tasks addressed to 'Claude Code PC1'; PC2 keeps the generic names. No idle QUEUE EMPTY post from PC1
+  PC2: Object.freeze({ machine: 'PC2', harnessNames: namesOf('PC2') }),
+  // PC1 takes ONLY tasks that name PC1; PC2 keeps the generic names. No idle QUEUE EMPTY post from PC1
   // (PC2 already makes the one daily idle check; two would be a duplicate post).
-  PC1: Object.freeze({ machine: 'PC1', harnessNames: Object.freeze(['claude code pc1']), idleCheckPerDay: false }),
+  PC1: Object.freeze({ machine: 'PC1', harnessNames: namesOf('PC1'), idleCheckPerDay: false }),
 });
 /** Validates the installed profile name; anything unknown throws (fail closed, never fall back to another machine's names). */
 export function resolveProfile(name = 'PC2') {
@@ -22,6 +25,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   // Continuous operation (owner 2026-11-25, OPERATING MODEL v2): all day, every day. Spend is bounded by the caps below.
   windowStart: '00:00',
   windowEnd: '23:59',
+  machine: 'PC2',
   harnessNames: MACHINE_PROFILES.PC2.harnessNames,
   // Only tasks created from the owner's own account count (Crosswalk marks them by: 'you'; Muse and the owner both post
   // from it). A task added by any other board member is never worked, whatever it is addressed to.
@@ -81,8 +85,14 @@ export function circuitState(state, now, cfg = WORKER_DEFAULTS) {
 export function refusedTasks(openRows, cfg = WORKER_DEFAULTS) {
   const kept = new Set(harnessTasks(openRows, cfg).map((t) => t.id));
   return (openRows || [])
-    .filter((t) => t && t.status === 'open' && cfg.harnessNames.includes(String(t.for || '').trim().toLowerCase()) && !kept.has(t.id))
+    .filter((t) => t && t.status === 'open' && isOurs(t.for, cfg) && !kept.has(t.id))
     .map((t) => ({ id: String(t.id).slice(0, 20), by: String(t.by || '').slice(0, 40), via: String(t.via || '').slice(0, 40) }));
+}
+
+/** Open tasks that name this machine but another agent on it (a session, Codex): not ours to claim, logged so they never stall silently. */
+export function elsewhereTasks(openRows, cfg = WORKER_DEFAULTS) {
+  return (openRows || []).filter((t) => t && t.status === 'open' && matchName(t.for, cfg) === 'other')
+    .map((t) => ({ id: String(t.id).slice(0, 20), for: String(t.for).slice(0, 80) }));
 }
 
 // Ids the worker uses internally (IDLE run) or that alias Object prototype keys in state.attempts: never a board task.
@@ -90,7 +100,7 @@ const RESERVED_IDS = new Set(['idle', '__proto__', 'constructor', 'prototype', '
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
   return (openRows || [])
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
-    .filter((t) => cfg.harnessNames.includes(String(t.for || '').trim().toLowerCase()))
+    .filter((t) => isOurs(t.for, cfg))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()))
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
@@ -467,7 +477,9 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: Object.keys(blocked).length ? blocked : undefined };
   }
   if (freeMemoryMB < cfg.minFreeMemoryMB) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB) };
-  return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length };
+  const match = matchName(pick.for, cfg);
+  const named = match === 'exact' ? undefined : { match, for: String(pick.for).slice(0, 80) }; // logged: which names are in use
+  return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, named };
 }
 
 /** Record a run start in state (pure: returns a new state). */
@@ -483,14 +495,15 @@ export function recordStart(state, taskId, now) {
 }
 
 /** The only text the headless run is given about the task: ids only, never board content. */
-export function runPrompt(taskId) {
+export function runPrompt(taskId, { unknownName = false } = {}) {
   if (taskId === 'IDLE') {
     return 'WORKER IDLE CHECK. No board task is open for you on crosswalk museclaudepilot. Follow the IDLE section of ' +
       'the worker instructions you were given (one short QUEUE EMPTY post at most), then end.';
   }
   if (!/^\w{2,20}$/.test(taskId)) throw new Error('bad task id');
   return `WORKER RUN. Your assigned board task id is ${taskId} on crosswalk museclaudepilot. ` +
-    'Follow the worker instructions you were given. Work on this one task only, then end.';
+    'Follow the worker instructions you were given. Work on this one task only, then end.' +
+    (unknownName ? ` Its assignee name is not a known name for this machine (tools/pc2-worker/harness-names.json). Before anything else, post one line for Muse: "[HARNESS] NAME NOTE ${taskId}" plus the assignee name the task used, with idempotency key harness-${taskId}-name.` : '');
 }
 
 /**
