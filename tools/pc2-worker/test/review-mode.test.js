@@ -6,7 +6,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, runPrompt, resolveProfile } from '../lib.js';
 import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks, hideUnreachable } from '../worker.js';
-import { guardDecision } from '../isolation.js';
+import { guardDecision, reviewRepo, reviewReaderPath } from '../isolation.js';
 import { ghArgs } from '../gh-file.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
 
@@ -46,11 +46,22 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   assert.ok(!args.includes('auto'));
   for (const f of ['--allowedTools', '--tools', '--settings', '--strict-mcp-config']) assert.ok(args.includes(f), f);
   assert.equal(opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
-  assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1"/);
+  assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1 --repo x"/);
   assert.equal(opts.env.CROSSWALK_WORKER_KEY, undefined);
 });
 
-const g = (tool_name, tool_input, o = { taskId: 'r1' }) => guardDecision({ tool_name, tool_input }, o).block;
+const repoOf = (c) => (/mslugga35\/([\w.-]+)/.exec(c || '') || /gh-file\.js ([\w.-]+) /.exec(c || '') || [])[1] || 'x';
+const g = (tool_name, tool_input, o = { taskId: 'r1', repo: repoOf(tool_input?.command) }) => guardDecision({ tool_name, tool_input }, o).block;
+
+test('a review run reads only the repo its own task names', () => {
+  assert.equal(reviewRepo('[REVIEW] mslugga35/peteypete-hoodies#1 @a32697b'), 'peteypete-hoodies');
+  for (const t of ['[REVIEW] other/x#1', '[REVIEW] something', undefined]) assert.equal(reviewRepo(t), '');
+  const run = (command, repo) => g('Bash', { command }, { taskId: 'r1', repo });
+  for (const c of ['gh pr view 1 -R mslugga35/peteypete-hoodies', 'gh pr diff 1 -R mslugga35/peteypete-hoodies', `node ${reviewReaderPath()} peteypete-hoodies a32697b package.json`]) {
+    assert.equal(run(c, 'peteypete-hoodies'), false, c);
+    for (const other of ['thehiddenbag', 'peteypete', '']) assert.equal(run(c, other), true, `${c} / ${other}`);
+  }
+});
 
 test('the guard lets a run change only its own task, whatever a pull request says', () => {
   for (const action of ['get', 'list', 'status']) assert.equal(g('mcp__crosswalk__tasks', { action, id: 'other' }), false, action);

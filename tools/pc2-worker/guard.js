@@ -8,6 +8,7 @@ let raw = '';
 try { raw = fs.readFileSync(0, 'utf8'); } catch { deny('isolation-guard: no input (fail closed)'); }
 const at = process.argv.indexOf('--task');
 const dev = process.argv.indexOf('--dev');
-const d = guardDecision(raw, { legacy: process.argv.includes('--legacy'), taskId: at > 0 ? String(process.argv[at + 1] || '') : '', devRoot: dev > 0 ? String(process.argv[dev + 1] || '') : '' });
+const repo = process.argv.indexOf('--repo');
+const d = guardDecision(raw, { legacy: process.argv.includes('--legacy'), taskId: at > 0 ? String(process.argv[at + 1] || '') : '', devRoot: dev > 0 ? String(process.argv[dev + 1] || '') : '', repo: repo > 0 ? String(process.argv[repo + 1] || '') : '' });
 if (d.block) deny(d.reason);
 process.exit(0);

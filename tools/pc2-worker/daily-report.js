@@ -85,6 +85,8 @@ export function parseDailyPost(row, { fromVia } = {}) {
   try {
     const o = JSON.parse(row.body);
     if (!o || o.kind !== 'daily-worker-summary' || !/^PC[12]$/.test(String(o.machine)) || !o.summary || typeof o.summary !== 'object') return null;
+    // The guard keeps [DAILY out of every post a run writes, so the plain-text brief is the proof that fixed code posted this.
+    if (!String(row.brief || '').startsWith(`[DAILY ${o.machine} ${o.summary.date}]`)) return null;
     if (!(fromVia?.[o.machine] instanceof RegExp && fromVia[o.machine].test(String(row.via || '')))) return null;
     return { machine: o.machine, summary: o.summary };
   } catch { return null; }

@@ -73,7 +73,12 @@ const BASH_FORMS = [
   new RegExp(`^gh pr checks \\d{1,6} ${REPO}$`),
   new RegExp(`^node ${escapeRe(reviewReaderPath())} [A-Za-z0-9][A-Za-z0-9._-]* [0-9a-f]{7,40} ([A-Za-z0-9._@/-]+|"[A-Za-z0-9._@()[\\] /-]+")$`),
 ];
-function reviewBlock(tool, input, taskId, devRoot) {
+/** The one repo a review task is about, from its title. A review run can read that repo and no other. */
+export function reviewRepo(title) {
+  return (/^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#\d{1,6}\b/i.exec(String(title || '')) || [])[1] || '';
+}
+const commandRepo = (c) => (/ -R mslugga35\/([\w.-]+)/.exec(c) || /gh-file\.js ([\w.-]+) /.exec(c) || [])[1];
+function reviewBlock(tool, input, taskId, devRoot, repo) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
     if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
@@ -94,13 +99,14 @@ function reviewBlock(tool, input, taskId, devRoot) {
   }
   if (tool === 'mcp__crosswalk__read' && (!['all', 'new', 'search'].includes(input.action) || !['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
   if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
+  if (tool === 'Bash' && (!repo || String(commandRepo(input.command)).toLowerCase() !== repo.toLowerCase())) return 'a review may only read the repo its own task names';
   return null;
 }
 
 /** Hook decision for one PreToolUse payload: { block: bool, reason }. */
 // legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
 // taskId = the run's own board task (dedicated identity); without it no task can be claimed or changed.
-export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '' } = {}) {
+export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '' } = {}) {
   let p;
   try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
   if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
@@ -110,7 +116,7 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '' }
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   if (!legacy) {
-    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot);
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo);
     if (why) return { block: true, reason: `isolation-guard: ${why}` };
     // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
     if (/^(bash|read|glob|grep)$/i.test(tool) && /GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };

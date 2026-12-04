@@ -10,7 +10,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
-import { reviewReaderPath } from './isolation.js';
+import { reviewReaderPath, reviewRepo } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { parseDevTask, prepare, publish, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
@@ -265,7 +265,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
-    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl, freeMemImpl, dev });
+    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl, freeMemImpl, dev, repo: reviewRepo(d.title) });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -368,10 +368,10 @@ export function writeBoardMcpConfig(home) {
 }
 
 /** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
-export function writeIsolationSettings(home, taskId = '', devRoot = '') {
+export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '') {
   const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
   if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
-  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') : ' --legacy'}`, timeout: 15 }] }] } };
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   return file;
@@ -402,12 +402,12 @@ export function devToolArgs() {
   return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write,ToolSearch', '--allowedTools', 'mcp__crosswalk__tasks,Edit(./**)'];
 }
 
-function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem, dev = null }) {
+function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem, dev = null, repo = '' }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
-  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
+  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
   const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader() } : {}), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
@@ -427,7 +427,7 @@ function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem, dev
     // Two low readings in a row (15 s apart) stop the run; one short spike does not.
     let low = 0; let lowMemory = false;
     const memory = cfg.stopRunBelowMB ? setInterval(() => {
-      low = freeMemImpl() / 1048576 < cfg.stopRunBelowMB ? low + 1 : 0;
+      low = freeMemImpl() / 1048576 >= cfg.stopRunBelowMB ? 0 : low + 1;
       if (low >= 2 && !lowMemory) { lowMemory = true; try { child.kill(); } catch { /* gone */ } }
     }, cfg.memoryCheckMs || 15000) : null;
     child.on('exit', (code, signal) => {

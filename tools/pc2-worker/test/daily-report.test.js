@@ -37,13 +37,14 @@ test('missing or partial summaries do not throw', () => {
   assert.equal(s.finished, null);
 });
 
-test('daily post round-trips through the board body; the brief is never trusted', () => {
+test('daily post round-trips through the board body; the brief must match and is never used for numbers', () => {
   const p = dailyPost(summary(), 'PC1');
   assert.match(p.brief, /^\[DAILY PC1 2026-12-04\] runs 15/);
   assert.equal(parseDailyPost({ body: p.body, author: 'you', via: 'Claude Code PC1' }), null, 'the sender must always be checked');
   assert.equal(parseDailyPost({ body: p.body, author: 'someone-else', via: 'Claude Code PC1' }, { fromVia: { PC1: /^claude code pc1/i } }), null, 'only the owner account');
   const fromVia = { PC1: /^claude code pc1/i, PC2: /^pilot harness/i };
-  assert.deepEqual(parseDailyPost({ brief: 'anything', body: p.body, author: 'you', via: 'Claude Code PC1 Worker' }, { fromVia }), { machine: 'PC1', summary: summary() });
+  assert.deepEqual(parseDailyPost({ ...p, author: 'you', via: 'Claude Code PC1 Worker' }, { fromVia }), { machine: 'PC1', summary: summary() });
+  for (const brief of ['note', '[DAILY PC2 2026-12-04]', '[DAILY PC1 2026-12-03]', undefined]) assert.equal(parseDailyPost({ ...p, brief, author: 'you', via: 'Claude Code PC1' }, { fromVia }), null, `brief ${brief}`);
   assert.equal(parseDailyPost({ body: p.body, author: 'you', via: 'Muse' }, { fromVia }), null, 'only that PC worker');
   assert.equal(parseDailyPost({ body: '{"kind":"daily-worker-summary","machine":"PC9","summary":{}}' }), null);
   assert.equal(parseDailyPost({ body: 'not json' }), null);

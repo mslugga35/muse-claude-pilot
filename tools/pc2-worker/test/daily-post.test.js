@@ -22,7 +22,7 @@ test('a dedicated worker posts its numbers once a day after 6:30 PM ET, retries 
     await check('2026-12-04T23:31:00Z'); ok = true; await check('2026-12-04T23:34:00Z'); await check('2026-12-04T23:37:00Z');
     assert.equal(posts.length, 2, 'one failure, one success, then quiet');
     assert.match(posts[1].brief, /^\[DAILY PC1 2026-12-04\]/);
-    assert.equal(parseDailyPost({ author: 'you', via: 'Claude Code PC1', body: posts[1].body }, { fromVia: { PC1: /^claude code pc1/i } }).machine, 'PC1');
+    assert.equal(parseDailyPost({ author: 'you', via: 'Claude Code PC1', brief: posts[1].brief, body: posts[1].body }, { fromVia: { PC1: /^claude code pc1/i } }).machine, 'PC1');
   } finally { delete process.env.CROSSWALK_WORKER_KEY; }
 });
 
