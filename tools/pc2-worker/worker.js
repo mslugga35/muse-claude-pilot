@@ -10,7 +10,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
-import { reviewReaderPath, reviewRepo, parseDevTask, readRepos } from './isolation.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
@@ -109,6 +109,7 @@ export function taskPointers(rows, open) {
   }
   return ids.slice(0, MAX_TASK_POINTERS);
 }
+const LOST = 'taken by another worker'; const ISOLATED = 'employer isolated, the owner handles it directly';
 export const DAILY_POST_MINUTE = 18 * 60 + 30; // 6:30 PM ET
 async function postDailyNumbers({ key, fetchImpl, ...p }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
@@ -266,15 +267,19 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try {
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-        if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 30))) throw new Error('taken by another worker');
+        if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 45))) throw new Error(LOST);
         if (dev) {
           const details = `${dev.title}\n\n${(await cw.getTask(d.taskId))?.details || ''}`;
+          if (mentionsEmployer(details)) throw new Error(ISOLATED);
           dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
         }
       } catch (e) {
-        const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
+        const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: e.message === LOST ? 'CLAIM_LOST' : 'SPAWN_FAILED' });
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
-        if (e.message === ALREADY) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, e.message); } catch { /* tried again next time */ }
+        if (e.message !== LOST) try { // a refused task is blocked; any other trouble gives the task back to the shared queue
+          const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+          if ([ALREADY, ISOLATED].includes(e.message)) await cw.blockTask(d.taskId, e.message); else await cw.releaseTask(d.taskId);
+        } catch { /* the lease runs out by itself */ }
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }

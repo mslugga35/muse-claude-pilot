@@ -20,9 +20,9 @@ export function looksSecret(text, env = process.env) {
   return (text.match(/[A-Za-z0-9_+=-]{32,}/g) || []).some((s) => /[a-z]/.test(s) && /[A-Z]/.test(s) && (s.match(/\d/g) || []).length >= 3);
 }
 // Nothing a copy contains may run code here: no hooks, no fsmonitor, no symlinks, no submodules, no large-file filters.
-const SAFE = ['-c', 'core.hooksPath=NUL', '-c', 'core.fsmonitor=false', '-c', 'core.symlinks=false', '-c', 'submodule.recurse=false', '-c', 'commit.gpgsign=false',
+export const SAFE = ['-c', 'core.hooksPath=NUL', '-c', 'core.fsmonitor=false', '-c', 'core.symlinks=false', '-c', 'submodule.recurse=false', '-c', 'commit.gpgsign=false',
   '-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.clean=', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.required=false'];
-const AUTHOR = ['-c', 'user.name=mslugga35', '-c', 'user.email=200022958+mslugga35@users.noreply.github.com'];
+export const AUTHOR = ['-c', 'user.name=mslugga35', '-c', 'user.email=200022958+mslugga35@users.noreply.github.com'];
 
 export function tool(exe, args, opts = {}) {
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' };
@@ -30,6 +30,27 @@ export function tool(exe, args, opts = {}) {
   return new Promise((resolve, reject) => {
     execFile(exe, args, { env, timeout: 180000, windowsHide: true, shell: false, maxBuffer: 20 * 1024 * 1024, ...opts }, (e, out) => (e ? reject(new Error(`${exe} ${args.find((a) => !a.startsWith('-') && !a.includes('=')) || ''} failed`)) : resolve(String(out))));
   });
+}
+
+/**
+ * What is wrong with the staged change, or ''. Git's own view of it, used when a change is saved AND again when it is applied:
+ * only ordinary text files, no protected names, no new programs, links or submodules, no binaries, no secrets.
+ */
+export async function changeProblem(git, title = '') {
+  const raw = (await git('diff', '--cached', '--raw', '-z', '--no-renames', '--no-abbrev')).split('\0').filter(Boolean);
+  if (!raw.length) return 'no changes';
+  if (raw.length / 2 > MAX_FILES) return 'too many files';
+  for (let i = 0; i < raw.length; i += 2) {
+    const [from, to] = raw[i].slice(1).split(' ');
+    if (forbiddenPath(raw[i + 1])) return 'protected file changed';
+    if (to !== '000000' && to !== '100644' && !(to === '100755' && from === to)) return 'not a plain file';
+  }
+  const stat = (await git('diff', '--cached', '--numstat', '-z', '--no-renames', '--no-ext-diff', '--no-textconv')).split('\0');
+  if (stat.some((l) => l.startsWith('-\t-\t'))) return 'binary file changed';
+  const files = raw.filter((_, i) => i % 2);
+  if (files.every((f) => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/i.test(f))) return 'only a lock file changed';
+  const added = (await git('diff', '--cached', '-U0', '--no-renames', '--no-ext-diff', '--no-textconv', '--text')).split('\n').filter((l) => l.startsWith('+')).join('\n');
+  return looksSecret(`${files.join('\n')}\n${title}\n${added}`) ? 'looks like a secret' : '';
 }
 
 /** The worker makes its own key for worker-changes. Only the public half (changes-key.pub) ever leaves this Windows user. */
@@ -75,22 +96,19 @@ export async function publish({ clone, taskId, repo, title, run = tool }) {
   if ((await git('rev-parse', 'HEAD')).trim() !== base) return { refused: 'unexpected commits' };
   await git('add', '--all');
   const files = (await git('diff', '--cached', '--name-only', '--no-renames', '-z')).split('\0').filter(Boolean);
-  if (!files.length) return { refused: 'no changes' };
-  if (files.length > MAX_FILES) return { refused: 'too many files' };
+  const bad = await changeProblem(git, title);
+  if (bad) return { refused: bad };
   for (const f of files) {
-    if (forbiddenPath(f)) return { refused: 'protected file changed' };
     const p = path.join(dir, f);
     if (!fs.existsSync(p)) continue; // deleted
     const st = fs.lstatSync(p);
     if (!st.isFile() || st.size > MAX_BYTES) return { refused: 'file too large or not a plain file' };
   }
-  const added = (await git('diff', '--cached', '-U0', '--no-renames', '--no-ext-diff', '--no-textconv', '--text')).split('\n').filter((l) => l.startsWith('+')).join('\n');
-  if (looksSecret(`${files.join('\n')}\n${title}\n${added}`)) return { refused: 'looks like a secret' };
   const name = `${clean(title, 80) || 'change'} (${taskId})`;
   await git(...AUTHOR, 'commit', '--quiet', '--no-verify', '-m', name);
   const out = `${dir}-out`;
   fs.mkdirSync(out, { recursive: true });
-  await git('format-patch', '-1', '--quiet', '--binary', '--no-renames', '--no-ext-diff', '--no-textconv', `--base=${base}`, `--output=${path.join(out, `${repo}.patch`)}`);
+  await git('format-patch', '-1', '--quiet', '--no-renames', '--no-ext-diff', '--no-textconv', `--base=${base}`, `--output=${path.join(out, `${repo}.patch`)}`);
   const save = (...a) => run('git', [...changesGit(home), '-c', 'core.autocrlf=false', ...AUTHOR, '-C', out, ...a]);
   await save('init', '--quiet', '-b', 'change');
   await save('add', `${repo}.patch`);
