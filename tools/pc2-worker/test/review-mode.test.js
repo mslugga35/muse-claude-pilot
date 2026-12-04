@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, runPrompt, resolveProfile } from '../lib.js';
-import { checkOnce, reviewToolArgs, reviewReader } from '../worker.js';
+import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks } from '../worker.js';
 import { guardDecision } from '../isolation.js';
 import { ghArgs } from '../gh-file.js';
 
@@ -66,9 +66,12 @@ test('the guard lets a run change only its own task, whatever a pull request say
 test('posts go to the one board, to council agents, about the own task', () => {
   const ok = { crosswalk: 'museclaudepilot', brief: 'x', body: 'mentions gh auth and hosts.yml', task: 'r1', for: 'Muse', agent: 'Claude Code PC1' };
   assert.equal(g('mcp__crosswalk__post', ok), false);
+  assert.equal(g('mcp__crosswalk__post', { ...ok, follows_write_rules: true }), false);
+  for (const crosswalk of ['museclaudepilot', 'museclaudepilot/tasks']) assert.equal(g('mcp__crosswalk__read', { action: 'all', crosswalk }), false);
+  for (const crosswalk of [undefined, 'notes', 'inbox', 'museclaudepilot2']) assert.equal(g('mcp__crosswalk__read', { action: 'all', crosswalk }), true, String(crosswalk));
   assert.equal(g('mcp__crosswalk__post', { ...ok, for: ['Pilot Harness (Claude Code PC2)', 'Muse'] }), false);
   for (const bad of [{ crosswalk: 'notes' }, { crosswalk: undefined }, { to: '1111-2222-3333-4444' }, { url: 'https://x' }, { when: { start: '2026-12-05' } }, { replaces: 'a' },
-    { task: 'other' }, { for: 'owner' }, { for: '@someone' }, { for: ['Muse', 'owner'] }]) assert.equal(g('mcp__crosswalk__post', { ...ok, ...bad }), true, JSON.stringify(bad));
+    { task: 'other' }, { for: 'owner' }, { for: '@someone' }, { for: ['Muse', 'owner'] }, { for: 'Claude' }, { for: 'CC Engineer' }, { agent: 'Muse' }, { follows_write_rules: 'x' }]) assert.equal(g('mcp__crosswalk__post', { ...ok, ...bad }), true, JSON.stringify(bad));
 });
 
 test('only the exact read-only commands pass the guard', () => {
@@ -93,4 +96,26 @@ test('gh-file can only GET a file of one of the owner repos', () => {
 
 test('the normal run prompt is unchanged outside reviews-only mode', () => {
   assert.doesNotMatch(runPrompt('a1'), /REVIEWS-ONLY/);
+});
+
+test('a task past the 100-row cap is found through a [TASK id] post, and only its own board record counts', async () => {
+  const post = (brief, author = 'you') => ({ author, brief });
+  assert.deepEqual(taskPointers([post('see [TASK yz2ltu] and [TASK yz2ltu]'), post('[TASK aaaaaa]', 'someone'), post('[TASK known1] [TASK BAD] task zzzzzz')], [{ id: 'known1' }]), ['yz2ltu']);
+  assert.equal(taskPointers(Array.from({ length: 30 }, (_, i) => post(`[TASK aaaa${10 + i}]`)), []).length, 8);
+  const board = { yz2ltu: { ...REVIEW, id: 'yz2ltu', crosswalk: 'museclaudepilot' }, closed: { ...REVIEW, id: 'closed', status: 'done', crosswalk: 'museclaudepilot' },
+    strang: { ...REVIEW, id: 'strang', via: 'Grok Bot', crosswalk: 'museclaudepilot' }, elsewh: { ...REVIEW, id: 'elsewh', crosswalk: 'notes' } };
+  const calls = [];
+  const fetchImpl = async (url, { body }) => {
+    const m = JSON.parse(body); let text = '{}';
+    if (m.method === 'tools/call') {
+      const a = m.params.arguments; calls.push([m.params.name, a.action]);
+      text = m.params.name === 'tasks' ? JSON.stringify({ kind: 'task', task: board[a.id] }) : a.crosswalk.endsWith('/tasks') ? JSON.stringify({ open: [DEPLOY] })
+        : JSON.stringify({ feed: [post('[TASK yz2ltu] [TASK closed] [TASK strang] [TASK elsewh]')] });
+    }
+    return { status: 200, headers: new Map(), text: async () => JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text }] } }) };
+  };
+  const { open } = await readOpenTasks({ key: 'k', fetchImpl });
+  assert.deepEqual(open.map((x) => x.id), ['d1', 'yz2ltu', 'strang']);
+  assert.deepEqual(harnessTasks(open, { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true }).map((x) => x.id), ['yz2ltu'], 'the trust filter still refuses the untrusted creator');
+  assert.ok(calls.every(([n, a]) => n === 'read' || (n === 'tasks' && a === 'get')), 'reads only');
 });

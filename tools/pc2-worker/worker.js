@@ -88,6 +88,29 @@ export function boardOpenRows(out) {
   return rows;
 }
 
+/**
+ * Tasks past the board's 100-row cap (oldest first, so the NEWEST are the hidden ones; 2026-12-04, yz2ltu). A board post by the
+ * owner's account may name one as "[TASK <id>]"; the worker then reads that task itself. The post is only a pointer: who created
+ * the task, who it is for and whether it is open come from the board, and harnessTasks still decides. Max 8 lookups per check.
+ */
+export const MAX_TASK_POINTERS = 8;
+export function taskPointers(rows, open) {
+  const known = new Set((open || []).map((t) => t.id));
+  const ids = [];
+  for (const r of rows || []) {
+    if (!r || r.author !== 'you') continue;
+    for (const m of String(r.brief || '').matchAll(/\[TASK ([a-z0-9]{6})\]/g)) if (!known.has(m[1]) && !ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids.slice(0, MAX_TASK_POINTERS);
+}
+/** The one task call the pre-check may make: a fixed, read-only "get" (the poller client itself allows no task calls). */
+async function getTask(cw, id) {
+  const r = await cw.rpc('tools/call', { name: 'tasks', arguments: { agent: cw.agent, action: 'get', id } });
+  if (r?.isError) return null;
+  const t = JSON.parse((r?.content || []).find((c) => c.type === 'text')?.text || 'null')?.task;
+  return t && t.id === id && t.crosswalk === POLLER.crosswalk ? t : null;
+}
+
 export async function readOpenTasks({ key, fetchImpl = fetch }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
   await cw.connect();
@@ -95,6 +118,9 @@ export async function readOpenTasks({ key, fetchImpl = fetch }) {
   const open = boardOpenRows(out);
   // Posts are read only when a harness task is open, so an empty queue costs one small read and no LLM call.
   const rows = open.length ? await cw.boardRows(POLLER.crosswalk, 3) : [];
+  for (const id of taskPointers(rows, open)) {
+    try { const t = await getTask(cw, id); if (t && t.status === 'open') open.push(t); } catch { /* next check tries again */ }
+  }
   return { open, rows };
 }
 

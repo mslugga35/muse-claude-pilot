@@ -31,8 +31,8 @@ export function isEmployerTask(task) {
 // exact board actions, so text planted in a pull request cannot steer the run to another task, repo, room or person.
 const TASK_READ = ['list', 'get', 'status'];
 const TASK_OWN = ['claim', 'release', 'done', 'block'];
-const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi'];
-const POST_FOR = /^(muse|lilslug \(muse\)|claude|claude code( pc[12])?|pilot harness( \(claude code pc2\))?|cc engineer( \(claude routine\))?)$/i;
+const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
+const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?)$/i;
 const REPO = '-R mslugga35/[A-Za-z0-9][A-Za-z0-9._-]*';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function reviewReaderPath() { return fileURLToPath(new URL('./gh-file.js', import.meta.url)).replace(/\\/g, '/'); }
@@ -47,9 +47,12 @@ function reviewBlock(tool, input, taskId) {
   if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, release, block or finish its own task';
   if (tool === 'mcp__crosswalk__post') {
     if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
+    if (input.agent !== undefined && !/^claude code pc[12]$/i.test(String(input.agent))) return 'a post may only carry the worker\'s own name';
+    if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
     if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
-    if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && POST_FOR.test(n))) return 'posts may only be addressed to the council agents';
+    if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && POST_FOR.test(n))) return 'posts may only be addressed to Muse or Pilot Harness';
   }
+  if (tool === 'mcp__crosswalk__read' && !/^museclaudepilot(\/tasks)?$/.test(String(input.crosswalk ?? ''))) return 'only the museclaudepilot board may be read';
   if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
   return null;
 }
