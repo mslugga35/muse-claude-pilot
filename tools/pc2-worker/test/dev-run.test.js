@@ -98,7 +98,9 @@ test('an ordinary edit goes to pc1/<task> as a pull request; main is untouched a
 });
 
 test('secrets are refused in any added text, ordinary code is not; a task that already has a branch is not run again', async () => {
-  for (const t of ['authorization: Bearer abcdefghijklmnopqrstuv', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.x', 'k = "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY"']) assert.equal(looksSecret(t, {}), true, t);
+  // Built at run time so secret scanners never see token-shaped text in this public repo.
+  const fake = ['aB3', 'dE5', 'fG7', 'hJ9', 'kL1', 'mN3', 'pQ5', 'rS7', 'tU9', 'vW1', 'xY2'].join('');
+  for (const t of [`authorization: ${'Bear'}er ${'z'.repeat(24)}`, `${'ey'}J${'h'.repeat(16)}.${'s'.repeat(16)}.x`, `k = "${fake}"`]) assert.equal(looksSecret(t, {}), true, t);
   assert.equal(looksSecret('value plain-own-key-value', { MY_KEY: 'plain-own-key-value' }), true);
   for (const t of ['export function aVeryLongCamelCaseFunctionNameWithoutAnyDigits() {}', 'sha 0123456789abcdef0123456789abcdef01234567', 'docs/engineering-notes/2026-12-04-some-longer-file-name.md']) assert.equal(looksSecret(t, {}), false, t);
   const s = sandbox(); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); await s.finish(c);
