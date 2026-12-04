@@ -54,6 +54,7 @@ None. The trust filter (who may add tasks) is unchanged and still applies to eve
 - Codex round 2 (diff only): C3 and C4 confirmed fixed; 2 MEDIUM findings on the new parser. "PC2-1" was claimed by PC2, and
   "PC2 and 1st shift" was dropped. Both fixed with tests. Not changed: "PC2nd shift" counts as naming PC2, because
   requiring an end boundary there would let "PC1PC2" past the other-machine rule.
+- Codex round 3 (last, the review cap): round 2 fixes confirmed; 1 MEDIUM left OPEN, see Known limitations.
 - The installer's file layout, copied to a temp folder, loads. `install-worker.ps1` parses with 0 errors. The installer was
   not run.
 
@@ -61,6 +62,9 @@ None. The trust filter (who may add tasks) is unchanged and still applies to eve
 Revert the commit and reinstall the worker. No state or data format changed.
 
 ## Known limitations / remaining work
+- **Open finding (Codex round 3, MEDIUM):** "PC2/1PC2" is claimed by PC2 although it also mentions PC1. PC1 does not claim
+  it, so nothing runs twice. Not fixed: the 3-round cap was reached and no real task name looks like this. All three rounds
+  found gaps in reading free text, so the dependable fix is to address tasks to the `preferred` name.
 - `feat/worker-smart-scheduling` (PR #32) edits the same files; whichever merges second needs a small rebase.
 - After merge: a DEPLOY task to reinstall the worker on PC2, and on PC1 when its worker is installed. Until then Muse keeps
   using the exact name.
