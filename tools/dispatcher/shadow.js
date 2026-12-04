@@ -12,7 +12,7 @@ const isLive = (r, now, cfg) => !r.outcome && now - Date.parse(r.startedAt) < (c
 
 /** One tick. readTasks() returns { open, rows } like the worker's readOpenTasks; workerState is the worker's state.json. */
 export async function tick({ ledger, home, workerState, readTasks, now = new Date(), cfg: over = {}, freeMemoryMB = os.freemem() / 1048576 }) {
-  const done = (outcome, taskId) => { ledger.recordTick(now, outcome, taskId); return { outcome, taskId }; };
+  const done = (outcome, taskId) => { ledger.recordTick(now, outcome, taskId); return { outcome, taskId, overdue: ledger.overdue(now) }; };
   const stopped = () => fs.existsSync(path.join(home, 'STOP'));
   if (stopped()) return done('STOP_FLAG');
   let board;
@@ -42,7 +42,7 @@ export function scorecard({ ledger, workerRuns, from, to }) {
     if (!last || last.outcome !== 'WOULD_RUN') agreement.noData += 1;
     else agreement[last.taskId === r.taskId ? 'same' : 'different'] += 1;
   }
-  return { ticks: ticks.length, longestGapMinutes, outcomes, agreement };
+  return { ticks: ticks.length, longestGapMinutes, outcomes, agreement, overdue: ledger.overdue(to) };
 }
 
 // CLI: one tick. Needs the read-only CROSSWALK_POLLER_KEY in the environment, like worker.js. Reads the worker's state, never writes it.

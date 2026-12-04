@@ -141,7 +141,7 @@ test('tick: a stop flag set while the board is being read still stops the pick',
 
 test('tick: picks what the worker would pick and claims nothing; held, untrusted and busy cases pick nothing', async (t) => {
   const o = base(t);
-  assert.deepEqual(await tick(o), { outcome: 'WOULD_RUN', taskId: 'abc123' });
+  assert.deepEqual(await tick(o), { outcome: 'WOULD_RUN', taskId: 'abc123', overdue: [] });
   assert.equal(o.ledger.get('abc123'), undefined);
   const outcome = async (x) => (await tick({ ...o, ...x })).outcome;
   assert.equal(await outcome({ readTasks: board(row('abc123', { by: 'stranger' })) }), 'NO_HARNESS_TASKS');
@@ -150,6 +150,7 @@ test('tick: picks what the worker would pick and claims nothing; held, untrusted
   assert.equal(await outcome({ readTasks: async () => { throw new Error('down'); } }), 'BOARD_READ_FAILED');
   o.ledger.claim('abc123', 'PC1', T0);
   assert.equal(await outcome({}), 'NO_HARNESS_TASKS');
+  assert.deepEqual((await tick({ ...o, now: at(56) })).overdue, ['abc123']);
 });
 
 test('scorecard: gaps include the edges; agreement compares with real worker runs', (t) => {
@@ -159,6 +160,6 @@ test('scorecard: gaps include the edges; agreement compares with real worker run
   l.recordTick(at(15), 'LOW_MEMORY');
   const run = (taskId, m) => ({ taskId, startedAt: at(m).toISOString() });
   const s = scorecard({ ledger: l, from: T0, to: at(60), workerRuns: [run('aaa', 6), run('zzz', 11), run('ccc', 16), run('ddd', 50), run('old', -5)] });
-  assert.deepEqual(s, { ticks: 3, longestGapMinutes: 45, outcomes: { WOULD_RUN: 2, LOW_MEMORY: 1 }, agreement: { same: 1, different: 1, noData: 2 } });
+  assert.deepEqual(s, { ticks: 3, longestGapMinutes: 45, outcomes: { WOULD_RUN: 2, LOW_MEMORY: 1 }, agreement: { same: 1, different: 1, noData: 2 }, overdue: [] });
   assert.equal(scorecard({ ledger: l, from: at(100), to: at(160), workerRuns: [] }).longestGapMinutes, 60, 'no ticks at all is one long gap');
 });
