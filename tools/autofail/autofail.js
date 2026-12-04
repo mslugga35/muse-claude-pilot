@@ -2,6 +2,7 @@
 // Pure decision logic + small I/O seams (ssh runner and board client are injected, so tests need no network).
 // Board text is data: nothing read from the board or from logs is ever executed.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
@@ -19,7 +20,10 @@ export const CONFIG = Object.freeze({
 // One read-only command. No redirects, no writes. Constant string: never built from data.
 export const REMOTE_COMMAND =
   `echo ===FAILED===; systemctl list-units --failed --plain --no-legend; ` +
-  `echo ===ALERTS===; grep -H 'ALERT:' ${CONFIG.logDir}/*.log | tail -n 3000; ` +
+  // Filter to the last 26 h BEFORE the tail, so a chatty old log can never push recent alerts out of the 3000-line window.
+  // ISO timestamps compare as text. awk only reads; there are no redirects.
+  `echo ===ALERTS===; grep -H 'ALERT:' ${CONFIG.logDir}/*.log | ` +
+  `awk -v c="$(date -u -d '26 hours ago' +%Y-%m-%dT%H:%M:%SZ)" '{ t = substr($0, index($0, ":") + 1, 20) } t < c { next } { print }' | tail -n 3000; ` +
   `echo ===OK===; for f in ${CONFIG.logDir}/*.log; do grep -H 'OK (' "$f" | tail -n 1; done; ` +
   `echo ===END===`;
 export const SSH_ARGS = Object.freeze(['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', 'hetzner', REMOTE_COMMAND]);
@@ -35,12 +39,17 @@ export function sshRunner({ execFileImpl = execFile } = {}) {
 }
 
 // ---------- redaction and normalization ----------
+// Vendor-prefixed secrets (no leading \b: they often follow "_" or "-").
+const VENDOR_SECRET = /(?:sk_live_|sk_test_|rk_live_|rk_test_|sk-proj-|xox[bap]-|ghp_|gho_|ghs_|ghu_|github_pat_|whsec_)[\w-]+/g;
+// name (any prefix/suffix, e.g. STRIPE_SECRET_KEY, "api_key") + ":" or "=" + value (quoted values are redacted whole).
+const NAMED_SECRET = /(["']?)([A-Za-z0-9_]*(?:token|key|secret|passw(?:or)?d)[A-Za-z0-9_]*)(["']?)(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi;
 export function redactSecrets(value) {
   return String(value)
     .replace(/sk-ant-[\w-]+/g, 'sk-ant-[REDACTED]')
+    .replace(VENDOR_SECRET, '[REDACTED]')
     .replace(/Bearer\s+[\w.~+/=-]+/gi, 'Bearer [REDACTED]')
     .replace(/\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*/g, '[REDACTED-JWT]')
-    .replace(/\b(token|key|secret|api[_-]?key|password)=\S*/gi, '$1=[REDACTED]')
+    .replace(NAMED_SECRET, (m, q1, name, q2, sep) => `${q1}${name}${q2}${sep}[REDACTED]`)
     .replace(/\b[0-9a-fA-F]{32,}\b/g, '[REDACTED]')
     .replace(/[A-Za-z0-9+/_-]{32,}={0,2}/g, (m) => (/[a-z]/.test(m) && /[A-Z]/.test(m) && /\d/.test(m) ? '[REDACTED]' : m));
 }
@@ -106,6 +115,8 @@ export function parseOutput(text, now = new Date()) {
     });
   }
   if (alertLines.length && badAlert === alertLines.length) throw new Error('unparseable output: alerts section');
+  // Lines that did not match the log format are counted and reported, never dropped silently.
+  const unmatched = badAlert + badUnit;
 
   const okAt = {};
   for (const l of body('OK', 'END')) {
@@ -122,7 +133,7 @@ export function parseOutput(text, now = new Date()) {
     if (isIgnoredUnit(u.unit)) continue;
     events.push({ job: u.unit, cause: `systemd unit failed${u.desc ? `: ${u.desc}` : ''}`, ts: nowMs, kind: 'unit', logPath: `journalctl -u ${u.unit} (on hetzner)` });
   }
-  return { events, okAt };
+  return { events, okAt, unmatched };
 }
 
 // ---------- state ----------
@@ -140,14 +151,47 @@ export function loadState(file) {
 }
 export function saveState(file, state) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
-  fs.renameSync(tmp, file); // atomic replace
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`; // unique name: two writers never share a temp file
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+    fs.renameSync(tmp, file); // atomic replace
+  } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } throw e; }
+}
+
+/**
+ * Exclusive lock (open with 'wx'): a second concurrent run gets null and must exit without doing anything.
+ * A lock older than staleMs (about 15 min, longer than any run) is taken over by an atomic rename, so only one racer wins.
+ */
+export function acquireLock(file, now = Date.now(), staleMs = 15 * 60 * 1000) {
+  const lock = `${file}.lock`;
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  const token = `${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const fd = fs.openSync(lock, 'wx');
+      fs.writeSync(fd, JSON.stringify({ token, at: new Date(now).toISOString() })); fs.closeSync(fd);
+      return () => { try { if (JSON.parse(fs.readFileSync(lock, 'utf8')).token === token) fs.rmSync(lock, { force: true }); } catch { /* gone or not ours */ } };
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      let age; try { age = now - fs.statSync(lock).mtimeMs; } catch { continue; }
+      if (age < staleMs) return null;
+      const grave = `${lock}.stale-${token}`;
+      try { fs.renameSync(lock, grave); } catch { return null; } // another run took it over first
+      let graveAge = Infinity; try { graveAge = now - fs.statSync(grave).mtimeMs; } catch { /* gone */ }
+      if (graveAge < staleMs) { try { fs.renameSync(grave, lock); } catch { /* ours now; still back off */ } return null; } // moved a live lock: put it back
+      fs.rmSync(grave, { force: true });
+    }
+  }
+  return null;
 }
 
 // ---------- board text ----------
+// Day buckets (daily cap, one update per day, rollup) are UTC dates, not Eastern.
 const iso = (ms) => new Date(ms).toISOString();
 const shortCause = (c) => redactSecrets(c).replace(/\s+/g, ' ').trim().slice(0, 70);
+const sha1 = (s) => crypto.createHash('sha1').update(String(s)).digest('hex');
+/** Unique marker written into the task details; used to find our own task if the add reply was lost. */
+export const tagFor = (key) => `autofail:${sha1(key).slice(0, 12)}`;
 
 function taskDetails(ks, now) {
   const isUnit = ks.kind === 'unit';
@@ -160,17 +204,19 @@ function taskDetails(ks, now) {
     `Log: ${ks.logPath}`,
     `Suggested owner: Muse for triage; Matt only if the fix needs a credential, spending or a production change.`,
     `What a fix looks like: find why ${ks.job} fails (read the log above, read-only), fix the cause, then confirm ` +
-      `${isUnit ? 'the unit is no longer listed by systemctl --failed' : 'the job logs a real "OK (" line after the last failure (that closes this task by itself)'}.`,
+      `${isUnit ? 'the unit is absent from systemctl --failed (this task closes by itself after 2 consecutive polls without it)' : 'the job logs a real "OK (" line after the last failure (that closes this task by itself)'}.`,
     `Opened automatically by tools/autofail (no LLM). Dedupe key: ${ks.key}`,
   ].join('\n');
 }
 const count24 = (ks, now) => ks.events.filter((t) => t > +now - CONFIG.windowMs).length;
-const triggered = (ks, now) => count24(ks, now) >= CONFIG.triggerCount || ks.consecutive >= CONFIG.triggerConsecutive;
+const triggered = (ks, now) => count24(ks, now) >= CONFIG.triggerCount || ks.consecutive >= CONFIG.triggerConsecutive || ks.triggerPending === true;
 
 // ---------- one poll ----------
 /**
- * board: { addTask({title,for,details}) -> id, addPost({brief,body,task,idempotencyKey}), doneTask(id,note), reopenTask(id) }
+ * board: { addTask({title,for,details}) -> id, findByTag(tag) -> id|null, addPost({brief,body,task,idempotencyKey}), doneTask(id,note), reopenTask(id) }
  * Mutates state; persist() is called after every successful board write, so a later failure never loses a handled key.
+ * Task creation is write-ahead: the key is saved as pending (with its tag) BEFORE the add, because `tasks add` has no
+ * idempotency key. A later poll finds a pending key's task by tag and adopts it instead of creating another.
  * A board error leaves that key unhandled (retried next poll) and is returned in errors.
  */
 export async function processPoll({ parsed, state, board, now = new Date(), persist = () => {} }) {
@@ -199,19 +245,30 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
     ks.newThisPoll = news.length;
   }
   for (const ks of Object.values(state.keys)) {
-    if (!fresh.has(ks.key)) { ks.consecutive = 0; ks.newThisPoll = 0; } else ks.consecutive = (ks.consecutive || 0) + 1;
+    if (fresh.has(ks.key)) { ks.consecutive = (ks.consecutive || 0) + 1; ks.absent = 0; } else {
+      ks.newThisPoll = 0; ks.absent = (ks.absent || 0) + 1;
+      if (!ks.triggerPending) ks.consecutive = 0; // a failed board write keeps the trigger pending
+    }
   }
 
   const overflow = [];
+  const adopt = (ks, id) => {
+    Object.assign(ks, { taskId: id, pendingTag: null, triggerPending: false, lastActionAt: nowMs, lastUpdateDay: today, closedTaskId: null, closedAt: null });
+    state.day.created += 1; persist();
+  };
   for (const ks of Object.values(state.keys).sort((a, b) => a.key.localeCompare(b.key))) {
     try {
-      // 2. auto-close: ONLY a real "OK (" line newer than the last failure
+      // 2. auto-close: a job only on a real "OK (" line newer than its last failure; a unit when absent from --failed twice in a row
       if (ks.taskId) {
         const ok = ks.kind === 'job' ? parsed.okAt[ks.job] : 0;
-        if (ok && ok > (ks.lastFailTs || 0) && !fresh.has(ks.key)) {
-          await board.doneTask(ks.taskId, `auto-closed: ${ks.job} logged a real OK at ${iso(ok)}, newer than its last failure at ${iso(ks.lastFailTs)}.`);
+        const jobOk = ok && ok > (ks.lastFailTs || 0) && !fresh.has(ks.key);
+        const unitGone = ks.kind === 'unit' && (ks.absent || 0) >= 2;
+        if (jobOk || unitGone) {
+          await board.doneTask(ks.taskId, jobOk
+            ? `auto-closed: ${ks.job} logged a real OK at ${iso(ok)}, newer than its last failure at ${iso(ks.lastFailTs)}.`
+            : `auto-closed: ${ks.job} has been absent from systemctl --failed for 2 consecutive polls (last failure ${iso(ks.lastFailTs)}).`);
           actions.push({ type: 'CLOSE', key: ks.key, task: ks.taskId });
-          Object.assign(ks, { closedTaskId: ks.taskId, closedAt: nowMs, taskId: null, events: [], firstTs: null, consecutive: 0 });
+          Object.assign(ks, { closedTaskId: ks.taskId, closedAt: nowMs, taskId: null, events: [], firstTs: null, consecutive: 0, absent: 0, triggerPending: false });
           persist(); continue;
         }
         // 3. at most one count update per key per day
@@ -224,40 +281,62 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         }
         continue;
       }
-      if (!triggered(ks, now)) continue;
-      if (ks.lastActionAt && nowMs - ks.lastActionAt < CONFIG.cooldownMs) { actions.push({ type: 'COOLDOWN', key: ks.key }); continue; }
-      if (ks.rolledDate === today) continue;
-
-      // 4. reopen within 7 days of an auto-close
-      if (ks.closedTaskId && nowMs - ks.closedAt < CONFIG.reopenMs) {
+      // 4. an earlier create may have reached the board with its reply lost: adopt it, never create a second one
+      if (ks.pendingTag) {
+        const id = await board.findByTag(ks.pendingTag);
+        if (id) { adopt(ks, id); actions.push({ type: 'ADOPT', key: ks.key, task: id }); continue; }
+      }
+      // 5. reopen: ONE new failure within 7 days of an auto-close reopens the same task (no cooldown for reopens)
+      if (!ks.pendingTag && ks.closedTaskId && nowMs - ks.closedAt < CONFIG.reopenMs && ks.newThisPoll > 0) {
         await board.reopenTask(ks.closedTaskId);
         await board.addPost({ brief: `[AUTOFAIL] ${ks.job} failed again after auto-close (reopened)`, body: `Cause (redacted): ${redactSecrets(ks.causeRaw).slice(0, 500)}\nLog: ${ks.logPath}`, task: ks.closedTaskId, idempotencyKey: `autofail-reopen-${ks.key}-${today}` }).catch(() => {});
-        Object.assign(ks, { taskId: ks.closedTaskId, closedTaskId: null, closedAt: null, lastActionAt: nowMs, lastUpdateDay: today });
+        Object.assign(ks, { taskId: ks.closedTaskId, closedTaskId: null, closedAt: null, lastActionAt: nowMs, lastUpdateDay: today, triggerPending: false });
         actions.push({ type: 'REOPEN', key: ks.key, task: ks.taskId }); persist(); continue;
       }
-      // 5. storm guard
-      if (state.day.created >= CONFIG.dailyNewCap) { overflow.push(ks); continue; }
+      if (!ks.pendingTag) {
+        if (!triggered(ks, now)) continue;
+        if (ks.lastActionAt && nowMs - ks.lastActionAt < CONFIG.cooldownMs) { actions.push({ type: 'COOLDOWN', key: ks.key }); continue; }
+        if (ks.rolledDate === today) continue;
+        // 6. storm guard (a key already pending was admitted before the cap, so it is never rolled up)
+        if (state.day.created >= CONFIG.dailyNewCap) { overflow.push(ks); continue; }
+      }
       const title = `[AUTOFAIL] ${ks.job}: ${shortCause(ks.causeRaw)}`.slice(0, 200);
-      const id = await board.addTask({ title, for: CONFIG.assignee, details: taskDetails(ks, now) });
-      Object.assign(ks, { taskId: id, lastActionAt: nowMs, lastUpdateDay: today, closedTaskId: null, closedAt: null });
-      state.day.created += 1; actions.push({ type: 'CREATE', key: ks.key, task: id, title }); persist();
-    } catch (e) { errors.push(`${ks.key}: ${redactSecrets(e.message).slice(0, 200)}`); }
+      ks.pendingTag ||= tagFor(ks.key);
+      persist(); // write-ahead: pending is on disk BEFORE the add
+      const id = await board.addTask({ title, for: CONFIG.assignee, details: `${taskDetails(ks, now)}\nTag: ${ks.pendingTag}` });
+      adopt(ks, id); actions.push({ type: 'CREATE', key: ks.key, task: id, title });
+    } catch (e) {
+      if (!ks.taskId) ks.triggerPending = true;
+      errors.push(`${ks.key}: ${redactSecrets(e.message).slice(0, 200)}`);
+    }
   }
 
-  // 6. one rollup task for everything past the cap
+  // 7. one rollup task for everything past the cap
   if (overflow.length) {
     const list = overflow.map((k) => `- ${k.job}: ${shortCause(k.causeRaw)} (last ${iso(k.lastFailTs)}, log ${k.logPath})`).join('\n');
     try {
       if (state.day.rollupTaskId) {
-        await board.addPost({ brief: `[AUTOFAIL] rollup: ${overflow.length} more failing`, body: list, task: state.day.rollupTaskId, idempotencyKey: `autofail-roll-${today}-${overflow.map((k) => k.key).join(',').length}-${overflow.length}` });
+        const digest = sha1(overflow.map((k) => k.key).sort().join('\n')).slice(0, 16);
+        await board.addPost({ brief: `[AUTOFAIL] rollup: ${overflow.length} more failing`, body: list, task: state.day.rollupTaskId, idempotencyKey: `autofail-roll-${today}-${digest}` });
         actions.push({ type: 'ROLLUP_UPDATE', task: state.day.rollupTaskId, keys: overflow.map((k) => k.key) });
       } else {
-        const id = await board.addTask({ title: `[AUTOFAIL] rollup: ${overflow.length} more failing services (daily cap of ${CONFIG.dailyNewCap} reached)`, for: CONFIG.assignee, details: `Past the daily cap of ${CONFIG.dailyNewCap} new auto-tasks. Still failing:\n${list}\nOpened automatically by tools/autofail (no LLM).` });
-        state.day.rollupTaskId = id; actions.push({ type: 'ROLLUP', task: id, keys: overflow.map((k) => k.key) });
+        const tag = `autofail:roll-${today}`;
+        let id = state.day.rollupPending ? await board.findByTag(state.day.rollupPending) : null;
+        if (!id) {
+          state.day.rollupPending = tag; persist(); // write-ahead, same reason as above
+          id = await board.addTask({ title: `[AUTOFAIL] rollup: ${overflow.length} more failing services (daily cap of ${CONFIG.dailyNewCap} reached)`, for: CONFIG.assignee, details: `Past the daily cap of ${CONFIG.dailyNewCap} new auto-tasks (UTC day). Still failing:\n${list}\nOpened automatically by tools/autofail (no LLM).\nTag: ${tag}` });
+        }
+        state.day.rollupTaskId = id; state.day.rollupPending = null; actions.push({ type: 'ROLLUP', task: id, keys: overflow.map((k) => k.key) });
       }
       for (const k of overflow) k.rolledDate = today;
       persist();
     } catch (e) { errors.push(`rollup: ${redactSecrets(e.message).slice(0, 200)}`); }
+  }
+
+  // 8. prune keys with no events in 7 days, no open task, nothing pending and no recent close
+  for (const [key, ks] of Object.entries(state.keys)) {
+    const quiet = (ks.lastEventTs || 0) < nowMs - CONFIG.reopenMs && !(ks.closedAt && nowMs - ks.closedAt < CONFIG.reopenMs);
+    if (quiet && !ks.taskId && !ks.pendingTag && !ks.triggerPending) delete state.keys[key];
   }
   return { actions, errors };
 }
@@ -281,8 +360,17 @@ export class CrosswalkBoard extends Crosswalk {
     const text = await this.tool('tasks', { action: 'add', crosswalk: CONFIG.boardName, title, for: who, details });
     let id = null;
     try { id = JSON.parse(text)?.id ?? JSON.parse(text)?.task?.id ?? null; } catch { id = /"?\bid"?\s*[:=]\s*"?(\w{2,20})/i.exec(text)?.[1] ?? null; }
-    if (!id || !/^\w{2,20}$/.test(String(id))) throw new Error('crosswalk tasks add: no task id in reply'); // never record a key without an id
+    if (!id || !/^\w{2,20}$/.test(String(id))) throw new Error('crosswalk tasks add: no task id in reply'); // the pending tag lets the next poll adopt it
     return String(id);
+  }
+  /** Id of the OPEN task whose details carry this tag, or null. Throws on an unreadable board (fail closed: never create blind). */
+  async findByTag(tag) {
+    if (!/^autofail:[\w-]{4,40}$/.test(tag)) throw new Error('bad tag');
+    const out = JSON.parse(await this.tool('read', { action: 'all', crosswalk: `${CONFIG.boardName}/tasks`, peek: true, scope: 'agent', budget_tokens: 24000 }));
+    if (!Array.isArray(out.open)) throw new Error('crosswalk task list unreadable');
+    const re = new RegExp(`${tag.replace(/[^\w:-]/g, '')}(?![\\w-])`);
+    const hit = out.open.find((t) => t && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && re.test(String(t.details || '')));
+    return hit ? hit.id : null;
   }
   addPost({ brief, body, task, idempotencyKey }) {
     return this.tool('post', { crosswalk: CONFIG.boardName, brief, body, task, fyi: true, idempotency_key: idempotencyKey });
@@ -295,18 +383,22 @@ export class CrosswalkBoard extends Crosswalk {
 export function dryBoard() {
   let n = 0;
   return {
-    async addTask(t) { n += 1; return `DRY${n}`; }, async addPost() {}, async doneTask() {}, async reopenTask() {},
+    async addTask() { n += 1; return `DRY${n}`; }, async findByTag() { return null; }, async addPost() {}, async doneTask() {}, async reopenTask() {},
   };
 }
 
-/** Full run. Returns { actions, errors, ok }. Never writes to the board or state on a read/parse failure. */
+/** Full run. Returns { actions, errors, ok }. Never writes to the board or state on a read/parse failure. A concurrent run exits untouched. */
 export async function run({ runSsh, board, stateFile, now = new Date(), dryRun = false, log = () => {} }) {
-  let parsed;
-  try { parsed = parseOutput(await runSsh(), now); } catch (e) {
-    log(`ERROR ${redactSecrets(e.message)}`); return { actions: [], errors: [redactSecrets(e.message)], ok: false };
-  }
-  const state = loadState(stateFile);
-  const { actions, errors } = await processPoll({ parsed, state, board: dryRun ? dryBoard() : board, now, persist: () => { if (!dryRun) saveState(stateFile, state); } });
-  if (!dryRun) saveState(stateFile, state); // also stores the consecutive-poll counters
-  return { actions, errors, ok: errors.length === 0, events: parsed.events.length };
+  const release = dryRun ? () => {} : acquireLock(stateFile, +now);
+  if (!release) { log('another run holds the lock; exiting'); return { actions: [], errors: [], ok: true, skipped: 'LOCKED', events: 0 }; }
+  try {
+    let parsed;
+    try { parsed = parseOutput(await runSsh(), now); } catch (e) {
+      log(`ERROR ${redactSecrets(e.message)}`); return { actions: [], errors: [redactSecrets(e.message)], ok: false };
+    }
+    const state = loadState(stateFile);
+    const { actions, errors } = await processPoll({ parsed, state, board: dryRun ? dryBoard() : board, now, persist: () => { if (!dryRun) saveState(stateFile, state); } });
+    if (!dryRun) saveState(stateFile, state); // also stores the consecutive-poll counters
+    return { actions, errors, ok: errors.length === 0, events: parsed.events.length, unmatched: parsed.unmatched };
+  } finally { release(); }
 }

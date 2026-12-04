@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Autofail CLI: one poll per invocation. Not installed anywhere; a scheduler would call this.
 //   node run.js [--dry-run] [--state-dir <dir>]
+// Day buckets (daily cap, one update per day) are UTC dates. A second concurrent run exits at once (lock file).
 // Env: CROSSWALK_AUTOFAIL_KEY (dedicated write key; not needed for --dry-run), AUTOFAIL_STATE_DIR.
 import { run, sshRunner, CrosswalkBoard, resolveStateFile, redactSecrets } from './autofail.js';
 
@@ -15,7 +16,7 @@ try {
   if (!dryRun && !key) { process.stderr.write('autofail: CROSSWALK_AUTOFAIL_KEY not set\n'); process.exit(2); }
   const board = dryRun ? null : new CrosswalkBoard({ key });
   const r = await run({ runSsh: sshRunner(), board, stateFile: resolveStateFile({ stateDir }), dryRun, log: (m) => process.stderr.write(`autofail: ${m}\n`) });
-  out(`autofail ${dryRun ? '(dry run) ' : ''}events=${r.events ?? 0} actions=${r.actions.length} errors=${r.errors.length}`);
+  out(`autofail ${dryRun ? '(dry run) ' : ''}events=${r.events ?? 0} actions=${r.actions.length} errors=${r.errors.length} unmatched_lines=${r.unmatched ?? 0}${r.skipped ? ` skipped=${r.skipped}` : ""}`);
   for (const a of r.actions) out(`${dryRun ? 'WOULD ' : ''}${a.type} ${a.title || a.key || ''}${a.task ? ` task=${a.task}` : ''}`);
   for (const e of r.errors) out(`ERROR ${e}`);
   process.exitCode = r.ok ? 0 : 1;

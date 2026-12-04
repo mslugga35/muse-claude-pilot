@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, loadState, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
+  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
 } from '../autofail.js';
 
 const T0 = Date.parse('2026-12-04T15:00:00Z');
@@ -18,9 +18,15 @@ function output({ units = [], alerts = [], oks = [] } = {}) {
 const alertLine = (job, cause, ms) => `/var/log/dailyai-cron/${job}.log:${stamp(ms)} [${job}] ALERT: ${cause}`;
 const okLine = (job, ms) => `/var/log/dailyai-cron/${job}.log:${stamp(ms)} [${job}] OK (12 picks)`;
 
-function fakeBoard({ failAdd = false } = {}) {
+function fakeBoard({ failAdd = false, lostReply = false } = {}) {
   const b = { tasks: [], posts: [], done: [], reopened: [], n: 0 };
-  b.addTask = async (t) => { if (failAdd) throw new Error('board down'); b.n += 1; b.tasks.push(t); return `tk${b.n}`; };
+  b.addTask = async (t) => {
+    if (failAdd) throw new Error('board down');
+    b.n += 1; b.tasks.push({ ...t, id: `tk${b.n}` });
+    if (lostReply) throw new Error('reply lost');
+    return `tk${b.n}`;
+  };
+  b.findByTag = async (tag) => b.tasks.find((t) => t.details.includes(tag))?.id ?? null;
   b.addPost = async (p) => { b.posts.push(p); };
   b.doneTask = async (id, note) => { b.done.push({ id, note }); };
   b.reopenTask = async (id) => { b.reopened.push(id); };
@@ -122,20 +128,15 @@ test('storm cap: 5 new tasks per day then ONE rollup, later overflow only posts 
   assert.equal(b.posts.length, 1); assert.equal(b.posts[0].task, 'tk6'); assert.match(b.posts[0].body, /- h:/);
 });
 
-test('cooldown: a key acted on within 24 h is not acted on again; after 24 h it is', async () => {
+test('cooldown: a key acted on within 24 h is not created again; after 24 h it is', async () => {
   const st = fresh(); const b = fakeBoard();
   const a1 = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
-  await poll(st, b, output({ alerts: a1, oks: [] }), at(0));
-  assert.equal(b.tasks.length, 1);
-  // real OK closes it, then it fails again 2 h later: reopen blocked by the 24 h cooldown
-  await poll(st, b, output({ alerts: a1, oks: [okLine('j', T0 + 60000)] }), at(2));
-  assert.equal(b.done.length, 1);
-  const again = (base) => [0, 1, 2].map((i) => alertLine('j', 'x', base + i * 60000));
-  const r = await poll(st, b, output({ alerts: again(T0 + 2 * 3600e3), oks: [okLine('j', T0 + 60000)] }), at(3 * 60));
-  assert.ok(r.actions.some((a) => a.type === 'COOLDOWN'));
-  assert.equal(b.reopened.length, 0);
-  const r2 = await poll(st, b, output({ alerts: again(T0 + 25 * 3600e3), oks: [okLine('j', T0 + 60000)] }), at(26 * 60 + 5));
-  assert.ok(r2.actions.some((a) => a.type === 'REOPEN'));
+  await poll(st, b, output({ alerts: a1 }), at(0));
+  Object.assign(Object.values(st.keys)[0], { taskId: null, closedTaskId: null, closedAt: null }); // task gone from state; failures still there
+  const r = await poll(st, b, output({ alerts: a1 }), at(60));
+  assert.ok(r.actions.some((a) => a.type === 'COOLDOWN')); assert.equal(b.tasks.length, 1);
+  const r2 = await poll(st, b, output({ alerts: a1 }), at(25 * 60));
+  assert.ok(!r2.actions.some((a) => a.type === 'COOLDOWN'));
 });
 
 test('auto-close only on a real OK newer than the last failure', async () => {
@@ -221,7 +222,7 @@ test('fail closed: a board error leaves the key unhandled and is retried next po
   const r = await run({ runSsh: async () => output({ alerts }), board: bad, stateFile: file, now: at(0) });
   assert.equal(r.ok, false); assert.equal(r.errors.length, 1);
   const saved = loadState(file);
-  assert.ok(Object.values(saved.keys).every((k) => !k.taskId && !k.lastActionAt)); assert.equal(saved.day.created, 0);
+  assert.ok(Object.values(saved.keys).every((k) => !k.taskId && !k.lastActionAt && k.pendingTag)); assert.equal(saved.day.created, 0);
   const good = fakeBoard();
   const r2 = await run({ runSsh: async () => output({ alerts }), board: good, stateFile: file, now: at(5) });
   assert.equal(r2.ok, true); assert.equal(good.tasks.length, 1);
@@ -238,3 +239,149 @@ test('dry run writes neither the board nor the state file', async () => {
 });
 
 test('config sanity', () => { assert.equal(CONFIG.dailyNewCap, 5); assert.equal(CONFIG.assignee, 'Muse'); });
+
+// ---------- review round 1 ----------
+const j2 = (...p) => p.join('');
+test('redaction: prefixed names, colon separators, quoted values, JSON, vendor prefixes', () => {
+  const cases = [
+    ['STRIPE_SECRET_KEY=abc123xyz', 'abc123xyz'], ['OPENAI_API_KEY=zzz999', 'zzz999'], ['token: hunter2', 'hunter2'], ['password: p4ss', 'p4ss'],
+    ['{"api_key":"v4lue"}', 'v4lue'], ['token="a b c"', 'a b c'], ["secret: 'two words'", 'two words'], ['DB_PASSWORD = pw1', 'pw1'],
+    [j2('sk_', 'live_', 'AAAA1111bbbb'), 'AAAA1111bbbb'], [j2('sk_', 'test_', 'AAAA1111bbbb'), 'AAAA1111bbbb'], [j2('rk_', 'live_', 'CCCC2222dddd'), 'CCCC2222dddd'],
+    [j2('sk-', 'proj-', 'EEEE3333ffff'), 'EEEE3333ffff'], [j2('xo', 'xb-', '1234-abcd'), '1234-abcd'], [j2('xo', 'xp-', '1234-abcd'), '1234-abcd'], [j2('xo', 'xa-', '1234-abcd'), '1234-abcd'],
+    [j2('gh', 'p_', 'GGGG4444hhhh'), 'GGGG4444hhhh'], [j2('github', '_pat_', '11AAAA_bbbb'), '11AAAA_bbbb'], [j2('wh', 'sec_', 'IIII5555jjjj'), 'IIII5555jjjj'],
+  ];
+  for (const [input, secret] of cases) assert.ok(!redactSecrets(`err ${input} end`).includes(secret), `leaked from: ${input} -> ${redactSecrets(input)}`);
+  assert.ok(redactSecrets('STRIPE_SECRET_KEY=abc').includes('STRIPE_SECRET_KEY=[REDACTED]'));
+  assert.ok(redactSecrets('timeout talking to api').includes('timeout talking to api'));
+});
+
+test('lost reply: the add reached the board, the next poll adopts it by tag instead of creating a duplicate', async () => {
+  const st = fresh(); const b = fakeBoard({ lostReply: true });
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  const r = await poll(st, b, output({ alerts }), at(0));
+  assert.equal(r.errors.length, 1); assert.equal(b.tasks.length, 1);
+  const ks = Object.values(st.keys)[0];
+  assert.equal(ks.pendingTag, tagFor(ks.key)); assert.ok(b.tasks[0].details.includes(`Tag: ${ks.pendingTag}`));
+  b.addTask = async () => { throw new Error('must not create a second task'); };
+  const r2 = await poll(st, b, output({ alerts }), at(5));
+  assert.equal(r2.errors.length, 0); assert.equal(r2.actions[0].type, 'ADOPT'); assert.equal(ks.taskId, 'tk1'); assert.equal(ks.pendingTag, null);
+});
+
+test('pending key whose add never reached the board creates ONE task with the same tag', async () => {
+  const st = fresh(); const bad = fakeBoard({ failAdd: true }); const good = fakeBoard();
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, bad, output({ alerts }), at(0));
+  const tag = Object.values(st.keys)[0].pendingTag;
+  await poll(st, good, output({ alerts }), at(5));
+  assert.equal(good.tasks.length, 1); assert.ok(good.tasks[0].details.includes(tag));
+});
+
+test('board search failure while pending creates nothing (fail closed)', async () => {
+  const st = fresh(); const b = fakeBoard({ lostReply: true });
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts }), at(0));
+  b.findByTag = async () => { throw new Error('search down'); };
+  const r = await poll(st, b, output({ alerts }), at(5));
+  assert.equal(r.errors.length, 1); assert.equal(b.tasks.length, 1);
+});
+
+test('persist throwing after a successful add: the pending tag is already on disk, so the next process adopts', async () => {
+  const st = fresh(); const b = fakeBoard(); let calls = 0; let disk = null;
+  const persist = () => { calls += 1; if (calls === 2) throw new Error('disk full'); disk = JSON.stringify(st); };
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  const r = await processPoll({ parsed: parseOutput(output({ alerts }), at(0)), state: st, board: b, now: at(0), persist });
+  assert.equal(b.tasks.length, 1); assert.equal(r.errors.length, 1);
+  const st2 = JSON.parse(disk); // what a restarted process would load
+  assert.ok(Object.values(st2.keys)[0].pendingTag && !Object.values(st2.keys)[0].taskId);
+  const r2 = await poll(st2, b, output({ alerts }), at(5));
+  assert.equal(b.tasks.length, 1); assert.equal(r2.actions[0].type, 'ADOPT');
+});
+
+test('rollup is also write-ahead: a lost rollup reply is adopted, not duplicated', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const mk = (names) => output({ alerts: names.flatMap((n) => [0, 1, 2].map((i) => alertLine(n, 'x', T0 - (i + 1) * 60000))) });
+  const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const real = b.addTask; b.addTask = async (t) => { const id = await real(t); if (/rollup/.test(t.title)) throw new Error('reply lost'); return id; };
+  const r = await poll(st, b, mk(names), at(0));
+  assert.equal(r.errors.length, 1); assert.ok(st.day.rollupPending);
+  const n = b.tasks.length; b.addTask = async () => { throw new Error('no second rollup'); };
+  const r2 = await poll(st, b, mk(names), at(5));
+  assert.equal(b.tasks.length, n); assert.equal(r2.errors.length, 0); assert.ok(st.day.rollupTaskId);
+});
+
+test('concurrent run: a held lock makes the second run exit without ssh or board calls; stale lock is taken over', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'af-')); const file = path.join(dir, 'autofail-state.json');
+  const release = acquireLock(file);
+  assert.ok(release);
+  let sshCalled = false; const b = fakeBoard();
+  const r = await run({ runSsh: async () => { sshCalled = true; return ''; }, board: b, stateFile: file, now: new Date() });
+  assert.equal(r.skipped, 'LOCKED'); assert.equal(sshCalled, false); assert.equal(b.tasks.length, 0);
+  release();
+  const again = acquireLock(file); assert.ok(again); again();
+  const held = acquireLock(file); assert.ok(held);
+  const old = new Date(Date.now() - 20 * 60 * 1000); fs.utimesSync(`${file}.lock`, old, old);
+  const r2 = acquireLock(file); assert.ok(r2, 'stale lock (older than 15 min) is taken over'); r2();
+  assert.equal(fs.existsSync(`${file}.lock`), false);
+});
+
+test('saveState uses a unique temp name and leaves no temp file behind', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'af-')); const file = path.join(dir, 'autofail-state.json');
+  saveState(file, { a: 1 }); saveState(file, { a: 2 });
+  assert.deepEqual(fs.readdirSync(dir), ['autofail-state.json']); assert.equal(loadState(file).a, 2);
+});
+
+test('prune: keys quiet for 7 days with no task are dropped; keys with a task or a recent close are kept', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const old = T0 - 8 * 24 * 3600e3;
+  st.keys.stale = { key: 'stale', job: 's', kind: 'job', events: [], lastEventTs: old, taskId: null, consecutive: 0 };
+  st.keys.open = { key: 'open', job: 'o', kind: 'job', events: [], lastEventTs: old, taskId: 'tkX', consecutive: 0 };
+  st.keys.closed = { key: 'closed', job: 'c', kind: 'job', events: [], lastEventTs: old, taskId: null, closedTaskId: 'tkY', closedAt: T0 - 3600e3, consecutive: 0 };
+  await poll(st, b, output(), at(0));
+  assert.deepEqual(Object.keys(st.keys).sort(), ['closed', 'open']);
+});
+
+test('unit task closes when absent from --failed on 2 consecutive polls (not after 1)', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const o = output({ units: ['foo.service loaded failed failed Foo'] });
+  await poll(st, b, o, at(0)); await poll(st, b, o, at(10)); assert.equal(b.tasks.length, 1);
+  assert.match(b.tasks[0].details, /absent from systemctl --failed/);
+  await poll(st, b, output(), at(20)); assert.equal(b.done.length, 0);
+  await poll(st, b, o, at(30)); await poll(st, b, output(), at(40)); assert.equal(b.done.length, 0); // back in between: counter restarted
+  await poll(st, b, output(), at(50)); assert.equal(b.done.length, 1); assert.match(b.done[0].note, /absent/);
+});
+
+test('a failed board write does not reset the consecutive trigger', async () => {
+  const st = fresh(); const bad = fakeBoard({ failAdd: true }); const good = fakeBoard();
+  const o = output({ units: ['foo.service loaded failed failed Foo'] });
+  await poll(st, bad, o, at(0)); await poll(st, bad, o, at(10)); // triggered, write fails
+  assert.equal(bad.tasks.length, 0);
+  await poll(st, good, output(), at(20)); // unit gone for one poll: trigger must stay pending
+  assert.equal(good.tasks.length, 1);
+});
+
+test('reopen on a SINGLE re-failure within 7 days, with no cooldown', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const a1 = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts: a1 }), at(0));
+  await poll(st, b, output({ alerts: a1, oks: [okLine('j', T0 + 60000)] }), at(2));
+  assert.equal(b.done.length, 1);
+  const r = await poll(st, b, output({ alerts: [...a1, alertLine('j', 'x', T0 + 3 * 60000)], oks: [okLine('j', T0 + 60000)] }), at(5));
+  assert.equal(r.actions[0].type, 'REOPEN'); assert.deepEqual(b.reopened, ['tk1']); assert.equal(b.tasks.length, 1);
+});
+
+test('remote command filters to the last 26 h before the tail; unmatched lines are counted, not dropped silently', () => {
+  assert.ok(REMOTE_COMMAND.indexOf("date -u -d '26 hours ago'") < REMOTE_COMMAND.indexOf('tail -n 3000'));
+  assert.ok(!/>/.test(REMOTE_COMMAND));
+  const p = parseOutput(output({ alerts: [alertLine('j', 'x', T0 - 60000), 'weird ALERT: line without a timestamp', '/var/log/dailyai-cron/j.log:garbage ALERT: y'] }), at(0));
+  assert.equal(p.events.length, 1); assert.equal(p.unmatched, 2);
+});
+
+test('rollup post idempotency key hashes the sorted key list (different set, different key)', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const mk = (names) => output({ alerts: names.flatMap((n) => [0, 1, 2].map((i) => alertLine(n, 'x', T0 - (i + 1) * 60000))) });
+  await poll(st, b, mk(['a', 'b', 'c', 'd', 'e', 'f']), at(0));
+  await poll(st, b, mk(['a', 'b', 'c', 'd', 'e', 'f', 'g']), at(5));
+  await poll(st, b, mk(['a', 'b', 'c', 'd', 'e', 'f', 'h']), at(6));
+  const keys = b.posts.map((p) => p.idempotencyKey);
+  assert.equal(keys.length, 2); assert.notEqual(keys[0], keys[1]); assert.match(keys[0], /^autofail-roll-2026-12-04-[0-9a-f]{16}$/);
+});
