@@ -89,11 +89,17 @@ export class Ledger {
         if (seen === 'stopped') { this.#release(cur, cur.losses + 1, at, 'WORKER_LOST'); return 'RECOVERED'; }
         if (seen !== 'running') return 'UNKNOWN_KEPT';
         this.db.prepare('UPDATE leases SET expires_at = ? WHERE task_id = ?').run(at + this.cfg.leaseMinutes * MIN, row.task_id);
-        return at - cur.started_at > this.cfg.taskTimeoutMinutes * MIN ? 'OVERDUE' : 'STILL_RUNNING';
+        return 'STILL_RUNNING';
       });
       out.push({ taskId: row.task_id, result });
     }
     return out;
+  }
+
+  /** Held tasks past the time limit, heartbeating or not. Reported only: the claim stays until the worker is proven stopped. */
+  overdue(now) {
+    return this.db.prepare("SELECT task_id FROM leases WHERE state = 'HELD' AND started_at < ? ORDER BY task_id")
+      .all(+now - this.cfg.taskTimeoutMinutes * MIN).map((r) => r.task_id);
   }
 
   /** The cause was cleared: allow a task that hit the retry limit to run again. */

@@ -55,8 +55,16 @@ test('drill: an unreachable PC keeps its task; a healthy long run is never reass
   assert.equal(l.recover(at(5), () => 'stopped').length, 0, 'a live lease is not probed');
   assert.equal(l.recover(at(10), () => { throw new Error('PC1 unreachable'); })[0].result, 'UNKNOWN_KEPT');
   assert.equal(l.recover(at(11), () => 'running')[0].result, 'STILL_RUNNING');
-  assert.equal(l.recover(at(60), () => 'running')[0].result, 'OVERDUE');
   assert.equal(l.claim('abc123', 'PC2', at(61)), null);
+});
+
+test('a stuck worker that keeps heartbeating is still reported overdue, and keeps its claim', (t) => {
+  const l = setup(t).ledger();
+  const { fence } = l.claim('abc123', 'PC1', T0);
+  for (let m = 5; m <= 60; m += 5) assert.equal(l.heartbeat('abc123', fence, at(m)), true);
+  assert.deepEqual(l.overdue(at(55)), []);
+  assert.deepEqual(l.overdue(at(56)), ['abc123']);
+  assert.equal(l.claim('abc123', 'PC2', at(60)), null);
 });
 
 test('a heartbeat that lands during the probe wins over recovery', (t) => {
@@ -123,6 +131,12 @@ test('tick: the stop flag wins before the board is read', async (t) => {
   fs.writeFileSync(path.join(o.home, 'STOP'), '');
   assert.equal((await tick(o)).outcome, 'STOP_FLAG');
   assert.equal(reads, 0);
+});
+
+test('tick: a stop flag set while the board is being read still stops the pick', async (t) => {
+  const o = base(t);
+  const readTasks = async () => { fs.writeFileSync(path.join(o.home, 'STOP'), ''); return { open: [row('abc123')], rows: [] }; };
+  assert.equal((await tick({ ...o, readTasks })).outcome, 'STOP_FLAG');
 });
 
 test('tick: picks what the worker would pick and claims nothing; held, untrusted and busy cases pick nothing', async (t) => {

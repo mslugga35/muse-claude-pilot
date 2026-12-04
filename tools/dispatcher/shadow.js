@@ -13,9 +13,11 @@ const isLive = (r, now, cfg) => !r.outcome && now - Date.parse(r.startedAt) < (c
 /** One tick. readTasks() returns { open, rows } like the worker's readOpenTasks; workerState is the worker's state.json. */
 export async function tick({ ledger, home, workerState, readTasks, now = new Date(), cfg: over = {}, freeMemoryMB = os.freemem() / 1048576 }) {
   const done = (outcome, taskId) => { ledger.recordTick(now, outcome, taskId); return { outcome, taskId }; };
-  if (fs.existsSync(path.join(home, 'STOP'))) return done('STOP_FLAG'); // checked before anything is read
+  const stopped = () => fs.existsSync(path.join(home, 'STOP'));
+  if (stopped()) return done('STOP_FLAG');
   let board;
   try { board = await readTasks(); } catch { return done('BOARD_READ_FAILED'); }
+  if (stopped()) return done('STOP_FLAG'); // again: it may have been set while the board was being read
   const cfg = { ...WORKER_DEFAULTS, ...over, idleCheckPerDay: false }; // an empty queue is NO_HARNESS_TASKS, not a pick
   const running = (workerState.runs || []).some((r) => isLive(r, now, cfg));
   // A task the ledger holds, or gave up on, is never offered again.
