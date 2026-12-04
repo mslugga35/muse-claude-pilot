@@ -1,13 +1,29 @@
 // Controlled development (owner v55, Option A). The AI run only EDITS FILES inside one fresh clone: no shell, no git, no GitHub.
 // Everything that reaches GitHub is done here, by fixed code, after the run: check the changed files, commit, push to the run's own
-// pc1/<task id> branch (never another ref, never force), open a pull request. Merging, deploying and main branches do not exist here.
+// pc1/<task id> (or pc2/) branch (never another ref, never force), open a pull request. Merging, deploying and main branches do not exist here.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { DEV_REPOS, parseDevTask, forbiddenPath } from './isolation.js';
+import { forbiddenPath, repoOk } from './isolation.js';
 
-export { DEV_REPOS, parseDevTask };
 export const ALREADY = 'a branch for this task already exists';
+export const RISKY = 'automation in this project could expose secrets to new code';
+/**
+ * Would pushing a branch or opening a pull request run this workflow with secrets, write access or on one of the owner's own
+ * machines? Checked on every run, so a project that adds such automation later stops being eligible by itself. Reads text, errs on
+ * the side of refusing. Pushes to main/master only are fine: no run can push there.
+ */
+export function workflowRisk(text) {
+  const t = String(text).replace(/(^|\s)#.*$/gm, '$1');
+  const on = t.split(/^jobs:/m)[0];
+  const has = (k) => new RegExp(`(^|[\\s\\[,'"{])${k}['"]?\\s*(:|,|\\]|\\}|$)`, 'm').test(on);
+  const m = /^\s+push:\s*\n\s+branches:\s*\[([^\]]*)\]/m.exec(on);
+  const mainOnly = m && m[1].split(',').every((b) => /^\s*['"]?(main|master)['"]?\s*$/.test(b));
+  const starts = ['pull_request', 'pull_request_target', 'workflow_run', 'create', 'check_run', 'check_suite', 'status', 'deployment', 'deployment_status'].some(has) || (has('push') && !mainOnly);
+  if (!starts) return false;
+  const rest = t.replace(/secrets\.(GITHUB_TOKEN|NEXT_PUBLIC_\w+)\b/g, '');
+  return /\bsecrets\b|:\s*['"]?write|write-all|self-hosted/i.test(rest);
+}
 const MAX_FILES = 60; const MAX_BYTES = 1024 * 1024;
 const SECRET = /(eyJ[\w-]{10,}\.[\w-]{10,}|bearer\s+[\w.~+/-]{20}|sk-ant-[\w-]{20}|sk_(live|test)_\w{16}|sb_secret_\w{10}|gh[pousr]_\w{30}|github_pat_\w{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)/i;
 /** Known key shapes, this worker's own keys, and any long random-looking string. Checked on added text only. */
@@ -32,25 +48,28 @@ export function cloneDir(workDir, taskId) {
 }
 
 /** A fresh clone on the run's own branch. Returns { dir, base, branch, config } for publish(). */
-export async function prepare({ workDir, taskId, repo, run = tool }) {
-  if (!DEV_REPOS.includes(repo)) throw new Error('repo not allowed');
+export async function prepare({ workDir, taskId, repo, machine = 'PC1', run = tool }) {
+  const head = `${machine.toLowerCase()}/${taskId}`;
+  if (!repoOk(repo) || !/^PC[12]$/.test(machine)) throw new Error('repo not allowed');
   const dir = cloneDir(workDir, taskId);
   // An earlier run already pushed for this task: never spend a second AI run on a push that would be refused.
-  if ((await run('git', [...SAFE, 'ls-remote', '--heads', `https://github.com/mslugga35/${repo}.git`, `refs/heads/pc1/${taskId}`])).trim()) throw new Error(ALREADY);
+  if ((await run('git', [...SAFE, 'ls-remote', '--heads', `https://github.com/mslugga35/${repo}.git`, `refs/heads/${head}`])).trim()) throw new Error(ALREADY);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   await run('git', [...SAFE, 'clone', '--quiet', '--depth', '1', '--no-recurse-submodules', `https://github.com/mslugga35/${repo}.git`, dir]);
+  const wf = path.join(dir, '.github', 'workflows');
+  if (fs.existsSync(wf) && fs.readdirSync(wf).some((f) => /\.ya?ml$/i.test(f) && workflowRisk(fs.readFileSync(path.join(wf, f), 'utf8')))) throw new Error(RISKY);
   const branch = (await run('git', [...SAFE, '-C', dir, 'rev-parse', '--abbrev-ref', 'HEAD'])).trim();
   const base = (await run('git', [...SAFE, '-C', dir, 'rev-parse', 'HEAD'])).trim();
-  return { dir, base, branch, config: fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') };
+  return { dir, base, branch, head, machine, config: fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') };
 }
 
 const clean = (s, n) => String(s || '').replace(/[@<>`]/g, '').replace(/[^\x20-\x7E\n]/g, ' ').slice(0, n).trim();
 
 /** Checks the edits, then pushes them to pc1/<task id> and opens a pull request. Returns { pr, sha } or { refused: reason }. */
 export async function publish({ clone, taskId, repo, title, run = tool }) {
-  if (!DEV_REPOS.includes(repo)) return { refused: 'repo not allowed' };
-  const { dir, base, branch } = clone;
+  const { dir, base, branch, head, machine } = clone;
+  if (!repoOk(repo) || !/^pc[12]\/\w{2,20}$/.test(head)) return { refused: 'repo not allowed' };
   const git = (...a) => run('git', [...SAFE, '-C', dir, ...a]);
   if (fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') !== clone.config) return { refused: 'git settings changed' };
   if ((await git('rev-parse', 'HEAD')).trim() !== base) return { refused: 'unexpected commits' };
@@ -70,10 +89,9 @@ export async function publish({ clone, taskId, repo, title, run = tool }) {
   const name = clean(title, 80).replace(/\n/g, ' ') || taskId;
   await git('-c', 'user.name=mslugga35', '-c', 'user.email=200022958+mslugga35@users.noreply.github.com', 'commit', '--quiet', '--no-verify', '-m', `${name} (${taskId})`);
   const sha = (await git('rev-parse', 'HEAD')).trim();
-  const head = `pc1/${taskId}`;
   await git('push', '--quiet', `https://github.com/mslugga35/${repo}.git`, `HEAD:refs/heads/${head}`);
   const url = await run('gh', ['pr', 'create', '-R', `mslugga35/${repo}`, '--head', head, '--base', branch, '--title', `${name} (${taskId})`,
-    '--body', `Built by the PC1 worker for board task ${taskId}. Needs an independent review. Tests were not run on PC1; see the checks on this pull request.`]);
+    '--body', `Built by the ${machine} worker for board task ${taskId}. Needs an independent review. Tests were not run on ${machine}; see the checks on this pull request.`]);
   const pr = Number((/\/pull\/(\d+)/.exec(url) || [])[1]);
   return pr ? { pr, sha } : { refused: 'pull request not created' };
 }

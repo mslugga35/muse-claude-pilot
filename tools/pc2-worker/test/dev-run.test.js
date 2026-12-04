@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { prepare, publish, looksSecret, ALREADY, tool, parseDevTask, DEV_REPOS } from '../dev-run.js';
-import { guardDecision, forbiddenPath, editableFile } from '../isolation.js';
+import { prepare, publish, looksSecret, workflowRisk, ALREADY, RISKY, tool } from '../dev-run.js';
+import { guardDecision, forbiddenPath, editableFile, parseDevTask, readRepos } from '../isolation.js';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, resolveProfile } from '../lib.js';
 import { checkOnce, devToolArgs } from '../worker.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
@@ -15,12 +15,31 @@ const row = (id, title, extra = {}) => ({ id, title, status: 'open', by: 'you', 
 const tmp = (n) => fs.mkdtempSync(path.join(os.tmpdir(), n));
 const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
-test('only [DEV] tasks for the three approved repos are development work', () => {
-  assert.deepEqual([...DEV_REPOS], ['muse-claude-pilot', 'peteypete-hoodies']);
-  assert.deepEqual(parseDevTask('[DEV] mslugga35/peteypete-hoodies: Fix the title'), { repo: 'peteypete-hoodies', title: 'Fix the title' });
-  for (const t of ['[DEV] mslugga35/thehiddenbag: x', '[DEV] mslugga35/pickleballcourts-app: x', '[DEV] other/peteypete-hoodies: x', '[DEV] mslugga35/peteypete-hoodies/../x: y', 'DEPLOY x', '[DEV] mslugga35/peteypete-hoodies', undefined]) assert.equal(parseDevTask(t), null, String(t));
-  const cfg = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true };
-  assert.deepEqual(harnessTasks([row('a1', '[DEV] mslugga35/peteypete-hoodies: x'), row('b1', '[DEV] mslugga35/rv-dump-stations: x'), row('c1', '[DEV] mslugga35/peteypete-hoodies: x', { via: 'Grok Bot' })], cfg).map((t) => t.id), ['a1']);
+const LIST = JSON.stringify({ develop: ['peteypete-hoodies', 'wjg-sharepoint', 'oracle-hcm-suite', '../x', 7], review: ['thehiddenbag'] });
+test('only listed projects are eligible; an employer name or a broken list never is', () => {
+  const repos = readRepos(LIST);
+  assert.deepEqual(repos, { develop: ['peteypete-hoodies'], review: ['thehiddenbag'] });
+  assert.deepEqual(readRepos('\uFEFF' + LIST), repos);
+  for (const bad of ['', 'junk', 'null', '[]', '{"develop":"all"}', undefined]) assert.deepEqual(readRepos(bad), { develop: [], review: [] });
+  assert.deepEqual(parseDevTask('[DEV] mslugga35/peteypete-hoodies: Fix the title', repos), { repo: 'peteypete-hoodies', title: 'Fix the title' });
+  for (const t of ['[DEV] mslugga35/thehiddenbag: x', '[DEV] mslugga35/wjg-sharepoint: x', '[DEV] other/peteypete-hoodies: x', '[DEV] mslugga35/peteypete-hoodies/../x: y', 'DEPLOY x', '[DEV] mslugga35/peteypete-hoodies', undefined]) assert.equal(parseDevTask(t, repos), null, String(t));
+  assert.equal(parseDevTask('[DEV] mslugga35/wjg-sharepoint: x', { develop: ['wjg-sharepoint'] }), null);
+  assert.equal(parseDevTask('[DEV] mslugga35/peteypete-hoodies: x'), null, 'no list');
+});
+
+test('shared queue: a trusted task without an assignee goes to either dedicated worker; other unassigned work is left alone', () => {
+  const rows = [row('a1', '[DEV] mslugga35/peteypete-hoodies: x', { for: '' }), row('b1', '[REVIEW] mslugga35/thehiddenbag#3 @abcdef1', { for: undefined }), row('c1', '[DEV] mslugga35/thehiddenbag: x', { for: '' }),
+    row('d1', 'DEPLOY x', { for: '' }), row('e1', '[DEV] mslugga35/peteypete-hoodies: x', { for: '', via: 'Grok Bot' }), row('f1', '[DEV] mslugga35/peteypete-hoodies: x', { for: 'Muse' }), row('g1', '[REVIEW] mslugga35/unlisted#3')];
+  for (const pc of ['PC1', 'PC2']) assert.deepEqual(harnessTasks(rows, { ...D, ...MACHINE_PROFILES[pc], reviewOnly: true, repos: readRepos(LIST) }).map((t) => t.id).sort(), ['a1', 'b1'], pc);
+  assert.deepEqual(harnessTasks(rows, { ...D, ...MACHINE_PROFILES.PC2 }).map((t) => t.id), [], 'a worker without its own identity never takes unassigned work');
+});
+
+test('automation that would run new code with secrets, write access or on an own machine makes a project ineligible', () => {
+  const wf = (on, body = '') => `name: x\non:\n${on}\njobs:\n  a:\n    runs-on: ubuntu-latest\n${body}`;
+  const S = '    env:\n      K: ${{ secrets.API_KEY }}\n'; const push = (b) => `  push:\n    branches: ${b}`;
+  for (const t of [wf('  pull_request:', S), wf('  push:', S), wf(push('[master, "pc*"]'), S), wf('  pull_request:', '    permissions:\n      contents: write\n'), wf('  workflow_run:\n    workflows: [CI]', S), wf('  pull_request_target:', S),
+    `on: [push, pull_request]\njobs:\n${S}`, `on: pull_request\npermissions: write-all\njobs:\n`, wf('  pull_request:', '    secrets: inherit\n'), wf('  pull_request:', '    with: ${{ toJSON(secrets) }}\n'), wf('  pull_request:').replace('ubuntu-latest', '[self-hosted]'), `${wf(push('[master]'), S)}`.replace('jobs:', '  pull_request:\njobs:')]) assert.equal(workflowRisk(t), true, t);
+  for (const t of [wf(push('[master]') + '\n  workflow_dispatch:', S), wf('  pull_request:'), wf('  issue_comment:\n    types: [created]\n  pull_request_review:', S), wf('  pull_request:', '    env:\n      U: ${{ secrets.NEXT_PUBLIC_URL }}\n      T: ${{ secrets.GITHUB_TOKEN }}\n'), wf('  pull_request:', '    # no secrets here\n')]) assert.equal(workflowRisk(t), false, t);
 });
 
 test('protected files can never be changed, under any Windows spelling', () => {
@@ -53,10 +72,10 @@ test('the guard gives a development run files and its own task, no shell; a revi
 });
 
 /** Real git against a local bare repo; only the GitHub address and gh are replaced. */
-function sandbox() {
+function sandbox(workflow) {
   const d = tmp('dev-run-'); const bare = path.join(d, 'remote.git'); const seed = path.join(d, 'seed');
   execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', bare]); execFileSync('git', ['init', '--quiet', '-b', 'main', seed]);
-  fs.writeFileSync(path.join(seed, 'a.txt'), 'one\n'); git(seed, 'add', '.'); git(seed, 'commit', '-q', '-m', 'seed'); git(seed, 'push', '-q', bare, 'main');
+  fs.writeFileSync(path.join(seed, 'a.txt'), 'one\n'); if (workflow) { fs.mkdirSync(path.join(seed, '.github/workflows'), { recursive: true }); fs.writeFileSync(path.join(seed, '.github/workflows/x.yml'), workflow); } git(seed, 'add', '.'); git(seed, 'commit', '-q', '-m', 'seed'); git(seed, 'push', '-q', bare, 'main');
   const calls = [];
   const run = (exe, args, o) => { calls.push([exe, ...args]); if (exe === 'gh') return Promise.resolve('https://github.com/mslugga35/peteypete-hoodies/pull/7\n'); return tool(exe, args.map((x) => (x.startsWith('https://github.com/') ? bare : x)), o); };
   return { bare, calls, run, start: () => prepare({ workDir: d, taskId: 'abc123', repo: 'peteypete-hoodies', run }), finish: (clone) => publish({ clone, taskId: 'abc123', repo: 'peteypete-hoodies', title: 'Fix @claude `x`', run }) };
@@ -86,6 +105,14 @@ test('secrets are refused in any added text, ordinary code is not; a task that a
   await assert.rejects(s.start(), { message: ALREADY });
 });
 
+test('a project with risky automation is refused before any AI run; PC2 uses its own branches', async () => {
+  const s = sandbox('on: pull_request\njobs:\n  a:\n    env: { K: "${{ secrets.K }}" }\n');
+  await assert.rejects(s.start(), { message: RISKY });
+  const t = sandbox(); const c = await prepare({ workDir: tmp('pc2-'), taskId: 'abc123', repo: 'peteypete-hoodies', machine: 'PC2', run: t.run });
+  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); await t.finish(c);
+  assert.equal(git(t.bare, 'branch', '--list', 'pc2/abc123').trim(), 'pc2/abc123');
+});
+
 test('a run that touches anything protected, adds a secret, commits by itself or changes git settings pushes nothing', async () => {
   const tries = {
     'protected file changed': (d) => { fs.mkdirSync(path.join(d, '.github/workflows'), { recursive: true }); fs.writeFileSync(path.join(d, '.github/workflows/x.yml'), 'on: push'); },
@@ -100,11 +127,11 @@ test('a run that touches anything protected, adds a secret, commits by itself or
     assert.deepEqual(await s.finish(clone), { refused: reason });
     assert.equal(s.calls.some((c) => c.includes('push') || c[0] === 'gh'), false, reason);
   }
-  await assert.rejects(prepare({ workDir: tmp('x-'), taskId: 'abc123', repo: 'rv-dump-stations', run: () => { throw new Error('must not run'); } }));
+  await assert.rejects(prepare({ workDir: tmp('x-'), taskId: 'abc123', repo: 'wjg-sharepoint', run: () => { throw new Error('must not run'); } }));
 });
 
 test('the worker runs a development task end to end: copy, edit run in that folder, pull request, review request, done', async () => {
-  const home = tmp('dev-e2e-'); fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x');
+  const home = tmp('dev-e2e-'); fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), LIST);
   const log = []; const spawned = [];
   const go = (result, min = 0, id = 'abc123') => checkOnce({ home, now: new Date(Date.parse('2026-12-04T17:00:00Z') + min * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [row(id, '[DEV] mslugga35/peteypete-hoodies: Fix it')],
     freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, cleanupImpl: async () => 0, profile: resolveProfile('PC1'),

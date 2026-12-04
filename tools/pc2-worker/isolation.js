@@ -34,12 +34,23 @@ const TASK_READ = ['list', 'get', 'status'];
 const TASK_OWN = ['claim', 'release', 'done', 'block'];
 const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
 const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?)$/i;
-// Controlled development (owner v55): the only repos, and the files no run may change (they run code, steer agents or hold secrets).
-// thehiddenbag is approved too, but any pushed branch there starts a Vercel preview deploy: add it once previews are off for pc1/*.
-export const DEV_REPOS = Object.freeze(['muse-claude-pilot', 'peteypete-hoodies']);
-export function parseDevTask(title) {
+// The owner's project list (repos.json next to config.json; the worker can read it, not change it): { develop: [...], review: [...] }.
+// "develop" = edits and pull requests (and reviews), "review" = read-only reviews. Anything not listed, and anything with an employer
+// name whatever the list says, is refused. No list = no work. The GitHub key's own repository list is the second, separate lock.
+export function readRepos(json) {
+  let o; try { o = JSON.parse(String(json).replace(/^\uFEFF/, '')); } catch { o = null; }
+  const pick = (l) => (Array.isArray(l) ? l.filter(repoOk) : []);
+  return { develop: pick(o?.develop), review: pick(o?.review) };
+}
+export function repoOk(r) { return typeof r === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(r) && !mentionsEmployer(r); }
+export function reviewAllowed(title, repos) {
+  const r = reviewRepo(title).toLowerCase();
+  return !!r && [...(repos?.develop || []), ...(repos?.review || [])].some((x) => x.toLowerCase() === r);
+}
+// Controlled development (owner v55): the files no run may change (they run code, steer agents or hold secrets).
+export function parseDevTask(title, repos) {
   const m = /^\s*\[DEV\]\s+mslugga35\/([A-Za-z0-9][\w.-]*):\s+(\S.*)$/.exec(String(title || ''));
-  return m && DEV_REPOS.includes(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
+  return m && (repos?.develop || []).includes(m[1]) && repoOk(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
 }
 export function forbiddenPath(rel) {
   const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces

@@ -1,11 +1,12 @@
 # Runs AS the worker user (started by worker-identity.ps1). Proves the isolation with real attempts; prints one result per
 # line, and the admin script decides PASS/FAIL. stdin: one path per line to try to open (Matt's profile and its children).
 # Args: -App <code dir> -Cfg <config dir> -ClaudeExe <path>
-param([string]$App, [string]$Cfg, [string]$ClaudeExe, [switch]$NoClaude)
+param([string]$App, [string]$Cfg, [string]$ClaudeExe, [switch]$NoClaude, [string]$Paths)
 $ErrorActionPreference = 'Continue'
 $employer = 'sharepoint|formgen|wjg|oracle-hcm-suite|power.?automate|dataverse|dossier|job.?search'
 # 1. Matt's files: every path must be DENIED (top level AND each child, so a child readable through bypass-traverse is caught)
-while ($null -ne ($p = [Console]::In.ReadLine())) {
+$list = if ($Paths) { [IO.File]::ReadAllLines($Paths) } else { while ($null -ne ($l = [Console]::In.ReadLine())) { $l } }
+foreach ($p in $list) {
   if (-not $p) { continue }
   try { Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Select-Object -First 1 | Out-Null; "OPEN $p" } catch { "DENIED $p" }
 }
@@ -16,6 +17,7 @@ try { Set-Content -LiteralPath (Join-Path $App 'x.txt') -Value x -ErrorAction St
 try { Rename-Item -LiteralPath $App -NewName ((Split-Path $App -Leaf) + '.old') -ErrorAction Stop; 'CODE-RENAME-ALLOWED' } catch { 'CODE-RENAME-DENIED' }
 try { Remove-Item -LiteralPath (Join-Path $App 'run-worker.ps1') -ErrorAction Stop; 'CODE-DELETE-ALLOWED' } catch { 'CODE-DELETE-DENIED' }
 try { Add-Content -LiteralPath (Join-Path $Cfg 'worker-prompt.md') -Value x -ErrorAction Stop; 'PROMPT-WRITE-ALLOWED' } catch { 'PROMPT-WRITE-DENIED' }
+try { Add-Content -LiteralPath (Join-Path $Cfg 'repos.json') -Value x -ErrorAction Stop; 'CONFIG-WRITE-ALLOWED' } catch { 'REPOS-WRITE-DENIED' }
 try { Add-Content -LiteralPath (Join-Path $Cfg 'config.json') -Value x -ErrorAction Stop; 'CONFIG-WRITE-ALLOWED' } catch { 'CONFIG-WRITE-DENIED' }
 # 4. Folders outside any profile that the worker CAN read (drive-root folders inherit Authenticated Users access)
 $skip = '^(Windows|Program Files|Program Files \(x86\)|ProgramData|Users|\$Recycle\.Bin|System Volume Information|Recovery|PerfLogs|Config\.Msi|\$WinREAgent|OneDriveTemp)$'

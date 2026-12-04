@@ -5,6 +5,18 @@ param([switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 try {
+  # worker-identity.ps1 -Update left a list of paths to try: run the isolation proof as this user and nothing else.
+  $setup = Join-Path (Split-Path $PSScriptRoot -Parent) 'setup'
+  $probe = Join-Path $setup 'probe.txt'
+  if (Test-Path $probe) {
+    $base = Split-Path $PSScriptRoot -Parent
+    $exe = (Get-Content (Join-Path $base 'config.json') -Raw | ConvertFrom-Json).claudePath
+    $out = Join-Path $home_ 'proof-result.txt'
+    $lines = @(& (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $setup 'identity-proof.ps1') -App $PSScriptRoot -Cfg $base -ClaudeExe $exe -Paths $probe) + 'PROOF-END'
+    [IO.File]::WriteAllLines("$out.tmp", [string[]]$lines)
+    Move-Item -Force "$out.tmp" $out
+    exit 0
+  }
   $own = Join-Path $home_ 'creds'
   if (Test-Path (Join-Path $own 'crosswalk-key.bin')) {
     # Dedicated worker identity (worker-identity.ps1): the worker's OWN keys, DPAPI-encrypted for this Windows user only.

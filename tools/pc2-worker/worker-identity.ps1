@@ -14,8 +14,11 @@
 #   5. Registers MuseOps-<PC>Worker as that user (every 3 min, and 2 min after every restart), starts it once, and checks that
 #      it ran (LastTaskResult 0 and a board CHECK in its log). If that fails, the new task is removed and the old one restored.
 # Usage (ADMIN Windows PowerShell, from the muse-claude-pilot checkout that has this file):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-DryRun | -Remove]
-param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove]
+# -Update: new code on a PC that already has the worker. Keeps the user, its password and its stored keys (no prompts). The old task is
+# stopped first, the same isolation proof must pass, and only then is it switched on again.
+# Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
+param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
 $user = "museops-$($Machine.ToLower())"
@@ -63,6 +66,26 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
 $prompt = (& git -C (Join-Path $ownerProfile '.claude') show "origin/main:machine/muse-worker/worker-prompt.$Machine.md") -join "`n"
 if ($prompt -notmatch 'Employer isolation' -or $prompt -notmatch 'Dedicated identity') { throw 'origin/main has no worker instructions with the isolation rules.' }
 
+$live = Join-Path $base 'repos.json'
+$seed = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos.json'
+$repos = if (Test-Path $live) { Get-Content $live -Raw } elseif (Test-Path $seed) { Get-Content $seed -Raw } else { throw "The project list is missing: $seed" }
+$null = $repos | ConvertFrom-Json
+
+if ($Update) {
+  Step 'Update: keep the worker user and its stored keys'
+  $u = Get-LocalUser $user -ErrorAction SilentlyContinue
+  $t = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+  if (-not $u -or -not $u.Enabled -or -not $t -or $t.Principal.UserId -notlike "*$user") { throw 'The worker is not installed here. Run again without -Update.' }
+  $sid = $u.SID.Value
+  $wProfile = (Get-CimInstance Win32_UserProfile -Filter "SID='$sid'").LocalPath
+  if (-not $wProfile) { throw 'The worker has no profile. Run again without -Update.' }
+  $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
+  foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Stored key $n is missing. Run again without -Update." } }
+  Disable-ScheduledTask -TaskName $task | Out-Null
+  Stop-ScheduledTask -TaskName $task
+  Get-CimInstance Win32_Process | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq $user } catch { $false } } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Seconds 3
+} else {
 Step 'The worker''s own keys (hidden prompts; never shown or saved in plain text)'
 Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key `"Claude Code $Machine Worker`", room museclaudepilot ONLY, posts + tasks allowed, no admin."
 $k1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
@@ -71,11 +94,13 @@ $k2 = Read-Host -AsSecureString '  Paste the Claude token'
 Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = your PERSONAL repos (never employer ones), Contents + Pull requests: Read and write."
 $k3 = Read-Host -AsSecureString '  Paste the GitHub token'
 foreach ($k in $k1, $k2, $k3) { if ($k.Length -lt 20) { throw 'A key looks too short. Nothing changed.' } }
+}
 $plain = { param($s) [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) }
 
 $registered = $false
 $oldBackup = $null
 try {
+  if (-not $Update) {
   Step "User $user"
   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
   $pwPlain = [Convert]::ToBase64String($bytes) + 'aZ9!'
@@ -88,6 +113,7 @@ try {
   # Never New-Item -Force on an existing key: it would wipe the other hidden accounts listed there.
   if (-not (Test-Path $hideKey)) { New-Item -Force -Path $hideKey | Out-Null }; New-ItemProperty -Force -Path $hideKey -Name $user -Value 0 -PropertyType DWord | Out-Null
   if (-not $native) { icacls $claudeDir /grant "*${sid}:(OI)(CI)RX" /T /Q | Out-Null }
+  }
 
   Step "Read-only code, config and instructions in $base"
   if (Test-Path $base) { Remove-Item -Recurse -Force $base }
@@ -107,6 +133,9 @@ try {
   }
   # No /T: with it, icacls leaves every FILE with an empty ACL (nobody can read it). Set on the top folder, everything inherits.
   icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" /Q | Out-Null
+  # The owner may edit the project list without an admin window; the worker can only read it.
+  [IO.File]::WriteAllText($live, $repos)
+  icacls $live /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
 
   # Runs one of the constant setup scripts AS the worker; data lines go to its stdin.
   function As-Worker([string]$file, [string[]]$argv = @(), [string[]]$stdin = @()) {
@@ -125,12 +154,14 @@ try {
     return @{ code = $p.ExitCode; out = $oTask.Result; err = $eTask.Result }
   }
 
+  if (-not $Update) {
   Step 'Worker profile and keys (as the worker)'
   $r = As-Worker (Join-Path $base 'setup\identity-child.ps1') @() @((& $plain $k1), (& $plain $k2), (& $plain $k3))
   if ($r.code -ne 0) { throw "Worker key setup failed: $($r.err.Trim())" }
   $wProfile = (($r.out -split "`r?`n") | Where-Object { $_ -like 'PROFILE=*' } | Select-Object -Last 1) -replace '^PROFILE=', ''
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Key file $n was not written." } }
+  }
   @{ claudePath = $claudeExe; workDir = (Join-Path $wProfile 'src') } | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
   icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" /Q | Out-Null
   Write-Host "  worker profile: $wProfile"
@@ -138,7 +169,24 @@ try {
   Step 'Isolation proof (as the worker)'
   $probe = @($ownerProfile) + @(Get-ChildItem -LiteralPath $ownerProfile -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) +
     @(foreach ($sub in 'AppData\Local', 'AppData\Roaming') { Get-ChildItem -LiteralPath (Join-Path $ownerProfile $sub) -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName })
-  $r = As-Worker (Join-Path $base 'setup\identity-proof.ps1') @('-App', $app, '-Cfg', $base, '-ClaudeExe', $claudeExe) $probe
+  if ($Update) {
+    # No password here, so the existing task runs the proof as the worker (run-worker.ps1 does only that while probe.txt exists).
+    $result = Join-Path $wHome 'proof-result.txt'; $probeFile = Join-Path $base 'setup\probe.txt'
+    Remove-Item -Force $result -ErrorAction SilentlyContinue
+    if (Test-Path $result) { throw 'An old proof result could not be removed.' }
+    [IO.File]::WriteAllLines($probeFile, [string[]]$probe)
+    Enable-ScheduledTask -TaskName $task | Out-Null
+    Start-ScheduledTask -TaskName $task
+    $end = (Get-Date).AddMinutes(10)
+    while (-not (Test-Path $result) -and (Get-Date) -lt $end) { Start-Sleep -Seconds 3 }
+    Disable-ScheduledTask -TaskName $task | Out-Null
+    if (-not (Test-Path $result)) { throw 'The isolation proof did not finish within 10 minutes.' }
+    $r = @{ out = [IO.File]::ReadAllText($result) }
+    if ($r.out -notmatch 'PROOF-END') { throw 'The isolation proof is incomplete.' }
+    Stop-ScheduledTask -TaskName $task; Remove-Item -Force $probeFile
+  } else {
+    $r = As-Worker (Join-Path $base 'setup\identity-proof.ps1') @('-App', $app, '-Cfg', $base, '-ClaudeExe', $claudeExe) $probe
+  }
   $lines = @($r.out -split "`r?`n" | Where-Object { $_ })
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
   $bad = @($open) + @($lines | Where-Object { $_ -match '^(OWN-FAIL|CODE-\w+-ALLOWED|PROMPT-WRITE-ALLOWED|CONFIG-WRITE-ALLOWED|EMPLOYER-READABLE|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
@@ -147,9 +195,11 @@ try {
   if (-not ($lines -contains 'OWN-OK') -or -not ($lines -contains 'CLAUDE-MCP-ONLY-BOARD') -or -not ($lines -contains 'GUARD-BLOCKED') ) { $bad += 'required PASS line missing' }
   $evidence = Join-Path $bakDir "identity-proof-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
   New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; $lines | Set-Content -Encoding utf8 $evidence
+  if (@($lines | Where-Object { $_ -like 'DENIED *' }).Count -ne $probe.Count) { $bad += 'not every owner path was tried' }
   if ($bad.Count) { throw "Isolation proof FAILED: $($bad -join '; '). Nothing was scheduled. Evidence: $evidence" }
   Write-Host "  PASS. Evidence: $evidence" -ForegroundColor Green
 
+  if ($Update) { Enable-ScheduledTask -TaskName $task | Out-Null } else {
   Step "Task $task (as $user)"
   if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
     $oldBackup = Join-Path $bakDir "before-identity-$(Get-Date -Format yyyyMMdd-HHmmss).xml"
@@ -168,6 +218,7 @@ try {
   Register-ScheduledTask -TaskName $task -Action $action -Trigger @($every, $boot) -Settings $settings -User "$env:COMPUTERNAME\$user" -Password $pwPlain -RunLevel Limited `
     -Description "Muse ops ($Machine) as dedicated standard user $user. Pause: create PAUSE in $wHome." -Force | Out-Null
   $registered = $true
+  }
 
   Step 'Self-test: start the task once, as the worker'
   $logFile = Join-Path $wHome 'worker.log'
@@ -186,6 +237,14 @@ try {
   Write-Host "  PASS: $(($new | Select-Object -Last 1))" -ForegroundColor Green
   Write-Host "DONE. $task runs as $user every 3 minutes and 2 minutes after every restart. Tell Claude: `"$Machine worker installed`"." -ForegroundColor Green
 } catch {
+  if ($Update) {
+    $failure = $_.Exception.Message
+    Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null
+    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+    Write-Host "FAILED: $failure" -ForegroundColor Red
+    Write-Host 'The worker is switched off; its keys are kept. Fix the cause and run the same command again.'
+    exit 1
+  }
   if ($registered) {
     Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
     if ($oldBackup) { Register-ScheduledTask -TaskName $task -Xml (Get-Content $oldBackup -Raw) -Force | Out-Null; Write-Host "Restored the previous $task." }

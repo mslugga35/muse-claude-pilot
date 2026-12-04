@@ -10,9 +10,9 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
-import { reviewReaderPath, reviewRepo } from './isolation.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, readRepos } from './isolation.js';
 import { dailyPost } from './daily-report.js';
-import { parseDevTask, prepare, publish, ALREADY } from './dev-run.js';
+import { prepare, publish, ALREADY, RISKY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, harnessTasks, lowMemoryStreakJustHit } from './lib.js';
@@ -46,9 +46,11 @@ function loadCfg(home, profile) {
   let over = {};
   try { over = JSON.parse(fs.readFileSync(path.join(configDir(home), 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
+  // Read on every check: a project is added or removed by editing this one file, with no new install.
+  let repos; try { repos = readRepos(fs.readFileSync(path.join(configDir(home), 'repos.json'), 'utf8')); } catch { repos = readRepos(''); }
   const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
   // A dedicated identity runs reviews only (owner v52); config.json cannot change that.
-  return { ...WORKER_DEFAULTS, ...over, ...fromProfile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY };
+  return { ...WORKER_DEFAULTS, ...over, ...fromProfile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY, repos };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -256,12 +258,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
-    let dev = cfg.reviewOnly ? parseDevTask(d.title) : null;
+    let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
     if (dev) {
-      try { dev = { ...dev, clone: await devImpl.prepare({ workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo }) }; } catch (e) {
+      try { dev = { ...dev, clone: await devImpl.prepare({ workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, machine: profile.machine }) }; } catch (e) {
         const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
-        if (e.message === ALREADY) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, ALREADY); } catch { /* tried again next time */ }
+        if ([ALREADY, RISKY].includes(e.message)) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, e.message); } catch { /* tried again next time */ }
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
@@ -288,7 +290,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       log(home, 'DEV_PUBLISH', { taskId: d.taskId, repo: dev.repo, ...r });
       try {
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-        if (r.pr) { await cw.reportPr({ taskId: d.taskId, repo: dev.repo, pr: r.pr, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else if (r.refused !== 'no changes') await cw.blockTask(d.taskId, r.refused);
+        if (r.pr) { await cw.reportPr({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, pr: r.pr, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else if (r.refused !== 'no changes') await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });

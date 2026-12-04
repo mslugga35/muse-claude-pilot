@@ -1,4 +1,4 @@
-import { isEmployerTask, parseDevTask } from './isolation.js';
+import { isEmployerTask, parseDevTask, reviewAllowed } from './isolation.js';
 // PC2 worker: pure decision logic (no I/O), so every rule is unit-tested.
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
 import { inWakeWindow, wallClock, parseWhen, DEFAULTS as POLLER } from '../wake-poller/lib.js';
@@ -124,12 +124,14 @@ export function isPeerReview(t, cfg = WORKER_DEFAULTS) {
   return via === peer && /^\s*\[REVIEW\]/i.test(String(t.title || ''));
 }
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
+  // Shared queue: with no assignee, whichever dedicated worker has room takes it first (the board's claim is atomic).
+  const scoped = (t) => cfg.reviewOnly && (reviewAllowed(t.title, cfg.repos) || parseDevTask(t.title, cfg.repos));
   return (openRows || [])
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
-    .filter((t) => cfg.harnessNames.includes(String(t.for || '').trim().toLowerCase()))
+    .filter((t) => cfg.harnessNames.includes(String(t.for || '').trim().toLowerCase()) || (!String(t.for || '').trim() && scoped(t)))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg))
-    .filter((t) => !cfg.reviewOnly || /^\s*\[REVIEW\]/i.test(String(t.title || '')) || parseDevTask(t.title)) // dedicated identity: reviews (owner v52) and controlled development (v55)
+    .filter((t) => !cfg.reviewOnly || scoped(t)) // dedicated identity: reviews (owner v52) and controlled development (v55), listed projects only
     .filter((t) => !isEmployerTask(t)) // employer isolation in code: refused before any AI run, logged by refusedTasks
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
