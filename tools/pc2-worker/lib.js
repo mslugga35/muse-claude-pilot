@@ -9,7 +9,9 @@ export const MACHINE_PROFILES = Object.freeze({
   PC2: Object.freeze({ machine: 'PC2', harnessNames: Object.freeze(['pilot harness (claude code pc2)', 'claude code pc2', 'claude', 'claude code', 'pilot harness']) }),
   // PC1 takes ONLY tasks addressed to 'Claude Code PC1'; PC2 keeps the generic names. No idle QUEUE EMPTY post from PC1
   // (PC2 already makes the one daily idle check; two would be a duplicate post).
-  PC1: Object.freeze({ machine: 'PC1', harnessNames: Object.freeze(['claude code pc1']), idleCheckPerDay: false }),
+  PC1: Object.freeze({ machine: 'PC1', harnessNames: Object.freeze(['claude code pc1']), idleCheckPerDay: false,
+    // The owner works on PC1 (2026-12-04): start only with room to spare, stop a run before it can slow him down.
+    minFreeMemoryMB: 2048, maxCpuPercent: 80, stopRunBelowMB: 700 }),
 });
 /** Validates the installed profile name; anything unknown throws (fail closed, never fall back to another machine's names). */
 export function resolveProfile(name = 'PC2') {

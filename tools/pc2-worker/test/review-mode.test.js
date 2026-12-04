@@ -37,7 +37,7 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   const spawnImpl = (exe, args, opts) => { const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; calls.push({ args, opts }); setImmediate(() => c.emit('exit', 0, null)); return c; };
   process.env.CROSSWALK_WORKER_KEY = 'dummy';
   try {
-    await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, canSee: async () => true, profile: resolveProfile('PC1') });
+    await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10, canSee: async () => true, profile: resolveProfile('PC1') });
   } finally { delete process.env.CROSSWALK_WORKER_KEY; }
   assert.equal(calls.length, 1);
   const { args, opts } = calls[0];
@@ -141,7 +141,7 @@ test('a review whose pull request GitHub does not show is skipped without a run 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'review-reach-'));
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x');
   let runs = 0; let access = false;
-  const check = (min) => checkOnce({ home, now: new Date(Date.parse('2026-12-04T17:00:00Z') + min * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {},
+  const check = (min) => checkOnce({ home, now: new Date(Date.parse('2026-12-04T17:00:00Z') + min * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10,
     canSee: async () => access, profile: resolveProfile('PC1'), spawnImpl: () => { runs += 1; const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setImmediate(() => c.emit('exit', 0, null)); return c; } });
   process.env.CROSSWALK_WORKER_KEY = 'dummy';
   try {

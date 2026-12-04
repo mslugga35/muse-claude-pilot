@@ -178,7 +178,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -221,14 +221,24 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       }
       return { outcome: d.reason, until: d.until };
     }
+    if (cfg.maxCpuPercent) { // measured only when a run is about to start
+      const cpu = await cpuImpl();
+      if (cpu > cfg.maxCpuPercent) {
+        log(home, 'CHECK', { outcome: 'CPU_BUSY', cpu, max: cfg.maxCpuPercent, open: d.open });
+        try { saveState(home, recordSkip(loadState(home), 'CPU_BUSY', now)); } catch { /* reporting only */ }
+        return { outcome: 'CPU_BUSY' };
+      }
+    }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
-    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl });
+    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl, freeMemImpl });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
     const s2 = loadState(home);
+    // Stopped to give the owner his memory back: not a failed try, so no retry delay (the daily per-task cap still applies).
+    if (res.outcome === 'STOPPED_LOW_MEMORY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
     if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...runStats(res.outFile) });
     // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage
@@ -325,7 +335,14 @@ export function reviewToolArgs() {
   return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Bash,ToolSearch', '--allowedTools', allowed.join(',')];
 }
 
-function runClaude({ home, cfg, taskId, spawnImpl }) {
+/** Average CPU use of the whole PC over about 4 seconds, in percent. */
+export async function cpuPercent(ms = 4000) {
+  const read = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y, 0); return { idle: a.idle + c.times.idle, total: a.total + t }; }, { idle: 0, total: 0 });
+  const a = read(); await new Promise((r) => { setTimeout(r, ms); }); const b = read();
+  return b.total > a.total ? Math.round(100 * (1 - (b.idle - a.idle) / (b.total - a.total))) : 0;
+}
+
+function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
@@ -347,11 +364,17 @@ function runClaude({ home, cfg, taskId, spawnImpl }) {
     for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
+    // Two low readings in a row (15 s apart) stop the run; one short spike does not.
+    let low = 0; let lowMemory = false;
+    const memory = cfg.stopRunBelowMB ? setInterval(() => {
+      low = freeMemImpl() / 1048576 < cfg.stopRunBelowMB ? low + 1 : 0;
+      if (low >= 2 && !lowMemory) { lowMemory = true; try { child.kill(); } catch { /* gone */ } }
+    }, cfg.memoryCheckMs || 15000) : null;
     child.on('exit', (code, signal) => {
-      clearTimeout(timer); fs.closeSync(out);
-      resolve({ outcome: signal ? 'KILLED_TIMEOUT' : code === 0 ? 'EXITED_OK' : 'EXITED_ERROR', code, seconds: Math.round((Date.now() - started) / 1000), pid: child.pid, startedAt: started, outFile });
+      clearTimeout(timer); clearInterval(memory); fs.closeSync(out);
+      resolve({ outcome: lowMemory ? 'STOPPED_LOW_MEMORY' : signal ? 'KILLED_TIMEOUT' : code === 0 ? 'EXITED_OK' : 'EXITED_ERROR', code, seconds: Math.round((Date.now() - started) / 1000), pid: child.pid, startedAt: started, outFile });
     });
-    child.on('error', () => { clearTimeout(timer); try { fs.closeSync(out); } catch { /* closed */ } resolve({ outcome: 'SPAWN_FAILED', code: null, seconds: 0 }); });
+    child.on('error', () => { clearTimeout(timer); clearInterval(memory); try { fs.closeSync(out); } catch { /* closed */ } resolve({ outcome: 'SPAWN_FAILED', code: null, seconds: 0 }); });
   });
 }
 
