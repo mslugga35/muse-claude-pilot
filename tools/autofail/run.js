@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+// Autofail CLI: one poll per invocation. Not installed anywhere; a scheduler would call this.
+//   node run.js [--dry-run] [--state-dir <dir>]
+// Env: CROSSWALK_AUTOFAIL_KEY (dedicated write key; not needed for --dry-run), AUTOFAIL_STATE_DIR.
+import { run, sshRunner, CrosswalkBoard, resolveStateFile, redactSecrets } from './autofail.js';
+
+const args = process.argv.slice(2);
+const dryRun = args.includes('--dry-run');
+const i = args.indexOf('--state-dir');
+const stateDir = i >= 0 ? args[i + 1] : undefined;
+const out = (s) => process.stdout.write(`${redactSecrets(s)}\n`);
+
+try {
+  const key = process.env.CROSSWALK_AUTOFAIL_KEY;
+  if (!dryRun && !key) { process.stderr.write('autofail: CROSSWALK_AUTOFAIL_KEY not set\n'); process.exit(2); }
+  const board = dryRun ? null : new CrosswalkBoard({ key });
+  const r = await run({ runSsh: sshRunner(), board, stateFile: resolveStateFile({ stateDir }), dryRun, log: (m) => process.stderr.write(`autofail: ${m}\n`) });
+  out(`autofail ${dryRun ? '(dry run) ' : ''}events=${r.events ?? 0} actions=${r.actions.length} errors=${r.errors.length}`);
+  for (const a of r.actions) out(`${dryRun ? 'WOULD ' : ''}${a.type} ${a.title || a.key || ''}${a.task ? ` task=${a.task}` : ''}`);
+  for (const e of r.errors) out(`ERROR ${e}`);
+  process.exitCode = r.ok ? 0 : 1;
+} catch (e) {
+  process.stderr.write(`autofail: crashed: ${redactSecrets(e.message)}\n`);
+  process.exitCode = 1;
+}
