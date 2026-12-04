@@ -213,7 +213,7 @@ const triggered = (ks, now) => count24(ks, now) >= CONFIG.triggerCount || ks.con
 
 // ---------- one poll ----------
 /**
- * board: { addTask({title,for,details}) -> id, findByTag(tag) -> id|null, addPost({brief,body,task,idempotencyKey}), doneTask(id,note), reopenTask(id) }
+ * board: { addTask({title,for,details}) -> id, findByTag(tag, pendingSinceMs) -> id|null, addPost({brief,body,task,idempotencyKey}), doneTask(id,note), reopenTask(id) }
  * Mutates state; persist() is called after every successful board write, so a later failure never loses a handled key.
  * Task creation is write-ahead: the key is saved as pending (with its tag) BEFORE the add, because `tasks add` has no
  * idempotency key. A later poll finds a pending key's task by tag and adopts it instead of creating another.
@@ -253,7 +253,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
 
   const overflow = [];
   const adopt = (ks, id) => {
-    Object.assign(ks, { taskId: id, pendingTag: null, triggerPending: false, lastActionAt: nowMs, lastUpdateDay: today, closedTaskId: null, closedAt: null });
+    Object.assign(ks, { taskId: id, pendingTag: null, pendingAt: null, triggerPending: false, lastActionAt: nowMs, lastUpdateDay: today, closedTaskId: null, closedAt: null });
     state.day.created += 1; persist();
   };
   for (const ks of Object.values(state.keys).sort((a, b) => a.key.localeCompare(b.key))) {
@@ -283,7 +283,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
       }
       // 4. an earlier create may have reached the board with its reply lost: adopt it, never create a second one
       if (ks.pendingTag) {
-        const id = await board.findByTag(ks.pendingTag);
+        const id = await board.findByTag(ks.pendingTag, ks.pendingAt);
         if (id) { adopt(ks, id); actions.push({ type: 'ADOPT', key: ks.key, task: id }); continue; }
       }
       // 5. reopen: ONE new failure within 7 days of an auto-close reopens the same task (no cooldown for reopens)
@@ -301,7 +301,7 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         if (state.day.created >= CONFIG.dailyNewCap) { overflow.push(ks); continue; }
       }
       const title = `[AUTOFAIL] ${ks.job}: ${shortCause(ks.causeRaw)}`.slice(0, 200);
-      ks.pendingTag ||= tagFor(ks.key);
+      ks.pendingTag ||= tagFor(ks.key); ks.pendingAt ||= nowMs;
       persist(); // write-ahead: pending is on disk BEFORE the add
       const id = await board.addTask({ title, for: CONFIG.assignee, details: `${taskDetails(ks, now)}\nTag: ${ks.pendingTag}` });
       adopt(ks, id); actions.push({ type: 'CREATE', key: ks.key, task: id, title });
@@ -321,9 +321,9 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         actions.push({ type: 'ROLLUP_UPDATE', task: state.day.rollupTaskId, keys: overflow.map((k) => k.key) });
       } else {
         const tag = `autofail:roll-${today}`;
-        let id = state.day.rollupPending ? await board.findByTag(state.day.rollupPending) : null;
+        let id = state.day.rollupPending ? await board.findByTag(state.day.rollupPending, state.day.rollupPendingAt) : null;
         if (!id) {
-          state.day.rollupPending = tag; persist(); // write-ahead, same reason as above
+          state.day.rollupPending = tag; state.day.rollupPendingAt ||= nowMs; persist(); // write-ahead, same reason as above
           id = await board.addTask({ title: `[AUTOFAIL] rollup: ${overflow.length} more failing services (daily cap of ${CONFIG.dailyNewCap} reached)`, for: CONFIG.assignee, details: `Past the daily cap of ${CONFIG.dailyNewCap} new auto-tasks (UTC day). Still failing:\n${list}\nOpened automatically by tools/autofail (no LLM).\nTag: ${tag}` });
         }
         state.day.rollupTaskId = id; state.day.rollupPending = null; actions.push({ type: 'ROLLUP', task: id, keys: overflow.map((k) => k.key) });
@@ -363,14 +363,37 @@ export class CrosswalkBoard extends Crosswalk {
     if (!id || !/^\w{2,20}$/.test(String(id))) throw new Error('crosswalk tasks add: no task id in reply'); // the pending tag lets the next poll adopt it
     return String(id);
   }
-  /** Id of the OPEN task whose details carry this tag, or null. Throws on an unreadable board (fail closed: never create blind). */
-  async findByTag(tag) {
+  /**
+   * Id of the open task carrying this tag in its title or details, or null when the board was read far enough to be sure
+   * it is not there. `tasks list` is capped at 100 rows oldest-first, so it is NOT used: `read all` on the tasks board is
+   * newest first and pages with a cursor. Read until rows are older than (pending time - 10 min) or 5 pages.
+   * Any read failure, or the page limit without reaching the cutoff, THROWS: unknown, so the caller creates nothing.
+   */
+  async findByTag(tag, sinceMs = 0) {
     if (!/^autofail:[\w-]{4,40}$/.test(tag)) throw new Error('bad tag');
-    const out = JSON.parse(await this.tool('read', { action: 'all', crosswalk: `${CONFIG.boardName}/tasks`, peek: true, scope: 'agent', budget_tokens: 24000 }));
-    if (!Array.isArray(out.open)) throw new Error('crosswalk task list unreadable');
-    const re = new RegExp(`${tag.replace(/[^\w:-]/g, '')}(?![\\w-])`);
-    const hit = out.open.find((t) => t && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && re.test(String(t.details || '')));
-    return hit ? hit.id : null;
+    const cutoff = (Number(sinceMs) || 0) - 10 * 60 * 1000;
+    const re = new RegExp(`${tag}(?![\\w-])`);
+    let cursor;
+    for (let page = 0; page < 5; page += 1) {
+      const args = { action: 'all', crosswalk: `${CONFIG.boardName}/tasks`, peek: true, scope: 'agent', budget_tokens: 24000 };
+      if (cursor !== undefined) args.cursor = cursor;
+      const out = JSON.parse(await this.tool('read', args));
+      if (!Array.isArray(out.open)) throw new Error('crosswalk task list unreadable');
+      let reached = false;
+      for (const t of out.open) {
+        if (!t || typeof t.id !== 'string' || !/^\w{2,20}$/.test(t.id)) continue;
+        const title = String(t.title || '');
+        if (re.test(title) || re.test(String(t.details || ''))) return t.id;
+        // A row without details: look inside only our own tasks (one extra read each).
+        if (!t.details && title.startsWith('[AUTOFAIL]') && re.test(await this.tool('tasks', { action: 'get', id: t.id }))) return t.id;
+        const created = Date.parse(t.created_at);
+        if (Number.isFinite(created) && created < cutoff) reached = true;
+      }
+      if (reached) return null;
+      if (out.next_cursor === undefined || out.next_cursor === null) return null; // whole list read
+      cursor = out.next_cursor;
+    }
+    throw new Error('crosswalk task list: page limit reached before the cutoff');
   }
   addPost({ brief, body, task, idempotencyKey }) {
     return this.tool('post', { crosswalk: CONFIG.boardName, brief, body, task, fyi: true, idempotency_key: idempotencyKey });

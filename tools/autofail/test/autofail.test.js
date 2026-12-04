@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
+  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, CrosswalkBoard, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
 } from '../autofail.js';
 
 const T0 = Date.parse('2026-12-04T15:00:00Z');
@@ -384,4 +384,59 @@ test('rollup post idempotency key hashes the sorted key list (different set, dif
   await poll(st, b, mk(['a', 'b', 'c', 'd', 'e', 'f', 'h']), at(6));
   const keys = b.posts.map((p) => p.idempotencyKey);
   assert.equal(keys.length, 2); assert.notEqual(keys[0], keys[1]); assert.match(keys[0], /^autofail-roll-2026-12-04-[0-9a-f]{16}$/);
+});
+
+// ---------- findByTag paging ----------
+function pagedBoard(pages, { failOnPage = -1 } = {}) {
+  const b = new CrosswalkBoard({ key: 'k' }); const calls = [];
+  b.tool = async (name, args) => {
+    calls.push({ name, args });
+    if (name === 'tasks') return JSON.stringify({ id: args.id, details: 'x autofail:aaaaaaaaaaaa' });
+    const i = args.cursor === undefined ? 0 : Number(args.cursor);
+    if (i === failOnPage) throw new Error('read failed');
+    return JSON.stringify({ open: pages[i], next_cursor: i + 1 < pages.length ? String(i + 1) : null });
+  };
+  b.calls = calls; return b;
+}
+const row = (id, createdMs, extra = {}) => ({ id, title: 'other', details: 'd', created_at: new Date(createdMs).toISOString(), ...extra });
+const SINCE = T0;
+const TAG = 'autofail:aaaaaaaaaaaa';
+
+test('findByTag: match found on page 2 (cursor used, newest first)', async () => {
+  const b = pagedBoard([[row('n1', T0 + 1000), row('n2', T0 + 900)], [row('hit1', T0 + 500, { details: `... Tag: ${TAG}` })]]);
+  assert.equal(await b.findByTag(TAG, SINCE), 'hit1');
+  assert.equal(b.calls.length, 2); assert.equal(b.calls[1].args.cursor, '1'); assert.equal(b.calls[0].args.crosswalk, 'museclaudepilot/tasks');
+});
+
+test('findByTag: tag in the title matches; a details-less [AUTOFAIL] row is fetched with tasks get', async () => {
+  const b = pagedBoard([[row('r1', T0 + 10, { title: '[AUTOFAIL] j: boom', details: '' })]]);
+  assert.equal(await b.findByTag(TAG, SINCE), 'r1');
+  assert.ok(b.calls.some((c) => c.name === 'tasks' && c.args.action === 'get' && c.args.id === 'r1'));
+  const c = pagedBoard([[row('r2', T0 + 10, { title: 'not ours', details: '' })]]);
+  assert.equal(await c.findByTag(TAG, SINCE), null); assert.ok(!c.calls.some((x) => x.name === 'tasks'));
+});
+
+test('findByTag: cutoff reached with no match returns null (so the caller creates)', async () => {
+  const b = pagedBoard([[row('n1', T0 + 1000)], [row('old', T0 - 11 * 60000)], [row('never-read', T0 - 99999999)]]);
+  assert.equal(await b.findByTag(TAG, SINCE), null);
+  assert.equal(b.calls.length, 2); // stopped at the page holding a row older than pending - 10 min
+});
+
+test('findByTag: read failure or page limit without reaching the cutoff throws (unknown, create nothing)', async () => {
+  const f = pagedBoard([[row('n1', T0 + 1)], [row('n2', T0 + 1)]], { failOnPage: 1 });
+  await assert.rejects(() => f.findByTag(TAG, SINCE), /read failed/);
+  const many = Array.from({ length: 8 }, (_, i) => [row(`n${i}`, T0 + 1000 - i)]);
+  const g = pagedBoard(many);
+  await assert.rejects(() => g.findByTag(TAG, SINCE), /page limit/);
+  assert.equal(g.calls.length, 5);
+});
+
+test('read failure while pending: poll creates nothing and stays pending', async () => {
+  const st = fresh(); const b = fakeBoard({ lostReply: true });
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts }), at(0));
+  assert.ok(Object.values(st.keys)[0].pendingAt);
+  b.findByTag = async () => { throw new Error('crosswalk task list: page limit reached before the cutoff'); };
+  const r = await poll(st, b, output({ alerts }), at(5));
+  assert.equal(b.tasks.length, 1); assert.equal(r.errors.length, 1); assert.ok(Object.values(st.keys)[0].pendingTag);
 });
