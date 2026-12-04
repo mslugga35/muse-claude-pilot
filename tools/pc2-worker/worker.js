@@ -218,9 +218,17 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
+/** MCP config with only the Crosswalk board; the key stays in the environment (expanded by Claude Code), never on disk. */
+export function writeBoardMcpConfig(home) {
+  const file = path.join(home, 'board-mcp.json');
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { crosswalk: { type: 'http', url: 'https://mcp.crosswalk.to', headers: { Authorization: 'Bearer ${CROSSWALK_WORKER_KEY}' } } } }, null, 2));
+  return file;
+}
+
 /** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
 export function writeIsolationSettings(home) {
-  const guard = fileURLToPath(new URL('./isolation.js', import.meta.url));
+  const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
+  if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
   const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
@@ -230,10 +238,13 @@ export function writeIsolationSettings(home) {
 function runClaude({ home, cfg, taskId, spawnImpl }) {
   const promptFile = path.join(home, 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
-  // Employer isolation in code: every tool call of the run passes isolation.js as a PreToolUse hook (exit 2 = blocked).
-  const settingsFile = writeIsolationSettings(home);
+  // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
+  let settingsFile;
+  try { settingsFile = writeIsolationSettings(home); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
   const args = ['-p', runPrompt(taskId), '--append-system-prompt-file', promptFile, '--settings', settingsFile, '--permission-mode', 'auto',
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
+  // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
+  if (process.env.CROSSWALK_WORKER_KEY) args.push('--mcp-config', writeBoardMcpConfig(home), '--strict-mcp-config');
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);
   const out = fs.openSync(outFile, 'w');

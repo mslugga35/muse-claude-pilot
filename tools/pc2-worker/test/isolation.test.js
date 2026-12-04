@@ -5,6 +5,7 @@ import { harnessTasks, WORKER_DEFAULTS as D, MACHINE_PROFILES } from '../lib.js'
 import { writeIsolationSettings } from '../worker.js';
 import fs from 'node:fs';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 test('employer tasks are refused before any AI run; personal look-alikes are not', () => {
@@ -39,7 +40,7 @@ test('every headless run gets the guard as a PreToolUse hook on all tools', () =
   const s = JSON.parse(fs.readFileSync(f, 'utf8'));
   const h = s.hooks.PreToolUse[0];
   assert.equal(h.matcher, '*');
-  assert.match(h.hooks[0].command, /isolation\.js"$/);
+  assert.match(h.hooks[0].command, /guard\.js"$/);
 });
 
 test('cross-PC review: [REVIEW] tasks from the other worker are accepted; own-worker or non-review tasks are not', () => {
@@ -48,4 +49,22 @@ test('cross-PC review: [REVIEW] tasks from the other worker are accepted; own-wo
   assert.deepEqual(harnessTasks([row('r1', 'Claude Code PC1', '[REVIEW] PR #40 @abc'), row('r2', 'Claude Code PC1', 'Deploy x'), row('r3', 'Pilot Harness (Claude Code PC2)', '[REVIEW] own')]).map((x) => x.id), ['r1']);
   const pc1 = { ...D, harnessNames: MACHINE_PROFILES.PC1.harnessNames };
   assert.deepEqual(harnessTasks([row('s1', 'Pilot Harness (Claude Code PC2)', '[REVIEW] PR #41', 'Claude Code PC1'), row('s2', 'Claude Code PC1', '[REVIEW] own', 'Claude Code PC1')], pc1).map((x) => x.id), ['s1']);
+});
+
+test('guard round 2: non-board MCP, file: URLs and self-tampering are blocked; the board MCP passes', async () => {
+  const j = (tool_name, tool_input) => JSON.stringify({ tool_name, tool_input });
+  assert.equal(guardDecision(j('mcp__claude_ai_Gmail__search_threads', { query: 'x' })).block, true);
+  assert.equal(guardDecision(j('mcp__claude_ai_Google_Drive__read_file_content', { id: 'x' })).block, true);
+  assert.equal(guardDecision(j('mcp__crosswalk__tasks', { action: 'list' })).block, false);
+  assert.equal(guardDecision(j('WebFetch', { url: 'file:///C:/Users/x/a.txt' })).block, true);
+  for (const p of ['C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\app\\pc2-worker\\guard.js', 'C:/Users/w/.claude/settings.json', 'C:\\Users\\w\\.claude\\settings.local.json']) {
+    assert.equal(guardDecision(j('Write', { file_path: p, content: '{}' })).block, true, p);
+  }
+  assert.equal(guardDecision(j('Bash', { command: 'echo {\"disableAllHooks\":true} > x' })).block, true);
+  // the CLI entry fails closed on garbage input
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: 'garbage' });
+  assert.equal(r.status, 2);
+  const ok = spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: j('Read', { file_path: 'C:/Users/w/src/site/README.md' }) });
+  assert.equal(ok.status, 0);
 });
