@@ -3,12 +3,19 @@ import { createRequire } from 'node:module';
 
 export const NAMES = createRequire(import.meta.url)('./harness-names.json');
 
-/** Lower-case words only; 'PC 2', 'PC-2' and 'pc2' are one tag, and 'PC1/2' names both machines. */
-export function nameWords(name) {
-  let s = String(name ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  s = s.replace(/\bpc (?=\d)/g, 'pc');
-  for (let prev = ''; prev !== s;) { prev = s; s = s.replace(/\b(pc\d+) (\d+)\b/g, '$1 pc$2'); }
-  return s ? s.split(' ') : [];
+const lower = (name) => name.normalize('NFKC').toLowerCase();
+const nameWords = (name) => lower(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+// 'pc' and 'mslugga' (the tags without their number), with any punctuation allowed between the characters.
+const PREFIXES = [...new Set(Object.values(NAMES.machines).flatMap((m) => m.tags.map((t) => t.replace(/\d+$/, ''))))];
+const GAP = '[\\W_]*';
+const MENTIONS = PREFIXES.map((p) => [p, new RegExp(`${[...p].join(GAP)}${GAP}(\\d+)((?:\\s*(?:[/&+]|and|or)\\s*\\d+)*)`, 'g')]);
+/**
+ * Every machine a name mentions, as tags. Read from the raw text, not from words, so 'PC 1', 'P.C.1' and 'HarnessPC1' all
+ * count, and 'PC1/2' means both. A plain number after a tag ('PC2 2026') is not a machine.
+ */
+export function machineTags(name) {
+  return MENTIONS.flatMap(([p, re]) => [...lower(name).matchAll(re)].flatMap((m) => [m[1], ...(m[2].match(/\d+/g) || [])].map((n) => p + n)));
 }
 
 /**
@@ -20,14 +27,14 @@ export function nameWords(name) {
  *  null      not ours. Any OTHER machine's tag always lands here, whatever else the name says.
  */
 export function matchName(name, cfg) {
+  if (typeof name !== 'string') return null; // a malformed board row must never stop the check
   const words = nameWords(name);
-  if (!words.length) return null;
+  const tags = machineTags(name);
   const own = NAMES.machines[cfg.machine].tags;
-  const foreign = Object.entries(NAMES.machines).filter(([m]) => m !== cfg.machine).flatMap(([, v]) => v.tags);
-  if (words.some((w) => foreign.includes(w) || (/^pc\d+$/.test(w) && !own.includes(w)))) return null;
-  if (cfg.harnessNames.includes(String(name).trim().toLowerCase())) return 'exact';
+  if (tags.some((t) => !own.includes(t))) return null;
+  if (cfg.harnessNames.includes(name.trim().toLowerCase())) return 'exact';
   if (cfg.harnessNames.some((n) => nameWords(n).join(' ') === words.join(' '))) return 'variant';
-  if (!words.some((w) => own.includes(w))) return null;
+  if (!tags.length) return null;
   if (words.some((w) => NAMES.otherAgentWords.includes(w))) return 'other';
   return words.some((w) => NAMES.workerWords.includes(w)) ? 'variant' : 'unknown';
 }

@@ -139,7 +139,8 @@ const mentions = (r, keys) => keys.some((k) => safeKey(k) && new RegExp(`(^|[^\\
 export function boardSkip(task, rows, now) {
   const keys = taskKeys(task);
   // Only posts from the owner's own account (Muse, the harness, the cloud engineer, the owner) count.
-  const related = (rows || []).filter((r) => fromOwnerAccount(r) && mentions(r, keys));
+  // A NAME NOTE only reports an assignee name (free text), so it is never read as a status.
+  const related = (rows || []).filter((r) => fromOwnerAccount(r) && mentions(r, keys) && !(isHarness(r) && /^\[HARNESS\] NAME NOTE\b/.test(String(r.brief || ''))));
   if (related.some(isCcAck)) return 'CC_HAS_IT';
   const iHarness = related.findIndex(isHarness);
   if (iHarness === -1) return null;

@@ -6,13 +6,13 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 os.freemem = () => 8 * 1024 ** 3;
 import { NAMES, matchName } from '../names.js';
-import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, refusedTasks, elsewhereTasks, decideRun, runPrompt } from '../lib.js';
+import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, refusedTasks, elsewhereTasks, boardSkip, HARNESS_NUMBERS, decideRun, runPrompt } from '../lib.js';
 import { checkOnce } from '../worker.js';
 
 const PC1 = { ...D, ...MACHINE_PROFILES.PC1 }; const PC2 = { ...D, ...MACHINE_PROFILES.PC2 };
 const NOON = new Date('2026-11-25T17:00:00Z');
 const task = (id, forName, over = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: forName, title: `t ${id}`, created_at: '2026-11-24T10:00:00Z', ...over });
-const table = (cfg, rows) => { for (const [name, want] of rows) test(`${cfg.machine}: "${name}" -> ${want}`, () => assert.equal(matchName(name, cfg), want)); };
+const table = (cfg, rows) => { for (const [name, want] of rows) test(`${cfg.machine}: ${JSON.stringify(name)} -> ${want}`, () => assert.equal(matchName(name, cfg), want)); };
 
 table(PC2, [
   ['Pilot Harness (Claude Code PC2)', 'exact'],
@@ -37,6 +37,15 @@ table(PC2, [
   ['Claude Code PC2/1', null],
   ['Claude Code PC2 (not MSLUGGA35)', null],
   ['Claude PC3', null],
+  ['Claude Code PC2 (P.C.1)', null],
+  ['Claude Code PC2, HarnessPC1', null],
+  ['Claude Code PC2 / PC_1', null],
+  ['Claude Code PC2 and MSLUGGA-35', null],
+  ['Claude Code PC2 and 1', null],
+  // a plain number is not a machine
+  ['Claude Code PC2 2026', 'variant'],
+  ['Claude Code PC2, 1 task', 'variant'],
+  [{ toString: null }, null],
   // never claimed: other agents and people
   ['CC Engineer', null], // the cloud engineer, not a PC
   ['CC Engineer (Claude routine)', null],
@@ -72,6 +81,19 @@ test('forgiving names never bypass the trust filter; a refusal is still reported
   const rows = [task('aa', 'CC PC2', { by: 'stranger' }), task('bb', 'PC2', { via: 'Somebody' }), task('cc', 'CC PC2')];
   assert.deepEqual(harnessTasks(rows, PC2).map((t) => t.id), ['cc']);
   assert.deepEqual(refusedTasks(rows, PC2).map((t) => t.id), ['aa', 'bb']);
+});
+
+test('a malformed assignee on an untrusted row does not stop valid work', () => {
+  const rows = [task('aa', { toString: null }, { by: 'stranger' }), task('bb', 'Claude Code PC2')];
+  assert.deepEqual(harnessTasks(rows, PC2).map((t) => t.id), ['bb']);
+  assert.deepEqual([refusedTasks(rows, PC2), elsewhereTasks(rows, PC2)], [[], []]);
+});
+
+test('a NAME NOTE is never read as a task status; a real status under it still is', () => {
+  const post = (brief) => ({ author: 'you', via_number: HARNESS_NUMBERS[0], brief, when: 'x' });
+  const note = post('[HARNESS] NAME NOTE abc123: assignee was "PC2 DONE box"');
+  assert.equal(boardSkip(task('abc123', 'PC2'), [note], NOON), null);
+  assert.equal(boardSkip(task('abc123', 'PC2'), [note, post('[HARNESS] READY FOR REVIEW abc123')], NOON), 'AWAITING_REVIEW');
 });
 
 test('a task for another agent on this machine is not claimed, and is listed so it cannot stall silently', () => {
