@@ -112,12 +112,21 @@ export function refusedTasks(openRows, cfg = WORKER_DEFAULTS) {
 
 // Ids the worker uses internally (IDLE run) or that alias Object prototype keys in state.attempts: never a board task.
 const RESERVED_IDS = new Set(['idle', '__proto__', 'constructor', 'prototype', 'hasownproperty', 'tostring', 'valueof']);
+// Cross-PC independent review (owner 2026-12-04): a worker accepts a task from the OTHER PC's worker only when its title
+// starts with "[REVIEW]". It never accepts a task its own worker created (no self-assigned work, no self-review).
+export const WORKER_VIA = Object.freeze({ PC1: 'claude code pc1', PC2: 'pilot harness (claude code pc2)' });
+export function isPeerReview(t, cfg = WORKER_DEFAULTS) {
+  const via = String(t.via || '').trim().toLowerCase();
+  const own = cfg.harnessNames.includes(WORKER_VIA.PC1) ? WORKER_VIA.PC1 : WORKER_VIA.PC2;
+  const peer = own === WORKER_VIA.PC1 ? WORKER_VIA.PC2 : WORKER_VIA.PC1;
+  return via === peer && /^\s*\[REVIEW\]/i.test(String(t.title || ''));
+}
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
   return (openRows || [])
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => cfg.harnessNames.includes(String(t.for || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
-    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()))
+    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg))
     .filter((t) => !isEmployerTask(t)) // employer isolation in code: refused before any AI run, logged by refusedTasks
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
