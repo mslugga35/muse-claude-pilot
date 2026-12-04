@@ -19,7 +19,7 @@ test('reviews-only mode picks only [REVIEW] tasks; other modes are unchanged', (
   assert.equal(harnessTasks([DEPLOY, REVIEW], pc1).length, 2);
 });
 
-test('the tool list holds no edit, write, git or general shell permission', () => {
+test('the tool list grants no edit, write or general shell permission', () => {
   const a = reviewToolArgs();
   assert.equal(a[a.indexOf('--permission-mode') + 1], 'default');
   assert.deepEqual(a[a.indexOf('--tools') + 1].split(','), ['Read', 'Glob', 'Grep', 'Bash', 'ToolSearch']);
@@ -45,21 +45,42 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   assert.ok(!args.includes('auto'));
   for (const f of ['--allowedTools', '--tools', '--settings', '--strict-mcp-config']) assert.ok(args.includes(f), f);
   assert.equal(opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
+  assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1"/);
   assert.equal(opts.env.CROSSWALK_WORKER_KEY, undefined);
 });
 
-test('the guard limits a dedicated identity to its own task work on the board', () => {
-  const g = (tool_name, tool_input, o) => guardDecision({ tool_name, tool_input }, o).block;
-  for (const action of ['get', 'claim', 'done', 'release', 'block', 'list']) assert.equal(g('mcp__crosswalk__tasks', { action, id: 'r1' }), false, action);
+const g = (tool_name, tool_input, o = { taskId: 'r1' }) => guardDecision({ tool_name, tool_input }, o).block;
+
+test('the guard lets a run change only its own task, whatever a pull request says', () => {
+  for (const action of ['get', 'list', 'status']) assert.equal(g('mcp__crosswalk__tasks', { action, id: 'other' }), false, action);
+  for (const action of ['claim', 'release', 'done', 'block']) {
+    assert.equal(g('mcp__crosswalk__tasks', { action, id: 'r1' }), false, action);
+    for (const id of ['other', undefined, ['r1'], 'R1', '']) assert.equal(g('mcp__crosswalk__tasks', { action, id }), true, `${action} ${id}`);
+    assert.equal(g('mcp__crosswalk__tasks', { action, id: '' }, {}), true, 'no task id given to the guard: nothing can be changed');
+  }
   for (const action of ['add', 'update', 'drop', 'unblock', 'fail', undefined]) assert.equal(g('mcp__crosswalk__tasks', { action, id: 'r1' }), true, String(action));
-  assert.equal(g('mcp__crosswalk__post', { crosswalk: 'museclaudepilot', brief: 'x' }), false);
-  assert.equal(g('mcp__crosswalk__post', { to: '1111-2222-3333-4444', brief: 'x' }), true);
+  for (const tool of ['files', 'mail', 'secrets', 'remove', 'tune', 'account', 'crosswalks']) assert.equal(g(`mcp__crosswalk__${tool}`, {}), true, tool);
   assert.equal(g('mcp__claude_ai_crosswalk__tasks', { action: 'add' }, { legacy: true }), false, 'legacy PC2 worker unchanged');
 });
 
-test('the guard blocks every way to show the worker its own sign-ins', () => {
-  for (const command of ['gh auth token', 'gh auth status --show-token', 'gh  auth status -t', 'gh.exe auth token', 'cat "$APPDATA/GitHub CLI/hosts.yml"', 'git credential fill', 'cat ~/.claude/.credentials.json']) assert.equal(guardDecision({ tool_name: 'Bash', tool_input: { command } }).block, true, command);
-  for (const command of ['gh pr view 1 -R mslugga35/x --json title', 'node C:/x/gh-file.js x a32697b src/lib/auth.ts']) assert.equal(guardDecision({ tool_name: 'Bash', tool_input: { command } }).block, false, command);
+test('posts go to the one board, to council agents, about the own task', () => {
+  const ok = { crosswalk: 'museclaudepilot', brief: 'x', body: 'mentions gh auth and hosts.yml', task: 'r1', for: 'Muse', agent: 'Claude Code PC1' };
+  assert.equal(g('mcp__crosswalk__post', ok), false);
+  assert.equal(g('mcp__crosswalk__post', { ...ok, for: ['Pilot Harness (Claude Code PC2)', 'Muse'] }), false);
+  for (const bad of [{ crosswalk: 'notes' }, { crosswalk: undefined }, { to: '1111-2222-3333-4444' }, { url: 'https://x' }, { when: { start: '2026-12-05' } }, { replaces: 'a' },
+    { task: 'other' }, { for: 'owner' }, { for: '@someone' }, { for: ['Muse', 'owner'] }]) assert.equal(g('mcp__crosswalk__post', { ...ok, ...bad }), true, JSON.stringify(bad));
+});
+
+test('only the exact read-only commands pass the guard', () => {
+  const R = reviewReader(); const P = '-R mslugga35/peteypete-hoodies';
+  for (const command of [`gh pr view 1 ${P} --json title,body,headRefOid,files`, `gh pr diff 1 ${P}`, `gh pr diff 1 ${P} --name-only`, `gh pr checks 1 ${P}`,
+    `node ${R} peteypete-hoodies a32697b src/lib/auth.ts`, `node ${R} peteypete-hoodies a32697b "src/app/(shop)/[id]/page.tsx"`, `node ${R} peteypete-hoodies a32697b .`]) assert.equal(g('Bash', { command }), false, command);
+  for (const command of ['git status', 'cat x', 'ls', 'gh auth token', 'gh api user', `gh pr merge 1 ${P}`, `gh pr view 1 ${P} --web`, `gh pr checks 1 ${P} --watch`, 'gh pr view 1 -R other/repo',
+    'gh pr view https://evil.example/o/r/pull/1', `gh pr view 1 ${P} --json title --jq .x`, `gh pr diff 1 ${P} > x`, `gh pr diff 1 ${P}\ngh auth token`, `gh pr diff 1 ${P}; ls`,
+    `node ${R} x a32697b "$(ls)"`, `node ${R} x a32697b "\`ls\`"`, `node ${R}x x a32697b y`, 'node -e 1', '', undefined]) assert.equal(g('Bash', { command }), true, String(command));
+  assert.equal(g('PowerShell', { command: `gh pr diff 1 ${P}` }), true);
+  assert.equal(g('Read', { file_path: 'C:/x/GitHub CLI/hosts.yml' }), true);
+  assert.equal(g('Read', { file_path: 'C:/x/src/a.js' }), false);
 });
 
 test('gh-file can only GET a file of one of the owner repos', () => {

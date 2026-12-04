@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
+import { reviewReaderPath } from './isolation.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
@@ -255,10 +256,10 @@ export function writeBoardMcpConfig(home) {
 }
 
 /** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
-export function writeIsolationSettings(home) {
+export function writeIsolationSettings(home, taskId = '') {
   const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
   if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
-  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? '' : ' --legacy'}`, timeout: 15 }] }] } };
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   return file;
@@ -267,9 +268,10 @@ export function writeIsolationSettings(home) {
 /**
  * Reviews-only tool list (owner v52, Option A). The env scrub that protects the run's keys switches auto mode off, so every tool
  * must be named. Only these exist or are allowed: board tasks/posts, files inside the run's own folder, and READ-ONLY GitHub
- * commands. No Edit/Write, no git, no general shell. Mode is 'default' on purpose: anything not listed is denied.
+ * commands. No Edit/Write. Mode is 'default' on purpose: anything not listed is denied, except read-only commands Claude Code
+ * allows by itself (git status, cat...); guard.js blocks those too, with exact command forms.
  */
-export function reviewReader() { return fileURLToPath(new URL('./gh-file.js', import.meta.url)).replace(/\\/g, '/'); }
+export const reviewReader = reviewReaderPath;
 export function reviewToolArgs() {
   const allowed = ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__open', 'mcp__crosswalk__post',
     'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`];
@@ -281,7 +283,7 @@ function runClaude({ home, cfg, taskId, spawnImpl }) {
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
-  try { settingsFile = writeIsolationSettings(home); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
+  try { settingsFile = writeIsolationSettings(home, taskId); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
   const args = ['-p', runPrompt(taskId, cfg.reviewOnly ? { reviewReader: reviewReader() } : {}), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];

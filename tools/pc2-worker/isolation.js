@@ -8,6 +8,8 @@
 // user, which cannot read Matt's profile (employer folders, ~/.secrets, browser profiles, Credential Manager) at all.
 // Personal projects with similar words stay allowed: oracle-hcm-tables / hcm-tables.com is Matt's own site.
 
+import { fileURLToPath } from 'node:url';
+
 export const EMPLOYER_PATTERNS = Object.freeze([
   /sharepoint/i, /formgen/i, /\bwjg/i, /oracle-hcm-suite/i, /power[\s_-]?automate/i, /dataverse/i, /power[\s_-]?apps/i,
   /safety[\s_-]?forms?\b/i, /lockout[\s_-]?tagout/i, /\bloto\b/i, /dossier/i, /job[\s_-]?search/i, /\binterview(s|ing)?\b/i,
@@ -25,9 +27,37 @@ export function isEmployerTask(task) {
   return mentionsEmployer([task.title, task.details, task.blocked, task.note].filter(Boolean).join('\n'));
 }
 
+// Reviews-only rules for a dedicated identity (owner v52). Second layer behind the run's own tool list: exact command forms and
+// exact board actions, so text planted in a pull request cannot steer the run to another task, repo, room or person.
+const TASK_READ = ['list', 'get', 'status'];
+const TASK_OWN = ['claim', 'release', 'done', 'block'];
+const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi'];
+const POST_FOR = /^(muse|lilslug \(muse\)|claude|claude code( pc[12])?|pilot harness( \(claude code pc2\))?|cc engineer( \(claude routine\))?)$/i;
+const REPO = '-R mslugga35/[A-Za-z0-9][A-Za-z0-9._-]*';
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function reviewReaderPath() { return fileURLToPath(new URL('./gh-file.js', import.meta.url)).replace(/\\/g, '/'); }
+const BASH_FORMS = [
+  new RegExp(`^gh pr view \\d{1,6} ${REPO}( --json [A-Za-z,]+)?$`),
+  new RegExp(`^gh pr diff \\d{1,6} ${REPO}( --name-only)?$`),
+  new RegExp(`^gh pr checks \\d{1,6} ${REPO}$`),
+  new RegExp(`^node ${escapeRe(reviewReaderPath())} [A-Za-z0-9][A-Za-z0-9._-]* [0-9a-f]{7,40} ([A-Za-z0-9._@/-]+|"[A-Za-z0-9._@()[\\] /-]+")$`),
+];
+function reviewBlock(tool, input, taskId) {
+  if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|open|post)$/.test(tool)) return 'this worker may only use board tasks, read, open and post';
+  if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, release, block or finish its own task';
+  if (tool === 'mcp__crosswalk__post') {
+    if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
+    if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
+    if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && POST_FOR.test(n))) return 'posts may only be addressed to the council agents';
+  }
+  if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
+  return null;
+}
+
 /** Hook decision for one PreToolUse payload: { block: bool, reason }. */
 // legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
-export function guardDecision(raw, { legacy = false } = {}) {
+// taskId = the run's own board task (dedicated identity); without it no task can be claimed or changed.
+export function guardDecision(raw, { legacy = false, taskId = '' } = {}) {
   let p;
   try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
   if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
@@ -36,11 +66,12 @@ export function guardDecision(raw, { legacy = false } = {}) {
   // Only the board's MCP server may be used (Gmail, Drive, other connectors can reach employer mail and files).
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
-  // Dedicated identity: the board is for working its own task. It cannot add, reassign or delete tasks, or message outside the board.
-  if (!legacy && /^mcp__crosswalk__tasks$/i.test(tool) && !['list', 'get', 'status', 'claim', 'release', 'done', 'block'].includes(p.tool_input?.action)) return { block: true, reason: 'isolation-guard: this worker may only read, claim, release, block or finish tasks' };
-  if (!legacy && /^mcp__crosswalk__post$/i.test(tool) && p.tool_input?.to !== undefined) return { block: true, reason: 'isolation-guard: posts go to the board only' };
-  // Nothing that prints or opens the worker's own sign-ins (GitHub token, Claude login).
-  if (!legacy && /\bgh(\.exe)?["']?\s+(auth|config|secret)\b|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json|credential\s+(fill|get)/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
+  if (!legacy) {
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId);
+    if (why) return { block: true, reason: `isolation-guard: ${why}` };
+    // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
+    if (/^(bash|read|glob|grep)$/i.test(tool) && /GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
+  }
   // No local files through the web tools.
   if (/^web(fetch|search)$/i.test(tool) && /file:/i.test(blob)) return { block: true, reason: 'isolation-guard: file: URLs are not allowed' };
   // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off), nor its

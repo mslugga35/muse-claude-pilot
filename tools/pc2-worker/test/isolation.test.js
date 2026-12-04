@@ -28,7 +28,7 @@ test('run guard blocks any tool input naming employer paths or systems, incl. Ba
     { tool_name: 'Grep', tool_input: { pattern: 'x', path: 'C:/Users/mpmmo/dossier' } },
     { tool_name: 'mcp__x__send', tool_input: { text: 'WJG roster' } },
   ];
-  for (const p of blocked) assert.equal(guardDecision(JSON.stringify(p)).block, true, JSON.stringify(p));
+  for (const p of blocked) assert.equal(guardDecision(JSON.stringify(p), { legacy: true }).block, true, JSON.stringify(p));
   assert.equal(guardDecision(JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'C:/Users/mpmmo/oracle-hcm-tables/README.md' } })).block, false);
   assert.equal(guardDecision('not json').block, true, 'fail closed');
   assert.equal(guardDecision('').block, true, 'fail closed');
@@ -51,7 +51,7 @@ test('board sign-in uses the key helper (env scrub blanks ${...} headers); tools
   const helper = crosswalk.headersHelper.match(/-File "([^"]+)"$/)[1];
   assert.ok(fs.existsSync(helper), helper);
   for (const command of [`powershell -File "${helper}"`, 'type C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\creds\\crosswalk-key.bin']) {
-    assert.equal(guardDecision(JSON.stringify({ tool_name: 'Bash', tool_input: { command } })).block, true, command);
+    assert.equal(guardDecision(JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), { legacy: true }).block, true, command);
   }
 });
 
@@ -75,7 +75,7 @@ test('guard round 2: non-board MCP, file: URLs and self-tampering are blocked; t
   for (const p of ['C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\app\\pc2-worker\\guard.js', 'C:/Users/w/.claude/settings.json', 'C:\\Users\\w\\.claude\\settings.local.json']) {
     assert.equal(guardDecision(j('Write', { file_path: p, content: '{}' })).block, true, p);
   }
-  assert.equal(guardDecision(j('Bash', { command: 'echo {\"disableAllHooks\":true} > x' })).block, true);
+  assert.equal(guardDecision(j('Bash', { command: 'echo {\"disableAllHooks\":true} > x' }), { legacy: true }).block, true);
   // the CLI entry fails closed on garbage input
   const { spawnSync } = await import('node:child_process');
   const r = spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: 'garbage' });
