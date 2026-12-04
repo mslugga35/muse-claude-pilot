@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, reviewKey, pendingPrs, budget, plan, classifyFailure, nextBackoff, recordSuccess, recordFailure, inBackoff, prune, DEFAULTS } from '../auto-codex-lib.mjs';
+import { emptyState, reviewKey, pendingPrs, budget, plan, classifyFailure, nextBackoff, recordSuccess, recordFailure, inBackoff, prune, DEFAULTS, fallbackReviewer } from '../auto-codex-lib.mjs';
 
 const NOW = new Date('2026-12-03T12:00:00Z');
 const pr = (n, sha, repo = 'o/r') => ({ repo, number: n, headRefOid: sha });
@@ -73,4 +73,19 @@ test('prune drops old entries only', () => {
   recordSuccess(s, 'new', NOW);
   prune(s, NOW);
   assert.deepEqual(Object.keys(s.reviews), ['new']);
+});
+
+test('fallback reviewer (owner 12-04): High-risk files keep the mandatory Security Engineer + owner approval; unknown fails closed', () => {
+  assert.equal(fallbackReviewer(['tools/pc2-worker/lib.js', 'docs/x.md']).reviewer, 'Adversarial Evaluator');
+  for (const f of ['supabase/migrations/001.sql', '.github/workflows/ci.yml', 'functions/api/auth/login.js', 'src/payments/stripe.ts', 'db/rls.sql']) {
+    const r = fallbackReviewer(['README.md', f]);
+    assert.deepEqual([r.reviewer, r.ownerApprovalStillRequired], ['Security Engineer', true], f);
+  }
+  assert.equal(fallbackReviewer([]).reviewer, 'Security Engineer');
+});
+
+test('plan lists the PRs left over at the cap as waiting (they get a fallback reviewer)', () => {
+  const prs = [1, 2, 3].map((n) => ({ repo: 'o/r', number: n, headRefOid: 'a'.repeat(40) + n, isDraft: false }));
+  const p = plan(emptyState(), prs, NOW, 2);
+  assert.deepEqual([p.run.length, p.waiting.map((x) => x.number)], [2, [3]]);
 });

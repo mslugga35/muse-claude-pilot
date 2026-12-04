@@ -45,7 +45,18 @@ export function budget(state, now, cap = DEFAULTS.dailyCap) {
 export function plan(state, prs, now, cap = DEFAULTS.dailyCap) {
   const todo = pendingPrs(state, prs);
   const b = budget(state, now, cap);
-  return { run: todo.slice(0, b), skippedForCap: Math.max(0, todo.length - b), pending: todo.length, inBackoff: inBackoff(state, now), usedToday: reviewsToday(state, now) };
+  return { run: todo.slice(0, b), waiting: todo.slice(b), skippedForCap: Math.max(0, todo.length - b), pending: todo.length, inBackoff: inBackoff(state, now), usedToday: reviewsToday(state, now) };
+}
+
+/**
+ * Fallback reviewer when Codex cannot review (owner 2026-12-04: route to another qualified INDEPENDENT reviewer, never skip a
+ * mandatory one). High-risk files keep the mandatory Security Engineer (Sonnet) review AND still need Matt's approval of the
+ * commit; everything else goes to the Adversarial Evaluator (Sonnet), given requirements + diff only.
+ */
+const HIGH_RISK = /(^|\/)(migrations?|rollbacks?|supabase|auth|login|session|payments?|stripe|paypal|plaid|billing|rls|policies|\.github\/workflows)(\/|\.|$)|\.sql$|(^|\/)(wrangler\.toml|vercel\.json)$/i;
+export function fallbackReviewer(files = []) {
+  const high = !files.length || files.some((f) => HIGH_RISK.test(String(f))); // unknown file list: fail closed (High)
+  return high ? { reviewer: 'Security Engineer', tier: 'High', ownerApprovalStillRequired: true } : { reviewer: 'Adversarial Evaluator', tier: 'Low/Medium', ownerApprovalStillRequired: false };
 }
 
 /** Classify a failed codex-review.sh run. Exit codes: 3 not signed in, 4 secret guard, 5 packet changed. */

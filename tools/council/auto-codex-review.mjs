@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULTS, emptyState, reviewKey, plan, classifyFailure, recordSuccess, recordFailure, prune } from './auto-codex-lib.mjs';
+import { DEFAULTS, emptyState, reviewKey, plan, classifyFailure, recordSuccess, recordFailure, prune, fallbackReviewer } from './auto-codex-lib.mjs';
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > -1 ? process.argv[i + 1] : dflt; };
 const flag = (name) => process.argv.includes(`--${name}`);
@@ -37,7 +37,7 @@ const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 
 function listPrs() {
   const out = [];
   for (const repo of REPOS) {
-    const rows = JSON.parse(gh(['pr', 'list', '-R', repo, '--state', 'open', '--limit', '50', '--json', 'number,title,body,headRefOid,baseRefName,isDraft']));
+    const rows = JSON.parse(gh(['pr', 'list', '-R', repo, '--state', 'open', '--limit', '50', '--json', 'number,title,body,headRefOid,baseRefName,isDraft,files']));
     for (const r of rows) if (!ONLY_PR || r.number === ONLY_PR) out.push({ repo, ...r });
   }
   return out;
@@ -79,7 +79,7 @@ function main() {
   const p = plan(state, prs, now, CAP);
   console.error(`auto-codex: ${prs.length} open PRs, ${p.pending} need review, used today ${p.usedToday}/${CAP}, backoff=${p.inBackoff ? state.backoff.until : 'no'}`);
   if (DRY) { for (const pr of p.run) console.log(`WOULD REVIEW ${reviewKey(pr.repo, pr.number, pr.headRefOid)}`); return 0; }
-  if (!p.run.length) return p.pending ? 10 : 0;
+  if (!p.run.length) { printFallback(p.waiting, p.inBackoff ? 'BACKOFF' : 'CAP'); return p.pending ? 10 : 0; }
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const script = path.join(COUNCIL, 'codex-review.sh');
@@ -105,12 +105,21 @@ function main() {
       recordFailure(state, key, kind, new Date());
       saveState(state);
       console.error(`auto-codex: ${key} failed (${kind}, exit ${res.status}); ${redact(text).slice(-300)}`);
-      if (kind === 'ALLOWANCE') return 10; // stop the whole run; backoff is saved
+      if (kind === 'ALLOWANCE') { printFallback([pr, ...p.run.slice(p.run.indexOf(pr) + 1), ...p.waiting], 'ALLOWANCE'); return 10; } // backoff is saved
       if (kind === 'NOT_SIGNED_IN') return 3;
       code = code || 0;
     }
   }
+  printFallback(p.waiting, 'CAP');
   return code;
+}
+
+// One line per PR Codex could not take, naming the independent reviewer the caller runs instead (requirements + diff only).
+function printFallback(prs, why) {
+  for (const pr of prs || []) {
+    const f = fallbackReviewer((pr.files || []).map((x) => x.path));
+    console.log(`FALLBACK-REVIEW ${reviewKey(pr.repo, pr.number, pr.headRefOid)} reason=${why} reviewer="${f.reviewer}" tier=${f.tier}${f.ownerApprovalStillRequired ? ' owner-approval-still-required' : ''}`);
+  }
 }
 const safeRead = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 const redact = (s) => String(s).replace(/(sk-|ghp_|github_pat_|eyJ)[A-Za-z0-9_.-]{12,}/g, '$1***');
