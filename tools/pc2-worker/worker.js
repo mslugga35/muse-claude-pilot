@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { reviewReaderPath, reviewRepo, parseDevTask, readRepos } from './isolation.js';
 import { dailyPost } from './daily-report.js';
-import { prepare, publish, ALREADY, RISKY } from './dev-run.js';
+import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, harnessTasks, lowMemoryStreakJustHit } from './lib.js';
@@ -47,7 +47,8 @@ function loadCfg(home, profile) {
   try { over = JSON.parse(fs.readFileSync(path.join(configDir(home), 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
   // Read on every check: a project is added or removed by editing this one file, with no new install.
-  let repos; try { repos = readRepos(fs.readFileSync(path.join(configDir(home), 'repos.json'), 'utf8')); } catch { repos = readRepos(''); }
+  // Only from the read-only config folder, never from the worker's own writable one.
+  let repos = []; try { repos = readRepos(fs.readFileSync(path.join(process.env.MUSE_WORKER_CONFIG_DIR, 'repos.json'), 'utf8')); } catch { /* no list, no work */ }
   const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
   // A dedicated identity runs reviews only (owner v52); config.json cannot change that.
   return { ...WORKER_DEFAULTS, ...over, ...fromProfile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY, repos };
@@ -193,10 +194,11 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard }, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey }, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
+  if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
   // Lock held for the whole run (stale after the run timeout + 10 min), so two runs can never overlap.
   const lock = acquireLock(home, now, (cfg.runTimeoutMinutes + 10) * 60 * 1000);
   const running = !lock;
@@ -259,11 +261,20 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
-    if (dev) {
-      try { dev = { ...dev, clone: await devImpl.prepare({ workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, machine: profile.machine }) }; } catch (e) {
+    const row = openRows.find((t) => t?.id === d.taskId);
+    if (dev || (cfg.reviewOnly && row && !String(row.for || '').trim())) {
+      try {
+        // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
+        const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+        if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 30))) throw new Error('taken by another worker');
+        if (dev) {
+          const details = `${dev.title}\n\n${(await cw.getTask(d.taskId))?.details || ''}`;
+          dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
+        }
+      } catch (e) {
         const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
-        if ([ALREADY, RISKY].includes(e.message)) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, e.message); } catch { /* tried again next time */ }
+        if (e.message === ALREADY) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, e.message); } catch { /* tried again next time */ }
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
@@ -290,7 +301,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       log(home, 'DEV_PUBLISH', { taskId: d.taskId, repo: dev.repo, ...r });
       try {
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-        if (r.pr) { await cw.reportPr({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, pr: r.pr, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else if (r.refused !== 'no changes') await cw.blockTask(d.taskId, r.refused);
+        if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
@@ -399,9 +410,9 @@ export async function cpuPercent(ms = 4000) {
   return b.total > a.total ? Math.round(100 * (1 - (b.idle - a.idle) / (b.total - a.total))) : 100; // no reading: wait
 }
 
-/** Development run (owner v55): read and edit files in the current folder, and its own board task. No Bash, git, GitHub, web or agents. */
+/** Development run (owner v55): read and edit files in the current folder. No board, Bash, git, GitHub, web or agents. */
 export function devToolArgs() {
-  return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write,ToolSearch', '--allowedTools', 'mcp__crosswalk__tasks,Edit(./**)'];
+  return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write', '--allowedTools', 'Edit(./**)'];
 }
 
 function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem, dev = null, repo = '' }) {
@@ -415,7 +426,7 @@ function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem, dev
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
   // Only the worker's own user settings (never settings files inside the repos it works on), and only the board MCP server.
-  if (process.env.CROSSWALK_WORKER_KEY) args.push('--setting-sources', 'user', '--mcp-config', writeBoardMcpConfig(home), '--strict-mcp-config');
+  if (process.env.CROSSWALK_WORKER_KEY) args.push('--setting-sources', 'user', ...(dev ? [] : ['--mcp-config', writeBoardMcpConfig(home)]), '--strict-mcp-config');
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);
   const out = fs.openSync(outFile, 'w');

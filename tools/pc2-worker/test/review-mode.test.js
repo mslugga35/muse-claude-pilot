@@ -16,7 +16,7 @@ const DEPLOY = row('d1', 'DEPLOY x (owner-approved)');
 
 test('reviews-only mode picks only [REVIEW] tasks; other modes are unchanged', () => {
   const pc1 = { ...D, ...MACHINE_PROFILES.PC1 };
-  assert.deepEqual(harnessTasks([DEPLOY, REVIEW], { ...pc1, reviewOnly: true, repos: { develop: [], review: ['x', 'peteypete-hoodies', 'muse-claude-pilot'] } }).map((t) => t.id), ['r1']);
+  assert.deepEqual(harnessTasks([DEPLOY, REVIEW], { ...pc1, reviewOnly: true, repos: ['x', 'peteypete-hoodies', 'muse-claude-pilot'] }).map((t) => t.id), ['r1']);
   assert.equal(harnessTasks([DEPLOY, REVIEW], pc1).length, 2);
 });
 
@@ -31,14 +31,14 @@ test('the tool list grants no edit, write or general shell permission', () => {
 
 test('a dedicated-identity run gets the review tools and keeps the env scrub, guard and board-only MCP; config.json cannot switch it off', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'review-mode-'));
-  fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '{"review":["x","peteypete-hoodies"]}');
+  fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x","peteypete-hoodies"]');
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ reviewOnly: false }));
   const calls = [];
   const spawnImpl = (exe, args, opts) => { const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; calls.push({ args, opts }); setImmediate(() => c.emit('exit', 0, null)); return c; };
-  process.env.CROSSWALK_WORKER_KEY = 'dummy';
+  Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try {
     await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10, canSee: async () => true, profile: resolveProfile('PC1') });
-  } finally { delete process.env.CROSSWALK_WORKER_KEY; }
+  } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
   assert.equal(calls.length, 1);
   const { args, opts } = calls[0];
   assert.match(args[1], /task id is r1 /);
@@ -132,7 +132,7 @@ test('a task past the 100-row cap is found through a [TASK id] post, and only it
   };
   const { open } = await readOpenTasks({ key: 'k', fetchImpl });
   assert.deepEqual(open.map((x) => x.id), ['d1', 'yz2ltu', 'strang']);
-  assert.deepEqual(harnessTasks(open, { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: { develop: [], review: ['x', 'peteypete-hoodies', 'muse-claude-pilot'] } }).map((x) => x.id), ['yz2ltu'], 'the trust filter still refuses the untrusted creator');
+  assert.deepEqual(harnessTasks(open, { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: ['x', 'peteypete-hoodies', 'muse-claude-pilot'] }).map((x) => x.id), ['yz2ltu'], 'the trust filter still refuses the untrusted creator');
   assert.ok(calls.every(([n, a]) => n === 'read' || (n === 'tasks' && a === 'get')), 'reads only');
   list = Array(100).fill(null); // a capped list with no usable row still leads to the pointers
   assert.deepEqual((await readOpenTasks({ key: 'k', fetchImpl })).open.map((x) => x.id), ['yz2ltu', 'strang']);
@@ -143,7 +143,7 @@ test('a task past the 100-row cap is found through a [TASK id] post, and only it
 });
 
 test('a review whose pull request GitHub does not show is skipped without a run or an attempt, and resumes by itself', async () => {
-  const cfg = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: { develop: [], review: ['x', 'y', 'peteypete-hoodies', 'muse-claude-pilot'] } };
+  const cfg = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: ['x', 'y', 'peteypete-hoodies', 'muse-claude-pilot'] };
   const seen = [];
   const r = await hideUnreachable([DEPLOY, REVIEW, row('r2', '[REVIEW] mslugga35/y#2 @abcdef1'), row('r3', '[REVIEW] odd title')], cfg, async (repo, n) => { seen.push(`${repo}#${n}`); return repo === 'y'; });
   assert.deepEqual(r.hidden, ['r1']);
@@ -151,15 +151,15 @@ test('a review whose pull request GitHub does not show is skipped without a run 
   assert.deepEqual(seen, ['x#1', 'y#2'], 'only accepted reviews are looked up');
 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'review-reach-'));
-  fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '{"review":["x","peteypete-hoodies"]}');
+  fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x","peteypete-hoodies"]');
   let runs = 0; let access = false;
   const check = (min) => checkOnce({ home, now: new Date(Date.parse('2026-12-04T17:00:00Z') + min * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10,
     canSee: async () => access, profile: resolveProfile('PC1'), spawnImpl: () => { runs += 1; const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setImmediate(() => c.emit('exit', 0, null)); return c; } });
-  process.env.CROSSWALK_WORKER_KEY = 'dummy';
+  Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try {
     await check(0); await check(3);
     assert.equal(runs, 0);
     access = true; await check(6);
     assert.equal(runs, 1, 'starts on the first check after access is fixed');
-  } finally { delete process.env.CROSSWALK_WORKER_KEY; }
+  } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
 });

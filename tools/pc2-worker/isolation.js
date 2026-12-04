@@ -34,28 +34,31 @@ const TASK_READ = ['list', 'get', 'status'];
 const TASK_OWN = ['claim', 'release', 'done', 'block'];
 const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
 const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?)$/i;
-// The owner's project list (repos.json next to config.json; the worker can read it, not change it): { develop: [...], review: [...] }.
-// "develop" = edits and pull requests (and reviews), "review" = read-only reviews. Anything not listed, and anything with an employer
-// name whatever the list says, is refused. No list = no work. The GitHub key's own repository list is the second, separate lock.
+// The owner's project list (repos.json next to config.json; the worker can read it, not change it): ["repo", ...]. Anything not listed,
+// and anything with an employer name whatever the list says, is refused. No list = no work. The GitHub key's own repository list is the
+// second, separate lock.
 export function readRepos(json) {
   let o; try { o = JSON.parse(String(json).replace(/^\uFEFF/, '')); } catch { o = null; }
-  const pick = (l) => (Array.isArray(l) ? l.filter(repoOk) : []);
-  return { develop: pick(o?.develop), review: pick(o?.review) };
+  return Array.isArray(o) ? o.filter(repoOk) : [];
 }
-export function repoOk(r) { return typeof r === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(r) && !mentionsEmployer(r); }
+export function repoOk(r) {
+  if (typeof r !== 'string' || !/^[A-Za-z0-9][\w.-]{0,99}$/.test(r) || mentionsEmployer(r)) return false;
+  const s = r.toLowerCase().replace(/[-_.]/g, ''); // my_wjg-app, oracle_hcm_suite...
+  return !/wjg|griffin|sharepoint|formgen|powerautomate|powerapps|dataverse|jobsearch|interview|oeresearch/.test(s) && !(s.includes('oraclehcm') && s !== 'oraclehcmtables'); // hcm-tables.com is the owner's own site
+}
 export function reviewAllowed(title, repos) {
   const r = reviewRepo(title).toLowerCase();
-  return !!r && [...(repos?.develop || []), ...(repos?.review || [])].some((x) => x.toLowerCase() === r);
+  return !!r && (repos || []).some((x) => x.toLowerCase() === r);
 }
 // Controlled development (owner v55): the files no run may change (they run code, steer agents or hold secrets).
 export function parseDevTask(title, repos) {
   const m = /^\s*\[DEV\]\s+mslugga35\/([A-Za-z0-9][\w.-]*):\s+(\S.*)$/.exec(String(title || ''));
-  return m && (repos?.develop || []).includes(m[1]) && repoOk(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
+  return m && (repos || []).includes(m[1]) && repoOk(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
 }
 export function forbiddenPath(rel) {
   const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces
   if (parts.some((p) => !p || p.includes(':') || p.includes('~') || ['.git', '.github', '.claude', '.husky', '.vscode', '.devcontainer', 'node_modules'].includes(p))) return true;
-  return /^(\.gitmodules|\.gitattributes|\.gitconfig|\.mcp\.json|claude(\.local)?\.md|agents\.md|codeowners|\.npmrc|\.env(\..*)?|\.dev\.vars(\..*)?)$/.test(parts[parts.length - 1]);
+  return /^(\.gitmodules|\.lfsconfig|\.gitattributes|\.gitconfig|\.mcp\.json|claude(\.local)?\.md|agents\.md|codeowners|\.npmrc|\.env(\..*)?|\.dev\.vars(\..*)?)$/.test(parts[parts.length - 1]);
 }
 /** Is this an ordinary file inside the run's own clone? */
 export function editableFile(file, root) {
@@ -95,8 +98,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
     if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
-    // Its edits can end up in a public repo, so it sees its own task and nothing else on the private board.
-    if (/^mcp__/i.test(tool) && !(tool === 'mcp__crosswalk__tasks' && ['get', 'claim', 'release', 'block'].includes(input.action) && taskId && input.id === taskId)) return 'a development run may only read, claim, release or block its own task';
+    if (/^mcp__/i.test(tool)) return 'a development run has no board access'; // its edits can end up in a public repo; fixed code claims, reports and closes the task
   }
   if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed';
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';

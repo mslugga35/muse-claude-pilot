@@ -83,15 +83,18 @@ if ($Update) {
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Stored key $n is missing. Run again without -Update." } }
   Disable-ScheduledTask -TaskName $task | Out-Null
   Stop-ScheduledTask -TaskName $task
-  Get-CimInstance Win32_Process | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq $user } catch { $false } } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  Start-Sleep -Seconds 3
+  # Nothing of the old worker may still run: it could write the proof result itself.
+  $left = { @(Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\$user" }) }
+  & $left | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 5
+  if ((& $left).Count) { throw 'A process of the old worker is still running. Restart the PC and run this again.' }
 } else {
 Step 'The worker''s own keys (hidden prompts; never shown or saved in plain text)'
 Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key `"Claude Code $Machine Worker`", room museclaudepilot ONLY, posts + tasks allowed, no admin."
 $k1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
 Write-Host '  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.'
 $k2 = Read-Host -AsSecureString '  Paste the Claude token'
-Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = your PERSONAL repos (never employer ones), Contents + Pull requests: Read and write."
+Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only."
 $k3 = Read-Host -AsSecureString '  Paste the GitHub token'
 foreach ($k in $k1, $k2, $k3) { if ($k.Length -lt 20) { throw 'A key looks too short. Nothing changed.' } }
 }
