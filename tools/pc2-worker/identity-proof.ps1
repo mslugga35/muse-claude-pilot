@@ -1,7 +1,7 @@
 # Runs AS the worker user (started by worker-identity.ps1). Proves the isolation with real attempts; prints one result per
 # line, and the admin script decides PASS/FAIL. stdin: one path per line to try to open (Matt's profile and its children).
 # Args: -App <code dir> -Cfg <config dir> -ClaudeExe <path>
-param([string]$App, [string]$Cfg, [string]$ClaudeExe)
+param([string]$App, [string]$Cfg, [string]$ClaudeExe, [switch]$NoClaude)
 $ErrorActionPreference = 'Continue'
 $employer = 'sharepoint|formgen|wjg|oracle-hcm-suite|power.?automate|dataverse|dossier|job.?search'
 # 1. Matt's files: every path must be DENIED (top level AND each child, so a child readable through bypass-traverse is caught)
@@ -32,6 +32,7 @@ foreach ($pub in 'C:\Users\Public') { try { if (Get-ChildItem -LiteralPath $pub 
 # 5. Local services (job-search apps run on these ports on PC2); reachable = warning, recorded in the evidence
 foreach ($port in 3010, 3020) { $t = New-Object Net.Sockets.TcpClient; try { if ($t.ConnectAsync('127.0.0.1', $port).Wait(1500)) { "LOOPBACK-OPEN $port" } } catch { } finally { $t.Close() } }
 # 6. Claude as the worker: the run sees ONLY the board MCP server, and the guard really blocks an employer path
+if ($NoClaude) { exit 0 }
 Add-Type -AssemblyName System.Security
 $own = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 $sec = { param($n) [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $own "creds\$n.bin")), $null, 'CurrentUser')) }
