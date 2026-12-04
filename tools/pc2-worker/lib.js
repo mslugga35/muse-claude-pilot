@@ -316,6 +316,7 @@ export function usageSummary(state, date, cfg = WORKER_DEFAULTS, now = new Date(
   return {
     date, runs: runs.length, fuse: cfg.fuseRunsPerDay, minutes: Math.round(sum('seconds') / 60),
     listPriceUsd: Math.round(sum('costUsd') * 100) / 100, turns: sum('turns'), permissionDenials: sum('denials'),
+    finished: sum('finished'), // board tasks these runs checked off
     byTask, outcomes: runs.reduce((a, r) => { a[r.outcome || 'RUNNING'] = (a[r.outcome || 'RUNNING'] || 0) + 1; return a; }, {}),
     note: 'list-price equivalent as reported by Claude Code; billed against the owner subscription, not dollars',
     inactivity: inactivitySummary(state, date, cfg), latestUsageReading: state.limits || null,

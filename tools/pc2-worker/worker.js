@@ -11,6 +11,7 @@ import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { reviewReaderPath } from './isolation.js';
+import { dailyPost } from './daily-report.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, harnessTasks, lowMemoryStreakJustHit } from './lib.js';
@@ -104,6 +105,12 @@ export function taskPointers(rows, open) {
   }
   return ids.slice(0, MAX_TASK_POINTERS);
 }
+export const DAILY_POST_MINUTE = 18 * 60 + 30; // 6:30 PM ET
+async function postDailyNumbers({ key, fetchImpl, ...p }) {
+  const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
+  await cw.connect();
+  return cw.postDaily(p);
+}
 /** Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment. */
 function ghCanSee(repo, n) {
   const env = { ...process.env };
@@ -178,7 +185,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -199,7 +206,18 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       }
     }
     const state = loadState(home);
-    try { writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
+    let usage = null;
+    try { usage = writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
+    // A dedicated identity posts its own numbers once a day for the owner's report (no AI). A failure is tried again next check.
+    if (usage && cfg.reviewOnly && !running && !dryRun) {
+      const clock = wallClock(now, cfg.timeZone);
+      if (clock.minutes >= DAILY_POST_MINUTE && state.dailyPosted !== clock.date) {
+        try {
+          const p = dailyPost({ ...usage.today, generatedAt: usage.generatedAt }, profile.machine);
+          if (await postDaily({ key: env.CROSSWALK_POLLER_KEY, fetchImpl, machine: profile.machine, date: clock.date, ...p })) { state.dailyPosted = clock.date; saveState(home, state); log(home, 'DAILY_POST', { date: clock.date }); }
+        } catch (e) { log(home, 'DAILY_POST_FAILED', { error: String(e.message).slice(0, 100) }); }
+      }
+    }
     if (cfg.reviewOnly && openRows.length) {
       const r = await hideUnreachable(openRows, cfg, canSee);
       openRows = r.rows;
@@ -276,13 +294,27 @@ export function cleanupDescendants(rootPid, startedAtMs) {
   });
 }
 
+/** Board tasks a run really checked off: "tasks done" calls that did not come back as an error. */
+export function finishedTasks(text) {
+  const calls = new Map();
+  for (const l of text.split(/\r?\n/)) {
+    if (!l.includes('crosswalk__tasks') && !l.includes('tool_result')) continue;
+    let o; try { o = JSON.parse(l); } catch { continue; }
+    for (const c of Array.isArray(o.message?.content) ? o.message.content : []) {
+      if (c.type === 'tool_use' && /crosswalk__tasks$/.test(c.name) && c.input?.action === 'done') calls.set(c.id, { task: c.input.id, ok: false });
+      if (c.type === 'tool_result' && calls.has(c.tool_use_id) && !c.is_error) calls.get(c.tool_use_id).ok = true;
+    }
+  }
+  return new Set([...calls.values()].filter((c) => c.ok).map((c) => c.task)).size;
+}
+
 /** Turns, list-price cost and refusals from a run's output: the stream's final "result" line (or a plain JSON file). */
 export function runStats(file) {
   try {
     const text = fs.readFileSync(file, 'utf8');
     const lines = text.split(/\r?\n/).filter((l) => l.includes('"type":"result"'));
     const d = JSON.parse(lines.length ? lines[lines.length - 1] : text);
-    return { turns: d.num_turns || 0, costUsd: d.total_cost_usd || 0, denials: (d.permission_denials || []).length };
+    return { turns: d.num_turns || 0, costUsd: d.total_cost_usd || 0, denials: (d.permission_denials || []).length, finished: finishedTasks(text) };
   } catch { return {}; }
 }
 

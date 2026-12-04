@@ -152,6 +152,13 @@ export class Crosswalk {
     return t && t.id === id ? t : null;
   }
 
+  /** The only write: one daily numbers post. Board, marker and one-per-day key are fixed here; it is addressed to nobody. */
+  async postDaily({ machine, date, brief, body }) {
+    if (!/^PC[12]$/.test(machine) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !String(brief).startsWith(`[DAILY ${machine} ${date}]`)) return false;
+    const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), fyi: true, idempotency_key: `daily-${machine}-${date}` } });
+    return !r?.isError && /Published post/i.test((r?.content || []).map((c) => c.text || '').join(' '));
+  }
+
   /** One id per call, so a post body can never impersonate another post's block. */
   async openPost(id) {
     if (!/^\w{2,20}$/.test(id)) return null;

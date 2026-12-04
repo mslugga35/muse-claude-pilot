@@ -28,7 +28,7 @@ const round1 = (n) => Math.round(n * 10) / 10;
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** One PC's numbers for the report, from its usage-summary "today" block. finished = tasks it closed that day. */
-export function pcSection(summary, machine, { finished = null, asOf = null } = {}) {
+export function pcSection(summary, machine, { finished = summary?.finished ?? null, asOf = null } = {}) {
   if (!summary || typeof summary !== 'object') return { machine, missing: true };
   const byReason = (summary.inactivity && summary.inactivity.minutesByReason) || {};
   let idle = 0; let held = 0; let blocked = 0; const blockedBy = {};
