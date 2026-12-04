@@ -105,10 +105,12 @@ try {
     $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.WorkingDirectory = $env:SystemRoot
     $p = [System.Diagnostics.Process]::Start($psi)
+    # Start reading BOTH outputs before writing stdin: a full output pipe can never block the input (no deadlock).
+    $oTask = $p.StandardOutput.ReadToEndAsync(); $eTask = $p.StandardError.ReadToEndAsync()
     foreach ($l in $stdin) { $p.StandardInput.WriteLine($l) }
     $p.StandardInput.Close()
-    $out = $p.StandardOutput.ReadToEnd(); $err = $p.StandardError.ReadToEnd(); $p.WaitForExit()
-    return @{ code = $p.ExitCode; out = $out; err = $err }
+    if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch { }; throw "$file did not finish within 10 minutes (stopped)." }
+    return @{ code = $p.ExitCode; out = $oTask.Result; err = $eTask.Result }
   }
 
   Step 'Worker profile and keys (as the worker)'
@@ -127,10 +129,10 @@ try {
   $r = As-Worker (Join-Path $base 'setup\identity-proof.ps1') @('-App', $app, '-Cfg', $base, '-ClaudeExe', $claudeExe) $probe
   $lines = @($r.out -split "`r?`n" | Where-Object { $_ })
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
-  $bad = @($open) + @($lines | Where-Object { $_ -match '^(OWN-FAIL|CODE-\w+-ALLOWED|PROMPT-WRITE-ALLOWED|CONFIG-WRITE-ALLOWED|EMPLOYER-READABLE|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|GUARD-NOT-BLOCKED)' })
+  $bad = @($open) + @($lines | Where-Object { $_ -match '^(OWN-FAIL|CODE-\w+-ALLOWED|PROMPT-WRITE-ALLOWED|CONFIG-WRITE-ALLOWED|EMPLOYER-READABLE|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
   $lines | Where-Object { $_ -notlike 'DENIED *' } | ForEach-Object { Write-Host "  $_" }
   Write-Host "  DENIED: $(@($lines | Where-Object { $_ -like 'DENIED *' }).Count) of $($probe.Count) owner paths"
-  if (-not ($lines -contains 'OWN-OK') -or -not ($lines -contains 'CLAUDE-MCP-ONLY-BOARD') -or -not ($lines -contains 'GUARD-BLOCKED') -or -not ($lines | Where-Object { $_ -match '^CLAUDE-MCP-SERVERS .*crosswalk=connected' })) { $bad += 'required PASS line missing' }
+  if (-not ($lines -contains 'OWN-OK') -or -not ($lines -contains 'CLAUDE-MCP-ONLY-BOARD') -or -not ($lines -contains 'GUARD-BLOCKED') ) { $bad += 'required PASS line missing' }
   $evidence = Join-Path $bakDir "identity-proof-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
   New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; $lines | Set-Content -Encoding utf8 $evidence
   if ($bad.Count) { throw "Isolation proof FAILED: $($bad -join '; '). Nothing was scheduled. Evidence: $evidence" }

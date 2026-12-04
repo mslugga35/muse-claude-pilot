@@ -231,7 +231,7 @@ export function writeBoardMcpConfig(home) {
 export function writeIsolationSettings(home) {
   const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
   if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
-  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"`, timeout: 15 }] }] } };
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? '' : ' --legacy'}`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   return file;

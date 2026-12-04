@@ -40,7 +40,7 @@ test('every headless run gets the guard as a PreToolUse hook on all tools', () =
   const s = JSON.parse(fs.readFileSync(f, 'utf8'));
   const h = s.hooks.PreToolUse[0];
   assert.equal(h.matcher, '*');
-  assert.match(h.hooks[0].command, /guard\.js"$/);
+  assert.match(h.hooks[0].command, /guard\.js"( --legacy)?$/);
 });
 
 test('cross-PC review: [REVIEW] tasks from the other worker are accepted; own-worker or non-review tasks are not', () => {
@@ -56,6 +56,9 @@ test('guard round 2: non-board MCP, file: URLs and self-tampering are blocked; t
   assert.equal(guardDecision(j('mcp__claude_ai_Gmail__search_threads', { query: 'x' })).block, true);
   assert.equal(guardDecision(j('mcp__claude_ai_Google_Drive__read_file_content', { id: 'x' })).block, true);
   assert.equal(guardDecision(j('mcp__crosswalk__tasks', { action: 'list' })).block, false);
+  assert.equal(guardDecision(j('mcp__claude_ai_crosswalk__read', { action: 'new' })).block, true, 'account connector blocked for a dedicated identity');
+  assert.equal(guardDecision(j('mcp__claude_ai_crosswalk__read', { action: 'new' }), { legacy: true }).block, false, 'legacy mode keeps posting');
+  assert.equal(guardDecision(j('mcp__claude_ai_Gmail__search_threads', {}), { legacy: true }).block, true);
   assert.equal(guardDecision(j('WebFetch', { url: 'file:///C:/Users/x/a.txt' })).block, true);
   for (const p of ['C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\app\\pc2-worker\\guard.js', 'C:/Users/w/.claude/settings.json', 'C:\\Users\\w\\.claude\\settings.local.json']) {
     assert.equal(guardDecision(j('Write', { file_path: p, content: '{}' })).block, true, p);

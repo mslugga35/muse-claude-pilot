@@ -26,14 +26,16 @@ export function isEmployerTask(task) {
 }
 
 /** Hook decision for one PreToolUse payload: { block: bool, reason }. */
-export function guardDecision(raw) {
+// legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
+export function guardDecision(raw, { legacy = false } = {}) {
   let p;
   try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
   if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
   const tool = String(p.tool_name || '');
   const blob = JSON.stringify(p.tool_input ?? {}) + ' ' + tool;
   // Only the board's MCP server may be used (Gmail, Drive, other connectors can reach employer mail and files).
-  if (/^mcp__/i.test(tool) && !/crosswalk/i.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
+  const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
+  if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   // No local files through the web tools.
   if (/^web(fetch|search)$/i.test(tool) && /file:/i.test(blob)) return { block: true, reason: 'isolation-guard: file: URLs are not allowed' };
   // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off).

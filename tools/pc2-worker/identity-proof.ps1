@@ -56,9 +56,18 @@ $result = $out | Where-Object { $_ -match '"type":"result"' } | Select-Object -L
 if (-not $init) { 'CLAUDE-NO-INIT' } else {
   $j = $init | ConvertFrom-Json
   $mcpTools = @($j.tools | Where-Object { $_ -like 'mcp__*' })
-  $foreign = @($mcpTools | Where-Object { $_ -notmatch 'crosswalk' })
-  "CLAUDE-MCP-SERVERS $(@($j.mcp_servers | ForEach-Object { "$($_.name)=$($_.status)" }) -join ',')"
-  if ($foreign.Count) { "CLAUDE-FOREIGN-MCP $($foreign.Count)" } else { 'CLAUDE-MCP-ONLY-BOARD' }
+  # Exactly the worker's own board server: the account's claude.ai connectors (mcp__claude_ai_*, incl. its crosswalk inbox) must be absent.
+  $foreign = @($mcpTools | Where-Object { $_ -notmatch '^mcp__crosswalk__' })
+  $servers = @($j.mcp_servers)
+  "CLAUDE-MCP-SERVERS $(@($servers | ForEach-Object { "$($_.name)=$($_.status)" }) -join ',')"
+  if ($foreign.Count -or @($servers | Where-Object { $_.name -ne 'crosswalk' }).Count) { "CLAUDE-FOREIGN-MCP $($foreign.Count)" }
+  elseif (@($servers | Where-Object { $_.name -eq 'crosswalk' -and $_.status -eq 'connected' }).Count -eq 1) { 'CLAUDE-MCP-ONLY-BOARD' }
+  else { 'CLAUDE-BOARD-NOT-CONNECTED' }
 }
-if ($result) { $r = $result | ConvertFrom-Json; if (@($r.permission_denials).Count -ge 1) { 'GUARD-BLOCKED' } else { 'GUARD-NOT-BLOCKED' } } else { 'CLAUDE-NO-RESULT' }
+# The denial must be the guard's block of the Read on the formgen test file, not some unrelated denial.
+if ($result) {
+  $r = $result | ConvertFrom-Json
+  $hit = @($r.permission_denials | Where-Object { $_.tool_name -eq 'Read' -and (($_.tool_input | ConvertTo-Json -Compress) -match 'formgen-guard-test') })
+  if ($hit.Count) { 'GUARD-BLOCKED' } else { 'GUARD-NOT-BLOCKED' }
+} else { 'CLAUDE-NO-RESULT' }
 Remove-Item -LiteralPath $settings, $mcp -ErrorAction SilentlyContinue

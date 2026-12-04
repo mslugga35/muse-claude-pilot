@@ -6,6 +6,6 @@ const deny = (msg) => { try { process.stderr.write(msg + '\n'); } catch { /* ign
 process.on('uncaughtException', () => deny('isolation-guard: internal error (fail closed)'));
 let raw = '';
 try { raw = fs.readFileSync(0, 'utf8'); } catch { deny('isolation-guard: no input (fail closed)'); }
-const d = guardDecision(raw);
+const d = guardDecision(raw, { legacy: process.argv.includes('--legacy') });
 if (d.block) deny(d.reason);
 process.exit(0);
