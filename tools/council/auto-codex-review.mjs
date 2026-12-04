@@ -37,7 +37,7 @@ const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 
 function listPrs() {
   const out = [];
   for (const repo of REPOS) {
-    const rows = JSON.parse(gh(['pr', 'list', '-R', repo, '--state', 'open', '--limit', '50', '--json', 'number,title,body,headRefOid,baseRefName,isDraft,files']));
+    const rows = JSON.parse(gh(['pr', 'list', '-R', repo, '--state', 'open', '--limit', '50', '--json', 'number,title,body,headRefOid,baseRefName,isDraft,files,changedFiles']));
     for (const r of rows) if (!ONLY_PR || r.number === ONLY_PR) out.push({ repo, ...r });
   }
   return out;
@@ -105,8 +105,11 @@ function main() {
       recordFailure(state, key, kind, new Date());
       saveState(state);
       console.error(`auto-codex: ${key} failed (${kind}, exit ${res.status}); ${redact(text).slice(-300)}`);
-      if (kind === 'ALLOWANCE') { printFallback([pr, ...p.run.slice(p.run.indexOf(pr) + 1), ...p.waiting], 'ALLOWANCE'); return 10; } // backoff is saved
-      if (kind === 'NOT_SIGNED_IN') return 3;
+      // Every PR Codex did not review gets a fallback line: this one always, and on a stop the rest of the batch too.
+      const rest = [...p.run.slice(p.run.indexOf(pr) + 1), ...p.waiting];
+      if (kind === 'ALLOWANCE') { printFallback([pr, ...rest], 'ALLOWANCE'); return 10; } // backoff is saved
+      if (kind === 'NOT_SIGNED_IN') { printFallback([pr, ...rest], 'NOT_SIGNED_IN'); return 3; }
+      printFallback([pr], kind);
       code = code || 0;
     }
   }
@@ -117,7 +120,7 @@ function main() {
 // One line per PR Codex could not take, naming the independent reviewer the caller runs instead (requirements + diff only).
 function printFallback(prs, why) {
   for (const pr of prs || []) {
-    const f = fallbackReviewer((pr.files || []).map((x) => x.path));
+    const f = fallbackReviewer((pr.files || []).map((x) => x.path), Number(pr.changedFiles) || 0);
     console.log(`FALLBACK-REVIEW ${reviewKey(pr.repo, pr.number, pr.headRefOid)} reason=${why} reviewer="${f.reviewer}" tier=${f.tier}${f.ownerApprovalStillRequired ? ' owner-approval-still-required' : ''}`);
   }
 }

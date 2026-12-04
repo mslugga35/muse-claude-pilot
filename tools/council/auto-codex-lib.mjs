@@ -53,9 +53,13 @@ export function plan(state, prs, now, cap = DEFAULTS.dailyCap) {
  * mandatory one). High-risk files keep the mandatory Security Engineer (Sonnet) review AND still need Matt's approval of the
  * commit; everything else goes to the Adversarial Evaluator (Sonnet), given requirements + diff only.
  */
-const HIGH_RISK = /(^|\/)(migrations?|rollbacks?|supabase|auth|login|session|payments?|stripe|paypal|plaid|billing|rls|policies|\.github\/workflows)(\/|\.|$)|\.sql$|(^|\/)(wrangler\.toml|vercel\.json)$/i;
-export function fallbackReviewer(files = []) {
-  const high = !files.length || files.some((f) => HIGH_RISK.test(String(f))); // unknown file list: fail closed (High)
+// Substring match on the lowercased path (fails toward High: "LoginForm.tsx", "authMiddleware.ts", "stripe-webhook.ts").
+const HIGH_RISK = /auth|login|session|passw|secret|token|jwt|oauth|payment|stripe|paypal|plaid|billing|checkout|webhook|rls|polic|migrat|rollback|supabase|\.sql$|middleware|proxy|\.github\/|dockerfile|docker-compose|wrangler|vercel\.json|netlify\.toml|fly\.toml|railway\.json|ecosystem\.config|\.env/;
+// gh returns at most ~100 files: a list that long may be truncated, so it counts as unknown.
+const FILE_LIST_CAP = 100;
+export function fallbackReviewer(files = [], changedFiles = files.length) {
+  const unknown = !files.length || files.length >= FILE_LIST_CAP || changedFiles > files.length; // fail closed (High)
+  const high = unknown || files.some((f) => HIGH_RISK.test(String(f).toLowerCase()));
   return high ? { reviewer: 'Security Engineer', tier: 'High', ownerApprovalStillRequired: true } : { reviewer: 'Adversarial Evaluator', tier: 'Low/Medium', ownerApprovalStillRequired: false };
 }
 

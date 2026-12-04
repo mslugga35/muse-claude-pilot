@@ -89,3 +89,13 @@ test('plan lists the PRs left over at the cap as waiting (they get a fallback re
   const p = plan(emptyState(), prs, NOW, 2);
   assert.deepEqual([p.run.length, p.waiting.map((x) => x.number)], [2, [3]]);
 });
+
+test('fallback review round 2: substring high-risk match, truncated or short file lists fail closed', () => {
+  for (const f of ['src/LoginForm.tsx', 'lib/authMiddleware.ts', 'api/stripe-webhook.ts', 'src/useSession.ts', 'Dockerfile', 'netlify.toml', '.github/actions/x/action.yml', 'ecosystem.config.js', 'src/middleware.ts']) {
+    assert.equal(fallbackReviewer(['README.md', f]).reviewer, 'Security Engineer', f);
+  }
+  assert.equal(fallbackReviewer(['docs/a.md', 'src/list.tsx']).reviewer, 'Adversarial Evaluator');
+  const many = Array.from({ length: 100 }, (_, i) => 'docs/' + i + '.md');
+  assert.equal(fallbackReviewer(many).reviewer, 'Security Engineer', '100 files may be truncated');
+  assert.equal(fallbackReviewer(['docs/a.md'], 7).reviewer, 'Security Engineer', 'changedFiles larger than the list');
+});
