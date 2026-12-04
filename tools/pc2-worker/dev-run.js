@@ -1,0 +1,69 @@
+// Controlled development (owner v55, Option A). The AI run only EDITS FILES inside one fresh clone: no shell, no git, no GitHub.
+// Everything that reaches GitHub is done here, by fixed code, after the run: check the changed files, commit, push to the run's own
+// pc1/<task id> branch (never another ref, never force), open a pull request. Merging, deploying and main branches do not exist here.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { DEV_REPOS, parseDevTask, forbiddenPath } from './isolation.js';
+
+export { DEV_REPOS, parseDevTask };
+const MAX_FILES = 60; const MAX_BYTES = 1024 * 1024;
+const SECRET = /(sk-ant-[\w-]{20}|sk_(live|test)_\w{16}|sb_secret_\w{10}|gh[pousr]_\w{30}|github_pat_\w{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
+// Nothing a clone contains may run code here: no hooks, no fsmonitor, no symlinks, no submodules.
+const SAFE = ['-c', 'core.hooksPath=NUL', '-c', 'core.fsmonitor=false', '-c', 'core.symlinks=false', '-c', 'submodule.recurse=false', '-c', 'commit.gpgsign=false'];
+
+export function tool(exe, args, opts = {}) {
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' };
+  for (const k of Object.keys(env)) if (/CROSSWALK_|OAUTH_TOKEN|ROUTINE_FIRE|ANTHROPIC_API_KEY|^GIT_(DIR|WORK_TREE|CONFIG)/i.test(k)) delete env[k];
+  return new Promise((resolve, reject) => {
+    execFile(exe, args, { env, timeout: 180000, windowsHide: true, shell: false, maxBuffer: 20 * 1024 * 1024, ...opts }, (e, out) => (e ? reject(new Error(`${exe} ${args.find((a) => !a.startsWith('-') && !a.includes('=')) || ''} failed`)) : resolve(String(out))));
+  });
+}
+export function cloneDir(workDir, taskId) {
+  if (!/^\w{2,20}$/.test(taskId)) throw new Error('bad task id');
+  return path.join(workDir, 'dev', taskId);
+}
+
+/** A fresh clone on the run's own branch. Returns { dir, base, branch, config } for publish(). */
+export async function prepare({ workDir, taskId, repo, run = tool }) {
+  if (!DEV_REPOS.includes(repo)) throw new Error('repo not allowed');
+  const dir = cloneDir(workDir, taskId);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(dir), { recursive: true });
+  await run('git', [...SAFE, 'clone', '--quiet', '--depth', '1', '--no-recurse-submodules', `https://github.com/mslugga35/${repo}.git`, dir]);
+  const branch = (await run('git', [...SAFE, '-C', dir, 'rev-parse', '--abbrev-ref', 'HEAD'])).trim();
+  const base = (await run('git', [...SAFE, '-C', dir, 'rev-parse', 'HEAD'])).trim();
+  return { dir, base, branch, config: fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') };
+}
+
+const clean = (s, n) => String(s || '').replace(/[@<>`]/g, '').replace(/[^\x20-\x7E\n]/g, ' ').slice(0, n).trim();
+
+/** Checks the edits, then pushes them to pc1/<task id> and opens a pull request. Returns { pr, sha } or { refused: reason }. */
+export async function publish({ clone, taskId, repo, title, run = tool }) {
+  if (!DEV_REPOS.includes(repo)) return { refused: 'repo not allowed' };
+  const { dir, base, branch } = clone;
+  const git = (...a) => run('git', [...SAFE, '-C', dir, ...a]);
+  if (fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') !== clone.config) return { refused: 'git settings changed' };
+  if ((await git('rev-parse', 'HEAD')).trim() !== base) return { refused: 'unexpected commits' };
+  await git('add', '--all');
+  const files = (await git('diff', '--cached', '--name-only', '--no-renames', '-z')).split('\0').filter(Boolean);
+  if (!files.length) return { refused: 'no changes' };
+  if (files.length > MAX_FILES) return { refused: 'too many files' };
+  for (const f of files) {
+    if (forbiddenPath(f)) return { refused: 'protected file changed' };
+    const p = path.join(dir, f);
+    if (!fs.existsSync(p)) continue; // deleted
+    const st = fs.lstatSync(p);
+    if (!st.isFile() || st.size > MAX_BYTES) return { refused: 'file too large or not a plain file' };
+    if (SECRET.test(fs.readFileSync(p, 'latin1'))) return { refused: 'looks like a secret' };
+  }
+  const name = clean(title, 80).replace(/\n/g, ' ') || taskId;
+  await git('-c', 'user.name=mslugga35', '-c', 'user.email=200022958+mslugga35@users.noreply.github.com', 'commit', '--quiet', '--no-verify', '-m', `${name} (${taskId})`);
+  const sha = (await git('rev-parse', 'HEAD')).trim();
+  const head = `pc1/${taskId}`;
+  await git('push', '--quiet', `https://github.com/mslugga35/${repo}.git`, `HEAD:refs/heads/${head}`);
+  const url = await run('gh', ['pr', 'create', '-R', `mslugga35/${repo}`, '--head', head, '--base', branch, '--title', `${name} (${taskId})`,
+    '--body', `Built by the PC1 worker for board task ${taskId}. Needs an independent review. Tests were not run on PC1; see the checks on this pull request.`]);
+  const pr = Number((/\/pull\/(\d+)/.exec(url) || [])[1]);
+  return pr ? { pr, sha } : { refused: 'pull request not created' };
+}

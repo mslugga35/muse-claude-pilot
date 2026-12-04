@@ -159,6 +159,27 @@ export class Crosswalk {
     return !r?.isError && /Published post/i.test((r?.content || []).map((c) => c.text || '').join(' '));
   }
 
+  async fixedWrite(name, args) {
+    const r = await this.rpc('tools/call', { name, arguments: args });
+    if (r?.isError) throw new Error(`crosswalk ${name} refused`);
+    return (r?.content || []).map((c) => c.text || '').join(' ');
+  }
+  /** After a development run opened a pull request: ask the OTHER PC for the review, point to it, finish the task. All text fixed here. */
+  async reportPr({ taskId, repo, pr, sha }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId) || !/^[A-Za-z0-9][\w.-]{0,99}$/.test(repo) || !Number.isInteger(pr) || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('bad pull request report');
+    const ref = `mslugga35/${repo}#${pr} @${sha.slice(0, 7)}`;
+    const add = await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: 'Pilot Harness (Claude Code PC2)', title: `[REVIEW] ${ref}`,
+      details: `Independent review of https://github.com/mslugga35/${repo}/pull/${pr} at ${sha}, built by the PC1 worker for task ${taskId} (requirements there). No tests ran on PC1: check the pull request's own checks. Reply with Position APPROVE or REVISION REQUIRED and findings by file and line. Review only: no merge, no deploy.` });
+    const review = (/Task #([a-z0-9]{6})/.exec(add) || [])[1] || '';
+    await this.fixedWrite('post', { crosswalk: 'museclaudepilot', fyi: true, task: taskId, idempotency_key: `pc1-pr-${taskId}-${pr}`, brief: `[HARNESS PC1] Pull request ${ref} is open for ${taskId} and waits for an independent review.${review ? ` [TASK ${review}]` : ''}`, body: `https://github.com/mslugga35/${repo}/pull/${pr}\nNot merged, not deployed. Tests run on GitHub, not on PC1.` });
+    await this.fixedWrite('tasks', { action: 'done', id: taskId, note: `Pull request ${ref} opened. Not merged. Review task: ${review || 'not created'}` });
+    return review;
+  }
+  async blockTask(taskId, reason) {
+    if (!/^[a-z0-9]{6}$/.test(taskId)) return;
+    await this.fixedWrite('tasks', { action: 'block', id: taskId, note: `PC1 worker dropped this run's changes: ${String(reason).replace(/[^a-z .,]/gi, '').slice(0, 80)}. Nothing was pushed. Needs a look before another try.` });
+  }
+
   /** One id per call, so a post body can never impersonate another post's block. */
   async openPost(id) {
     if (!/^\w{2,20}$/.test(id)) return null;

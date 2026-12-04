@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { reviewReaderPath } from './isolation.js';
 import { dailyPost } from './daily-report.js';
+import { parseDevTask, prepare, publish } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, harnessTasks, lowMemoryStreakJustHit } from './lib.js';
@@ -111,6 +112,11 @@ async function postDailyNumbers({ key, fetchImpl, ...p }) {
   await cw.connect();
   return cw.postDaily(p);
 }
+async function devBoard({ key, fetchImpl }) {
+  const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
+  await cw.connect();
+  return cw;
+}
 /** Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment. */
 function ghCanSee(repo, n) {
   const env = { ...process.env };
@@ -185,7 +191,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard }, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -250,7 +256,15 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
-    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl, freeMemImpl });
+    let dev = cfg.reviewOnly ? parseDevTask(d.title) : null;
+    if (dev) {
+      try { dev = { ...dev, clone: await devImpl.prepare({ workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo }) }; } catch (e) {
+        const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
+        saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
+        return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
+      }
+    }
+    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl, freeMemImpl, dev });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -268,6 +282,14 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (last && before && after && toMs(before.resetsAt) === toMs(after.resetsAt)) Object.assign(last, { utilBefore: before.utilization, utilAfter: after.utilization });
     if (reading) s2.limits = reading;
     saveState(home, s2);
+    if (dev && res.outcome === 'EXITED_OK') {
+      let r; try { r = await devImpl.publish({ clone: dev.clone, taskId: d.taskId, repo: dev.repo, title: dev.title }); } catch (e) { r = { refused: String(e.message).slice(0, 80) }; }
+      log(home, 'DEV_PUBLISH', { taskId: d.taskId, repo: dev.repo, ...r });
+      try {
+        const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+        if (r.pr) { await cw.reportPr({ taskId: d.taskId, repo: dev.repo, pr: r.pr, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else if (r.refused !== 'no changes') await cw.blockTask(d.taskId, r.refused);
+      } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
+    }
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
@@ -345,10 +367,10 @@ export function writeBoardMcpConfig(home) {
 }
 
 /** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
-export function writeIsolationSettings(home, taskId = '') {
+export function writeIsolationSettings(home, taskId = '', devRoot = '') {
   const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
   if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
-  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') : ' --legacy'}`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   return file;
@@ -374,14 +396,19 @@ export async function cpuPercent(ms = 4000) {
   return b.total > a.total ? Math.round(100 * (1 - (b.idle - a.idle) / (b.total - a.total))) : 0;
 }
 
-function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem }) {
+/** Development run (owner v55): read and edit files in the current folder, and its own board task. No Bash, git, GitHub, web or agents. */
+export function devToolArgs() {
+  return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write,ToolSearch', '--allowedTools', 'mcp__crosswalk__tasks,Edit(./**)'];
+}
+
+function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem, dev = null }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
-  try { settingsFile = writeIsolationSettings(home, taskId); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, cfg.reviewOnly ? { reviewReader: reviewReader() } : {}), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
-    ...(cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
+  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader() } : {}), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+    ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
   // Only the worker's own user settings (never settings files inside the repos it works on), and only the board MCP server.
@@ -394,7 +421,7 @@ function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem }) {
     // Board keys in the environment are for the pre-check only: never inherited by the headless run.
     const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
     for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
-    const child = spawnImpl(claudeExe(cfg), args, { cwd: cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
+    const child = spawnImpl(claudeExe(cfg), args, { cwd: dev ? dev.clone.dir : cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
     // Two low readings in a row (15 s apart) stop the run; one short spike does not.
     let low = 0; let lowMemory = false;

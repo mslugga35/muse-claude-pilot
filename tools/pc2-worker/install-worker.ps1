@@ -10,7 +10,7 @@ $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 $app = if ($Validate) { Join-Path $env:TEMP 'muse-ops-worker-validate' } else { Join-Path $home_ 'app' }
 $src = Split-Path $PSScriptRoot -Parent
 foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
-Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'daily-report.js') (Join-Path $app 'pc2-worker')
+Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js') (Join-Path $app 'pc2-worker')
 Copy-Item -Force (Join-Path $src 'wake-poller\lib.js'), (Join-Path $src 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
 Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
 @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')

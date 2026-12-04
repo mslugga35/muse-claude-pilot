@@ -8,6 +8,7 @@
 // user, which cannot read Matt's profile (employer folders, ~/.secrets, browser profiles, Credential Manager) at all.
 // Personal projects with similar words stay allowed: oracle-hcm-tables / hcm-tables.com is Matt's own site.
 
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const EMPLOYER_PATTERNS = Object.freeze([
@@ -33,6 +34,24 @@ const TASK_READ = ['list', 'get', 'status'];
 const TASK_OWN = ['claim', 'release', 'done', 'block'];
 const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
 const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?)$/i;
+// Controlled development (owner v55): the only repos, and the files no run may change (they run code, steer agents or hold secrets).
+// thehiddenbag is approved too, but any pushed branch there starts a Vercel preview deploy: add it once previews are off for pc1/*.
+export const DEV_REPOS = Object.freeze(['muse-claude-pilot', 'peteypete-hoodies']);
+export function parseDevTask(title) {
+  const m = /^\s*\[DEV\]\s+mslugga35\/([A-Za-z0-9][\w.-]*):\s+(\S.*)$/.exec(String(title || ''));
+  return m && DEV_REPOS.includes(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
+}
+export function forbiddenPath(rel) {
+  const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces
+  if (parts.some((p) => !p || p.includes(':') || p.includes('~') || ['.git', '.github', '.claude', '.husky', '.vscode', '.devcontainer', 'node_modules'].includes(p))) return true;
+  return /^(\.gitmodules|\.gitattributes|\.gitconfig|\.mcp\.json|claude(\.local)?\.md|agents\.md|\.npmrc|\.env(\..*)?|\.dev\.vars(\..*)?)$/.test(parts[parts.length - 1]);
+}
+/** Is this an ordinary file inside the run's own clone? */
+export function editableFile(file, root) {
+  if (!root || typeof file !== 'string' || !path.win32.isAbsolute(file)) return false;
+  const rel = path.win32.relative(path.win32.resolve(root), path.win32.resolve(file));
+  return !!rel && !rel.startsWith('..') && !path.win32.isAbsolute(rel) && !forbiddenPath(rel);
+}
 const READ_KEYS = ['action', 'crosswalk', 'peek', 'scope', 'filter', 'cursor', 'budget_tokens', 'limit', 'query', 'agent'];
 const REPO = '-R mslugga35/[A-Za-z0-9][A-Za-z0-9._-]*';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -43,7 +62,13 @@ const BASH_FORMS = [
   new RegExp(`^gh pr checks \\d{1,6} ${REPO}$`),
   new RegExp(`^node ${escapeRe(reviewReaderPath())} [A-Za-z0-9][A-Za-z0-9._-]* [0-9a-f]{7,40} ([A-Za-z0-9._@/-]+|"[A-Za-z0-9._@()[\\] /-]+")$`),
 ];
-function reviewBlock(tool, input, taskId) {
+function reviewBlock(tool, input, taskId, devRoot) {
+  if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
+    if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
+    // Its edits can end up in a public repo, so it sees its own task and nothing else on the private board.
+    if (/^mcp__/i.test(tool) && !(tool === 'mcp__crosswalk__tasks' && ['get', 'claim', 'release', 'block'].includes(input.action) && taskId && input.id === taskId)) return 'a development run may only read, claim, release or block its own task';
+  }
+  if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed';
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
   if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, release, block or finish its own task';
   if (tool === 'mcp__crosswalk__post') {
@@ -61,7 +86,7 @@ function reviewBlock(tool, input, taskId) {
 /** Hook decision for one PreToolUse payload: { block: bool, reason }. */
 // legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
 // taskId = the run's own board task (dedicated identity); without it no task can be claimed or changed.
-export function guardDecision(raw, { legacy = false, taskId = '' } = {}) {
+export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '' } = {}) {
   let p;
   try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
   if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
@@ -71,7 +96,7 @@ export function guardDecision(raw, { legacy = false, taskId = '' } = {}) {
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   if (!legacy) {
-    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId);
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot);
     if (why) return { block: true, reason: `isolation-guard: ${why}` };
     // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
     if (/^(bash|read|glob|grep)$/i.test(tool) && /GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
