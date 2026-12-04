@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, runPrompt, resolveProfile } from '../lib.js';
-import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks } from '../worker.js';
+import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks, hideUnreachable } from '../worker.js';
 import { guardDecision } from '../isolation.js';
 import { ghArgs } from '../gh-file.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
@@ -37,7 +37,7 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   const spawnImpl = (exe, args, opts) => { const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; calls.push({ args, opts }); setImmediate(() => c.emit('exit', 0, null)); return c; };
   process.env.CROSSWALK_WORKER_KEY = 'dummy';
   try {
-    await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, profile: resolveProfile('PC1') });
+    await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, canSee: async () => true, profile: resolveProfile('PC1') });
   } finally { delete process.env.CROSSWALK_WORKER_KEY; }
   assert.equal(calls.length, 1);
   const { args, opts } = calls[0];
@@ -70,6 +70,7 @@ test('posts go to the one board, to council agents, about the own task', () => {
   assert.equal(g('mcp__crosswalk__post', { ...ok, follows_write_rules: true }), false);
   for (const crosswalk of ['museclaudepilot', 'museclaudepilot/tasks']) assert.equal(g('mcp__crosswalk__read', { action: 'all', crosswalk }), false);
   assert.equal(g('mcp__crosswalk__read', { action: 'new', crosswalk: 'museclaudepilot', triggers: [] }), true, 'unlisted read option');
+  assert.equal(g('mcp__crosswalk__read', { action: 'notifications', crosswalk: 'museclaudepilot' }), true, 'unlisted read action');
   for (const crosswalk of [undefined, 'notes', 'inbox', 'museclaudepilot2', ['museclaudepilot']]) assert.equal(g('mcp__crosswalk__read', { action: 'all', crosswalk }), true, String(crosswalk));
   assert.equal(g('mcp__crosswalk__post', { ...ok, for: ['Pilot Harness (Claude Code PC2)', 'Muse'] }), false);
   for (const bad of [{ crosswalk: 'notes' }, { crosswalk: undefined }, { to: '1111-2222-3333-4444' }, { url: 'https://x' }, { when: { start: '2026-12-05' } }, { replaces: 'a' },
@@ -127,4 +128,26 @@ test('a task past the 100-row cap is found through a [TASK id] post, and only it
   assert.deepEqual((await readOpenTasks({ key: 'k', fetchImpl })).open.map((x) => x.id), ['d1']);
   assert.equal(calls.filter(([n]) => n === 'tasks').length, 1, 'stops at the first failed lookup');
   for (const id of ['x', 'ABCDEF', 'abc-ef', ['yz2ltu'], undefined]) assert.equal(await new Crosswalk({ url: 'x', key: 'k', agent: 'a', fetchImpl: () => { throw new Error('must not call'); } }).getTask(id), null);
+});
+
+test('a review whose pull request GitHub does not show is skipped without a run or an attempt, and resumes by itself', async () => {
+  const cfg = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true };
+  const seen = [];
+  const r = await hideUnreachable([DEPLOY, REVIEW, row('r2', '[REVIEW] mslugga35/y#2 @abcdef1'), row('r3', '[REVIEW] odd title')], cfg, async (repo, n) => { seen.push(`${repo}#${n}`); return repo === 'y'; });
+  assert.deepEqual(r.hidden, ['r1']);
+  assert.deepEqual(r.rows.map((x) => x.id), ['d1', 'r2', 'r3']);
+  assert.deepEqual(seen, ['x#1', 'y#2'], 'only accepted reviews are looked up');
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'review-reach-'));
+  fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x');
+  let runs = 0; let access = false;
+  const check = (min) => checkOnce({ home, now: new Date(Date.parse('2026-12-04T17:00:00Z') + min * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {},
+    canSee: async () => access, profile: resolveProfile('PC1'), spawnImpl: () => { runs += 1; const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setImmediate(() => c.emit('exit', 0, null)); return c; } });
+  process.env.CROSSWALK_WORKER_KEY = 'dummy';
+  try {
+    await check(0); await check(3);
+    assert.equal(runs, 0);
+    access = true; await check(6);
+    assert.equal(runs, 1, 'starts on the first check after access is fixed');
+  } finally { delete process.env.CROSSWALK_WORKER_KEY; }
 });

@@ -7,13 +7,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { reviewReaderPath } from './isolation.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, harnessTasks, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -104,6 +104,27 @@ export function taskPointers(rows, open) {
   }
   return ids.slice(0, MAX_TASK_POINTERS);
 }
+/** Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment. */
+function ghCanSee(repo, n) {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (/CROSSWALK_|OAUTH_TOKEN/i.test(k)) delete env[k];
+  return new Promise((resolve) => {
+    execFile('gh', ['api', '--method', 'GET', '--silent', `repos/mslugga35/${repo}/pulls/${n}`], { env, timeout: 15000, windowsHide: true, shell: false }, (e) => resolve(!e));
+  });
+}
+/**
+ * Reviews whose pull request the worker cannot see are left out BEFORE any AI run (2026-12-04: a wrong GitHub key cost a run and a
+ * 6 h wait). No attempt is recorded, so the review starts by itself on the first check after access is fixed. Max 5 looked up.
+ */
+export async function hideUnreachable(rows, cfg, canSee = ghCanSee) {
+  const hidden = [];
+  for (const t of harnessTasks(rows, cfg).slice(0, 5)) {
+    const m = /^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#(\d{1,6})\b/i.exec(t.title);
+    if (m && !(await canSee(m[1], m[2]))) hidden.push(t.id);
+  }
+  return { rows: rows.filter((t) => !hidden.includes(t?.id)), hidden };
+}
+
 export async function readOpenTasks({ key, fetchImpl = fetch }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
   await cw.connect();
@@ -157,7 +178,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -179,6 +200,11 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     const state = loadState(home);
     try { writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
+    if (cfg.reviewOnly && openRows.length) {
+      const r = await hideUnreachable(openRows, cfg, canSee);
+      openRows = r.rows;
+      if (r.hidden.length) log(home, 'REVIEW_UNREACHABLE', { tasks: r.hidden, note: 'GitHub does not show this worker the pull request; checked again next time' });
+    }
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);

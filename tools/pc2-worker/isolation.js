@@ -53,7 +53,7 @@ function reviewBlock(tool, input, taskId) {
     if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
     if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && POST_FOR.test(n))) return 'posts may only be addressed to Muse or Pilot Harness';
   }
-  if (tool === 'mcp__crosswalk__read' && (!['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
+  if (tool === 'mcp__crosswalk__read' && (!['all', 'new', 'search'].includes(input.action) || !['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
   if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
   return null;
 }
