@@ -43,7 +43,7 @@ if ($Remove) {
   $old = Get-ChildItem $bakDir -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
   if ($old) { Register-ScheduledTask -TaskName $task -Xml (Get-Content $old.FullName -Raw) -Force | Out-Null; Write-Host "Restored the previous $task from $($old.Name)." }
   Get-CimInstance Win32_Process | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq $user } catch { $false } } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Disable-LocalUser $user; if (Test-Path $claudeDir) { icacls $claudeDir /remove:g $user /T /Q | Out-Null }; Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue; Write-Host "Disabled $user (files kept)." }
+  if ($u = Get-LocalUser $user -ErrorAction SilentlyContinue) { Disable-LocalUser $user; try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $u.SID.Value -Remove } catch { }; if (Test-Path $claudeDir) { icacls $claudeDir /remove:g $user /T /Q | Out-Null }; Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue; Write-Host "Disabled $user (files kept)." }
   Write-Host 'Also revoke the worker''s keys: crosswalk.to/keys, github.com/settings/personal-access-tokens, claude.ai/settings (the setup-token).'
   return
 }
@@ -56,7 +56,7 @@ if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
 foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
-foreach ($f in 'lib.js', 'worker.js', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
+foreach ($f in 'lib.js', 'worker.js', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
 & git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
@@ -163,6 +163,8 @@ try {
   $boot = New-ScheduledTaskTrigger -AtStartup; $boot.Delay = 'PT2M'; $boot.Repetition = $every.Repetition
   $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 75) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10) -Hidden
+  # Task Scheduler cannot start a task as a standard user without this one right (it is not granted automatically).
+  & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid
   Register-ScheduledTask -TaskName $task -Action $action -Trigger @($every, $boot) -Settings $settings -User "$env:COMPUTERNAME\$user" -Password $pwPlain -RunLevel Limited `
     -Description "Muse ops ($Machine) as dedicated standard user $user. Pause: create PAUSE in $wHome." -Force | Out-Null
   $registered = $true
@@ -188,8 +190,12 @@ try {
     Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
     if ($oldBackup) { Register-ScheduledTask -TaskName $task -Xml (Get-Content $oldBackup -Raw) -Force | Out-Null; Write-Host "Restored the previous $task." }
   }
-  if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Disable-LocalUser $user -ErrorAction SilentlyContinue }
-  Write-Host "FAILED: $($_.Exception.Message)" -ForegroundColor Red
+  $failure = $_.Exception.Message
+  if ($u = Get-LocalUser $user -ErrorAction SilentlyContinue) {
+    Disable-LocalUser $user -ErrorAction SilentlyContinue
+    try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $u.SID.Value -Remove } catch { } # throws when it was never granted
+  }
+  Write-Host "FAILED: $failure" -ForegroundColor Red
   Write-Host 'The worker user is disabled and no new task is active. Fix the cause and run this again (it reuses the user).'
   exit 1
 } finally {
