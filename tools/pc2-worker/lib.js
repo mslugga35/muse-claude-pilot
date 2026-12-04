@@ -38,6 +38,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   // 2026-12-03 owner (OWNER-DECISIONS v47): temporary 60/day runaway backstop for the first learning week; the weekly
   // pace governor (weeklyPace below) is the real limiter.
   fuseRunsPerDay: 60,
+  checkIntervalMinutes: 3, // how often the scheduled task checks; each skipped check credits this much to inactivity
   // Usage ceiling: stop STARTING runs while ANY subscription window in the latest reading (five_hour, seven_day, and model-specific
   // ones such as seven_day_opus / seven_day_sonnet) is at or above its ceiling, until that window resets. A window without its own
   // entry uses `default`. Fed by the previous run's rate_limit_event (no extra calls). An empty map disables it.
@@ -308,13 +309,13 @@ export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
   const reasons = (state.periods || []).filter((p) => wallClock(new Date(p.from), cfg.timeZone).date === date).map((p) => p.reason);
   const hit = (r) => reasons.includes(r);
   const lowMem = (state.periods || []).filter((p) => p.reason === 'LOW_MEMORY' && wallClock(new Date(p.from), cfg.timeZone).date === date)
-    .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + 10);
+    .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes);
   return {
     fuseHit: hit('FUSE'), usageCeilingHit: hit('USAGE_CEILING'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
     aheadOfBudgetMinutes: inactivitySummary(state, date, cfg).minutesByReason.AHEAD_OF_BUDGET || 0,
     lowMemoryLongestMinutes: lowMem.length ? Math.max(...lowMem) : 0,
     lowMemoryStreak: lowMem.some((m) => m >= cfg.lowMemoryAlertMinutes),
-    blockedTasks: Object.entries(state.blocked || {}).map(([id, b]) => ({ id, since: b.since, failures: b.failures })),
+    blockedTasks: Object.entries(state.blocked || {}).map(([id, b]) => ({ id, since: b.since, failures: b.failures, ...(b.reason ? { reason: b.reason } : {}) })),
   };
 }
 
@@ -433,7 +434,7 @@ export function paceGate(state, now, cfg = WORKER_DEFAULTS) {
 }
 
 // ---- Inactivity accounting (for the daily report) ----
-/** Extend the open inactivity period if the reason is unchanged (checks are ~10 min apart), else start a new one. */
+/** Extend the open inactivity period if the reason is unchanged (checks are cfg.checkIntervalMinutes apart), else start a new one. */
 export function recordSkip(state, reason, now) {
   const periods = [...(state.periods || [])];
   const last = periods[periods.length - 1];
@@ -443,11 +444,11 @@ export function recordSkip(state, reason, now) {
   return { ...state, periods: periods.slice(-400) };
 }
 
-/** True exactly once per LOW_MEMORY stretch: when the open period has just reached cfg.lowMemoryAlertMinutes (checks ~10 min apart). */
+/** True exactly once per LOW_MEMORY stretch: when the open period has just reached cfg.lowMemoryAlertMinutes (checks cfg.checkIntervalMinutes apart). */
 export function lowMemoryStreakJustHit(state, cfg = WORKER_DEFAULTS) {
   const p = (state.periods || [])[(state.periods || []).length - 1];
   if (!p || p.reason !== 'LOW_MEMORY' || p.streakLogged) return false;
-  return Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + 10 >= cfg.lowMemoryAlertMinutes;
+  return Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes >= cfg.lowMemoryAlertMinutes;
 }
 
 /** Minutes per inactivity reason on an Eastern date, plus the periods of 30 min or more. */
@@ -455,7 +456,7 @@ export function inactivitySummary(state, date, cfg = WORKER_DEFAULTS) {
   const byReason = {}; const long = [];
   for (const p of state.periods || []) {
     if (wallClock(new Date(p.from), cfg.timeZone).date !== date) continue;
-    const mins = Math.max(10, Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + 10); // each check covers ~10 min
+    const mins = Math.max(cfg.checkIntervalMinutes, Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes); // each check covers one interval
     byReason[p.reason] = (byReason[p.reason] || 0) + mins;
     if (mins >= 30) long.push({ reason: p.reason, from: p.from, to: p.to, minutes: mins });
   }
@@ -524,8 +525,8 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     const today = wallClock(now, cfg.timeZone);
     const idleToday = (state.runs || []).some((r) => r.taskId === 'IDLE' && wallClock(new Date(r.startedAt), cfg.timeZone).date === today.date);
     if (cfg.idleCheckPerDay && !idleToday && today.minutes >= 8 * 60) {
-      const hold = paceGate(state, now, cfg);
-      return hold ? { action: 'SKIP', ...hold } : { action: 'RUN', taskId: 'IDLE', title: 'idle check', open: 0 };
+      const hold = paceGate(state, now, cfg); // the once-a-day idle check is exempt from AHEAD_OF_BUDGET (not from PROBE_WAIT)
+      return hold && hold.reason !== 'AHEAD_OF_BUDGET' ? { action: 'SKIP', ...hold } : { action: 'RUN', taskId: 'IDLE', title: 'idle check', open: 0 };
     }
     return { action: 'SKIP', reason: 'NO_HARNESS_TASKS' };
   }
@@ -560,7 +561,16 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     const fb = lastFeedbackAt(t, boardRows, now);
     return fb && +fb > at ? 1 : 2;
   };
-  const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
+  // Ahead of the weekly pace line only P0 tasks (title starts with "[P0]") and due scheduled checkpoints still run; the usage
+  // ceilings (five_hour, weekly 0.9) apply to them too, they were checked above. PROBE_WAIT holds everything.
+  const hold = paceGate(state, now, cfg);
+  const exempt = (t) => /^\s*\[P0\]/i.test(String(t.title || '')) || dueCheckpoint(t, attemptAt(attemptOf(state, t.id)), now);
+  const pool = hold && hold.reason === 'AHEAD_OF_BUDGET' ? tasks.filter(exempt) : tasks;
+  if (hold && !pool.length) return { action: 'SKIP', ...hold, open: tasks.length, blocked: undefined };
+  const ordered = [...pool].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
+  // G1 blocks are computed for EVERY candidate up front so they are reported on RUN as well as SKIP decisions.
+  for (const t of tasks) if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' };
+  const blockedOut = Object.keys(blocked).length ? blocked : undefined;
   const pick = ordered.find((t) => {
     if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) { blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' }; return false; } // G1: repeat guard, reported so the owner sees it
     const a = attemptOf(state, t.id);
@@ -588,10 +598,9 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     const ceiling = tasks.length && tasks.every((t) => runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay);
     return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: Object.keys(blocked).length ? blocked : undefined };
   }
-  const hold = paceGate(state, now, cfg);
-  if (hold) return { action: 'SKIP', ...hold, open: tasks.length };
-  if (freeMemoryMB < cfg.minFreeMemoryMB) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB) };
-  return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length };
+  if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedOut };
+  if (freeMemoryMB < cfg.minFreeMemoryMB) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedOut };
+  return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, blocked: blockedOut };
 }
 
 /** Record a run start in state (pure: returns a new state). */

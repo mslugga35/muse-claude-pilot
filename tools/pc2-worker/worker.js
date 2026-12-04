@@ -147,7 +147,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       return { outcome: d.reason, until: d.until };
     }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
-    saveState(home, recordStart(state, d.taskId, now)); // recorded BEFORE starting: a crash never causes a rapid re-run
+    saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
     const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.

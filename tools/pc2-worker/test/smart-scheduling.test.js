@@ -138,8 +138,8 @@ test('pace governor: ahead of the line -> AHEAD_OF_BUDGET with utilization, targ
   assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.36) } }).taskId, 'a1');
   assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.375) } }).taskId, 'a1');
   assert.equal(decideRun({ now: at(60), openRows: rows, state: { ...empty(), ...week(0.376) } }).reason, 'AHEAD_OF_BUDGET');
-  // the idle check (after 08:00 ET) is held too
-  assert.equal(decideRun({ now: at(70), openRows: [], state: { ...empty(), ...week(0.5) } }).reason, 'AHEAD_OF_BUDGET');
+  // the idle check (after 08:00 ET) still runs when ahead
+  assert.equal(decideRun({ now: at(70), openRows: [], state: { ...empty(), ...week(0.5) } }).taskId, 'IDLE', 'the once-a-day idle check is exempt');
 });
 
 test('pace target: linear between the end-of-day points, 0 at the reset, held at 0.85 after Tue 23:59', async () => {
@@ -226,6 +226,29 @@ test('daily report: aheadOfBudgetMinutes and the latest {utilization, target}', 
   st = recordSkip(st, 'AHEAD_OF_BUDGET', at(60));
   st = recordSkip(st, 'AHEAD_OF_BUDGET', new Date(+at(60) + 10 * 60000));
   const u = usageSummary(st, '2026-12-05', D, at(60)); // at(60) = Fri 05:00 ET
-  assert.equal(u.alerts.aheadOfBudgetMinutes, 20);
+  assert.equal(u.alerts.aheadOfBudgetMinutes, 13); // 10 min span + one 3-min check interval
   assert.deepEqual(u.pace, { utilization: 0.4, target: 0.36 });
+});
+
+test('ahead of pace: [P0] tasks and due checkpoints still run, everything else waits; five_hour ceiling still applies to P0', () => {
+  const st = { ...empty(), ...week(0.5) };
+  const p0 = task('p1', { title: '[P0] fix the thing', created_at: '2026-12-02T10:00:00Z' });
+  const d = decideRun({ now: at(70), openRows: [task('a1'), p0], state: st });
+  assert.deepEqual([d.action, d.taskId], ['RUN', 'p1']);
+  assert.equal(decideRun({ now: at(70), openRows: [task('a1')], state: st }).reason, 'AHEAD_OF_BUDGET');
+  const cp = task('c1', { details: 'NOT-BEFORE: 2026-12-04T12:00:00Z' }); // due: before at(70) = Dec 5 15:00Z
+  assert.equal(decideRun({ now: at(70), openRows: [task('a1'), cp], state: st }).taskId, 'c1');
+  const hot = { ...empty(), limits: reading({ five_hour: { utilization: 0.95, resetsAt: +at(70) + H, status: 'allowed' }, seven_day: { utilization: 0.5, resetsAt: WEEK0 + 7 * DAY, status: 'allowed' } }) };
+  assert.equal(decideRun({ now: at(70), openRows: [p0], state: hot }).reason, 'USAGE_CEILING');
+});
+
+test('C1/C2/C4: RUNS_PER_DAY blocks are returned on RUN decisions too, alerts carry the reason, inactivity credits the check interval', () => {
+  let s = { ...empty(), limits: fresh };
+  for (let i = 0; i < D.hardMaxRunsPerTaskPerDay; i += 1) s = recordStart(s, 'a1', new Date(+NOON - (10 - i) * 600000));
+  const d = decideRun({ now: NOON, openRows: [task('a1'), task('b2')], state: s });
+  assert.deepEqual([d.action, d.taskId, d.blocked], ['RUN', 'b2', { a1: { failures: 0, reason: 'RUNS_PER_DAY' } }]);
+  const st = { ...empty(), blocked: { a1: { since: NOON.toISOString(), failures: 0, reason: 'RUNS_PER_DAY' }, z9: { since: NOON.toISOString(), failures: 3 } } };
+  assert.deepEqual(alertsFor(st, '2026-12-03').blockedTasks, [{ id: 'a1', since: NOON.toISOString(), failures: 0, reason: 'RUNS_PER_DAY' }, { id: 'z9', since: NOON.toISOString(), failures: 3 }]);
+  assert.equal(D.checkIntervalMinutes, 3);
+  assert.equal(usageSummary(recordSkip(empty(), 'MIN_GAP', NOON), '2026-12-03').inactivity.minutesByReason.MIN_GAP, 3);
 });

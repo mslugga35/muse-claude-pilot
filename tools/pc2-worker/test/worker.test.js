@@ -272,9 +272,9 @@ test('a NEW LOW_MEMORY stretch after a different skip logs LOW_MEMORY_STREAK aga
   const h = home(); fs.writeFileSync(path.join(h, 'worker-prompt.md'), 'x'); const sp = fakeSpawn(0);
   const at = (m) => new Date(+NOON + m * 60 * 1000);
   const check = (m) => checkOnce({ home: h, now: at(m), env, spawnImpl: sp.impl, readTasks: async () => [task('a1')], freeMemImpl: () => 600 * 1048576 });
-  for (const m of [0, 10, 20]) await check(m);
+  for (const m of [0, 10, 20, 27]) await check(m);
   fs.writeFileSync(path.join(h, 'PAUSE'), ''); await check(30); fs.rmSync(path.join(h, 'PAUSE'));
-  for (const m of [40, 50, 60]) await check(m);
+  for (const m of [40, 50, 60, 67]) await check(m);
   const lines = fs.readFileSync(path.join(h, 'worker.log'), 'utf8').split('\n').filter((l) => l.includes('"LOW_MEMORY_STREAK"'));
   assert.equal(lines.length, 2, 'one line per stretch');
 });
@@ -348,8 +348,8 @@ test('inactivity: consecutive same-reason checks merge into one period; daily mi
   s = recordSkip(s, 'ALL_WAITING_ON_OTHERS', new Date(+NOON + 70 * 60000));
   assert.equal(s.periods.length, 3);
   const sum = inactivitySummary(s, '2026-11-25');
-  assert.deepEqual(sum.minutesByReason, { ALL_WAITING_ON_OTHERS: 70, LIMIT_PAUSE: 10 });
-  assert.deepEqual(sum.periods.map((p) => [p.reason, p.minutes]), [['ALL_WAITING_ON_OTHERS', 60]]);
+  assert.deepEqual(sum.minutesByReason, { ALL_WAITING_ON_OTHERS: 56, LIMIT_PAUSE: 3 });
+  assert.deepEqual(sum.periods.map((p) => [p.reason, p.minutes]), [['ALL_WAITING_ON_OTHERS', 53]]);
 });
 
 test('checkOnce: streams output, stores the live usage reading, next check pauses on a refusal; skips are logged as periods', async () => {
