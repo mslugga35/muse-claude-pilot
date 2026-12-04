@@ -18,6 +18,21 @@ test('tasks addressed to the reading key arrive under for_you and are still work
   assert.deepEqual(harnessTasks(out.open, pc1), []);
 });
 
+test('for_you rows still go through every trust filter (untrusted creator, untrusted via, employer work)', () => {
+  const pc1 = { ...D, harnessNames: MACHINE_PROFILES.PC1.harnessNames };
+  const rows = boardOpenRows({ for_you: [
+    row('u1', { by: 'someone-else' }),
+    row('u2', { via: 'Random Bot' }),
+    row('u3', { title: 'Formgen 9A mapping' }),
+    row('ok1'),
+  ] });
+  assert.deepEqual(harnessTasks(rows, pc1).map((t) => t.id), ['ok1']);
+});
+
+test('non-array fields are ignored, not thrown on', () => {
+  assert.deepEqual(boardOpenRows({ for_you: 'x', open: { id: 'a' }, waiting: 3 }), []);
+});
+
 test('duplicates across for_you and open are kept once; malformed rows dropped', () => {
   const rows = boardOpenRows({ for_you: [row('a1')], open: [row('a1'), null, { id: 5 }, row('b2')] });
   assert.deepEqual(rows.map((t) => t.id), ['a1', 'b2']);

@@ -73,15 +73,16 @@ export function trackBlocked(state, blocked, now, home) {
  */
 export const BOARD_ROW_CAP = 100;
 export function boardOpenRows(out) {
+  const arr = (k) => (out && Array.isArray(out[k]) ? out[k] : []);
   const seen = new Set();
   const rows = [];
-  for (const t of [...((out && out.for_you) || []), ...((out && out.open) || [])]) {
+  for (const t of [...arr('for_you'), ...arr('open')]) {
     if (!t || typeof t.id !== 'string' || seen.has(t.id)) continue;
     seen.add(t.id);
     rows.push(t);
   }
-  const total = rows.length + (((out && out.waiting) || []).length);
-  if (total >= BOARD_ROW_CAP) rows.truncated = true;
+  // Raw response size, before cleanup, so duplicates or malformed rows can't hide a capped response.
+  if (arr('for_you').length + arr('open').length + arr('waiting').length >= BOARD_ROW_CAP) rows.truncated = true;
   return rows;
 }
 
