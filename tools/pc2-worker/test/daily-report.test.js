@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pcSection, dailyPost, parseDailyPost, renderReport } from '../daily-report.js';
+import { pcSection, dailyPost, parseDailyPost, renderReport, elapsedDayMinutes } from '../daily-report.js';
 
 const summary = (over = {}) => ({
   date: '2026-12-04', runs: 15, minutes: 164, outcomes: { EXITED_OK: 14, EXITED_ERROR: 1 },
@@ -11,16 +11,21 @@ const summary = (over = {}) => ({
 });
 
 test('pcSection splits time into working, idle, held and blocked hours', () => {
-  const s = pcSection(summary(), 'PC2', { finished: 4 });
+  const s = pcSection(summary(), 'PC2', { finished: 4, asOf: '2026-12-05T12:00:00Z' });
   assert.equal(s.runHours, 2.7);
   assert.equal(s.idleHours, 6); // 40 + 320 min
-  assert.equal(s.heldHours, 1);
-  assert.equal(s.blockedHours, 0.5);
-  assert.deepEqual(s.blockedBy, { LOW_MEMORY: 30 });
+  assert.equal(s.heldHours, 1.5); // AHEAD_OF_BUDGET 60 + LOW_MEMORY 30: making room for the owner, not a fault
+  assert.equal(s.blockedHours, 0);
+  assert.deepEqual(s.blockedBy, {});
   assert.equal(s.weeklyUsedPct, 43);
   assert.equal(s.weeklyLeftPct, 57);
   assert.equal(s.finished, 4);
-  assert.equal(s.unaccountedHours, 13.8);
+  assert.equal(s.unaccountedHours, 13.8); // a finished day counts 24 h
+  // A report made at 18:30 ET counts only the 18.5 h that have passed, not the rest of the day.
+  assert.equal(pcSection(summary(), 'PC2', { asOf: '2026-12-04T23:30:00Z' }).unaccountedHours, 8.3);
+  const b = pcSection(summary({ inactivity: { minutesByReason: { BOARD_READ_FAILED: 90 } } }), 'PC2', { asOf: '2026-12-05T12:00:00Z' });
+  assert.deepEqual(b.blockedBy, { BOARD_READ_FAILED: 90 });
+  assert.equal(b.blockedHours, 1.5);
   assert.equal(s.overage, false);
 });
 
@@ -35,10 +40,21 @@ test('missing or partial summaries do not throw', () => {
 test('daily post round-trips through the board body; the brief is never trusted', () => {
   const p = dailyPost(summary(), 'PC1');
   assert.match(p.brief, /^\[DAILY PC1 2026-12-04\] runs 15/);
-  assert.deepEqual(parseDailyPost({ brief: 'anything', body: p.body }), { machine: 'PC1', summary: summary() });
+  assert.deepEqual(parseDailyPost({ brief: 'anything', body: p.body, author: 'you' }), { machine: 'PC1', summary: summary() });
+  assert.equal(parseDailyPost({ body: p.body, author: 'someone-else' }), null, 'only the owner account');
+  const fromVia = { PC1: /^claude code pc1/i, PC2: /^pilot harness/i };
+  assert.ok(parseDailyPost({ body: p.body, author: 'you', via: 'Claude Code PC1 Worker' }, { fromVia }));
+  assert.equal(parseDailyPost({ body: p.body, author: 'you', via: 'Muse' }, { fromVia }), null, 'only that PC worker');
   assert.equal(parseDailyPost({ body: '{"kind":"daily-worker-summary","machine":"PC9","summary":{}}' }), null);
   assert.equal(parseDailyPost({ body: 'not json' }), null);
   assert.equal(parseDailyPost(null), null);
+});
+
+test('elapsed minutes of an ET day', () => {
+  assert.equal(elapsedDayMinutes('2026-12-04', '2026-12-04T23:30:00Z'), 18 * 60 + 30);
+  assert.equal(elapsedDayMinutes('2026-12-03', '2026-12-04T23:30:00Z'), 1440);
+  assert.equal(elapsedDayMinutes('2026-12-05', '2026-12-04T23:30:00Z'), 0);
+  assert.equal(elapsedDayMinutes('2026-12-04', 'garbage'), 1440);
 });
 
 test('combined report uses the freshest usage reading and flags paid extra usage', () => {

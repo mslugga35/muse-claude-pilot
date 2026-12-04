@@ -9,14 +9,26 @@
 const DAY_MIN = 24 * 60;
 // Why a check did not start a run. "idle" = nothing eligible to do; "held" = deliberately waiting (pace / owner budget);
 // everything else is "blocked" (a fault or a guard that stopped work that existed).
+// LOW_MEMORY / CPU_BUSY / PAUSED are the worker making room for the owner, not faults, so they count as held.
 const IDLE = new Set(['NO_HARNESS_TASKS', 'ALL_ATTEMPTED_RECENTLY', 'ALL_WAITING_ON_OTHERS', 'MIN_GAP', 'OUT_OF_WINDOW', 'RUN_IN_PROGRESS']);
-const HELD = new Set(['AHEAD_OF_BUDGET', 'PROBE_WAIT']);
+const HELD = new Set(['AHEAD_OF_BUDGET', 'PROBE_WAIT', 'LOW_MEMORY', 'CPU_BUSY', 'PAUSED']);
+
+/** Minutes of the ET day `date` that had passed at asOf (a whole day once asOf is a later date). */
+export function elapsedDayMinutes(date, asOf) {
+  const t = Date.parse(asOf);
+  if (!Number.isFinite(t)) return DAY_MIN;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  const today = `${p.year}-${p.month}-${p.day}`;
+  if (String(date) < today) return DAY_MIN;
+  if (String(date) > today) return 0;
+  return Number(p.hour) * 60 + Number(p.minute);
+}
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** One PC's numbers for the report, from its usage-summary "today" block. finished = tasks it closed that day. */
-export function pcSection(summary, machine, { finished = null } = {}) {
+export function pcSection(summary, machine, { finished = null, asOf = null } = {}) {
   if (!summary || typeof summary !== 'object') return { machine, missing: true };
   const byReason = (summary.inactivity && summary.inactivity.minutesByReason) || {};
   let idle = 0; let held = 0; let blocked = 0; const blockedBy = {};
@@ -43,7 +55,7 @@ export function pcSection(summary, machine, { finished = null } = {}) {
     blockedHours: round1(blocked / 60),
     blockedBy,
     // Time the log does not explain (e.g. the PC was off or asleep, or checks that log no period).
-    unaccountedHours: round1(Math.max(0, DAY_MIN - runMin - idle - held - blocked) / 60),
+    unaccountedHours: round1(Math.max(0, elapsedDayMinutes(summary.date, asOf || summary.generatedAt) - runMin - idle - held - blocked) / 60),
     weeklyUsedPct: usedPct,
     weeklyLeftPct: usedPct === null ? null : Math.max(0, 100 - usedPct),
     resetsAt,
@@ -62,12 +74,16 @@ export function dailyPost(summary, machine) {
   return { brief, body: JSON.stringify({ kind: 'daily-worker-summary', v: 1, machine, summary }) };
 }
 
-/** Reads a "[DAILY <PC> <date>]" post back into { machine, summary }, or null. Only the JSON body is trusted, not the brief. */
-export function parseDailyPost(row) {
-  if (!row || typeof row.body !== 'string') return null;
+/**
+ * Reads a "[DAILY <PC> <date>]" post back into { machine, summary }, or null. Only the JSON body is used, and only from
+ * the owner's own account (author 'you') and, when given, from that PC's worker label (via must match fromVia[machine]).
+ */
+export function parseDailyPost(row, { fromVia = null } = {}) {
+  if (!row || typeof row.body !== 'string' || row.author !== 'you') return null;
   try {
     const o = JSON.parse(row.body);
     if (!o || o.kind !== 'daily-worker-summary' || !/^PC[12]$/.test(String(o.machine)) || !o.summary || typeof o.summary !== 'object') return null;
+    if (fromVia && !(fromVia[o.machine] instanceof RegExp && fromVia[o.machine].test(String(row.via || '')))) return null;
     return { machine: o.machine, summary: o.summary };
   } catch { return null; }
 }
@@ -88,7 +104,7 @@ export function renderReport(sections, { date, generatedAt = new Date().toISOStr
     if (s.missing) { lines.push(`${s.machine}: no report received today.`, ''); continue; }
     lines.push(`${s.machine}`);
     lines.push(`  Finished assignments: ${s.finished ?? 'not counted'}   Runs: ${s.runs} (${s.okRuns} ended normally)`);
-    lines.push(`  Hours: working ${s.runHours}, idle (nothing eligible) ${s.idleHours}, held for your budget ${s.heldHours}, blocked ${s.blockedHours}, not logged ${s.unaccountedHours}`);
+    lines.push(`  Hours: working ${s.runHours}, idle (nothing eligible) ${s.idleHours}, held for you (budget, memory, CPU, pause) ${s.heldHours}, blocked ${s.blockedHours}, not logged ${s.unaccountedHours}`);
     if (Object.keys(s.blockedBy).length) lines.push(`  Blocked by: ${Object.entries(s.blockedBy).map(([r, m]) => `${r} ${round1(m / 60)} h`).join(', ')}`);
     const a = s.alerts || {};
     const flags = [a.fuseHit && 'daily run cap reached', a.usageCeilingHit && 'weekly ceiling reached', a.circuitOpened && 'repeated failures paused it', a.lowMemoryStreak && 'long low-memory stretch', s.overage && 'PAID EXTRA USAGE ON'].filter(Boolean);
