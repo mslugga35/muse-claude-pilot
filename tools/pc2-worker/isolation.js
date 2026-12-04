@@ -44,13 +44,24 @@ export function parseDevTask(title) {
 export function forbiddenPath(rel) {
   const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces
   if (parts.some((p) => !p || p.includes(':') || p.includes('~') || ['.git', '.github', '.claude', '.husky', '.vscode', '.devcontainer', 'node_modules'].includes(p))) return true;
-  return /^(\.gitmodules|\.gitattributes|\.gitconfig|\.mcp\.json|claude(\.local)?\.md|agents\.md|\.npmrc|\.env(\..*)?|\.dev\.vars(\..*)?)$/.test(parts[parts.length - 1]);
+  return /^(\.gitmodules|\.gitattributes|\.gitconfig|\.mcp\.json|claude(\.local)?\.md|agents\.md|codeowners|\.npmrc|\.env(\..*)?|\.dev\.vars(\..*)?)$/.test(parts[parts.length - 1]);
 }
 /** Is this an ordinary file inside the run's own clone? */
 export function editableFile(file, root) {
   if (!root || typeof file !== 'string' || !path.win32.isAbsolute(file)) return false;
   const rel = path.win32.relative(path.win32.resolve(root), path.win32.resolve(file));
   return !!rel && !rel.startsWith('..') && !path.win32.isAbsolute(rel) && !forbiddenPath(rel);
+}
+/** Read, Glob and Grep of a development run stay inside its own clone: what it reads can end up in a public repo. */
+function readsInside(tool, input, root) {
+  const inside = (p) => {
+    if (typeof p !== 'string' || /^[\\/]{2}/.test(p)) return false;
+    const rel = path.win32.relative(path.win32.resolve(root), path.win32.resolve(root, p));
+    return !rel.startsWith('..') && !path.win32.isAbsolute(rel);
+  };
+  if (/^read$/i.test(tool)) return inside(input.file_path);
+  if (input.path !== undefined && !inside(input.path)) return false;
+  return [/^glob$/i.test(tool) ? input.pattern : undefined, input.glob].every((g) => g === undefined || (typeof g === 'string' && !/\.\.|^[\\/~]|:/.test(g)));
 }
 const READ_KEYS = ['action', 'crosswalk', 'peek', 'scope', 'filter', 'cursor', 'budget_tokens', 'limit', 'query', 'agent'];
 const REPO = '-R mslugga35/[A-Za-z0-9][A-Za-z0-9._-]*';
@@ -65,6 +76,7 @@ const BASH_FORMS = [
 function reviewBlock(tool, input, taskId, devRoot) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
+    if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
     // Its edits can end up in a public repo, so it sees its own task and nothing else on the private board.
     if (/^mcp__/i.test(tool) && !(tool === 'mcp__crosswalk__tasks' && ['get', 'claim', 'release', 'block'].includes(input.action) && taskId && input.id === taskId)) return 'a development run may only read, claim, release or block its own task';
   }
@@ -72,6 +84,8 @@ function reviewBlock(tool, input, taskId, devRoot) {
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
   if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, release, block or finish its own task';
   if (tool === 'mcp__crosswalk__post') {
+    // The daily numbers are posted by fixed code only; a run may not imitate them or take their one-per-day key.
+    if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*daily-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
     if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
     if (input.agent !== undefined && !(typeof input.agent === 'string' && /^claude code pc[12]$/i.test(input.agent))) return 'a post may only carry the worker\'s own name';
     if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';

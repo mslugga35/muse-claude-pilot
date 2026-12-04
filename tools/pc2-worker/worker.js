@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { reviewReaderPath } from './isolation.js';
 import { dailyPost } from './daily-report.js';
-import { parseDevTask, prepare, publish } from './dev-run.js';
+import { parseDevTask, prepare, publish, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, harnessTasks, lowMemoryStreakJustHit } from './lib.js';
@@ -261,6 +261,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try { dev = { ...dev, clone: await devImpl.prepare({ workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo }) }; } catch (e) {
         const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
+        if (e.message === ALREADY) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, ALREADY); } catch { /* tried again next time */ }
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
@@ -393,7 +394,7 @@ export function reviewToolArgs() {
 export async function cpuPercent(ms = 4000) {
   const read = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y, 0); return { idle: a.idle + c.times.idle, total: a.total + t }; }, { idle: 0, total: 0 });
   const a = read(); await new Promise((r) => { setTimeout(r, ms); }); const b = read();
-  return b.total > a.total ? Math.round(100 * (1 - (b.idle - a.idle) / (b.total - a.total))) : 0;
+  return b.total > a.total ? Math.round(100 * (1 - (b.idle - a.idle) / (b.total - a.total))) : 100; // no reading: wait
 }
 
 /** Development run (owner v55): read and edit files in the current folder, and its own board task. No Bash, git, GitHub, web or agents. */

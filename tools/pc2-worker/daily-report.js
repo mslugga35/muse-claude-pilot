@@ -25,7 +25,9 @@ export function elapsedDayMinutes(date, asOf) {
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;
-const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+// The numbers arrive in a board post, so every value is bounded and no free text reaches the owner's email.
+const num = (v) => (Number.isFinite(Number(v)) ? Math.min(100000, Math.max(0, Number(v))) : 0);
+const isoTime = (v) => { const t = Number(v); return t > 0 && t < 4102444800000 ? new Date(t).toISOString() : null; };
 
 /** One PC's numbers for the report, from its usage-summary "today" block. finished = tasks it closed that day. */
 export function pcSection(summary, machine, { finished = summary?.finished ?? null, asOf = null } = {}) {
@@ -36,19 +38,19 @@ export function pcSection(summary, machine, { finished = summary?.finished ?? nu
     const m = num(mins);
     if (IDLE.has(reason)) idle += m;
     else if (HELD.has(reason)) held += m;
-    else { blocked += m; blockedBy[reason] = m; }
+    else { blocked += m; blockedBy[/^[A-Z][A-Z_]{1,39}$/.test(reason) ? reason : 'OTHER'] = m; }
   }
   const runMin = num(summary.minutes);
   const reading = summary.latestUsageReading || null;
   const week = reading && reading.windows && reading.windows.seven_day;
-  const usedPct = week && Number.isFinite(Number(week.utilization)) ? Math.round(Number(week.utilization) * 100) : null;
-  const resetsAt = week && week.resetsAt ? new Date(Number(week.resetsAt)).toISOString() : (reading && reading.resetsAt ? new Date(Number(reading.resetsAt)).toISOString() : null);
+  const usedPct = week && Number.isFinite(Number(week.utilization)) ? Math.round(num(week.utilization) * 100) : null;
+  const resetsAt = isoTime((week && week.resetsAt) || (reading && reading.resetsAt));
   return {
     machine,
-    date: String(summary.date || ''),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(summary.date) ? summary.date : '',
     runs: num(summary.runs),
     okRuns: num(summary.outcomes && summary.outcomes.EXITED_OK),
-    finished: finished !== null && finished !== undefined && Number.isFinite(Number(finished)) ? Number(finished) : null,
+    finished: finished !== null && finished !== undefined && Number.isFinite(Number(finished)) ? num(finished) : null,
     runHours: round1(runMin / 60),
     idleHours: round1(idle / 60),
     heldHours: round1(held / 60),
@@ -76,14 +78,14 @@ export function dailyPost(summary, machine) {
 
 /**
  * Reads a "[DAILY <PC> <date>]" post back into { machine, summary }, or null. Only the JSON body is used, and only from
- * the owner's own account (author 'you') and, when given, from that PC's worker label (via must match fromVia[machine]).
+ * the owner's own account (author 'you') and only from that PC's worker label (via must match fromVia[machine]).
  */
-export function parseDailyPost(row, { fromVia = null } = {}) {
+export function parseDailyPost(row, { fromVia } = {}) {
   if (!row || typeof row.body !== 'string' || row.author !== 'you') return null;
   try {
     const o = JSON.parse(row.body);
     if (!o || o.kind !== 'daily-worker-summary' || !/^PC[12]$/.test(String(o.machine)) || !o.summary || typeof o.summary !== 'object') return null;
-    if (fromVia && !(fromVia[o.machine] instanceof RegExp && fromVia[o.machine].test(String(row.via || '')))) return null;
+    if (!(fromVia?.[o.machine] instanceof RegExp && fromVia[o.machine].test(String(row.via || '')))) return null;
     return { machine: o.machine, summary: o.summary };
   } catch { return null; }
 }

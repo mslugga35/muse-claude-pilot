@@ -642,7 +642,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: Object.keys(blocked).length ? blocked : undefined };
   }
   if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedOut };
-  if (freeMemoryMB < cfg.minFreeMemoryMB) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedOut };
+  if (!(freeMemoryMB >= cfg.minFreeMemoryMB)) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedOut };
   return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, blocked: blockedOut };
 }
 

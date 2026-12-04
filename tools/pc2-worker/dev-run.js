@@ -7,8 +7,15 @@ import { execFile } from 'node:child_process';
 import { DEV_REPOS, parseDevTask, forbiddenPath } from './isolation.js';
 
 export { DEV_REPOS, parseDevTask };
+export const ALREADY = 'a branch for this task already exists';
 const MAX_FILES = 60; const MAX_BYTES = 1024 * 1024;
-const SECRET = /(sk-ant-[\w-]{20}|sk_(live|test)_\w{16}|sb_secret_\w{10}|gh[pousr]_\w{30}|github_pat_\w{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
+const SECRET = /(eyJ[\w-]{10,}\.[\w-]{10,}|bearer\s+[\w.~+/-]{20}|sk-ant-[\w-]{20}|sk_(live|test)_\w{16}|sb_secret_\w{10}|gh[pousr]_\w{30}|github_pat_\w{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)/i;
+/** Known key shapes, this worker's own keys, and any long random-looking string. Checked on added text only. */
+export function looksSecret(text, env = process.env) {
+  if (SECRET.test(text)) return true;
+  if (Object.entries(env).some(([k, v]) => /KEY|TOKEN|SECRET|PASS/i.test(k) && String(v).length >= 12 && text.includes(v))) return true;
+  return (text.match(/[A-Za-z0-9_+=-]{32,}/g) || []).some((s) => /[a-z]/.test(s) && /[A-Z]/.test(s) && (s.match(/\d/g) || []).length >= 3);
+}
 // Nothing a clone contains may run code here: no hooks, no fsmonitor, no symlinks, no submodules.
 const SAFE = ['-c', 'core.hooksPath=NUL', '-c', 'core.fsmonitor=false', '-c', 'core.symlinks=false', '-c', 'submodule.recurse=false', '-c', 'commit.gpgsign=false'];
 
@@ -28,6 +35,8 @@ export function cloneDir(workDir, taskId) {
 export async function prepare({ workDir, taskId, repo, run = tool }) {
   if (!DEV_REPOS.includes(repo)) throw new Error('repo not allowed');
   const dir = cloneDir(workDir, taskId);
+  // An earlier run already pushed for this task: never spend a second AI run on a push that would be refused.
+  if ((await run('git', [...SAFE, 'ls-remote', '--heads', `https://github.com/mslugga35/${repo}.git`, `refs/heads/pc1/${taskId}`])).trim()) throw new Error(ALREADY);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   await run('git', [...SAFE, 'clone', '--quiet', '--depth', '1', '--no-recurse-submodules', `https://github.com/mslugga35/${repo}.git`, dir]);
@@ -55,8 +64,9 @@ export async function publish({ clone, taskId, repo, title, run = tool }) {
     if (!fs.existsSync(p)) continue; // deleted
     const st = fs.lstatSync(p);
     if (!st.isFile() || st.size > MAX_BYTES) return { refused: 'file too large or not a plain file' };
-    if (SECRET.test(fs.readFileSync(p, 'latin1'))) return { refused: 'looks like a secret' };
   }
+  const added = (await git('diff', '--cached', '-U0', '--no-renames', '--no-ext-diff', '--no-textconv', '--text')).split('\n').filter((l) => l.startsWith('+')).join('\n');
+  if (looksSecret(`${files.join('\n')}\n${title}\n${added}`)) return { refused: 'looks like a secret' };
   const name = clean(title, 80).replace(/\n/g, ' ') || taskId;
   await git('-c', 'user.name=mslugga35', '-c', 'user.email=200022958+mslugga35@users.noreply.github.com', 'commit', '--quiet', '--no-verify', '-m', `${name} (${taskId})`);
   const sha = (await git('rev-parse', 'HEAD')).trim();

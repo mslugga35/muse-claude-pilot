@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { prepare, publish, tool, parseDevTask, DEV_REPOS } from '../dev-run.js';
+import { prepare, publish, looksSecret, ALREADY, tool, parseDevTask, DEV_REPOS } from '../dev-run.js';
 import { guardDecision, forbiddenPath, editableFile } from '../isolation.js';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, resolveProfile } from '../lib.js';
 import { checkOnce, devToolArgs } from '../worker.js';
@@ -42,6 +42,11 @@ test('the guard gives a development run files and its own task, no shell; a revi
   for (const [t, i] of [['tasks', { action: 'done', id: 'a1' }], ['tasks', { action: 'list' }], ['tasks', { action: 'get', id: 'b1' }], ['read', { action: 'all', crosswalk: 'museclaudepilot' }], ['post', { crosswalk: 'museclaudepilot', brief: 'x' }]]) assert.equal(g(`mcp__crosswalk__${t}`, i), true, JSON.stringify(i));
   assert.equal(g('mcp__crosswalk__tasks', { action: 'get', id: 'a1' }), false);
   assert.equal(g('Edit', { file_path: `${devRoot}\\src\\a.ts` }, { taskId: 'a1' }), true, 'review run');
+  for (const [t, i, blocked] of [['Read', { file_path: `${devRoot}\\src\\a.ts` }, false], ['Read', { file_path: 'C:\\Users\\w\\state.json' }, true], ['Read', { file_path: `${devRoot}\\..\\b1\\x` }, true], ['Read', {}, true],
+    ['Grep', { pattern: 'a.*b' }, false], ['Grep', { pattern: 'x', path: 'src' }, false], ['Grep', { pattern: 'x', path: '..' }, true], ['Grep', { pattern: 'x', path: 'C:\\Users\\w' }, true], ['Grep', { pattern: 'x', path: '\\\\?\\C:\\Users' }, true],
+    ['Glob', { pattern: '**/*.ts' }, false], ['Glob', { pattern: '../**' }, true], ['Glob', { pattern: 'C:/Users/**' }, true], ['Glob', { pattern: '*', path: `${devRoot}2` }, true]]) assert.equal(g(t, i), blocked, `${t} ${JSON.stringify(i)}`);
+  for (const i of [{ brief: '[DAILY PC1 2026-12-04] x' }, { brief: 'x', body: '{"kind":"daily-worker-summary"}' }, { brief: 'x', idempotency_key: 'daily-PC1-2026-12-04' }]) assert.equal(g('mcp__crosswalk__post', { crosswalk: 'museclaudepilot', body: 'y', ...i }, { taskId: 'a1' }), true, JSON.stringify(i));
+  assert.equal(g('mcp__crosswalk__post', { crosswalk: 'museclaudepilot', brief: 'x', body: 'y' }, { taskId: 'a1' }), false);
   const a = devToolArgs();
   assert.equal(a[a.indexOf('--tools') + 1], 'Read,Glob,Grep,Edit,Write,ToolSearch');
   assert.ok(!a.join(' ').includes('Bash'));
@@ -71,6 +76,14 @@ test('an ordinary edit goes to pc1/<task> as a pull request; main is untouched a
   assert.equal(push.length, 1);
   assert.ok(push[0].at(-1) === 'HEAD:refs/heads/pc1/abc123' && !push[0].some((x) => /force|^\+/.test(x)));
   assert.ok(!JSON.stringify(s.calls.find((c) => c[0] === 'gh')).includes('@claude'), 'no mention can start a paid GitHub run');
+});
+
+test('secrets are refused in any added text, ordinary code is not; a task that already has a branch is not run again', async () => {
+  for (const t of ['authorization: Bearer abcdefghijklmnopqrstuv', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.x', 'k = "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY"']) assert.equal(looksSecret(t, {}), true, t);
+  assert.equal(looksSecret('value plain-own-key-value', { MY_KEY: 'plain-own-key-value' }), true);
+  for (const t of ['export function aVeryLongCamelCaseFunctionNameWithoutAnyDigits() {}', 'sha 0123456789abcdef0123456789abcdef01234567', 'docs/engineering-notes/2026-12-04-some-longer-file-name.md']) assert.equal(looksSecret(t, {}), false, t);
+  const s = sandbox(); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); await s.finish(c);
+  await assert.rejects(s.start(), { message: ALREADY });
 });
 
 test('a run that touches anything protected, adds a secret, commits by itself or changes git settings pushes nothing', async () => {
