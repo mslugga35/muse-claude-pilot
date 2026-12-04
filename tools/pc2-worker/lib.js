@@ -1,3 +1,4 @@
+import { isEmployerTask } from './isolation.js';
 // PC2 worker: pure decision logic (no I/O), so every rule is unit-tested.
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
 import { inWakeWindow, wallClock, parseWhen, DEFAULTS as POLLER } from '../wake-poller/lib.js';
@@ -117,6 +118,7 @@ export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
     .filter((t) => cfg.harnessNames.includes(String(t.for || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()))
+    .filter((t) => !isEmployerTask(t)) // employer isolation in code: refused before any AI run, logged by refusedTasks
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
 

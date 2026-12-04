@@ -218,10 +218,21 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
+/** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
+export function writeIsolationSettings(home) {
+  const guard = fileURLToPath(new URL('./isolation.js', import.meta.url));
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"`, timeout: 15 }] }] } };
+  const file = path.join(home, 'isolation-settings.json');
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
+  return file;
+}
+
 function runClaude({ home, cfg, taskId, spawnImpl }) {
   const promptFile = path.join(home, 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
-  const args = ['-p', runPrompt(taskId), '--append-system-prompt-file', promptFile, '--permission-mode', 'auto',
+  // Employer isolation in code: every tool call of the run passes isolation.js as a PreToolUse hook (exit 2 = blocked).
+  const settingsFile = writeIsolationSettings(home);
+  const args = ['-p', runPrompt(taskId), '--append-system-prompt-file', promptFile, '--settings', settingsFile, '--permission-mode', 'auto',
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);
