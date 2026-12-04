@@ -56,7 +56,7 @@ if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
 foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
-foreach ($f in 'lib.js', 'worker.js', 'isolation.js', 'guard.js', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
+foreach ($f in 'lib.js', 'worker.js', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
 & git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
@@ -93,7 +93,7 @@ try {
   if (Test-Path $base) { Remove-Item -Recurse -Force $base }
   foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
   New-Item -ItemType Directory -Force -Path (Join-Path $base 'setup') | Out-Null
-  Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js') (Join-Path $app 'pc2-worker')
+  Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'board-headers.ps1') (Join-Path $app 'pc2-worker')
   Copy-Item -Force (Join-Path $tools 'wake-poller\lib.js'), (Join-Path $tools 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
   Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
   Copy-Item -Force (Join-Path $PSScriptRoot 'identity-child.ps1'), (Join-Path $PSScriptRoot 'identity-proof.ps1') (Join-Path $base 'setup')

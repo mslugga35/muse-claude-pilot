@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isEmployerTask, guardDecision } from '../isolation.js';
 import { harnessTasks, WORKER_DEFAULTS as D, MACHINE_PROFILES } from '../lib.js';
-import { writeIsolationSettings } from '../worker.js';
+import { writeIsolationSettings, writeBoardMcpConfig } from '../worker.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +43,19 @@ test('every headless run gets the guard as a PreToolUse hook on all tools', () =
   assert.match(h.hooks[0].command, /guard\.js"( --legacy)?$/);
 });
 
-test('cross-PC review: [REVIEW] tasks from the other worker are accepted; own-worker or non-review tasks are not', () => {
+test('board sign-in uses the key helper (env scrub blanks ${...} headers); tools cannot reach the helper or stored keys', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-'));
+  const { crosswalk, ...others } = JSON.parse(fs.readFileSync(writeBoardMcpConfig(home), 'utf8')).mcpServers;
+  assert.deepEqual(others, {});
+  assert.equal(crosswalk.headers, undefined);
+  const helper = crosswalk.headersHelper.match(/-File "([^"]+)"$/)[1];
+  assert.ok(fs.existsSync(helper), helper);
+  for (const command of [`powershell -File "${helper}"`, 'type C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\creds\\crosswalk-key.bin']) {
+    assert.equal(guardDecision(JSON.stringify({ tool_name: 'Bash', tool_input: { command } })).block, true, command);
+  }
+});
+
+test('cross-PC review:[REVIEW] tasks from the other worker are accepted; own-worker or non-review tasks are not', () => {
   const row = (id, via, title, forName = D.harnessNames[0]) => ({ id, title, status: 'open', for: forName, by: 'you', via, created_at: '2026-12-01T00:00:00Z' });
   // PC2 (default profile): accepts PC1 worker's [REVIEW] task, refuses PC1's other tasks and its own tasks
   assert.deepEqual(harnessTasks([row('r1', 'Claude Code PC1', '[REVIEW] PR #40 @abc'), row('r2', 'Claude Code PC1', 'Deploy x'), row('r3', 'Pilot Harness (Claude Code PC2)', '[REVIEW] own')]).map((x) => x.id), ['r1']);

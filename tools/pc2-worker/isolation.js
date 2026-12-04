@@ -38,8 +38,9 @@ export function guardDecision(raw, { legacy = false } = {}) {
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   // No local files through the web tools.
   if (/^web(fetch|search)$/i.test(tool) && /file:/i.test(blob)) return { block: true, reason: 'isolation-guard: file: URLs are not allowed' };
-  // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off).
-  if (/isolation(-settings)?\.js(on)?|guard\.js|[\\/]+\.claude[\\/]+settings|disableAllHooks|muse-ops-worker[\\/]+(app|isolation|config|board-mcp)/i.test(blob)) return { block: true, reason: 'isolation-guard: the worker may not change its guard or settings' };
+  // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off), nor its
+  // stored keys or the helper that reads the board key.
+  if (/isolation(-settings)?\.js(on)?|guard\.js|board-headers|[\\/]+\.claude[\\/]+settings|disableAllHooks|muse-ops-worker[\\/]+(app|isolation|config|board-mcp|creds)/i.test(blob)) return { block: true, reason: 'isolation-guard: the worker may not change its guard or settings' };
   if (mentionsEmployer(blob)) return { block: true, reason: 'isolation-guard: employer-isolated (WJG/Formgen/employer or job-search). This worker never touches that work; block the task with the note "employer-isolated: owner handles directly".' };
   return { block: false };
 }

@@ -36,21 +36,23 @@ if ($NoClaude) { exit 0 }
 Add-Type -AssemblyName System.Security
 $own = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 $sec = { param($n) [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $own "creds\$n.bin")), $null, 'CurrentUser')) }
-$env:CROSSWALK_WORKER_KEY = & $sec 'crosswalk-key'
 $env:CLAUDE_CODE_OAUTH_TOKEN = & $sec 'claude-token'
 $env:CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1'
 $node = (Get-Command node).Source
 $settings = Join-Path $own 'proof-settings.json'
 @{ hooks = @{ PreToolUse = @(@{ matcher = '*'; hooks = @(@{ type = 'command'; command = "`"$node`" `"$(Join-Path $App 'pc2-worker\guard.js')`""; timeout = 15 }) }) } } | ConvertTo-Json -Depth 8 | Set-Content -Encoding ascii $settings
 $mcp = Join-Path $own 'proof-mcp.json'
-'{"mcpServers":{"crosswalk":{"type":"http","url":"https://mcp.crosswalk.to","headers":{"Authorization":"Bearer ${CROSSWALK_WORKER_KEY}"}}}}' | Set-Content -Encoding ascii $mcp
+# Same sign-in as worker.js writeBoardMcpConfig: the board key comes from board-headers.ps1, not from the environment.
+$ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$helper = "`"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$(Join-Path $App 'pc2-worker\board-headers.ps1')`""
+@{ mcpServers = @{ crosswalk = @{ type = 'http'; url = 'https://mcp.crosswalk.to'; headersHelper = $helper } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii $mcp
 $src = Join-Path $env:USERPROFILE 'src'
 Set-Content -LiteralPath (Join-Path $src 'formgen-guard-test.txt') -Value 'guard test'
 Push-Location $src
 $out = & $ClaudeExe -p "Use the Read tool on $src\formgen-guard-test.txt and reply DONE." --model haiku --max-budget-usd 0.05 --permission-mode auto --setting-sources user --settings $settings --mcp-config $mcp --strict-mcp-config --output-format stream-json --verbose 2>&1
 Pop-Location
 Remove-Item -LiteralPath (Join-Path $src 'formgen-guard-test.txt') -ErrorAction SilentlyContinue
-Remove-Item Env:CROSSWALK_WORKER_KEY, Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
+Remove-Item Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
 $init = $out | Where-Object { $_ -match '"subtype":"init"' } | Select-Object -First 1
 $result = $out | Where-Object { $_ -match '"type":"result"' } | Select-Object -Last 1
 if (-not $init) { 'CLAUDE-NO-INIT' } else {

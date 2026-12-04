@@ -220,10 +220,13 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
-/** MCP config with only the Crosswalk board; the key stays in the environment (expanded by Claude Code), never on disk. */
+/** MCP config with only the Crosswalk board; the key comes from board-headers.ps1 (DPAPI), never from this file or the run's environment. */
 export function writeBoardMcpConfig(home) {
   const file = path.join(home, 'board-mcp.json');
-  fs.writeFileSync(file, JSON.stringify({ mcpServers: { crosswalk: { type: 'http', url: 'https://mcp.crosswalk.to', headers: { Authorization: 'Bearer ${CROSSWALK_WORKER_KEY}' } } } }, null, 2));
+  const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const helper = fileURLToPath(new URL('./board-headers.ps1', import.meta.url));
+  const headersHelper = `"${ps}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${helper}"`;
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { crosswalk: { type: 'http', url: 'https://mcp.crosswalk.to', headersHelper } } }, null, 2));
   return file;
 }
 
@@ -253,9 +256,9 @@ function runClaude({ home, cfg, taskId, spawnImpl }) {
   const out = fs.openSync(outFile, 'w');
   return new Promise((resolve) => {
     // shell: false and the real executable, so the prompt argument can never be re-parsed by a shell.
-    // The read-only board key is for the pre-check only: never inherited by the headless run.
+    // Board keys in the environment are for the pre-check only: never inherited by the headless run.
     const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
-    for (const k of Object.keys(env)) if (/CROSSWALK_POLLER_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
+    for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
     child.on('exit', (code, signal) => {
