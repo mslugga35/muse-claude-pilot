@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, CrosswalkBoard, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
+  normalizeCause, dedupeKey, redactSecrets, parseOutput, processPoll, run, CrosswalkBoard, parseLinkedTaskId, parseTaskInfo, parseId, loadState, saveState, acquireLock, tagFor, SSH_ARGS, sshRunner, REMOTE_COMMAND, CONFIG,
 } from '../autofail.js';
 
 const T0 = Date.parse('2026-12-04T15:00:00Z');
@@ -19,14 +19,23 @@ const alertLine = (job, cause, ms) => `/var/log/dailyai-cron/${job}.log:${stamp(
 const okLine = (job, ms) => `/var/log/dailyai-cron/${job}.log:${stamp(ms)} [${job}] OK (12 picks)`;
 
 function fakeBoard({ failAdd = false, lostReply = false } = {}) {
-  const b = { tasks: [], posts: [], done: [], reopened: [], n: 0 };
+  const b = { tasks: [], posts: [], done: [], reopened: [], n: 0, anchors: new Map(), anchorCalls: 0, failAnchor: false, failOpen: false };
+  b.postAnchor = async ({ idempotencyKey }) => {
+    b.anchorCalls += 1; if (b.failAnchor) throw new Error('anchor post failed');
+    if (!b.anchors.has(idempotencyKey)) b.anchors.set(idempotencyKey, `an${b.anchors.size + 1}`); // a retry returns the first post
+    return b.anchors.get(idempotencyKey);
+  };
   b.addTask = async (t) => {
     if (failAdd) throw new Error('board down');
     b.n += 1; b.tasks.push({ ...t, id: `tk${b.n}` });
     if (lostReply) throw new Error('reply lost');
     return `tk${b.n}`;
   };
-  b.findByTag = async (tag) => b.tasks.find((t) => t.details.includes(tag))?.id ?? null;
+  b.findLinkedTask = async (anchorId) => {
+    if (b.failOpen) throw new Error('open failed');
+    const t = b.tasks.find((x) => x.post === anchorId);
+    return t ? { id: t.id, title: t.title, done: !!t.done } : null;
+  };
   b.addPost = async (p) => { b.posts.push(p); };
   b.doneTask = async (id, note) => { b.done.push({ id, note }); };
   b.reopenTask = async (id) => { b.reopened.push(id); };
@@ -276,18 +285,9 @@ test('pending key whose add never reached the board creates ONE task with the sa
   assert.equal(good.tasks.length, 1); assert.ok(good.tasks[0].details.includes(tag));
 });
 
-test('board search failure while pending creates nothing (fail closed)', async () => {
-  const st = fresh(); const b = fakeBoard({ lostReply: true });
-  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
-  await poll(st, b, output({ alerts }), at(0));
-  b.findByTag = async () => { throw new Error('search down'); };
-  const r = await poll(st, b, output({ alerts }), at(5));
-  assert.equal(r.errors.length, 1); assert.equal(b.tasks.length, 1);
-});
-
 test('persist throwing after a successful add: the pending tag is already on disk, so the next process adopts', async () => {
   const st = fresh(); const b = fakeBoard(); let calls = 0; let disk = null;
-  const persist = () => { calls += 1; if (calls === 2) throw new Error('disk full'); disk = JSON.stringify(st); };
+  const persist = () => { calls += 1; if (calls === 3) throw new Error('disk full'); disk = JSON.stringify(st); };
   const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
   const r = await processPoll({ parsed: parseOutput(output({ alerts }), at(0)), state: st, board: b, now: at(0), persist });
   assert.equal(b.tasks.length, 1); assert.equal(r.errors.length, 1);
@@ -386,57 +386,139 @@ test('rollup post idempotency key hashes the sorted key list (different set, dif
   assert.equal(keys.length, 2); assert.notEqual(keys[0], keys[1]); assert.match(keys[0], /^autofail-roll-2026-12-04-[0-9a-f]{16}$/);
 });
 
-// ---------- findByTag paging ----------
-function pagedBoard(pages, { failOnPage = -1 } = {}) {
-  const b = new CrosswalkBoard({ key: 'k' }); const calls = [];
-  b.tool = async (name, args) => {
-    calls.push({ name, args });
-    if (name === 'tasks') return JSON.stringify({ id: args.id, details: 'x autofail:aaaaaaaaaaaa' });
-    const i = args.cursor === undefined ? 0 : Number(args.cursor);
-    if (i === failOnPage) throw new Error('read failed');
-    return JSON.stringify({ open: pages[i], next_cursor: i + 1 < pages.length ? String(i + 1) : null });
-  };
-  b.calls = calls; return b;
-}
-const row = (id, createdMs, extra = {}) => ({ id, title: 'other', details: 'd', created_at: new Date(createdMs).toISOString(), ...extra });
-const SINCE = T0;
-const TAG = 'autofail:aaaaaaaaaaaa';
 
-test('findByTag: match found on page 2 (cursor used, newest first)', async () => {
-  const b = pagedBoard([[row('n1', T0 + 1000), row('n2', T0 + 900)], [row('hit1', T0 + 500, { details: `... Tag: ${TAG}` })]]);
-  assert.equal(await b.findByTag(TAG, SINCE), 'hit1');
-  assert.equal(b.calls.length, 2); assert.equal(b.calls[1].args.cursor, '1'); assert.equal(b.calls[0].args.crosswalk, 'museclaudepilot/tasks');
+// ---------- review round 2 ----------
+test('ReDoS: 50k-character pathological inputs redact in under 50 ms each', () => {
+  const inputs = ['a'.repeat(50000), 'key'.repeat(17000), `token${' '.repeat(50000)}`, `key=${'"'.repeat(50000)}`, `${'k'.repeat(25000)}key${'e'.repeat(25000)}`, 'key: '.repeat(10000), `password="${'x '.repeat(25000)}`];
+  for (const input of inputs) {
+    const t0 = process.hrtime.bigint(); redactSecrets(input); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 50, `took ${ms} ms for ${input.slice(0, 12)}`);
+  }
+  assert.ok(redactSecrets('x'.repeat(5000)).length <= 2003);
+  assert.equal(redactSecrets('a\nSTRIPE_SECRET_KEY=abc').split('\n')[1], 'STRIPE_SECRET_KEY=[REDACTED]');
 });
 
-test('findByTag: tag in the title matches; a details-less [AUTOFAIL] row is fetched with tasks get', async () => {
-  const b = pagedBoard([[row('r1', T0 + 10, { title: '[AUTOFAIL] j: boom', details: '' })]]);
-  assert.equal(await b.findByTag(TAG, SINCE), 'r1');
-  assert.ok(b.calls.some((c) => c.name === 'tasks' && c.args.action === 'get' && c.args.id === 'r1'));
-  const c = pagedBoard([[row('r2', T0 + 10, { title: 'not ours', details: '' })]]);
-  assert.equal(await c.findByTag(TAG, SINCE), null); assert.ok(!c.calls.some((x) => x.name === 'tasks'));
+test('anchor protocol: anchor is posted first, then tasks add carries post: <anchorId>', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts }), at(0));
+  assert.equal(b.anchors.size, 1); assert.match([...b.anchors.keys()][0], /^autofail-autofail:[0-9a-f]{12}-2026-12-04$/);
+  assert.equal(b.tasks[0].post, 'an1');
+  const ks = Object.values(st.keys)[0]; assert.equal(ks.anchorId, null); assert.equal(ks.taskId, 'tk1');
 });
 
-test('findByTag: cutoff reached with no match returns null (so the caller creates)', async () => {
-  const b = pagedBoard([[row('n1', T0 + 1000)], [row('old', T0 - 11 * 60000)], [row('never-read', T0 - 99999999)]]);
-  assert.equal(await b.findByTag(TAG, SINCE), null);
-  assert.equal(b.calls.length, 2); // stopped at the page holding a row older than pending - 10 min
-});
-
-test('findByTag: read failure or page limit without reaching the cutoff throws (unknown, create nothing)', async () => {
-  const f = pagedBoard([[row('n1', T0 + 1)], [row('n2', T0 + 1)]], { failOnPage: 1 });
-  await assert.rejects(() => f.findByTag(TAG, SINCE), /read failed/);
-  const many = Array.from({ length: 8 }, (_, i) => [row(`n${i}`, T0 + 1000 - i)]);
-  const g = pagedBoard(many);
-  await assert.rejects(() => g.findByTag(TAG, SINCE), /page limit/);
-  assert.equal(g.calls.length, 5);
-});
-
-test('read failure while pending: poll creates nothing and stays pending', async () => {
+test('lost reply on tasks add: the anchor is stored and the next poll adopts the linked task', async () => {
   const st = fresh(); const b = fakeBoard({ lostReply: true });
   const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
   await poll(st, b, output({ alerts }), at(0));
-  assert.ok(Object.values(st.keys)[0].pendingAt);
-  b.findByTag = async () => { throw new Error('crosswalk task list: page limit reached before the cutoff'); };
+  const ks = Object.values(st.keys)[0];
+  assert.equal(ks.anchorId, 'an1'); assert.ok(ks.pendingTag);
+  b.addTask = async () => { throw new Error('must not create a second task'); };
   const r = await poll(st, b, output({ alerts }), at(5));
-  assert.equal(b.tasks.length, 1); assert.equal(r.errors.length, 1); assert.ok(Object.values(st.keys)[0].pendingTag);
+  assert.equal(r.errors.length, 0); assert.equal(r.actions[0].type, 'ADOPT'); assert.equal(ks.taskId, 'tk1'); assert.equal(ks.anchorId, null);
+});
+
+test('anchor post failure: nothing created, key stays pending; retry reuses the same idempotency key', async () => {
+  const st = fresh(); const b = fakeBoard(); b.failAnchor = true;
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  const r = await poll(st, b, output({ alerts }), at(0));
+  assert.equal(r.errors.length, 1); assert.equal(b.tasks.length, 0);
+  const ks = Object.values(st.keys)[0]; assert.ok(ks.pendingTag); assert.ok(!ks.anchorId); assert.equal(ks.triggerPending, true);
+  b.failAnchor = false;
+  await poll(st, b, output({ alerts }), at(5));
+  await poll(st, b, output({ alerts }), at(6));
+  assert.equal(b.tasks.length, 1); assert.equal(b.anchors.size, 1);
+});
+
+test('open failure on a pending key: nothing is created and the key stays pending', async () => {
+  const st = fresh(); const b = fakeBoard({ lostReply: true });
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts }), at(0));
+  b.failOpen = true; b.addTask = async () => { throw new Error('must not create'); };
+  const r = await poll(st, b, output({ alerts }), at(5));
+  assert.equal(r.errors.length, 1); assert.equal(b.tasks.length, 1); assert.ok(Object.values(st.keys)[0].pendingTag);
+});
+
+test('no linked task found on a pending key: tasks add is called again with the same anchor', async () => {
+  const st = fresh(); const b = fakeBoard({ failAdd: true });
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts }), at(0));
+  const good = fakeBoard(); good.anchors = b.anchors; // same board, add works now
+  await poll(st, good, output({ alerts }), at(5));
+  assert.equal(good.tasks.length, 1); assert.equal(good.tasks[0].post, 'an1');
+});
+
+test('a reopen failure does not set triggerPending (only a failed create does)', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const a1 = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts: a1 }), at(0));
+  await poll(st, b, output({ alerts: a1, oks: [okLine('j', T0 + 60000)] }), at(2));
+  b.reopenTask = async () => { throw new Error('reopen failed'); };
+  const r = await poll(st, b, output({ alerts: [...a1, alertLine('j', 'x', T0 + 3 * 60000)], oks: [okLine('j', T0 + 60000)] }), at(5));
+  assert.equal(r.errors.length, 1); assert.ok(!Object.values(st.keys)[0].triggerPending);
+});
+
+test('adopt only [AUTOFAIL] tasks: a linked task with another title is ignored', async () => {
+  const st = fresh(); const b = fakeBoard({ lostReply: true });
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts }), at(0));
+  b.tasks[0].title = 'someone else task';
+  const r = await poll(st, b, output({ alerts }), at(5));
+  assert.ok(!r.actions.some((a) => a.type === 'ADOPT')); assert.equal(b.tasks.length, 2); // created its own, linked to the same anchor
+});
+
+test('adopted task that is already done is reopened, not duplicated', async () => {
+  const st = fresh(); const b = fakeBoard({ lostReply: true });
+  const alerts = [0, 1, 2].map((i) => alertLine('j', 'x', T0 - (i + 1) * 60000));
+  await poll(st, b, output({ alerts }), at(0));
+  b.tasks[0].done = true;
+  const r = await poll(st, b, output({ alerts }), at(5));
+  assert.equal(r.actions[0].type, 'REOPEN'); assert.deepEqual(b.reopened, ['tk1']); assert.equal(b.tasks.length, 1);
+  assert.equal(Object.values(st.keys)[0].taskId, 'tk1');
+});
+
+test('reopens count toward the daily cap: past it the key goes to the rollup', async () => {
+  const st = fresh(); const b = fakeBoard();
+  const mk = (names, extra = 0) => output({ alerts: names.flatMap((n) => [0, 1, 2].map((i) => alertLine(n, 'x', T0 - (i + 1) * 60000)).concat(extra ? [alertLine(n, 'x', T0 + 3 * 60000)] : [])), oks: names.map((n) => okLine(n, T0 + 60000)) });
+  await poll(st, b, mk(['a', 'b']), at(0));
+  await poll(st, b, mk(['a', 'b']), at(2)); // both closed by a real OK
+  assert.equal(b.done.length, 2);
+  st.day.created = 4;
+  const r = await poll(st, b, mk(['a', 'b'], 1), at(5));
+  assert.equal(r.actions.filter((a) => a.type === 'REOPEN').length, 1); assert.equal(st.day.created, 5);
+  assert.ok(r.actions.some((a) => a.type === 'ROLLUP')); assert.equal(b.reopened.length, 1);
+});
+
+test('stale lock takeover creates a fresh lock atomically and never renames a lock back', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'af-')); const file = path.join(dir, 'autofail-state.json');
+  const first = acquireLock(file); assert.ok(first);
+  assert.equal(acquireLock(file), null); // live lock: back off
+  const old = new Date(Date.now() - 20 * 60 * 1000); fs.utimesSync(`${file}.lock`, old, old);
+  const second = acquireLock(file); assert.ok(second);
+  assert.ok(!fs.readdirSync(dir).some((f) => f.includes('stale')));
+  assert.equal(acquireLock(file), null); // the fresh lock is live
+  first(); // the old owner's release must not remove the new owner's lock (token differs)
+  assert.ok(fs.existsSync(`${file}.lock`));
+  second(); assert.ok(!fs.existsSync(`${file}.lock`));
+});
+
+test('reply parsers accept JSON and plain text, and fail closed on a task without a title', () => {
+  assert.equal(parseId('{"id":"abc123"}'), 'abc123'); assert.equal(parseId('posted id: k3n9x2'), 'k3n9x2'); assert.equal(parseId('nothing'), null);
+  assert.equal(parseLinkedTaskId('{"id":"p1","task":"t9x8y7"}', 'p1'), 't9x8y7');
+  assert.equal(parseLinkedTaskId('{"id":"p1","tasks":[{"id":"t9x8y7"}]}', 'p1'), 't9x8y7');
+  assert.equal(parseLinkedTaskId('Post p1abc\nlinked task: t9x8y7', 'p1abc'), 't9x8y7');
+  assert.equal(parseLinkedTaskId('{"id":"p1","task":null}', 'p1'), null); assert.equal(parseLinkedTaskId('Post p1abc\nno link', 'p1abc'), null);
+  assert.deepEqual(parseTaskInfo('{"id":"t","title":"[AUTOFAIL] j: x","status":"done"}'), { title: '[AUTOFAIL] j: x', done: true });
+  assert.deepEqual(parseTaskInfo('title: [AUTOFAIL] j: x\nstatus: open'), { title: '[AUTOFAIL] j: x', done: false });
+  assert.throws(() => parseTaskInfo('{"id":"t"}'), /no title/);
+});
+
+test('CrosswalkBoard.findLinkedTask: linked [AUTOFAIL] task, none linked, foreign task, open failure', async () => {
+  const mk = (open, get) => { const b = new CrosswalkBoard({ key: 'k' }); b.tool = async (name) => { if (name === 'open') return open(); return get(); }; return b; };
+  const linked = mk(() => '{"id":"an1x","task":"tk77"}', () => '{"id":"tk77","title":"[AUTOFAIL] j: x","status":"open"}');
+  assert.deepEqual(await linked.findLinkedTask('an1x'), { id: 'tk77', title: '[AUTOFAIL] j: x', done: false });
+  assert.equal(await mk(() => '{"id":"an1x","task":null}', () => '').findLinkedTask('an1x'), null);
+  assert.equal(await mk(() => '{"id":"an1x","task":"tk77"}', () => '{"title":"other","status":"open"}').findLinkedTask('an1x'), null);
+  await assert.rejects(() => mk(() => { throw new Error('open failed'); }, () => '').findLinkedTask('an1x'), /open failed/);
+  await assert.rejects(() => mk(() => '{"id":"zzzz"}', () => '').findLinkedTask('an1x'), /not in reply/);
 });

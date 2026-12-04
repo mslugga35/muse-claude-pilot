@@ -42,9 +42,14 @@ export function sshRunner({ execFileImpl = execFile } = {}) {
 // Vendor-prefixed secrets (no leading \b: they often follow "_" or "-").
 const VENDOR_SECRET = /(?:sk_live_|sk_test_|rk_live_|rk_test_|sk-proj-|xox[bap]-|ghp_|gho_|ghs_|ghu_|github_pat_|whsec_)[\w-]+/g;
 // name (any prefix/suffix, e.g. STRIPE_SECRET_KEY, "api_key") + ":" or "=" + value (quoted values are redacted whole).
-const NAMED_SECRET = /(["']?)([A-Za-z0-9_]*(?:token|key|secret|passw(?:or)?d)[A-Za-z0-9_]*)(["']?)(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi;
+// Every quantifier is bounded (name parts {0,40}, separator whitespace {0,20}) and every line is cut to MAX_LINE first: no ReDoS.
+const NAMED_SECRET = /(["']?)([A-Za-z0-9_]{0,40}(?:token|key|secret|passw(?:or)?d)[A-Za-z0-9_]{0,40})(["']?)([ \t]{0,20}[:=][ \t]{0,20})("[^"\n]*"|'[^'\n]*'|[^\s,;}]+)/gi;
+export const MAX_LINE = 2000;
 export function redactSecrets(value) {
-  return String(value)
+  return String(value).split(/\r?\n/).map((l) => redactLine(l.length > MAX_LINE ? `${l.slice(0, MAX_LINE)}...` : l)).join('\n');
+}
+function redactLine(value) {
+  return value
     .replace(/sk-ant-[\w-]+/g, 'sk-ant-[REDACTED]')
     .replace(VENDOR_SECRET, '[REDACTED]')
     .replace(/Bearer\s+[\w.~+/=-]+/gi, 'Bearer [REDACTED]')
@@ -160,26 +165,26 @@ export function saveState(file, state) {
 
 /**
  * Exclusive lock (open with 'wx'): a second concurrent run gets null and must exit without doing anything.
- * A lock older than staleMs (about 15 min, longer than any run) is taken over by an atomic rename, so only one racer wins.
+ * A lock older than staleMs is taken over: the stale file is removed (only if it is unchanged since we read it), then a
+ * FRESH lock is created atomically with 'wx'. A lock is never renamed back. If another racer creates its lock first, our
+ * 'wx' fails on a fresh file and we back off. staleMs (15 min) MUST exceed the longest possible run: the ssh timeout
+ * (60 s) plus every board call (20 s each), or a live run could lose its lock.
  */
 export function acquireLock(file, now = Date.now(), staleMs = 15 * 60 * 1000) {
   const lock = `${file}.lock`;
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const token = `${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
-  for (let i = 0; i < 2; i += 1) {
+  for (let i = 0; i < 3; i += 1) {
     try {
       const fd = fs.openSync(lock, 'wx');
       fs.writeSync(fd, JSON.stringify({ token, at: new Date(now).toISOString() })); fs.closeSync(fd);
       return () => { try { if (JSON.parse(fs.readFileSync(lock, 'utf8')).token === token) fs.rmSync(lock, { force: true }); } catch { /* gone or not ours */ } };
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      let age; try { age = now - fs.statSync(lock).mtimeMs; } catch { continue; }
+      let snap; let age;
+      try { snap = fs.readFileSync(lock, 'utf8'); age = now - fs.statSync(lock).mtimeMs; } catch { continue; } // vanished: retry the create
       if (age < staleMs) return null;
-      const grave = `${lock}.stale-${token}`;
-      try { fs.renameSync(lock, grave); } catch { return null; } // another run took it over first
-      let graveAge = Infinity; try { graveAge = now - fs.statSync(grave).mtimeMs; } catch { /* gone */ }
-      if (graveAge < staleMs) { try { fs.renameSync(grave, lock); } catch { /* ours now; still back off */ } return null; } // moved a live lock: put it back
-      fs.rmSync(grave, { force: true });
+      try { if (fs.readFileSync(lock, 'utf8') !== snap) return null; fs.rmSync(lock, { force: true }); } catch { return null; } // changed under us: someone else took over
     }
   }
   return null;
@@ -211,9 +216,25 @@ function taskDetails(ks, now) {
 const count24 = (ks, now) => ks.events.filter((t) => t > +now - CONFIG.windowMs).length;
 const triggered = (ks, now) => count24(ks, now) >= CONFIG.triggerCount || ks.consecutive >= CONFIG.triggerConsecutive || ks.triggerPending === true;
 
+// ---------- anchor-post task creation ----------
+/**
+ * `tasks add` has no idempotency key and cannot be searched, so every create goes through an ANCHOR POST:
+ *  1. write the pending tag to state; 2. post the anchor (post HAS an idempotency key, so a retry is safe) and save its id;
+ *  3. `tasks add` with post: <anchorId>, which links task and post both ways. If the add reply is lost, a later poll opens
+ *  the anchor and reads the linked task id from it (board.findLinkedTask) and adopts that task.
+ * h/f name where the pending fields live (a key's state, or the day record for the rollup).
+ */
+async function createWithAnchor({ h, f, tag, brief, today, spec, board, persist }) {
+  h[f.tag] ||= tag;
+  persist(); // write-ahead: pending is on disk BEFORE anything reaches the board
+  if (!h[f.anchor]) { h[f.anchor] = await board.postAnchor({ brief, idempotencyKey: `autofail-${tag}-${today}` }); persist(); }
+  return board.addTask({ ...spec, details: `${spec.details}\nTag: ${tag}`, post: h[f.anchor] });
+}
+const ours = (t) => t && typeof t.id === 'string' && String(t.title || '').startsWith('[AUTOFAIL]'); // adopt only our own tasks
+
 // ---------- one poll ----------
 /**
- * board: { addTask({title,for,details}) -> id, findByTag(tag, pendingSinceMs) -> id|null, addPost({brief,body,task,idempotencyKey}), doneTask(id,note), reopenTask(id) }
+ * board: { addTask({title,for,details}) -> id, postAnchor({brief,idempotencyKey}) -> postId, findLinkedTask(postId) -> {id,title,done}|null, addPost({brief,body,task,idempotencyKey}), doneTask(id,note), reopenTask(id) }
  * Mutates state; persist() is called after every successful board write, so a later failure never loses a handled key.
  * Task creation is write-ahead: the key is saved as pending (with its tag) BEFORE the add, because `tasks add` has no
  * idempotency key. A later poll finds a pending key's task by tag and adopts it instead of creating another.
@@ -253,10 +274,11 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
 
   const overflow = [];
   const adopt = (ks, id) => {
-    Object.assign(ks, { taskId: id, pendingTag: null, pendingAt: null, triggerPending: false, lastActionAt: nowMs, lastUpdateDay: today, closedTaskId: null, closedAt: null });
+    Object.assign(ks, { taskId: id, pendingTag: null, anchorId: null, triggerPending: false, lastActionAt: nowMs, lastUpdateDay: today, closedTaskId: null, closedAt: null });
     state.day.created += 1; persist();
   };
   for (const ks of Object.values(state.keys).sort((a, b) => a.key.localeCompare(b.key))) {
+    let creating = false;
     try {
       // 2. auto-close: a job only on a real "OK (" line newer than its last failure; a unit when absent from --failed twice in a row
       if (ks.taskId) {
@@ -281,17 +303,22 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         }
         continue;
       }
-      // 4. an earlier create may have reached the board with its reply lost: adopt it, never create a second one
-      if (ks.pendingTag) {
-        const id = await board.findByTag(ks.pendingTag, ks.pendingAt);
-        if (id) { adopt(ks, id); actions.push({ type: 'ADOPT', key: ks.key, task: id }); continue; }
+      // 4. an earlier create may have reached the board with its reply lost: its anchor post links to it. Adopt, never duplicate.
+      //    findLinkedTask throws when the anchor cannot be read: the key stays pending and nothing is created.
+      if (ks.pendingTag && ks.anchorId) {
+        const t = await board.findLinkedTask(ks.anchorId);
+        if (ours(t)) {
+          if (t.done) await board.reopenTask(t.id); // closed in the meantime: reopen it, never a duplicate
+          adopt(ks, t.id); actions.push({ type: t.done ? 'REOPEN' : 'ADOPT', key: ks.key, task: t.id }); continue;
+        }
       }
-      // 5. reopen: ONE new failure within 7 days of an auto-close reopens the same task (no cooldown for reopens)
-      if (!ks.pendingTag && ks.closedTaskId && nowMs - ks.closedAt < CONFIG.reopenMs && ks.newThisPoll > 0) {
+      // 5. reopen: ONE new failure within 7 days of an auto-close reopens the same task (no cooldown, but it counts toward the cap)
+      if (!ks.pendingTag && ks.closedTaskId && nowMs - ks.closedAt < CONFIG.reopenMs && ks.newThisPoll > 0 && ks.rolledDate !== today) {
+        if (state.day.created >= CONFIG.dailyNewCap) { overflow.push(ks); continue; }
         await board.reopenTask(ks.closedTaskId);
         await board.addPost({ brief: `[AUTOFAIL] ${ks.job} failed again after auto-close (reopened)`, body: `Cause (redacted): ${redactSecrets(ks.causeRaw).slice(0, 500)}\nLog: ${ks.logPath}`, task: ks.closedTaskId, idempotencyKey: `autofail-reopen-${ks.key}-${today}` }).catch(() => {});
-        Object.assign(ks, { taskId: ks.closedTaskId, closedTaskId: null, closedAt: null, lastActionAt: nowMs, lastUpdateDay: today, triggerPending: false });
-        actions.push({ type: 'REOPEN', key: ks.key, task: ks.taskId }); persist(); continue;
+        const reopened = ks.closedTaskId;
+        adopt(ks, reopened); actions.push({ type: 'REOPEN', key: ks.key, task: reopened }); continue;
       }
       if (!ks.pendingTag) {
         if (!triggered(ks, now)) continue;
@@ -300,13 +327,14 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         // 6. storm guard (a key already pending was admitted before the cap, so it is never rolled up)
         if (state.day.created >= CONFIG.dailyNewCap) { overflow.push(ks); continue; }
       }
+      creating = true;
       const title = `[AUTOFAIL] ${ks.job}: ${shortCause(ks.causeRaw)}`.slice(0, 200);
-      ks.pendingTag ||= tagFor(ks.key); ks.pendingAt ||= nowMs;
-      persist(); // write-ahead: pending is on disk BEFORE the add
-      const id = await board.addTask({ title, for: CONFIG.assignee, details: `${taskDetails(ks, now)}\nTag: ${ks.pendingTag}` });
+      const tag = tagFor(ks.key);
+      const id = await createWithAnchor({ h: ks, f: { tag: 'pendingTag', anchor: 'anchorId' }, tag, brief: `[AUTOFAIL-ANCHOR] ${tag} ${ks.job}`.slice(0, 300), today,
+        spec: { title, for: CONFIG.assignee, details: taskDetails(ks, now) }, board, persist });
       adopt(ks, id); actions.push({ type: 'CREATE', key: ks.key, task: id, title });
     } catch (e) {
-      if (!ks.taskId) ks.triggerPending = true;
+      if (creating && !ks.taskId) ks.triggerPending = true; // only a failed CREATE keeps the trigger pending
       errors.push(`${ks.key}: ${redactSecrets(e.message).slice(0, 200)}`);
     }
   }
@@ -321,12 +349,17 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
         actions.push({ type: 'ROLLUP_UPDATE', task: state.day.rollupTaskId, keys: overflow.map((k) => k.key) });
       } else {
         const tag = `autofail:roll-${today}`;
-        let id = state.day.rollupPending ? await board.findByTag(state.day.rollupPending, state.day.rollupPendingAt) : null;
-        if (!id) {
-          state.day.rollupPending = tag; state.day.rollupPendingAt ||= nowMs; persist(); // write-ahead, same reason as above
-          id = await board.addTask({ title: `[AUTOFAIL] rollup: ${overflow.length} more failing services (daily cap of ${CONFIG.dailyNewCap} reached)`, for: CONFIG.assignee, details: `Past the daily cap of ${CONFIG.dailyNewCap} new auto-tasks (UTC day). Still failing:\n${list}\nOpened automatically by tools/autofail (no LLM).\nTag: ${tag}` });
+        let id = null;
+        if (state.day.rollupPending && state.day.rollupAnchorId) {
+          const t = await board.findLinkedTask(state.day.rollupAnchorId);
+          if (ours(t)) { if (t.done) await board.reopenTask(t.id); id = t.id; }
         }
-        state.day.rollupTaskId = id; state.day.rollupPending = null; actions.push({ type: 'ROLLUP', task: id, keys: overflow.map((k) => k.key) });
+        if (!id) {
+          id = await createWithAnchor({ h: state.day, f: { tag: 'rollupPending', anchor: 'rollupAnchorId' }, tag, brief: `[AUTOFAIL-ANCHOR] ${tag} rollup`, today, board, persist,
+            spec: { title: `[AUTOFAIL] rollup: ${overflow.length} more failing services (daily cap of ${CONFIG.dailyNewCap} reached)`, for: CONFIG.assignee, details: `Past the daily cap of ${CONFIG.dailyNewCap} new auto-tasks (UTC day). Still failing:\n${list}\nOpened automatically by tools/autofail (no LLM).` } });
+        }
+        state.day.rollupTaskId = id; state.day.rollupPending = null; state.day.rollupAnchorId = null;
+        actions.push({ type: 'ROLLUP', task: id, keys: overflow.map((k) => k.key) });
       }
       for (const k of overflow) k.rolledDate = today;
       persist();
@@ -339,6 +372,35 @@ export async function processPoll({ parsed, state, board, now = new Date(), pers
     if (quiet && !ks.taskId && !ks.pendingTag && !ks.triggerPending) delete state.keys[key];
   }
   return { actions, errors };
+}
+
+const validId = (x) => (/^\w{2,20}$/.test(String(x ?? '')) ? String(x) : null);
+/** Id from a tasks add / post reply. */
+export function parseId(text) {
+  try { const o = JSON.parse(text); return validId(o?.id ?? o?.post_id ?? o?.task_id ?? o?.task?.id ?? o?.post?.id); } catch { return validId(/"?\b(?:id|post_id|task_id)"?\s*[:=]\s*"?(\w{2,20})/i.exec(String(text))?.[1]); }
+}
+/** Linked task id from an opened post, or null. */
+export function parseLinkedTaskId(text, anchorId) {
+  try {
+    const o = JSON.parse(text); const c = o?.task ?? o?.task_id ?? o?.linked_task ?? o?.linked_tasks?.[0] ?? o?.tasks?.[0] ?? o?.post?.task ?? null;
+    return validId(c && typeof c === 'object' ? c.id : c);
+  } catch {
+    const id = validId(/\b(?:linked[_ ]tasks?|task(?:[_ ]id)?)\b"?\s*[:=]\s*"?(\w{2,20})/i.exec(String(text))?.[1]);
+    return id && !/^(none|null|nil)$/i.test(id) && id !== anchorId ? id : null;
+  }
+}
+/** { title, done } from a tasks get reply. Throws when there is no title (unknown: fail closed). */
+export function parseTaskInfo(text) {
+  let title = ''; let done = false;
+  try {
+    const o = JSON.parse(text); const t = o?.task ?? o;
+    title = String(t?.title ?? ''); done = t?.done === true || /^done$/i.test(String(t?.status ?? ''));
+  } catch {
+    title = /\btitle"?\s*[:=]\s*"?([^\n"]+)/i.exec(String(text))?.[1]?.trim() ?? '';
+    done = /\bstatus"?\s*[:=]\s*"?done\b|\bdone"?\s*[:=]\s*true\b/i.test(String(text));
+  }
+  if (!title) throw new Error('crosswalk tasks get: no title in reply');
+  return { title, done };
 }
 
 // ---------- board client: reuses the existing Crosswalk MCP client (rpc/connect) from the wake poller ----------
@@ -356,44 +418,31 @@ export class CrosswalkBoard extends Crosswalk {
     if (r?.isError) throw new Error(`crosswalk ${name} tool error`);
     return text;
   }
-  async addTask({ title, for: who, details }) {
-    const text = await this.tool('tasks', { action: 'add', crosswalk: CONFIG.boardName, title, for: who, details });
-    let id = null;
-    try { id = JSON.parse(text)?.id ?? JSON.parse(text)?.task?.id ?? null; } catch { id = /"?\bid"?\s*[:=]\s*"?(\w{2,20})/i.exec(text)?.[1] ?? null; }
-    if (!id || !/^\w{2,20}$/.test(String(id))) throw new Error('crosswalk tasks add: no task id in reply'); // the pending tag lets the next poll adopt it
-    return String(id);
+  async addTask({ title, for: who, details, post }) {
+    const args = { action: 'add', crosswalk: CONFIG.boardName, title, for: who, details };
+    if (post) args.post = post; // links task and post both ways
+    const id = parseId(await this.tool('tasks', args));
+    if (!id) throw new Error('crosswalk tasks add: no task id in reply'); // the anchor post lets the next poll adopt it
+    return id;
+  }
+  /** Post the anchor (idempotency key: a retry returns the first post). Returns the post id. */
+  async postAnchor({ brief, idempotencyKey }) {
+    const id = parseId(await this.tool('post', { crosswalk: CONFIG.boardName, brief, body: brief, fyi: true, idempotency_key: idempotencyKey }));
+    if (!id) throw new Error('crosswalk post: no post id in reply');
+    return id;
   }
   /**
-   * Id of the open task carrying this tag in its title or details, or null when the board was read far enough to be sure
-   * it is not there. `tasks list` is capped at 100 rows oldest-first, so it is NOT used: `read all` on the tasks board is
-   * newest first and pages with a cursor. Read until rows are older than (pending time - 10 min) or 5 pages.
-   * Any read failure, or the page limit without reaching the cutoff, THROWS: unknown, so the caller creates nothing.
+   * The task linked to an anchor post, as {id,title,done}, or null when none is linked (or it is not an [AUTOFAIL] task).
+   * Throws when the post cannot be read: unknown, so the caller creates nothing and stays pending.
    */
-  async findByTag(tag, sinceMs = 0) {
-    if (!/^autofail:[\w-]{4,40}$/.test(tag)) throw new Error('bad tag');
-    const cutoff = (Number(sinceMs) || 0) - 10 * 60 * 1000;
-    const re = new RegExp(`${tag}(?![\\w-])`);
-    let cursor;
-    for (let page = 0; page < 5; page += 1) {
-      const args = { action: 'all', crosswalk: `${CONFIG.boardName}/tasks`, peek: true, scope: 'agent', budget_tokens: 24000 };
-      if (cursor !== undefined) args.cursor = cursor;
-      const out = JSON.parse(await this.tool('read', args));
-      if (!Array.isArray(out.open)) throw new Error('crosswalk task list unreadable');
-      let reached = false;
-      for (const t of out.open) {
-        if (!t || typeof t.id !== 'string' || !/^\w{2,20}$/.test(t.id)) continue;
-        const title = String(t.title || '');
-        if (re.test(title) || re.test(String(t.details || ''))) return t.id;
-        // A row without details: look inside only our own tasks (one extra read each).
-        if (!t.details && title.startsWith('[AUTOFAIL]') && re.test(await this.tool('tasks', { action: 'get', id: t.id }))) return t.id;
-        const created = Date.parse(t.created_at);
-        if (Number.isFinite(created) && created < cutoff) reached = true;
-      }
-      if (reached) return null;
-      if (out.next_cursor === undefined || out.next_cursor === null) return null; // whole list read
-      cursor = out.next_cursor;
-    }
-    throw new Error('crosswalk task list: page limit reached before the cutoff');
+  async findLinkedTask(anchorId) {
+    if (!/^\w{2,20}$/.test(String(anchorId))) throw new Error('bad anchor id');
+    const text = await this.tool('open', { ids: [anchorId], peek: true });
+    if (!String(text).includes(anchorId)) throw new Error('crosswalk open: anchor post not in reply');
+    const id = parseLinkedTaskId(text, anchorId);
+    if (!id) return null;
+    const info = parseTaskInfo(await this.tool('tasks', { action: 'get', id }));
+    return info.title.startsWith('[AUTOFAIL]') ? { id, title: info.title, done: info.done } : null;
   }
   addPost({ brief, body, task, idempotencyKey }) {
     return this.tool('post', { crosswalk: CONFIG.boardName, brief, body, task, fyi: true, idempotency_key: idempotencyKey });
@@ -406,7 +455,7 @@ export class CrosswalkBoard extends Crosswalk {
 export function dryBoard() {
   let n = 0;
   return {
-    async addTask() { n += 1; return `DRY${n}`; }, async findByTag() { return null; }, async addPost() {}, async doneTask() {}, async reopenTask() {},
+    async addTask() { n += 1; return `DRY${n}`; }, async postAnchor() { return `DRYPOST${n}`; }, async findLinkedTask() { return null; }, async addPost() {}, async doneTask() {}, async reopenTask() {},
   };
 }
 
