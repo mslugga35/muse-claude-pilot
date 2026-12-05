@@ -105,7 +105,7 @@ test('answer is a pointer only, fires once, and notes duplicates after an escala
   e = env(); b = fakeBoard();
   await go(b, e, 1); await go(b, e, 125);
   b.open.dmeu7g = openText('dmeu7g', 'yes');
-  await go(b, e, 130); await go(b, e, 135);
+  await go(b, e, 160); await go(b, e, 200);
   const ans = b.writes.filter((w) => w.brief.startsWith('[ANSWERED'));
   assert.equal(ans.length, 1);
   assert.equal(ans[0].brief, '[ANSWERED dmeu7g] Muse replied (see thread). Open the thread of dmeu7g for the answer. If a fallback review is running, close it as duplicate.');
@@ -216,6 +216,19 @@ test('opens: only past-deadline entries or ones not opened in 30 min, max 15 per
   const before = b2.opens;
   await go(b2, e2, 40); // all 20 are due for a re-open
   assert.equal(b2.opens - before, 15, 'cap holds on a run with 20 entries to open');
+});
+
+test('20 stale backlog entries do not starve a fresh past-due handoff', async () => {
+  const old = Array.from({ length: 20 }, (_, i) => row({ id: `bk${1000 + i}`, when: 'Wed, Dec 2, 4:06pm EST', age_days: 2 }));
+  const e = env(); const b = fakeBoard({ rows: old });
+  await go(b, e, 1); await go(b, e, 2); // every backlog entry acked and opened once
+  assert.equal(Object.keys(stateOf(e).handoffs).length, 20);
+  b.rows = [row({ id: 'frsh1x' }), ...old];
+  const before = b.opens;
+  await go(b, e, 200); // 2 h past the fresh post's deadline, 30+ min since every backlog open
+  assert.equal(b.opens - before, 15, 'cap still holds');
+  assert.deepEqual(b.writes.filter((w) => w.replyTo === 'frsh1x').map((w) => w.brief.split(' ')[0]), ['[RECEIVED', '[ESCALATED']);
+  assert.ok(b.writes.some((w) => w.brief.startsWith('[HANDOFF-ESCALATION frsh1x]')));
 });
 
 test('other crosswalks get one pointer for Muse, never an ack', async () => {

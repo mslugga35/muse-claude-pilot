@@ -193,14 +193,18 @@ export async function sweep({ board, state, now = new Date(), dryRun = false, pe
   };
 
   // 3. answers and escalations: priority first, then earliest deadline
-  const work = Object.values(hs).filter((e) => e.ackPostId).sort((a, b) => TIER[a.priority] - TIER[b.priority] || a.due.localeCompare(b.due));
+  // Fresh = past its deadline, not escalated, not backlog and never opened since the deadline: these go first (newest due first)
+  // and skip the 30-minute reopen gate. Everything else (escalated, already opened after the deadline, backlog) is gated.
+  const fresh = (e) => nowMs > Date.parse(e.due) && !e.escalatedAt && !e.backlog && !(e.openedAt && e.openedAt > Date.parse(e.due));
+  const work = Object.values(hs).filter((e) => e.ackPostId).sort((a, b) => (fresh(b) - fresh(a))
+    || (fresh(a) ? b.due.localeCompare(a.due) : TIER[a.priority] - TIER[b.priority] || a.due.localeCompare(b.due)));
   for (const e of work) {
     try {
       const dueMs = Date.parse(e.due); const pastDue = nowMs > dueMs;
       if (e.escalatedAt) await finishEscalation(e);
       if (e.answeredAt) continue;
-      // open only what is past its deadline, or was not opened in the last 30 minutes
-      if (!pastDue && e.openedAt && nowMs - e.openedAt < HANDOFF.reopenMs) continue;
+      // open fresh past-due entries, and anything else only when it was not opened in the last 30 minutes
+      if (!fresh(e) && e.openedAt && nowMs - e.openedAt < HANDOFF.reopenMs) continue;
       if (opens >= HANDOFF.maxOpens) continue;
       opens += 1; e.openedAt = nowMs;
       const st = await board.openStatus(e.id);
