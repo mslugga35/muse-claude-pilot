@@ -440,7 +440,12 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     const fb = lastFeedbackAt(t, boardRows, now);
     return fb && +fb > at ? 1 : 2;
   };
-  const ordered = [...tasks].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
+  // P0 lane (owner, 2026-12-02 ma640i: "P0 supersedes routine queue order"): a task whose title STARTS with P0 or [P0]
+  // goes ahead of every other lane, DEPLOY included, and is exempt from the soft per-day fairness above (a multi-run P0
+  // must not drop behind routine work after 2 runs). The hard daily ceiling (G1), backoff and attempt caps still apply.
+  // Measured 12-02: P0 ma640i sat 05:35-10:37 ET behind 13 older tasks in lane 2. Only trusted tasks reach this list.
+  const p0 = (t) => (/^\s*(\[\s*P0\s*\]|P0\b)/.test(String(t.title || '')) ? 0 : 1);
+  const ordered = [...tasks].sort((x, y) => p0(x) - p0(y) || (p0(x) ? over(x) - over(y) : 0) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   const pick = ordered.find((t) => {
     if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) return false; // G1
     const a = attemptOf(state, t.id);

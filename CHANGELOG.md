@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-03 — ma640i: P0 lane in the PC2 worker
+- A task whose title starts with `P0` / `[P0]` runs ahead of every lane (DEPLOY included) and does not yield under the
+  soft 2-runs-a-day rule. Hard daily ceiling, backoff and breakers unchanged. Note: docs/engineering-notes/ma640i-p0-lane.md.
 
 ## 2026-11-25 — dynamic workload (PR #11)
 - Fixed 6 runs/day removed (owner: "dont worry about the limit and work if i hit the limit i hit the limit").
