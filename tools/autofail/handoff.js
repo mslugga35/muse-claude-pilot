@@ -14,7 +14,7 @@ export const HANDOFF = Object.freeze({
   maxWrites: 10, maxRows: 50, maxOpens: 40, pruneMs: 7 * DAY, textMax: 200,
   deadlinesMin: { P0: 30, P1: 60, P2: 120 },
 });
-const SKIP_PREFIX = /^\s*\[(?:ESCALATED|RECEIVED|ANSWERED)\b/;
+const SKIP_PREFIX = /^\s*\[(?:ESCALATED|RECEIVED|ANSWERED|HANDOFF-POINTER|HANDOFF-ESCALATION)\b/;
 const MUSE_NAME = /muse/i;
 const MUSE_REPLY = /muse|lilslug/i;
 const validId = (x) => /^\w{2,20}$/.test(String(x ?? ''));
@@ -33,45 +33,67 @@ export function hhmmET(ms) {
 const clip = (s, n = HANDOFF.textMax) => redactSecrets(String(s ?? '')).replace(/\s+/g, ' ').trim().slice(0, n); // redact BEFORE cutting
 
 // ---------- fail-closed parsers ----------
-const nameOf = (x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? String(x.name ?? x.via ?? x.agent ?? '') : null);
-/** Rows of the `read` action `missed`. Any unknown shape THROWS: the caller then makes no writes. */
+const nameOf = (x) => (typeof x === 'string' ? x : Array.isArray(x) && typeof x[0] === 'string' ? x[0] : null); // read_by items are [name, isoTime] pairs
+/** Rows of the `read` action `missed` ({kind:"unread_for", rows:[...]}). Any unknown shape THROWS: the caller then makes no writes. */
 export function parseMissed(text) {
   let o; try { o = JSON.parse(String(text ?? '')); } catch { throw new Error('missed reply: not JSON'); }
-  const list = Array.isArray(o) ? o : o && typeof o === 'object' ? (o.feed ?? o.missed ?? o.rows ?? o.posts) : null;
-  if (!Array.isArray(list)) throw new Error('missed reply: no row list');
-  return list.map((r, i) => {
+  if (!o || typeof o !== 'object' || Array.isArray(o) || !Array.isArray(o.rows)) throw new Error('missed reply: no rows list');
+  return o.rows.map((r, i) => {
     if (!r || typeof r !== 'object') throw new Error(`missed reply: row ${i} not an object`);
-    const createdMs = Date.parse(r.created ?? r.created_at);
-    if (!validId(r.id) || typeof r.via !== 'string' || !r.via.trim() || r.via.length > 200 || typeof r.brief !== 'string' || !Number.isFinite(createdMs)) throw new Error(`missed reply: row ${i} malformed`);
+    if (!validId(r.id) || typeof r.via !== 'string' || !r.via.trim() || r.via.length > 200 || typeof r.brief !== 'string' || typeof r.crosswalk !== 'string' || !r.crosswalk) throw new Error(`missed reply: row ${i} malformed`);
+    if (typeof r.when !== 'string' || (r.age_days !== undefined && !Number.isFinite(r.age_days))) throw new Error(`missed reply: row ${i} has no usable time`);
     if (r.fyi !== undefined && typeof r.fyi !== 'boolean') throw new Error(`missed reply: row ${i} fyi malformed`);
-    if (!Array.isArray(r.read_by)) throw new Error(`missed reply: row ${i} has no read_by list`);
-    const readBy = r.read_by.map(nameOf);
+    if (r.read_by !== undefined && !Array.isArray(r.read_by)) throw new Error(`missed reply: row ${i} read_by malformed`);
+    const readBy = (r.read_by ?? []).map(nameOf);
     if (readBy.some((n) => n === null)) throw new Error(`missed reply: row ${i} read_by malformed`);
-    return { id: String(r.id), via: r.via, brief: r.brief, fyi: r.fyi === true, readBy, createdMs };
+    return { id: String(r.id), via: r.via, brief: r.brief, crosswalk: r.crosswalk, fyi: r.fyi === true, readBy, when: r.when, ageDays: r.age_days ?? null };
   });
 }
-const HEAD = /^--- post #(\w+) in (\S+) by (.+?) on (.*?)(?: ---)?\s*$/;
+
+// ET wall clock -> UTC ms (DST aware)
+const ET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+const etOffset = (ms) => { const p = Object.fromEntries(ET.formatToParts(new Date(ms)).map((x) => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 60000) * 60000; };
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** "Today, Fri, Dec 4, 5:42pm EST" / "Thu, Dec 3, 8:54pm EST" -> UTC ms, or null when it does not parse. */
+export function parseWhen(when, now = new Date()) {
+  const m = /(?:^|,\s*)([A-Z][a-z]{2}) (\d{1,2}), (\d{1,2}):(\d{2})\s*([ap]m)\b/i.exec(String(when ?? ''));
+  const mon = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
+  if (!m || mon < 0) return null;
+  const h = (+m[3] % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0);
+  if (+m[3] < 1 || +m[3] > 12 || +m[4] > 59 || +m[2] < 1 || +m[2] > 31) return null;
+  const year = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric' }).format(now);
+  const wall = (y) => { const t = Date.UTC(y, mon, +m[2], h, +m[4]); const u1 = t - etOffset(t); return t - etOffset(u1); };
+  let ms = wall(year);
+  if (ms > +now + DAY) ms = wall(year - 1);
+  return ms;
+}
+
+const FIRST = /^--- post #(\w+) in (\S+) by .* ---\s*$/;
 /**
- * Replies in a thread from an `open <id> thread=true` reply. Text form: one `--- post #<id> in <cw> by <via> on ...` header
- * per post. JSON form: {thread|posts|feed: [{id, via, brief}]}. The root post MUST be present; anything else throws.
+ * `open <id>` (thread=false) reply: the FIRST line must be this post's header (body text never counts); the
+ * `handoff for <agent>: ...; reply: <none|...>` line must be within the next 4 lines. Returns { none: true } or { none: false, reply }.
+ * A missing header, id mismatch or missing handoff line THROWS (fail closed).
  */
+export function parseOpen(text, id) {
+  if (!validId(id)) throw new Error('bad post id');
+  const lines = String(text ?? '').split(/\r?\n/);
+  const h = FIRST.exec(lines[0] ?? '');
+  if (!h || h[1] !== id) throw new Error('open reply: first line is not this post header');
+  for (const l of lines.slice(1, 5)) {
+    const m = /^handoff for [^:]+:.*\breply:\s*(.*?)\s*$/i.exec(l);
+    if (m) return /^none$/i.test(m[1].replace(/[\s.;]+$/, '')) ? { none: true } : { none: false, reply: m[1] };
+  }
+  throw new Error('open reply: no handoff line');
+}
+const HEAD = /^--- post #(\w+) in (\S+) by (?:\S+ via )?(.+?) on (.*?)(?:, replying to #\w+)?(?: ---)?\s*$/;
+/** thread=true reply: one header line per post (used only when the handoff line names a reply). The root post MUST be present. */
 export function parseThread(text, rootId) {
   if (!validId(rootId)) throw new Error('bad post id');
-  const raw = String(text ?? ''); let posts;
-  if (/^\s*[\[{]/.test(raw)) {
-    let o; try { o = JSON.parse(raw); } catch { throw new Error('open reply: unparseable'); }
-    const list = Array.isArray(o) ? o : o && typeof o === 'object' ? (o.thread ?? o.posts ?? o.feed) : null;
-    if (!Array.isArray(list)) throw new Error('open reply: unexpected JSON shape');
-    posts = list.map((p) => {
-      if (!p || !validId(p.id) || typeof p.via !== 'string') throw new Error('open reply: malformed post');
-      return { id: String(p.id), via: p.via, text: String(p.brief ?? '') };
-    });
-  } else {
-    posts = raw.split(/\r?\n/).map((l) => HEAD.exec(l)).filter(Boolean).map((m) => ({
-      id: m[1], via: m[3],
-      text: m[4].replace(/^(?:[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}[ap]m \w+|\d{4}-\d{2}-\d{2}T\S+),?\s*/, '').replace(/^(?:reply to #\w+,?\s*)?(?:task: #\w+ \(\w+\),?\s*)?/, ''),
-    }));
-  }
+  const raw = String(text ?? '');
+  const posts = raw.split(/\r?\n/).map((l) => HEAD.exec(l)).filter(Boolean).map((m) => ({
+    id: m[1], via: m[3],
+    text: m[4].replace(/^(?:(?:Today|Yesterday), )?(?:[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}[ap]m \w+),?\s*/, ''),
+  }));
   if (!posts.some((p) => p.id === rootId)) throw new Error('open reply: root post not found');
   return { replies: posts.filter((p) => p.id !== rootId) };
 }
@@ -80,8 +102,10 @@ export function parseThread(text, rootId) {
 export class HandoffBoard extends CrosswalkBoard {
   constructor({ key, fetchImpl, url } = {}) { super({ key, fetchImpl, url, agent: HANDOFF.agent }); }
   async missed() { return parseMissed(await this.tool('read', { action: 'missed', crosswalk: CONFIG.boardName, for: 'Muse', peek: true })); }
+  /** Reply detection from the `handoff for ...; reply: ...` line; the thread headers are read only when it names a reply. */
   async openThread(id) {
     if (!validId(id)) throw new Error('bad post id');
+    if (parseOpen(await this.tool('open', { ids: [id], peek: true }), id).none) return { replies: [] };
     return parseThread(await this.tool('open', { ids: [id], thread: true, peek: true }), id);
   }
   /** Post with an idempotency key (a retry returns the first post). Returns the post id. */
@@ -130,12 +154,19 @@ export async function sweep({ board, state, now = new Date(), ownerQueueFile, dr
   state.handoffs ||= {}; const hs = state.handoffs;
 
   const rows = await board.missed(); // fail closed: an unknown shape throws before any write
-  const newest = [...rows].sort((a, b) => b.createdMs - a.createdMs).slice(0, HANDOFF.maxRows);
-  const live = new Map(newest.filter(isHandoff).map((r) => [r.id, r]));
+  const newest = rows.slice(0, HANDOFF.maxRows).filter(isHandoff); // the board lists newest first
+  const live = new Map(newest.filter((r) => r.crosswalk === CONFIG.boardName).map((r) => [r.id, r]));
+  const foreign = newest.filter((r) => r.crosswalk !== CONFIG.boardName);
+  state.pointers ||= {};
   for (const r of live.values()) {
-    if (hs[r.id] || nowMs - r.createdMs > HANDOFF.pruneMs) continue;
+    if (hs[r.id]) continue;
+    // Deadline base: the earlier of first sight and the parsed post time. Old and unreadable = already overdue.
+    const whenMs = parseWhen(r.when, now);
+    if ((whenMs !== null && nowMs - whenMs > HANDOFF.pruneMs) || (r.ageDays !== null && r.ageDays > 7)) continue;
+    const overdue = whenMs === null && r.ageDays !== null && r.ageDays > 1;
+    const baseMs = overdue ? nowMs - 2 * DAY : Math.min(nowMs, whenMs ?? nowMs);
     const { tier, minutes } = classify(r.brief);
-    hs[r.id] = { id: r.id, via: r.via, priority: tier, due: new Date(r.createdMs + minutes * MIN).toISOString(), ackPostId: null, escalatedAt: null, answeredAt: null };
+    hs[r.id] = { id: r.id, via: r.via, priority: tier, firstSeenAt: nowMs, due: new Date(baseMs + minutes * MIN).toISOString(), ackPostId: null, escalatedAt: null, answeredAt: null };
   }
 
   let writes = 0; let opens = 0;
@@ -145,6 +176,16 @@ export async function sweep({ board, state, now = new Date(), ownerQueueFile, dr
     return dryRun ? `DRY${writes}` : board.send(args);
   };
   const save = () => { if (!dryRun) persist(); };
+
+  // Handoffs on another crosswalk are not tracked here: one pointer for Muse on museclaudepilot, once per post.
+  for (const r of foreign) {
+    if (state.pointers[r.id] || left() < 1) continue;
+    try {
+      await write({ for: 'Muse', key: `handoff-${lp}pointer-${r.id}`, fyi: false,
+        brief: `[HANDOFF-POINTER ${r.id}] Unanswered handoff on crosswalk ${r.crosswalk} from ${r.via}: ${clip(r.brief)}` });
+      state.pointers[r.id] = nowMs; save(); actions.push({ type: 'POINTER', id: r.id, via: r.via });
+    } catch (err) { errors.push(`${r.id}: ${redactSecrets(err.message).slice(0, 200)}`); }
+  }
 
   for (const e of Object.values(hs).sort((a, b) => a.due.localeCompare(b.due))) {
     try {
@@ -195,6 +236,7 @@ export async function sweep({ board, state, now = new Date(), ownerQueueFile, dr
     }
   }
 
+  for (const [id, at] of Object.entries(state.pointers)) if (nowMs - at > HANDOFF.pruneMs) delete state.pointers[id];
   // 7. prune 7 days after answered or escalated (and stale never-resolved entries 7 days past their deadline)
   for (const [id, e] of Object.entries(hs)) {
     const doneAt = e.answeredAt ?? e.escalatedAt;
