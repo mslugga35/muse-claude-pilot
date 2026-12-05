@@ -3,7 +3,8 @@
 # ConvertFrom-SecureString by the same Windows user), decrypts it in memory, and sets CROSSWALK_AUTOFAIL_KEY only for the
 # child `node run.js` process (removed again in finally). The key is never echoed or logged.
 # Extra switches are passed through: -DryRun, -Label TEST, -Fixture <file>, -Now <ISO>.
-param([switch]$DryRun, [string]$Label, [string]$Fixture, [string]$Now)
+# -Script handoff runs handoff-run.js (the 5-minute handoff sweep) with the same key and switches.
+param([ValidateSet('autofail','handoff')][string]$Script = 'autofail', [switch]$DryRun, [string]$Label, [string]$Fixture, [string]$Now)
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path $env:LOCALAPPDATA 'muse-ops-worker\autofail'
 $keyFile = Join-Path $dir 'board-key.dpapi'
@@ -13,7 +14,7 @@ function Write-AutofailLog([string]$event) {
   Add-Content -Path (Join-Path $dir 'autofail.log') -Value $line
 }
 try {
-  $a = @((Join-Path $PSScriptRoot 'run.js'))
+  $a = @((Join-Path $PSScriptRoot $(if ($Script -eq 'handoff') { 'handoff-run.js' } else { 'run.js' })))
   if ($DryRun) { $a += '--dry-run' }
   if ($Label) { $a += @('--label', $Label) }
   if ($Fixture) { $a += @('--fixture', $Fixture) }
