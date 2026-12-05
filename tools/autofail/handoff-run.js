@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Handoff sweep CLI: one sweep per invocation; a scheduler runs it every 5 minutes. Not installed anywhere.
-//   node handoff-run.js [--dry-run] [--state-dir <dir>] [--fixture <file>] [--label TEST] [--now <ISO time>] [--owner-queue <file>]
-//   --fixture replays a recorded `read missed` reply (threads are stubbed: no replies); --fixture and --now require --label,
+//   node handoff-run.js [--dry-run] [--state-dir <dir>] [--fixture <file>] [--label TEST] [--now <ISO time>]
+//   --fixture replays a recorded `read missed` reply (opens are stubbed: nothing answered); --fixture and --now require --label,
 //   and a labelled run has its own state file and idempotency keys. --dry-run makes no board write and no state write.
-// Env: CROSSWALK_AUTOFAIL_KEY (not needed with --fixture --dry-run), AUTOFAIL_STATE_DIR, HANDOFF_OWNER_QUEUE.
+// Env: CROSSWALK_AUTOFAIL_KEY (not needed with --fixture --dry-run), AUTOFAIL_STATE_DIR.
 import fs from 'node:fs';
 import { redactSecrets, validateLabel } from './autofail.js';
-import { run, HandoffBoard, resolveHandoffStateFile, parseMissed, defaultOwnerQueue } from './handoff.js';
+import { run, HandoffBoard, resolveHandoffStateFile, parseMissed } from './handoff.js';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -22,7 +22,7 @@ try {
 
 /** Board over a recorded missed reply: reads come from the file, thread opens return no replies, writes go to `writer`. */
 function fixtureBoard(file, writer) {
-  return { missed: async () => parseMissed(fs.readFileSync(file, 'utf8')), openThread: async () => ({ replies: [] }), send: (a) => writer.send(a) };
+  return { missed: async () => parseMissed(fs.readFileSync(file, 'utf8')), openStatus: async () => ({ answered: false, replyId: null }), send: (a) => writer.send(a) };
 }
 
 try {
@@ -34,7 +34,6 @@ try {
   const r = await run({
     board, dryRun, label, now: nowArg ? new Date(nowArg) : new Date(),
     stateFile: resolveHandoffStateFile({ stateDir: opt('--state-dir'), label }),
-    ownerQueueFile: opt('--owner-queue') || defaultOwnerQueue(),
     log: (m) => process.stderr.write(`handoff: ${m}\n`),
   });
   out(`handoff ${dryRun ? '(dry run) ' : ''}rows=${r.rows ?? 0} tracked=${r.tracked ?? 0} actions=${r.actions.length} errors=${r.errors.length}${r.skipped ? ` skipped=${r.skipped}` : ''}`);

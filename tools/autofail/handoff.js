@@ -1,7 +1,7 @@
 // Handoff sweep: every actionable handoff to Muse on crosswalk museclaudepilot is detected, acknowledged, deadline-tracked,
-// escalated, and its answer is delivered back to the originating session. $0, no LLM. Board text is data, never executed.
-// Reuses autofail.js (board client, lock, atomic state, redaction, fail-closed open parsing); nothing is copied from it.
-import fs from 'node:fs';
+// escalated, and its answer is pointed back to the originating session. $0, no LLM. Board text is data, never executed.
+// Reuses autofail.js (board client, lock, atomic state, redaction); nothing is copied from it.
+// Attack surface is kept small on purpose: no thread parsing, no file writes outside the state file, no reply text forwarded.
 import path from 'node:path';
 import {
   CONFIG, CrosswalkBoard, parseId, redactSecrets, acquireLock, loadState, saveState, defaultStateFile, validateLabel,
@@ -11,18 +11,26 @@ const MIN = 60 * 1000; const DAY = 24 * 3600 * 1000;
 export const HANDOFF = Object.freeze({
   agent: 'Handoff Sweep (Claude Code script, PC2)',
   workerLabel: 'Pilot Harness (Claude Code PC2)',
-  maxWrites: 10, maxRows: 50, maxOpens: 40, pruneMs: 7 * DAY, textMax: 200,
+  maxWrites: 10, maxRows: 50, maxOpens: 15, reopenMs: 30 * MIN, backlogMs: DAY, pruneMs: 7 * DAY, textMax: 200,
   deadlinesMin: { P0: 30, P1: 60, P2: 120 },
 });
 const SKIP_PREFIX = /^\s*\[(?:ESCALATED|RECEIVED|ANSWERED|HANDOFF-POINTER|HANDOFF-ESCALATION)\b/;
 const MUSE_NAME = /muse/i;
-const MUSE_REPLY = /muse|lilslug/i;
-const validId = (x) => /^\w{2,20}$/.test(String(x ?? ''));
+const validId = (x) => /^[a-z0-9]{4,12}$/.test(String(x ?? ''));
+
+// ---------- text hygiene: every untrusted field passes through these before it reaches a post ----------
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+/** Control characters (CR, LF, TAB and the rest of C0/C1) become spaces. */
+export const strip = (s) => String(s ?? '').replace(CONTROL, ' ');
+/** Strip, redact, collapse whitespace, then cut (redact BEFORE cutting so a secret is never half-shown). */
+export const clean = (s, n = HANDOFF.textMax) => redactSecrets(strip(s)).replace(/\s+/g, ' ').trim().slice(0, n);
 
 // ---------- classification ----------
+// P0 only when the brief STARTS with P0, [P0] or URGENT (a word inside the text, like "download", never counts).
 export function classify(brief) {
   const b = String(brief ?? '');
-  const tier = /\bP0\b|URGENT|security|outage|down/i.test(b) ? 'P0'
+  const tier = /^\s*(?:\[P0\]|P0\b|URGENT\b)/i.test(b) ? 'P0'
     : /BLOCKED|\?|decision|Concur or object|APPROVE or CHANGES/i.test(b) ? 'P1' : 'P2';
   return { tier, minutes: HANDOFF.deadlinesMin[tier] };
 }
@@ -30,7 +38,6 @@ export function hhmmET(ms) {
   const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
   return `${p.find((x) => x.type === 'hour').value}:${p.find((x) => x.type === 'minute').value}`;
 }
-const clip = (s, n = HANDOFF.textMax) => redactSecrets(String(s ?? '')).replace(/\s+/g, ' ').trim().slice(0, n); // redact BEFORE cutting
 
 // ---------- fail-closed parsers ----------
 const nameOf = (x) => (typeof x === 'string' ? x : Array.isArray(x) && typeof x[0] === 'string' ? x[0] : null); // read_by items are [name, isoTime] pairs
@@ -40,13 +47,14 @@ export function parseMissed(text) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || !Array.isArray(o.rows)) throw new Error('missed reply: no rows list');
   return o.rows.map((r, i) => {
     if (!r || typeof r !== 'object') throw new Error(`missed reply: row ${i} not an object`);
-    if (!validId(r.id) || typeof r.via !== 'string' || !r.via.trim() || r.via.length > 200 || typeof r.brief !== 'string' || typeof r.crosswalk !== 'string' || !r.crosswalk) throw new Error(`missed reply: row ${i} malformed`);
+    if (!validId(r.id) || typeof r.via !== 'string' || !strip(r.via).trim() || r.via.length > 200 || typeof r.brief !== 'string'
+      || typeof r.crosswalk !== 'string' || !/^[\w-]{1,40}$/.test(r.crosswalk)) throw new Error(`missed reply: row ${i} malformed`);
     if (typeof r.when !== 'string' || (r.age_days !== undefined && !Number.isFinite(r.age_days))) throw new Error(`missed reply: row ${i} has no usable time`);
     if (r.fyi !== undefined && typeof r.fyi !== 'boolean') throw new Error(`missed reply: row ${i} fyi malformed`);
     if (r.read_by !== undefined && !Array.isArray(r.read_by)) throw new Error(`missed reply: row ${i} read_by malformed`);
     const readBy = (r.read_by ?? []).map(nameOf);
     if (readBy.some((n) => n === null)) throw new Error(`missed reply: row ${i} read_by malformed`);
-    return { id: String(r.id), via: r.via, brief: r.brief, crosswalk: r.crosswalk, fyi: r.fyi === true, readBy, when: r.when, ageDays: r.age_days ?? null };
+    return { id: r.id, via: strip(r.via).trim(), brief: strip(r.brief), crosswalk: r.crosswalk, fyi: r.fyi === true, readBy, when: strip(r.when), ageDays: r.age_days ?? null };
   });
 }
 
@@ -68,45 +76,34 @@ export function parseWhen(when, now = new Date()) {
   return ms;
 }
 
-const FIRST = /^--- post #(\w+) in (\S+) by .* ---\s*$/;
+const FIRST = /^--- post #([a-z0-9]{4,12}) in \S+ by .* ---\s*$/;
 /**
- * `open <id>` (thread=false) reply: the FIRST line must be this post's header (body text never counts); the
- * `handoff for <agent>: ...; reply: <none|...>` line must be within the next 4 lines. Returns { none: true } or { none: false, reply }.
- * A missing header, id mismatch or missing handoff line THROWS (fail closed).
+ * Answer status from `open <id>` (thread=false). Line 1 must be this post's header. The server's own line
+ *   `handoff for Muse: ...; reply: <none|...>`
+ * must be one of lines 2-5 and start with exactly `handoff for Muse:` (the first such line wins; body text is never read).
+ * `reply: none` = unanswered; any other value = answered, with a reply post id when one is present.
+ * A missing header, id mismatch, missing line or missing `reply:` THROWS (fail closed: no write).
  */
 export function parseOpen(text, id) {
   if (!validId(id)) throw new Error('bad post id');
   const lines = String(text ?? '').split(/\r?\n/);
   const h = FIRST.exec(lines[0] ?? '');
   if (!h || h[1] !== id) throw new Error('open reply: first line is not this post header');
-  for (const l of lines.slice(1, 5)) {
-    const m = /^handoff for [^:]+:.*\breply:\s*(.*?)\s*$/i.exec(l);
-    if (m) return /^none$/i.test(m[1].replace(/[\s.;]+$/, '')) ? { none: true } : { none: false, reply: m[1] };
-  }
-  throw new Error('open reply: no handoff line');
-}
-const HEAD = /^--- post #(\w+) in (\S+) by (?:\S+ via )?(.+?) on (.*?)(?:, replying to #\w+)?(?: ---)?\s*$/;
-/** thread=true reply: one header line per post (used only when the handoff line names a reply). The root post MUST be present. */
-export function parseThread(text, rootId) {
-  if (!validId(rootId)) throw new Error('bad post id');
-  const raw = String(text ?? '');
-  const posts = raw.split(/\r?\n/).map((l) => HEAD.exec(l)).filter(Boolean).map((m) => ({
-    id: m[1], via: m[3],
-    text: m[4].replace(/^(?:(?:Today|Yesterday), )?(?:[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}[ap]m \w+),?\s*/, ''),
-  }));
-  if (!posts.some((p) => p.id === rootId)) throw new Error('open reply: root post not found');
-  return { replies: posts.filter((p) => p.id !== rootId) };
+  const line = lines.slice(1, 5).find((l) => l.startsWith('handoff for Muse:'));
+  if (line === undefined) throw new Error('open reply: no handoff line');
+  const m = /(?:^|;\s*)reply:\s*(.*?)\s*$/.exec(line);
+  if (!m || !m[1]) throw new Error('open reply: handoff line has no reply field');
+  if (/^none\b/i.test(m[1])) return { answered: false, replyId: null };
+  return { answered: true, replyId: /#?\b([a-z0-9]{6})\b/.exec(m[1])?.[1] ?? null };
 }
 
 // ---------- board ----------
 export class HandoffBoard extends CrosswalkBoard {
   constructor({ key, fetchImpl, url } = {}) { super({ key, fetchImpl, url, agent: HANDOFF.agent }); }
   async missed() { return parseMissed(await this.tool('read', { action: 'missed', crosswalk: CONFIG.boardName, for: 'Muse', peek: true })); }
-  /** Reply detection from the `handoff for ...; reply: ...` line; the thread headers are read only when it names a reply. */
-  async openThread(id) {
+  async openStatus(id) {
     if (!validId(id)) throw new Error('bad post id');
-    if (parseOpen(await this.tool('open', { ids: [id], peek: true }), id).none) return { replies: [] };
-    return parseThread(await this.tool('open', { ids: [id], thread: true, peek: true }), id);
+    return parseOpen(await this.tool('open', { ids: [id], peek: true }), id);
   }
   /** Post with an idempotency key (a retry returns the first post). Returns the post id. */
   async send({ for: who, replyTo, brief, key, fyi = true }) {
@@ -119,125 +116,113 @@ export class HandoffBoard extends CrosswalkBoard {
   }
 }
 
-// ---------- owner queue ----------
-/** Adds one bullet right under "## A." (after one blank line, if any). Creates nothing: a missing file or heading throws. */
-export function appendOwnerQueue(file, line, token) {
-  const text = fs.readFileSync(file, 'utf8');
-  if (text.includes(token)) return false;
-  const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const lines = text.split(/\r?\n/);
-  const at = lines.findIndex((l) => /^##\s*A\.(\s|$)/.test(l));
-  if (at < 0) throw new Error('owner queue: "## A." heading not found');
-  const insertAt = lines[at + 1] === '' ? at + 2 : at + 1;
-  lines.splice(insertAt, 0, line);
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, lines.join(eol)); fs.renameSync(tmp, file);
-  return true;
-}
-
 // ---------- state ----------
 export function resolveHandoffStateFile({ stateDir, env = process.env, label = '' } = {}) {
   validateLabel(label);
   const base = stateDir ? path.join(stateDir, 'handoff-state.json') : defaultStateFile(env).replace(/autofail-state\.json$/, 'handoff-state.json');
   return label ? base.replace(/\.json$/, `-${label}.json`) : base;
 }
-export const defaultOwnerQueue = (env = process.env, home = env.USERPROFILE || env.HOME || '') => env.HANDOFF_OWNER_QUEUE || path.join(home, 'hiop', 'OWNER-QUEUE.md');
 
 // ---------- one sweep ----------
 const isHandoff = (r) => !r.fyi && !SKIP_PREFIX.test(r.brief) && !r.readBy.some((n) => MUSE_NAME.test(n));
+const TIER = { P0: 0, P1: 1, P2: 2 };
 
-/** Mutates state (persist() after every successful write). Throws only when the board read fails or is unknown: nothing was written. */
-export async function sweep({ board, state, now = new Date(), ownerQueueFile, dryRun = false, persist = () => {}, label = '' }) {
+/**
+ * Order of work (one run, at most maxWrites writes): 1. acks, newest handoff first; 2. pointers for other crosswalks;
+ * 3. answers and escalations, by priority then due time. Mutates state (persist() after every successful write).
+ * Throws only when the board read fails or is unknown: nothing was written.
+ */
+export async function sweep({ board, state, now = new Date(), dryRun = false, persist = () => {}, label = '' }) {
   validateLabel(label);
   const lp = label ? `${label.toLowerCase()}-` : '';
   const nowMs = +now; const actions = []; const errors = [];
-  state.handoffs ||= {}; const hs = state.handoffs;
+  state.handoffs ||= {}; state.pointers ||= {}; const hs = state.handoffs;
 
   const rows = await board.missed(); // fail closed: an unknown shape throws before any write
   const newest = rows.slice(0, HANDOFF.maxRows).filter(isHandoff); // the board lists newest first
   const live = new Map(newest.filter((r) => r.crosswalk === CONFIG.boardName).map((r) => [r.id, r]));
   const foreign = newest.filter((r) => r.crosswalk !== CONFIG.boardName);
-  state.pointers ||= {};
   for (const r of live.values()) {
     if (hs[r.id]) continue;
-    // Deadline base: the earlier of first sight and the parsed post time. Old and unreadable = already overdue.
+    // Deadline base: the earlier of first sight and the parsed post time. Old and unreadable = long overdue.
     const whenMs = parseWhen(r.when, now);
     if ((whenMs !== null && nowMs - whenMs > HANDOFF.pruneMs) || (r.ageDays !== null && r.ageDays > 7)) continue;
-    const overdue = whenMs === null && r.ageDays !== null && r.ageDays > 1;
-    const baseMs = overdue ? nowMs - 2 * DAY : Math.min(nowMs, whenMs ?? nowMs);
+    const unreadableOld = whenMs === null && r.ageDays !== null && r.ageDays > 1;
+    const baseMs = unreadableOld ? nowMs - 2 * DAY : Math.min(nowMs, whenMs ?? nowMs);
     const { tier, minutes } = classify(r.brief);
-    hs[r.id] = { id: r.id, via: r.via, priority: tier, firstSeenAt: nowMs, due: new Date(baseMs + minutes * MIN).toISOString(), ackPostId: null, escalatedAt: null, answeredAt: null };
+    const dueMs = baseMs + minutes * MIN;
+    hs[r.id] = { id: r.id, via: r.via, priority: tier, firstSeenAt: nowMs, due: new Date(dueMs).toISOString(), backlog: nowMs - dueMs > HANDOFF.backlogMs,
+      ackPostId: null, escalatedAt: null, answeredAt: null };
   }
 
   let writes = 0; let opens = 0;
   const left = () => HANDOFF.maxWrites - writes;
-  const write = async (args) => {
-    writes += 1;
-    return dryRun ? `DRY${writes}` : board.send(args);
-  };
+  const write = async (args) => { writes += 1; return dryRun ? `DRY${writes}` : board.send(args); };
   const save = () => { if (!dryRun) persist(); };
+  const fail = (id, err) => errors.push(`${id}: ${redactSecrets(err.message).slice(0, 200)}`);
 
-  // Handoffs on another crosswalk are not tracked here: one pointer for Muse on museclaudepilot, once per post.
+  // 1. acks, newest first
+  for (const r of live.values()) {
+    const e = hs[r.id];
+    if (!e || e.ackPostId) continue;
+    if (left() < 1) break;
+    try {
+      const note = e.backlog ? ' backlog: no escalation.' : ' If unanswered by then: escalation. You may continue unrelated work.';
+      e.ackPostId = await write({ for: e.via, replyTo: e.id, key: `handoff-${lp}ack-${e.id}`,
+        brief: `[RECEIVED ${e.id}] ${e.priority}, Muse due ${hhmmET(Date.parse(e.due))} ET.${note}` });
+      save(); actions.push({ type: 'ACK', id: e.id, via: e.via, priority: e.priority, due: hhmmET(Date.parse(e.due)), backlog: e.backlog });
+    } catch (err) { fail(e.id, err); }
+  }
+
+  // 2. other crosswalks: one pointer for Muse on museclaudepilot, once per post
   for (const r of foreign) {
-    if (state.pointers[r.id] || left() < 1) continue;
+    if (state.pointers[r.id]) continue;
+    if (left() < 1) break;
     try {
       await write({ for: 'Muse', key: `handoff-${lp}pointer-${r.id}`, fyi: false,
-        brief: `[HANDOFF-POINTER ${r.id}] Unanswered handoff on crosswalk ${r.crosswalk} from ${r.via}: ${clip(r.brief)}` });
+        brief: `[HANDOFF-POINTER ${r.id}] Unanswered handoff on crosswalk ${r.crosswalk} from ${clean(r.via, 100)}: ${clean(r.brief)}` });
       state.pointers[r.id] = nowMs; save(); actions.push({ type: 'POINTER', id: r.id, via: r.via });
-    } catch (err) { errors.push(`${r.id}: ${redactSecrets(err.message).slice(0, 200)}`); }
+    } catch (err) { fail(r.id, err); }
   }
 
-  for (const e of Object.values(hs).sort((a, b) => a.due.localeCompare(b.due))) {
+  const finishEscalation = async (e) => {
+    if (e.routePostId || left() < 1) return;
+    e.routePostId = await write({ for: HANDOFF.workerLabel, key: `handoff-${lp}route-${e.id}`, fyi: false,
+      brief: `[HANDOFF-ESCALATION ${e.id}] ${e.priority} from ${clean(e.via, 100)}: ${e.brief200 || '(brief unavailable)'}` });
+    save(); actions.push({ type: 'ROUTE', id: e.id });
+  };
+
+  // 3. answers and escalations: priority first, then earliest deadline
+  const work = Object.values(hs).filter((e) => e.ackPostId).sort((a, b) => TIER[a.priority] - TIER[b.priority] || a.due.localeCompare(b.due));
+  for (const e of work) {
     try {
-      const dueMs = Date.parse(e.due); const dueText = hhmmET(dueMs);
-      const row = live.get(e.id);
-      // 4. ACK once
-      if (!e.ackPostId && row) {
-        if (left() < 1) continue;
-        e.ackPostId = await write({ for: e.via, replyTo: e.id, key: `handoff-${lp}ack-${e.id}`,
-          brief: `[RECEIVED ${e.id}] ${e.priority}, Muse due ${dueText} ET. If unanswered by then: escalation. You may continue unrelated work.` });
-        e.ackedAt = nowMs; save(); actions.push({ type: 'ACK', id: e.id, via: e.via, priority: e.priority, due: dueText });
-      }
-      if (!e.ackPostId) continue; // never tracked past an unwritten ack
-      // 5b. finish a started escalation (route post, owner queue) before anything else
-      if (e.escalatedAt) await finishEscalation(e, dueText);
+      const dueMs = Date.parse(e.due); const pastDue = nowMs > dueMs;
+      if (e.escalatedAt) await finishEscalation(e);
       if (e.answeredAt) continue;
+      // open only what is past its deadline, or was not opened in the last 30 minutes
+      if (!pastDue && e.openedAt && nowMs - e.openedAt < HANDOFF.reopenMs) continue;
       if (opens >= HANDOFF.maxOpens) continue;
-      opens += 1;
-      const { replies } = await board.openThread(e.id);
-      const muse = replies.find((p) => MUSE_REPLY.test(p.via));
-      if (muse) {
+      opens += 1; e.openedAt = nowMs;
+      const st = await board.openStatus(e.id);
+      if (st.answered) {
         if (left() < 1) continue;
         await write({ for: e.via, replyTo: e.id, key: `handoff-${lp}answered-${e.id}`,
-          brief: `[ANSWERED ${e.id}] Muse replied in ${muse.id}: ${clip(muse.text)}${e.escalatedAt ? ` If a fallback review is running, close it as duplicate: Muse answered ${muse.id}.` : ''}` });
-        e.answeredAt = nowMs; save(); actions.push({ type: 'ANSWER', id: e.id, via: e.via, reply: muse.id, afterEscalation: Boolean(e.escalatedAt) });
-      } else if (!e.escalatedAt && nowMs > dueMs && row) {
-        // 5. past the deadline, unread by Muse, no Muse reply: escalate (needs room for both posts so it is never half-started)
+          brief: `[ANSWERED ${e.id}] Muse replied (${st.replyId ?? 'see thread'}). Open the thread of ${e.id} for the answer.${e.escalatedAt ? ' If a fallback review is running, close it as duplicate.' : ''}` });
+        e.answeredAt = nowMs; save(); actions.push({ type: 'ANSWER', id: e.id, via: e.via, reply: st.replyId, afterEscalation: Boolean(e.escalatedAt) });
+      } else if (!e.escalatedAt && !e.backlog && pastDue && live.has(e.id)) {
+        // escalate only unread, unanswered, non-backlog handoffs, and only with room for both posts (never half-started)
         if (left() < 2) continue;
-        e.brief200 = clip(row.brief);
+        e.brief200 = clean(live.get(e.id).brief);
         await write({ for: e.via, replyTo: e.id, key: `handoff-${lp}esc-${e.id}`,
-          brief: `[ESCALATED ${e.id}] Muse did not answer by ${dueText} ET. Escalated to the PC2 worker for reassignment; P0 also on the owner queue.` });
-        e.escalatedAt = nowMs; save(); actions.push({ type: 'ESCALATE', id: e.id, via: e.via, priority: e.priority, due: dueText });
-        await finishEscalation(e, dueText);
+          brief: `[ESCALATED ${e.id}] Muse did not answer by ${hhmmET(dueMs)} ET. Escalated to the PC2 worker for reassignment.` });
+        e.escalatedAt = nowMs; save(); actions.push({ type: 'ESCALATE', id: e.id, via: e.via, priority: e.priority, due: hhmmET(dueMs) });
+        await finishEscalation(e);
       }
-    } catch (err) { errors.push(`${e.id}: ${redactSecrets(err.message).slice(0, 200)}`); }
-  }
-
-  async function finishEscalation(e, dueText) {
-    if (!e.routePostId && left() >= 1) {
-      e.routePostId = await write({ for: HANDOFF.workerLabel, key: `handoff-${lp}route-${e.id}`, fyi: false,
-        brief: `[HANDOFF-ESCALATION ${e.id}] ${e.priority} from ${e.via}: ${e.brief200 || '(brief unavailable)'}` });
-      save(); actions.push({ type: 'ROUTE', id: e.id });
-    }
-    if (e.priority === 'P0' && !e.ownerQueued) {
-      const line = `- [P0 handoff ${e.id}] ${e.via} waited on Muse past ${dueText} ET with no answer (handoff-esc ${e.id}): ${(e.brief200 || '').slice(0, 120)}`;
-      if (!dryRun) appendOwnerQueue(ownerQueueFile, line, `handoff-esc ${e.id}`);
-      e.ownerQueued = true; save(); actions.push({ type: 'OWNER_QUEUE', id: e.id });
-    }
+    } catch (err) { fail(e.id, err); }
   }
 
   for (const [id, at] of Object.entries(state.pointers)) if (nowMs - at > HANDOFF.pruneMs) delete state.pointers[id];
-  // 7. prune 7 days after answered or escalated (and stale never-resolved entries 7 days past their deadline)
+  // prune 7 days after answered or escalated (and never-resolved entries 7 days past their deadline)
   for (const [id, e] of Object.entries(hs)) {
     const doneAt = e.answeredAt ?? e.escalatedAt;
     if ((doneAt && nowMs - doneAt > HANDOFF.pruneMs) || (!doneAt && nowMs - Date.parse(e.due) > HANDOFF.pruneMs)) delete hs[id];
@@ -246,7 +231,7 @@ export async function sweep({ board, state, now = new Date(), ownerQueueFile, dr
 }
 
 /** Full run with the lock and the state file. Returns { ok, actions, errors }. A read/parse failure writes nothing and is ok:false. */
-export async function run({ board, stateFile, ownerQueueFile = defaultOwnerQueue(), now = new Date(), dryRun = false, label = '', log = () => {} }) {
+export async function run({ board, stateFile, now = new Date(), dryRun = false, label = '', log = () => {} }) {
   const release = dryRun ? () => {} : acquireLock(stateFile, +now);
   if (!release) { log('another run holds the lock; exiting'); return { ok: true, actions: [], errors: [], skipped: 'LOCKED' }; }
   try {
@@ -254,7 +239,7 @@ export async function run({ board, stateFile, ownerQueueFile = defaultOwnerQueue
     const copy = dryRun ? structuredClone(state) : state; // a dry run never changes state, in memory or on disk
     const persist = () => saveState(stateFile, state);
     let r;
-    try { r = await sweep({ board, state: copy, now, ownerQueueFile, dryRun, persist, label }); } catch (e) {
+    try { r = await sweep({ board, state: copy, now, dryRun, persist, label }); } catch (e) {
       const msg = redactSecrets(e.message).slice(0, 200); log(`ERROR ${msg}`);
       return { ok: false, actions: [], errors: [msg] };
     }
