@@ -1,0 +1,185 @@
+// proof-lib.ps1: the pure decisions behind the worker-identity isolation proof (security review 2026-12-07).
+// Runs the PowerShell functions for real; skips only when no PowerShell exists on the runner.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const lib = join(dirname(fileURLToPath(import.meta.url)), '..', 'proof-lib.ps1');
+const shell = ['powershell', 'pwsh'].find((s) => spawnSync(s, ['-NoProfile', '-Command', 'exit 0']).status === 0);
+const skip = shell ? false : 'no PowerShell on this runner';
+
+// Each check line: Check '<name>' (<expression that must be $true>). Prints FAIL lines; exit code = failures.
+function run(body, env = {}) {
+  const script = `$ErrorActionPreference = 'Stop'; . $env:PROOF_LIB; $script:fails = 0
+function Check([string]$n, $ok) { if (-not $ok) { $script:fails++; Write-Output "FAIL $n" } }
+${body}
+exit $script:fails`;
+  const r = spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, PROOF_LIB: lib, ...env }, encoding: 'utf8' });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+}
+
+test('only a real access-denied counts as DENIED; not-found, too-long and IO errors are ERROR', { skip }, () => {
+  run(`
+Check 'unauthorized' ((Get-ProbeClass ([UnauthorizedAccessException]::new('x'))) -eq 'DENIED')
+Check 'wrapped by PowerShell' ((Get-ProbeClass ([Management.Automation.MethodInvocationException]::new('m', [UnauthorizedAccessException]::new('x')))) -eq 'DENIED')
+$io = [IO.IOException]::new('Access is denied', -2147024891)
+Check 'IOException 0x80070005' ((Get-ProbeClass $io) -eq 'DENIED')
+Check 'not found' ((Get-ProbeClass ([IO.DirectoryNotFoundException]::new('x'))) -eq 'ERROR')
+Check 'file not found' ((Get-ProbeClass ([IO.FileNotFoundException]::new('x'))) -eq 'ERROR')
+Check 'too long' ((Get-ProbeClass ([IO.PathTooLongException]::new('x'))) -eq 'ERROR')
+Check 'sharing violation' ((Get-ProbeClass ([IO.IOException]::new('in use', -2147024864))) -eq 'ERROR')
+Check 'null' ((Get-ProbeClass $null) -eq 'ERROR')
+`);
+});
+
+test('Test-ReadAccess: OPEN for a readable folder/file, ERROR (not DENIED) for a missing path', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'proof-lib-'));
+  writeFileSync(join(d, 'a.txt'), 'x');
+  try {
+    run(`
+Check 'dir open' ((Test-ReadAccess -Path $env:T) -eq 'OPEN')
+Check 'file open' ((Test-ReadAccess -Path (Join-Path $env:T 'a.txt') -File) -eq 'OPEN')
+Check 'missing dir' ((Test-ReadAccess -Path (Join-Path $env:T 'nope')) -like 'ERROR *')
+Check 'missing file' ((Test-ReadAccess -Path (Join-Path $env:T 'nope.txt') -File) -like 'ERROR *')
+# A .NET exception inside a scriptblock reaches the caller's catch (the proof's Deny-Check pattern).
+$got = try { & { [IO.File]::ReadAllText((Join-Path $env:T 'nope.txt')) }; 'none' } catch { Get-ProbeClass $_.Exception }
+Check 'scriptblock exception caught' ($got -eq 'ERROR')
+`, { T: d });
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('drive-root allowlist and foreign profiles', { skip }, () => {
+  run(`
+$sys = $env:SystemDrive + '\\'
+foreach ($n in 'Windows', 'program files', 'Program Files (x86)', 'ProgramData', 'Users', '$Recycle.Bin') { Check "allowed $n" (Test-RootAllowed $n $sys) }
+foreach ($n in 'Work', 'WJG', 'SharePoint', 'inetpub', 'temp', 'OneDriveTemp', 'Data') { Check "not allowed $n" (-not (Test-RootAllowed $n $sys)) }
+Check 'other drive: no Windows' (-not (Test-RootAllowed 'Windows' 'Q:\\'))
+Check 'other drive: recycle bin ok' (Test-RootAllowed '$Recycle.Bin' 'Q:\\')
+$f = @(Select-ForeignProfiles @('C:\\Users\\Public', 'C:\\Users\\Default', 'C:\\Users\\Default User', 'C:\\Users\\All Users', 'C:\\Users\\museops-pc2', 'C:\\Users\\mslug', 'C:\\Users\\andrea') 'C:\\Users\\MUSEOPS-PC2\\')
+Check 'foreign = people only' (($f -join ',') -eq 'C:\\Users\\mslug,C:\\Users\\andrea')
+`);
+});
+
+test('permissive ACEs: allow-read to Everyone, Authenticated Users or Users is flagged', { skip }, () => {
+  run(`
+Check 'everyone read' (Test-PermissiveAce 'S-1-1-0' 0x120089 'Allow')
+Check 'auth users list' (Test-PermissiveAce 'S-1-5-11' 0x1 'Allow')
+Check 'users generic read' (Test-PermissiveAce 'S-1-5-32-545' 0x80000000L 'Allow')
+Check 'users generic all' (Test-PermissiveAce 'S-1-5-32-545' 0x10000000L 'Allow')
+Check 'users full control' (Test-PermissiveAce 'S-1-5-32-545' 0x1F01FF 'Allow')
+Check 'batch logon group' (Test-PermissiveAce 'S-1-5-3' 0x120089 'Allow')
+Check 'interactive group' (Test-PermissiveAce 'S-1-5-4' 0x120089 'Allow')
+Check 'deny ignored' (-not (Test-PermissiveAce 'S-1-1-0' 0x1F01FF 'Deny'))
+Check 'owner ignored' (-not (Test-PermissiveAce 'S-1-5-21-1-2-3-1001' 0x1F01FF 'Allow'))
+Check 'traverse only' (-not (Test-PermissiveAce 'S-1-1-0' 0x20 'Allow'))
+Check 'attributes only' (-not (Test-PermissiveAce 'S-1-5-11' 0x80 'Allow'))
+`);
+});
+
+test('GitHub token: fine-grained only, repos must be a subset of repos.json, no plaintext hosts.yml', { skip }, () => {
+  run(`
+Check 'fine-grained ok' (Test-GitHubTokenShape ('github_pat_' + ('A1_' * 20)))
+Check 'classic rejected' (-not (Test-GitHubTokenShape ('ghp_' + ('a' * 36))))
+Check 'oauth rejected' (-not (Test-GitHubTokenShape ('gho_' + ('a' * 36))))
+Check 'short rejected' (-not (Test-GitHubTokenShape 'github_pat_x'))
+Check 'empty rejected' (-not (Test-GitHubTokenShape ''))
+Check 'subset ok' (@(Get-ExtraRepos @('mslugga35/a', 'MSLUGGA35/B') @('a', 'b', 'c')).Count -eq 0)
+$x = @(Get-ExtraRepos @('mslugga35/a', 'mslugga35/secret', 'other/a') @('a'))
+Check 'extras listed' (($x -join ',') -eq 'mslugga35/secret,other/a')
+Check 'owner/repo form' (@(Get-ExtraRepos @('other/a') @('other/a')).Count -eq 0)
+Check 'plaintext token' (Test-HostsPlaintext "github.com:\`n    oauth_token: gho_abc\`n    user: x")
+Check 'keyring only' (-not (Test-HostsPlaintext "github.com:\`n    git_protocol: https\`n    users:\`n        mslugga35:\`n    user: mslugga35"))
+`);
+});
+
+test('round 3: repo scope needs at least one repo, every listed repo, and nothing else', { skip }, () => {
+  run(`
+Check 'exact match ok' (@(Get-RepoScopeProblems @('mslugga35/a', 'mslugga35/B') @('a', 'b')).Count -eq 0)
+Check 'nothing visible fails' (@(Get-RepoScopeProblems @() @('a')) -contains 'the token sees no repositories')
+Check 'nothing visible, empty list fails' (@(Get-RepoScopeProblems @() @()).Count -ge 1)
+$p = @(Get-RepoScopeProblems @('mslugga35/a') @('a', 'b'))
+Check 'missing listed repo fails' (($p -join ';') -eq 'repos.json entry not visible to the token: mslugga35/b')
+$p = @(Get-RepoScopeProblems @('mslugga35/a', 'mslugga35/x') @('a'))
+Check 'extra repo fails' (($p -join ';') -eq 'visible but not in repos.json: mslugga35/x')
+`);
+});
+
+test('round 3: ACL scan never skips silently; bounded walk records listing errors and skips junctions', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'proof-walk-'));
+  try {
+    run(`
+$r = $env:T
+New-Item -ItemType Directory -Force -Path (Join-Path $r 'a/b/c/d') | Out-Null
+foreach ($f in 'top.txt', 'a/one.txt', 'a/b/two.txt', 'a/b/c/three.txt', 'a/b/c/d/four.txt') { Set-Content -LiteralPath (Join-Path $r $f) -Value x }
+$e = New-Object System.Collections.Generic.List[string]
+$t = @(Get-TreeItems $r 3 $e)
+Check 'no errors' ($e.Count -eq 0)
+Check 'depth bounded (3 levels = Get-ChildItem -Depth 2)' (-not ($t | Where-Object { $_.Path -like '*three.txt' -or $_.Path -like '*four.txt' }))
+Check 'level 3 reached' ([bool]($t | Where-Object { $_.Path -like '*two.txt' -and $_.Depth -eq 3 }))
+$s = @(Select-SampleFiles $t 3)
+Check 'three samples' ($s.Count -eq 3)
+Check 'deepest first' ($s[0] -like '*two.txt')
+$s4 = @(Select-SampleFiles @(Get-TreeItems $r 4 $e) 3)
+Check 'four levels = -Depth 3' ($s4[0] -like '*three.txt')
+Check 'one sample when one file' (@(Select-SampleFiles @([pscustomobject]@{ Path = 'x'; Depth = 1; IsDir = $false }) 3).Count -eq 1)
+Check 'no samples when no files' (@(Select-SampleFiles @() 3).Count -eq 0)
+$e2 = New-Object System.Collections.Generic.List[string]
+$null = @(Get-TreeItems (Join-Path $r 'missing') 3 $e2)
+Check 'unlistable root recorded' ($e2.Count -eq 1 -and $e2[0] -like '*missing*')
+$out = @(Find-PermissiveAcl @((Join-Path $r 'missing.txt')))
+Check 'unreadable ACL reported' (($out -join ';') -like 'ACLERROR *missing.txt')
+`, { T: d });
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('round 3: worker profile naming and orphan SIDs for -Remove', { skip }, () => {
+  run(`
+Check 'exact' (Test-WorkerProfileLeaf 'museops-pc2' 'museops-pc2')
+Check 'machine suffix' (Test-WorkerProfileLeaf 'museops-pc2.MSLUGGA247' 'museops-pc2')
+Check 'numeric suffix' (Test-WorkerProfileLeaf 'museops-pc2.000' 'museops-pc2')
+Check 'principal bare' (Test-WorkerPrincipal 'museops-pc2' 'museops-pc2')
+Check 'principal machine' (Test-WorkerPrincipal 'PC2BOX\\museops-pc2' 'museops-pc2')
+Check 'principal suffix-only rejected' (-not (Test-WorkerPrincipal 'other-museops-pc2' 'museops-pc2'))
+Check 'principal owner rejected' (-not (Test-WorkerPrincipal 'PC2BOX\\mslug' 'museops-pc2'))
+Check 'principal empty rejected' (-not (Test-WorkerPrincipal '' 'museops-pc2'))
+Check 'other pc' (-not (Test-WorkerProfileLeaf 'museops-pc1' 'museops-pc2'))
+Check 'prefix only' (-not (Test-WorkerProfileLeaf 'museops-pc22' 'museops-pc2'))
+Check 'owner' (-not (Test-WorkerProfileLeaf 'mslug' 'museops-pc2'))
+Check 'two dots' (-not (Test-WorkerProfileLeaf 'museops-pc2.a.b' 'museops-pc2'))
+$known = @('S-1-5-21-1-2-3-1001')
+$o = @(Select-OrphanSids @('S-1-5-21-1-2-3-1001', 'S-1-5-21-1-2-3-1005', 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-21-1-2-3-1005') { param($s) $known -contains $s })
+Check 'only unresolved local SIDs, once' (($o -join ',') -eq 'S-1-5-21-1-2-3-1005')
+`);
+});
+
+test('worker task definition: every 3 min + 2 min after restart, never two at once, 75-min limit', { skip: process.platform === 'win32' ? skip : 'ScheduledTasks module is Windows-only (CI runs Linux pwsh)' }, () => {
+  run(`
+$d = New-WorkerTaskDefinition 'C:/ProgramData/MuseOps/PC2/app'
+Check 'IgnoreNew' ("$($d.Settings.MultipleInstances)" -eq 'IgnoreNew')
+Check 'settings text' ((($d.Settings | Out-String) -match 'MultipleInstances *: *IgnoreNew'))
+Check 'time limit 75 min' ($d.Settings.ExecutionTimeLimit -eq 'PT1H15M')
+Check 'hidden' ($d.Settings.Hidden -eq $true)
+Check 'two triggers' ($d.Triggers.Count -eq 2)
+Check 'repeat every 3 min' ($d.Triggers[0].Repetition.Interval -eq 'PT3M')
+Check 'startup trigger' ($d.Triggers[1].CimClass.CimClassName -eq 'MSFT_TaskBootTrigger')
+Check 'startup delay 2 min' ($d.Triggers[1].Delay -eq 'PT2M')
+Check 'startup repeats too' ($d.Triggers[1].Repetition.Interval -eq 'PT3M')
+Check 'runs run-worker.ps1 headless' ($d.Action.Execute -like '*conhost.exe' -and $d.Action.Arguments -like '--headless*run-worker.ps1*')
+`);
+});
+
+test('self-test verdict: only a real board CHECK or a run start passes', { skip }, () => {
+  run(`
+$e = { param($ev, $out) [pscustomobject]@{ event = $ev; outcome = $out } }
+Check 'board check' ((Get-SelfTestVerdict @((& $e 'CHECK' 'NO_HARNESS_TASKS'))) -eq 'CHECK')
+Check 'run start' ((Get-SelfTestVerdict @((& $e 'RUN_START' $null))) -eq 'RUN_START')
+foreach ($bad in 'RUN_IN_PROGRESS', 'PAUSED', 'CONFIG_ERROR', 'BOARD_READ_FAILED') { Check "fails on $bad" ((Get-SelfTestVerdict @((& $e 'CHECK' $bad))) -eq $bad) }
+Check 'runner error' ((Get-SelfTestVerdict @((& $e 'RUNNER_ERROR' $null))) -eq 'RUNNER_ERROR')
+Check 'nothing yet' ($null -eq (Get-SelfTestVerdict @((& $e 'TASK_BLOCKED' $null))))
+Check 'empty' ($null -eq (Get-SelfTestVerdict @()))
+`);
+});

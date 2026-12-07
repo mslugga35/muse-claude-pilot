@@ -7,12 +7,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer } from './isolation.js';
+import { dailyPost } from './daily-report.js';
+import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks, elsewhereTasks, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -37,31 +40,120 @@ export function readProfile(dir = path.dirname(fileURLToPath(import.meta.url))) 
   try { raw = fs.readFileSync(path.join(dir, 'profile.json'), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return resolveProfile('PC2'); throw e; }
   return resolveProfile(JSON.parse(raw).machine);
 }
+/** Read-only config + instructions folder: C:\ProgramData\MuseOps\<PC> for a dedicated identity (set by run-worker.ps1), else the home. */
+export function configDir(home) { return process.env.MUSE_WORKER_CONFIG_DIR || home; }
 function loadCfg(home, profile) {
   let over = {};
-  try { over = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')); } catch { /* defaults */ }
+  try { over = JSON.parse(fs.readFileSync(path.join(configDir(home), 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
-  return { ...WORKER_DEFAULTS, ...over, ...profile }; // profile wins over config.json for its own fields (incl. machine)
+  // Read on every check: a project is added or removed by editing this one file, with no new install.
+  // Only from the read-only config folder, never from the worker's own writable one.
+  let repos = []; try { repos = readRepos(fs.readFileSync(path.join(process.env.MUSE_WORKER_CONFIG_DIR, 'repos.json'), 'utf8')); } catch { /* no list, no work */ }
+  // Profile wins over config.json for its own fields (incl. machine, which the assignee-name matcher needs).
+  // A dedicated identity runs reviews only (owner v52); config.json cannot change that.
+  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY, repos };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
-function trackBlocked(state, blocked, now, home) {
+export function trackBlocked(state, blocked, now, home) {
   const prev = state.blocked || {};
   const next = {};
   for (const [id, b] of Object.entries(blocked || {})) {
-    next[id] = prev[id] || { since: now.toISOString(), failures: b.failures };
-    if (!prev[id]) log(home, 'TASK_BLOCKED', { taskId: id, failures: b.failures, reason: 'consecutive failed runs; left for Muse/owner until new feedback' });
+    const same = prev[id] && prev[id].reason === b.reason;
+    next[id] = same ? { ...prev[id], failures: b.failures } : { since: now.toISOString(), failures: b.failures, reason: b.reason };
+    if (!same) {
+      const why = b.reason === 'RUNS_PER_DAY'
+        ? 'repeat guard: daily run ceiling for this task; resumes tomorrow, or Muse can reassign it to the other machine on the board'
+        : 'consecutive failed runs; left for Muse/owner until new feedback';
+      log(home, 'TASK_BLOCKED', { taskId: id, failures: b.failures, reason: why });
+    }
   }
   return { ...state, blocked: next };
+}
+
+/**
+ * Every open task row in a board tasks read. The board files tasks addressed to the reading key's own agent under
+ * for_you, NOT under open (2026-12-04: the PC1 worker's key saw all 9 'Claude Code PC1' tasks there and logged
+ * NO_HARNESS_TASKS because only open was read). The trust and name filters in harnessTasks still decide what is worked.
+ * The board returns at most 100 rows (for_you first, then open oldest first); hitting that cap is flagged so a hidden
+ * newer task never looks like an empty queue.
+ */
+export const BOARD_ROW_CAP = 100;
+export function boardOpenRows(out) {
+  const arr = (k) => (out && Array.isArray(out[k]) ? out[k] : []);
+  const seen = new Set();
+  const rows = [];
+  for (const t of [...arr('for_you'), ...arr('open')]) {
+    if (!t || typeof t.id !== 'string' || seen.has(t.id)) continue;
+    seen.add(t.id);
+    rows.push(t);
+  }
+  // Raw response size, before cleanup, so duplicates or malformed rows can't hide a capped response.
+  if (arr('for_you').length + arr('open').length + arr('waiting').length >= BOARD_ROW_CAP) rows.truncated = true;
+  return rows;
+}
+
+/**
+ * Tasks past the board's 100-row cap (oldest first, so the NEWEST are the hidden ones; 2026-12-04, yz2ltu). A board post by the
+ * owner's account may name one as "[TASK <id>]"; the worker then reads that task itself. The post is only a pointer: who created
+ * the task, who it is for and whether it is open come from the board, and harnessTasks still decides. Newest posts first, at most
+ * 25 lookups per check, so finished tasks that were once named cannot crowd out a new one.
+ */
+export const MAX_TASK_POINTERS = 25;
+export function taskPointers(rows, open) {
+  const known = new Set((open || []).map((t) => t.id));
+  const ids = [];
+  for (const r of rows || []) {
+    if (!r || r.author !== 'you') continue;
+    for (const m of String(r.brief || '').matchAll(/\[TASK ([a-z0-9]{6})\]/g)) if (!known.has(m[1]) && !ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids.slice(0, MAX_TASK_POINTERS);
+}
+const LOST = 'taken by another worker'; const ISOLATED = 'employer isolated, the owner handles it directly';
+export const DAILY_POST_MINUTE = 18 * 60 + 30; // 6:30 PM ET
+async function postDailyNumbers({ key, fetchImpl, ...p }) {
+  const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
+  await cw.connect();
+  return cw.postDaily(p);
+}
+async function devBoard({ key, fetchImpl }) {
+  const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
+  await cw.connect();
+  return cw;
+}
+/** Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment. */
+function ghCanSee(repo, n) {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (/CROSSWALK_|OAUTH_TOKEN/i.test(k)) delete env[k];
+  return new Promise((resolve) => {
+    execFile('gh', ['api', '--method', 'GET', '--silent', `repos/mslugga35/${repo}/pulls/${n}`], { env, timeout: 15000, windowsHide: true, shell: false }, (e) => resolve(!e));
+  });
+}
+/**
+ * Reviews whose pull request the worker cannot see are left out BEFORE any AI run (2026-12-04: a wrong GitHub key cost a run and a
+ * 6 h wait). No attempt is recorded, so the review starts by itself on the first check after access is fixed. Max 5 looked up.
+ */
+export async function hideUnreachable(rows, cfg, canSee = ghCanSee) {
+  const hidden = [];
+  for (const t of harnessTasks(rows, cfg).slice(0, 5)) {
+    const m = /^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#(\d{1,6})\b/i.exec(t.title);
+    if (m && !(await canSee(m[1], m[2]))) hidden.push(t.id);
+  }
+  return { rows: rows.filter((t) => !hidden.includes(t?.id)), hidden };
 }
 
 export async function readOpenTasks({ key, fetchImpl = fetch }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
   await cw.connect();
   const out = JSON.parse(await cw.call('read', { action: 'all', crosswalk: `${POLLER.crosswalk}/tasks`, peek: true, scope: 'agent', budget_tokens: 12000 }));
-  const open = out.open || [];
+  const open = boardOpenRows(out);
   // Posts are read only when a harness task is open, so an empty queue costs one small read and no LLM call.
-  const rows = open.length ? await cw.boardRows(POLLER.crosswalk, 3) : [];
+  const rows = open.length || open.truncated ? await cw.boardRows(POLLER.crosswalk, 3) : [];
+  for (const id of taskPointers(rows, open)) {
+    let t;
+    try { t = await cw.getTask(id); } catch { break; } // board trouble: the next check tries again
+    if (t && t.status === 'open' && t.crosswalk === POLLER.crosswalk) open.push(t);
+  }
   return { open, rows };
 }
 
@@ -103,12 +195,14 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey }, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
-  // Lock held for the whole run (stale after the run timeout + 10 min), so two runs can never overlap.
-  const lock = acquireLock(home, now, (cfg.runTimeoutMinutes + 10) * 60 * 1000);
+  if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
+  // Lock held for the whole run, so two runs can never overlap. Stale only after the longer of the run timeout and the
+  // scheduled task's own time limit, plus 10 min: a live run is never taken over.
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000);
   const running = !lock;
   let openRows = []; let boardRows = null;
   try {
@@ -117,18 +211,35 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try { const r = await readTasks({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }); if (Array.isArray(r)) openRows = r; else { openRows = r.open; boardRows = r.rows; } } catch (e) {
         log(home, 'CHECK', { outcome: 'BOARD_READ_FAILED', error: String(e.message).slice(0, 120) }); return { outcome: 'BOARD_READ_FAILED' };
       }
+      if (openRows && openRows.truncated) log(home, 'BOARD_LIST_TRUNCATED', { rows: openRows.length, cap: BOARD_ROW_CAP, note: 'newer tasks may be hidden; board needs closing of finished/stale tasks' });
       // A watch failure is logged and never blocks task work.
       try { await checkWatches({ home, now, key: env.CROSSWALK_POLLER_KEY, fetchImpl, rows: boardRows, readRows: readWatchRows, dryRun }); } catch (e) {
         log(home, 'WATCH', { outcome: 'READ_FAILED', error: String(e.message).slice(0, 120) });
       }
     }
     const state = loadState(home);
-    try { writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
+    let usage = null;
+    try { usage = writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
+    // A dedicated identity posts its own numbers once a day for the owner's report (no AI). A failure is tried again next check.
+    if (usage && cfg.reviewOnly && !running && !dryRun) {
+      const clock = wallClock(now, cfg.timeZone);
+      if (clock.minutes >= DAILY_POST_MINUTE && state.dailyPosted !== clock.date) {
+        try {
+          const p = dailyPost({ ...usage.today, generatedAt: usage.generatedAt }, profile.machine);
+          if (await postDaily({ key: env.CROSSWALK_POLLER_KEY, fetchImpl, machine: profile.machine, date: clock.date, ...p })) { state.dailyPosted = clock.date; saveState(home, state); log(home, 'DAILY_POST', { date: clock.date }); }
+        } catch (e) { log(home, 'DAILY_POST_FAILED', { error: String(e.message).slice(0, 100) }); }
+      }
+    }
+    if (cfg.reviewOnly && openRows.length) {
+      const r = await hideUnreachable(openRows, cfg, canSee);
+      openRows = r.rows;
+      if (r.hidden.length) log(home, 'REVIEW_UNREACHABLE', { tasks: r.hidden, note: 'GitHub does not show this worker the pull request; checked again next time' });
+    }
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
-      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, blocked: d.blocked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
+      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
       if (!running) {
         try {
           const s = trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home);
@@ -141,21 +252,65 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       }
       return { outcome: d.reason, until: d.until };
     }
+    if (cfg.maxCpuPercent) { // measured only when a run is about to start
+      const cpu = await cpuImpl();
+      if (cpu > cfg.maxCpuPercent) {
+        log(home, 'CHECK', { outcome: 'CPU_BUSY', cpu, max: cfg.maxCpuPercent, open: d.open });
+        try { saveState(home, recordSkip(loadState(home), 'CPU_BUSY', now)); } catch { /* reporting only */ }
+        return { outcome: 'CPU_BUSY' };
+      }
+    }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
-    saveState(home, recordStart(state, d.taskId, now)); // recorded BEFORE starting: a crash never causes a rapid re-run
+    saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl });
+    let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
+    const row = openRows.find((t) => t?.id === d.taskId);
+    if (dev || (cfg.reviewOnly && row && isUnassigned(row))) {
+      try {
+        // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
+        const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+        if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 45))) throw new Error(LOST);
+        if (dev) {
+          const details = `${dev.title}\n\n${(await cw.getTask(d.taskId))?.details || ''}`;
+          if (mentionsEmployer(details)) throw new Error(ISOLATED);
+          dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
+        }
+      } catch (e) {
+        const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: e.message === LOST ? 'CLAIM_LOST' : 'SPAWN_FAILED' });
+        saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
+        if (e.message !== LOST) try { // a refused task is blocked; any other trouble gives the task back to the shared queue
+          const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+          if ([ALREADY, ISOLATED].includes(e.message)) await cw.blockTask(d.taskId, e.message); else await cw.releaseTask(d.taskId);
+        } catch { /* the lease runs out by itself */ }
+        return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
+      }
+    }
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, repo: reviewRepo(d.title) });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
     const s2 = loadState(home);
+    // Stopped to give the owner his memory back: not a failed try, so no retry delay (the daily per-task cap still applies).
+    if (res.outcome === 'STOPPED_LOW_MEMORY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
     if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...runStats(res.outFile) });
     // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage
     // status). Keep the latest: the next check pauses on a refusal until the reset, and never runs with extra usage on.
     let reading = null; try { reading = readingFromStream(fs.readFileSync(res.outFile, 'utf8')); } catch { /* no output */ }
+    // Weekly utilization before/after this one run (same window only): feeds the pace governor's per-run cost estimate.
+    const u7 = (l) => (l && l.windows && l.windows.seven_day && Number.isFinite(l.windows.seven_day.utilization) ? l.windows.seven_day : null);
+    const before = u7(s2.limits); const after = u7(reading);
+    if (last && before && after && toMs(before.resetsAt) === toMs(after.resetsAt)) Object.assign(last, { utilBefore: before.utilization, utilAfter: after.utilization });
     if (reading) s2.limits = reading;
     saveState(home, s2);
+    if (dev && res.outcome === 'EXITED_OK') {
+      let r; try { r = await devImpl.publish({ clone: dev.clone, taskId: d.taskId, repo: dev.repo, title: dev.title }); } catch (e) { r = { refused: String(e.message).slice(0, 80) }; }
+      log(home, 'DEV_PUBLISH', { taskId: d.taskId, repo: dev.repo, ...r });
+      try {
+        const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+        if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
+      } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
+    }
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
@@ -182,13 +337,27 @@ export function cleanupDescendants(rootPid, startedAtMs) {
   });
 }
 
+/** Board tasks a run really checked off: "tasks done" calls that did not come back as an error. */
+export function finishedTasks(text) {
+  const calls = new Map();
+  for (const l of text.split(/\r?\n/)) {
+    if (!l.includes('crosswalk__tasks') && !l.includes('tool_result')) continue;
+    let o; try { o = JSON.parse(l); } catch { continue; }
+    for (const c of Array.isArray(o.message?.content) ? o.message.content : []) {
+      if (c.type === 'tool_use' && /crosswalk__tasks$/.test(c.name) && c.input?.action === 'done') calls.set(c.id, { task: c.input.id, ok: false });
+      if (c.type === 'tool_result' && calls.has(c.tool_use_id) && !c.is_error) calls.get(c.tool_use_id).ok = true;
+    }
+  }
+  return new Set([...calls.values()].filter((c) => c.ok).map((c) => c.task)).size;
+}
+
 /** Turns, list-price cost and refusals from a run's output: the stream's final "result" line (or a plain JSON file). */
 export function runStats(file) {
   try {
     const text = fs.readFileSync(file, 'utf8');
     const lines = text.split(/\r?\n/).filter((l) => l.includes('"type":"result"'));
     const d = JSON.parse(lines.length ? lines[lines.length - 1] : text);
-    return { turns: d.num_turns || 0, costUsd: d.total_cost_usd || 0, denials: (d.permission_denials || []).length };
+    return { turns: d.num_turns || 0, costUsd: d.total_cost_usd || 0, denials: (d.permission_denials || []).length, finished: finishedTasks(text) };
   } catch { return {}; }
 }
 
@@ -197,7 +366,7 @@ export function writeUsage(home, now = new Date(), cfg = WORKER_DEFAULTS) {
   const state = loadState(home);
   const today = wallClock(now, cfg.timeZone).date;
   const yesterday = wallClock(new Date(+now - 24 * 3600 * 1000), cfg.timeZone).date;
-  const out = { generatedAt: now.toISOString(), today: usageSummary(state, today, cfg), yesterday: usageSummary(state, yesterday, cfg) };
+  const out = { generatedAt: now.toISOString(), today: usageSummary(state, today, cfg, now), yesterday: usageSummary(state, yesterday, cfg, now) };
   fs.writeFileSync(path.join(home, 'usage-summary.json'), JSON.stringify(out, null, 2));
   return out;
 }
@@ -208,26 +377,84 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
-function runClaude({ home, cfg, taskId, unknownName, spawnImpl }) {
-  const promptFile = path.join(home, 'worker-prompt.md');
+/** MCP config with only the Crosswalk board; the key comes from board-headers.ps1 (DPAPI), never from this file or the run's environment. */
+export function writeBoardMcpConfig(home) {
+  const file = path.join(home, 'board-mcp.json');
+  const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const helper = fileURLToPath(new URL('./board-headers.ps1', import.meta.url));
+  const headersHelper = `"${ps}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${helper}"`;
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { crosswalk: { type: 'http', url: 'https://mcp.crosswalk.to', headersHelper } } }, null, 2));
+  return file;
+}
+
+/** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
+export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '') {
+  const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
+  if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
+  const file = path.join(home, 'isolation-settings.json');
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
+  return file;
+}
+
+/**
+ * Reviews-only tool list (owner v52, Option A). The env scrub that protects the run's keys switches auto mode off, so every tool
+ * must be named. Only these exist or are allowed: board tasks/posts, files inside the run's own folder, and READ-ONLY GitHub
+ * commands. No Edit/Write. Mode is 'default' on purpose: anything not listed is denied, except read-only commands Claude Code
+ * allows by itself (git status, cat...); guard.js blocks those too, with exact command forms.
+ */
+export const reviewReader = reviewReaderPath;
+export function reviewToolArgs() {
+  const allowed = ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__post',
+    'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`];
+  return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Bash,ToolSearch', '--allowedTools', allowed.join(',')];
+}
+
+/** Average CPU use of the whole PC over about 4 seconds, in percent. */
+export async function cpuPercent(ms = 4000) {
+  const read = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y, 0); return { idle: a.idle + c.times.idle, total: a.total + t }; }, { idle: 0, total: 0 });
+  const a = read(); await new Promise((r) => { setTimeout(r, ms); }); const b = read();
+  return b.total > a.total ? Math.round(100 * (1 - (b.idle - a.idle) / (b.total - a.total))) : 100; // no reading: wait
+}
+
+/** Development run (owner v55): read and edit files in the current folder. No board, Bash, git, GitHub, web or agents. */
+export function devToolArgs() {
+  return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write', '--allowedTools', 'Edit(./**)'];
+}
+
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, repo = '' }) {
+  const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
-  const args = ['-p', runPrompt(taskId, { unknownName }), '--append-system-prompt-file', promptFile, '--permission-mode', 'auto',
+  // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
+  let settingsFile;
+  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName } : { unknownName }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+    ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
+  // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
+  // Only the worker's own user settings (never settings files inside the repos it works on), and only the board MCP server.
+  if (process.env.CROSSWALK_WORKER_KEY) args.push('--setting-sources', 'user', ...(dev ? [] : ['--mcp-config', writeBoardMcpConfig(home)]), '--strict-mcp-config');
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);
   const out = fs.openSync(outFile, 'w');
   return new Promise((resolve) => {
     // shell: false and the real executable, so the prompt argument can never be re-parsed by a shell.
-    // The read-only board key is for the pre-check only: never inherited by the headless run.
-    const env = { ...process.env };
-    for (const k of Object.keys(env)) if (/CROSSWALK_POLLER_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
-    const child = spawnImpl(claudeExe(cfg), args, { cwd: cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
+    // Board keys in the environment are for the pre-check only: never inherited by the headless run.
+    const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
+    for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
+    const child = spawnImpl(claudeExe(cfg), args, { cwd: dev ? dev.clone.dir : cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
+    // Two low readings in a row (15 s apart) stop the run; one short spike does not.
+    let low = 0; let lowMemory = false;
+    const memory = cfg.stopRunBelowMB ? setInterval(() => {
+      low = freeMemImpl() / 1048576 >= cfg.stopRunBelowMB ? 0 : low + 1;
+      if (low >= 2 && !lowMemory) { lowMemory = true; try { child.kill(); } catch { /* gone */ } }
+    }, cfg.memoryCheckMs || 15000) : null;
     child.on('exit', (code, signal) => {
-      clearTimeout(timer); fs.closeSync(out);
-      resolve({ outcome: signal ? 'KILLED_TIMEOUT' : code === 0 ? 'EXITED_OK' : 'EXITED_ERROR', code, seconds: Math.round((Date.now() - started) / 1000), pid: child.pid, startedAt: started, outFile });
+      clearTimeout(timer); clearInterval(memory); fs.closeSync(out);
+      resolve({ outcome: lowMemory ? 'STOPPED_LOW_MEMORY' : signal ? 'KILLED_TIMEOUT' : code === 0 ? 'EXITED_OK' : 'EXITED_ERROR', code, seconds: Math.round((Date.now() - started) / 1000), pid: child.pid, startedAt: started, outFile });
     });
-    child.on('error', () => { clearTimeout(timer); try { fs.closeSync(out); } catch { /* closed */ } resolve({ outcome: 'SPAWN_FAILED', code: null, seconds: 0 }); });
+    child.on('error', () => { clearTimeout(timer); clearInterval(memory); try { fs.closeSync(out); } catch { /* closed */ } resolve({ outcome: 'SPAWN_FAILED', code: null, seconds: 0 }); });
   });
 }
 

@@ -1,11 +1,37 @@
-# One worker check. Task Scheduler runs this every 10 minutes.
+# One worker check. Task Scheduler runs this every 3 minutes.
 # Decrypts the SAME read-only Crosswalk key the wake poller uses (museclaudepilot only) into this process's
 # environment for the board pre-check; the headless Claude Code run uses the owner's own Claude sign-in.
 param([switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 try {
-  $env:CROSSWALK_POLLER_KEY = (Import-Clixml (Join-Path $env:LOCALAPPDATA 'muse-wake-poller\creds\crosswalk-key.xml')).GetNetworkCredential().Password
+  # worker-identity.ps1 -Update left a list of paths to try: run the isolation proof as this user and nothing else.
+  $setup = Join-Path (Split-Path $PSScriptRoot -Parent) 'setup'
+  $probe = Join-Path $setup 'probe.txt'
+  if (Test-Path $probe) {
+    $base = Split-Path $PSScriptRoot -Parent
+    $exe = (Get-Content (Join-Path $base 'config.json') -Raw | ConvertFrom-Json).claudePath
+    $out = Join-Path $home_ 'proof-result.txt'
+    $lines = @(& (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $setup 'identity-proof.ps1') -App $PSScriptRoot -Cfg $base -ClaudeExe $exe -Paths $probe) + 'PROOF-END'
+    [IO.File]::WriteAllLines("$out.tmp", [string[]]$lines)
+    Move-Item -Force "$out.tmp" $out
+    exit 0
+  }
+  $own = Join-Path $home_ 'creds'
+  if (Test-Path (Join-Path $own 'crosswalk-key.bin')) {
+    # Dedicated worker identity (worker-identity.ps1): the worker's OWN keys, DPAPI-encrypted for this Windows user only.
+    # GitHub is not here: gh keeps that token in this user's own credential store (no environment variable).
+    Add-Type -AssemblyName System.Security
+    $sec = { param($n) [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $own "$n.bin")), $null, 'CurrentUser')) }
+    $env:CROSSWALK_POLLER_KEY = & $sec 'crosswalk-key'
+    $env:CROSSWALK_WORKER_KEY = $env:CROSSWALK_POLLER_KEY
+    $env:CLAUDE_CODE_OAUTH_TOKEN = & $sec 'claude-token'
+    # Read-only config + instructions live next to the code (C:\ProgramData\MuseOps\<PC>), not in the writable profile.
+    $cfgDir = Split-Path $PSScriptRoot -Parent
+    if (Test-Path (Join-Path $cfgDir 'worker-prompt.md')) { $env:MUSE_WORKER_CONFIG_DIR = $cfgDir }
+  } else {
+    $env:CROSSWALK_POLLER_KEY = (Import-Clixml (Join-Path $env:LOCALAPPDATA 'muse-wake-poller\creds\crosswalk-key.xml')).GetNetworkCredential().Password
+  }
   $node = (Get-Command node -ErrorAction Stop).Source
   $a = @((Join-Path $PSScriptRoot 'pc2-worker\worker.js'))
   if ($DryRun) { $a += '--dry-run' }
@@ -17,5 +43,5 @@ try {
   Add-Content -Path (Join-Path $home_ 'worker.log') -Value $line
   exit 1
 } finally {
-  Remove-Item Env:CROSSWALK_POLLER_KEY -ErrorAction SilentlyContinue
+  foreach ($v in 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'MUSE_WORKER_CONFIG_DIR') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 }
