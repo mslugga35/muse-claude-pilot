@@ -73,7 +73,7 @@ function Test-PermissiveAce([string]$Sid, [long]$Rights, [string]$Type) {
 
 # Paths among $Paths whose ACL has a permissive ACE (inherited or explicit, including inherit-only ones, which leak to children).
 # A path whose ACL cannot be read is reported as "ACLERROR <path>", never skipped.
-function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Every = 5000) {
+function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Every = 5000, [switch]$Marker) {
   # Bounded and visible: a progress line every $Every items, and past $MaxMinutes the scan stops with an ACLERROR line,
   # which fails the proof (closed) with a clear reason instead of hanging.
   $sw = [Diagnostics.Stopwatch]::StartNew(); $i = 0
@@ -86,6 +86,46 @@ function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Ev
       if (Test-PermissiveAce $ace.IdentityReference.Value ([long][int]$ace.FileSystemRights -band 0xFFFFFFFFL) "$($ace.AccessControlType)") { "$p ($($ace.IdentityReference.Value))"; break }
     }
   }
+  # Reached only when every path was looked at (the timeout above returns before this).
+  if ($Marker) { "ACLSCAN-COMPLETE $i" }
+}
+
+# This file's own path, captured when it is dot-sourced, so a background job can load the same functions.
+$ProofLibPath = $PSCommandPath
+
+# Find-PermissiveAcl in a separate PowerShell process (Start-Job) with a hard wall-clock limit. Find-PermissiveAcl's own limit
+# is checked only between items, so a single Get-Acl that never returns could stall it. Here the job is stopped (its process
+# killed) after $MaxMinutes + $GraceSeconds. FAILS CLOSED: the result counts only if the scan itself reports
+# "ACLSCAN-COMPLETE <n>" with n = every path; anything else (timeout, lib not loaded, missing command, error, early exit,
+# job not Completed) adds an ACLERROR line, and any ACLERROR fails the proof. The parent prints a heartbeat each minute
+# (Write-Host inside a job is not shown). $ScanCommand is a literal for tests only; never pass external input to it.
+function Invoke-BoundedAclScan([string[]]$Paths, [double]$MaxMinutes = 30, [int]$GraceSeconds = 120,
+    [string]$ScanCommand = 'Find-PermissiveAcl $paths $max 0 -Marker', [string]$Lib = $ProofLibPath) {
+  if (-not $Lib -or -not (Test-Path -LiteralPath $Lib -PathType Leaf)) { return 'ACLERROR scan library not found; nothing was scanned' }
+  $job = Start-Job -ArgumentList $Lib, $Paths, $MaxMinutes, $ScanCommand -ScriptBlock {
+    param($lib, $paths, $max, $cmd)
+    $ErrorActionPreference = 'Stop'
+    try { . $lib; & ([scriptblock]::Create($cmd)) } catch { "ACLERROR scan job failed: $($_.Exception.Message)" }
+  }
+  $out = New-Object System.Collections.Generic.List[object]
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $beat = 1
+  try {
+    $deadline = (Get-Date).AddMinutes($MaxMinutes).AddSeconds($GraceSeconds)
+    while ($job.State -in 'NotStarted', 'Running' -and (Get-Date) -lt $deadline) {
+      Wait-Job $job -Timeout 5 | Out-Null
+      foreach ($o in @(Receive-Job $job -ErrorAction SilentlyContinue)) { $out.Add("$o") }
+      if ($sw.Elapsed.TotalMinutes -ge $beat) { $beat++; Write-Host ('    ACL scan still running: {0:N0} min, {1} of {2} paths' -f $sw.Elapsed.TotalMinutes, $Paths.Count, $Paths.Count) }
+    }
+    foreach ($o in @(Receive-Job $job -ErrorAction SilentlyContinue)) { $out.Add("$o") }
+    if ($job.State -in 'NotStarted', 'Running') { $out.Add("ACLERROR scan did not finish within $MaxMinutes minutes + $GraceSeconds s (a permissions check froze); it was stopped") }
+    elseif ($job.State -ne 'Completed') { $out.Add("ACLERROR scan job ended $($job.State)") }
+  } finally {
+    Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
+  }
+  $want = "ACLSCAN-COMPLETE $($Paths.Count)"
+  $done = $out.Contains($want)
+  $out | Where-Object { $_ -notlike 'ACLSCAN-COMPLETE*' }
+  if (-not $done -and -not ($out | Where-Object { $_ -like 'ACLERROR scan*' })) { "ACLERROR scan did not report completion of all $($Paths.Count) paths" }
 }
 
 # Case-insensitive de-duplication in first-seen order, in linear time. Never Select-Object -Unique on big lists: in Windows
