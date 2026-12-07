@@ -12,7 +12,7 @@ const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'isolation-re
 const win = process.platform === 'win32' && spawnSync('powershell', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 const skip = win ? false : 'needs Windows PowerShell';
 const GUESTS = 'S-1-5-32-546';
-const run = (args) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Machine', 'PC1', ...args], { encoding: 'utf8' });
+const run = (args, env = { MUSE_REMEDIATE_TEST: '1' }) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Machine', 'PC1', ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 const acl = (p) => spawnSync('icacls', [p], { encoding: 'utf8' }).stdout;
 const long = (p) => `\\\\?\\${p}`;
 
@@ -87,6 +87,13 @@ test('a run that stops halfway can be rolled back; a bad plan stops before any c
     assert.equal(back.status, 0, back.stdout + back.stderr);
     assert.equal(acl(join(root, 'junk')), before);
     assert.ok(existsSync(long(join(root, 'proj', 'nul'))), 'the unmoved file is untouched');
+
+    // Test mode cannot be borrowed for a real run: no flag, or a root that is not a temp remediate-* folder, refuses.
+    const noFlag = run(['-Config', config, '-TestRoot', root, '-Apply'], { MUSE_REMEDIATE_TEST: '' });
+    assert.notEqual(noFlag.status, 0); assert.match(noFlag.stdout + noFlag.stderr, /only for the automated tests/);
+    const driveRoot = run(['-Config', config, '-TestRoot', 'C:\\', '-Apply']);
+    assert.notEqual(driveRoot.status, 0); assert.match(driveRoot.stdout + driveRoot.stderr, /only for the automated tests/);
+    assert.equal(acl(join(root, 'junk')), before);
 
     // A missing path or a path outside the test root stops everything before any change.
     cfg.denyWorker.push({ path: join(root, 'does-not-exist'), why: 't', kind: 'junk' });

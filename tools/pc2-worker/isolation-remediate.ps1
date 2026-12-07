@@ -52,7 +52,8 @@ if ($Rollback) {
   $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $Rollback 'manifest.json') | ConvertFrom-Json
   $journal = Join-Path $Rollback 'journal.txt'
   $fails = 0
-  $moves = @(if (Test-Path $journal) { Get-Content -Encoding UTF8 $journal | Where-Object { $_ -like 'MOVED*' } })
+  # MOVING lines are written before each move, MOVED after; one entry per file, so a crash mid-move is still undone.
+  $moves = @(if (Test-Path $journal) { Get-Content -Encoding UTF8 $journal | Where-Object { $_ -like 'MOVING*' } })
   [array]::Reverse($moves)
   foreach ($m in $moves) {
     $f = $m.Split("`t"); $src = $f[1]; $dst = $f[2]
@@ -85,7 +86,12 @@ foreach ($p in @($cfg.archiveNul)) { $changes.Add([pscustomobject]@{ Action = 'a
 
 $problems = New-Object System.Collections.Generic.List[string]
 if ($TestRoot) {
+  # Test mode cannot be used for a real run: it needs the test's environment flag and a fresh temp folder named remediate-*.
   $root = [IO.Path]::GetFullPath($TestRoot).TrimEnd('\') + '\'
+  $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
+  if ($env:MUSE_REMEDIATE_TEST -ne '1' -or -not $root.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -or (Split-Path $root.TrimEnd('\') -Leaf) -notlike 'remediate-*') {
+    throw 'Test mode is only for the automated tests (a remediate-* folder under TEMP). Nothing changed.'
+  }
   # Literal comparison: GetFullPath would turn a path ending in "nul" into the device \\.\nul.
   $inside = { param($p) "$p".StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -and "$p" -notmatch '(^|\\)\.\.(\\|$)' }
   foreach ($c in $changes) { if (-not (& $inside $c.Path)) { $problems.Add("test mode: $($c.Path) is outside $TestRoot") } }
@@ -93,9 +99,10 @@ if ($TestRoot) {
 } else {
   $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
   if (-not $admin) { $problems.Add('not running as Administrator') }
-  $t = Get-ScheduledTask -TaskName "MuseOps-${Machine}Worker" -ErrorAction SilentlyContinue
-  if ($t -and "$($t.State)" -ne 'Disabled') { $problems.Add("the worker task is $($t.State); it must stay Disabled during this change") }
 }
+# Always, test mode included: the worker must stay off while permissions change.
+$t = Get-ScheduledTask -TaskName "MuseOps-${Machine}Worker" -ErrorAction SilentlyContinue
+if ($t -and "$($t.State)" -ne 'Disabled') { $problems.Add("the worker task is $($t.State); it must stay Disabled during this change") }
 try { $workerSid = Resolve-Sid $cfg.worker } catch { $problems.Add("worker account $($cfg.worker) not found") }
 try { $codexSid = Resolve-Sid $cfg.codexGroup } catch { $problems.Add("group $($cfg.codexGroup) not found") }
 $everyone = 'S-1-1-0'
@@ -108,6 +115,15 @@ foreach ($c in $changes) {
     # cloud-files root, are real folders and are allowed.
     if ("$($item.LinkType)" -in 'Junction', 'SymbolicLink') { $problems.Add("link ($($item.LinkType)), not changed: $($c.Path)") }
     $c | Add-Member -NotePropertyName IsDir -NotePropertyValue ($item -is [IO.DirectoryInfo])
+    # An Everyone grant that is only inherited would survive /remove:g; stop instead of reporting success.
+    if ($c.Action -eq 'remove-everyone' -and @((Get-Acl -LiteralPath $c.Path).Access | Where-Object { $_.IsInherited -and $_.AccessControlType -eq 'Allow' -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-1-0' }).Count) {
+      $problems.Add("inherited Everyone grant (fix the parent instead): $($c.Path)")
+    }
+    # A Codex deny must not cover Codex's own state or a git repository Codex may need to review.
+    if ($c.Action -eq 'deny-codex-read' -and $c.IsDir) {
+      if ($c.Path.TrimEnd('\') -ieq (Join-Path $env:USERPROFILE '.codex') -or (Join-Path $env:USERPROFILE '.codex').StartsWith($c.Path.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { $problems.Add("Codex deny would cover ~\.codex: $($c.Path)") }
+      if (Test-Path -LiteralPath (Join-Path $c.Path '.git')) { Write-Host "  WARNING: $($c.Path) is a git repository; Codex will not be able to review it on this PC." -ForegroundColor Yellow }
+    }
   }
 }
 
@@ -120,7 +136,7 @@ foreach ($c in $changes) {
       'deny-worker-read' { if ($workerSid -and (Test-Deny $c.Path $workerSid)) { 'already denied' } else { 'worker can read' } }
       'deny-worker-all' { if ($workerSid -and (Test-Deny $c.Path $workerSid)) { 'already denied' } else { 'worker can read/write' } }
       'deny-codex-read' { if ($codexSid -and (Test-Deny $c.Path $codexSid)) { 'already denied' } else { 'Codex sandbox can read' } }
-      'remove-everyone' { if (Test-ExplicitAllow $c.Path $everyone) { 'Everyone can read' } else { 'no Everyone grant' } }
+      'remove-everyone' { if (Test-ExplicitAllow $c.Path $everyone) { 'Everyone can read (explicit grant)' } else { 'no explicit Everyone grant' } }
     }
   } elseif ($c.Action -eq 'archive-file') { $now = "$((New-Object IO.FileInfo (Long $c.Path)).Length) bytes" }
   Write-Host ('  {0,-17} {1,-13} {2}  [{3}] {4}' -f $c.Action, $c.Kind, $c.Path, $now, $c.Why)
@@ -168,6 +184,8 @@ try {
         New-Item -ItemType Directory -Force -Path $cfg.archiveDir | Out-Null
         $dst = Join-Path $cfg.archiveDir $name
         if ([IO.File]::Exists((Long $dst))) { throw "archive target already exists: $dst" }
+        # Journal first, so a crash between the two lines still leaves a record rollback can act on.
+        Add-Content -Encoding UTF8 $journal "MOVING`t$($c.Path)`t$dst"
         [IO.File]::Move((Long $c.Path), (Long $dst))
         Add-Content -Encoding UTF8 $journal "MOVED`t$($c.Path)`t$dst"
         if ((Get-Sha $dst) -ne $before) { throw 'hash differs after the move' }
