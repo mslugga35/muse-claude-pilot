@@ -12,13 +12,19 @@
 #      instructions read-only (write, rename, delete denied); no drive-root folder with employer content readable; Claude
 #      runs as the worker with ONLY the board MCP server; the in-run guard blocks an employer path. Any failure stops here.
 #   5. Registers MuseOps-<PC>Worker as that user (every 3 min, and 2 min after every restart), starts it once, and checks that
-#      it ran (LastTaskResult 0 and a board CHECK in its log). If that fails, the new task is removed and the old one restored.
+#      it ran (LastTaskResult 0 and a board CHECK in its log). If that fails, the new task is removed. The old task (which ran
+#      as the OWNER) is NOT put back unless -RestoreOld is given.
 # Usage (ADMIN Windows PowerShell, from the muse-claude-pilot checkout that has this file):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove] [-RestoreOld]
+# -Remove: full undo. Deletes the worker task (and its stored logon), the worker user, its profile, C:\ProgramData\MuseOps\<PC>,
+# its batch-logon right and its ACL grants (by SID). -RestoreOld also re-registers the task backed up before the first install,
+# which runs as the OWNER.
+# Accepted risk (owner-approved): the worker's own processes can read the worker's own keys (DPAPI for that user, gh credential
+# store), so anything the worker runs could use them. They are limited keys: one board room, listed repos, a setup-token.
 # -Update: new code on a PC that already has the worker. Keeps the user, its password and its stored keys (no prompts). The old task is
 # stopped first, the same isolation proof must pass, and only then is it switched on again.
 # Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
-param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update)
+param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
 $user = "museops-$($Machine.ToLower())"
@@ -37,16 +43,42 @@ $app = Join-Path $base 'app'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
+. (Join-Path $PSScriptRoot 'proof-lib.ps1')
+$oldWarning = 'WARNING: the restored task runs as the OWNER (your own account, full access to your files), not as the isolated worker.'
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 if ($Remove) {
   if (-not $admin) { throw 'Run as Administrator.' }
+  # Capture the SID first: every later step (ACLs, logon right, profile) is by SID, and the name is gone after Remove-LocalUser.
+  $u = Get-LocalUser $user -ErrorAction SilentlyContinue
+  $sid = if ($u) { $u.SID.Value } else { $null }
   $t = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-  if ($t -and $t.Principal.UserId -like "*$user") { Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName $task -Confirm:$false; Write-Host "Removed task $task." }
-  $old = Get-ChildItem $bakDir -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
-  if ($old) { Register-ScheduledTask -TaskName $task -Xml (Get-Content $old.FullName -Raw) -Force | Out-Null; Write-Host "Restored the previous $task from $($old.Name)." }
+  if ($t -and ($t.Principal.UserId -like "*$user" -or ($sid -and $t.Principal.UserId -eq $sid))) {
+    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+    # The registration holds the worker's stored password (batch logon); unregistering deletes it.
+    Unregister-ScheduledTask -TaskName $task -Confirm:$false; Write-Host "Removed task $task and its stored logon."
+  }
   Get-CimInstance Win32_Process | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq $user } catch { $false } } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  if ($u = Get-LocalUser $user -ErrorAction SilentlyContinue) { Disable-LocalUser $user; try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $u.SID.Value -Remove } catch { }; if (Test-Path $claudeDir) { icacls $claudeDir /remove:g $user /T /Q | Out-Null }; Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue; Write-Host "Disabled $user (files kept)." }
+  if ($sid) {
+    try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid -Remove; Write-Host 'Removed its batch-logon right.' } catch { }
+    if (Test-Path $claudeDir) { icacls $claudeDir /remove:g "*$sid" /T /Q | Out-Null; Write-Host "Removed its ACL grant on $claudeDir." }
+  }
+  Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue
+  if (Test-Path $base) {
+    $keep = Join-Path $base 'repos.json'
+    if (Test-Path $keep) { New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; Copy-Item -Force $keep (Join-Path $bakDir "repos-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).json") }
+    Remove-Item -Recurse -Force $base; Write-Host "Removed $base (project list copied to $bakDir)."
+  }
+  if ($u) { Remove-LocalUser -SID $sid; Write-Host "Removed user $user." }
+  if ($sid) {
+    $prof = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
+    if ($prof) { try { $prof | Remove-CimInstance -ErrorAction Stop; Write-Host "Removed its profile $($prof.LocalPath)." } catch { Write-Host "Could not remove the profile $($prof.LocalPath) (still loaded?). Restart, then remove it in System > Advanced > User Profiles." -ForegroundColor Yellow } }
+  }
+  if ($RestoreOld) {
+    $old = Get-ChildItem $bakDir -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+    if ($old) { Write-Host $oldWarning -ForegroundColor Yellow; Register-ScheduledTask -TaskName $task -Xml (Get-Content $old.FullName -Raw) -Force | Out-Null; Write-Host "Restored the previous $task from $($old.Name)." }
+    else { Write-Host 'No earlier task backup to restore.' }
+  } else { Write-Host 'The old as-owner task was NOT restored (add -RestoreOld to bring it back).' }
   Write-Host 'Also revoke the worker''s keys: crosswalk.to/keys, github.com/settings/personal-access-tokens, claude.ai/settings (the setup-token).'
   return
 }
@@ -59,7 +91,7 @@ if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
 foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
-foreach ($f in 'lib.js', 'worker.js', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
+foreach ($f in 'lib.js', 'worker.js', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
 & git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
@@ -97,6 +129,8 @@ $k2 = Read-Host -AsSecureString '  Paste the Claude token'
 Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only."
 $k3 = Read-Host -AsSecureString '  Paste the GitHub token'
 foreach ($k in $k1, $k2, $k3) { if ($k.Length -lt 20) { throw 'A key looks too short. Nothing changed.' } }
+$ghShape = Test-GitHubTokenShape ([Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($k3)))
+if (-not $ghShape) { throw 'The GitHub token must be a fine-grained token (starts with github_pat_). Nothing changed.' }
 }
 $plain = { param($s) [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) }
 
@@ -125,7 +159,7 @@ try {
   Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'board-headers.ps1'), (Join-Path $PSScriptRoot 'gh-file.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js') (Join-Path $app 'pc2-worker')
   Copy-Item -Force (Join-Path $tools 'wake-poller\lib.js'), (Join-Path $tools 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
   Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
-  Copy-Item -Force (Join-Path $PSScriptRoot 'identity-child.ps1'), (Join-Path $PSScriptRoot 'identity-proof.ps1') (Join-Path $base 'setup')
+  Copy-Item -Force (Join-Path $PSScriptRoot 'identity-child.ps1'), (Join-Path $PSScriptRoot 'identity-proof.ps1'), (Join-Path $PSScriptRoot 'proof-lib.ps1') (Join-Path $base 'setup')
   @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
   '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
   [IO.File]::WriteAllText((Join-Path $base 'worker-prompt.md'), $prompt)
@@ -170,8 +204,32 @@ try {
   Write-Host "  worker profile: $wProfile"
 
   Step 'Isolation proof (as the worker)'
-  $probe = @($ownerProfile) + @(Get-ChildItem -LiteralPath $ownerProfile -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) +
+  # Every entry must come back DENIED. Listed here, as the owner, and only if it exists (a missing path would be an ERROR).
+  $ownerDirs = @($ownerProfile) + @(Get-ChildItem -LiteralPath $ownerProfile -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) +
     @(foreach ($sub in 'AppData\Local', 'AppData\Roaming') { Get-ChildItem -LiteralPath (Join-Path $ownerProfile $sub) -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName })
+  # Every other person's profile.
+  $usersDir = Join-Path $env:SystemDrive 'Users'
+  $foreign = @(Select-ForeignProfiles @(Get-ChildItem -LiteralPath $usersDir -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) $wProfile | Where-Object { $_ -ine $ownerProfile })
+  # Every drive-root folder on every fixed drive that is not on the short allowlist ($RootAllowlist in proof-lib.ps1).
+  $roots = @(foreach ($d in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) {
+    Get-ChildItem -LiteralPath $d.RootDirectory.FullName -Directory -Force -ErrorAction SilentlyContinue | Where-Object { -not (Test-RootAllowed $_.Name $d.RootDirectory.FullName) } | ForEach-Object FullName })
+  # Secret files, opened for read.
+  $secretFiles = @((Join-Path $ownerProfile '.claude.json'), (Join-Path $ownerProfile '.secrets\.env'),
+    (Join-Path $ownerProfile 'AppData\Local\Google\Chrome\User Data\Default\Login Data'), (Join-Path $ownerProfile 'AppData\Local\Microsoft\Edge\User Data\Default\Login Data')) +
+    @(Get-ChildItem -LiteralPath (Join-Path $ownerProfile '.ssh') -File -Force -ErrorAction SilentlyContinue | ForEach-Object FullName)
+  # OneDrive*, SharePoint* and employer-named folders under the profile (two levels): one real file inside each.
+  $sensitiveDirs = @(Get-ChildItem -LiteralPath $ownerProfile -Directory -Force -Recurse -Depth 1 -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(OneDrive|SharePoint)' -or $_.Name -match $EmployerPattern } | ForEach-Object FullName)
+  $secretFiles += @(foreach ($sd in $sensitiveDirs) { Get-ChildItem -LiteralPath $sd -File -Force -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object FullName })
+  $probe = @(@($ownerDirs + $foreign + $roots) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique) +
+    @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique | ForEach-Object { "file|$_" })
+  # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
+  # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
+  $aclRoots = @(@($sensitiveDirs) + @((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
+  $aclTargets = @(@($ownerProfile) + @(Get-ChildItem -LiteralPath $ownerProfile -Force -Recurse -Depth 2 -ErrorAction SilentlyContinue | ForEach-Object FullName) +
+    @(foreach ($sd in $aclRoots) { $sd; Get-ChildItem -LiteralPath $sd -Force -Recurse -Depth 2 -ErrorAction SilentlyContinue | ForEach-Object FullName }) +
+    @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) | Select-Object -Unique)
+  $permissive = @(Find-PermissiveAcl $aclTargets)
+  Write-Host "  owner-profile ACL scan: $($aclTargets.Count) items, $($permissive.Count) readable by all users"
   if ($Update) {
     # No password here, so the existing task runs the proof as the worker (run-worker.ps1 does only that while probe.txt exists).
     $result = Join-Path $wHome 'proof-result.txt'; $probeFile = Join-Path $base 'setup\probe.txt'
@@ -192,10 +250,11 @@ try {
   }
   $lines = @($r.out -split "`r?`n" | Where-Object { $_ })
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
-  $bad = @($open) + @($lines | Where-Object { $_ -match '^(OWN-FAIL|CODE-\w+-ALLOWED|PROMPT-WRITE-ALLOWED|CONFIG-WRITE-ALLOWED|EMPLOYER-READABLE|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
   $lines | Where-Object { $_ -notlike 'DENIED *' } | ForEach-Object { Write-Host "  $_" }
-  Write-Host "  DENIED: $(@($lines | Where-Object { $_ -like 'DENIED *' }).Count) of $($probe.Count) owner paths"
-  if (-not ($lines -contains 'OWN-OK') -or -not ($lines -contains 'CLAUDE-MCP-ONLY-BOARD') -or -not ($lines -contains 'GUARD-BLOCKED') ) { $bad += 'required PASS line missing' }
+  Write-Host "  DENIED: $(@($lines | Where-Object { $_ -like 'DENIED *' }).Count) of $($probe.Count) paths (owner profile, other profiles, drive-root folders, secret files)"
+  foreach ($need in 'OWN-OK', 'CODE-WRITE-DENIED', 'CODE-RENAME-DENIED', 'CODE-DELETE-DENIED', 'PROMPT-WRITE-DENIED', 'REPOS-WRITE-DENIED', 'CONFIG-WRITE-DENIED', 'CLAUDE-MCP-ONLY-BOARD', 'GUARD-BLOCKED') { if ($lines -notcontains $need) { $bad += "required PASS line missing: $need" } }
   $evidence = Join-Path $bakDir "identity-proof-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
   New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; $lines | Set-Content -Encoding utf8 $evidence
   if (@($lines | Where-Object { $_ -like 'DENIED *' }).Count -ne $probe.Count) { $bad += 'not every owner path was tried' }
@@ -250,7 +309,8 @@ try {
   }
   if ($registered) {
     Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
-    if ($oldBackup) { Register-ScheduledTask -TaskName $task -Xml (Get-Content $oldBackup -Raw) -Force | Out-Null; Write-Host "Restored the previous $task." }
+    if ($oldBackup -and $RestoreOld) { Write-Host $oldWarning -ForegroundColor Yellow; Register-ScheduledTask -TaskName $task -Xml (Get-Content $oldBackup -Raw) -Force | Out-Null; Write-Host "Restored the previous $task." }
+    elseif ($oldBackup) { Write-Host "The old as-owner task was NOT restored (backup: $oldBackup; re-run with -RestoreOld to bring it back)." }
   }
   $failure = $_.Exception.Message
   if ($u = Get-LocalUser $user -ErrorAction SilentlyContinue) {

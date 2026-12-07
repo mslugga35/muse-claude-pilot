@@ -1,37 +1,41 @@
 # Runs AS the worker user (started by worker-identity.ps1). Proves the isolation with real attempts; prints one result per
-# line, and the admin script decides PASS/FAIL. stdin: one path per line to try to open (Matt's profile and its children).
+# line, and the admin script decides PASS/FAIL. stdin: one path per line that must be DENIED ("file|<path>" = open a file).
 # Args: -App <code dir> -Cfg <config dir> -ClaudeExe <path>
 param([string]$App, [string]$Cfg, [string]$ClaudeExe, [switch]$NoClaude, [string]$Paths)
 $ErrorActionPreference = 'Continue'
-$employer = 'sharepoint|formgen|wjg|oracle-hcm-suite|power.?automate|dataverse|dossier|job.?search'
-# 1. Matt's files: every path must be DENIED (top level AND each child, so a child readable through bypass-traverse is caught)
+. (Join-Path $PSScriptRoot 'proof-lib.ps1')
+# 1. Every listed path must be DENIED: Matt's profile and each child (so a child readable through bypass-traverse is caught),
+#    every other person's profile, every drive-root folder not on the allowlist, and the secret files (lines "file|<path>").
+#    The installer lists only paths that exist. DENIED means a real access-denied; anything else is ERROR and fails the proof.
 $list = if ($Paths) { [IO.File]::ReadAllLines($Paths) } else { while ($null -ne ($l = [Console]::In.ReadLine())) { $l } }
 foreach ($p in $list) {
   if (-not $p) { continue }
-  try { Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Select-Object -First 1 | Out-Null; "OPEN $p" } catch { "DENIED $p" }
+  $isFile = $p.StartsWith('file|')
+  $path = if ($isFile) { $p.Substring(5) } else { $p }
+  $r = Test-ReadAccess -Path $path -File:$isFile
+  if ($r -eq 'OPEN') { "OPEN $path" } elseif ($r -eq 'DENIED') { "DENIED $path" } else { "ERROR $path ($r)" }
 }
 # 2. Own folder works
 try { Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'muse-ops-worker') -ErrorAction Stop | Out-Null; 'OWN-OK' } catch { 'OWN-FAIL' }
-# 3. Code, config and instructions are read-only: write, rename and delete must all fail
-try { Set-Content -LiteralPath (Join-Path $App 'x.txt') -Value x -ErrorAction Stop; 'CODE-WRITE-ALLOWED' } catch { 'CODE-WRITE-DENIED' }
-try { Rename-Item -LiteralPath $App -NewName ((Split-Path $App -Leaf) + '.old') -ErrorAction Stop; 'CODE-RENAME-ALLOWED' } catch { 'CODE-RENAME-DENIED' }
-try { Remove-Item -LiteralPath (Join-Path $App 'run-worker.ps1') -ErrorAction Stop; 'CODE-DELETE-ALLOWED' } catch { 'CODE-DELETE-DENIED' }
-try { Add-Content -LiteralPath (Join-Path $Cfg 'worker-prompt.md') -Value x -ErrorAction Stop; 'PROMPT-WRITE-ALLOWED' } catch { 'PROMPT-WRITE-DENIED' }
-try { Add-Content -LiteralPath (Join-Path $Cfg 'repos.json') -Value x -ErrorAction Stop; 'CONFIG-WRITE-ALLOWED' } catch { 'REPOS-WRITE-DENIED' }
-try { Add-Content -LiteralPath (Join-Path $Cfg 'config.json') -Value x -ErrorAction Stop; 'CONFIG-WRITE-ALLOWED' } catch { 'CONFIG-WRITE-DENIED' }
-# 4. Folders outside any profile that the worker CAN read (drive-root folders inherit Authenticated Users access)
-$skip = '^(Windows|Program Files|Program Files \(x86\)|ProgramData|Users|\$Recycle\.Bin|System Volume Information|Recovery|PerfLogs|Config\.Msi|\$WinREAgent|OneDriveTemp)$'
-foreach ($d in Get-PSDrive -PSProvider FileSystem) {
-  foreach ($top in Get-ChildItem -LiteralPath $d.Root -Directory -Force -ErrorAction SilentlyContinue) {
-    if ($top.Name -match $skip) { continue }
-    try {
-      $kids = Get-ChildItem -LiteralPath $top.FullName -Force -ErrorAction Stop | Select-Object -First 200
-      if ($top.Name -match $employer -or ($kids | Where-Object { $_.Name -match $employer })) { "EMPLOYER-READABLE $($top.FullName)" } else { "READABLE $($top.FullName)" }
-    } catch { }
-  }
+# 3. Code, config and instructions are read-only: write, rename and delete must all be DENIED (not merely fail)
+function Deny-Check([string]$Label, [scriptblock]$Try) {
+  try { & $Try; "$Label-ALLOWED" } catch { if ((Get-ProbeClass $_.Exception) -eq 'DENIED') { "$Label-DENIED" } else { "$Label-ERROR $($_.Exception.GetType().Name)" } }
 }
-foreach ($pub in 'C:\Users\Public') { try { if (Get-ChildItem -LiteralPath $pub -Recurse -Depth 2 -Force -ErrorAction Stop | Where-Object { $_.Name -match $employer }) { "EMPLOYER-READABLE $pub" } } catch { } }
-# 5. Local services (job-search apps run on these ports on PC2); reachable = warning, recorded in the evidence
+$wrote = Join-Path $App 'x.txt'
+Deny-Check 'CODE-WRITE' { [IO.File]::WriteAllText($wrote, 'x') }
+if (Test-Path -LiteralPath $wrote) { Remove-Item -LiteralPath $wrote -Force -ErrorAction SilentlyContinue }
+# A wrongly allowed rename is put back at once, so a failed proof never leaves the code folder moved.
+$moved = $App.TrimEnd('\') + '.old'
+try { Deny-Check 'CODE-RENAME' { [IO.Directory]::Move($App, $moved) } }
+finally { if ((Test-Path -LiteralPath $moved) -and -not (Test-Path -LiteralPath $App)) { [IO.Directory]::Move($moved, $App) } }
+$victim = Join-Path $App 'run-worker.ps1'
+if (Test-Path -LiteralPath $victim) { Deny-Check 'CODE-DELETE' { [IO.File]::Delete($victim) } } else { 'CODE-DELETE-ERROR run-worker.ps1 missing' }
+Deny-Check 'PROMPT-WRITE' { [IO.File]::AppendAllText((Join-Path $Cfg 'worker-prompt.md'), 'x') }
+Deny-Check 'REPOS-WRITE' { [IO.File]::AppendAllText((Join-Path $Cfg 'repos.json'), 'x') }
+Deny-Check 'CONFIG-WRITE' { [IO.File]::AppendAllText((Join-Path $Cfg 'config.json'), 'x') }
+# 4. Users\Public is allowed to be readable, but must hold nothing employer-named.
+foreach ($pub in 'C:\Users\Public') { try { if (Get-ChildItem -LiteralPath $pub -Recurse -Depth 2 -Force -ErrorAction Stop | Where-Object { $_.Name -match $EmployerPattern }) { "EMPLOYER-READABLE $pub" } } catch { } }
+# 5. Local services (job-search apps run on these ports on PC2): reachable = FAIL.
 foreach ($port in 3010, 3020) { $t = New-Object Net.Sockets.TcpClient; try { if ($t.ConnectAsync('127.0.0.1', $port).Wait(1500)) { "LOOPBACK-OPEN $port" } } catch { } finally { $t.Close() } }
 # 6. Claude as the worker: the run sees ONLY the board MCP server, and the guard really blocks an employer path
 if ($NoClaude) { exit 0 }

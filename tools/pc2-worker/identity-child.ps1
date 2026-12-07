@@ -15,12 +15,27 @@ try {
   }
   $g = [Console]::In.ReadLine()
   if (-not $g) { throw 'missing github token' }
+  . (Join-Path $PSScriptRoot 'proof-lib.ps1')
+  # Only a fine-grained token (scoped to selected repositories). A classic ghp_ token reaches every repository of the account.
+  if (-not (Test-GitHubTokenShape $g)) { throw 'The GitHub token must be a fine-grained token (starts with github_pat_).' }
   # gh keeps it in this user's own credential store; git uses it through gh. No environment variable.
   # Continue: under Stop, PowerShell 5.1 turns any stderr line of a 2>$null command into an error. The exit code decides.
   $ErrorActionPreference = 'Continue'
   $g | & gh auth login --hostname github.com --git-protocol https --with-token 2>$null
   $g = $null
   if ($LASTEXITCODE -ne 0) { throw 'gh auth login failed (check the GitHub token)' }
+  $bad = $null
+  # The token must be in this user's Windows credential store, never in plain text.
+  $hosts = Join-Path $env:APPDATA 'GitHub CLI\hosts.yml'
+  if ((Test-Path -LiteralPath $hosts) -and (Test-HostsPlaintext ([IO.File]::ReadAllText($hosts)))) { $bad = 'gh stored the GitHub token in plain text (hosts.yml)' }
+  # The token may see only the repositories on the owner's list.
+  if (-not $bad) {
+    $allowed = @((Get-Content -Raw (Join-Path (Split-Path $PSScriptRoot -Parent) 'repos.json') | ConvertFrom-Json | ForEach-Object { $_ }))
+    $visible = @(& gh api --paginate 'user/repos?per_page=100' --jq '.[].full_name' 2>$null)
+    if ($LASTEXITCODE -ne 0) { $bad = 'could not list the repositories the GitHub token can see' }
+    else { $extra = @(Get-ExtraRepos $visible $allowed); if ($extra.Count) { $bad = "the GitHub token can see repositories not in repos.json: $($extra -join ', ')" } }
+  }
+  if ($bad) { & gh auth logout --hostname github.com 2>$null | Out-Null; throw "$bad. The token was signed out again; make a new one limited to the repos.json list." }
   & gh auth setup-git --hostname github.com 2>$null | Out-Null
   & git config --global user.name 'mslugga35'
   & git config --global user.email '200022958+mslugga35@users.noreply.github.com'
