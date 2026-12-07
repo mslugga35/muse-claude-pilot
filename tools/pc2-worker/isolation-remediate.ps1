@@ -16,6 +16,9 @@ param(
   [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
   [switch]$Apply,
   [string]$Rollback,
+  # Read-only: EFFECTIVE read access (DACL evaluated in order, deny first, with the groups such a logon carries) for the
+  # worker and for each Codex sandbox account, on every item of the list. Exit 1 if anything that must be closed is open.
+  [switch]$Verify,
   [string]$Config,
   # Tests only: every path in the config must be under this folder; admin and task checks are skipped.
   [string]$TestRoot
@@ -47,6 +50,41 @@ function Test-ExplicitAllow([string]$p, [string]$sid) {
   @((Get-Acl -LiteralPath $p).Access | Where-Object { $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq $sid }).Count -gt 0
 }
 
+# Effective read access of a logon whose token holds $Sids, from the path's own DACL (bypass-traverse means the parents do
+# not matter). Windows walks the DACL in order and the first ACE that decides ReadData wins; no deciding ACE = denied.
+function Get-EffectiveRead([string]$Path, [string[]]$Sids) {
+  try { $acl = Get-Acl -LiteralPath $Path } catch { return "ERROR $($_.Exception.GetType().Name)" }
+  foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($Sids -notcontains $ace.IdentityReference.Value) { continue }
+    $r = [long][int]$ace.FileSystemRights -band 0xFFFFFFFFL
+    if (-not (($r -band 0x1) -or ($r -band 0x80000000L) -or ($r -band 0x10000000L))) { continue }
+    if ("$($ace.AccessControlType)" -eq 'Deny') { return 'DENIED' } else { return 'OPEN' }
+  }
+  'DENIED'
+}
+# Groups every such logon carries: Everyone, Authenticated Users, Users, LOCAL, BATCH and INTERACTIVE (included so the
+# answer errs towards OPEN).
+$CommonSids = @('S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-2-0', 'S-1-5-3', 'S-1-5-4')
+
+# Codex config.toml: a project is trusted by a "[projects.'<path>']" table. Matched case-insensitively on the path.
+function Get-CodexProjectHeader([string]$Line) { $m = [regex]::Match($Line, "^\s*\[projects\.'(.+)'\]\s*$"); if ($m.Success) { $m.Groups[1].Value } }
+function Test-CodexTrusted([string]$Toml, [string]$Project) {
+  if (-not (Test-Path -LiteralPath $Toml)) { return $false }
+  foreach ($l in [IO.File]::ReadAllLines($Toml)) { if ((Get-CodexProjectHeader $l) -ieq $Project) { return $true } }
+  $false
+}
+# Removes that table (its header and its key lines, up to the next table), keeping every other byte, line endings and
+# no BOM (Codex reads plain UTF-8).
+function Remove-CodexTrust([string]$Toml, [string]$Project) {
+  $text = [IO.File]::ReadAllText($Toml); $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+  $out = New-Object System.Collections.Generic.List[string]; $skip = $false
+  foreach ($l in ($text -split "`r?`n")) {
+    if ($l -match '^\s*\[') { $skip = ((Get-CodexProjectHeader $l) -ieq $Project) }
+    if (-not $skip) { $out.Add($l) }
+  }
+  [IO.File]::WriteAllText($Toml, ($out -join $nl), (New-Object Text.UTF8Encoding($false)))
+}
+
 # ---------- Rollback ----------
 if ($Rollback) {
   $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $Rollback 'manifest.json') | ConvertFrom-Json
@@ -63,6 +101,10 @@ if ($Rollback) {
       else { throw "neither $src nor $dst exists" }
     } catch { $fails++; Write-Host "  FAILED to move back ${src}: $($_.Exception.Message)" -ForegroundColor Red }
   }
+  foreach ($f in @($manifest.files)) {
+    try { Copy-Item -LiteralPath (Join-Path $Rollback $f.file) -Destination $f.path -Force; Write-Host "  restored file $($f.path)" }
+    catch { $fails++; Write-Host "  FAILED to restore file $($f.path): $($_.Exception.Message)" -ForegroundColor Red }
+  }
   foreach ($e in @($manifest.acls)[($manifest.acls.Count - 1)..0]) {
     try {
       Invoke-Icacls @($e.parent, '/restore', (Join-Path $Rollback $e.file)) | Out-Null
@@ -78,11 +120,13 @@ if ($Rollback) {
 # ---------- Load and check the plan ----------
 $cfg = Get-Content -Raw -Encoding UTF8 $Config | ConvertFrom-Json
 $changes = New-Object System.Collections.Generic.List[object]
-foreach ($i in @($cfg.denyWorker)) { $changes.Add([pscustomobject]@{ Action = 'deny-worker-read'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
-foreach ($i in @($cfg.denyWorkerFull)) { $changes.Add([pscustomobject]@{ Action = 'deny-worker-all'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
-foreach ($i in @($cfg.denyCodex)) { $changes.Add([pscustomobject]@{ Action = 'deny-codex-read'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
-foreach ($i in @($cfg.removeEveryone)) { $changes.Add([pscustomobject]@{ Action = 'remove-everyone'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
-foreach ($p in @($cfg.archiveNul)) { $changes.Add([pscustomobject]@{ Action = 'archive-file'; Path = $p; Why = 'stray command output in a file named nul'; Kind = 'artifact' }) }
+foreach ($i in @($cfg.denyWorker | Where-Object { $_ })) { $changes.Add([pscustomobject]@{ Action = 'deny-worker-read'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
+foreach ($i in @($cfg.denyWorkerFull | Where-Object { $_ })) { $changes.Add([pscustomobject]@{ Action = 'deny-worker-all'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
+foreach ($i in @($cfg.denyCodex | Where-Object { $_ })) { $changes.Add([pscustomobject]@{ Action = 'deny-codex-read'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
+foreach ($i in @($cfg.removeEveryone | Where-Object { $_ })) { $changes.Add([pscustomobject]@{ Action = 'remove-everyone'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
+foreach ($i in @($cfg.removeCodexGrant | Where-Object { $_ })) { $changes.Add([pscustomobject]@{ Action = 'remove-codex-grant'; Path = $i.path; Why = $i.why; Kind = $i.kind }) }
+if ($cfg.codexConfig) { foreach ($u in @($cfg.codexConfig.untrust)) { $changes.Add([pscustomobject]@{ Action = 'untrust-codex-project'; Path = $cfg.codexConfig.path; Project = $u; Why = "Codex no longer treats $u as one trusted project"; Kind = 'codex-config' }) } }
+foreach ($p in @($cfg.archiveNul | Where-Object { $_ })) { $changes.Add([pscustomobject]@{ Action = 'archive-file'; Path = $p; Why = 'stray command output in a file named nul'; Kind = 'artifact' }) }
 
 $problems = New-Object System.Collections.Generic.List[string]
 if ($TestRoot) {
@@ -121,8 +165,13 @@ foreach ($c in $changes) {
     }
     # A Codex deny must not cover Codex's own state or a git repository Codex may need to review.
     if ($c.Action -eq 'deny-codex-read' -and $c.IsDir) {
-      if ($c.Path.TrimEnd('\') -ieq (Join-Path $env:USERPROFILE '.codex') -or (Join-Path $env:USERPROFILE '.codex').StartsWith($c.Path.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { $problems.Add("Codex deny would cover ~\.codex: $($c.Path)") }
-      if (Test-Path -LiteralPath (Join-Path $c.Path '.git')) { Write-Host "  WARNING: $($c.Path) is a git repository; Codex will not be able to review it on this PC." -ForegroundColor Yellow }
+      # Codex's folder comes from the list (the owner's profile), not from whoever runs this elevated.
+      $codexDir = if ($cfg.codexConfig) { Split-Path $cfg.codexConfig.path -Parent } else { Join-Path $env:USERPROFILE '.codex' }
+      if ($c.Path.TrimEnd('\') -ieq $codexDir -or $codexDir.StartsWith($c.Path.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { $problems.Add("Codex deny would cover the Codex folder: $($c.Path)") }
+      # Repositories at the top or up to two levels down (e.g. a repo inside Documents).
+      $gits = @(@($c.Path) + @(Get-ChildItem -LiteralPath $c.Path -Directory -Force -Depth 1 -ErrorAction SilentlyContinue | Where-Object { -not $_.LinkType } | ForEach-Object FullName) |
+        Where-Object { Test-Path -LiteralPath (Join-Path $_ '.git') })
+      foreach ($g in $gits) { Write-Host "  WARNING: $g is a git repository; Codex will not be able to review it on this PC." -ForegroundColor Yellow }
     }
   }
 }
@@ -137,9 +186,34 @@ foreach ($c in $changes) {
       'deny-worker-all' { if ($workerSid -and (Test-Deny $c.Path $workerSid)) { 'already denied' } else { 'worker can read/write' } }
       'deny-codex-read' { if ($codexSid -and (Test-Deny $c.Path $codexSid)) { 'already denied' } else { 'Codex sandbox can read' } }
       'remove-everyone' { if (Test-ExplicitAllow $c.Path $everyone) { 'Everyone can read (explicit grant)' } else { 'no explicit Everyone grant' } }
+      'remove-codex-grant' { if ($codexSid -and (Test-ExplicitAllow $c.Path $codexSid)) { 'explicit Codex grant' } else { 'no explicit Codex grant' } }
+      'untrust-codex-project' { if (Test-CodexTrusted $c.Path $c.Project) { 'trusted project' } else { 'not trusted' } }
     }
   } elseif ($c.Action -eq 'archive-file') { $now = "$((New-Object IO.FileInfo (Long $c.Path)).Length) bytes" }
   Write-Host ('  {0,-17} {1,-13} {2}  [{3}] {4}' -f $c.Action, $c.Kind, $c.Path, $now, $c.Why)
+}
+if ($Verify) {
+  # Effective access, read-only. Worker: worker SID + common groups. Codex: each member of the Codex group + the group.
+  $workerToken = @($workerSid) + $CommonSids
+  $codexTokens = @(foreach ($m in @(Get-LocalGroupMember -SID $codexSid -ErrorAction SilentlyContinue)) { , (@($m.SID.Value, $codexSid) + $CommonSids) })
+  if (-not $codexTokens.Count) { $codexTokens = @(, (@($codexSid) + $CommonSids)) }
+  $fail = 0; $ok = 0
+  $check = {
+    param($path, $who, $token, $want)
+    $got = Get-EffectiveRead $path $token
+    if ($got -eq $want) { $script:ok++ } else { $script:fail++; Write-Host ('  FAIL {0}: {1} is {2}, must be {3}' -f $who, $path, $got, $want) -ForegroundColor Red }
+  }
+  foreach ($c in $changes) {
+    if (-not (Test-Path -LiteralPath $c.Path) -or $c.Action -in 'archive-file', 'untrust-codex-project') { continue }
+    if ($c.Action -in 'deny-worker-read', 'deny-worker-all', 'remove-everyone') { & $check $c.Path 'worker' $workerToken 'DENIED' }
+    if ($c.Action -in 'deny-codex-read', 'remove-codex-grant', 'remove-everyone') { foreach ($t in $codexTokens) { & $check $c.Path "Codex $($t[0])" $t 'DENIED' } }
+  }
+  foreach ($k in @($cfg.codexKeep)) { if ($k -and (Test-Path -LiteralPath $k)) { foreach ($t in $codexTokens) { & $check $k "Codex $($t[0]) (must keep access)" $t 'OPEN' } } }
+  foreach ($c in @($changes | Where-Object { $_.Action -eq 'untrust-codex-project' })) {
+    if (Test-CodexTrusted $c.Path $c.Project) { $fail++; Write-Host "  FAIL Codex still trusts $($c.Project) in $($c.Path)" -ForegroundColor Red } else { $ok++ }
+  }
+  Write-Host "VERIFY (effective access): $ok as required, $fail not." -ForegroundColor $(if ($fail) { 'Red' } else { 'Green' })
+  if ($fail) { exit 1 }; return
 }
 if ($problems.Count) { Write-Host "STOPPED before any change:" -ForegroundColor Red; $problems | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }; exit 1 }
 if (-not $Apply) { Write-Host 'Nothing changed. Run again with -Apply to make these changes.'; return }
@@ -150,7 +224,14 @@ $bak = if ($TestRoot) { Join-Path $TestRoot "acl-backups\$stamp" } else { Join-P
 New-Item -ItemType Directory -Force -Path $bak | Out-Null
 if (-not $TestRoot) { Invoke-Icacls @($bak, '/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F') | Out-Null }
 $acls = New-Object System.Collections.Generic.List[object]; $n = 0
-foreach ($p in @($changes | Where-Object { $_.Action -ne 'archive-file' } | ForEach-Object { $_.Path } | Select-Object -Unique)) {
+$fileBaks = New-Object System.Collections.Generic.List[object]
+foreach ($p in @($changes | Where-Object { $_.Action -eq 'untrust-codex-project' } | ForEach-Object { $_.Path } | Select-Object -Unique)) {
+  $fb = "file-$($fileBaks.Count + 1).bak"
+  Copy-Item -LiteralPath $p -Destination (Join-Path $bak $fb)
+  if ((Get-FileHash -LiteralPath $p).Hash -ne (Get-FileHash -LiteralPath (Join-Path $bak $fb)).Hash) { Write-Host "STOPPED before any change: the copy of $p does not match. Backups: $bak" -ForegroundColor Red; exit 1 }
+  $fileBaks.Add([pscustomobject]@{ path = $p; file = $fb })
+}
+foreach ($p in @($changes | Where-Object { $_.Action -notin 'archive-file', 'untrust-codex-project' } | ForEach-Object { $_.Path } | Select-Object -Unique)) {
   $n++; $file = "acl-$n.txt"
   Invoke-Icacls @($p, '/save', (Join-Path $bak $file)) | Out-Null
   $saved = @(Get-Content -Encoding Unicode (Join-Path $bak $file))
@@ -161,7 +242,7 @@ foreach ($p in @($changes | Where-Object { $_.Action -ne 'archive-file' } | ForE
   $parent = Split-Path $p -Parent; if (-not $parent) { $parent = [IO.Path]::GetPathRoot($p) }
   $acls.Add([pscustomobject]@{ path = $p; parent = $parent; file = $file; sddl = $live })
 }
-[pscustomobject]@{ machine = $Machine; created = (Get-Date -Format s); acls = $acls } | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $bak 'manifest.json')
+[pscustomobject]@{ machine = $Machine; created = (Get-Date -Format s); acls = $acls; files = $fileBaks } | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $bak 'manifest.json')
 $journal = Join-Path $bak 'journal.txt'; New-Item -ItemType File -Force -Path $journal | Out-Null
 $undo = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Machine $Machine -Rollback `"$bak`""
 Write-Host "  $($acls.Count) ACLs saved and verified in $bak"
@@ -178,6 +259,8 @@ try {
       'deny-worker-all' { Invoke-Icacls @($c.Path, '/deny', "*${workerSid}:$inh(F)") | Out-Null; if (-not (Test-Deny $c.Path $workerSid)) { throw 'deny not present after icacls' } }
       'deny-codex-read' { Invoke-Icacls @($c.Path, '/deny', "*${codexSid}:$inh(RX)") | Out-Null; if (-not (Test-Deny $c.Path $codexSid)) { throw 'deny not present after icacls' } }
       'remove-everyone' { Invoke-Icacls @($c.Path, '/remove:g', "*$everyone") | Out-Null; if (Test-ExplicitAllow $c.Path $everyone) { throw 'Everyone grant still present' } }
+      'remove-codex-grant' { Invoke-Icacls @($c.Path, '/remove:g', "*$codexSid") | Out-Null; if (Test-ExplicitAllow $c.Path $codexSid) { throw 'Codex grant still present' } }
+      'untrust-codex-project' { Remove-CodexTrust $c.Path $c.Project; if (Test-CodexTrusted $c.Path $c.Project) { throw 'project still trusted' } }
       'archive-file' {
         $before = Get-Sha $c.Path
         $name = ($c.Path -replace '^[A-Za-z]:\\', '' -replace '[\\:]', '__') + '.txt'

@@ -70,6 +70,38 @@ test('plan changes nothing; apply makes exactly the listed changes; rollback res
   } finally { spawnSync('cmd', ['/c', 'rd', '/s', '/q', long(root)]); rmSync(root, { recursive: true, force: true }); }
 });
 
+test('Codex: grant removed, project untrusted (config backed up), Verify judges effective access, rollback restores all', { skip }, () => {
+  const { root, config } = tree();
+  try {
+    for (const d of ['granted', 'repo']) { mkdirSync(join(root, d)); spawnSync('icacls', [join(root, d), '/grant', `*${GUESTS}:(OI)(CI)(RX)`]); }
+    const toml = join(root, 'config.toml');
+    const tomlText = "model = \"x\"\r\n\r\n[projects.'c:\\users\\me']\r\ntrust_level = \"trusted\"\r\n\r\n[projects.'C:\\work\\repo']\r\ntrust_level = \"trusted\"\r\n";
+    writeFileSync(toml, tomlText);
+    const cfg = JSON.parse(readFileSync(config, 'utf8'));
+    Object.assign(cfg, { removeCodexGrant: [{ path: join(root, 'granted'), why: 't', kind: 'codex-grant' }], codexConfig: { path: toml, untrust: ['C:\\Users\\me'] }, codexKeep: [join(root, 'repo')] });
+    writeFileSync(config, JSON.stringify(cfg));
+    const before = { granted: acl(join(root, 'granted')) };
+    const pre = run(['-Config', config, '-TestRoot', root, '-Verify']);
+    assert.equal(pre.status, 1, 'Verify must fail before the fix');
+    assert.match(pre.stdout, /granted is OPEN, must be DENIED/);
+    const apply = run(['-Config', config, '-TestRoot', root, '-Apply']);
+    assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+    assert.doesNotMatch(acl(join(root, 'granted')), /Guests:\(OI\)\(CI\)\(RX\)/);
+    const after = readFileSync(toml, 'utf8');
+    assert.doesNotMatch(after, /c:\\users\\me'/i, 'profile project untrusted');
+    assert.match(after, /\[projects\.'C:\\work\\repo'\]\r\ntrust_level = "trusted"/, 'other projects untouched, CRLF kept');
+    assert.ok(!after.startsWith('\ufeff'), 'no BOM');
+    const post = run(['-Config', config, '-TestRoot', root, '-Verify']);
+    assert.equal(post.status, 0, post.stdout + post.stderr);
+    assert.match(post.stdout, /VERIFY \(effective access\): \d+ as required, 0 not/);
+    const bak = /-Rollback "([^"]+)"/.exec(apply.stdout)[1];
+    const back = run(['-Rollback', bak]);
+    assert.equal(back.status, 0, back.stdout + back.stderr);
+    assert.equal(acl(join(root, 'granted')), before.granted);
+    assert.equal(readFileSync(toml, 'utf8'), tomlText, 'config restored byte for byte');
+  } finally { spawnSync('cmd', ['/c', 'rd', '/s', '/q', long(root)]); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a run that stops halfway can be rolled back; a bad plan stops before any change', { skip }, () => {
   const { root, config } = tree();
   try {
