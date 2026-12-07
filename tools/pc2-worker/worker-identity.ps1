@@ -152,7 +152,8 @@ if ($Update) {
   if ((& $left).Count) { throw 'A process of the old worker is still running. Restart the PC and run this again.' }
 } else {
 Step 'The worker''s own keys (hidden prompts; never shown or saved in plain text)'
-Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key `"Claude Code $Machine Worker`", room museclaudepilot ONLY, posts + tasks allowed, no admin."
+$keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine] # must equal lib.js WORKER_VIA (peer-review trust)
+Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin."
 $k1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
 Write-Host '  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.'
 $k2 = Read-Host -AsSecureString '  Paste the Claude token'
