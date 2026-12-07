@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, refusedTasks, elsewhereTasks, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -41,8 +41,7 @@ function loadCfg(home, profile) {
   let over = {};
   try { over = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
-  const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
-  return { ...WORKER_DEFAULTS, ...over, ...fromProfile };
+  return { ...WORKER_DEFAULTS, ...over, ...profile }; // profile wins over config.json for its own fields (incl. machine)
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -128,7 +127,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
-      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, blocked: d.blocked, refused: refused.length ? refused : undefined });
+      const elsewhere = elsewhereTasks(openRows, cfg);
+      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, blocked: d.blocked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
       if (!running) {
         try {
           const s = trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home);
@@ -143,8 +143,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, recordStart(state, d.taskId, now)); // recorded BEFORE starting: a crash never causes a rapid re-run
-    log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
-    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl });
+    log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -208,10 +208,10 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
-function runClaude({ home, cfg, taskId, spawnImpl }) {
+function runClaude({ home, cfg, taskId, unknownName, spawnImpl }) {
   const promptFile = path.join(home, 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
-  const args = ['-p', runPrompt(taskId), '--append-system-prompt-file', promptFile, '--permission-mode', 'auto',
+  const args = ['-p', runPrompt(taskId, { unknownName }), '--append-system-prompt-file', promptFile, '--permission-mode', 'auto',
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);

@@ -2,7 +2,7 @@
 # Every 10 minutes, current user, no admin rights, no end date. Copies the code to %LOCALAPPDATA%\muse-ops-worker\app.
 # The worker prompt (private, not in this public repo) must be at %LOCALAPPDATA%\muse-ops-worker\worker-prompt.md.
 # -Machine PC1|PC2 (default PC2 = unchanged). The choice is written to profile.json in the app folder at install time;
-# worker.js reads it from there. config.json can never change it. PC1 = task 'MuseOps-PC1Worker', works ONLY tasks for 'Claude Code PC1'.
+# worker.js reads it from there. config.json can never change it. PC1 = task 'MuseOps-PC1Worker', works ONLY tasks that name PC1 (harness-names.json).
 param([ValidateSet('PC1', 'PC2')][string]$Machine = 'PC2', [switch]$Validate)
 $ErrorActionPreference = 'Stop'
 $TaskName = "MuseOps-${Machine}Worker" + $(if ($Validate) { '-VALIDATE' } else { '' })
@@ -10,7 +10,7 @@ $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 $app = if ($Validate) { Join-Path $env:TEMP 'muse-ops-worker-validate' } else { Join-Path $home_ 'app' }
 $src = Split-Path $PSScriptRoot -Parent
 foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
-Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js') (Join-Path $app 'pc2-worker')
+Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'names.js'), (Join-Path $PSScriptRoot 'harness-names.json') (Join-Path $app 'pc2-worker')
 Copy-Item -Force (Join-Path $src 'wake-poller\lib.js'), (Join-Path $src 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
 Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
 @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
