@@ -90,6 +90,28 @@ function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Ev
   if ($Marker) { "ACLSCAN-COMPLETE $i" }
 }
 
+# Is this ACL-scan finding ("<path> (<SID>)") the Intel graphics driver's shared shader cache? The driver creates these
+# with Full control for Guests, Anonymous and Authenticated Users by design and keeps creating new ones, and the owner's
+# own apps reach them only through that grant, so the ACL cannot be tightened. They hold compiled shaders, not owner data.
+# Narrow on purpose: only (a) a file directly in <profile>\AppData\LocalLow whose name is 64 hex characters and whose
+# content starts with "INSC", or (b) <profile>\AppData\LocalLow\Intel and anything below it, and only for those three SIDs.
+# The installer accepts them ONLY together with probes proving the worker cannot open LocalLow (so it cannot list the
+# random names) nor LocalLow\Intel (the predictable path).
+function Test-SharedShaderCache([string]$Finding, [string]$OwnerProfile) {
+  $m = [regex]::Match($Finding, '^(.*) \((S-1-5-32-546|S-1-5-7|S-1-5-11)\)$')
+  if (-not $m.Success) { return $false }
+  $p = $m.Groups[1].Value; $low = (Join-Path $OwnerProfile 'AppData\LocalLow').TrimEnd('\')
+  $intel = "$low\Intel"
+  if ($p -ieq $intel -or $p.StartsWith("$intel\", [StringComparison]::OrdinalIgnoreCase)) { return $true }
+  if ((Split-Path $p -Parent) -ine $low -or (Split-Path $p -Leaf) -notmatch '^[0-9a-f]{64}$') { return $false }
+  try {
+    # Share everything: the driver keeps live cache files open, and a plain OpenRead fails on those.
+    $fs = [IO.File]::Open($p, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
+    try { $b = New-Object byte[] 4; $n = $fs.Read($b, 0, 4) } finally { $fs.Dispose() }
+    return ($n -eq 4 -and [Text.Encoding]::ASCII.GetString($b) -ceq 'INSC')
+  } catch { return $false }
+}
+
 # This file's own path, captured when it is dot-sourced, so a background job can load the same functions.
 $ProofLibPath = $PSCommandPath
 
