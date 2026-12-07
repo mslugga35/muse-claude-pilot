@@ -50,21 +50,13 @@ function Test-ExplicitAllow([string]$p, [string]$sid) {
   @((Get-Acl -LiteralPath $p).Access | Where-Object { $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq $sid }).Count -gt 0
 }
 
-# Effective read access of a logon whose token holds $Sids, from the path's own DACL (bypass-traverse means the parents do
-# not matter). Windows walks the DACL in order and the first ACE that decides ReadData wins; no deciding ACE = denied.
-function Get-EffectiveRead([string]$Path, [string[]]$Sids) {
-  try { $acl = Get-Acl -LiteralPath $Path } catch { return "ERROR $($_.Exception.GetType().Name)" }
-  foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
-    if ($Sids -notcontains $ace.IdentityReference.Value) { continue }
-    $r = [long][int]$ace.FileSystemRights -band 0xFFFFFFFFL
-    if (-not (($r -band 0x1) -or ($r -band 0x80000000L) -or ($r -band 0x10000000L))) { continue }
-    if ("$($ace.AccessControlType)" -eq 'Deny') { return 'DENIED' } else { return 'OPEN' }
-  }
-  'DENIED'
+# Effective access comes from proof-lib.ps1 (Get-EffectiveAccess, fail-closed: errs towards OPEN), shared with the installer.
+. (Join-Path $PSScriptRoot 'proof-lib.ps1')
+# The owner whose grants are trusted: the account of the profile in the list (not whoever runs this elevated).
+function Get-OwnerSid([string]$ProfilePath) {
+  if ($ProfilePath) { $p = @(Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.LocalPath -ieq $ProfilePath.TrimEnd('\') }); if ($p.Count -eq 1) { return $p[0].SID } }
+  [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 }
-# Groups every such logon carries: Everyone, Authenticated Users, Users, LOCAL, BATCH and INTERACTIVE (included so the
-# answer errs towards OPEN).
-$CommonSids = @('S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-2-0', 'S-1-5-3', 'S-1-5-4')
 
 # Codex config.toml: a project is trusted by a "[projects.'<path>']" table. Matched case-insensitively on the path.
 function Get-CodexProjectHeader([string]$Line) { $m = [regex]::Match($Line, "^\s*\[projects\.'(.+)'\]\s*$"); if ($m.Success) { $m.Groups[1].Value } }
@@ -102,7 +94,11 @@ if ($Rollback) {
     } catch { $fails++; Write-Host "  FAILED to move back ${src}: $($_.Exception.Message)" -ForegroundColor Red }
   }
   foreach ($f in @($manifest.files)) {
-    try { Copy-Item -LiteralPath (Join-Path $Rollback $f.file) -Destination $f.path -Force; Write-Host "  restored file $($f.path)" }
+    # Keep whatever the file holds now (e.g. Codex edits made after Apply) next to the backup before restoring.
+    try {
+      if (Test-Path -LiteralPath $f.path) { Copy-Item -LiteralPath $f.path -Destination (Join-Path $Rollback "$($f.file).pre-rollback") -Force }
+      Copy-Item -LiteralPath (Join-Path $Rollback $f.file) -Destination $f.path -Force; Write-Host "  restored file $($f.path) (the file as it was just now: $($f.file).pre-rollback)"
+    }
     catch { $fails++; Write-Host "  FAILED to restore file $($f.path): $($_.Exception.Message)" -ForegroundColor Red }
   }
   foreach ($e in @($manifest.acls)[($manifest.acls.Count - 1)..0]) {
@@ -163,6 +159,16 @@ foreach ($c in $changes) {
     if ($c.Action -eq 'remove-everyone' -and @((Get-Acl -LiteralPath $c.Path).Access | Where-Object { $_.IsInherited -and $_.AccessControlType -eq 'Allow' -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-1-0' }).Count) {
       $problems.Add("inherited Everyone grant (fix the parent instead): $($c.Path)")
     }
+    # Any other spelling of the project table (double quotes, escaped backslashes, sub-tables) would make the untrust a
+    # silent no-op: stop instead.
+    if ($c.Action -eq 'untrust-codex-project') {
+      $want = $c.Project.ToLowerInvariant()
+      foreach ($l in [IO.File]::ReadAllLines($c.Path)) {
+        if ($l -notmatch '^\s*\[') { continue }
+        $norm = $l.ToLowerInvariant().Replace('\\', '\').Replace('"', "'")
+        if ($norm.Contains("'$want'") -and (Get-CodexProjectHeader $l) -ine $c.Project) { $problems.Add("Codex config names $($c.Project) in a form this script does not edit: $l") }
+      }
+    }
     # A Codex deny must not cover Codex's own state or a git repository Codex may need to review.
     if ($c.Action -eq 'deny-codex-read' -and $c.IsDir) {
       # Codex's folder comes from the list (the owner's profile), not from whoever runs this elevated.
@@ -193,22 +199,27 @@ foreach ($c in $changes) {
   Write-Host ('  {0,-17} {1,-13} {2}  [{3}] {4}' -f $c.Action, $c.Kind, $c.Path, $now, $c.Why)
 }
 if ($Verify) {
-  # Effective access, read-only. Worker: worker SID + common groups. Codex: each member of the Codex group + the group.
-  $workerToken = @($workerSid) + $CommonSids
-  $codexTokens = @(foreach ($m in @(Get-LocalGroupMember -SID $codexSid -ErrorAction SilentlyContinue)) { , (@($m.SID.Value, $codexSid) + $CommonSids) })
-  if (-not $codexTokens.Count) { $codexTokens = @(, (@($codexSid) + $CommonSids)) }
+  # Effective access, read-only, fail-closed (Get-EffectiveAccess). Each account with its real local groups; the owner of
+  # the listed profile, Administrators, SYSTEM and TrustedInstaller are the only trusted grantees.
+  # Each account by its SID: Windows' own AuthzAccessCheck (real token groups) OR the conservative evaluator, plus
+  # capability SIDs (Get-EffectiveAccessStrict). Errors count as OPEN.
+  $trusted = @($TrustedSidsBase) + @(Get-OwnerSid $cfg.ownerProfile)
+  $codexAccounts = @(Get-LocalGroupMember -SID $codexSid -ErrorAction SilentlyContinue | ForEach-Object { $_.SID.Value })
+  if (-not $codexAccounts.Count) { $codexAccounts = @($codexSid) }
   $fail = 0; $ok = 0
   $check = {
-    param($path, $who, $token, $want)
-    $got = Get-EffectiveRead $path $token
-    if ($got -eq $want) { $script:ok++ } else { $script:fail++; Write-Host ('  FAIL {0}: {1} is {2}, must be {3}' -f $who, $path, $got, $want) -ForegroundColor Red }
+    param($path, $who, $sidToCheck, $want, $right = 'Read')
+    $got = Get-EffectiveAccessStrict $path $sidToCheck $trusted $right
+    $pass = if ($want -eq 'DENIED') { $got -eq 'DENIED' } else { $got -like 'OPEN*' }
+    if ($pass) { $script:ok++ } else { $script:fail++; Write-Host ('  FAIL {0} ({1}): {2} is {3}, must be {4}' -f $who, $right, $path, $got, $want) -ForegroundColor Red }
   }
   foreach ($c in $changes) {
     if (-not (Test-Path -LiteralPath $c.Path) -or $c.Action -in 'archive-file', 'untrust-codex-project') { continue }
-    if ($c.Action -in 'deny-worker-read', 'deny-worker-all', 'remove-everyone') { & $check $c.Path 'worker' $workerToken 'DENIED' }
-    if ($c.Action -in 'deny-codex-read', 'remove-codex-grant', 'remove-everyone') { foreach ($t in $codexTokens) { & $check $c.Path "Codex $($t[0])" $t 'DENIED' } }
+    if ($c.Action -in 'deny-worker-read', 'deny-worker-all', 'remove-everyone') { & $check $c.Path 'worker' $workerSid 'DENIED' }
+    if ($c.Action -eq 'deny-worker-all') { & $check $c.Path 'worker' $workerSid 'DENIED' 'Write' }
+    if ($c.Action -in 'deny-codex-read', 'remove-codex-grant', 'remove-everyone') { foreach ($a in $codexAccounts) { & $check $c.Path "Codex $a" $a 'DENIED' } }
   }
-  foreach ($k in @($cfg.codexKeep)) { if ($k -and (Test-Path -LiteralPath $k)) { foreach ($t in $codexTokens) { & $check $k "Codex $($t[0]) (must keep access)" $t 'OPEN' } } }
+  foreach ($k in @($cfg.codexKeep)) { if ($k -and (Test-Path -LiteralPath $k)) { foreach ($a in $codexAccounts) { & $check $k "Codex $a (must keep access)" $a 'OPEN' } } }
   foreach ($c in @($changes | Where-Object { $_.Action -eq 'untrust-codex-project' })) {
     if (Test-CodexTrusted $c.Path $c.Project) { $fail++; Write-Host "  FAIL Codex still trusts $($c.Project) in $($c.Path)" -ForegroundColor Red } else { $ok++ }
   }

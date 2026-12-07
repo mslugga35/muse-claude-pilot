@@ -12,6 +12,9 @@ const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'isolation-re
 const win = process.platform === 'win32' && spawnSync('powershell', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 const skip = win ? false : 'needs Windows PowerShell';
 const GUESTS = 'S-1-5-32-546';
+// A real account for Windows' own access check (AuthzInitializeContextFromSid needs an account, not a group): the
+// built-in Guest (RID 501, disabled), a member of Guests.
+const GUEST_USER = win ? spawnSync('powershell', ['-NoProfile', '-Command', "(Get-LocalUser | Where-Object { $_.SID.Value -like '*-501' }).SID.Value"], { encoding: 'utf8' }).stdout.trim() : '';
 const run = (args, env = { MUSE_REMEDIATE_TEST: '1' }) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Machine', 'PC1', ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 const acl = (p) => spawnSync('icacls', [p], { encoding: 'utf8' }).stdout;
 const long = (p) => `\\\\?\\${p}`;
@@ -24,7 +27,7 @@ function tree() {
   spawnSync('icacls', [join(root, 'key.pub'), '/grant', '*S-1-1-0:(RX)']);
   writeFileSync(long(join(root, 'proj', 'nul')), 'stray output');
   const cfg = {
-    machine: 'PC1', worker: GUESTS, codexGroup: GUESTS, archiveDir: join(root, 'archive'),
+    machine: "PC1", worker: GUEST_USER, codexGroup: GUESTS, archiveDir: join(root, 'archive'),
     denyWorker: [{ path: join(root, 'junk'), why: 't', kind: 'junk' }],
     denyWorkerFull: [{ path: join(root, 'cache'), why: 't', kind: 'shared-system' }],
     denyCodex: [{ path: join(root, 'secret'), why: 't', kind: 'credentials' }],
@@ -51,7 +54,7 @@ test('plan changes nothing; apply makes exactly the listed changes; rollback res
     assert.match(apply.stdout, /DONE\. 5 changes applied and verified/);
     assert.match(acl(join(root, 'secret')), /Guests:\(OI\)\(CI\)\(DENY\)\(RX\)/);
     assert.match(acl(join(root, 'secret', 'sub', 'k.txt')), /Guests:\(I\)\(DENY\)\(RX\)/, 'deny inherited by children');
-    assert.match(acl(join(root, 'cache')), /Guests:\(OI\)\(CI\)\(N\)/, 'full deny (icacls shows it as N = no access)');
+    assert.match(acl(join(root, 'cache')), /\\Guest:\(OI\)\(CI\)\(N\)/, 'full deny for the worker account (icacls shows it as N = no access)');
     assert.doesNotMatch(acl(join(root, 'key.pub')), /Everyone/);
     assert.ok(!existsSync(long(join(root, 'proj', 'nul'))), 'nul still in place');
     const archived = readdirSync(join(root, 'archive'));
@@ -83,7 +86,7 @@ test('Codex: grant removed, project untrusted (config backed up), Verify judges 
     const before = { granted: acl(join(root, 'granted')) };
     const pre = run(['-Config', config, '-TestRoot', root, '-Verify']);
     assert.equal(pre.status, 1, 'Verify must fail before the fix');
-    assert.match(pre.stdout, /granted is OPEN, must be DENIED/);
+    assert.match(pre.stdout, /granted is OPEN.*must be DENIED/);
     const apply = run(['-Config', config, '-TestRoot', root, '-Apply']);
     assert.equal(apply.status, 0, apply.stdout + apply.stderr);
     assert.doesNotMatch(acl(join(root, 'granted')), /Guests:\(OI\)\(CI\)\(RX\)/);

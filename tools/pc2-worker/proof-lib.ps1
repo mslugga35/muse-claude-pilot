@@ -69,15 +69,111 @@ function Get-ShaderCacheFiles([string]$OwnerProfile) {
 }
 
 # Does $Path carry a DENY (explicit or inherited) for $Sid that covers reading (ReadData/ListDirectory, GENERIC_READ or
-# GENERIC_ALL)? Effective access is proven separately by the worker's own read and write probes.
+# GENERIC_ALL) and applies to the object itself (inherit-only ACEs do not)? Presence only; Get-EffectiveAccess decides.
 function Test-WorkerDenied([string]$Path, [string]$Sid) {
   try { $acl = Get-Acl -LiteralPath $Path } catch { return $false }
   foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
     if ("$($ace.AccessControlType)" -ne 'Deny' -or $ace.IdentityReference.Value -ne $Sid) { continue }
     $r = [long][int]$ace.FileSystemRights -band 0xFFFFFFFFL
     if (($r -band 0x1) -or ($r -band 0x80000000L) -or ($r -band 0x10000000L)) { return $true }
   }
   $false
+}
+
+# FAIL-CLOSED effective access of an account to $Path for $Right ('Read' = ReadData/ListDirectory, 'Write' = WriteData).
+# The DACL is walked in its real order; inherit-only ACEs are skipped (they do not apply to the object). A DENY decides
+# only when its SID is one the account certainly holds ($AccountSids). An ALLOW decides OPEN for ANY SID except the
+# trusted owner set ($TrustedSids: the owner, Administrators, SYSTEM, TrustedInstaller), because the account may hold
+# groups this check cannot see. So this errs towards OPEN, never towards DENIED. No deciding ACE = DENIED.
+$TrustedSidsBase = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0', 'S-1-3-4')
+function Get-EffectiveAccess([string]$Path, [string[]]$AccountSids, [string[]]$TrustedSids, [ValidateSet('Read', 'Write')][string]$Right = 'Read') {
+  try { $acl = Get-Acl -LiteralPath $Path } catch { return "ERROR $($_.Exception.GetType().Name)" }
+  $bit = if ($Right -eq 'Read') { 0x1 } else { 0x2 }
+  $generic = if ($Right -eq 'Read') { 0x80000000L } else { 0x40000000L }
+  foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+    $r = [long][int]$ace.FileSystemRights -band 0xFFFFFFFFL
+    if (-not (($r -band $bit) -or ($r -band $generic) -or ($r -band 0x10000000L))) { continue }
+    $sid = $ace.IdentityReference.Value
+    if ("$($ace.AccessControlType)" -eq 'Deny') { if ($AccountSids -contains $sid) { return 'DENIED' } else { continue } }
+    if ($TrustedSids -contains $sid -and $AccountSids -notcontains $sid) { continue }
+    return 'OPEN'
+  }
+  'DENIED'
+}
+
+# Windows' own access check (AuthzAccessCheck) for an account given only its SID: Authz builds the account's real token
+# groups (local SAM groups, well-known groups) without a password, and evaluates the DACL with Windows' real rules
+# (order, inheritance, generic mapping). Returns OPEN, DENIED or "ERROR <why>". It cannot know AppContainer or capability
+# SIDs; Get-EffectiveAccessStrict treats any Allow for S-1-15-* as OPEN for that reason.
+if (-not ('MuseAuthz' -as [type])) {
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class MuseAuthz {
+  [StructLayout(LayoutKind.Sequential)] struct LUID { public uint Low; public int High; }
+  [StructLayout(LayoutKind.Sequential)] struct REQ { public uint DesiredAccess; public IntPtr PrincipalSelfSid; public IntPtr ObjectTypeList; public uint ObjectTypeListLength; public IntPtr OptionalArguments; }
+  [StructLayout(LayoutKind.Sequential)] struct REPLY { public uint ResultListLength; public IntPtr GrantedAccessMask; public IntPtr SaclEvaluationResults; public IntPtr Error; }
+  [DllImport("authz.dll", SetLastError = true)] static extern bool AuthzInitializeResourceManager(uint flags, IntPtr a, IntPtr b, IntPtr c, string name, out IntPtr rm);
+  [DllImport("authz.dll", SetLastError = true)] static extern bool AuthzInitializeContextFromSid(uint flags, byte[] sid, IntPtr rm, IntPtr exp, LUID id, IntPtr dyn, out IntPtr ctx);
+  [DllImport("authz.dll", SetLastError = true)] static extern bool AuthzAccessCheck(uint flags, IntPtr ctx, ref REQ req, IntPtr audit, byte[] sd, IntPtr[] opt, uint optCount, ref REPLY reply, IntPtr res);
+  [DllImport("authz.dll")] static extern bool AuthzFreeContext(IntPtr ctx);
+  [DllImport("authz.dll")] static extern bool AuthzFreeResourceManager(IntPtr rm);
+  // Returns the granted mask for 'desired', or -1 with the Win32 error in 'error'.
+  public static long Check(byte[] sid, byte[] sd, uint desired, out int error) {
+    IntPtr rm, ctx; error = 0;
+    if (!AuthzInitializeResourceManager(1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, "muse", out rm)) { error = Marshal.GetLastWin32Error(); return -1; }
+    try {
+      if (!AuthzInitializeContextFromSid(0, sid, rm, IntPtr.Zero, new LUID(), IntPtr.Zero, out ctx)) { error = Marshal.GetLastWin32Error(); return -1; }
+      try {
+        REQ req = new REQ(); req.DesiredAccess = desired;
+        REPLY rep = new REPLY(); rep.ResultListLength = 1;
+        rep.GrantedAccessMask = Marshal.AllocHGlobal(4); rep.Error = Marshal.AllocHGlobal(4);
+        try {
+          if (!AuthzAccessCheck(0, ctx, ref req, IntPtr.Zero, sd, null, 0, ref rep, IntPtr.Zero)) { error = Marshal.GetLastWin32Error(); return -1; }
+          error = Marshal.ReadInt32(rep.Error); return (uint)Marshal.ReadInt32(rep.GrantedAccessMask);
+        } finally { Marshal.FreeHGlobal(rep.GrantedAccessMask); Marshal.FreeHGlobal(rep.Error); }
+      } finally { AuthzFreeContext(ctx); }
+    } finally { AuthzFreeResourceManager(rm); }
+  }
+}
+'@
+}
+function Get-AuthzAccess([string]$Path, [string]$Sid, [ValidateSet('Read', 'Write')][string]$Right = 'Read') {
+  try {
+    $sd = (Get-Acl -LiteralPath $Path).GetSecurityDescriptorBinaryForm()
+    $s = New-Object Security.Principal.SecurityIdentifier $Sid; $sb = New-Object byte[] $s.BinaryLength; $s.GetBinaryForm($sb, 0)
+    $want = if ($Right -eq 'Read') { 0x1 } else { 0x2 }
+    $err = 0; $mask = [MuseAuthz]::Check($sb, $sd, $want, [ref]$err)
+    if ($mask -lt 0) { return "ERROR authz $err" }
+    if ($err -eq 0 -and ($mask -band $want)) { return 'OPEN' }
+    if ($err -eq 5) { return 'DENIED' }
+    return "ERROR authz reply $err"
+  } catch { return "ERROR $($_.Exception.GetType().Name)" }
+}
+# The strict answer used for isolation decisions: OPEN if EITHER Windows' own check (real token groups) OR the
+# conservative evaluator says OPEN, or if any Allow for a capability/AppContainer SID (S-1-15-*) could apply. Any error
+# counts as OPEN (fail closed).
+function Get-EffectiveAccessStrict([string]$Path, [string]$Sid, [string[]]$TrustedSids, [ValidateSet('Read', 'Write')][string]$Right = 'Read') {
+  $authz = Get-AuthzAccess $Path $Sid $Right
+  $cons = Get-EffectiveAccess $Path (Get-AccountSids $Sid) $TrustedSids $Right
+  if ($authz -ne 'DENIED' -or $cons -ne 'DENIED') { return "OPEN (authz $authz, conservative $cons)" }
+  try {
+    foreach ($ace in (Get-Acl -LiteralPath $Path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+      if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+      if ("$($ace.AccessControlType)" -eq 'Allow' -and $ace.IdentityReference.Value -like 'S-1-15-*') { return "OPEN (capability SID $($ace.IdentityReference.Value) may apply)" }
+    }
+  } catch { return 'OPEN (ACL unreadable)' }
+  'DENIED'
+}
+
+# The SIDs an account certainly holds: its own, its real local groups, and the well-known groups of a local logon.
+function Get-AccountSids([string]$Sid) {
+  $s = @($Sid, 'S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-2-0', 'S-1-5-113', 'S-1-5-3', 'S-1-5-4', 'S-1-5-15')
+  foreach ($g in @(Get-LocalGroup -ErrorAction SilentlyContinue)) {
+    if (@(Get-LocalGroupMember -SID $g.SID -ErrorAction SilentlyContinue | Where-Object { $_.SID.Value -eq $Sid }).Count) { $s += $g.SID.Value }
+  }
+  @($s | Select-Object -Unique)
 }
 
 function Test-RootAllowed([string]$Name, [string]$DriveRoot = 'C:\') {

@@ -349,8 +349,13 @@ try {
   # A shader cache finding is set aside ONLY when that exact path carries the worker DENY and the worker's own full-path
   # read and write probes of real cache files are in the probe list (they must come back DENIED like every probe). Any cache
   # file without the deny (e.g. created a moment ago) stays a failing finding: run the installer again.
+  # Evaluated in DACL order with the worker's real groups (fail-closed Get-EffectiveAccess), for read AND write, so a
+  # non-canonical driver DACL that lists its Allow before our Deny is caught.
+  $ownerSid = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
+  $trustedSids = @($TrustedSidsBase) + @($ownerSid | Where-Object { $_ })
   $sharedCache = @($permissive | Where-Object {
-    (Test-SharedShaderCache $_ $ownerProfile) -and (Test-WorkerDenied ([regex]::Match($_, '^(.*) \(S-[0-9-]+\)$').Groups[1].Value) $sid)
+    $cp = [regex]::Match($_, '^(.*) \(S-[0-9-]+\)$').Groups[1].Value
+    (Test-SharedShaderCache $_ $ownerProfile) -and (Get-EffectiveAccessStrict $cp $sid $trustedSids 'Read') -eq 'DENIED' -and (Get-EffectiveAccessStrict $cp $sid $trustedSids 'Write') -eq 'DENIED'
   })
   $permissive = @($permissive | Where-Object { $sharedCache -notcontains $_ })
   if ($sharedCache.Count) { Write-Host "  Intel shader cache set aside (worker denied per file, verified by its own read/write probes): $($sharedCache.Count) items" }
@@ -384,6 +389,13 @@ try {
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
   if ($sharedCache.Count -and @($cacheProbes | Where-Object { $_ -like 'write|*' }).Count -lt 1) { $bad += 'shader cache set aside without a full-path write probe' }
   if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }
+  # Drift: if the owner keeps a remediation list, its effective-access check must still pass (e.g. Codex re-granted).
+  $remList = Join-Path $ownerProfile "AppData\Local\muse-ops-worker\remediation-$Machine.json"
+  if (Test-Path -LiteralPath $remList) {
+    $vOut = @(& (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'isolation-remediate.ps1') -Machine $Machine -Verify -Config $remList 2>&1 | ForEach-Object { "$_" })
+    Write-Host "  remediation check: $(@($vOut | Where-Object { $_ -like 'VERIFY*' }) -join ' ')"
+    if ($LASTEXITCODE -ne 0) { $bad += "access drift since the remediation: $(@($vOut | Where-Object { $_ -like '*FAIL*' }).Count) items (run isolation-remediate.ps1 -Verify for the list)" }
+  }
   if ($aclErrs.Count) { $bad += "ACL not readable (scan incomplete): $(($aclErrs | ForEach-Object { $_.Substring(9) }) -join ', ')" }
   if ($walkErrs.Count) { $bad += "folders the ACL scan could not list: $($walkErrs -join ', ')" }
   if ($aclTargets.Count -lt 5) { $bad += "the ACL scan saw only $($aclTargets.Count) items (expected the whole owner profile)" }
