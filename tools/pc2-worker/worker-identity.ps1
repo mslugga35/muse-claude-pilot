@@ -49,6 +49,27 @@ $oldWarning = 'WARNING: the restored task runs as the OWNER (your own account, f
 $plain = { param($s) $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
+# Switch an existing worker off completely: task disabled and stopped, every process of the worker user ended (it could write
+# results or hold the run lock), then the killed run's lock removed so the next check is not RUN_IN_PROGRESS for up to an hour.
+function Stop-ExistingWorker {
+  if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
+    Disable-ScheduledTask -TaskName $task | Out-Null
+    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+  }
+  $left = { @(Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\$user" }) }
+  & $left | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 5
+  if ((& $left).Count) { throw 'A process of the old worker is still running. Restart the PC and run this again.' }
+  $wu = Get-LocalUser $user -ErrorAction SilentlyContinue
+  if ($wu) {
+    $wp = (Get-CimInstance Win32_UserProfile -Filter "SID='$($wu.SID.Value)'").LocalPath
+    if ($wp) {
+      $lock = Join-Path $wp 'AppData\Local\muse-ops-worker\poller.lock'
+      if (Test-Path -LiteralPath $lock) { Remove-Item -LiteralPath $lock -Recurse -Force; Write-Host '  removed the stopped run''s lock.' }
+    }
+  }
+}
+
 if ($Remove) {
   if (-not $admin) { throw 'Run as Administrator.' }
   # Every step runs on its own: one failure is recorded and the rest still run (safe to run again). Non-zero exit if any failed.
@@ -143,13 +164,8 @@ if ($Update) {
   if (-not $wProfile) { throw 'The worker has no profile. Run again without -Update.' }
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Stored key $n is missing. Run again without -Update." } }
-  Disable-ScheduledTask -TaskName $task | Out-Null
-  Stop-ScheduledTask -TaskName $task
   # Nothing of the old worker may still run: it could write the proof result itself.
-  $left = { @(Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\$user" }) }
-  & $left | Stop-Process -Force -ErrorAction SilentlyContinue
-  Start-Sleep -Seconds 5
-  if ((& $left).Count) { throw 'A process of the old worker is still running. Restart the PC and run this again.' }
+  Stop-ExistingWorker
 } else {
 Step 'The worker''s own keys (hidden prompts; never shown or saved in plain text)'
 $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine] # must equal lib.js WORKER_VIA (peer-review trust)
@@ -168,6 +184,18 @@ $registered = $false
 $oldBackup = $null
 try {
   if (-not $Update) {
+  # A re-run over an existing install: switch the old task and worker off BEFORE the password changes or $base is replaced,
+  # so a live task never points at half-copied code or a stale password. The catch below keeps it switched off.
+  if ($t0 = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
+    Step "Switch off the existing $task first"
+    if ($t0.Principal.UserId -notlike "*$user") {
+      # The pre-identity task (runs as the owner): keep a copy for -RestoreOld.
+      New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
+      $oldBackup = Join-Path $bakDir "before-identity-$(Get-Date -Format yyyyMMdd-HHmmss).xml"
+      Export-ScheduledTask -TaskName $task | Set-Content -Encoding Unicode $oldBackup
+    }
+  }
+  Stop-ExistingWorker
   Step "User $user"
   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
   $pwPlain = [Convert]::ToBase64String($bytes) + 'aZ9!'
@@ -309,21 +337,10 @@ try {
 
   if ($Update) { Enable-ScheduledTask -TaskName $task | Out-Null } else {
   Step "Task $task (as $user)"
-  if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
-    $oldBackup = Join-Path $bakDir "before-identity-$(Get-Date -Format yyyyMMdd-HHmmss).xml"
-    Export-ScheduledTask -TaskName $task | Set-Content -Encoding Unicode $oldBackup
-    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-  }
-  $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
-  $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$app\run-worker.ps1`"" -WorkingDirectory $app
-  $every = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(3) -RepetitionInterval (New-TimeSpan -Minutes 3)
-  $boot = New-ScheduledTaskTrigger -AtStartup; $boot.Delay = 'PT2M'; $boot.Repetition = $every.Repetition
-  $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit (New-TimeSpan -Minutes 75) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10) -Hidden
+  $def = New-WorkerTaskDefinition $app
   # Task Scheduler cannot start a task as a standard user without this one right (it is not granted automatically).
   & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid
-  Register-ScheduledTask -TaskName $task -Action $action -Trigger @($every, $boot) -Settings $settings -User "$env:COMPUTERNAME\$user" -Password $pwPlain -RunLevel Limited `
+  Register-ScheduledTask -TaskName $task -Action $def.Action -Trigger $def.Triggers -Settings $def.Settings -User "$env:COMPUTERNAME\$user" -Password $pwPlain -RunLevel Limited `
     -Description "Muse ops ($Machine) as dedicated standard user $user. Pause: create PAUSE in $wHome." -Force | Out-Null
   $registered = $true
   }
@@ -332,16 +349,24 @@ try {
   $logFile = Join-Path $wHome 'worker.log'
   $before = if (Test-Path $logFile) { (Get-Content $logFile).Count } else { 0 }
   Start-ScheduledTask -TaskName $task
-  $deadline = (Get-Date).AddSeconds(150); $ok = $false
+  $deadline = (Get-Date).AddSeconds(150); $ok = $null; $new = @()
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 5
     $info = Get-ScheduledTaskInfo -TaskName $task
     $new = if (Test-Path $logFile) { @(Get-Content $logFile | Select-Object -Skip $before) } else { @() }
-    if ($new | Where-Object { $_ -match '"event":"(CHECK|RUN_START)"' -and $_ -notmatch 'CONFIG_ERROR|BOARD_READ_FAILED' }) { $ok = $true; break }
-    if ($new | Where-Object { $_ -match 'RUNNER_ERROR|CONFIG_ERROR|BOARD_READ_FAILED' }) { break }
+    $events = @($new | ForEach-Object { try { $_ | ConvertFrom-Json } catch { } })
+    $ok = Get-SelfTestVerdict $events
+    if ($ok) { break }
     if ($info.LastTaskResult -notin 0, 267009, 267011) { break } # 0 ok, 0x41301 running, 0x41303 not yet run
   }
-  if (-not $ok) { throw "Self-test FAILED (LastTaskResult $('0x{0:X}' -f (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult)); see $logFile." }
+  if ($ok -ne 'CHECK' -and $ok -ne 'RUN_START') { throw "Self-test FAILED ($(if ($ok) { $ok } else { 'no board CHECK' }); LastTaskResult $('0x{0:X}' -f (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult)); see $logFile." }
+  if ($ok -eq 'CHECK') {
+    # The header promises LastTaskResult 0: wait for this run to end, then require it.
+    $end = (Get-Date).AddSeconds(90)
+    while ((Get-ScheduledTaskInfo -TaskName $task).LastTaskResult -eq 267009 -and (Get-Date) -lt $end) { Start-Sleep -Seconds 3 }
+    $code = (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult
+    if ($code -ne 0) { throw "Self-test FAILED: the board CHECK was logged but the task ended with LastTaskResult $('0x{0:X}' -f $code); see $logFile." }
+  } else { Write-Host '  A real task run started (it may take up to 45 minutes); its result is in the worker log.' }
   Write-Host "  PASS: $(($new | Select-Object -Last 1))" -ForegroundColor Green
   Write-Host "DONE. $task runs as $user every 3 minutes and 2 minutes after every restart. Tell Claude: `"$Machine worker installed`"." -ForegroundColor Green
 } catch {
@@ -353,18 +378,20 @@ try {
     Write-Host 'The worker is switched off; its keys are kept. Fix the cause and run the same command again.'
     exit 1
   }
-  if ($registered) {
-    Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
-    if ($oldBackup -and $RestoreOld) { Write-Host $oldWarning -ForegroundColor Yellow; Register-ScheduledTask -TaskName $task -Xml (Get-Content $oldBackup -Raw) -Force | Out-Null; Write-Host "Restored the previous $task." }
-    elseif ($oldBackup) { Write-Host "The old as-owner task was NOT restored (backup: $oldBackup; re-run with -RestoreOld to bring it back)." }
+  if ($registered) { Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue }
+  elseif (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
+    # Not replaced yet: the existing task stays switched off (its code or password may already have changed).
+    Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null; Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
   }
+  if ($oldBackup -and $RestoreOld) { Write-Host $oldWarning -ForegroundColor Yellow; Register-ScheduledTask -TaskName $task -Xml (Get-Content $oldBackup -Raw) -Force | Out-Null; Write-Host "Restored the previous $task." }
+  elseif ($oldBackup) { Write-Host "The old as-owner task was NOT restored (backup: $oldBackup; re-run with -RestoreOld to bring it back)." }
   $failure = $_.Exception.Message
   if ($u = Get-LocalUser $user -ErrorAction SilentlyContinue) {
     Disable-LocalUser $user -ErrorAction SilentlyContinue
     try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $u.SID.Value -Remove } catch { } # throws when it was never granted
   }
   Write-Host "FAILED: $failure" -ForegroundColor Red
-  Write-Host 'The worker user is disabled and no new task is active. Fix the cause and run this again (it reuses the user).'
+  Write-Host "The worker user is disabled and $task is removed or switched off. Fix the cause and run this again (it reuses the user)."
   exit 1
 } finally {
   $pwPlain = $null; $pw = $null; $k1 = $null; $k2 = $null; $k3 = $null

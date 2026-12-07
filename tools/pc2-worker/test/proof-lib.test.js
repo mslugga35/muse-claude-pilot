@@ -150,3 +150,31 @@ $o = @(Select-OrphanSids @('S-1-5-21-1-2-3-1001', 'S-1-5-21-1-2-3-1005', 'S-1-5-
 Check 'only unresolved local SIDs, once' (($o -join ',') -eq 'S-1-5-21-1-2-3-1005')
 `);
 });
+
+test('worker task definition: every 3 min + 2 min after restart, never two at once, 75-min limit', { skip }, () => {
+  run(`
+$d = New-WorkerTaskDefinition 'C:/ProgramData/MuseOps/PC2/app'
+Check 'IgnoreNew' ("$($d.Settings.MultipleInstances)" -eq 'IgnoreNew')
+Check 'settings text' ((($d.Settings | Out-String) -match 'MultipleInstances *: *IgnoreNew'))
+Check 'time limit 75 min' ($d.Settings.ExecutionTimeLimit -eq 'PT1H15M')
+Check 'hidden' ($d.Settings.Hidden -eq $true)
+Check 'two triggers' ($d.Triggers.Count -eq 2)
+Check 'repeat every 3 min' ($d.Triggers[0].Repetition.Interval -eq 'PT3M')
+Check 'startup trigger' ($d.Triggers[1].CimClass.CimClassName -eq 'MSFT_TaskBootTrigger')
+Check 'startup delay 2 min' ($d.Triggers[1].Delay -eq 'PT2M')
+Check 'startup repeats too' ($d.Triggers[1].Repetition.Interval -eq 'PT3M')
+Check 'runs run-worker.ps1 headless' ($d.Action.Execute -like '*conhost.exe' -and $d.Action.Arguments -like '--headless*run-worker.ps1*')
+`);
+});
+
+test('self-test verdict: only a real board CHECK or a run start passes', { skip }, () => {
+  run(`
+$e = { param($ev, $out) [pscustomobject]@{ event = $ev; outcome = $out } }
+Check 'board check' ((Get-SelfTestVerdict @((& $e 'CHECK' 'NO_HARNESS_TASKS'))) -eq 'CHECK')
+Check 'run start' ((Get-SelfTestVerdict @((& $e 'RUN_START' $null))) -eq 'RUN_START')
+foreach ($bad in 'RUN_IN_PROGRESS', 'PAUSED', 'CONFIG_ERROR', 'BOARD_READ_FAILED') { Check "fails on $bad" ((Get-SelfTestVerdict @((& $e 'CHECK' $bad))) -eq $bad) }
+Check 'runner error' ((Get-SelfTestVerdict @((& $e 'RUNNER_ERROR' $null))) -eq 'RUNNER_ERROR')
+Check 'nothing yet' ($null -eq (Get-SelfTestVerdict @((& $e 'TASK_BLOCKED' $null))))
+Check 'empty' ($null -eq (Get-SelfTestVerdict @()))
+`);
+});

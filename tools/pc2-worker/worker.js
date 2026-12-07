@@ -200,8 +200,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
   if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
-  // Lock held for the whole run (stale after the run timeout + 10 min), so two runs can never overlap.
-  const lock = acquireLock(home, now, (cfg.runTimeoutMinutes + 10) * 60 * 1000);
+  // Lock held for the whole run, so two runs can never overlap. Stale only after the longer of the run timeout and the
+  // scheduled task's own time limit, plus 10 min: a live run is never taken over.
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000);
   const running = !lock;
   let openRows = []; let boardRows = null;
   try {

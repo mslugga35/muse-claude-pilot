@@ -141,3 +141,32 @@ function Get-ExtraRepos([string[]]$Visible, [string[]]$Allowed, [string]$Owner =
 
 # gh must keep the token in the Windows credential store, never as plain text in hosts.yml.
 function Test-HostsPlaintext([string]$Text) { return [bool]($Text -match '(?m)^\s*oauth_token:\s*\S') }
+
+# The worker task's action, triggers and settings (registered by worker-identity.ps1; unit-tested). Every 3 minutes, and 2 minutes
+# after every restart; never two at once (IgnoreNew); 75-minute limit = lib.js taskTimeLimitMinutes.
+function New-WorkerTaskDefinition([string]$App, [datetime]$Start = (Get-Date).AddMinutes(3)) {
+  $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+  $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$App\run-worker.ps1`"" -WorkingDirectory $App
+  $every = New-ScheduledTaskTrigger -Once -At $Start -RepetitionInterval (New-TimeSpan -Minutes 3)
+  $boot = New-ScheduledTaskTrigger -AtStartup; $boot.Delay = 'PT2M'; $boot.Repetition = $every.Repetition
+  $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 75) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10) -Hidden
+  return @{ Action = $action; Triggers = @($every, $boot); Settings = $settings }
+}
+
+# Self-test verdict from the worker log events of the test run: 'CHECK' (the board was read and a decision logged), 'RUN_START',
+# a failure name, or $null (nothing decisive yet). In-progress, paused and error outcomes never count as a pass: none of
+# them proves the board key works.
+function Get-SelfTestVerdict($Events) {
+  foreach ($e in $Events) {
+    if (-not $e) { continue }
+    if ($e.event -eq 'RUNNER_ERROR') { return 'RUNNER_ERROR' }
+    if ($e.event -eq 'RUN_START') { return 'RUN_START' }
+    if ($e.event -eq 'CHECK') {
+      if ($e.outcome -in 'RUN_IN_PROGRESS', 'PAUSED', 'CONFIG_ERROR', 'BOARD_READ_FAILED') { return "$($e.outcome)" }
+      if ($e.outcome) { return 'CHECK' }
+    }
+  }
+  return $null
+}

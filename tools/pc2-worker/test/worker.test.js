@@ -410,6 +410,24 @@ test('G2 a task whose last 3 runs failed is blocked until new feedback; a succes
   assert.equal(withFb.taskId, 'a1');
 });
 
+test('G2 blocks found while picking are reported on the RUN result (review of bdd50cb)', () => {
+  const runs = [0, 1, 2].map((i) => failed('a1', new Date(+NOON - (30 - i * 8) * H)));
+  const now = new Date(+NOON + 100 * H);
+  // a1 is in the DEPLOY lane, so it is examined (and G2-blocked) before the never-attempted b2 is picked.
+  const d = decideRun({ now, openRows: [task('a1', { title: 'DEPLOY t a1' }), task('b2')], state: withRuns(runs, { a1: { count: 1, lastAt: runs[2].startedAt } }) });
+  assert.equal(d.action, 'RUN'); assert.equal(d.taskId, 'b2');
+  assert.deepEqual(d.blocked, { a1: { failures: 3 } });
+});
+
+test('feedback runs skip the maxAttemptsPerTask cap but are still counted by recordStart', () => {
+  const board = [{ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: '[MUSE] REVISION for t a1 (a1)', when: 'Today, Wed, Nov 25, 5:00pm EST' }];
+  const state = { runs: [], attempts: { a1: { count: D.maxAttemptsPerTask, lastAt: '2026-11-25T12:00:00Z' } } };
+  const now = T('2026-11-25T23:00:00Z');
+  assert.equal(decideRun({ now, openRows: [task('a1')], boardRows: board, state }).taskId, 'a1', 'new feedback runs even at the attempts cap');
+  assert.notEqual(decideRun({ now, openRows: [task('a1')], state }).action, 'RUN', 'falsifier: without feedback the cap holds');
+  assert.equal(recordStart(state, 'a1', now).attempts.a1.count, D.maxAttemptsPerTask + 1, 'the feedback run is still counted');
+});
+
 test('G3 exponential backoff: retry after 6 h, then 12 h after two failures in a row', () => {
   const t0 = T('2026-11-25T08:00:00Z');
   const one = withRuns([failed('a1', t0)], { a1: { count: 1, lastAt: t0.toISOString() } });

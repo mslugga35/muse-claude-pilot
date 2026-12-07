@@ -65,6 +65,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
   maxAttemptsPerTask: 3, // then it is left for Muse/owner with the evidence already on the board
   runTimeoutMinutes: 45, // the claude process is killed after this (was 60: one run held the only lane for an hour)
+  taskTimeLimitMinutes: 75, // Task Scheduler's ExecutionTimeLimit for the worker task (worker-identity.ps1 / install-worker.ps1)
   maxRunsPerTaskPerDay: 2, // fairness: past this, a task yields to any other ready task (it is not a stop: alone, it runs)
   // Below this, skip the run (LOW_MEMORY) instead of risking a failed run or slowing other apps. Was 1500: on the 16 GB
   // PC2 that skipped 15 checks in a row (2026-12-02 04:57-07:17 ET, 813-1385 MB free) and a P0 task sat unseen (xd0z3w).
@@ -623,7 +624,8 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     const at = attemptAt(a);
     if (at === null) return false; // corrupt attempt record: fail closed (never treated as never-attempted)
     // New feedback (a review, revision or answer) since the last attempt makes the task workable now: that is progress,
-    // not a retry, so it neither waits for retryAfterHours nor counts toward maxAttemptsPerTask.
+    // not a retry, so it neither waits for retryAfterHours nor is stopped by the maxAttemptsPerTask cap. recordStart still
+    // counts the run in attempts (so later retries WITHOUT feedback reach the cap sooner).
     const fb = boardRows ? lastFeedbackAt(t, boardRows, now) : null;
     if (fb && +fb > at) return true;
     const fails = consecutiveFailures(state, t.id, now, cfg);
@@ -639,13 +641,15 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     // longer each time instead of a flat retryAfterHours.
     return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1, a.count - 1);
   });
+  // Built AFTER the pick: G2 blocks are added while picking and must be on every result, RUN included.
+  const blockedAll = Object.keys(blocked).length ? blocked : undefined;
   if (!pick) {
     const ceiling = tasks.length && tasks.every((t) => runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay);
-    return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: Object.keys(blocked).length ? blocked : undefined };
+    return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: blockedAll };
   }
-  if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedOut };
-  if (!(freeMemoryMB >= cfg.minFreeMemoryMB)) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedOut };
-  return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, blocked: blockedOut };
+  if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedAll };
+  if (!(freeMemoryMB >= cfg.minFreeMemoryMB)) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedAll };
+  return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, blocked: blockedAll };
 }
 
 /** Record a run start in state (pure: returns a new state). */
