@@ -67,16 +67,25 @@ function Test-CodexTrusted([string]$Toml, [string]$Project) {
 }
 # Removes that table (its header and its key lines, up to the next table), keeping every other byte, line endings and
 # no BOM (Codex reads plain UTF-8).
-function Remove-CodexTrust([string]$Toml, [string]$Project) {
+# Pure: the new file text without that table, and the removed table itself (computed BEFORE anything is written, so the
+# rollback record can be saved first).
+function Get-CodexTrustRemoval([string]$Toml, [string]$Project) {
   $text = [IO.File]::ReadAllText($Toml); $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
   $out = New-Object System.Collections.Generic.List[string]; $removed = New-Object System.Collections.Generic.List[string]; $skip = $false
   foreach ($l in ($text -split "`r?`n")) {
     if ($l -match '^\s*\[') { $skip = ((Get-CodexProjectHeader $l) -ieq $Project) }
     if ($skip) { $removed.Add($l) } else { $out.Add($l) }
   }
-  [IO.File]::WriteAllText($Toml, ($out -join $nl), (New-Object Text.UTF8Encoding($false)))
-  # The removed table, so a rollback can put back exactly this part if the rest of the file changed later.
-  ($removed -join $nl)
+  [pscustomobject]@{ Text = ($out -join $nl); Block = ($removed -join $nl) }
+}
+# Puts a removed table back at the end of the file, unless its header line is already there.
+function Restore-CodexBlock([string]$Toml, [string]$Block) {
+  $text = [IO.File]::ReadAllText($Toml); $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+  $header = ($Block -split "`r?`n")[0]
+  if (($text -split "`r?`n") -contains $header) { return $false }
+  $sep = if ($text.EndsWith($nl) -or -not $text) { '' } else { $nl }
+  [IO.File]::WriteAllText($Toml, $text + $sep + ($Block -replace "`r?`n", $nl) + $nl, (New-Object Text.UTF8Encoding($false)))
+  $true
 }
 function Get-TextSha([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
 
@@ -96,26 +105,22 @@ if ($Rollback) {
       else { throw "neither $src nor $dst exists" }
     } catch { $fails++; Write-Host "  FAILED to move back ${src}: $($_.Exception.Message)" -ForegroundColor Red }
   }
-  $fileDone = @(if (Test-Path $journal) { Get-Content -Encoding UTF8 $journal | Where-Object { $_ -like 'FILEDONE*' } })
+  $jl = @(if (Test-Path $journal) { Get-Content -Encoding UTF8 $journal })
   foreach ($f in @($manifest.files | Where-Object { $_ })) {
-    # Conflict-aware: unchanged since Apply = put the backup back. Changed since Apply (e.g. Codex edited its config) =
-    # keep those edits and re-add only the removed table. Not applied at all = nothing to do. A copy of the file as it is
-    # now is always kept first.
+    # Intent is journaled (FILEDOING + the removed table saved) BEFORE the write, FILEDONE + hash after. Conflict-aware:
+    # unchanged since Apply = put the backup back; changed since Apply, or a crash between the two lines = keep the file and
+    # re-add only the removed table if it is missing. No FILEDOING = never touched. A copy of the file is always kept first.
     try {
       if (Test-Path -LiteralPath $f.path) { Copy-Item -LiteralPath $f.path -Destination (Join-Path $Rollback "$($f.file).pre-rollback") -Force }
-      $done = @($fileDone | Where-Object { $_.Split("`t")[1] -ieq $f.path }) | Select-Object -Last 1
-      if (-not $done) { Write-Host "  unchanged (never applied): $($f.path)" }
-      else {
-        $parts = $done.Split("`t")
-        if ((Get-TextSha $f.path) -eq $parts[2]) {
-          Copy-Item -LiteralPath (Join-Path $Rollback $f.file) -Destination $f.path -Force; Write-Host "  restored file $($f.path)"
-        } else {
-          $text = [IO.File]::ReadAllText($f.path); $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
-          $block = [IO.File]::ReadAllText((Join-Path $Rollback $parts[3]))
-          $sep = if ($text.EndsWith($nl)) { '' } else { $nl }
-          [IO.File]::WriteAllText($f.path, $text + $sep + $block + $nl, (New-Object Text.UTF8Encoding($false)))
-          Write-Host "  $($f.path) changed after Apply: kept those changes and re-added only the removed table"
-        }
+      $doing = @($jl | Where-Object { $_ -like 'FILEDOING*' -and $_.Split("`t")[1] -ieq $f.path })
+      $done = @($jl | Where-Object { $_ -like 'FILEDONE*' -and $_.Split("`t")[1] -ieq $f.path }) | Select-Object -Last 1
+      if (-not $doing.Count) { Write-Host "  unchanged (never applied): $($f.path)" }
+      elseif ($done -and (Get-TextSha $f.path) -eq $done.Split("`t")[2]) {
+        Copy-Item -LiteralPath (Join-Path $Rollback $f.file) -Destination $f.path -Force; Write-Host "  restored file $($f.path)"
+      } else {
+        $readded = 0
+        foreach ($d in $doing) { if (Restore-CodexBlock $f.path ([IO.File]::ReadAllText((Join-Path $Rollback $d.Split("`t")[2])))) { $readded++ } }
+        Write-Host "  $($f.path) changed after Apply (or the run stopped mid-write): kept the file, re-added $readded removed table(s)"
       }
     }
     catch { $fails++; Write-Host "  FAILED to restore file $($f.path): $($_.Exception.Message)" -ForegroundColor Red }
@@ -182,10 +187,13 @@ foreach ($c in $changes) {
     # silent no-op: stop instead.
     if ($c.Action -eq 'untrust-codex-project') {
       $want = $c.Project.ToLowerInvariant()
+      # Every line, not only table headers: inline tables (projects = { 'c:\..' = {..} }) and dotted keys
+      # (projects.'c:\..'.trust_level = ..) mention the path too. Anything but the exact header stops the plan.
       foreach ($l in [IO.File]::ReadAllLines($c.Path)) {
-        if ($l -notmatch '^\s*\[') { continue }
         $norm = $l.ToLowerInvariant().Replace('\\', '\').Replace('"', "'")
-        if ($norm.Contains("'$want'") -and (Get-CodexProjectHeader $l) -ine $c.Project) { $problems.Add("Codex config names $($c.Project) in a form this script does not edit: $l") }
+        # The path itself, not a longer path that starts with it (c:\users\me\repo is another project).
+        $mentions = [regex]::IsMatch($norm, [regex]::Escape($want) + '(?![\\/\w.-])')
+        if ($mentions -and (Get-CodexProjectHeader $l) -ine $c.Project) { $problems.Add("Codex config names $($c.Project) in a form this script does not edit: $l") }
       }
     }
     # A Codex deny must not cover Codex's own state or a git repository Codex may need to review.
@@ -228,8 +236,10 @@ if ($Verify) {
   $fail = 0; $ok = 0
   $check = {
     param($path, $who, $sidToCheck, $want, $right = 'Read')
-    $got = Get-EffectiveAccessStrict $path $sidToCheck $trusted $right
-    $pass = if ($want -eq 'DENIED') { $got -eq 'DENIED' } else { $got -like 'OPEN*' }
+    # Closed: the strict check (errors count as OPEN). Kept open: Windows' own check must say exactly OPEN, so an error
+    # never passes as "access preserved".
+    $got = if ($want -eq 'DENIED') { Get-EffectiveAccessStrict $path $sidToCheck $trusted $right } else { Get-AuthzAccess $path $sidToCheck $right }
+    $pass = $got -eq $want
     if ($pass) { $script:ok++ } else { $script:fail++; Write-Host ('  FAIL {0} ({1}): {2} is {3}, must be {4}' -f $who, $right, $path, $got, $want) -ForegroundColor Red }
   }
   foreach ($c in $changes) {
@@ -238,7 +248,12 @@ if ($Verify) {
     if ($c.Action -eq 'deny-worker-all') { & $check $c.Path 'worker' $workerSid 'DENIED' 'Write' }
     if ($c.Action -in 'deny-codex-read', 'remove-codex-grant', 'remove-everyone') { foreach ($a in $codexAccounts) { & $check $c.Path "Codex $a" $a 'DENIED' } }
   }
-  foreach ($k in @($cfg.codexKeep)) { if ($k -and (Test-Path -LiteralPath $k)) { foreach ($a in $codexAccounts) { & $check $k "Codex $a (must keep access)" $a 'OPEN' } } }
+  # A listed keep path is never skipped: missing counts as a failure (Test-Path also misses reserved names, so check the raw
+  # path too).
+  foreach ($k in @($cfg.codexKeep | Where-Object { $_ })) {
+    if (-not ((Test-Path -LiteralPath $k) -or [IO.File]::Exists((Long $k)) -or [IO.Directory]::Exists((Long $k)))) { $fail++; Write-Host "  FAIL Codex must keep access to $k, but it does not exist" -ForegroundColor Red; continue }
+    foreach ($a in $codexAccounts) { & $check $k "Codex $a (must keep access)" $a 'OPEN' }
+  }
   foreach ($c in @($changes | Where-Object { $_.Action -eq 'untrust-codex-project' })) {
     if (Test-CodexTrusted $c.Path $c.Project) { $fail++; Write-Host "  FAIL Codex still trusts $($c.Project) in $($c.Path)" -ForegroundColor Red } else { $ok++ }
   }
@@ -292,10 +307,13 @@ try {
       'remove-everyone' { Invoke-Icacls @($c.Path, '/remove:g', "*$everyone") | Out-Null; if (Test-ExplicitAllow $c.Path $everyone) { throw 'Everyone grant still present' } }
       'remove-codex-grant' { Invoke-Icacls @($c.Path, '/remove:g', "*$codexSid") | Out-Null; if (Test-ExplicitAllow $c.Path $codexSid) { throw 'Codex grant still present' } }
       'untrust-codex-project' {
-        $block = Remove-CodexTrust $c.Path $c.Project
-        if (Test-CodexTrusted $c.Path $c.Project) { throw 'project still trusted' }
+        # Intent first: save the table being removed and journal FILEDOING, then write, then FILEDONE.
+        $r = Get-CodexTrustRemoval $c.Path $c.Project
         $rf = "removed-$([guid]::NewGuid().ToString('N').Substring(0, 8)).toml"
-        [IO.File]::WriteAllText((Join-Path $bak $rf), $block, (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText((Join-Path $bak $rf), $r.Block, (New-Object Text.UTF8Encoding($false)))
+        Add-Content -Encoding UTF8 $journal "FILEDOING`t$($c.Path)`t$rf"
+        [IO.File]::WriteAllText($c.Path, $r.Text, (New-Object Text.UTF8Encoding($false)))
+        if (Test-CodexTrusted $c.Path $c.Project) { throw 'project still trusted' }
         Add-Content -Encoding UTF8 $journal "FILEDONE`t$($c.Path)`t$(Get-TextSha $c.Path)`t$rf"
       }
       'archive-file' {

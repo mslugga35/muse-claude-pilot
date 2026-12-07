@@ -160,6 +160,70 @@ test('7c9292d-L3: a Codex grant re-added after the remediation makes Verify fail
   } finally { cleanup(root); }
 });
 
+test('b5e9474-L3: the daily drift check runs -Verify as the owner, unelevated, with no stored password, daily and at sign-in', { skip }, () => {
+  const r = ps(`. (Join-Path (Split-Path $env:PROOF_LIB) 'drift-task.ps1'); $d = New-DriftTaskDefinition 'C:\\x\\drift' 'PC1' 'C:\\x\\remediation-PC1.json' 'PC\\owner'
+"logon=" + $d.Principal.LogonType; "run=" + $d.Principal.RunLevel; "user=" + $d.Principal.UserId
+"triggers=" + (@($d.Triggers | ForEach-Object { $_.CimClass.CimClassName }) -join ',')
+"args=" + $d.Actions[0].Arguments; "multi=" + $d.Settings.MultipleInstances; "limit=" + $d.Settings.ExecutionTimeLimit`);
+  const out = r.stdout;
+  assert.match(out, /logon=Interactive/, out + r.stderr);
+  assert.match(out, /run=Limited/);
+  assert.match(out, /user=PC\\owner/);
+  assert.match(out, /triggers=MSFT_TaskDailyTrigger,MSFT_TaskLogonTrigger/);
+  assert.match(out, /args=--headless .*isolation-remediate\.ps1" -Machine PC1 -Verify -Config "C:\\x\\remediation-PC1\.json"/);
+  assert.match(out, /multi=IgnoreNew/); assert.match(out, /limit=PT30M/);
+});
+
+test('b5e9474-N1: a run that stopped between journaling the config edit and finishing it is fully undone', { skip }, () => {
+  const { root, config, cfg } = setup();
+  try {
+    const toml = join(root, 'config.toml');
+    const original = "model = \"x\"\n\n[projects.'C:\\Users\\me']\ntrust_level = \"trusted\"\n";
+    writeFileSync(toml, original);
+    cfg.codexConfig = { path: toml, untrust: ['C:\\Users\\me'] }; writeFileSync(config, JSON.stringify(cfg));
+    const a = run(['-Config', config, '-TestRoot', root, '-Apply']);
+    assert.equal(a.status, 0, a.stdout + a.stderr);
+    const bak = /-Rollback "([^"]+)"/.exec(a.stdout)[1];
+    // Simulate the crash: the write happened, but FILEDONE was never journaled.
+    const j = join(bak, 'journal.txt');
+    writeFileSync(j, readFileSync(j, 'utf8').split(/\r?\n/).filter((l) => !l.startsWith('FILEDONE')).join('\n'));
+    const r = run(['-Rollback', bak]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(readFileSync(toml, 'utf8'), /\[projects\.'C:\\Users\\me'\]\r?\ntrust_level = "trusted"/, 'trust restored even without FILEDONE');
+  } finally { cleanup(root); }
+});
+
+test('b5e9474-N2: a "must keep access" check does not pass on an error', { skip }, () => {
+  const { root, config, cfg } = setup();
+  try {
+    // A kept path whose ACL cannot be read (a file named "nul": Get-Acl fails on the reserved name). The old keep check
+    // accepted anything starting with OPEN, and the strict check turns errors into "OPEN (authz ERROR ...)".
+    const keep = join(root, 'kept'); mkdirSync(keep); writeFileSync(long(join(keep, 'nul')), 'x');
+    cfg.codexKeep = [join(keep, 'nul')]; writeFileSync(config, JSON.stringify(cfg));
+    const v = run(['-Config', config, '-TestRoot', root, '-Verify']);
+    assert.equal(v.status, 1, v.stdout); assert.match(v.stdout, /must keep access.*is ERROR/);
+  } finally { cleanup(root); }
+});
+
+test('b5e9474-N3: inline-table and dotted-key spellings of the project stop the plan; longer paths of other projects do not', { skip }, () => {
+  const cases = [
+    ["projects = { 'C:\\Users\\me' = { trust_level = \"trusted\" } }", false],
+    ["projects.'C:\\Users\\me'.trust_level = \"trusted\"", false],
+    ["[projects.'C:\\Users\\me\\repo']\ntrust_level = \"trusted\"", true],
+  ];
+  for (const [extra, ok] of cases) {
+    const { root, config, cfg } = setup();
+    try {
+      const toml = join(root, 'config.toml');
+      writeFileSync(toml, `model = "x"\n${extra}\n\n[projects.'C:\\Users\\me']\ntrust_level = "trusted"\n`);
+      cfg.codexConfig = { path: toml, untrust: ['C:\\Users\\me'] }; writeFileSync(config, JSON.stringify(cfg));
+      const r = run(['-Config', config, '-TestRoot', root]);
+      if (ok) assert.equal(r.status, 0, `${extra}\n${r.stdout}`);
+      else { assert.equal(r.status, 1, extra); assert.match(r.stdout, /form this script does not edit/); }
+    } finally { cleanup(root); }
+  }
+});
+
 test('7c9292d-L4: rollback keeps config edits made after Apply and re-adds only the removed project table', { skip }, () => {
   const { root, config, cfg } = setup();
   try {
