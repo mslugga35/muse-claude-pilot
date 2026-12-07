@@ -302,8 +302,8 @@ try {
     @(foreach ($sd in $aclRoots) { $sd; Get-TreeItems $sd 3 $walkErrs | ForEach-Object Path }) +
     @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_) }))
   $aclTargets = @(Get-UniquePaths $aclTargets)
-  Write-Host ('  checking the ACL of {0} items (progress every 5000, stops and fails after 30 minutes)...' -f $aclTargets.Count)
-  $aclOut = @(Find-PermissiveAcl $aclTargets)
+  Write-Host ('  checking the ACL of {0} items (progress every 5000, hard stop and FAIL after 32 minutes)...' -f $aclTargets.Count)
+  $aclOut = @(Invoke-BoundedAclScan $aclTargets 30 120)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
   Write-Host "  owner-profile ACL scan: $($aclTargets.Count) items, $($permissive.Count) readable by all users, $($aclErrs.Count + $walkErrs.Count) not readable by the scan"

@@ -88,6 +88,34 @@ function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Ev
   }
 }
 
+# This file's own path, captured when it is dot-sourced, so a background job can load the same functions.
+$ProofLibPath = $PSCommandPath
+
+# Find-PermissiveAcl in a separate PowerShell process (Start-Job) with a hard wall-clock limit. Find-PermissiveAcl's own limit
+# is checked only between items, so a single Get-Acl that never returns could stall it. Here the job is stopped (its process
+# killed) after $MaxMinutes + $GraceSeconds, and an ACLERROR line is returned, which fails the proof closed. Progress lines are
+# relayed while it runs. $ScanCommand exists only so tests can simulate a frozen scan.
+function Invoke-BoundedAclScan([string[]]$Paths, [double]$MaxMinutes = 30, [int]$GraceSeconds = 120,
+    [string]$ScanCommand = 'Find-PermissiveAcl $paths $max 5000', [string]$Lib = $ProofLibPath) {
+  $job = Start-Job -ArgumentList $Lib, $Paths, $MaxMinutes, $ScanCommand -ScriptBlock {
+    param($lib, $paths, $max, $cmd) . $lib; & ([scriptblock]::Create($cmd))
+  }
+  $out = New-Object System.Collections.Generic.List[object]
+  try {
+    $deadline = (Get-Date).AddMinutes($MaxMinutes).AddSeconds($GraceSeconds)
+    while ($job.State -in 'NotStarted', 'Running' -and (Get-Date) -lt $deadline) {
+      Wait-Job $job -Timeout 5 | Out-Null
+      foreach ($o in @(Receive-Job $job -ErrorAction SilentlyContinue)) { $out.Add($o) }
+    }
+    foreach ($o in @(Receive-Job $job -ErrorAction SilentlyContinue)) { $out.Add($o) }
+    if ($job.State -in 'NotStarted', 'Running') { $out.Add("ACLERROR scan did not finish within $MaxMinutes minutes + $GraceSeconds s (a permissions check froze); it was stopped") }
+    elseif ($job.State -ne 'Completed') { $out.Add("ACLERROR scan job ended $($job.State)") }
+  } finally {
+    Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
+  }
+  $out
+}
+
 # Case-insensitive de-duplication in first-seen order, in linear time. Never Select-Object -Unique on big lists: in Windows
 # PowerShell 5.1 it compares every item with every other, and on a ~62,000-path profile scan the installer hung for hours
 # (PC1, 2026-12-07).

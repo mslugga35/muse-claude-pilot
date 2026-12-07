@@ -204,3 +204,18 @@ Check 'timeout reported as ACLERROR' ($out[0] -like 'ACLERROR scan stopped after
 Check 'normal scan unaffected' (@(Find-PermissiveAcl @($env:TEMP)).Count -le 1)
 `);
 });
+
+test('Invoke-BoundedAclScan: a frozen scan is stopped and fails closed; a normal scan returns its findings', { skip }, () => {
+  run(`
+$sw = [Diagnostics.Stopwatch]::StartNew()
+$out = @(Invoke-BoundedAclScan @('x') 0 3 'Start-Sleep -Seconds 120; "never"')
+$sw.Stop()
+Check 'frozen scan reported' (($out -join '|') -like '*ACLERROR scan did not finish within 0 minutes + 3 s*')
+Check 'frozen scan output not passed through' (-not (($out -join '|') -like '*never*'))
+Check "stopped quickly (took $($sw.Elapsed.TotalSeconds) s)" ($sw.Elapsed.TotalSeconds -lt 60)
+$ok = @(Invoke-BoundedAclScan @($env:TEMP) 5 30 '"C:/a (S-1-1-0)"; "ACLERROR C:/b"')
+Check 'normal results relayed' (($ok -join '|') -eq 'C:/a (S-1-1-0)|ACLERROR C:/b')
+$real = @(Invoke-BoundedAclScan @($env:TEMP) 5 30)
+Check 'real scan of TEMP finishes without a timeout line' (-not (($real -join '|') -like '*did not finish*'))
+`);
+});
