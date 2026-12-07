@@ -72,13 +72,62 @@ function Test-PermissiveAce([string]$Sid, [long]$Rights, [string]$Type) {
 }
 
 # Paths among $Paths whose ACL has a permissive ACE (inherited or explicit, including inherit-only ones, which leak to children).
+# A path whose ACL cannot be read is reported as "ACLERROR <path>", never skipped.
 function Find-PermissiveAcl([string[]]$Paths) {
   foreach ($p in $Paths) {
-    try { $acl = Get-Acl -LiteralPath $p -ErrorAction Stop } catch { continue }
+    try { $acl = Get-Acl -LiteralPath $p -ErrorAction Stop } catch { "ACLERROR $p"; continue }
     foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
       if (Test-PermissiveAce $ace.IdentityReference.Value ([long][int]$ace.FileSystemRights -band 0xFFFFFFFFL) "$($ace.AccessControlType)") { "$p ($($ace.IdentityReference.Value))"; break }
     }
   }
+}
+
+# Bounded walk below $Root (items at depth 1..$MaxDepth). Never descends into a reparse point (the legacy profile junctions such as
+# "Application Data" deny listing by design), but still returns it so its own ACL is checked. Every folder that cannot be listed is
+# added to $Errors (a List[string]) instead of being skipped silently.
+function Get-TreeItems([string]$Root, [int]$MaxDepth, $Errors) {
+  $queue = New-Object System.Collections.Queue
+  $queue.Enqueue(@((New-Object IO.DirectoryInfo $Root), 1))
+  while ($queue.Count) {
+    $pair = $queue.Dequeue(); $dir = $pair[0]; $depth = $pair[1]
+    try { $kids = @($dir.EnumerateFileSystemInfos()) } catch {
+      $x = $_.Exception; while ($x.InnerException) { $x = $x.InnerException }
+      [void]$Errors.Add("$($dir.FullName) ($($x.GetType().Name))"); continue
+    }
+    foreach ($k in $kids) {
+      $isDir = $k -is [IO.DirectoryInfo]
+      [pscustomobject]@{ Path = $k.FullName; Depth = $depth; IsDir = $isDir }
+      if ($isDir -and $depth -lt $MaxDepth -and -not ($k.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $queue.Enqueue(@($k, ($depth + 1))) }
+    }
+  }
+}
+
+# Up to $Count sample files from Get-TreeItems output: the deepest one found, then the first others in walk order.
+function Select-SampleFiles($Items, [int]$Count = 3) {
+  $files = @($Items | Where-Object { -not $_.IsDir })
+  if (-not $files.Count) { return }
+  $deep = $files | Sort-Object Depth -Descending | Select-Object -First 1
+  $deep.Path
+  $files | Where-Object { $_.Path -ne $deep.Path } | Select-Object -First ($Count - 1) | ForEach-Object { $_.Path }
+}
+
+# The worker's profile folder: exactly "<user>" or Windows' de-duplicated "<user>.<suffix>" (e.g. museops-pc2.PC2, museops-pc2.000).
+function Test-WorkerProfileLeaf([string]$Leaf, [string]$User) { return [bool]($Leaf -match ('^' + [regex]::Escape($User) + '(\.[^\\.]+)?$')) }
+
+# Local-account SIDs (S-1-5-21-*) that no longer resolve to an account. $Resolve: scriptblock returning $true when the SID resolves.
+function Select-OrphanSids([string[]]$Sids, [scriptblock]$Resolve) {
+  foreach ($s in ($Sids | Select-Object -Unique)) { if ($s -like 'S-1-5-21-*' -and -not (& $Resolve $s)) { $s } }
+}
+
+# Problems with the token's repository scope (empty = fine): it must see at least one repo, every repos.json entry, and nothing else.
+function Get-RepoScopeProblems([string[]]$Visible, [string[]]$Allowed, [string]$Owner = 'mslugga35') {
+  $vis = @($Visible | Where-Object { $_ } | ForEach-Object { $_.ToLower() })
+  if (-not $vis.Count) { 'the token sees no repositories' }
+  foreach ($a in ($Allowed | Where-Object { $_ })) {
+    $full = if ($a -like '*/*') { $a.ToLower() } else { "$Owner/$a".ToLower() }
+    if ($vis -notcontains $full) { "repos.json entry not visible to the token: $full" }
+  }
+  foreach ($e in (Get-ExtraRepos $Visible $Allowed $Owner)) { "visible but not in repos.json: $e" }
 }
 
 # GitHub: only fine-grained personal access tokens (scoped to selected repositories).

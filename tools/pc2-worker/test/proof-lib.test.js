@@ -95,3 +95,58 @@ Check 'plaintext token' (Test-HostsPlaintext "github.com:\`n    oauth_token: gho
 Check 'keyring only' (-not (Test-HostsPlaintext "github.com:\`n    git_protocol: https\`n    users:\`n        mslugga35:\`n    user: mslugga35"))
 `);
 });
+
+test('round 3: repo scope needs at least one repo, every listed repo, and nothing else', { skip }, () => {
+  run(`
+Check 'exact match ok' (@(Get-RepoScopeProblems @('mslugga35/a', 'mslugga35/B') @('a', 'b')).Count -eq 0)
+Check 'nothing visible fails' (@(Get-RepoScopeProblems @() @('a')) -contains 'the token sees no repositories')
+Check 'nothing visible, empty list fails' (@(Get-RepoScopeProblems @() @()).Count -ge 1)
+$p = @(Get-RepoScopeProblems @('mslugga35/a') @('a', 'b'))
+Check 'missing listed repo fails' (($p -join ';') -eq 'repos.json entry not visible to the token: mslugga35/b')
+$p = @(Get-RepoScopeProblems @('mslugga35/a', 'mslugga35/x') @('a'))
+Check 'extra repo fails' (($p -join ';') -eq 'visible but not in repos.json: mslugga35/x')
+`);
+});
+
+test('round 3: ACL scan never skips silently; bounded walk records listing errors and skips junctions', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'proof-walk-'));
+  try {
+    run(`
+$r = $env:T
+New-Item -ItemType Directory -Force -Path (Join-Path $r 'a/b/c/d') | Out-Null
+foreach ($f in 'top.txt', 'a/one.txt', 'a/b/two.txt', 'a/b/c/three.txt', 'a/b/c/d/four.txt') { Set-Content -LiteralPath (Join-Path $r $f) -Value x }
+$e = New-Object System.Collections.Generic.List[string]
+$t = @(Get-TreeItems $r 3 $e)
+Check 'no errors' ($e.Count -eq 0)
+Check 'depth bounded (3 levels = Get-ChildItem -Depth 2)' (-not ($t | Where-Object { $_.Path -like '*three.txt' -or $_.Path -like '*four.txt' }))
+Check 'level 3 reached' ([bool]($t | Where-Object { $_.Path -like '*two.txt' -and $_.Depth -eq 3 }))
+$s = @(Select-SampleFiles $t 3)
+Check 'three samples' ($s.Count -eq 3)
+Check 'deepest first' ($s[0] -like '*two.txt')
+$s4 = @(Select-SampleFiles @(Get-TreeItems $r 4 $e) 3)
+Check 'four levels = -Depth 3' ($s4[0] -like '*three.txt')
+Check 'one sample when one file' (@(Select-SampleFiles @([pscustomobject]@{ Path = 'x'; Depth = 1; IsDir = $false }) 3).Count -eq 1)
+Check 'no samples when no files' (@(Select-SampleFiles @() 3).Count -eq 0)
+$e2 = New-Object System.Collections.Generic.List[string]
+$null = @(Get-TreeItems (Join-Path $r 'missing') 3 $e2)
+Check 'unlistable root recorded' ($e2.Count -eq 1 -and $e2[0] -like '*missing*')
+$out = @(Find-PermissiveAcl @((Join-Path $r 'missing.txt')))
+Check 'unreadable ACL reported' (($out -join ';') -like 'ACLERROR *missing.txt')
+`, { T: d });
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('round 3: worker profile naming and orphan SIDs for -Remove', { skip }, () => {
+  run(`
+Check 'exact' (Test-WorkerProfileLeaf 'museops-pc2' 'museops-pc2')
+Check 'machine suffix' (Test-WorkerProfileLeaf 'museops-pc2.MSLUGGA247' 'museops-pc2')
+Check 'numeric suffix' (Test-WorkerProfileLeaf 'museops-pc2.000' 'museops-pc2')
+Check 'other pc' (-not (Test-WorkerProfileLeaf 'museops-pc1' 'museops-pc2'))
+Check 'prefix only' (-not (Test-WorkerProfileLeaf 'museops-pc22' 'museops-pc2'))
+Check 'owner' (-not (Test-WorkerProfileLeaf 'mslug' 'museops-pc2'))
+Check 'two dots' (-not (Test-WorkerProfileLeaf 'museops-pc2.a.b' 'museops-pc2'))
+$known = @('S-1-5-21-1-2-3-1001')
+$o = @(Select-OrphanSids @('S-1-5-21-1-2-3-1001', 'S-1-5-21-1-2-3-1005', 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-21-1-2-3-1005') { param($s) $known -contains $s })
+Check 'only unresolved local SIDs, once' (($o -join ',') -eq 'S-1-5-21-1-2-3-1005')
+`);
+});

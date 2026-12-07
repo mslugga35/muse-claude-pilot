@@ -28,14 +28,14 @@ try {
   # The token must be in this user's Windows credential store, never in plain text.
   $hosts = Join-Path $env:APPDATA 'GitHub CLI\hosts.yml'
   if ((Test-Path -LiteralPath $hosts) -and (Test-HostsPlaintext ([IO.File]::ReadAllText($hosts)))) { $bad = 'gh stored the GitHub token in plain text (hosts.yml)' }
-  # The token may see only the repositories on the owner's list.
+  # The token must see exactly the repositories on the owner's list: at least one, every listed one, nothing else.
   if (-not $bad) {
     $allowed = @((Get-Content -Raw (Join-Path (Split-Path $PSScriptRoot -Parent) 'repos.json') | ConvertFrom-Json | ForEach-Object { $_ }))
     $visible = @(& gh api --paginate 'user/repos?per_page=100' --jq '.[].full_name' 2>$null)
     if ($LASTEXITCODE -ne 0) { $bad = 'could not list the repositories the GitHub token can see' }
-    else { $extra = @(Get-ExtraRepos $visible $allowed); if ($extra.Count) { $bad = "the GitHub token can see repositories not in repos.json: $($extra -join ', ')" } }
+    else { $scope = @(Get-RepoScopeProblems $visible $allowed); if ($scope.Count) { $bad = "the GitHub token's repositories do not match repos.json: $($scope -join '; ')" } }
   }
-  if ($bad) { & gh auth logout --hostname github.com 2>$null | Out-Null; throw "$bad. The token was signed out again; make a new one limited to the repos.json list." }
+  if ($bad) { & gh auth logout --hostname github.com 2>$null | Out-Null; throw "$bad. The token was signed out again; make a new one for exactly the repos.json list." }
   & gh auth setup-git --hostname github.com 2>$null | Out-Null
   & git config --global user.name 'mslugga35'
   & git config --global user.email '200022958+mslugga35@users.noreply.github.com'
