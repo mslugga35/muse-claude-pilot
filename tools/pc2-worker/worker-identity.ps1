@@ -310,11 +310,11 @@ try {
   $aclOut = @(Invoke-BoundedAclScan $aclTargets 30 120)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
-  # The Intel shader cache is reported but not counted, only because the probes above must also prove the worker is DENIED
-  # on LocalLow and LocalLow\Intel (any OPEN there fails the proof on its own).
+  # The Intel shader cache is NOT exempt yet: its files grant Full control to every account on the file itself, so parent
+  # denies alone do not keep the worker out (PR #42 review M1). It stays a failing finding until a per-file worker deny and a
+  # full-path read/write probe of a real cache file are in place (owner decision pending). Only counted here, for the message.
   $sharedCache = @($permissive | Where-Object { Test-SharedShaderCache $_ $ownerProfile })
-  $permissive = @($permissive | Where-Object { -not (Test-SharedShaderCache $_ $ownerProfile) })
-  if ($sharedCache.Count) { Write-Host "  shared Intel shader cache (driver-managed, not owner data; worker kept out by the LocalLow probes): $($sharedCache.Count) items" }
+  if ($sharedCache.Count) { Write-Host "  of these, Intel shader cache (driver-managed; still a FAILING finding): $($sharedCache.Count) items" }
   Write-Host "  owner-profile ACL scan: $($aclTargets.Count) items, $($permissive.Count) readable by all users, $($aclErrs.Count + $walkErrs.Count) not readable by the scan"
   if ($Update) {
     # No password here, so the existing task runs the proof as the worker (run-worker.ps1 does only that while probe.txt exists).
@@ -343,7 +343,6 @@ try {
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
   $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
-  if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shared shader cache found but LocalLow / LocalLow\Intel were not both probed' }
   if ($aclErrs.Count) { $bad += "ACL not readable (scan incomplete): $(($aclErrs | ForEach-Object { $_.Substring(9) }) -join ', ')" }
   if ($walkErrs.Count) { $bad += "folders the ACL scan could not list: $($walkErrs -join ', ')" }
   if ($aclTargets.Count -lt 5) { $bad += "the ACL scan saw only $($aclTargets.Count) items (expected the whole owner profile)" }
