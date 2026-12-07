@@ -183,3 +183,24 @@ Check 'nothing yet' ($null -eq (Get-SelfTestVerdict @((& $e 'TASK_BLOCKED' $null
 Check 'empty' ($null -eq (Get-SelfTestVerdict @()))
 `);
 });
+
+test('Get-UniquePaths: case-insensitive, first-seen order, drops empties, linear on a profile-sized list', { skip }, () => {
+  run(`
+$u = @(Get-UniquePaths @('C:/A/b', 'c:/a/B', '', $null, 'C:/y', 'C:/A/b'))
+Check 'dedup ignores case' ($u.Count -eq 2)
+Check 'first-seen order' (($u -join '|') -eq 'C:/A/b|C:/y')
+$big = @(1..60000 | ForEach-Object { "C:/Users/o/d$($_ % 50000)/f.txt" })
+$sw = [Diagnostics.Stopwatch]::StartNew(); $n = @(Get-UniquePaths $big).Count; $sw.Stop()
+Check 'big list deduped' ($n -eq 50000)
+Check "60000 items in under 20 s (took $($sw.Elapsed.TotalSeconds) s)" ($sw.Elapsed.TotalSeconds -lt 20)
+`);
+});
+
+test('Find-PermissiveAcl stops at its time limit with an ACLERROR line (the proof then fails closed)', { skip }, () => {
+  run(`
+$out = @(Find-PermissiveAcl @($env:TEMP, $env:TEMP) 0 0)
+Check 'one line' ($out.Count -eq 1)
+Check 'timeout reported as ACLERROR' ($out[0] -like 'ACLERROR scan stopped after 0 minutes at item 1 of 2')
+Check 'normal scan unaffected' (@(Find-PermissiveAcl @($env:TEMP)).Count -le 1)
+`);
+});
