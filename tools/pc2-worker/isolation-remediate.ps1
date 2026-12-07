@@ -84,8 +84,17 @@ function Restore-CodexBlock([string]$Toml, [string]$Block) {
   $header = ($Block -split "`r?`n")[0]
   if (($text -split "`r?`n") -contains $header) { return $false }
   $sep = if ($text.EndsWith($nl) -or -not $text) { '' } else { $nl }
-  [IO.File]::WriteAllText($Toml, $text + $sep + ($Block -replace "`r?`n", $nl) + $nl, (New-Object Text.UTF8Encoding($false)))
+  Write-FileAtomic $Toml ($text + $sep + ($Block -replace "`r?`n", $nl) + $nl)
   $true
+}
+# Atomic replace: write a temp file next to the target, then swap it in with ReplaceFile (keeps the target's ACL and
+# attributes). A crash leaves either the old or the new file, never a half-written one.
+function Write-FileAtomic([string]$Path, [string]$Text) {
+  $id = [guid]::NewGuid().ToString('N').Substring(0, 8); $tmp = "$Path.tmp-$id"; $old = "$Path.old-$id"
+  [IO.File]::WriteAllText($tmp, $Text, (New-Object Text.UTF8Encoding($false)))
+  # .NET Framework's Replace needs a backup name; it is removed once the swap succeeded.
+  try { [IO.File]::Replace($tmp, $Path, $old); Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
+  finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force } }
 }
 function Get-TextSha([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
 
@@ -312,7 +321,7 @@ try {
         $rf = "removed-$([guid]::NewGuid().ToString('N').Substring(0, 8)).toml"
         [IO.File]::WriteAllText((Join-Path $bak $rf), $r.Block, (New-Object Text.UTF8Encoding($false)))
         Add-Content -Encoding UTF8 $journal "FILEDOING`t$($c.Path)`t$rf"
-        [IO.File]::WriteAllText($c.Path, $r.Text, (New-Object Text.UTF8Encoding($false)))
+        Write-FileAtomic $c.Path $r.Text
         if (Test-CodexTrusted $c.Path $c.Project) { throw 'project still trusted' }
         Add-Content -Encoding UTF8 $journal "FILEDONE`t$($c.Path)`t$(Get-TextSha $c.Path)`t$rf"
       }
