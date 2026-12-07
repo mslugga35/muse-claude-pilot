@@ -43,6 +43,43 @@ function Test-ReadAccess([string]$Path, [switch]$File) {
   }
 }
 
+# Like Test-ReadAccess, for opening an existing file with WRITE access. Nothing is written: the handle is closed at once
+# (FileMode.Open never creates or truncates). Used for the shared shader cache, whose files grant Full control to everyone.
+function Test-WriteAccess([string]$Path) {
+  try {
+    $s = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+    $s.Dispose()
+    return 'OPEN'
+  } catch {
+    $c = Get-ProbeClass $_.Exception
+    if ($c -eq 'DENIED') { return 'DENIED' }
+    $inner = $_.Exception; while ($inner.InnerException) { $inner = $inner.InnerException }
+    return "ERROR $($inner.GetType().Name)"
+  }
+}
+
+# The Intel driver's shader cache files directly in <profile>\AppData\LocalLow: 64-hex names starting with "INSC".
+function Get-ShaderCacheFiles([string]$OwnerProfile) {
+  $low = Join-Path $OwnerProfile 'AppData\LocalLow'
+  if (-not (Test-Path -LiteralPath $low)) { return }
+  foreach ($f in [IO.Directory]::EnumerateFiles($low)) {
+    if ((Split-Path $f -Leaf) -cnotmatch '^[0-9a-f]{64}$') { continue }
+    if (Test-SharedShaderCache "$f (S-1-5-11)" $OwnerProfile) { $f }
+  }
+}
+
+# Does $Path carry a DENY (explicit or inherited) for $Sid that covers reading (ReadData/ListDirectory, GENERIC_READ or
+# GENERIC_ALL)? Effective access is proven separately by the worker's own read and write probes.
+function Test-WorkerDenied([string]$Path, [string]$Sid) {
+  try { $acl = Get-Acl -LiteralPath $Path } catch { return $false }
+  foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ("$($ace.AccessControlType)" -ne 'Deny' -or $ace.IdentityReference.Value -ne $Sid) { continue }
+    $r = [long][int]$ace.FileSystemRights -band 0xFFFFFFFFL
+    if (($r -band 0x1) -or ($r -band 0x80000000L) -or ($r -band 0x10000000L)) { return $true }
+  }
+  $false
+}
+
 function Test-RootAllowed([string]$Name, [string]$DriveRoot = 'C:\') {
   # Only the system drive has system folders; other fixed drives allow only the recycle bin and volume information.
   $sys = ($env:SystemDrive + '\')

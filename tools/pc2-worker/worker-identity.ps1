@@ -106,6 +106,17 @@ if ($Remove) {
       }
     }
   }
+  Undo 'remove the worker denies on the shader cache' {
+    if ($sid) {
+      $intelDir = Join-Path $ownerProfile 'AppData\LocalLow\Intel'
+      foreach ($f in @(Get-ShaderCacheFiles $ownerProfile) + @($intelDir | Where-Object { Test-Path -LiteralPath $_ })) {
+        if (-not (Test-WorkerDenied $f $sid)) { continue }
+        icacls $f /remove:d "*$sid" /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "icacls exit $LASTEXITCODE on $f" }
+      }
+      Write-Host 'Removed the worker denies on the shader cache.'
+    }
+  }
   Undo 'unhide from the sign-in screen' { if (Get-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue) { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction Stop } }
   Undo "remove $base" {
     if (Test-Path $base) {
@@ -269,6 +280,30 @@ try {
   # random names) nor LocalLow\Intel (a predictable path the driver leaves open to every account).
   $sharedCacheGuards = @(@((Join-Path $ownerProfile 'AppData\LocalLow'), (Join-Path $ownerProfile 'AppData\LocalLow\Intel')) | Where-Object { Test-Path -LiteralPath $_ })
   $ownerDirs += $sharedCacheGuards
+  # Intel shader cache (owner decision 2026-12-07, a8c5c0 #2): the driver gives every account Full control on each cache
+  # file, and the owner's apps reach the cache only through that grant, so it is never tightened for anyone else. Instead
+  # each file, and LocalLow\Intel, gets a DENY for this worker only, on every install (new files appear all the time).
+  # The proof then opens a real cache file by full path for read AND write as the worker; both must be DENIED.
+  $cacheFiles = @(Get-ShaderCacheFiles $ownerProfile)
+  $cacheProbes = @()
+  if ($cacheFiles.Count -or (Test-Path -LiteralPath (Join-Path $ownerProfile 'AppData\LocalLow\Intel'))) {
+    $added = 0
+    foreach ($f in $cacheFiles) {
+      if (Test-WorkerDenied $f $sid) { continue }
+      icacls $f /deny "*${sid}:(F)" /Q | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on a shader cache file ($f): icacls exit $LASTEXITCODE" }
+      $added++
+    }
+    $intelDir = Join-Path $ownerProfile 'AppData\LocalLow\Intel'
+    if ((Test-Path -LiteralPath $intelDir) -and -not (Test-WorkerDenied $intelDir $sid)) {
+      icacls $intelDir /deny "*${sid}:(OI)(CI)(F)" /Q | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on $intelDir`: icacls exit $LASTEXITCODE" }
+    }
+    Write-Host "  shader cache: worker denied on $($cacheFiles.Count) cache files ($added new) and LocalLow\Intel"
+    $newest = $cacheFiles | Sort-Object { [IO.File]::GetLastWriteTimeUtc($_) } -Descending | Select-Object -First 1
+    $intelFile = if (Test-Path -LiteralPath $intelDir) { [IO.Directory]::EnumerateFiles($intelDir, '*', 'AllDirectories') | Select-Object -First 1 }
+    foreach ($f in @($newest, $intelFile) | Where-Object { $_ }) { $cacheProbes += "file|$f"; $cacheProbes += "write|$f" }
+  }
   # Every other person's profile.
   $usersDir = Join-Path $env:SystemDrive 'Users'
   $foreign = @(Select-ForeignProfiles @(Get-ChildItem -LiteralPath $usersDir -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) $wProfile | Where-Object { $_ -ine $ownerProfile })
@@ -297,7 +332,8 @@ try {
   $secretFiles += @(foreach ($sd in $sensitiveDirs) { Select-SampleFiles $sensitiveTrees[$sd] 3 })
   Write-Host ('  {0} sensitive folders listed (OneDrive/SharePoint/employer-named), {1:N0} s so far' -f $sensitiveDirs.Count, $phase.Elapsed.TotalSeconds)
   $probe = @(Get-UniquePaths @(@($ownerDirs + $foreign + $roots) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) +
-    @(Get-UniquePaths @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | ForEach-Object { "file|$_" })
+    @(Get-UniquePaths @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | ForEach-Object { "file|$_" }) +
+    @(Get-UniquePaths $cacheProbes)
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
@@ -310,11 +346,14 @@ try {
   $aclOut = @(Invoke-BoundedAclScan $aclTargets 30 120)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
-  # The Intel shader cache is NOT exempt yet: its files grant Full control to every account on the file itself, so parent
-  # denies alone do not keep the worker out (PR #42 review M1). It stays a failing finding until a per-file worker deny and a
-  # full-path read/write probe of a real cache file are in place (owner decision pending). Only counted here, for the message.
-  $sharedCache = @($permissive | Where-Object { Test-SharedShaderCache $_ $ownerProfile })
-  if ($sharedCache.Count) { Write-Host "  of these, Intel shader cache (driver-managed; still a FAILING finding): $($sharedCache.Count) items" }
+  # A shader cache finding is set aside ONLY when that exact path carries the worker DENY and the worker's own full-path
+  # read and write probes of real cache files are in the probe list (they must come back DENIED like every probe). Any cache
+  # file without the deny (e.g. created a moment ago) stays a failing finding: run the installer again.
+  $sharedCache = @($permissive | Where-Object {
+    (Test-SharedShaderCache $_ $ownerProfile) -and (Test-WorkerDenied ([regex]::Match($_, '^(.*) \(S-[0-9-]+\)$').Groups[1].Value) $sid)
+  })
+  $permissive = @($permissive | Where-Object { $sharedCache -notcontains $_ })
+  if ($sharedCache.Count) { Write-Host "  Intel shader cache set aside (worker denied per file, verified by its own read/write probes): $($sharedCache.Count) items" }
   Write-Host "  owner-profile ACL scan: $($aclTargets.Count) items, $($permissive.Count) readable by all users, $($aclErrs.Count + $walkErrs.Count) not readable by the scan"
   if ($Update) {
     # No password here, so the existing task runs the proof as the worker (run-worker.ps1 does only that while probe.txt exists).
@@ -343,6 +382,8 @@ try {
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
   $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
+  if ($sharedCache.Count -and @($cacheProbes | Where-Object { $_ -like 'write|*' }).Count -lt 1) { $bad += 'shader cache set aside without a full-path write probe' }
+  if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }
   if ($aclErrs.Count) { $bad += "ACL not readable (scan incomplete): $(($aclErrs | ForEach-Object { $_.Substring(9) }) -join ', ')" }
   if ($walkErrs.Count) { $bad += "folders the ACL scan could not list: $($walkErrs -join ', ')" }
   if ($aclTargets.Count -lt 5) { $bad += "the ACL scan saw only $($aclTargets.Count) items (expected the whole owner profile)" }

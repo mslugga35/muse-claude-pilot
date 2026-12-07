@@ -234,6 +234,32 @@ Check 'ACLERROR line is NOT shared' (-not (Test-SharedShaderCache "ACLERROR $low
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
+test('shader cache helpers: cache file list, per-SID deny detection, write probe that never writes', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'proof-lib-'));
+  const low = join(d, 'AppData', 'LocalLow');
+  mkdirSync(low, { recursive: true });
+  writeFileSync(join(low, 'a'.repeat(64)), Buffer.from('INSCdata', 'latin1'));
+  writeFileSync(join(low, 'b'.repeat(64)), 'NOTI');
+  writeFileSync(join(low, 'plain.txt'), 'x');
+  try {
+    run(`
+$low = Join-Path $env:T 'AppData\\LocalLow'; $a = Join-Path $low ('a' * 64)
+$files = @(Get-ShaderCacheFiles $env:T)
+Check "only the INSC hex file is a cache file ($($files -join ','))" ($files.Count -eq 1 -and $files[0] -ieq $a)
+$guests = 'S-1-5-32-546'
+Check 'no deny yet' (-not (Test-WorkerDenied $a $guests))
+icacls $a /deny "*$($guests):(F)" | Out-Null
+Check 'deny detected' (Test-WorkerDenied $a $guests)
+Check 'deny for another SID is not this one' (-not (Test-WorkerDenied $a 'S-1-5-7'))
+$before = [IO.File]::ReadAllText($a)
+Check 'owner can open for write' ((Test-WriteAccess $a) -eq 'OPEN')
+Check 'write probe changed nothing' ([IO.File]::ReadAllText($a) -eq $before)
+Check 'missing file is ERROR, not DENIED' ((Test-WriteAccess (Join-Path $low 'nope')) -like 'ERROR *')
+icacls $a /remove:d "*$guests" | Out-Null
+`, { T: d });
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
 test('Invoke-BoundedAclScan: a frozen scan is stopped and fails closed; a normal scan returns its findings', { skip }, () => {
   run(`
 $sw = [Diagnostics.Stopwatch]::StartNew()

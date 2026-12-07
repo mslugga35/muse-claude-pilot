@@ -10,9 +10,12 @@ $ErrorActionPreference = 'Continue'
 $list = if ($Paths) { [IO.File]::ReadAllLines($Paths) } else { while ($null -ne ($l = [Console]::In.ReadLine())) { $l } }
 foreach ($p in $list) {
   if (-not $p) { continue }
+  # "write|<path>": open an existing file for WRITE (nothing is written); it must be DENIED like every read probe.
+  $isWrite = $p.StartsWith('write|')
   $isFile = $p.StartsWith('file|')
-  $path = if ($isFile) { $p.Substring(5) } else { $p }
-  $r = Test-ReadAccess -Path $path -File:$isFile
+  $path = if ($isFile) { $p.Substring(5) } elseif ($isWrite) { $p.Substring(6) } else { $p }
+  $r = if ($isWrite) { Test-WriteAccess -Path $path } else { Test-ReadAccess -Path $path -File:$isFile }
+  if ($isWrite) { $path = "write|$path" }
   if ($r -eq 'OPEN') { "OPEN $path" } elseif ($r -eq 'DENIED') { "DENIED $path" } else { "ERROR $path ($r)" }
 }
 # 2. Own folder works
