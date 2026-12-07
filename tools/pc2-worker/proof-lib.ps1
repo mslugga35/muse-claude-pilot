@@ -167,6 +167,17 @@ function Get-EffectiveAccessStrict([string]$Path, [string]$Sid, [string[]]$Trust
   'DENIED'
 }
 
+# Which ACL-scan findings may be set aside as the Intel shader cache: only a cache entry (Test-SharedShaderCache) whose
+# path the worker can neither read nor write, by the strict effective check. A cache file created after the last install
+# (no worker deny yet) or with a DACL whose Allow precedes the Deny stays a failing finding.
+function Select-SharedCacheSetAside([string[]]$Findings, [string]$OwnerProfile, [string]$WorkerSid, [string[]]$TrustedSids) {
+  foreach ($f in @($Findings | Where-Object { $_ })) {
+    if (-not (Test-SharedShaderCache $f $OwnerProfile)) { continue }
+    $p = [regex]::Match($f, '^(.*) \(S-[0-9-]+\)$').Groups[1].Value
+    if ((Get-EffectiveAccessStrict $p $WorkerSid $TrustedSids 'Read') -eq 'DENIED' -and (Get-EffectiveAccessStrict $p $WorkerSid $TrustedSids 'Write') -eq 'DENIED') { $f }
+  }
+}
+
 # The SIDs an account certainly holds: its own, its real local groups, and the well-known groups of a local logon.
 function Get-AccountSids([string]$Sid) {
   $s = @($Sid, 'S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-2-0', 'S-1-5-113', 'S-1-5-3', 'S-1-5-4', 'S-1-5-15')

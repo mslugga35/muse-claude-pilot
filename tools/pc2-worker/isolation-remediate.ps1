@@ -69,13 +69,16 @@ function Test-CodexTrusted([string]$Toml, [string]$Project) {
 # no BOM (Codex reads plain UTF-8).
 function Remove-CodexTrust([string]$Toml, [string]$Project) {
   $text = [IO.File]::ReadAllText($Toml); $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
-  $out = New-Object System.Collections.Generic.List[string]; $skip = $false
+  $out = New-Object System.Collections.Generic.List[string]; $removed = New-Object System.Collections.Generic.List[string]; $skip = $false
   foreach ($l in ($text -split "`r?`n")) {
     if ($l -match '^\s*\[') { $skip = ((Get-CodexProjectHeader $l) -ieq $Project) }
-    if (-not $skip) { $out.Add($l) }
+    if ($skip) { $removed.Add($l) } else { $out.Add($l) }
   }
   [IO.File]::WriteAllText($Toml, ($out -join $nl), (New-Object Text.UTF8Encoding($false)))
+  # The removed table, so a rollback can put back exactly this part if the rest of the file changed later.
+  ($removed -join $nl)
 }
+function Get-TextSha([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
 
 # ---------- Rollback ----------
 if ($Rollback) {
@@ -93,11 +96,27 @@ if ($Rollback) {
       else { throw "neither $src nor $dst exists" }
     } catch { $fails++; Write-Host "  FAILED to move back ${src}: $($_.Exception.Message)" -ForegroundColor Red }
   }
-  foreach ($f in @($manifest.files)) {
-    # Keep whatever the file holds now (e.g. Codex edits made after Apply) next to the backup before restoring.
+  $fileDone = @(if (Test-Path $journal) { Get-Content -Encoding UTF8 $journal | Where-Object { $_ -like 'FILEDONE*' } })
+  foreach ($f in @($manifest.files | Where-Object { $_ })) {
+    # Conflict-aware: unchanged since Apply = put the backup back. Changed since Apply (e.g. Codex edited its config) =
+    # keep those edits and re-add only the removed table. Not applied at all = nothing to do. A copy of the file as it is
+    # now is always kept first.
     try {
       if (Test-Path -LiteralPath $f.path) { Copy-Item -LiteralPath $f.path -Destination (Join-Path $Rollback "$($f.file).pre-rollback") -Force }
-      Copy-Item -LiteralPath (Join-Path $Rollback $f.file) -Destination $f.path -Force; Write-Host "  restored file $($f.path) (the file as it was just now: $($f.file).pre-rollback)"
+      $done = @($fileDone | Where-Object { $_.Split("`t")[1] -ieq $f.path }) | Select-Object -Last 1
+      if (-not $done) { Write-Host "  unchanged (never applied): $($f.path)" }
+      else {
+        $parts = $done.Split("`t")
+        if ((Get-TextSha $f.path) -eq $parts[2]) {
+          Copy-Item -LiteralPath (Join-Path $Rollback $f.file) -Destination $f.path -Force; Write-Host "  restored file $($f.path)"
+        } else {
+          $text = [IO.File]::ReadAllText($f.path); $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+          $block = [IO.File]::ReadAllText((Join-Path $Rollback $parts[3]))
+          $sep = if ($text.EndsWith($nl)) { '' } else { $nl }
+          [IO.File]::WriteAllText($f.path, $text + $sep + $block + $nl, (New-Object Text.UTF8Encoding($false)))
+          Write-Host "  $($f.path) changed after Apply: kept those changes and re-added only the removed table"
+        }
+      }
     }
     catch { $fails++; Write-Host "  FAILED to restore file $($f.path): $($_.Exception.Message)" -ForegroundColor Red }
   }
@@ -224,6 +243,7 @@ if ($Verify) {
     if (Test-CodexTrusted $c.Path $c.Project) { $fail++; Write-Host "  FAIL Codex still trusts $($c.Project) in $($c.Path)" -ForegroundColor Red } else { $ok++ }
   }
   Write-Host "VERIFY (effective access): $ok as required, $fail not." -ForegroundColor $(if ($fail) { 'Red' } else { 'Green' })
+  if ($fail) { Write-Host "ALERT: access drift on $env:COMPUTERNAME: $fail item(s) no longer as remediated (e.g. Codex re-granted access). The worker install refuses until this is fixed." -ForegroundColor Red }
   if ($fail) { exit 1 }; return
 }
 if ($problems.Count) { Write-Host "STOPPED before any change:" -ForegroundColor Red; $problems | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }; exit 1 }
@@ -271,7 +291,13 @@ try {
       'deny-codex-read' { Invoke-Icacls @($c.Path, '/deny', "*${codexSid}:$inh(RX)") | Out-Null; if (-not (Test-Deny $c.Path $codexSid)) { throw 'deny not present after icacls' } }
       'remove-everyone' { Invoke-Icacls @($c.Path, '/remove:g', "*$everyone") | Out-Null; if (Test-ExplicitAllow $c.Path $everyone) { throw 'Everyone grant still present' } }
       'remove-codex-grant' { Invoke-Icacls @($c.Path, '/remove:g', "*$codexSid") | Out-Null; if (Test-ExplicitAllow $c.Path $codexSid) { throw 'Codex grant still present' } }
-      'untrust-codex-project' { Remove-CodexTrust $c.Path $c.Project; if (Test-CodexTrusted $c.Path $c.Project) { throw 'project still trusted' } }
+      'untrust-codex-project' {
+        $block = Remove-CodexTrust $c.Path $c.Project
+        if (Test-CodexTrusted $c.Path $c.Project) { throw 'project still trusted' }
+        $rf = "removed-$([guid]::NewGuid().ToString('N').Substring(0, 8)).toml"
+        [IO.File]::WriteAllText((Join-Path $bak $rf), $block, (New-Object Text.UTF8Encoding($false)))
+        Add-Content -Encoding UTF8 $journal "FILEDONE`t$($c.Path)`t$(Get-TextSha $c.Path)`t$rf"
+      }
       'archive-file' {
         $before = Get-Sha $c.Path
         $name = ($c.Path -replace '^[A-Za-z]:\\', '' -replace '[\\:]', '__') + '.txt'

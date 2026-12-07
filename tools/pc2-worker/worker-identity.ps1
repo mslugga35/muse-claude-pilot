@@ -353,10 +353,7 @@ try {
   # non-canonical driver DACL that lists its Allow before our Deny is caught.
   $ownerSid = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
   $trustedSids = @($TrustedSidsBase) + @($ownerSid | Where-Object { $_ })
-  $sharedCache = @($permissive | Where-Object {
-    $cp = [regex]::Match($_, '^(.*) \(S-[0-9-]+\)$').Groups[1].Value
-    (Test-SharedShaderCache $_ $ownerProfile) -and (Get-EffectiveAccessStrict $cp $sid $trustedSids 'Read') -eq 'DENIED' -and (Get-EffectiveAccessStrict $cp $sid $trustedSids 'Write') -eq 'DENIED'
-  })
+  $sharedCache = @(Select-SharedCacheSetAside $permissive $ownerProfile $sid $trustedSids)
   $permissive = @($permissive | Where-Object { $sharedCache -notcontains $_ })
   if ($sharedCache.Count) { Write-Host "  Intel shader cache set aside (worker denied per file, verified by its own read/write probes): $($sharedCache.Count) items" }
   Write-Host "  owner-profile ACL scan: $($aclTargets.Count) items, $($permissive.Count) readable by all users, $($aclErrs.Count + $walkErrs.Count) not readable by the scan"
