@@ -151,7 +151,7 @@ Check 'only unresolved local SIDs, once' (($o -join ',') -eq 'S-1-5-21-1-2-3-100
 `);
 });
 
-test('worker task definition: every 3 min + 2 min after restart, never two at once, 75-min limit', { skip }, () => {
+test('worker task definition: every 3 min + 2 min after restart, never two at once, 75-min limit', { skip: process.platform === 'win32' ? skip : 'ScheduledTasks module is Windows-only (CI runs Linux pwsh)' }, () => {
   run(`
 $d = New-WorkerTaskDefinition 'C:/ProgramData/MuseOps/PC2/app'
 Check 'IgnoreNew' ("$($d.Settings.MultipleInstances)" -eq 'IgnoreNew')
