@@ -281,22 +281,28 @@ try {
     @(Get-ChildItem -LiteralPath (Join-Path $ownerProfile '.ssh') -File -Force -ErrorAction SilentlyContinue | ForEach-Object FullName)
   # Enumeration problems while listing the owner's side are recorded, never skipped silently; any one fails the proof.
   $walkErrs = New-Object System.Collections.Generic.List[string]
+  $phase = [Diagnostics.Stopwatch]::StartNew()
+  Write-Host '  listing the owner profile (3 levels)...'
   $profileTree = @(Get-TreeItems $ownerProfile 3 $walkErrs)
+  Write-Host ('  {0} items listed in {1:N0} s' -f $profileTree.Count, $phase.Elapsed.TotalSeconds)
   # OneDrive*, SharePoint* and employer-named folders under the profile (two levels): up to 3 real files inside each, one of
   # them the deepest found within -Depth 3 (4 levels).
   $sensitiveDirs = @($profileTree | Where-Object { $_.IsDir -and $_.Depth -le 2 -and ((Split-Path $_.Path -Leaf) -match '^(OneDrive|SharePoint)' -or (Split-Path $_.Path -Leaf) -match $EmployerPattern) } | ForEach-Object Path)
   $sensitiveTrees = @{}
   foreach ($sd in $sensitiveDirs) { $sensitiveTrees[$sd] = @(Get-TreeItems $sd 4 $walkErrs) } # 4 levels = Get-ChildItem -Depth 3
   $secretFiles += @(foreach ($sd in $sensitiveDirs) { Select-SampleFiles $sensitiveTrees[$sd] 3 })
-  $probe = @(@($ownerDirs + $foreign + $roots) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique) +
-    @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique | ForEach-Object { "file|$_" })
+  Write-Host ('  {0} sensitive folders listed (OneDrive/SharePoint/employer-named), {1:N0} s so far' -f $sensitiveDirs.Count, $phase.Elapsed.TotalSeconds)
+  $probe = @(Get-UniquePaths @(@($ownerDirs + $foreign + $roots) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) +
+    @(Get-UniquePaths @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | ForEach-Object { "file|$_" })
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
   $aclTargets = @(@($ownerProfile) + @($profileTree | ForEach-Object Path) +
     @(foreach ($sd in $sensitiveDirs) { $sd; $sensitiveTrees[$sd] | ForEach-Object Path }) +
     @(foreach ($sd in $aclRoots) { $sd; Get-TreeItems $sd 3 $walkErrs | ForEach-Object Path }) +
-    @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) | Select-Object -Unique)
+    @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_) }))
+  $aclTargets = @(Get-UniquePaths $aclTargets)
+  Write-Host ('  checking the ACL of {0} items (progress every 5000, stops and fails after 30 minutes)...' -f $aclTargets.Count)
   $aclOut = @(Find-PermissiveAcl $aclTargets)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
@@ -310,7 +316,12 @@ try {
     Enable-ScheduledTask -TaskName $task | Out-Null
     Start-ScheduledTask -TaskName $task
     $end = (Get-Date).AddMinutes(10)
-    while (-not (Test-Path $result) -and (Get-Date) -lt $end) { Start-Sleep -Seconds 3 }
+    Write-Host '  the worker is running the proof now (up to 10 minutes)...'
+    $tick = Get-Date
+    while (-not (Test-Path $result) -and (Get-Date) -lt $end) {
+      Start-Sleep -Seconds 3
+      if (((Get-Date) - $tick).TotalSeconds -ge 60) { $tick = Get-Date; Write-Host ('    still waiting for the worker''s proof result, {0:N0} min left' -f ($end - (Get-Date)).TotalMinutes) }
+    }
     Disable-ScheduledTask -TaskName $task | Out-Null
     if (-not (Test-Path $result)) { throw 'The isolation proof did not finish within 10 minutes.' }
     $r = @{ out = [IO.File]::ReadAllText($result) }

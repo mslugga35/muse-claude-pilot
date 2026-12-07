@@ -73,13 +73,27 @@ function Test-PermissiveAce([string]$Sid, [long]$Rights, [string]$Type) {
 
 # Paths among $Paths whose ACL has a permissive ACE (inherited or explicit, including inherit-only ones, which leak to children).
 # A path whose ACL cannot be read is reported as "ACLERROR <path>", never skipped.
-function Find-PermissiveAcl([string[]]$Paths) {
+function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Every = 5000) {
+  # Bounded and visible: a progress line every $Every items, and past $MaxMinutes the scan stops with an ACLERROR line,
+  # which fails the proof (closed) with a clear reason instead of hanging.
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $i = 0
   foreach ($p in $Paths) {
+    $i++
+    if ($Every -gt 0 -and $i % $Every -eq 0) { Write-Host ('    ACL scan: {0} of {1} items, {2:N0} s' -f $i, $Paths.Count, $sw.Elapsed.TotalSeconds) }
+    if ($sw.Elapsed.TotalMinutes -ge $MaxMinutes) { "ACLERROR scan stopped after $MaxMinutes minutes at item $i of $($Paths.Count)"; return }
     try { $acl = Get-Acl -LiteralPath $p -ErrorAction Stop } catch { "ACLERROR $p"; continue }
     foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
       if (Test-PermissiveAce $ace.IdentityReference.Value ([long][int]$ace.FileSystemRights -band 0xFFFFFFFFL) "$($ace.AccessControlType)") { "$p ($($ace.IdentityReference.Value))"; break }
     }
   }
+}
+
+# Case-insensitive de-duplication in first-seen order, in linear time. Never Select-Object -Unique on big lists: in Windows
+# PowerShell 5.1 it compares every item with every other, and on a ~62,000-path profile scan the installer hung for hours
+# (PC1, 2026-12-07).
+function Get-UniquePaths([object[]]$Items) {
+  $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  foreach ($x in $Items) { if ($null -ne $x -and "$x" -ne '' -and $seen.Add("$x")) { "$x" } }
 }
 
 # Bounded walk below $Root (items at depth 1..$MaxDepth). Never descends into a reparse point (the legacy profile junctions such as
