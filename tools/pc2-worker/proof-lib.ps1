@@ -170,3 +170,7 @@ function Get-SelfTestVerdict($Events) {
   }
   return $null
 }
+
+# Is a task principal (UserId) the worker account? Task Scheduler stores a local account as "user" or "MACHINE\user"; a suffix
+# match like "*user" would also accept "other-museops-pc2".
+function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }

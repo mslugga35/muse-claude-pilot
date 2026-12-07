@@ -15,7 +15,7 @@ import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, harnessTasks, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -49,9 +49,9 @@ function loadCfg(home, profile) {
   // Read on every check: a project is added or removed by editing this one file, with no new install.
   // Only from the read-only config folder, never from the worker's own writable one.
   let repos = []; try { repos = readRepos(fs.readFileSync(path.join(process.env.MUSE_WORKER_CONFIG_DIR, 'repos.json'), 'utf8')); } catch { /* no list, no work */ }
-  const { machine, ...fromProfile } = profile; // profile wins over config.json for its own fields
+  // Profile wins over config.json for its own fields (incl. machine, which the assignee-name matcher needs).
   // A dedicated identity runs reviews only (owner v52); config.json cannot change that.
-  return { ...WORKER_DEFAULTS, ...over, ...fromProfile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY, repos };
+  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY, repos };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -238,7 +238,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
-      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, refused: refused.length ? refused : undefined });
+      const elsewhere = elsewhereTasks(openRows, cfg);
+      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
       if (!running) {
         try {
           const s = trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home);
@@ -261,10 +262,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
-    log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine });
+    log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
     const row = openRows.find((t) => t?.id === d.taskId);
-    if (dev || (cfg.reviewOnly && row && !String(row.for || '').trim())) {
+    if (dev || (cfg.reviewOnly && row && isUnassigned(row))) {
       try {
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
@@ -284,7 +285,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
-    const res = await runClaude({ home, cfg, taskId: d.taskId, spawnImpl, freeMemImpl, dev, repo: reviewRepo(d.title) });
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, repo: reviewRepo(d.title) });
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -421,13 +422,13 @@ export function devToolArgs() {
   return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write', '--allowedTools', 'Edit(./**)'];
 }
 
-function runClaude({ home, cfg, taskId, spawnImpl, freeMemImpl = os.freemem, dev = null, repo = '' }) {
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, repo = '' }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
   try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader() } : {}), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName } : { unknownName }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.

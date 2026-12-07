@@ -12,14 +12,14 @@ test('tasks addressed to the reading key arrive under for_you and are still work
   };
   const rows = boardOpenRows(out);
   assert.deepEqual(rows.map((t) => t.id), ['yz2ltu', 'i28d5v', 'kguu9v']);
-  const pc1 = { ...D, harnessNames: MACHINE_PROFILES.PC1.harnessNames };
+  const pc1 = { ...D, machine: 'PC1', harnessNames: MACHINE_PROFILES.PC1.harnessNames };
   assert.deepEqual(harnessTasks(rows, pc1).map((t) => t.id).sort(), ['i28d5v', 'yz2ltu']);
   // before the fix only `open` was read: PC1 saw nothing
   assert.deepEqual(harnessTasks(out.open, pc1), []);
 });
 
 test('for_you rows still go through every trust filter (untrusted creator, untrusted via, employer work)', () => {
-  const pc1 = { ...D, harnessNames: MACHINE_PROFILES.PC1.harnessNames };
+  const pc1 = { ...D, machine: 'PC1', harnessNames: MACHINE_PROFILES.PC1.harnessNames };
   const rows = boardOpenRows({ for_you: [
     row('u1', { by: 'someone-else' }),
     row('u2', { via: 'Random Bot' }),
