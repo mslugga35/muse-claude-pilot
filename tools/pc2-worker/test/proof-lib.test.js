@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -203,6 +203,61 @@ Check 'one line' ($out.Count -eq 1)
 Check 'timeout reported as ACLERROR' ($out[0] -like 'ACLERROR scan stopped after 0 minutes at item 1 of 2')
 Check 'normal scan unaffected' (@(Find-PermissiveAcl @($env:TEMP)).Count -le 1)
 `);
+});
+
+test('Test-SharedShaderCache: only Intel driver cache entries with the driver SIDs; everything else stays a finding', { skip: process.platform === 'win32' ? skip : 'Windows paths and SIDs only (CI runs Linux pwsh)' }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'proof-lib-'));
+  const low = join(d, 'AppData', 'LocalLow');
+  const hex = 'a'.repeat(64);
+  mkdirSync(join(low, 'Intel', 'ShaderCache'), { recursive: true });
+  writeFileSync(join(low, hex), Buffer.from('INSC\u00d4F\u0000\u0000rest', 'latin1'));
+  writeFileSync(join(low, 'b'.repeat(64)), 'NOTI shader');
+  writeFileSync(join(low, 'secret.txt'), 'INSC but wrong name');
+  try {
+    run(`
+$p = $env:T; $low = Join-Path $p 'AppData\\LocalLow'; $h = 'a' * 64
+Check 'cache file, Authenticated Users' (Test-SharedShaderCache "$low\\$h (S-1-5-11)" $p)
+Check 'cache file, Guests' (Test-SharedShaderCache "$low\\$h (S-1-5-32-546)" $p)
+Check 'cache file, Anonymous' (Test-SharedShaderCache "$low\\$h (S-1-5-7)" $p)
+Check 'Intel folder' (Test-SharedShaderCache "$low\\Intel (S-1-5-11)" $p)
+Check 'below Intel' (Test-SharedShaderCache "$low\\Intel\\ShaderCache (S-1-5-11)" $p)
+Check 'cache file, Everyone is NOT shared' (-not (Test-SharedShaderCache "$low\\$h (S-1-1-0)" $p))
+Check 'cache file, Users group is NOT shared' (-not (Test-SharedShaderCache "$low\\$h (S-1-5-32-545)" $p))
+Check 'hex name without INSC is NOT shared' (-not (Test-SharedShaderCache "$low\\$('b' * 64) (S-1-5-11)" $p))
+Check 'other name is NOT shared' (-not (Test-SharedShaderCache "$low\\secret.txt (S-1-5-11)" $p))
+Check 'missing file is NOT shared' (-not (Test-SharedShaderCache "$low\\$('c' * 64) (S-1-5-11)" $p))
+Check 'IntelX sibling is NOT shared' (-not (Test-SharedShaderCache "$low\\IntelX (S-1-5-11)" $p))
+Check 'deeper hex file is NOT shared' (-not (Test-SharedShaderCache "$low\\Sub\\$h (S-1-5-11)" $p))
+Check 'other profile is NOT shared' (-not (Test-SharedShaderCache "$low\\$h (S-1-5-11)" 'C:\\Users\\someone'))
+Check 'ACLERROR line is NOT shared' (-not (Test-SharedShaderCache "ACLERROR $low\\$h" $p))
+`, { T: d });
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('shader cache helpers: cache file list, per-SID deny detection, write probe that never writes', { skip: process.platform === 'win32' ? skip : 'icacls is Windows-only (CI runs Linux pwsh)' }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'proof-lib-'));
+  const low = join(d, 'AppData', 'LocalLow');
+  mkdirSync(low, { recursive: true });
+  writeFileSync(join(low, 'a'.repeat(64)), Buffer.from('INSCdata', 'latin1'));
+  writeFileSync(join(low, 'b'.repeat(64)), 'NOTI');
+  writeFileSync(join(low, 'plain.txt'), 'x');
+  try {
+    run(`
+$low = Join-Path $env:T 'AppData\\LocalLow'; $a = Join-Path $low ('a' * 64)
+$files = @(Get-ShaderCacheFiles $env:T)
+Check "only the INSC hex file is a cache file ($($files -join ','))" ($files.Count -eq 1 -and $files[0] -ieq $a)
+$guests = 'S-1-5-32-546'
+Check 'no deny yet' (-not (Test-WorkerDenied $a $guests))
+icacls $a /deny "*$($guests):(F)" | Out-Null
+Check 'deny detected' (Test-WorkerDenied $a $guests)
+Check 'deny for another SID is not this one' (-not (Test-WorkerDenied $a 'S-1-5-7'))
+$before = [IO.File]::ReadAllText($a)
+Check 'owner can open for write' ((Test-WriteAccess $a) -eq 'OPEN')
+Check 'write probe changed nothing' ([IO.File]::ReadAllText($a) -eq $before)
+Check 'missing file is ERROR, not DENIED' ((Test-WriteAccess (Join-Path $low 'nope')) -like 'ERROR *')
+icacls $a /remove:d "*$guests" | Out-Null
+`, { T: d });
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
 test('Invoke-BoundedAclScan: a frozen scan is stopped and fails closed; a normal scan returns its findings', { skip }, () => {

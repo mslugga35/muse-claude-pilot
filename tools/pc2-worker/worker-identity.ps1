@@ -40,6 +40,9 @@ $native = -not (Test-Path $npmExe)
 $claudeExe = if ($native) { $nativeExe } else { $npmExe }
 $base = Join-Path $env:ProgramData "MuseOps\$Machine"
 $app = Join-Path $base 'app'
+# The worker's start-gate status (owner v68, adr8hk B): written by the owner's daily check, read-only for the worker.
+$statusDir = Join-Path $env:ProgramData "MuseOps\$Machine-status"
+$statusFile = Join-Path $statusDir 'drift-status.json'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
@@ -106,7 +109,19 @@ if ($Remove) {
       }
     }
   }
+  Undo 'remove the worker denies on the shader cache' {
+    if ($sid) {
+      $intelDir = Join-Path $ownerProfile 'AppData\LocalLow\Intel'
+      foreach ($f in @(Get-ShaderCacheFiles $ownerProfile) + @($intelDir | Where-Object { Test-Path -LiteralPath $_ })) {
+        if (-not (Test-WorkerDenied $f $sid)) { continue }
+        icacls $f /remove:d "*$sid" /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "icacls exit $LASTEXITCODE on $f" }
+      }
+      Write-Host 'Removed the worker denies on the shader cache.'
+    }
+  }
   Undo 'unhide from the sign-in screen' { if (Get-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue) { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction Stop } }
+  Undo "remove $statusDir" { if (Test-Path $statusDir) { Remove-Item -Recurse -Force $statusDir -ErrorAction Stop; Write-Host "Removed $statusDir." } }
   Undo "remove $base" {
     if (Test-Path $base) {
       $keep = Join-Path $base 'repos.json'
@@ -142,7 +157,7 @@ if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
 foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
-foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
+foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'worker-gate.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
 & git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
@@ -216,7 +231,7 @@ try {
   New-Item -ItemType Directory -Force -Path (Join-Path $base 'setup') | Out-Null
   Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'names.js'), (Join-Path $PSScriptRoot 'harness-names.json'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'board-headers.ps1'), (Join-Path $PSScriptRoot 'gh-file.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js') (Join-Path $app 'pc2-worker')
   Copy-Item -Force (Join-Path $tools 'wake-poller\lib.js'), (Join-Path $tools 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
-  Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
+  Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1'), (Join-Path $PSScriptRoot 'worker-gate.ps1') $app
   Copy-Item -Force (Join-Path $PSScriptRoot 'identity-child.ps1'), (Join-Path $PSScriptRoot 'identity-proof.ps1'), (Join-Path $PSScriptRoot 'proof-lib.ps1') (Join-Path $base 'setup')
   @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
   '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
@@ -257,7 +272,21 @@ try {
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Key file $n was not written." } }
   }
-  @{ claudePath = $claudeExe; workDir = (Join-Path $wProfile 'src') } | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
+  # Start gate (adr8hk B) wherever the Intel shader cache exists: run-worker.ps1 refuses to start without a fresh OK status
+  # from the owner's check AND its own DENIED probes. Status folder: the owner may write (unelevated daily check), the worker
+  # may only read, nothing inherited.
+  $gateNeeded = (@(Get-ShaderCacheFiles $ownerProfile).Count -gt 0) -or (Test-Path -LiteralPath (Join-Path $ownerProfile 'AppData\LocalLow\Intel'))
+  $cfgOut = [ordered]@{ claudePath = $claudeExe; workDir = (Join-Path $wProfile 'src') }
+  if ($gateNeeded) {
+    $gateOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
+    if (-not $gateOwner) { throw "Could not find the owner's account for $ownerProfile (needed for the worker gate status folder)." }
+    New-Item -ItemType Directory -Force -Path $statusDir | Out-Null
+    icacls $statusDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${gateOwner}:(OI)(CI)M" "*${sid}:(OI)(CI)RX" /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "could not set the ACL on $statusDir (icacls exit $LASTEXITCODE)" }
+    $cfgOut.driftStatus = $statusFile
+    Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
+  }
+  $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
   icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" /Q | Out-Null
   Write-Host "  worker profile: $wProfile"
 
@@ -265,6 +294,34 @@ try {
   # Every entry must come back DENIED. Listed here, as the owner, and only if it exists (a missing path would be an ERROR).
   $ownerDirs = @($ownerProfile) + @(Get-ChildItem -LiteralPath $ownerProfile -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) +
     @(foreach ($sub in 'AppData\Local', 'AppData\Roaming') { Get-ChildItem -LiteralPath (Join-Path $ownerProfile $sub) -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName })
+  # Required for the shared Intel shader cache rule below: the worker must not open LocalLow (so it cannot list the cache's
+  # random names) nor LocalLow\Intel (a predictable path the driver leaves open to every account).
+  $sharedCacheGuards = @(@((Join-Path $ownerProfile 'AppData\LocalLow'), (Join-Path $ownerProfile 'AppData\LocalLow\Intel')) | Where-Object { Test-Path -LiteralPath $_ })
+  $ownerDirs += $sharedCacheGuards
+  # Intel shader cache (owner decision 2026-12-07, a8c5c0 #2): the driver gives every account Full control on each cache
+  # file, and the owner's apps reach the cache only through that grant, so it is never tightened for anyone else. Instead
+  # each file, and LocalLow\Intel, gets a DENY for this worker only, on every install (new files appear all the time).
+  # The proof then opens a real cache file by full path for read AND write as the worker; both must be DENIED.
+  $cacheFiles = @(Get-ShaderCacheFiles $ownerProfile)
+  $cacheProbes = @()
+  if ($cacheFiles.Count -or (Test-Path -LiteralPath (Join-Path $ownerProfile 'AppData\LocalLow\Intel'))) {
+    $added = 0
+    foreach ($f in $cacheFiles) {
+      if (Test-WorkerDenied $f $sid) { continue }
+      icacls $f /deny "*${sid}:(F)" /Q | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on a shader cache file ($f): icacls exit $LASTEXITCODE" }
+      $added++
+    }
+    $intelDir = Join-Path $ownerProfile 'AppData\LocalLow\Intel'
+    if ((Test-Path -LiteralPath $intelDir) -and -not (Test-WorkerDenied $intelDir $sid)) {
+      icacls $intelDir /deny "*${sid}:(OI)(CI)(F)" /Q | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on $intelDir`: icacls exit $LASTEXITCODE" }
+    }
+    Write-Host "  shader cache: worker denied on $($cacheFiles.Count) cache files ($added new) and LocalLow\Intel"
+    $newest = $cacheFiles | Sort-Object { [IO.File]::GetLastWriteTimeUtc($_) } -Descending | Select-Object -First 1
+    $intelFile = if (Test-Path -LiteralPath $intelDir) { [IO.Directory]::EnumerateFiles($intelDir, '*', 'AllDirectories') | Select-Object -First 1 }
+    foreach ($f in @($newest, $intelFile) | Where-Object { $_ }) { $cacheProbes += "file|$f"; $cacheProbes += "write|$f" }
+  }
   # Every other person's profile.
   $usersDir = Join-Path $env:SystemDrive 'Users'
   $foreign = @(Select-ForeignProfiles @(Get-ChildItem -LiteralPath $usersDir -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) $wProfile | Where-Object { $_ -ine $ownerProfile })
@@ -293,7 +350,8 @@ try {
   $secretFiles += @(foreach ($sd in $sensitiveDirs) { Select-SampleFiles $sensitiveTrees[$sd] 3 })
   Write-Host ('  {0} sensitive folders listed (OneDrive/SharePoint/employer-named), {1:N0} s so far' -f $sensitiveDirs.Count, $phase.Elapsed.TotalSeconds)
   $probe = @(Get-UniquePaths @(@($ownerDirs + $foreign + $roots) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) +
-    @(Get-UniquePaths @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | ForEach-Object { "file|$_" })
+    @(Get-UniquePaths @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | ForEach-Object { "file|$_" }) +
+    @(Get-UniquePaths $cacheProbes)
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
@@ -306,6 +364,16 @@ try {
   $aclOut = @(Invoke-BoundedAclScan $aclTargets 30 120)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
+  # A shader cache finding is set aside ONLY when that exact path carries the worker DENY and the worker's own full-path
+  # read and write probes of real cache files are in the probe list (they must come back DENIED like every probe). Any cache
+  # file without the deny (e.g. created a moment ago) stays a failing finding: run the installer again.
+  # Evaluated in DACL order with the worker's real groups (fail-closed Get-EffectiveAccess), for read AND write, so a
+  # non-canonical driver DACL that lists its Allow before our Deny is caught.
+  $ownerSid = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
+  $trustedSids = @($TrustedSidsBase) + @($ownerSid | Where-Object { $_ })
+  $sharedCache = @(Select-SharedCacheSetAside $permissive $ownerProfile $sid $trustedSids)
+  $permissive = @($permissive | Where-Object { $sharedCache -notcontains $_ })
+  if ($sharedCache.Count) { Write-Host "  Intel shader cache set aside (worker denied per file, verified by its own read/write probes): $($sharedCache.Count) items" }
   Write-Host "  owner-profile ACL scan: $($aclTargets.Count) items, $($permissive.Count) readable by all users, $($aclErrs.Count + $walkErrs.Count) not readable by the scan"
   if ($Update) {
     # No password here, so the existing task runs the proof as the worker (run-worker.ps1 does only that while probe.txt exists).
@@ -334,6 +402,17 @@ try {
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
   $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
+  if ($sharedCache.Count -and @($cacheProbes | Where-Object { $_ -like 'write|*' }).Count -lt 1) { $bad += 'shader cache set aside without a full-path write probe' }
+  if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }
+  # Drift: if the owner keeps a remediation list, its effective-access check must still pass (e.g. Codex re-granted).
+  $remList = Join-Path $ownerProfile "AppData\Local\muse-ops-worker\remediation-$Machine.json"
+  if ($gateNeeded -and -not (Test-Path -LiteralPath $remList)) { $bad += "the worker start gate needs the owner's remediation list ($remList) for its first status" }
+  if (Test-Path -LiteralPath $remList) {
+    $vArgs = @('-Machine', $Machine, '-Verify', '-Config', $remList); if ($gateNeeded) { $vArgs += @('-StatusFile', $statusFile) }
+    $vOut = @(& (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'isolation-remediate.ps1') @vArgs 2>&1 | ForEach-Object { "$_" })
+    Write-Host "  remediation check: $(@($vOut | Where-Object { $_ -like 'VERIFY*' }) -join ' ')"
+    if ($LASTEXITCODE -ne 0) { $bad += "access drift since the remediation: $(@($vOut | Where-Object { $_ -like '*FAIL*' }).Count) items (run isolation-remediate.ps1 -Verify for the list)" }
+  }
   if ($aclErrs.Count) { $bad += "ACL not readable (scan incomplete): $(($aclErrs | ForEach-Object { $_.Substring(9) }) -join ', ')" }
   if ($walkErrs.Count) { $bad += "folders the ACL scan could not list: $($walkErrs -join ', ')" }
   if ($aclTargets.Count -lt 5) { $bad += "the ACL scan saw only $($aclTargets.Count) items (expected the whole owner profile)" }

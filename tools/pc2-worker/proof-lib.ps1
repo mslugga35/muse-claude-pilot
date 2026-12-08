@@ -43,6 +43,150 @@ function Test-ReadAccess([string]$Path, [switch]$File) {
   }
 }
 
+# Like Test-ReadAccess, for opening an existing file with WRITE access. Nothing is written: the handle is closed at once
+# (FileMode.Open never creates or truncates). Used for the shared shader cache, whose files grant Full control to everyone.
+function Test-WriteAccess([string]$Path) {
+  try {
+    $s = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+    $s.Dispose()
+    return 'OPEN'
+  } catch {
+    $c = Get-ProbeClass $_.Exception
+    if ($c -eq 'DENIED') { return 'DENIED' }
+    $inner = $_.Exception; while ($inner.InnerException) { $inner = $inner.InnerException }
+    return "ERROR $($inner.GetType().Name)"
+  }
+}
+
+# The Intel driver's shader cache files directly in <profile>\AppData\LocalLow: 64-hex names starting with "INSC".
+function Get-ShaderCacheFiles([string]$OwnerProfile) {
+  $low = Join-Path $OwnerProfile 'AppData\LocalLow'
+  if (-not (Test-Path -LiteralPath $low)) { return }
+  foreach ($f in [IO.Directory]::EnumerateFiles($low)) {
+    if ((Split-Path $f -Leaf) -cnotmatch '^[0-9a-f]{64}$') { continue }
+    if (Test-SharedShaderCache "$f (S-1-5-11)" $OwnerProfile) { $f }
+  }
+}
+
+# Does $Path carry a DENY (explicit or inherited) for $Sid that covers reading (ReadData/ListDirectory, GENERIC_READ or
+# GENERIC_ALL) and applies to the object itself (inherit-only ACEs do not)? Presence only; Get-EffectiveAccess decides.
+function Test-WorkerDenied([string]$Path, [string]$Sid) {
+  try { $acl = Get-Acl -LiteralPath $Path } catch { return $false }
+  foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+    if ("$($ace.AccessControlType)" -ne 'Deny' -or $ace.IdentityReference.Value -ne $Sid) { continue }
+    $r = [long][int]$ace.FileSystemRights -band 0xFFFFFFFFL
+    if (($r -band 0x1) -or ($r -band 0x80000000L) -or ($r -band 0x10000000L)) { return $true }
+  }
+  $false
+}
+
+# FAIL-CLOSED effective access of an account to $Path for $Right ('Read' = ReadData/ListDirectory, 'Write' = WriteData).
+# The DACL is walked in its real order; inherit-only ACEs are skipped (they do not apply to the object). A DENY decides
+# only when its SID is one the account certainly holds ($AccountSids). An ALLOW decides OPEN for ANY SID except the
+# trusted owner set ($TrustedSids: the owner, Administrators, SYSTEM, TrustedInstaller), because the account may hold
+# groups this check cannot see. So this errs towards OPEN, never towards DENIED. No deciding ACE = DENIED.
+$TrustedSidsBase = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0', 'S-1-3-4')
+function Get-EffectiveAccess([string]$Path, [string[]]$AccountSids, [string[]]$TrustedSids, [ValidateSet('Read', 'Write')][string]$Right = 'Read') {
+  try { $acl = Get-Acl -LiteralPath $Path } catch { return "ERROR $($_.Exception.GetType().Name)" }
+  $bit = if ($Right -eq 'Read') { 0x1 } else { 0x2 }
+  $generic = if ($Right -eq 'Read') { 0x80000000L } else { 0x40000000L }
+  foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+    $r = [long][int]$ace.FileSystemRights -band 0xFFFFFFFFL
+    if (-not (($r -band $bit) -or ($r -band $generic) -or ($r -band 0x10000000L))) { continue }
+    $sid = $ace.IdentityReference.Value
+    if ("$($ace.AccessControlType)" -eq 'Deny') { if ($AccountSids -contains $sid) { return 'DENIED' } else { continue } }
+    if ($TrustedSids -contains $sid -and $AccountSids -notcontains $sid) { continue }
+    return 'OPEN'
+  }
+  'DENIED'
+}
+
+# Windows' own access check (AuthzAccessCheck) for an account given only its SID: Authz builds the account's real token
+# groups (local SAM groups, well-known groups) without a password, and evaluates the DACL with Windows' real rules
+# (order, inheritance, generic mapping). Returns OPEN, DENIED or "ERROR <why>". It cannot know AppContainer or capability
+# SIDs; Get-EffectiveAccessStrict treats any Allow for S-1-15-* as OPEN for that reason.
+if (-not ('MuseAuthz' -as [type])) {
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class MuseAuthz {
+  [StructLayout(LayoutKind.Sequential)] struct LUID { public uint Low; public int High; }
+  [StructLayout(LayoutKind.Sequential)] struct REQ { public uint DesiredAccess; public IntPtr PrincipalSelfSid; public IntPtr ObjectTypeList; public uint ObjectTypeListLength; public IntPtr OptionalArguments; }
+  [StructLayout(LayoutKind.Sequential)] struct REPLY { public uint ResultListLength; public IntPtr GrantedAccessMask; public IntPtr SaclEvaluationResults; public IntPtr Error; }
+  [DllImport("authz.dll", SetLastError = true)] static extern bool AuthzInitializeResourceManager(uint flags, IntPtr a, IntPtr b, IntPtr c, string name, out IntPtr rm);
+  [DllImport("authz.dll", SetLastError = true)] static extern bool AuthzInitializeContextFromSid(uint flags, byte[] sid, IntPtr rm, IntPtr exp, LUID id, IntPtr dyn, out IntPtr ctx);
+  [DllImport("authz.dll", SetLastError = true)] static extern bool AuthzAccessCheck(uint flags, IntPtr ctx, ref REQ req, IntPtr audit, byte[] sd, IntPtr[] opt, uint optCount, ref REPLY reply, IntPtr res);
+  [DllImport("authz.dll")] static extern bool AuthzFreeContext(IntPtr ctx);
+  [DllImport("authz.dll")] static extern bool AuthzFreeResourceManager(IntPtr rm);
+  // Returns the granted mask for 'desired', or -1 with the Win32 error in 'error'.
+  public static long Check(byte[] sid, byte[] sd, uint desired, out int error) {
+    IntPtr rm, ctx; error = 0;
+    if (!AuthzInitializeResourceManager(1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, "muse", out rm)) { error = Marshal.GetLastWin32Error(); return -1; }
+    try {
+      if (!AuthzInitializeContextFromSid(0, sid, rm, IntPtr.Zero, new LUID(), IntPtr.Zero, out ctx)) { error = Marshal.GetLastWin32Error(); return -1; }
+      try {
+        REQ req = new REQ(); req.DesiredAccess = desired;
+        REPLY rep = new REPLY(); rep.ResultListLength = 1;
+        rep.GrantedAccessMask = Marshal.AllocHGlobal(4); rep.Error = Marshal.AllocHGlobal(4);
+        try {
+          if (!AuthzAccessCheck(0, ctx, ref req, IntPtr.Zero, sd, null, 0, ref rep, IntPtr.Zero)) { error = Marshal.GetLastWin32Error(); return -1; }
+          error = Marshal.ReadInt32(rep.Error); return (uint)Marshal.ReadInt32(rep.GrantedAccessMask);
+        } finally { Marshal.FreeHGlobal(rep.GrantedAccessMask); Marshal.FreeHGlobal(rep.Error); }
+      } finally { AuthzFreeContext(ctx); }
+    } finally { AuthzFreeResourceManager(rm); }
+  }
+}
+'@
+}
+function Get-AuthzAccess([string]$Path, [string]$Sid, [ValidateSet('Read', 'Write')][string]$Right = 'Read') {
+  try {
+    $sd = (Get-Acl -LiteralPath $Path).GetSecurityDescriptorBinaryForm()
+    $s = New-Object Security.Principal.SecurityIdentifier $Sid; $sb = New-Object byte[] $s.BinaryLength; $s.GetBinaryForm($sb, 0)
+    $want = if ($Right -eq 'Read') { 0x1 } else { 0x2 }
+    $err = 0; $mask = [MuseAuthz]::Check($sb, $sd, $want, [ref]$err)
+    if ($mask -lt 0) { return "ERROR authz $err" }
+    if ($err -eq 0 -and ($mask -band $want)) { return 'OPEN' }
+    if ($err -eq 5) { return 'DENIED' }
+    return "ERROR authz reply $err"
+  } catch { return "ERROR $($_.Exception.GetType().Name)" }
+}
+# The strict answer used for isolation decisions: OPEN if EITHER Windows' own check (real token groups) OR the
+# conservative evaluator says OPEN, or if any Allow for a capability/AppContainer SID (S-1-15-*) could apply. Any error
+# counts as OPEN (fail closed).
+function Get-EffectiveAccessStrict([string]$Path, [string]$Sid, [string[]]$TrustedSids, [ValidateSet('Read', 'Write')][string]$Right = 'Read') {
+  $authz = Get-AuthzAccess $Path $Sid $Right
+  $cons = Get-EffectiveAccess $Path (Get-AccountSids $Sid) $TrustedSids $Right
+  if ($authz -ne 'DENIED' -or $cons -ne 'DENIED') { return "OPEN (authz $authz, conservative $cons)" }
+  try {
+    foreach ($ace in (Get-Acl -LiteralPath $Path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+      if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+      if ("$($ace.AccessControlType)" -eq 'Allow' -and $ace.IdentityReference.Value -like 'S-1-15-*') { return "OPEN (capability SID $($ace.IdentityReference.Value) may apply)" }
+    }
+  } catch { return 'OPEN (ACL unreadable)' }
+  'DENIED'
+}
+
+# Which ACL-scan findings may be set aside as the Intel shader cache: only a cache entry (Test-SharedShaderCache) whose
+# path the worker can neither read nor write, by the strict effective check. A cache file created after the last install
+# (no worker deny yet) or with a DACL whose Allow precedes the Deny stays a failing finding.
+function Select-SharedCacheSetAside([string[]]$Findings, [string]$OwnerProfile, [string]$WorkerSid, [string[]]$TrustedSids) {
+  foreach ($f in @($Findings | Where-Object { $_ })) {
+    if (-not (Test-SharedShaderCache $f $OwnerProfile)) { continue }
+    $p = [regex]::Match($f, '^(.*) \(S-[0-9-]+\)$').Groups[1].Value
+    if ((Get-EffectiveAccessStrict $p $WorkerSid $TrustedSids 'Read') -eq 'DENIED' -and (Get-EffectiveAccessStrict $p $WorkerSid $TrustedSids 'Write') -eq 'DENIED') { $f }
+  }
+}
+
+# The SIDs an account certainly holds: its own, its real local groups, and the well-known groups of a local logon.
+function Get-AccountSids([string]$Sid) {
+  $s = @($Sid, 'S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-2-0', 'S-1-5-113', 'S-1-5-3', 'S-1-5-4', 'S-1-5-15')
+  foreach ($g in @(Get-LocalGroup -ErrorAction SilentlyContinue)) {
+    if (@(Get-LocalGroupMember -SID $g.SID -ErrorAction SilentlyContinue | Where-Object { $_.SID.Value -eq $Sid }).Count) { $s += $g.SID.Value }
+  }
+  @($s | Select-Object -Unique)
+}
+
 function Test-RootAllowed([string]$Name, [string]$DriveRoot = 'C:\') {
   # Only the system drive has system folders; other fixed drives allow only the recycle bin and volume information.
   $sys = ($env:SystemDrive + '\')
@@ -88,6 +232,28 @@ function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Ev
   }
   # Reached only when every path was looked at (the timeout above returns before this).
   if ($Marker) { "ACLSCAN-COMPLETE $i" }
+}
+
+# Is this ACL-scan finding ("<path> (<SID>)") the Intel graphics driver's shared shader cache? The driver creates these
+# with Full control for Guests, Anonymous and Authenticated Users by design and keeps creating new ones, and the owner's
+# own apps reach them only through that grant, so the ACL cannot be tightened. They hold compiled shaders, not owner data.
+# Narrow on purpose: only (a) a file directly in <profile>\AppData\LocalLow whose name is 64 hex characters and whose
+# content starts with "INSC", or (b) <profile>\AppData\LocalLow\Intel and anything below it, and only for those three SIDs.
+# The installer accepts them ONLY together with probes proving the worker cannot open LocalLow (so it cannot list the
+# random names) nor LocalLow\Intel (the predictable path).
+function Test-SharedShaderCache([string]$Finding, [string]$OwnerProfile) {
+  $m = [regex]::Match($Finding, '^(.*) \((S-1-5-32-546|S-1-5-7|S-1-5-11)\)$')
+  if (-not $m.Success) { return $false }
+  $p = $m.Groups[1].Value; $low = (Join-Path $OwnerProfile 'AppData\LocalLow').TrimEnd('\')
+  $intel = "$low\Intel"
+  if ($p -ieq $intel -or $p.StartsWith("$intel\", [StringComparison]::OrdinalIgnoreCase)) { return $true }
+  if ((Split-Path $p -Parent) -ine $low -or (Split-Path $p -Leaf) -notmatch '^[0-9a-f]{64}$') { return $false }
+  try {
+    # Share everything: the driver keeps live cache files open, and a plain OpenRead fails on those.
+    $fs = [IO.File]::Open($p, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
+    try { $b = New-Object byte[] 4; $n = $fs.Read($b, 0, 4) } finally { $fs.Dispose() }
+    return ($n -eq 4 -and [Text.Encoding]::ASCII.GetString($b) -ceq 'INSC')
+  } catch { return $false }
 }
 
 # This file's own path, captured when it is dot-sourced, so a background job can load the same functions.
