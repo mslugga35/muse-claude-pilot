@@ -20,6 +20,13 @@ param(
   # worker and for each Codex sandbox account, on every item of the list. Exit 1 if anything that must be closed is open.
   [switch]$Verify,
   [string]$Config,
+  # With -Verify: also write the worker's start-gate status here (owner v68, adr8hk B): OK/DRIFT, when, and the Intel cache
+  # files + guard folders the worker must probe itself. The installer creates the folder (owner may write, worker may read).
+  [string]$StatusFile,
+  # Owner, NOT elevated (the driver grants every signed-in account Full control on its cache files, so the owner may add a
+  # deny): add a worker-only DENY to every Intel shader-cache file that lacks one, then re-check it. Nothing else changes.
+  # Undo for one file: icacls <file> /remove:d *<worker SID>
+  [switch]$FixCache,
   # Tests only: every path in the config must be under this folder; admin and task checks are skipped.
   [string]$TestRoot
 )
@@ -266,9 +273,44 @@ if ($Verify) {
   foreach ($c in @($changes | Where-Object { $_.Action -eq 'untrust-codex-project' })) {
     if (Test-CodexTrusted $c.Path $c.Project) { $fail++; Write-Host "  FAIL Codex still trusts $($c.Project) in $($c.Path)" -ForegroundColor Red } else { $ok++ }
   }
+  # Intel shader cache (adr8hk B): every cache file in the owner's LocalLow, including ones the driver created after the last
+  # install (they inherit nothing), must be closed to the worker for read AND write; LocalLow and LocalLow\Intel too.
+  $cacheFiles = @(); $guards = @(); $exposed = @()
+  if ($workerSid -and $cfg.ownerProfile) {
+    $cacheFiles = @(Get-ShaderCacheFiles $cfg.ownerProfile)
+    $guards = @(@((Join-Path $cfg.ownerProfile 'AppData\LocalLow'), (Join-Path $cfg.ownerProfile 'AppData\LocalLow\Intel')) | Where-Object { Test-Path -LiteralPath $_ })
+    $before = $fail
+    foreach ($f in $cacheFiles) {
+      $f0 = $fail; & $check $f 'worker (cache file)' $workerSid 'DENIED'; & $check $f 'worker (cache file)' $workerSid 'DENIED' 'Write'
+      if ($fail -gt $f0) { $exposed += (Split-Path $f -Leaf) }
+    }
+    foreach ($g in $guards) { & $check $g 'worker (cache guard)' $workerSid 'DENIED' }
+    Write-Host "  Intel shader cache: $($cacheFiles.Count) files, $($exposed.Count) open to the worker$(if ($exposed.Count) { ' (fix: isolation-remediate.ps1 -Machine ' + $Machine + ' -FixCache, as the owner)' })"
+  }
+  if ($StatusFile) {
+    $status = [ordered]@{ machine = $Machine; checkedAt = [datetime]::UtcNow.ToString('o'); verdict = $(if ($fail) { 'DRIFT' } else { 'OK' }); ok = $ok; fail = $fail; exposed = @($exposed); cacheFiles = @($cacheFiles); guards = @($guards) }
+    $json = $status | ConvertTo-Json -Depth 3
+    if (Test-Path -LiteralPath $StatusFile) { Write-FileAtomic $StatusFile $json } else { [IO.File]::WriteAllText($StatusFile, $json, (New-Object Text.UTF8Encoding($false))) }
+    Write-Host "  worker gate status: $($status.verdict) -> $StatusFile"
+  }
   Write-Host "VERIFY (effective access): $ok as required, $fail not." -ForegroundColor $(if ($fail) { 'Red' } else { 'Green' })
   if ($fail) { Write-Host "ALERT: access drift on $env:COMPUTERNAME: $fail item(s) no longer as remediated (e.g. Codex re-granted access). The worker install refuses until this is fixed." -ForegroundColor Red }
   if ($fail) { exit 1 }; return
+}
+if ($FixCache) {
+  if (-not $workerSid) { Write-Host "STOPPED: worker account $($cfg.worker) not found." -ForegroundColor Red; exit 1 }
+  if (-not $cfg.ownerProfile) { Write-Host 'STOPPED: the list has no ownerProfile.' -ForegroundColor Red; exit 1 }
+  $trusted = @($TrustedSidsBase) + @(Get-OwnerSid $cfg.ownerProfile)
+  $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile)
+  foreach ($f in $files) {
+    if (-not (Test-WorkerDenied $f $workerSid)) {
+      Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$workerSid)"
+      Invoke-Icacls @($f, '/deny', "*${workerSid}:(F)") | Out-Null; $added++
+    }
+    foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $workerSid $trusted $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
+  }
+  Write-Host "FIXCACHE: $($files.Count) cache files, $added deny(s) added, $bad still open." -ForegroundColor $(if ($bad) { 'Red' } else { 'Green' })
+  if ($bad) { exit 1 }; return
 }
 if ($problems.Count) { Write-Host "STOPPED before any change:" -ForegroundColor Red; $problems | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }; exit 1 }
 if (-not $Apply) { Write-Host 'Nothing changed. Run again with -Apply to make these changes.'; return }

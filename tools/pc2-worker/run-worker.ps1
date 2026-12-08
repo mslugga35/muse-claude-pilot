@@ -17,6 +17,19 @@ try {
     Move-Item -Force "$out.tmp" $out
     exit 0
   }
+  # Start gate (owner v68, adr8hk B): where the installer configured one, nothing below runs (no key decrypted, no Claude run)
+  # unless the owner's fresh check says OK AND this worker's own probes cannot open any protected Intel cache file.
+  $cfgFile = Join-Path (Split-Path $PSScriptRoot -Parent) 'config.json'
+  $gatePath = if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw | ConvertFrom-Json).driftStatus }
+  if ($gatePath) {
+    . (Join-Path $PSScriptRoot 'worker-gate.ps1')
+    $verdict = Get-WorkerGateVerdict $gatePath
+    if ($verdict -ne 'OK') {
+      New-Item -ItemType Directory -Force -Path $home_ | Out-Null
+      Add-Content -Path (Join-Path $home_ 'worker.log') -Value (@{ ts = (Get-Date).ToUniversalTime().ToString('o'); event = 'GATE_BLOCKED'; reason = "$verdict" } | ConvertTo-Json -Compress)
+      exit 3
+    }
+  }
   $own = Join-Path $home_ 'creds'
   if (Test-Path (Join-Path $own 'crosswalk-key.bin')) {
     # Dedicated worker identity (worker-identity.ps1): the worker's OWN keys, DPAPI-encrypted for this Windows user only.

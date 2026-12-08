@@ -40,6 +40,9 @@ $native = -not (Test-Path $npmExe)
 $claudeExe = if ($native) { $nativeExe } else { $npmExe }
 $base = Join-Path $env:ProgramData "MuseOps\$Machine"
 $app = Join-Path $base 'app'
+# The worker's start-gate status (owner v68, adr8hk B): written by the owner's daily check, read-only for the worker.
+$statusDir = Join-Path $env:ProgramData "MuseOps\$Machine-status"
+$statusFile = Join-Path $statusDir 'drift-status.json'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
@@ -118,6 +121,7 @@ if ($Remove) {
     }
   }
   Undo 'unhide from the sign-in screen' { if (Get-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue) { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction Stop } }
+  Undo "remove $statusDir" { if (Test-Path $statusDir) { Remove-Item -Recurse -Force $statusDir -ErrorAction Stop; Write-Host "Removed $statusDir." } }
   Undo "remove $base" {
     if (Test-Path $base) {
       $keep = Join-Path $base 'repos.json'
@@ -153,7 +157,7 @@ if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
 foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
-foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
+foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'worker-gate.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
 & git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
@@ -227,7 +231,7 @@ try {
   New-Item -ItemType Directory -Force -Path (Join-Path $base 'setup') | Out-Null
   Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'names.js'), (Join-Path $PSScriptRoot 'harness-names.json'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'board-headers.ps1'), (Join-Path $PSScriptRoot 'gh-file.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js') (Join-Path $app 'pc2-worker')
   Copy-Item -Force (Join-Path $tools 'wake-poller\lib.js'), (Join-Path $tools 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
-  Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
+  Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1'), (Join-Path $PSScriptRoot 'worker-gate.ps1') $app
   Copy-Item -Force (Join-Path $PSScriptRoot 'identity-child.ps1'), (Join-Path $PSScriptRoot 'identity-proof.ps1'), (Join-Path $PSScriptRoot 'proof-lib.ps1') (Join-Path $base 'setup')
   @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
   '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
@@ -268,7 +272,21 @@ try {
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Key file $n was not written." } }
   }
-  @{ claudePath = $claudeExe; workDir = (Join-Path $wProfile 'src') } | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
+  # Start gate (adr8hk B) wherever the Intel shader cache exists: run-worker.ps1 refuses to start without a fresh OK status
+  # from the owner's check AND its own DENIED probes. Status folder: the owner may write (unelevated daily check), the worker
+  # may only read, nothing inherited.
+  $gateNeeded = (@(Get-ShaderCacheFiles $ownerProfile).Count -gt 0) -or (Test-Path -LiteralPath (Join-Path $ownerProfile 'AppData\LocalLow\Intel'))
+  $cfgOut = [ordered]@{ claudePath = $claudeExe; workDir = (Join-Path $wProfile 'src') }
+  if ($gateNeeded) {
+    $gateOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
+    if (-not $gateOwner) { throw "Could not find the owner's account for $ownerProfile (needed for the worker gate status folder)." }
+    New-Item -ItemType Directory -Force -Path $statusDir | Out-Null
+    icacls $statusDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${gateOwner}:(OI)(CI)M" "*${sid}:(OI)(CI)RX" /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "could not set the ACL on $statusDir (icacls exit $LASTEXITCODE)" }
+    $cfgOut.driftStatus = $statusFile
+    Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
+  }
+  $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
   icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" /Q | Out-Null
   Write-Host "  worker profile: $wProfile"
 
@@ -388,8 +406,10 @@ try {
   if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }
   # Drift: if the owner keeps a remediation list, its effective-access check must still pass (e.g. Codex re-granted).
   $remList = Join-Path $ownerProfile "AppData\Local\muse-ops-worker\remediation-$Machine.json"
+  if ($gateNeeded -and -not (Test-Path -LiteralPath $remList)) { $bad += "the worker start gate needs the owner's remediation list ($remList) for its first status" }
   if (Test-Path -LiteralPath $remList) {
-    $vOut = @(& (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'isolation-remediate.ps1') -Machine $Machine -Verify -Config $remList 2>&1 | ForEach-Object { "$_" })
+    $vArgs = @('-Machine', $Machine, '-Verify', '-Config', $remList); if ($gateNeeded) { $vArgs += @('-StatusFile', $statusFile) }
+    $vOut = @(& (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'isolation-remediate.ps1') @vArgs 2>&1 | ForEach-Object { "$_" })
     Write-Host "  remediation check: $(@($vOut | Where-Object { $_ -like 'VERIFY*' }) -join ' ')"
     if ($LASTEXITCODE -ne 0) { $bad += "access drift since the remediation: $(@($vOut | Where-Object { $_ -like '*FAIL*' }).Count) items (run isolation-remediate.ps1 -Verify for the list)" }
   }

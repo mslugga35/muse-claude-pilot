@@ -18,7 +18,10 @@ $list = Join-Path $home2 "remediation-$Machine.json"
 if (-not (Test-Path $list)) { throw "No remediation list at $list. Nothing installed." }
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 Copy-Item -Force (Join-Path $PSScriptRoot 'isolation-remediate.ps1'), (Join-Path $PSScriptRoot 'proof-lib.ps1') $dir
-$def = New-DriftTaskDefinition $dir $Machine $list ([Security.Principal.WindowsIdentity]::GetCurrent().Name)
+# The worker's start gate (adr8hk B) reads this status; the installer creates its folder (owner write, worker read).
+$status = Join-Path $env:ProgramData "MuseOps\$Machine-status\drift-status.json"
+if (-not (Test-Path (Split-Path $status))) { Write-Host "No worker gate folder ($(Split-Path $status)): the check runs without writing a gate status." -ForegroundColor Yellow; $status = '' }
+$def = New-DriftTaskDefinition $dir $Machine $list ([Security.Principal.WindowsIdentity]::GetCurrent().Name) $status
 Register-ScheduledTask -TaskName $task -InputObject $def -Force | Out-Null
 Start-ScheduledTask -TaskName $task
 $end = (Get-Date).AddMinutes(10)
