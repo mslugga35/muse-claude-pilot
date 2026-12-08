@@ -4,7 +4,7 @@
 # change. The worker starts only if that status is OK and fresh, AND its own probes confirm it cannot open any listed Intel
 # shader-cache file (read or write) nor list LocalLow / LocalLow\Intel. It does not trust the status verdict alone.
 # Anything unexpected blocks (fail closed). New cache files appear with their own protected DACL (nothing inherits), so a file
-# the driver creates after the last check is caught by the next check; a status older than $MaxAgeHours blocks.
+# the driver creates is closed by the next HOURLY owner check (-FixCache -Verify); a status older than $MaxAgeHours (3 h) blocks.
 
 function Get-GateProbe([string]$Path, [ValidateSet('Read', 'Write', 'List')][string]$Mode) {
   try {
@@ -28,7 +28,7 @@ function Get-GateProbe([string]$Path, [ValidateSet('Read', 'Write', 'List')][str
 }
 
 # Returns 'OK' or 'BLOCKED <reason>'.
-function Get-WorkerGateVerdict([string]$StatusPath, [datetime]$NowUtc = [datetime]::UtcNow, [double]$MaxAgeHours = 36) {
+function Get-WorkerGateVerdict([string]$StatusPath, [datetime]$NowUtc = [datetime]::UtcNow, [double]$MaxAgeHours = 3) {
   if (-not $StatusPath) { return 'BLOCKED no status path configured' }
   try { $raw = [IO.File]::ReadAllText($StatusPath) } catch { return 'BLOCKED status file missing or unreadable' }
   try { $st = $raw | ConvertFrom-Json } catch { return 'BLOCKED status file is not valid JSON' }

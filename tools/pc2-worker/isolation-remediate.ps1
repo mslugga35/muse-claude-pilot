@@ -241,6 +241,25 @@ foreach ($c in $changes) {
   } elseif ($c.Action -eq 'archive-file') { $now = "$((New-Object IO.FileInfo (Long $c.Path)).Length) bytes" }
   Write-Host ('  {0,-17} {1,-13} {2}  [{3}] {4}' -f $c.Action, $c.Kind, $c.Path, $now, $c.Why)
 }
+# -FixCache (owner, unelevated: the driver grants Authenticated Users Full control, WRITE_DAC included) adds a worker-only deny
+# to any Intel cache file that lacks one. With -Verify (the hourly owner task) it runs first and the Verify below is the strict
+# re-check: a file still open makes it write DRIFT (the worker gate blocks at once) and exit 1 (Infra Monitor alerts).
+if ($FixCache) {
+  if (-not $workerSid) { Write-Host "STOPPED: worker account $($cfg.worker) not found." -ForegroundColor Red; exit 1 }
+  if (-not $cfg.ownerProfile) { Write-Host 'STOPPED: the list has no ownerProfile.' -ForegroundColor Red; exit 1 }
+  $trustedFix = @($TrustedSidsBase) + @(Get-OwnerSid $cfg.ownerProfile)
+  $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile)
+  foreach ($f in $files) {
+    if (-not (Test-WorkerDenied $f $workerSid)) {
+      Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$workerSid)"
+      Invoke-Icacls @($f, '/deny', "*${workerSid}:(F)") | Out-Null; $added++
+    }
+    foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $workerSid $trustedFix $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
+  }
+  Write-Host "FIXCACHE: $($files.Count) cache files, $added deny(s) added, $bad still open." -ForegroundColor $(if ($bad) { 'Red' } else { 'Green' })
+  if ($bad -and -not $Verify) { exit 1 }
+  if (-not $Verify) { return }
+}
 if ($Verify) {
   # Effective access, read-only, fail-closed (Get-EffectiveAccess). Each account with its real local groups; the owner of
   # the listed profile, Administrators, SYSTEM and TrustedInstaller are the only trusted grantees.
@@ -296,21 +315,6 @@ if ($Verify) {
   Write-Host "VERIFY (effective access): $ok as required, $fail not." -ForegroundColor $(if ($fail) { 'Red' } else { 'Green' })
   if ($fail) { Write-Host "ALERT: access drift on $env:COMPUTERNAME: $fail item(s) no longer as remediated (e.g. Codex re-granted access). The worker install refuses until this is fixed." -ForegroundColor Red }
   if ($fail) { exit 1 }; return
-}
-if ($FixCache) {
-  if (-not $workerSid) { Write-Host "STOPPED: worker account $($cfg.worker) not found." -ForegroundColor Red; exit 1 }
-  if (-not $cfg.ownerProfile) { Write-Host 'STOPPED: the list has no ownerProfile.' -ForegroundColor Red; exit 1 }
-  $trusted = @($TrustedSidsBase) + @(Get-OwnerSid $cfg.ownerProfile)
-  $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile)
-  foreach ($f in $files) {
-    if (-not (Test-WorkerDenied $f $workerSid)) {
-      Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$workerSid)"
-      Invoke-Icacls @($f, '/deny', "*${workerSid}:(F)") | Out-Null; $added++
-    }
-    foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $workerSid $trusted $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
-  }
-  Write-Host "FIXCACHE: $($files.Count) cache files, $added deny(s) added, $bad still open." -ForegroundColor $(if ($bad) { 'Red' } else { 'Green' })
-  if ($bad) { exit 1 }; return
 }
 if ($problems.Count) { Write-Host "STOPPED before any change:" -ForegroundColor Red; $problems | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }; exit 1 }
 if (-not $Apply) { Write-Host 'Nothing changed. Run again with -Apply to make these changes.'; return }

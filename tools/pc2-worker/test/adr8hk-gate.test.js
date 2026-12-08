@@ -47,7 +47,8 @@ test('adr8hk-B1: the gate blocks on a missing, unreadable, DRIFT, stale, future-
     assert.match(verdict(t.st('{not json')), /^BLOCKED status file is not valid JSON/);
     assert.match(verdict(t.st({ ...ok, verdict: 'DRIFT', exposed: ['a'] })), /^BLOCKED owner check verdict DRIFT/);
     assert.match(verdict(t.st({ ...ok, verdict: 'ok' })), /^BLOCKED owner check verdict ok/, 'case-sensitive OK');
-    assert.match(verdict(t.st({ ...ok, checkedAt: iso(-37) })), /^BLOCKED status is stale/);
+    assert.match(verdict(t.st({ ...ok, checkedAt: iso(-3.1) })), /^BLOCKED status is stale/, 'owner 12-08: hourly check, 3 h cap');
+    assert.equal(verdict(t.st({ ...ok, checkedAt: iso(-2.5) })), 'OK');
     assert.match(verdict(t.st({ ...ok, checkedAt: iso(2) })), /^BLOCKED status is dated in the future/);
     assert.match(verdict(t.st({ ...ok, checkedAt: 'yesterday' })), /^BLOCKED status has no valid checkedAt/);
     assert.match(verdict(t.st({ verdict: 'OK', checkedAt: iso(-1) })), /^BLOCKED status lists no cacheFiles\/guards/);
@@ -105,6 +106,17 @@ test('adr8hk-B4: -FixCache (owner, unelevated) closes the new file for the worke
   } finally { unlock(c.root); rmSync(c.root, { recursive: true, force: true }); }
 });
 
+test('adr8hk-B7: the hourly owner run (-FixCache -Verify) closes a new cache file and writes OK in ONE run, no manual step', { skip }, () => {
+  const c = cacheSetup();
+  try {
+    const v = run(['-Config', c.config, '-TestRoot', c.root, '-FixCache', '-Verify', '-StatusFile', c.status]);
+    assert.equal(v.status, 0, v.stdout + v.stderr);
+    assert.match(v.stdout, /FIXCACHE: 2 cache files, 1 deny\(s\) added, 0 still open/);
+    const st = JSON.parse(readFileSync(c.status, 'utf8'));
+    assert.equal(st.verdict, 'OK'); assert.deepEqual(st.exposed, []);
+  } finally { unlock(c.root); rmSync(c.root, { recursive: true, force: true }); }
+});
+
 test('adr8hk-B5: run-worker.ps1 stops before any key or Claude run when the gate blocks, and logs GATE_BLOCKED', { skip }, () => {
   const t = tree();
   try {
@@ -129,8 +141,11 @@ test('adr8hk-B6: the owner daily check refreshes the gate status; the installer 
   const lib = join(dir, 'drift-task.ps1');
   const r = spawnSync('powershell', ['-NoProfile', '-Command', `. '${lib}'; (New-DriftTaskDefinition 'C:\\x\\d' 'PC1' 'C:\\x\\l.json' 'PC\\o' 'C:\\ProgramData\\MuseOps\\PC1-status\\drift-status.json').Actions[0].Arguments; '---'; (New-DriftTaskDefinition 'C:\\x\\d' 'PC1' 'C:\\x\\l.json' 'PC\\o').Actions[0].Arguments`], { encoding: 'utf8' });
   const [withStatus, without] = r.stdout.split('---');
-  assert.match(withStatus, /-Verify -Config "C:\\x\\l\.json" -StatusFile "C:\\ProgramData\\MuseOps\\PC1-status\\drift-status\.json"/, r.stdout + r.stderr);
-  assert.doesNotMatch(without, /-StatusFile/);
+  assert.match(withStatus, /-Verify -Config "C:\\x\\l\.json" -FixCache -StatusFile "C:\\ProgramData\\MuseOps\\PC1-status\\drift-status\.json"/, r.stdout + r.stderr);
+  assert.doesNotMatch(without, /-StatusFile|-FixCache/);
+  const trig = spawnSync('powershell', ['-NoProfile', '-Command', `. '${lib}'; $d = New-DriftTaskDefinition 'C:\\x\\d' 'PC1' 'C:\\x\\l.json' $env:USERNAME 'C:\\s.json'; $d.Triggers[0].Repetition.Interval; '[' + $d.Triggers[0].Repetition.Duration + ']'; $d.Principal.RunLevel; $d.Principal.LogonType`], { encoding: 'utf8' }).stdout.split(/\r?\n/).map((s) => s.trim());
+  assert.equal(trig[0], 'PT1H', 'hourly owner check (owner 12-08)'); assert.equal(trig[1], '[]', 'repeats indefinitely');
+  assert.equal(trig[2], 'Limited', 'no elevation'); assert.equal(trig[3], 'Interactive', 'no stored password, no SYSTEM');
   const wi = readFileSync(join(dir, 'worker-identity.ps1'), 'utf8');
   assert.match(wi, /Copy-Item -Force \(Join-Path \$PSScriptRoot 'run-worker\.ps1'\), \(Join-Path \$PSScriptRoot 'worker-gate\.ps1'\) \$app/);
   assert.match(wi, /icacls \$statusDir \/inheritance:r \/grant:r '\*S-1-5-32-544:\(OI\)\(CI\)F' '\*S-1-5-18:\(OI\)\(CI\)F' "\*\$\{gateOwner\}:\(OI\)\(CI\)M" "\*\$\{sid\}:\(OI\)\(CI\)RX"/);

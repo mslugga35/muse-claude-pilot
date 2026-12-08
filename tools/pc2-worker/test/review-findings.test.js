@@ -169,7 +169,7 @@ test('b5e9474-L3: the daily drift check runs -Verify as the owner, unelevated, w
   assert.match(out, /logon=Interactive/, out + r.stderr);
   assert.match(out, /run=Limited/);
   assert.match(out, /user=PC\\owner/);
-  assert.match(out, /triggers=MSFT_TaskDailyTrigger,MSFT_TaskLogonTrigger/);
+  assert.match(out, /triggers=MSFT_TaskTimeTrigger,MSFT_TaskLogonTrigger/);
   assert.match(out, /args=--headless .*isolation-remediate\.ps1" -Machine PC1 -Verify -Config "C:\\x\\remediation-PC1\.json"/);
   assert.match(out, /multi=IgnoreNew/); assert.match(out, /limit=PT30M/);
 });

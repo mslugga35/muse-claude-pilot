@@ -27,4 +27,4 @@ Start-ScheduledTask -TaskName $task
 $end = (Get-Date).AddMinutes(10)
 do { Start-Sleep -Seconds 3; $t = Get-ScheduledTask -TaskName $task } while ("$($t.State)" -eq 'Running' -and (Get-Date) -lt $end)
 $code = (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult
-Write-Host "Installed $task (daily 09:15 and at sign-in, as $([Security.Principal.WindowsIdentity]::GetCurrent().Name)). First run: exit $code$(if ($code -eq 0) { ' (no drift)' } else { ' (DRIFT or error: run isolation-remediate.ps1 -Verify to see it)' })."
+Write-Host "Installed $task (hourly and at sign-in, with automatic cache fix, as $([Security.Principal.WindowsIdentity]::GetCurrent().Name)). First run: exit $code$(if ($code -eq 0) { ' (no drift)' } else { ' (DRIFT or error: run isolation-remediate.ps1 -Verify to see it)' })."
