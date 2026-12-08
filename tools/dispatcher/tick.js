@@ -40,21 +40,35 @@ export function loadRoster(file, { workerHome } = {}) {
   return [...byAgent.values()];
 }
 
-/** The board key, or null. A key file must live outside the repo, so a key can never be committed next to the code. */
-export function boardKey(env) {
+/**
+ * The board key, or null. A key file must live outside the repo, so a key can never be committed next to the code.
+ * Both paths are resolved through symlinks/junctions first (realpath), so a link outside the repo cannot point into it.
+ * realpath and repo are injectable for tests.
+ */
+export function boardKey(env, { realpath = fs.realpathSync, repo = REPO } = {}) {
   if (env.CROSSWALK_POLLER_KEY) return String(env.CROSSWALK_POLLER_KEY).trim();
   if (!env.CROSSWALK_POLLER_KEY_FILE) return null;
-  const file = path.resolve(env.CROSSWALK_POLLER_KEY_FILE);
-  const rel = path.relative(REPO, file);
+  const file = realpath(path.resolve(env.CROSSWALK_POLLER_KEY_FILE)); // a missing file throws: CONFIG_ERROR, never skipped
+  const rel = path.relative(realpath(path.resolve(repo)), file);
   if (!rel.startsWith('..') && !path.isAbsolute(rel)) throw new Error('CONFIG_ERROR: the key file must be outside the repo');
   return fs.readFileSync(file, 'utf8').trim() || null;
 }
 
-/** Start of the current America/New_York day, in ms (the scorecard's cycle is 00:00-24:00 ET). */
+const ET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const etParts = (ms) => Object.fromEntries(ET.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+/** ET wall-clock offset from UTC at instant ms (e.g. -5 h in winter, -4 h in summer). */
+const etOffset = (ms) => { const p = etParts(ms); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - (ms - (ms % 1000 + 1000) % 1000); };
+/**
+ * Start of the current America/New_York day, in ms (the scorecard's cycle is 00:00-24:00 ET). DST-correct: the offset is
+ * looked up AT midnight (a second lookup), not taken from the current time, so a day that changes clocks (23 or 25 hours
+ * long) still starts at its real local midnight. US changes happen at 02:00, so midnight itself is never ambiguous.
+ */
 export function etDayStart(now) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    .formatToParts(now).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, from: +now - ((+p.hour * 60 + +p.minute) * 60 + +p.second) * 1000 - (+now % 1000) };
+  const p = etParts(+now);
+  const wallMidnight = Date.UTC(+p.year, +p.month - 1, +p.day);
+  let from = wallMidnight - etOffset(wallMidnight);
+  from = wallMidnight - etOffset(from); // second pass: the offset in force at that midnight
+  return { date: `${p.year}-${p.month}-${p.day}`, from };
 }
 
 /** Today's scorecard so far (REQUIREMENTS section 7). Fields the dispatcher cannot measure yet are listed, not faked. */

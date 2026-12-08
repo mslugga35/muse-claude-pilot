@@ -121,3 +121,43 @@ test('CLI: `node tick.js` with no key runs one tick, prints one JSON line, makes
   const o = JSON.parse(lines[0]);
   assert.deepEqual([o.outcome, o.mode, o.netCalls, o.modelCalls], ['BOARD_READ_FAILED', 'dry-run', 0, 0]);
 });
+
+test('N2: the ET day starts at the real local midnight on both DST-change days', () => {
+  // 2026-03-08: clocks jump 02:00 -> 03:00 (midnight is still EST, -05:00).
+  assert.deepEqual(etDayStart(new Date('2026-03-08T16:00:00Z')), { date: '2026-03-08', from: Date.parse('2026-03-08T05:00:00Z') });
+  assert.deepEqual(etDayStart(new Date('2026-03-09T03:59:59Z')), { date: '2026-03-08', from: Date.parse('2026-03-08T05:00:00Z') });
+  assert.deepEqual(etDayStart(new Date('2026-03-09T04:00:00Z')), { date: '2026-03-09', from: Date.parse('2026-03-09T04:00:00Z') });
+  // 2026-11-01: clocks fall back 02:00 -> 01:00 (midnight is still EDT, -04:00).
+  assert.deepEqual(etDayStart(new Date('2026-11-01T17:00:00Z')), { date: '2026-11-01', from: Date.parse('2026-11-01T04:00:00Z') });
+  assert.deepEqual(etDayStart(new Date('2026-11-02T04:59:59Z')), { date: '2026-11-01', from: Date.parse('2026-11-01T04:00:00Z') });
+  assert.deepEqual(etDayStart(new Date('2026-11-02T05:00:00Z')), { date: '2026-11-02', from: Date.parse('2026-11-02T05:00:00Z') });
+});
+
+test('N5: a key file reached through a junction/symlink into the repo is refused (paths compared after realpath)', (t) => {
+  const s = sandbox(t);
+  const repoDir = fileURLToPath(new URL('..', import.meta.url)); // tools/dispatcher inside the repo
+  const link = path.join(s.local, 'looks-outside');
+  let linked = true;
+  try { fs.symlinkSync(repoDir, link, 'junction'); } catch { linked = false; }
+  if (linked) {
+    try { assert.throws(() => boardKey({ CROSSWALK_POLLER_KEY_FILE: path.join(link, 'roster.json') }), /outside the repo/); } finally {
+      fs.unlinkSync(link); // remove the link itself before the sandbox cleanup, so nothing can ever recurse into the repo
+    }
+  }
+  // The helper with an injected realpath, so the rule is tested on every platform.
+  const repo = path.resolve('/repo');
+  const realpath = (p) => (p.startsWith(path.resolve('/elsewhere')) ? p.replace(path.resolve('/elsewhere'), repo) : p);
+  assert.throws(() => boardKey({ CROSSWALK_POLLER_KEY_FILE: '/elsewhere/key.txt' }, { realpath, repo }), /outside the repo/);
+  assert.throws(() => boardKey({ CROSSWALK_POLLER_KEY_FILE: path.join(s.local, 'missing.txt') }), /ENOENT|no such file/, 'a missing key file fails, it is not skipped');
+});
+
+test('N1: the documented schtasks line points at a stable checkout placeholder, never the feature worktree', () => {
+  const doc = fs.readFileSync(fileURLToPath(new URL('../../../docs/dispatcher/STAGE3.md', import.meta.url)), 'utf8');
+  const lines = doc.split('\n').filter((l) => /schtasks \/Create|run-shadow\.ps1"?$|-File .*run-shadow/.test(l));
+  assert.ok(lines.length >= 2);
+  for (const l of lines) {
+    assert.doesNotMatch(l, /\wt\|feat\/|dispatcher-stage3/i, l);
+    assert.match(l, /<STABLE_CHECKOUT>/, l);
+  }
+  assert.match(doc, /merged or pinned commit/);
+});

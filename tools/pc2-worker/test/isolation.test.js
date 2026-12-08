@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isEmployerTask, guardDecision } from '../isolation.js';
-import { harnessTasks, WORKER_DEFAULTS as D, MACHINE_PROFILES } from '../lib.js';
+import { harnessTasks, refusedTasks, WORKER_DEFAULTS as D, MACHINE_PROFILES } from '../lib.js';
 import { writeIsolationSettings, writeBoardMcpConfig } from '../worker.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -96,4 +96,12 @@ test('a review post may quote the guard\'s regex literals in backticks; words, p
   for (const f of [{ for: '`/dossier/i`' }, { brief: '`/formgen/i`' }]) assert.match(field(f), employer, JSON.stringify(f));
   for (const t of ['see `formgen`', 'list /sharepoint/i outside backticks', 'path `C:/Users/mpmmo/SharePoint/x`', '`/srv/formgen/i`', '`~/dossier/i`', '`/wjg-payroll-list/i`', '`/Acme-WJG-layoffs/i`', 'quoted `/x/i` then WJG roster'])
     assert.match(post(t), employer, t);
+});
+
+test('N3: null and primitive board rows are dropped by the trust filter, and refusedTasks does not throw on them', () => {
+  const ok = { id: 'ok1', title: 'Pickleball fix', status: 'open', for: D.harnessNames[0], by: D.trustedBy[0], via: D.trustedVia[0], created_at: '2026-12-01T00:00:00Z' };
+  const junk = [null, undefined, 0, 42, '', 'formgen', true, Symbol('x')];
+  assert.deepEqual(harnessTasks([...junk, ok]).map((t) => t.id), ['ok1']);
+  assert.doesNotThrow(() => refusedTasks([...junk, ok]));
+  assert.deepEqual(refusedTasks([...junk, ok]), []);
 });

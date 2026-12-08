@@ -153,10 +153,14 @@ The real board read (one Crosswalk session per tick) is the dominant cost and mu
 ## 8. How to run the 24 h shadow run
 **NOT INSTALLED. Starting it is an attended (owner or operator) step on PC2; nothing in this branch schedules it.**
 
+Run it from a **stable checkout of the merged or pinned commit**, never from a feature worktree (a branch checkout
+changes under the task as work continues). `<STABLE_CHECKOUT>` below is a placeholder for that folder, for example a
+clone checked out at the merged `main` commit or a pinned tag.
+
 One tick, by hand (dry run; the key comes from the wake poller's DPAPI file, only into this process):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\mslug\wt\dispatcher\tools\dispatcher\run-shadow.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File <STABLE_CHECKOUT>\tools\dispatcher\run-shadow.ps1
 ```
 
 The same tick without the wrapper (any shell; set the key in the environment first, never on the command line):
@@ -165,7 +169,7 @@ The same tick without the wrapper (any shell; set the key in the environment fir
 Every 5 minutes for the shadow run. **NOT INSTALLED: do not run this until the owner approves starting the shadow run.**
 
 ```
-schtasks /Create /TN "MuseDispatcherShadow" /SC MINUTE /MO 5 /F /TR "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\Users\mslug\wt\dispatcher\tools\dispatcher\run-shadow.ps1"
+schtasks /Create /TN "MuseDispatcherShadow" /SC MINUTE /MO 5 /F /TR "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <STABLE_CHECKOUT>\tools\dispatcher\run-shadow.ps1"
 ```
 
 Stop it: `schtasks /Delete /TN "MuseDispatcherShadow" /F` (or create `%LOCALAPPDATA%\muse-dispatcher\STOP`).
