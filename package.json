@@ -4,7 +4,7 @@
   "private": true,
   "description": "Disposable Muse + Claude Code pilot",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "test": "node --test"
   },
