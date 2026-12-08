@@ -205,7 +205,7 @@ Check 'normal scan unaffected' (@(Find-PermissiveAcl @($env:TEMP)).Count -le 1)
 `);
 });
 
-test('Test-SharedShaderCache: only Intel driver cache entries with the driver SIDs; everything else stays a finding', { skip }, () => {
+test('Test-SharedShaderCache: only Intel driver cache entries with the driver SIDs; everything else stays a finding', { skip: process.platform === 'win32' ? skip : 'Windows paths and SIDs only (CI runs Linux pwsh)' }, () => {
   const d = mkdtempSync(join(tmpdir(), 'proof-lib-'));
   const low = join(d, 'AppData', 'LocalLow');
   const hex = 'a'.repeat(64);
@@ -234,7 +234,7 @@ Check 'ACLERROR line is NOT shared' (-not (Test-SharedShaderCache "ACLERROR $low
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
-test('shader cache helpers: cache file list, per-SID deny detection, write probe that never writes', { skip }, () => {
+test('shader cache helpers: cache file list, per-SID deny detection, write probe that never writes', { skip: process.platform === 'win32' ? skip : 'icacls is Windows-only (CI runs Linux pwsh)' }, () => {
   const d = mkdtempSync(join(tmpdir(), 'proof-lib-'));
   const low = join(d, 'AppData', 'LocalLow');
   mkdirSync(low, { recursive: true });
