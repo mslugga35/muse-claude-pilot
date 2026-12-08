@@ -68,3 +68,27 @@ Leave `DISPATCHER_LIVE` unset (default), or create `STOP` in the dispatcher home
 
 ## Lessons learned
 Keep the decision pure and the write atomic: every concurrency and crash test then reduces to "one transaction, one key".
+
+## Review round 1 (PR #43, Adversarial Evaluator + Security Engineer: CHANGES REQUIRED)
+Fixed on the same branch, one test per finding in `tools/dispatcher/test/stage3-review.test.js` (each failed before
+its fix, except 9/9b: the schema race did not reproduce, the fix is defensive). Bug classes and fixes:
+1. Isolation drift (fail-open): the local regex is gone; the dispatcher uses the worker's `isEmployerTask` (now over
+   every text field: title, details, blocked, note, repo, project, labels, assignee; plus the word "employer", task-only
+   so the run guard does not block the worker's own "employer-isolated" note) and a small extra list.
+2. ACKED terminal / lost tasks: the ACK must still hold and come from an eligible holder; otherwise REQUEUE (new
+   generation) or CONFLICT. Board claims need `claimed_by` + a fresh `claimed_at`. Reopened tasks are requeued.
+3. Stale outbox: every action is re-checked against the current board before sending, else CANCELLED + audited.
+4. Unbounded retries: delivery tries capped (5, with backoff) then FAILED + one escalation; send success only on
+   `true`/`{ ok: true }`; at most 2 moves per task, then PARK.
+5. Concurrent delivery: per-action atomic claim with a lease; a 4-process test sees exactly one send.
+6. Dry run no longer closes actions (`dry_at`), so the cutover to live still delivers.
+7. PAUSE (dispatcher and worker home) stops the tick before the board read and stops the live executor.
+8. LOCKED needs `BLOCKED:LOCKED` + a fence token, is checked after the ACK, audits once, clears `agent_ack_at`.
+9. Schema and upgrade run inside one write transaction; ALTER tolerates a duplicate column.
+10. `message.check` returns `LEDGER_ERROR` instead of throwing; hex-vs-base64 key decoding documented.
+11. Private `#db`; `recover` STILL_RUNNING and every outbox change are audited.
+12. A tick row is written on every path; per-task errors make the outcome ERROR.
+13. The meter counts every fetch during a tick, model hosts separately.
+14. Roster: future last-seen beyond 2 min skew is not available; Date/ISO accepted.
+15. Ticks and tick costs pruned after 14 days.
+Tests after round 1: `npm test` 476 / 476 pass (dispatcher files: 55 / 55).
