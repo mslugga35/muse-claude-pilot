@@ -25,21 +25,39 @@ export function mentionsEmployer(text) {
 // Task-only patterns, on top of EMPLOYER_PATTERNS, for board tasks only. Not in the run guard on purpose: there it would
 // block the worker's own required block note ("employer-isolated: owner handles directly").
 export const EMPLOYER_TASK_PATTERNS = Object.freeze([/\bemployer\b/i]);
-/** Every text field of a board task as one string (strings and string arrays only; anything else is ignored). */
+const MAX_DEPTH = 8;
+const MAX_NODES = 2000;
+/**
+ * Every string in a board task except its id, nested objects and arrays included (keys too), as one string. Each string
+ * is kept as-is (no JSON escaping, so word boundaries survive). null when the shape is cyclic, deeper than 8 levels or
+ * over 2000 values: callers must treat null as isolated (fail closed).
+ */
 export function taskText(task) {
   if (!task || typeof task !== 'object') return '';
   const parts = [];
-  for (const k of ['title', 'details', 'blocked', 'note', 'repo', 'project', 'labels', 'for']) {
-    const v = task[k];
-    if (typeof v === 'string') parts.push(v);
-    else if (Array.isArray(v)) parts.push(...v.filter((x) => typeof x === 'string'));
-  }
+  const seen = new Set();
+  let nodes = 0;
+  const walk = (v, depth) => {
+    if (++nodes > MAX_NODES || depth > MAX_DEPTH) throw new Error('too big');
+    if (typeof v === 'string') { parts.push(v); return; }
+    if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') { parts.push(String(v)); return; }
+    if (!v || typeof v !== 'object') return;
+    if (seen.has(v)) throw new Error('cyclic');
+    seen.add(v);
+    for (const [k, x] of Object.entries(v)) { if (!Array.isArray(v)) parts.push(k); walk(x, depth + 1); }
+    seen.delete(v);
+  };
+  try {
+    seen.add(task);
+    for (const [k, v] of Object.entries(task)) if (k !== 'id') { parts.push(k); walk(v, 1); }
+  } catch { return null; }
   return parts.join('\n');
 }
-/** True when a board task is employer / job-search work (any text field: title, details, blocked, note, repo, project, labels, assignee). */
+/** True when a board task is employer / job-search work: any field but the id, at any depth. Unreadable shapes count (fail closed). */
 export function isEmployerTask(task) {
+  if (!task || typeof task !== 'object') return false;
   const s = taskText(task);
-  return mentionsEmployer(s) || EMPLOYER_TASK_PATTERNS.some((re) => re.test(s));
+  return s === null || mentionsEmployer(s) || EMPLOYER_TASK_PATTERNS.some((re) => re.test(s));
 }
 
 // Reviews-only rules for a dedicated identity (owner v52). Second layer behind the run's own tool list: exact command forms and
