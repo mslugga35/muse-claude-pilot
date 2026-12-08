@@ -92,3 +92,15 @@ its fix, except 9/9b: the schema race did not reproduce, the fix is defensive). 
 14. Roster: future last-seen beyond 2 min skew is not available; Date/ISO accepted.
 15. Ticks and tick costs pruned after 14 days.
 Tests after round 1: `npm test` 476 / 476 pass (dispatcher files: 55 / 55).
+
+## Review round 3 (PR #43, final round)
+M1 isolation re-broadened (oracle-hcm, hcm-communicate, unanchored wjg; "Oracle HCM absence report" is skipped).
+N1/C3 a bad or partial read never closes assignments or cancels actions; a reopen within 1 h keeps its move count.
+N2 every column added since stage 2 is upgraded in place; a5ae8c5 dry-run rows go back to QUEUED, real sends to SENT.
+N3/C2 a board claim of unknown or more-than-5-min-future age is held (CLAIM_AGE_UNKNOWN). N4 claims honor backoff.
+N5 isolation scans every non-id field at any depth; unscannable shapes are isolated. N6 live mode needs workerHome; the
+fetch meter's restore is idempotent; exactly-once delivery relies on the board's idempotency_key (documented).
+Tests: one or more per item in `tools/dispatcher/test/stage3-round3.test.js`, all failing before the fixes.
+Not changed: the worker's own `boardSkip()` also trusts a future-dated harness post until its time + 2 h (same clock
+class). It fails closed for the worker (no duplicate run), so it was left as is; the dispatcher inherits it for
+harness-post ACKs only.
