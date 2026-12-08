@@ -1,0 +1,147 @@
+// Employer isolation, enforced in code (owner 2026-12-04): WJG/Formgen/employer and job-search work never reaches the
+// autonomous worker, whatever the prompt says. Two layers, both deterministic:
+//   1. isEmployerTask(task): the worker refuses such a task before any AI run (decideRun never picks it).
+//   2. guard.js: a PreToolUse hook on every tool call of the headless run. Any tool input that names an employer path or
+//      system, any non-board MCP tool, file: URLs, and any change to the guard or Claude settings is blocked (exit 2).
+//      Unreadable input or a crash is blocked too (fail closed).
+// This is defence in depth. The real boundary is the OS: worker-identity.ps1 runs the worker as its own standard Windows
+// user, which cannot read Matt's profile (employer folders, ~/.secrets, browser profiles, Credential Manager) at all.
+// Personal projects with similar words stay allowed: oracle-hcm-tables / hcm-tables.com is Matt's own site.
+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const EMPLOYER_PATTERNS = Object.freeze([
+  /sharepoint/i, /formgen/i, /\bwjg/i, /oracle-hcm-suite/i, /power[\s_-]?automate/i, /dataverse/i, /power[\s_-]?apps/i,
+  /safety[\s_-]?forms?\b/i, /lockout[\s_-]?tagout/i, /\bloto\b/i, /dossier/i, /job[\s_-]?search/i, /\binterview(s|ing)?\b/i,
+  /hcm[\s_-]?communicate/i, /\.wjg/i, /wjgei/i,
+]);
+
+export function mentionsEmployer(text) {
+  const s = String(text || '');
+  return EMPLOYER_PATTERNS.some((re) => re.test(s));
+}
+
+/** True when a board task is employer / job-search work (title, details or any text field). */
+export function isEmployerTask(task) {
+  if (!task || typeof task !== 'object') return false;
+  return mentionsEmployer([task.title, task.details, task.blocked, task.note].filter(Boolean).join('\n'));
+}
+
+// Reviews-only rules for a dedicated identity (owner v52). Second layer behind the run's own tool list: exact command forms and
+// exact board actions, so text planted in a pull request cannot steer the run to another task, repo, room or person.
+const TASK_READ = ['list', 'get', 'status'];
+const TASK_OWN = ['claim', 'release', 'done', 'block'];
+const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
+const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?)$/i;
+// The owner's project list (repos.json next to config.json; the worker can read it, not change it): ["repo", ...]. Anything not listed,
+// and anything with an employer name whatever the list says, is refused. No list = no work. The GitHub key's own repository list is the
+// second, separate lock.
+export function readRepos(json) {
+  let o; try { o = JSON.parse(String(json).replace(/^\uFEFF/, '')); } catch { o = null; }
+  return Array.isArray(o) ? o.filter(repoOk) : [];
+}
+export function repoOk(r) {
+  if (typeof r !== 'string' || !/^[A-Za-z0-9][\w.-]{0,99}$/.test(r) || mentionsEmployer(r)) return false;
+  const s = r.toLowerCase().replace(/[-_.]/g, ''); // my_wjg-app, oracle_hcm_suite...
+  return !/wjg|griffin|sharepoint|formgen|powerautomate|powerapps|dataverse|jobsearch|interview|oeresearch/.test(s) && !(s.includes('oraclehcm') && s !== 'oraclehcmtables'); // hcm-tables.com is the owner's own site
+}
+export function reviewAllowed(title, repos) {
+  const r = reviewRepo(title).toLowerCase();
+  return !!r && (repos || []).some((x) => x.toLowerCase() === r);
+}
+// Controlled development (owner v55): the files no run may change (they run code, steer agents or hold secrets).
+export function parseDevTask(title, repos) {
+  const m = /^\s*\[DEV\]\s+mslugga35\/([A-Za-z0-9][\w.-]*):\s+(\S.*)$/.exec(String(title || ''));
+  return m && (repos || []).includes(m[1]) && repoOk(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
+}
+export function forbiddenPath(rel) {
+  const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces
+  if (parts.some((p) => !p || p.includes(':') || p.includes('~') || ['.git', '.github', '.claude', '.husky', '.vscode', '.devcontainer', 'node_modules'].includes(p))) return true;
+  return /^(\.gitmodules|\.lfsconfig|\.gitattributes|\.gitconfig|\.mcp\.json|claude(\.local)?\.md|agents\.md|codeowners|\.npmrc|\.env(\..*)?|\.dev\.vars(\..*)?)$/.test(parts[parts.length - 1]);
+}
+/** Is this an ordinary file inside the run's own clone? */
+export function editableFile(file, root) {
+  if (!root || typeof file !== 'string' || !path.win32.isAbsolute(file)) return false;
+  const rel = path.win32.relative(path.win32.resolve(root), path.win32.resolve(file));
+  return !!rel && !rel.startsWith('..') && !path.win32.isAbsolute(rel) && !forbiddenPath(rel);
+}
+/** Read, Glob and Grep of a development run stay inside its own clone: what it reads can end up in a public repo. */
+function readsInside(tool, input, root) {
+  const inside = (p) => {
+    if (typeof p !== 'string' || /^[\\/]{2}/.test(p)) return false;
+    const rel = path.win32.relative(path.win32.resolve(root), path.win32.resolve(root, p));
+    return !rel.startsWith('..') && !path.win32.isAbsolute(rel);
+  };
+  if (/^read$/i.test(tool)) return inside(input.file_path);
+  if (input.path !== undefined && !inside(input.path)) return false;
+  return [/^glob$/i.test(tool) ? input.pattern : undefined, input.glob].every((g) => g === undefined || (typeof g === 'string' && !/\.\.|^[\\/~]|:/.test(g)));
+}
+const READ_KEYS = ['action', 'crosswalk', 'peek', 'scope', 'filter', 'cursor', 'budget_tokens', 'limit', 'query', 'agent'];
+const REPO = '-R mslugga35/[A-Za-z0-9][A-Za-z0-9._-]*';
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function reviewReaderPath() { return fileURLToPath(new URL('./gh-file.js', import.meta.url)).replace(/\\/g, '/'); }
+const BASH_FORMS = [
+  new RegExp(`^gh pr view \\d{1,6} ${REPO}( --json [A-Za-z,]+)?$`),
+  new RegExp(`^gh pr diff \\d{1,6} ${REPO}( --name-only)?$`),
+  new RegExp(`^gh pr checks \\d{1,6} ${REPO}$`),
+  new RegExp(`^node ${escapeRe(reviewReaderPath())} [A-Za-z0-9][A-Za-z0-9._-]* [0-9a-f]{7,40} ([A-Za-z0-9._@/-]+|"[A-Za-z0-9._@()[\\] /-]+")$`),
+];
+/** The one repo a review task is about, from its title. A review run can read that repo and no other. */
+export function reviewRepo(title) {
+  return (/^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#\d{1,6}\b/i.exec(String(title || '')) || [])[1] || '';
+}
+// Read from its fixed position in the two command forms, never searched for: a quoted path may contain spaces and "-R".
+const READER_REPO = new RegExp(`^node ${escapeRe(reviewReaderPath())} ([\\w.-]+) `);
+const commandRepo = (c) => (/^gh pr [a-z]+ \d+ -R mslugga35\/([\w.-]+)(?: |$)/.exec(c) || READER_REPO.exec(c) || [])[1];
+function reviewBlock(tool, input, taskId, devRoot, repo) {
+  if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
+    if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
+    if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
+    if (/^mcp__/i.test(tool)) return 'a development run has no board access'; // its edits can end up in a public repo; fixed code claims, reports and closes the task
+  }
+  if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed';
+  if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
+  if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, release, block or finish its own task';
+  if (tool === 'mcp__crosswalk__post') {
+    // The daily numbers are posted by fixed code only; a run may not imitate them or take their one-per-day key.
+    if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*daily-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
+    if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
+    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^claude code pc[12]$/i.test(input.agent))) return 'a post may only carry the worker\'s own name';
+    if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
+    if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
+    if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && POST_FOR.test(n))) return 'posts may only be addressed to Muse or Pilot Harness';
+  }
+  if (tool === 'mcp__crosswalk__read' && (!['all', 'new', 'search'].includes(input.action) || !['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
+  if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
+  if (tool === 'Bash' && (!repo || String(commandRepo(input.command)).toLowerCase() !== repo.toLowerCase())) return 'a review may only read the repo its own task names';
+  return null;
+}
+
+/** Hook decision for one PreToolUse payload: { block: bool, reason }. */
+// legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
+// taskId = the run's own board task (dedicated identity); without it no task can be claimed or changed.
+export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '' } = {}) {
+  let p;
+  try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
+  if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
+  const tool = String(p.tool_name || '');
+  const blob = JSON.stringify(p.tool_input ?? {}) + ' ' + tool;
+  // Only the board's MCP server may be used (Gmail, Drive, other connectors can reach employer mail and files).
+  const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
+  if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
+  if (!legacy) {
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo);
+    if (why) return { block: true, reason: `isolation-guard: ${why}` };
+    // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
+    if (/^(bash|read|glob|grep)$/i.test(tool) && /changes-key|~\d+[\\/]|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
+  }
+  // No local files through the web tools.
+  if (/^web(fetch|search)$/i.test(tool) && /file:/i.test(blob)) return { block: true, reason: 'isolation-guard: file: URLs are not allowed' };
+  // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off), nor its
+  // stored keys or the helper that reads the board key.
+  if (/isolation(-settings)?\.js(on)?|guard\.js|board-headers|[\\/]+\.claude[\\/]+settings|disableAllHooks|muse-ops-worker[\\/]+(app|isolation|config|board-mcp|creds)/i.test(blob)) return { block: true, reason: 'isolation-guard: the worker may not change its guard or settings' };
+  if (mentionsEmployer(blob)) return { block: true, reason: 'isolation-guard: employer-isolated (WJG/Formgen/employer or job-search). This worker never touches that work; block the task with the note "employer-isolated: owner handles directly".' };
+  return { block: false };
+}
+

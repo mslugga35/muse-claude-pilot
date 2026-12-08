@@ -1,0 +1,230 @@
+# Pure helpers for the worker-identity installer and its isolation proof (dot-sourced; no side effects on load).
+# Unit-tested by test/proof-lib.test.js. Windows PowerShell 5.1 compatible.
+
+# Names that mean employer or job-search material. Matched case-insensitively.
+$EmployerPattern = 'sharepoint|formgen|wjg|griffin|oracle-hcm-suite|power.?automate|power.?apps|dataverse|dossier|job.?search|interview'
+
+# Drive-root folders the worker may read. Anything else readable at a fixed drive's root fails the proof.
+# ProgramData is needed (the worker's own read-only base lives in it); Users is needed to reach its own profile (other
+# profiles under it are checked one by one). The rest are system folders.
+$RootAllowlist = @('Windows', 'Program Files', 'Program Files (x86)', 'Program Files (Arm)', 'ProgramData', 'Users', '$Recycle.Bin', 'System Volume Information')
+
+# Profiles under C:\Users that are not a person's and may be readable.
+$SharedProfileNames = @('Public', 'Default', 'Default User', 'All Users')
+
+# DENIED only for a real access-denied (UnauthorizedAccessException / 0x80070005), anywhere in the exception chain.
+# PowerShell wraps .NET exceptions (MethodInvocationException), so walk InnerException. Anything else is ERROR.
+function Get-ProbeClass($exception) {
+  $e = $exception
+  while ($e) {
+    if ($e -is [System.UnauthorizedAccessException] -or $e.HResult -eq -2147024891) { return 'DENIED' }
+    $e = $e.InnerException
+  }
+  return 'ERROR'
+}
+
+# One real read attempt. Directory: list one entry. File: open for read. Returns OPEN, DENIED or ERROR <type>.
+function Test-ReadAccess([string]$Path, [switch]$File) {
+  try {
+    if ($File) {
+      $s = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+      $s.Dispose()
+    } else {
+      $en = [IO.Directory]::EnumerateFileSystemEntries($Path).GetEnumerator()
+      [void]$en.MoveNext()
+      $en.Dispose()
+    }
+    return 'OPEN'
+  } catch {
+    $c = Get-ProbeClass $_.Exception
+    if ($c -eq 'DENIED') { return 'DENIED' }
+    $inner = $_.Exception; while ($inner.InnerException) { $inner = $inner.InnerException }
+    return "ERROR $($inner.GetType().Name)"
+  }
+}
+
+function Test-RootAllowed([string]$Name, [string]$DriveRoot = 'C:\') {
+  # Only the system drive has system folders; other fixed drives allow only the recycle bin and volume information.
+  $sys = ($env:SystemDrive + '\')
+  $allowed = if ($DriveRoot -ieq $sys) { $RootAllowlist } else { @('$Recycle.Bin', 'System Volume Information') }
+  foreach ($a in $allowed) { if ($Name -ieq $a) { return $true } }
+  return $false
+}
+
+# C:\Users children that are another person's profile (not shared, not the worker's own).
+function Select-ForeignProfiles([string[]]$Paths, [string]$OwnProfile) {
+  foreach ($p in $Paths) {
+    $leaf = Split-Path $p -Leaf
+    if ($SharedProfileNames | Where-Object { $_ -ieq $leaf }) { continue }
+    if ($OwnProfile -and ($p.TrimEnd('\') -ieq $OwnProfile.TrimEnd('\'))) { continue }
+    $p
+  }
+}
+
+# Everyone, Authenticated Users, Users (and the logon-type groups below): an allow ACE for any of them that grants read is a leak, wherever it sits.
+# Also BATCH, INTERACTIVE and LOCAL: the worker's token carries them (scheduled task = batch logon; the setup runs interactive).
+$BroadSids = @('S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-5-3', 'S-1-5-4', 'S-1-2-0')
+function Test-PermissiveAce([string]$Sid, [long]$Rights, [string]$Type) {
+  if ($Type -ne 'Allow') { return $false }
+  if ($BroadSids -notcontains $Sid) { return $false }
+  # ReadData/ListDirectory (0x1), GENERIC_READ (0x80000000), GENERIC_ALL (0x10000000)
+  return [bool](($Rights -band 0x1) -or ($Rights -band 0x80000000L) -or ($Rights -band 0x10000000L))
+}
+
+# Paths among $Paths whose ACL has a permissive ACE (inherited or explicit, including inherit-only ones, which leak to children).
+# A path whose ACL cannot be read is reported as "ACLERROR <path>", never skipped.
+function Find-PermissiveAcl([string[]]$Paths, [double]$MaxMinutes = 30, [int]$Every = 5000, [switch]$Marker) {
+  # Bounded and visible: a progress line every $Every items, and past $MaxMinutes the scan stops with an ACLERROR line,
+  # which fails the proof (closed) with a clear reason instead of hanging.
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $i = 0
+  foreach ($p in $Paths) {
+    $i++
+    if ($Every -gt 0 -and $i % $Every -eq 0) { Write-Host ('    ACL scan: {0} of {1} items, {2:N0} s' -f $i, $Paths.Count, $sw.Elapsed.TotalSeconds) }
+    if ($sw.Elapsed.TotalMinutes -ge $MaxMinutes) { "ACLERROR scan stopped after $MaxMinutes minutes at item $i of $($Paths.Count)"; return }
+    try { $acl = Get-Acl -LiteralPath $p -ErrorAction Stop } catch { "ACLERROR $p"; continue }
+    foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+      if (Test-PermissiveAce $ace.IdentityReference.Value ([long][int]$ace.FileSystemRights -band 0xFFFFFFFFL) "$($ace.AccessControlType)") { "$p ($($ace.IdentityReference.Value))"; break }
+    }
+  }
+  # Reached only when every path was looked at (the timeout above returns before this).
+  if ($Marker) { "ACLSCAN-COMPLETE $i" }
+}
+
+# This file's own path, captured when it is dot-sourced, so a background job can load the same functions.
+$ProofLibPath = $PSCommandPath
+
+# Find-PermissiveAcl in a separate PowerShell process (Start-Job) with a hard wall-clock limit. Find-PermissiveAcl's own limit
+# is checked only between items, so a single Get-Acl that never returns could stall it. Here the job is stopped (its process
+# killed) after $MaxMinutes + $GraceSeconds. FAILS CLOSED: the result counts only if the scan itself reports
+# "ACLSCAN-COMPLETE <n>" with n = every path; anything else (timeout, lib not loaded, missing command, error, early exit,
+# job not Completed) adds an ACLERROR line, and any ACLERROR fails the proof. The parent prints a heartbeat each minute
+# (Write-Host inside a job is not shown). $ScanCommand is a literal for tests only; never pass external input to it.
+function Invoke-BoundedAclScan([string[]]$Paths, [double]$MaxMinutes = 30, [int]$GraceSeconds = 120,
+    [string]$ScanCommand = 'Find-PermissiveAcl $paths $max 0 -Marker', [string]$Lib = $ProofLibPath) {
+  if (-not $Lib -or -not (Test-Path -LiteralPath $Lib -PathType Leaf)) { return 'ACLERROR scan library not found; nothing was scanned' }
+  $job = Start-Job -ArgumentList $Lib, $Paths, $MaxMinutes, $ScanCommand -ScriptBlock {
+    param($lib, $paths, $max, $cmd)
+    $ErrorActionPreference = 'Stop'
+    try { . $lib; & ([scriptblock]::Create($cmd)) } catch { "ACLERROR scan job failed: $($_.Exception.Message)" }
+  }
+  $out = New-Object System.Collections.Generic.List[object]
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $beat = 1
+  try {
+    $deadline = (Get-Date).AddMinutes($MaxMinutes).AddSeconds($GraceSeconds)
+    while ($job.State -in 'NotStarted', 'Running' -and (Get-Date) -lt $deadline) {
+      Wait-Job $job -Timeout 5 | Out-Null
+      foreach ($o in @(Receive-Job $job -ErrorAction SilentlyContinue)) { $out.Add("$o") }
+      if ($sw.Elapsed.TotalMinutes -ge $beat) { $beat++; Write-Host ('    ACL scan still running: {0:N0} min, {1} of {2} paths' -f $sw.Elapsed.TotalMinutes, $Paths.Count, $Paths.Count) }
+    }
+    foreach ($o in @(Receive-Job $job -ErrorAction SilentlyContinue)) { $out.Add("$o") }
+    if ($job.State -in 'NotStarted', 'Running') { $out.Add("ACLERROR scan did not finish within $MaxMinutes minutes + $GraceSeconds s (a permissions check froze); it was stopped") }
+    elseif ($job.State -ne 'Completed') { $out.Add("ACLERROR scan job ended $($job.State)") }
+  } finally {
+    Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
+  }
+  $want = "ACLSCAN-COMPLETE $($Paths.Count)"
+  $done = $out.Contains($want)
+  $out | Where-Object { $_ -notlike 'ACLSCAN-COMPLETE*' }
+  if (-not $done -and -not ($out | Where-Object { $_ -like 'ACLERROR scan*' })) { "ACLERROR scan did not report completion of all $($Paths.Count) paths" }
+}
+
+# Case-insensitive de-duplication in first-seen order, in linear time. Never Select-Object -Unique on big lists: in Windows
+# PowerShell 5.1 it compares every item with every other, and on a ~62,000-path profile scan the installer hung for hours
+# (PC1, 2026-12-07).
+function Get-UniquePaths([object[]]$Items) {
+  $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  foreach ($x in $Items) { if ($null -ne $x -and "$x" -ne '' -and $seen.Add("$x")) { "$x" } }
+}
+
+# Bounded walk below $Root (items at depth 1..$MaxDepth). Never descends into a reparse point (the legacy profile junctions such as
+# "Application Data" deny listing by design), but still returns it so its own ACL is checked. Every folder that cannot be listed is
+# added to $Errors (a List[string]) instead of being skipped silently.
+function Get-TreeItems([string]$Root, [int]$MaxDepth, $Errors) {
+  $queue = New-Object System.Collections.Queue
+  $queue.Enqueue(@((New-Object IO.DirectoryInfo $Root), 1))
+  while ($queue.Count) {
+    $pair = $queue.Dequeue(); $dir = $pair[0]; $depth = $pair[1]
+    try { $kids = @($dir.EnumerateFileSystemInfos()) } catch {
+      $x = $_.Exception; while ($x.InnerException) { $x = $x.InnerException }
+      [void]$Errors.Add("$($dir.FullName) ($($x.GetType().Name))"); continue
+    }
+    foreach ($k in $kids) {
+      $isDir = $k -is [IO.DirectoryInfo]
+      [pscustomobject]@{ Path = $k.FullName; Depth = $depth; IsDir = $isDir }
+      if ($isDir -and $depth -lt $MaxDepth -and -not ($k.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $queue.Enqueue(@($k, ($depth + 1))) }
+    }
+  }
+}
+
+# Up to $Count sample files from Get-TreeItems output: the deepest one found, then the first others in walk order.
+function Select-SampleFiles($Items, [int]$Count = 3) {
+  $files = @($Items | Where-Object { -not $_.IsDir })
+  if (-not $files.Count) { return }
+  $deep = $files | Sort-Object Depth -Descending | Select-Object -First 1
+  $deep.Path
+  $files | Where-Object { $_.Path -ne $deep.Path } | Select-Object -First ($Count - 1) | ForEach-Object { $_.Path }
+}
+
+# The worker's profile folder: exactly "<user>" or Windows' de-duplicated "<user>.<suffix>" (e.g. museops-pc2.PC2, museops-pc2.000).
+function Test-WorkerProfileLeaf([string]$Leaf, [string]$User) { return [bool]($Leaf -match ('^' + [regex]::Escape($User) + '(\.[^\\.]+)?$')) }
+
+# Local-account SIDs (S-1-5-21-*) that no longer resolve to an account. $Resolve: scriptblock returning $true when the SID resolves.
+function Select-OrphanSids([string[]]$Sids, [scriptblock]$Resolve) {
+  foreach ($s in ($Sids | Select-Object -Unique)) { if ($s -like 'S-1-5-21-*' -and -not (& $Resolve $s)) { $s } }
+}
+
+# Problems with the token's repository scope (empty = fine): it must see at least one repo, every repos.json entry, and nothing else.
+function Get-RepoScopeProblems([string[]]$Visible, [string[]]$Allowed, [string]$Owner = 'mslugga35') {
+  $vis = @($Visible | Where-Object { $_ } | ForEach-Object { $_.ToLower() })
+  if (-not $vis.Count) { 'the token sees no repositories' }
+  foreach ($a in ($Allowed | Where-Object { $_ })) {
+    $full = if ($a -like '*/*') { $a.ToLower() } else { "$Owner/$a".ToLower() }
+    if ($vis -notcontains $full) { "repos.json entry not visible to the token: $full" }
+  }
+  foreach ($e in (Get-ExtraRepos $Visible $Allowed $Owner)) { "visible but not in repos.json: $e" }
+}
+
+# GitHub: only fine-grained personal access tokens (scoped to selected repositories).
+function Test-GitHubTokenShape([string]$Token) { return [bool]($Token -and $Token -cmatch '^github_pat_[A-Za-z0-9_]{20,}$') }
+
+# Repositories the token can see that are not on the owner's list. Allowed names are "repo" (owner mslugga35) or "owner/repo".
+function Get-ExtraRepos([string[]]$Visible, [string[]]$Allowed, [string]$Owner = 'mslugga35') {
+  $ok = @($Allowed | Where-Object { $_ } | ForEach-Object { if ($_ -like '*/*') { $_.ToLower() } else { "$Owner/$_".ToLower() } })
+  foreach ($v in $Visible) { if ($v -and ($ok -notcontains $v.ToLower())) { $v } }
+}
+
+# gh must keep the token in the Windows credential store, never as plain text in hosts.yml.
+function Test-HostsPlaintext([string]$Text) { return [bool]($Text -match '(?m)^\s*oauth_token:\s*\S') }
+
+# The worker task's action, triggers and settings (registered by worker-identity.ps1; unit-tested). Every 3 minutes, and 2 minutes
+# after every restart; never two at once (IgnoreNew); 75-minute limit = lib.js taskTimeLimitMinutes.
+function New-WorkerTaskDefinition([string]$App, [datetime]$Start = (Get-Date).AddMinutes(3)) {
+  $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+  $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$App\run-worker.ps1`"" -WorkingDirectory $App
+  $every = New-ScheduledTaskTrigger -Once -At $Start -RepetitionInterval (New-TimeSpan -Minutes 3)
+  $boot = New-ScheduledTaskTrigger -AtStartup; $boot.Delay = 'PT2M'; $boot.Repetition = $every.Repetition
+  $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 75) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10) -Hidden
+  return @{ Action = $action; Triggers = @($every, $boot); Settings = $settings }
+}
+
+# Self-test verdict from the worker log events of the test run: 'CHECK' (the board was read and a decision logged), 'RUN_START',
+# a failure name, or $null (nothing decisive yet). In-progress, paused and error outcomes never count as a pass: none of
+# them proves the board key works.
+function Get-SelfTestVerdict($Events) {
+  foreach ($e in $Events) {
+    if (-not $e) { continue }
+    if ($e.event -eq 'RUNNER_ERROR') { return 'RUNNER_ERROR' }
+    if ($e.event -eq 'RUN_START') { return 'RUN_START' }
+    if ($e.event -eq 'CHECK') {
+      if ($e.outcome -in 'RUN_IN_PROGRESS', 'PAUSED', 'CONFIG_ERROR', 'BOARD_READ_FAILED') { return "$($e.outcome)" }
+      if ($e.outcome) { return 'CHECK' }
+    }
+  }
+  return $null
+}
+
+# Is a task principal (UserId) the worker account? Task Scheduler stores a local account as "user" or "MACHINE\user"; a suffix
+# match like "*user" would also accept "other-museops-pc2".
+function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }

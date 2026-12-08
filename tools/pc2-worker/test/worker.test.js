@@ -15,6 +15,7 @@ const NOON = T('2026-11-25T17:00:00Z'); // 12:00 ET
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`,
   created_at: '2026-11-24T10:00:00Z', ...extra });
 const empty = () => ({ runs: [], attempts: {} });
+const onPace = { windows: { seven_day: { utilization: 0, resetsAt: Date.parse('2027-01-01T00:00:00Z') } } }; // fresh reading far from any pace limit
 
 test('only open tasks for the harness count, oldest first; ids validated', () => {
   const rows = [task('b2', { created_at: '2026-11-25T01:00:00Z' }), task('a1'), task('c3', { for: 'Muse' }),
@@ -53,7 +54,7 @@ test('empty queue: one idle check per Eastern day after 08:00 ET, never more', (
 });
 
 test('runs the oldest task, then respects the gap, the retry delay and the per-task cap', () => {
-  let s = empty();
+  let s = { ...empty(), limits: onPace };
   const rows = [task('a1'), task('b2', { created_at: '2026-11-25T01:00:00Z' })];
   const d1 = decideRun({ now: NOON, openRows: rows, state: s });
   assert.deepEqual([d1.action, d1.taskId], ['RUN', 'a1']);
@@ -70,7 +71,7 @@ test('runs the oldest task, then respects the gap, the retry delay and the per-t
 });
 
 test('no fixed daily cap: 6+ runs keep going; only the runaway fuse (Eastern date) stops a loop', () => {
-  let s = empty();
+  let s = { ...empty(), limits: onPace };
   for (let i = 0; i < 6; i += 1) s = recordStart(s, `x${i}`, new Date(+T('2026-11-25T13:10:00Z') + i * 30 * 60000));
   assert.equal(decideRun({ now: T('2026-11-25T23:00:00Z'), openRows: [task('a1')], state: s }).action, 'RUN', 'owner: never stop at six');
   for (let i = 6; i < D.fuseRunsPerDay; i += 1) s = recordStart(s, `x${i}`, new Date(+T('2026-11-25T13:10:00Z') + i * 60000));
@@ -271,9 +272,9 @@ test('a NEW LOW_MEMORY stretch after a different skip logs LOW_MEMORY_STREAK aga
   const h = home(); fs.writeFileSync(path.join(h, 'worker-prompt.md'), 'x'); const sp = fakeSpawn(0);
   const at = (m) => new Date(+NOON + m * 60 * 1000);
   const check = (m) => checkOnce({ home: h, now: at(m), env, spawnImpl: sp.impl, readTasks: async () => [task('a1')], freeMemImpl: () => 600 * 1048576 });
-  for (const m of [0, 10, 20]) await check(m);
+  for (const m of [0, 10, 20, 27]) await check(m);
   fs.writeFileSync(path.join(h, 'PAUSE'), ''); await check(30); fs.rmSync(path.join(h, 'PAUSE'));
-  for (const m of [40, 50, 60]) await check(m);
+  for (const m of [40, 50, 60, 67]) await check(m);
   const lines = fs.readFileSync(path.join(h, 'worker.log'), 'utf8').split('\n').filter((l) => l.includes('"LOW_MEMORY_STREAK"'));
   assert.equal(lines.length, 2, 'one line per stretch');
 });
@@ -347,8 +348,8 @@ test('inactivity: consecutive same-reason checks merge into one period; daily mi
   s = recordSkip(s, 'ALL_WAITING_ON_OTHERS', new Date(+NOON + 70 * 60000));
   assert.equal(s.periods.length, 3);
   const sum = inactivitySummary(s, '2026-11-25');
-  assert.deepEqual(sum.minutesByReason, { ALL_WAITING_ON_OTHERS: 70, LIMIT_PAUSE: 10 });
-  assert.deepEqual(sum.periods.map((p) => [p.reason, p.minutes]), [['ALL_WAITING_ON_OTHERS', 60]]);
+  assert.deepEqual(sum.minutesByReason, { ALL_WAITING_ON_OTHERS: 56, LIMIT_PAUSE: 3 });
+  assert.deepEqual(sum.periods.map((p) => [p.reason, p.minutes]), [['ALL_WAITING_ON_OTHERS', 53]]);
 });
 
 test('checkOnce: streams output, stores the live usage reading, next check pauses on a refusal; skips are logged as periods', async () => {
@@ -409,6 +410,24 @@ test('G2 a task whose last 3 runs failed is blocked until new feedback; a succes
   assert.equal(withFb.taskId, 'a1');
 });
 
+test('G2 blocks found while picking are reported on the RUN result (review of bdd50cb)', () => {
+  const runs = [0, 1, 2].map((i) => failed('a1', new Date(+NOON - (30 - i * 8) * H)));
+  const now = new Date(+NOON + 100 * H);
+  // a1 is in the DEPLOY lane, so it is examined (and G2-blocked) before the never-attempted b2 is picked.
+  const d = decideRun({ now, openRows: [task('a1', { title: 'DEPLOY t a1' }), task('b2')], state: withRuns(runs, { a1: { count: 1, lastAt: runs[2].startedAt } }) });
+  assert.equal(d.action, 'RUN'); assert.equal(d.taskId, 'b2');
+  assert.deepEqual(d.blocked, { a1: { failures: 3 } });
+});
+
+test('feedback runs skip the maxAttemptsPerTask cap but are still counted by recordStart', () => {
+  const board = [{ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: '[MUSE] REVISION for t a1 (a1)', when: 'Today, Wed, Nov 25, 5:00pm EST' }];
+  const state = { runs: [], attempts: { a1: { count: D.maxAttemptsPerTask, lastAt: '2026-11-25T12:00:00Z' } } };
+  const now = T('2026-11-25T23:00:00Z');
+  assert.equal(decideRun({ now, openRows: [task('a1')], boardRows: board, state }).taskId, 'a1', 'new feedback runs even at the attempts cap');
+  assert.notEqual(decideRun({ now, openRows: [task('a1')], state }).action, 'RUN', 'falsifier: without feedback the cap holds');
+  assert.equal(recordStart(state, 'a1', now).attempts.a1.count, D.maxAttemptsPerTask + 1, 'the feedback run is still counted');
+});
+
 test('G3 exponential backoff: retry after 6 h, then 12 h after two failures in a row', () => {
   const t0 = T('2026-11-25T08:00:00Z');
   const one = withRuns([failed('a1', t0)], { a1: { count: 1, lastAt: t0.toISOString() } });
@@ -462,8 +481,8 @@ test('G6 owner-visible alerts: fuse hit, breaker opened, daily ceiling hit and b
   for (const r of ['FUSE', 'CIRCUIT_OPEN', 'TASK_DAILY_CEILING']) st = recordSkip(st, r, NOON);
   st.blocked = { a1: { since: NOON.toISOString(), failures: 3 } };
   const u = usageSummary(st, '2026-11-25');
-  assert.deepEqual(u.alerts, { fuseHit: true, circuitOpened: true, taskDailyCeilingHit: true, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
-  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, circuitOpened: false, taskDailyCeilingHit: false, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
+  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
+  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
 });
 
 test('checkOnce: a blocked task is logged once as TASK_BLOCKED and listed in usage-summary.json; repeated failures stop retries', async () => {
