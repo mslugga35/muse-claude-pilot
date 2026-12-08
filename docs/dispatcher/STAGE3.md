@@ -3,7 +3,7 @@
 Status: **code and tests only. Ships disabled. Nothing is scheduled, installed or live.** Spec: `REQUIREMENTS.md`.
 Builds on stage 2 (`ledger.js`, `message.js`, `shadow.js`). Risk tier: Medium while dry-run; the change that turns
 the live executor on is High (it sends board posts) and needs its own review and owner approval.
-Revised after review rounds 1 and 3 (PR #43): see section 9.
+Revised after review rounds 1 and 3 (PR #43): see sections 10-11. Shadow-run entry point: section 8.
 
 ## 1. What it does
 One tick (every 3-5 min, no model call):
@@ -12,9 +12,12 @@ One tick (every 3-5 min, no model call):
    `BOARD_READ_FAILED`: nothing is decided from it.
 3. For each open task, inside ONE SQLite transaction (`BEGIN IMMEDIATE`): read its assignment and lease, call the pure
    router `route()`, write the decision, its audit line and any outbound action.
-4. Assignments whose task is no longer open become `CLOSED`, but only from a complete (not truncated), non-empty read:
-   an empty list while assignments exist is treated as a bad read, so one bad read cannot close everything and set off
-   a requeue storm on the next good one.
+4. Assignments whose task is no longer open become `CLOSED`, but only from a complete (not truncated), non-empty read.
+   An empty list is treated as a bad read (like a truncated one): nothing is closed and no queued action is cancelled,
+   so one bad read cannot set off a requeue storm on the next good one.
+   **Known limitation:** when the LAST open task closes, the read is empty, so that assignment is not marked `CLOSED`
+   (and its queued actions wait) until some other task is open again; at that point it is closed and its actions are
+   cancelled as `NOT_OPEN`. A reopen of that task is still caught, through its `created_at`/`reopened_at` signature.
 5. Deliver due actions: claim each one atomically, re-check it against the board just read, then hand it to the
    executor. On a truncated read, an action whose task is not in the snapshot is skipped this tick (not cancelled). `STOP` is checked again before each action.
 6. Record the tick and its cost (wall time, CPU, bytes read, network calls, model calls). The tick row is always
@@ -126,7 +129,7 @@ Measured on PC2 (ARM64, Node 24), simulated 24 h at one tick per 5 min, 20 open 
 The real board read (one Crosswalk session per tick) is the dominant cost and must be measured in the shadow run.
 
 ## 7. Still needed before it goes live
-1. A scheduled entry point for `dispatchTick` (not written: stage 3 must not schedule anything) and a real `send()`
+1. Scheduling the entry point (`tools/dispatcher/tick.js` exists, section 8; it is NOT scheduled) and a real `send()`
    wired to Crosswalk with the dispatcher's own least-privilege key (never the owner's), passing `idempotency_key`.
 2. A roster source (agents' last-seen times), read-only. Confirm Crosswalk task fields `claimed_by` / `claimed_at` /
    `reopened_at`; the ACK and reopen rules assume them.
@@ -147,7 +150,40 @@ The real board read (one Crosswalk session per tick) is the dominant cost and mu
 | 8 | Minimal idle cost | `idleCostReport` over 24 h; model calls = 0 (measured by the fetch meter) |
 | 9 | Owner, status, audit per task | Every routed task has an `assignments` row (agent, state) and an `audit` trail |
 
-## 8. Rollback
+## 8. How to run the 24 h shadow run
+**NOT INSTALLED. Starting it is an attended (owner or operator) step on PC2; nothing in this branch schedules it.**
+
+One tick, by hand (dry run; the key comes from the wake poller's DPAPI file, only into this process):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\mslug\wt\dispatcher\tools\dispatcher\run-shadow.ps1
+```
+
+The same tick without the wrapper (any shell; set the key in the environment first, never on the command line):
+`node tools/dispatcher/tick.js` (optional `--roster <file>`; default `tools/dispatcher/roster.json`).
+
+Every 5 minutes for the shadow run. **NOT INSTALLED: do not run this until the owner approves starting the shadow run.**
+
+```
+schtasks /Create /TN "MuseDispatcherShadow" /SC MINUTE /MO 5 /F /TR "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\Users\mslug\wt\dispatcher\tools\dispatcher\run-shadow.ps1"
+```
+
+Stop it: `schtasks /Delete /TN "MuseDispatcherShadow" /F` (or create `%LOCALAPPDATA%\muse-dispatcher\STOP`).
+
+What it does and touches:
+- Reads the board with the read-only poller key through the stage 2 shadow's read path (`readOpenTasks` in
+  `tools/pc2-worker/worker.js`). No board writes: the wrapper removes `DISPATCHER_LIVE`, and `tick.js` wires no
+  sender, so it is a dry run even if `DISPATCHER_LIVE=1` were set (logged as "live requested; no sender in stage 3").
+- Writes only `%LOCALAPPDATA%\muse-dispatcher\`: `dispatch.db` (its own ledger, separate from the stage 2
+  `ledger.db`), `ticks.log` (one JSON line per tick: outcome, mode, ms, decisions by type, action results, network
+  and model calls) and `scorecard-<ET date>.json` (rewritten every tick: ticks, longest tick gap, outcomes, audit event
+  counts, idle cost; the REQUIREMENTS section 7 fields it cannot measure yet are listed under `notMeasured`).
+- The key is read from `CROSSWALK_POLLER_KEY`, or from a file named by `CROSSWALK_POLLER_KEY_FILE` that must be
+  outside the repo. It is never printed: every log line and the scorecard are scrubbed of it.
+- Roster: `tools/dispatcher/roster.json` (Muse, Claude Code PC1, Claude Code PC2, the PC2 worker). PC2's liveness is
+  the worker's `state.json` modification time; Muse is wakeable; PC1 is neither until its worker runs unattended.
+
+## 9. Rollback
 - It is off unless `DISPATCHER_LIVE=1`. Unset it: every action is refused and stays queued (or use the dry run).
 - `STOP` or `PAUSE` file in the dispatcher home (or the worker home): the tick stops before reading the board.
 - Code: revert the stage 3 commits. The upgrade is **not purely additive**: it adds columns in place (stage 2 code
@@ -155,14 +191,14 @@ The real board read (one Crosswalk session per tick) is the dominant cost and mu
   sends get `state = 'SENT'`). Code from before that upgrade would read those dry-run rows as still pending, so after a
   rollback below round 1, use a fresh ledger file or keep `DISPATCHER_LIVE` unset.
 
-## 9. Review round 1 (PR #43) changes
+## 10. Review round 1 (PR #43) changes
 Shared isolation list on every field; ACK only while it holds and only from an eligible holder (CONFLICT otherwise);
 requeue on release and reopen; pre-send re-check and cancellation; bounded delivery retries and a move cap with PARK;
 atomic per-action claims; dry run no longer closes actions; PAUSE honored; structured LOCKED marker; schema created in
 one write transaction; `message.check` returns `LEDGER_ERROR` instead of throwing; private db handle; a tick row on
 every path; a real model-call meter; roster skew; history pruning. One test per item in `test/stage3-review.test.js`.
 
-## 10. Review round 3 (PR #43) changes
+## 11. Review round 3 (PR #43) changes
 Isolation re-broadened (any Oracle HCM, HCM Communicate, unanchored wjg) and widened to every non-id field at any depth,
 failing closed on unscannable shapes; no CLOSED marks from empty, malformed or truncated reads, and a reopen within 1 h
 keeps its moves; truncated reads skip (never cancel) actions for unlisted tasks; every column added since stage 2 is

@@ -80,6 +80,11 @@ export class Ledger {
 
   get(taskId) { return this.#db.prepare('SELECT * FROM leases WHERE task_id = ?').get(checkId(taskId)); }
   events(taskId) { return this.#db.prepare('SELECT event FROM audit WHERE task_id = ? ORDER BY id').all(checkId(taskId)).map((r) => r.event); }
+  /** Audit events by type in [from, to): the daily scorecard's dispatch, retry, escalation and delivery counts. */
+  auditCounts(from, to) {
+    return Object.fromEntries(this.#db.prepare('SELECT event, COUNT(*) AS n FROM audit WHERE at >= ? AND at < ? GROUP BY event ORDER BY event')
+      .all(+from, +to).map((r) => [r.event, r.n]));
+  }
   auditTrail(taskId) {
     return this.#db.prepare('SELECT at, event, machine, fence, detail FROM audit WHERE task_id = ? ORDER BY id').all(checkId(taskId))
       .map((r) => ({ ...r, detail: r.detail ? JSON.parse(r.detail) : null }));

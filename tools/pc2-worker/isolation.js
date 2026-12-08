@@ -55,7 +55,7 @@ export function taskText(task) {
 }
 /** True when a board task is employer / job-search work: any field but the id, at any depth. Unreadable shapes count (fail closed). */
 export function isEmployerTask(task) {
-  if (!task || typeof task !== 'object') return false;
+  if (!task || typeof task !== 'object') return true; // not a task object: fail closed (callers drop such rows anyway)
   const s = taskText(task);
   return s === null || mentionsEmployer(s) || EMPLOYER_TASK_PATTERNS.some((re) => re.test(s));
 }

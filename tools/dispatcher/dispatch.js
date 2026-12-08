@@ -115,7 +115,9 @@ export async function dispatchTick({ ledger, home, readTasks, roster = [], now =
     try { board = await readTasks(meter); } catch { return finish('BOARD_READ_FAILED'); }
     if (!Array.isArray(board?.open)) return finish('BOARD_READ_FAILED'); // malformed: decide nothing from it
     const open = board.open;
-    const complete = !open.truncated;
+    // Complete = not truncated and not empty: an empty list is far more likely a bad read than every task closing at
+    // once, so it is treated like a partial read (nothing is closed, no queued action is cancelled).
+    const complete = !open.truncated && open.length > 0;
     try { ledger.pruneSeen(now, SEEN_TTL); ledger.pruneHistory(now, cfg.keepHistoryMs); } catch { errors += 1; }
     for (const task of open) {
       if (flagged(dirs, 'STOP')) return finish('STOP_FLAG');
@@ -129,7 +131,7 @@ export async function dispatchTick({ ledger, home, readTasks, roster = [], now =
     }
     // A task that left the open list is CLOSED, so a later reopen is routed again. Only from a complete, non-empty read:
     // an empty list while assignments exist is far more likely a bad read than every task closing at once.
-    if (complete && open.length) { try { ledger.closeMissing(open.map((t) => String(t?.id)), now); } catch { errors += 1; } }
+    if (complete) { try { ledger.closeMissing(open.map((t) => String(t?.id)), now); } catch { errors += 1; } }
     const snapshot = new Map(open.filter((t) => typeof t?.id === 'string').map((t) => [t.id, t]));
     const claimer = randomUUID();
     // Deliver what is due, including actions a crashed earlier tick queued but never sent. Same key every time.
