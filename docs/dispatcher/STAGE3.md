@@ -3,17 +3,20 @@
 Status: **code and tests only. Ships disabled. Nothing is scheduled, installed or live.** Spec: `REQUIREMENTS.md`.
 Builds on stage 2 (`ledger.js`, `message.js`, `shadow.js`). Risk tier: Medium while dry-run; the change that turns
 the live executor on is High (it sends board posts) and needs its own review and owner approval.
-Revised after review round 1 (PR #43): see section 9.
+Revised after review rounds 1 and 3 (PR #43): see section 9.
 
 ## 1. What it does
 One tick (every 3-5 min, no model call):
 1. `STOP` or `PAUSE` file in the dispatcher home or the worker home? Stop before reading anything (`STOP_FLAG` / `PAUSED`).
-2. Read the board once (the worker's `readOpenTasks` shape: `{ open, rows }`).
+2. Read the board once (the worker's `readOpenTasks` shape: `{ open, rows }`). A read whose `open` is not an array is
+   `BOARD_READ_FAILED`: nothing is decided from it.
 3. For each open task, inside ONE SQLite transaction (`BEGIN IMMEDIATE`): read its assignment and lease, call the pure
    router `route()`, write the decision, its audit line and any outbound action.
-4. Assignments whose task is no longer open become `CLOSED` (skipped when the read was truncated).
+4. Assignments whose task is no longer open become `CLOSED`, but only from a complete (not truncated), non-empty read:
+   an empty list while assignments exist is treated as a bad read, so one bad read cannot close everything and set off
+   a requeue storm on the next good one.
 5. Deliver due actions: claim each one atomically, re-check it against the board just read, then hand it to the
-   executor. `STOP` is checked again before each action.
+   executor. On a truncated read, an action whose task is not in the snapshot is skipped this tick (not cancelled). `STOP` is checked again before each action.
 6. Record the tick and its cost (wall time, CPU, bytes read, network calls, model calls). The tick row is always
    written, even when something failed; any error makes the outcome `ERROR`, never `IDLE`.
 
@@ -30,9 +33,11 @@ Checked in this order:
 1. Bad task id: `SKIP(BAD_ID)`.
 2. Isolation: the worker's own shared list (`isEmployerTask` in `tools/pc2-worker/isolation.js`: SharePoint, Formgen,
    WJG, oracle-hcm-suite, Power Automate, Dataverse, Power Apps, safety forms, lockout-tagout, LOTO, dossier, job
-   search, interview, HCM Communicate, "employer") plus `claritev|mycheatsheet|dossier|job-search|interview`, over every
-   text field (title, details, blocked, note, repo, project, labels, assignee): `SKIP(ISOLATED)`, no ledger trace.
-   The owner's own oracle-hcm-tables is not employer work and is routed.
+   search, interview, HCM Communicate, "employer") plus `claritev|mycheatsheet|dossier|job-search|interview|oracle-hcm|
+   hcm-communicate|wjg` (unanchored), over every field except the id, nested objects and arrays and their keys included
+   (description, body, notes, summary, tags, url, label objects, ...): `SKIP(ISOLATED)`, no ledger trace. A task shape
+   that cannot be scanned (cyclic, deeper than 8 levels, over 2000 values) counts as isolated. Fail closed throughout:
+   any Oracle HCM text is isolated, including the owner's own oracle-hcm-tables (he hands those over himself).
 3. Class from the assignee (`for`), using the worker's own `names.js` rules:
    - owner / Matt: `SKIP(OWNER_TASK)`. Owner tasks are never assigned to an agent.
    - Muse / lilSlug: class `muse`, agent `Muse`.
@@ -46,7 +51,8 @@ Checked in this order:
    check, so a lock never downgrades a live ACK.
 7. Claim-guard lock (section 4): `LOCKED`. Any other blocked note: `SKIP(BLOCKED)`. `after` in the future: `SKIP(NOT_YET)`.
 8. Not yet assigned: `ASSIGN` to an available eligible agent, else to the pinned one.
-9. The task reopened (assignment `CLOSED`, or `created_at`/`reopened_at` changed): `REQUEUE` from scratch (moves reset).
+9. The task reopened: `created_at`/`reopened_at` changed, or the assignment was `CLOSED`. `REQUEUE` from scratch
+   (moves reset) only if it was closed for over 1 h; a reopen within 1 h keeps its move count (parks if out of moves).
 10. It was `ACKED` (or in `CONFLICT`) but nobody holds it now (released, failed, claim cleared, claim gone stale):
     `REQUEUE` to the same agent if still eligible, new generation, fresh window. Not lost, not terminal.
 11. Assigned, no agent-ACK: wait until `next_retry_at`, then `RETRY` (attempts 2 and 3; deadlines +5, +10, +20 min),
@@ -55,11 +61,11 @@ Checked in this order:
 12. **At most `maxMoves` (2) reassignments/requeues per task**, then `PARK`: it stays with the coordinator, no more
     notices (no PC1/PC2 ping-pong). A pinned task has no other agent, so after escalation it parks.
 
-An agent is available when `wakeable`, or seen in the last 15 min and not more than 2 min in the future (clock skew).
+An agent is available when `wakeable`, or seen in the last 15 min and not more than 5 min in the future (clock skew).
 `lastSeenAt` may be ms, a `Date` or an ISO string.
 
 Defaults (`ROUTE_DEFAULTS`): `ackWindowMs` 5 min, `maxAttempts` 3, `escalateGraceMs` 10 min, `maxMoves` 2,
-`liveWindowMs` 15 min, `skewMs` 2 min, `boardAckHorizonMs` 2 h, `lockRecheckMs` 10 min, `maxSendTries` 5,
+`liveWindowMs` 15 min, `skewMs` 5 min, `reopenGraceMs` 1 h, `boardAckHorizonMs` 2 h, `lockRecheckMs` 10 min, `maxSendTries` 5,
 `sendBackoffMs` 1 min, `sendLeaseMs` 2 min, `keepHistoryMs` 14 days.
 
 ## 3. ACK definitions
@@ -69,7 +75,8 @@ Both are rows in `assignments` and lines in `audit`, with timestamps.
 - **agent-ACK** (`agent_ack_at`, audit `AGENT_ACK`), only while it still holds:
   - a live ledger lease (HELD, not expired) whose machine is eligible;
   - a board claim with `claimed_by` naming an eligible agent and `claimed_at` within 2 h (a bare `status: claimed`
-    without a claimer does not count);
+    without a claimer does not count). A `claimed_by` whose `claimed_at` is missing, unparseable or more than 5 min in
+    the future is `SKIP(CLAIM_AGE_UNKNOWN)`: held, never ACKed, never re-notified (fail closed);
   - the PC2 harness's own IN PROGRESS / RECEIVED / awaiting-review post, as the worker's `boardSkip()` reads it (2 h).
   When the ACK goes away the task is requeued (section 2, step 10). `agent_ack_at` is cleared on lock, conflict,
   reassign and requeue. `agentAckMs` = `agent_ack_at - assigned_at`.
@@ -93,8 +100,10 @@ Both are rows in `assignments` and lines in `audit`, with timestamps.
 - States: `QUEUED` → `SENT` | `CANCELLED` | `FAILED`. Every change is audited (`ACTION_SENT`, `ACTION_DRY_RUN`,
   `ACTION_CANCELLED`, `SEND_RETRY`, `SEND_FAILED`).
 - **One sender per action:** a dispatcher claims the row (`claimed_until`, `claimer`) in a write transaction before
-  sending; only that claimer can settle it. If it crashes mid-send, the hold lapses after 2 min and the action is sent
-  by the next tick under the same key (the board must dedupe on `idempotency_key`).
+  sending, and only once its backoff (`next_try_at`) has passed; only that claimer can settle it. If it crashes
+  mid-send, the hold lapses after 2 min and the next tick sends again under the same key. **Exactly once on the board
+  therefore relies on the board refusing a second post/task with the same `idempotency_key`**; without that, a crash
+  in the middle of a send can produce one duplicate.
 - **Re-check before send** (`actionCheck`, against the board read in the same tick): the task must still be open,
   routable (not isolated, owner, closed, untrusted, locked or blocked), in the same generation; a notify must be the
   current attempt for the current assignee and not yet ACKed. Otherwise `CANCELLED` with the reason.
@@ -102,7 +111,7 @@ Both are rows in `assignments` and lines in `audit`, with timestamps.
   1, 2, 4, 8 min; after 5 tries the action is `FAILED` and one `escalate` (tag `af`) is queued.
 - Kinds: `notify`, `update` (reassign: change `for`), `escalate`, and `claim` (reserved; claiming is the agent's own act).
 - Executors: `dryRunExecutor` (default) shows each action once (`dry_at`) and leaves it `QUEUED`, so a later live run
-  still delivers what is still valid. `liveExecutor({ home, env, send, workerHome })` refuses (not counted as a try)
+  still delivers what is still valid. `liveExecutor({ home, env, send, workerHome })` (workerHome is required: the worker's STOP/PAUSE count) refuses (not counted as a try)
   unless `DISPATCHER_LIVE=1` and no `STOP`/`PAUSE` file, and calls the injected `send()`. Stage 3 has **no real
   `send()`**; no test reaches a real service.
 
@@ -141,7 +150,10 @@ The real board read (one Crosswalk session per tick) is the dominant cost and mu
 ## 8. Rollback
 - It is off unless `DISPATCHER_LIVE=1`. Unset it: every action is refused and stays queued (or use the dry run).
 - `STOP` or `PAUSE` file in the dispatcher home (or the worker home): the tick stops before reading the board.
-- Code: revert the stage 3 commits. The ledger's new tables are additive; stage 2 code ignores them.
+- Code: revert the stage 3 commits. The upgrade is **not purely additive**: it adds columns in place (stage 2 code
+  ignores them and the new tables) and rewrites a5ae8c5-era outbox rows (a dry run's `sent_at` moves to `dry_at`, real
+  sends get `state = 'SENT'`). Code from before that upgrade would read those dry-run rows as still pending, so after a
+  rollback below round 1, use a fresh ledger file or keep `DISPATCHER_LIVE` unset.
 
 ## 9. Review round 1 (PR #43) changes
 Shared isolation list on every field; ACK only while it holds and only from an eligible holder (CONFLICT otherwise);
@@ -149,3 +161,11 @@ requeue on release and reopen; pre-send re-check and cancellation; bounded deliv
 atomic per-action claims; dry run no longer closes actions; PAUSE honored; structured LOCKED marker; schema created in
 one write transaction; `message.check` returns `LEDGER_ERROR` instead of throwing; private db handle; a tick row on
 every path; a real model-call meter; roster skew; history pruning. One test per item in `test/stage3-review.test.js`.
+
+## 10. Review round 3 (PR #43) changes
+Isolation re-broadened (any Oracle HCM, HCM Communicate, unanchored wjg) and widened to every non-id field at any depth,
+failing closed on unscannable shapes; no CLOSED marks from empty, malformed or truncated reads, and a reopen within 1 h
+keeps its moves; truncated reads skip (never cancel) actions for unlisted tasks; every column added since stage 2 is
+upgraded in place with an outbox backfill; a board claim of unknown or far-future age fails closed
+(`CLAIM_AGE_UNKNOWN`, 5 min skew); `claimAction` honors `next_try_at`; live mode requires `workerHome`; the fetch
+meter never restores a null `fetch`. Tests: `test/stage3-round3.test.js`.
