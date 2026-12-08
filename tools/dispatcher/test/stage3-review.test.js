@@ -111,10 +111,11 @@ test('3: a queued notify for a task since made isolated, owner or closed is canc
   for (const change of [(x) => ({ ...x, title: 'Formgen batch' }), (x) => ({ ...x, for: 'owner' }), () => null, (x) => ({ ...x, blocked: 'BLOCKED:LOCKED fence=g-1' })]) {
     const k = ticker(t);
     const { sent, send } = counting();
-    k.setOpen(task('toc1'));
+    const keep = task('keep9', { for: 'owner' }); // keeps the read non-empty: an empty read is a bad read (skip, not cancel)
+    k.setOpen(task('toc1'), keep);
     await k.run(0, { executor: liveExecutor({ home: k.home, workerHome: k.home, env: {}, send }) }); // not live: stays queued
     const changed = change(task('toc1'));
-    if (changed) k.setOpen(changed); else k.setOpen();
+    if (changed) k.setOpen(changed, keep); else k.setOpen(keep);
     const r = await k.run(1, { executor: liveExecutor({ home: k.home, workerHome: k.home, env: { DISPATCHER_LIVE: '1' }, send }) });
     assert.deepEqual(sent, []);
     assert.equal(r.actions[0]?.result, 'CANCELLED');

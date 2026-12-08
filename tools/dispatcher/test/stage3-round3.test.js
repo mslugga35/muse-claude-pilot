@@ -187,3 +187,26 @@ test('N6: live mode needs the worker home; the fetch meter restores fetch once a
   other();
   assert.equal(globalThis.fetch, real);
 });
+
+// Verification nits
+test('A1: an empty read while assignments exist skips queued actions (never cancels them) and closes nothing', async (t) => {
+  const k = ticker(t);
+  const sent = [];
+  const notLive = liveExecutor({ home: k.home, workerHome: k.home, env: {}, send: async () => ({ ok: true }) });
+  const live = liveExecutor({ home: k.home, workerHome: k.home, env: { DISPATCHER_LIVE: '1' }, send: async (a) => { sent.push(a.key); return { ok: true }; } });
+  k.setOpen(task('a1a'));
+  await k.run(0, { executor: notLive });
+  k.setOpen();
+  const r = await k.run(1, { executor: live });
+  assert.deepEqual(r.actions, []);
+  assert.equal(k.ledger.outbox()[0].state, 'QUEUED');
+  assert.equal(k.ledger.assignment('a1a').state, 'PENDING');
+  k.setOpen(task('a1a'));
+  await k.run(2, { executor: live });
+  assert.deepEqual(sent, ['notify:a1a:g1:PC1:a1']);
+});
+
+test('A3: isEmployerTask fails closed on anything that is not a task object', () => {
+  for (const v of [null, undefined, 'formgen', 42, true]) assert.equal(isEmployerTask(v), true, String(v));
+  assert.equal(route({ task: null, roster: ROSTER, now: T0 }).type, 'SKIP');
+});
