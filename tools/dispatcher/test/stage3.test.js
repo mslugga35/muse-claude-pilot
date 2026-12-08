@@ -79,7 +79,7 @@ test('owner tasks are never assigned to an agent, and leave nothing to send', as
 });
 
 test('isolated (employer / job-search) tasks are skipped and leave no trace in the ledger', async (t) => {
-  const words = ['SharePoint list', 'Formgen 9A', 'WJG form', 'oracle-hcm-suite purge', 'HCM Communicate', 'safety forms', 'dossier',
+  const words = ['SharePoint list', 'Formgen 9A', 'WJG form', 'oracle-hcm report', 'Oracle HCM absence report', 'oracle-hcm-suite purge', 'HCM Communicate', 'safety forms', 'dossier',
     'job search', 'interview prep', 'Claritev', 'mycheatsheet'];
   for (const w of words) assert.equal(decide(task('iso1', { title: w })).reason, 'ISOLATED', w);
   assert.equal(isIsolated(task('iso2', { details: 'see the formgen repo' })), true);
@@ -177,7 +177,7 @@ test('retry idempotency: the same key yields one action, and a failed send is re
   const board = new Map(); // a board that dedupes on idempotency_key, like Crosswalk
   let calls = 0;
   const send = async (a) => { calls += 1; if (calls === 1) throw new Error('board down'); board.set(a.key, (board.get(a.key) || 0) + 1); return { ok: true }; };
-  const ex = liveExecutor({ home: s.home, env: { DISPATCHER_LIVE: '1' }, send });
+  const ex = liveExecutor({ home: s.home, workerHome: s.home, env: { DISPATCHER_LIVE: '1' }, send });
   const tickOnce = (m) => dispatchTick({ ledger: l, home: s.home, executor: ex, now: at(m), roster: ROSTER, readTasks: async () => ({ open: [task('idem1')], rows: [] }) });
   assert.equal((await tickOnce(1)).actions[0].result, 'FAILED');
   assert.equal((await tickOnce(2)).actions[0].result, 'SENT');
@@ -276,11 +276,11 @@ test('the stop flag halts the live executor; without DISPATCHER_LIVE=1 nothing i
   const open = [task('stp1'), task('stp2', { for: PC2 })];
   const run = (ex, m) => dispatchTick({ ledger: l, home: s.home, roster: ROSTER, executor: ex, now: at(m), readTasks: async () => ({ open, rows: [] }) });
   assert.equal(chooseExecutor({ home: s.home, env: {}, send }).mode, 'dry-run');
-  assert.equal(chooseExecutor({ home: s.home, env: { DISPATCHER_LIVE: '1' }, send }).mode, 'live');
-  const notLive = liveExecutor({ home: s.home, env: {}, send });
+  assert.equal(chooseExecutor({ home: s.home, workerHome: s.home, env: { DISPATCHER_LIVE: '1' }, send }).mode, 'live');
+  const notLive = liveExecutor({ home: s.home, workerHome: s.home, env: {}, send });
   assert.deepEqual((await run(notLive, 0)).actions.map((a) => a.result), ['NOT_LIVE', 'NOT_LIVE']);
   // The flag appears after the first send: the second action is not sent and stays queued.
-  const live = liveExecutor({ home: s.home, env: { DISPATCHER_LIVE: '1' }, send: async (a) => { await send(a); fs.writeFileSync(path.join(s.home, 'STOP'), ''); return { ok: true }; } });
+  const live = liveExecutor({ home: s.home, workerHome: s.home, env: { DISPATCHER_LIVE: '1' }, send: async (a) => { await send(a); fs.writeFileSync(path.join(s.home, 'STOP'), ''); return { ok: true }; } });
   const r = await run(live, 1);
   assert.equal(r.outcome, 'STOP_FLAG');
   assert.equal(sent, 1);

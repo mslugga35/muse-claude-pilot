@@ -20,6 +20,8 @@ const MODEL_HOST = /(^|\.)(anthropic\.com|claude\.ai|openai\.com)$/i;
 const active = new Set();
 let realFetch = null;
 function hostOf(input) { try { return new URL(typeof input === 'string' ? input : input?.url ?? String(input)).hostname; } catch { return ''; } }
+/** Count every fetch made while the meter is active. Returns restore(); calling it twice is harmless. */
+export function instrumentFetch(meter) { return instrument(meter); }
 function instrument(meter) {
   if (active.size === 0) {
     realFetch = globalThis.fetch;
@@ -33,7 +35,13 @@ function instrument(meter) {
     };
   }
   active.add(meter);
-  return () => { active.delete(meter); if (active.size === 0) { globalThis.fetch = realFetch; realFetch = null; } };
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    active.delete(meter);
+    if (active.size === 0 && realFetch) { globalThis.fetch = realFetch; realFetch = null; } // never put back a null fetch
+  };
 }
 /** readTasks may also report bytes it read without fetch (net(bytes) adds one call). */
 export function makeMeter() {
@@ -51,8 +59,10 @@ export const dryRunExecutor = Object.freeze({ mode: 'dry-run', async execute() {
  * returns true or { ok: true }; anything else is a failed try. Refused (not a try, stays queued) unless
  * env.DISPATCHER_LIVE === '1' and no STOP / PAUSE file is in the dispatcher home or the worker home.
  */
-export function liveExecutor({ home, env = process.env, send, workerHome = null }) {
+export function liveExecutor({ home, env = process.env, send, workerHome }) {
   if (typeof send !== 'function') throw new Error('live executor needs send()');
+  // The worker's STOP/PAUSE files must be honored too, so live mode cannot start without knowing where they are.
+  if (typeof workerHome !== 'string' || !workerHome.trim()) throw new Error('live executor needs workerHome');
   return {
     mode: 'live',
     async execute(action) {
@@ -69,7 +79,7 @@ export function liveExecutor({ home, env = process.env, send, workerHome = null 
 }
 
 /** Pick the executor from the environment. Without DISPATCHER_LIVE=1 it is always the dry run. */
-export function chooseExecutor({ home, env = process.env, send, workerHome = null }) {
+export function chooseExecutor({ home, env = process.env, send, workerHome }) {
   return env.DISPATCHER_LIVE === '1' && typeof send === 'function' ? liveExecutor({ home, env, send, workerHome }) : dryRunExecutor;
 }
 
@@ -103,7 +113,9 @@ export async function dispatchTick({ ledger, home, readTasks, roster = [], now =
     if (flagged(dirs, 'PAUSE')) return finish('PAUSED');
     let board;
     try { board = await readTasks(meter); } catch { return finish('BOARD_READ_FAILED'); }
-    const open = Array.isArray(board?.open) ? board.open : [];
+    if (!Array.isArray(board?.open)) return finish('BOARD_READ_FAILED'); // malformed: decide nothing from it
+    const open = board.open;
+    const complete = !open.truncated;
     try { ledger.pruneSeen(now, SEEN_TTL); ledger.pruneHistory(now, cfg.keepHistoryMs); } catch { errors += 1; }
     for (const task of open) {
       if (flagged(dirs, 'STOP')) return finish('STOP_FLAG');
@@ -115,14 +127,17 @@ export async function dispatchTick({ ledger, home, readTasks, roster = [], now =
       } catch (e) { errors += 1; r = { decision: { type: 'ERROR', reason: String(e.message).slice(0, 80) } }; } // one bad row never stops the tick
       decisions.push({ taskId: String(task?.id).slice(0, 20), ...r.decision });
     }
-    // A task that left the open list is CLOSED, so a later reopen is routed again. Never on a truncated read.
-    if (!open.truncated) { try { ledger.closeMissing(open.map((t) => String(t?.id)), now); } catch { errors += 1; } }
+    // A task that left the open list is CLOSED, so a later reopen is routed again. Only from a complete, non-empty read:
+    // an empty list while assignments exist is far more likely a bad read than every task closing at once.
+    if (complete && open.length) { try { ledger.closeMissing(open.map((t) => String(t?.id)), now); } catch { errors += 1; } }
     const snapshot = new Map(open.filter((t) => typeof t?.id === 'string').map((t) => [t.id, t]));
     const claimer = randomUUID();
     // Deliver what is due, including actions a crashed earlier tick queued but never sent. Same key every time.
     for (const a of ledger.pendingActions(now, { includeDry: executor.mode !== 'dry-run' })) {
       if (flagged(dirs, 'STOP')) return finish('STOP_FLAG');
-      if (!ledger.claimAction(a.key, claimer, now, cfg.sendLeaseMs)) continue; // another dispatcher has it
+      // A partial read says nothing about a task it does not list: leave its action queued for a complete read.
+      if (!complete && !snapshot.has(a.taskId)) continue;
+      if (!ledger.claimAction(a.key, claimer, now, cfg.sendLeaseMs)) continue; // another dispatcher has it, or backing off
       const task = snapshot.get(a.taskId);
       const stale = actionCheck({ action: a, task, assignment: ledger.assignment(a.taskId), now, cfg });
       let outcome;

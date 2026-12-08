@@ -24,7 +24,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS assignments (task_id TEXT PRIMARY KEY, agent TEXT, state TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1,
     moves INTEGER NOT NULL DEFAULT 0, attempt INTEGER NOT NULL DEFAULT 0, board_sig TEXT, first_seen_at INTEGER NOT NULL, assigned_at INTEGER,
     notified_at INTEGER, next_retry_at INTEGER, escalated_at INTEGER, reassigned_from TEXT, dispatch_ack_at INTEGER, agent_ack_at INTEGER,
-    fence_token TEXT, recheck_at INTEGER);
+    fence_token TEXT, recheck_at INTEGER, closed_at INTEGER);
   CREATE TABLE IF NOT EXISTS outbox (key TEXT PRIMARY KEY, task_id TEXT NOT NULL, kind TEXT NOT NULL, agent TEXT, payload TEXT,
     created_at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'QUEUED', tries INTEGER NOT NULL DEFAULT 0, next_try_at INTEGER,
     claimed_until INTEGER, claimer TEXT, dry_at INTEGER, sent_at INTEGER, result TEXT);
@@ -32,6 +32,13 @@ const SCHEMA = `
     bytes_read INTEGER NOT NULL, net_calls INTEGER NOT NULL, model_calls INTEGER NOT NULL, actions INTEGER NOT NULL);
   CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
   CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;`;
+
+const UPGRADE_COLUMNS = [
+  ['leases', 'beats', 'INTEGER NOT NULL DEFAULT 0'], ['audit', 'detail', 'TEXT'],
+  ['assignments', 'moves', 'INTEGER NOT NULL DEFAULT 0'], ['assignments', 'board_sig', 'TEXT'], ['assignments', 'closed_at', 'INTEGER'],
+  ['outbox', 'state', "TEXT NOT NULL DEFAULT 'QUEUED'"], ['outbox', 'next_try_at', 'INTEGER'], ['outbox', 'claimed_until', 'INTEGER'],
+  ['outbox', 'claimer', 'TEXT'], ['outbox', 'dry_at', 'INTEGER'],
+];
 
 export class Ledger {
   #db;
@@ -43,8 +50,12 @@ export class Ledger {
     // Schema and upgrade in one write transaction, so processes opening the same file at once take turns.
     this.#tx(() => {
       this.#db.exec(SCHEMA);
-      this.#addColumn('leases', 'beats', 'INTEGER NOT NULL DEFAULT 0'); // stage 2 files: added in place, no data lost
-      this.#addColumn('audit', 'detail', 'TEXT');
+      // Older files (stage 2, and stage 3 before review round 1 at a5ae8c5): add every missing column in place.
+      for (const [table, col, type] of UPGRADE_COLUMNS) this.#addColumn(table, col, type);
+      // a5ae8c5-era outbox rows: a dry run used to set sent_at (result DRY_RUN); those were never sent, so they go back to
+      // QUEUED with dry_at. Real sends become SENT. Both statements are idempotent.
+      this.#db.exec(`UPDATE outbox SET dry_at = sent_at, sent_at = NULL, state = 'QUEUED' WHERE sent_at IS NOT NULL AND result = 'DRY_RUN';
+        UPDATE outbox SET state = 'SENT' WHERE sent_at IS NOT NULL AND state = 'QUEUED';`);
     });
   }
 
@@ -304,7 +315,7 @@ export class Ledger {
     return this.#tx(() => {
       const rows = this.#db.prepare("SELECT task_id, agent FROM assignments WHERE state NOT IN ('CLOSED')").all().filter((r) => !open.has(r.task_id));
       for (const r of rows) {
-        this.#db.prepare("UPDATE assignments SET state = 'CLOSED', next_retry_at = NULL WHERE task_id = ?").run(r.task_id);
+        this.#db.prepare("UPDATE assignments SET state = 'CLOSED', next_retry_at = NULL, closed_at = ? WHERE task_id = ?").run(+now, r.task_id);
         this.#audit(+now, 'CLOSED', r.task_id, r.agent);
       }
       return rows.length;
@@ -321,10 +332,14 @@ export class Ledger {
       .all(+now, +now, includeDry ? 1 : 0).map((r) => ({ ...r, payload: JSON.parse(r.payload) }));
   }
 
-  /** Take one action for sending. True for exactly one dispatcher; the hold lapses after leaseMs if that one crashes. */
+  /**
+   * Take one action for sending. True for exactly one dispatcher, and only once its backoff (next_try_at) has passed.
+   * The hold lapses after leaseMs if that dispatcher crashes; the next sender then repeats the send under the SAME key, so
+   * "exactly once" on the board relies on the board refusing a second post/task with the same idempotency_key.
+   */
   claimAction(key, claimer, now, leaseMs) {
     return this.#tx(() => this.#db.prepare(`UPDATE outbox SET claimed_until = ?, claimer = ? WHERE key = ? AND state = 'QUEUED'
-      AND (claimed_until IS NULL OR claimed_until <= ?)`).run(+now + leaseMs, String(claimer), key, +now).changes === 1);
+      AND (claimed_until IS NULL OR claimed_until <= ?) AND (next_try_at IS NULL OR next_try_at <= ?)`).run(+now + leaseMs, String(claimer), key, +now, +now).changes === 1);
   }
 
   /**

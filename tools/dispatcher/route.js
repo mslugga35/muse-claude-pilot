@@ -23,7 +23,8 @@ export const ROUTE_DEFAULTS = Object.freeze({
   escalateGraceMs: 10 * MIN, // after escalating, wait this long before reassigning
   maxMoves: 2, // reassignments/requeues per task (reset on reopen); then it is parked with the coordinator
   liveWindowMs: 15 * MIN, // an agent seen this recently counts as up
-  skewMs: 2 * MIN, // a last-seen time further in the future than this is not trusted
+  skewMs: 5 * MIN, // a last-seen or claimed-at time further in the future than this is not trusted
+  reopenGraceMs: 60 * MIN, // a task reopened within this of closing keeps its move count (a flapping read is not a new task)
   boardAckHorizonMs: 120 * MIN, // a board claim older than this (with no live lease) no longer counts as an ACK
   lockRecheckMs: 10 * MIN, // a LOCKED task with no lease expiry is looked at again after this
   maxSendTries: 5, // delivery attempts per outbound action, then FAILED + escalate
@@ -36,8 +37,10 @@ export const ROUTE_DEFAULTS = Object.freeze({
 
 // Employer / job-search isolation: the worker's own shared list (isolation.js, every text field) plus a few names that
 // only the dispatcher needs. Fail closed.
-const EXTRA_ISOLATED = /claritev|mycheatsheet|dossier|job[\s_-]?search|interview/i;
-export const isIsolated = (t) => isEmployerTask(t) || EXTRA_ISOLATED.test(taskText(t));
+// Deliberately broad and unanchored (wjg anywhere, any Oracle HCM): never narrowed. It also hides the owner's own
+// oracle-hcm-tables; he hands those over himself.
+const EXTRA_ISOLATED = /claritev|mycheatsheet|dossier|job[\s_-]?search|interview|oracle[\s_-]?hcm|hcm[\s_-]?communicate|wjg/i;
+export const isIsolated = (t) => { const text = taskText(t); return text === null || isEmployerTask(t) || EXTRA_ISOLATED.test(text); };
 
 const OWNER = /\b(owner|matt|mpmmorales)\b/i;
 const MUSE = /\b(muse|lilslug)\b/i;
@@ -91,8 +94,12 @@ export function lockOf(task, now, cfg = ROUTE_DEFAULTS) {
 export function agentAck(task, lease, rows, now, cfg = ROUTE_DEFAULTS) {
   if (lease && lease.state === 'HELD' && lease.expires_at > +now) return { agent: lease.machine, via: 'ledger' };
   if (typeof task.claimed_by === 'string' && task.claimed_by.trim()) {
+    // Fail closed: a claim whose age we cannot read (missing, unparseable, or further in the future than the skew) is
+    // held, never ACKed and never re-notified.
     const t = toMs(task.claimed_at);
-    if (Number.isFinite(t) && +now - t <= cfg.boardAckHorizonMs) return { agent: agentOfName(task.claimed_by), via: 'board-claim' };
+    const age = +now - t;
+    if (!Number.isFinite(t) || age < -cfg.skewMs) return { unknownAge: true };
+    if (age <= cfg.boardAckHorizonMs) return { agent: agentOfName(task.claimed_by), via: 'board-claim' };
   }
   if (rows && ['IN_PROGRESS_ELSEWHERE', 'AWAITING_REVIEW'].includes(boardSkip(task, rows, now))) return { agent: 'PC2', via: 'board-post' };
   return null;
@@ -136,6 +143,7 @@ export function route({ task, assignment: a, lease, roster = [], rows = null, no
   if (lease && lease.state === 'HELD' && !(lease.expires_at > +now)) return skip('LEASE_LAPSED'); // recover() verifies first
   // Never reassign a task someone holds. Only an eligible holder is adopted; anyone else is a conflict.
   const ack = agentAck(task, lease, rows, now, cfg);
+  if (ack && ack.unknownAge) return skip('CLAIM_AGE_UNKNOWN');
   if (ack) {
     if (!ack.agent || !cls.eligible.includes(ack.agent)) return a && a.state === 'CONFLICT' ? { type: 'ACK_PENDING', conflict: true } : { type: 'CONFLICT', ...base, holder: ack.agent, via: ack.via, to };
     return a && a.state === 'ACKED' && a.agent === ack.agent ? { type: 'ACK_PENDING', acked: true, agent: ack.agent } : { type: 'ACKED', ...base, agent: ack.agent, via: ack.via };
@@ -154,8 +162,12 @@ export function route({ task, assignment: a, lease, roster = [], rows = null, no
     return { type: 'ASSIGN', ...base, agent, why: pick() ? 'available' : 'pinned, not seen recently' };
   }
   const same = cls.eligible.includes(a.agent) ? a.agent : (pick() || cls.pinned || cls.eligible[0]);
-  if (a.state === 'CLOSED' || (a.board_sig && a.board_sig !== base.sig)) return { type: 'REQUEUE', ...base, agent: same, reset: true };
   const moved = a.moves >= cfg.maxMoves;
+  if (a.board_sig && a.board_sig !== base.sig) return { type: 'REQUEUE', ...base, agent: same, reset: true }; // a new board task under the same id
+  if (a.state === 'CLOSED') { // reopened: a fresh start only if it stayed closed a while, else it keeps its moves
+    const fresh = !(Number.isFinite(a.closed_at) && +now - a.closed_at < cfg.reopenGraceMs);
+    return !fresh && moved ? { type: 'PARK', to } : { type: 'REQUEUE', ...base, agent: same, reset: fresh };
+  }
   if (a.state === 'PARKED') return { type: 'ACK_PENDING', parked: true, agent: a.agent };
   if (a.state === 'ACKED' || a.state === 'CONFLICT') return moved ? { type: 'PARK', to } : { type: 'REQUEUE', ...base, agent: same, reset: false };
   if (a.state === 'LOCKED') return { type: 'ACK_PENDING', agent: a.agent, unlocked: true };
