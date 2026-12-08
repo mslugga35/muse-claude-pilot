@@ -55,7 +55,7 @@ test('1: isolation uses the worker\'s shared list on every field (Dataverse, LOT
   }
   assert.equal(isEmployerTask({ title: 'employer HR doc' }), true);
   assert.equal(isEmployerTask({ title: 'x', labels: ['dataverse'] }), true);
-  assert.equal(route({ task: task('own2', { title: 'oracle-hcm-tables lead form' }), roster: ROSTER, now: T0 }).type, 'ASSIGN', 'the owner\'s own site is not employer work');
+  assert.equal(route({ task: task('own2', { title: 'oracle-hcm-tables lead form' }), roster: ROSTER, now: T0 }).reason, 'ISOLATED', 'round 3: any Oracle HCM is isolated (fail closed)');
 });
 
 // 2. ACKED is not terminal; ACKs must come from an eligible assignee.
@@ -95,14 +95,14 @@ test('2c: a board claim counts only from the assignee and only while fresh', () 
 
 test('2d: a closed task that reopens is routed again from scratch', async (t) => {
   const k = ticker(t);
-  k.setOpen(task('reo1'));
+  k.setOpen(task('reo1'), task('keep1'));
   await k.run(0);
-  k.setOpen();
+  k.setOpen(task('keep1')); // a complete, non-empty read without reo1
   await k.run(1);
   assert.equal(k.ledger.assignment('reo1').state, 'CLOSED');
-  k.setOpen(task('reo1'));
-  const r = await k.run(2);
-  assert.deepEqual([r.d.type, r.d.reset], ['REQUEUE', true]);
+  k.setOpen(task('reo1'), task('keep1'));
+  const r = (await k.run(70)).r.decisions.find((d) => d.taskId === 'reo1'); // reopened after more than 1 h
+  assert.deepEqual([r.type, r.reset], ['REQUEUE', true]);
   assert.equal(k.ledger.assignment('reo1').moves, 0);
 });
 
@@ -112,10 +112,10 @@ test('3: a queued notify for a task since made isolated, owner or closed is canc
     const k = ticker(t);
     const { sent, send } = counting();
     k.setOpen(task('toc1'));
-    await k.run(0, { executor: liveExecutor({ home: k.home, env: {}, send }) }); // not live: stays queued
+    await k.run(0, { executor: liveExecutor({ home: k.home, workerHome: k.home, env: {}, send }) }); // not live: stays queued
     const changed = change(task('toc1'));
     if (changed) k.setOpen(changed); else k.setOpen();
-    const r = await k.run(1, { executor: liveExecutor({ home: k.home, env: { DISPATCHER_LIVE: '1' }, send }) });
+    const r = await k.run(1, { executor: liveExecutor({ home: k.home, workerHome: k.home, env: { DISPATCHER_LIVE: '1' }, send }) });
     assert.deepEqual(sent, []);
     assert.equal(r.actions[0]?.result, 'CANCELLED');
     assert.deepEqual(keys(k.ledger, 'CANCELLED'), ['notify:toc1:g1:PC1:a1']);
@@ -128,7 +128,7 @@ test('4a: a send that keeps failing is retried with backoff, then marked FAILED 
   for (const reply of [{}, false, undefined, { ok: 'yes' }]) {
     const k = ticker(t);
     let calls = 0;
-    const ex = liveExecutor({ home: k.home, env: { DISPATCHER_LIVE: '1' }, send: async (a) => { calls += 1; return a.kind === 'escalate' ? { ok: true } : reply; } });
+    const ex = liveExecutor({ home: k.home, workerHome: k.home, env: { DISPATCHER_LIVE: '1' }, send: async (a) => { calls += 1; return a.kind === 'escalate' ? { ok: true } : reply; } });
     k.setOpen(task('fail1', { for: 'Muse' }));
     for (let m = 0; m <= 40; m += 1) await k.run(m, { executor: ex, cfg: { ackWindowMs: 600 * 60000 } }); // no ACK retries in this window
     const box = k.ledger.outbox();
@@ -158,7 +158,7 @@ test('5: two dispatchers delivering at once send each key exactly once', async (
   const dir = new URL('..', import.meta.url).href;
   const src = `import fs from 'node:fs'; import { Ledger } from ${JSON.stringify(dir + 'ledger.js')}; import { dispatchTick, liveExecutor } from ${JSON.stringify(dir + 'dispatch.js')};
     const l = new Ledger(process.argv[1]); const task = ${JSON.stringify(task('cd1'))};
-    const ex = liveExecutor({ home: process.argv[2], env: { DISPATCHER_LIVE: '1' }, send: async (a) => { fs.appendFileSync(process.argv[3], a.key + '\\n'); await new Promise((r) => setTimeout(r, 50)); return { ok: true }; } });
+    const ex = liveExecutor({ home: process.argv[2], workerHome: process.argv[2], env: { DISPATCHER_LIVE: '1' }, send: async (a) => { fs.appendFileSync(process.argv[3], a.key + '\\n'); await new Promise((r) => setTimeout(r, 50)); return { ok: true }; } });
     await dispatchTick({ ledger: l, home: process.argv[2], executor: ex, now: new Date(${+T0}), roster: [{ name: 'PC1', wakeable: true }], readTasks: async () => ({ open: [task], rows: [] }) });
     l.close();`;
   await Promise.all(Array.from({ length: 4 }, () => promisify(execFile)(process.execPath, ['--no-warnings', '--input-type=module', '-e', src, file, home, log])));
@@ -172,7 +172,7 @@ test('6: a dry-run action is shown once and still delivered after the cutover to
   k.setOpen(task('cut1'));
   assert.deepEqual((await k.run(0)).actions.map((a) => a.result), ['DRY_RUN']);
   assert.deepEqual((await k.run(1)).actions, [], 'not repeated in dry run');
-  const live = liveExecutor({ home: k.home, env: { DISPATCHER_LIVE: '1' }, send });
+  const live = liveExecutor({ home: k.home, workerHome: k.home, env: { DISPATCHER_LIVE: '1' }, send });
   assert.deepEqual((await k.run(2, { executor: live })).actions.map((a) => a.result), ['SENT']);
   await k.run(3, { executor: live });
   assert.deepEqual(sent, ['notify:cut1:g1:PC1:a1']);
@@ -190,7 +190,7 @@ test('7: a PAUSE file (dispatcher or worker home) stops the tick before the boar
   assert.equal((await k.run(1)).r.outcome, 'PAUSED');
   assert.equal(k.reads(), 0);
   const { send } = counting();
-  const r = await liveExecutor({ home: k.home, env: { DISPATCHER_LIVE: '1' }, send }).execute({ key: 'notify:x:g1:PC1:a1', kind: 'notify' });
+  const r = await liveExecutor({ home: k.home, workerHome: k.home, env: { DISPATCHER_LIVE: '1' }, send }).execute({ key: 'notify:x:g1:PC1:a1', kind: 'notify' });
   assert.deepEqual([r.ok, r.result], [false, 'PAUSED']);
 });
 
