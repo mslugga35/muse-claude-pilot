@@ -106,6 +106,27 @@ test('adr8hk-B4: -FixCache (owner, unelevated) closes the new file for the worke
   } finally { unlock(c.root); rmSync(c.root, { recursive: true, force: true }); }
 });
 
+test('jfnsj1-F1: a cache file the owner run cannot fix (icacls fails) still makes the hourly run write DRIFT over an old OK status', { skip }, (t) => {
+  const c = cacheSetup();
+  try {
+    // The "fresh" file becomes unfixable for this account: owner SYSTEM, only read for Authenticated Users (no WRITE_DAC).
+    const own = spawnSync('icacls', [c.fresh, '/setowner', '*S-1-5-18']);
+    if (own.status !== 0) { t.skip('needs an elevated runner to hand the file to SYSTEM'); return; }
+    spawnSync('icacls', [c.fresh, '/inheritance:r', '/grant:r', '*S-1-5-11:(R)', '*S-1-5-18:(F)']);
+    writeFileSync(c.status, JSON.stringify({ verdict: 'OK', checkedAt: iso(-0.5), cacheFiles: [c.old], guards: [] }));
+    const v = run(['-Config', c.config, '-TestRoot', c.root, '-FixCache', '-Verify', '-StatusFile', c.status]);
+    assert.equal(v.status, 1, v.stdout + v.stderr);
+    assert.match(v.stdout, /FAIL could not add the worker deny to .*b{64}/);
+    assert.match(v.stdout, /FIXCACHE: 2 cache files, 0 deny\(s\) added, [1-9]\d* still open/);
+    const st = JSON.parse(readFileSync(c.status, 'utf8'));
+    assert.equal(st.verdict, 'DRIFT', 'the old OK status must not survive'); assert.deepEqual(st.exposed, ['b'.repeat(64)]);
+    assert.match(verdict(c.status), /^BLOCKED owner check verdict DRIFT/, 'the worker gate blocks at once');
+  } finally {
+    spawnSync('takeown', ['/f', c.fresh]); spawnSync('icacls', [c.fresh, '/reset']);
+    unlock(c.root); rmSync(c.root, { recursive: true, force: true });
+  }
+});
+
 test('adr8hk-B7: the hourly owner run (-FixCache -Verify) closes a new cache file and writes OK in ONE run, no manual step', { skip }, () => {
   const c = cacheSetup();
   try {

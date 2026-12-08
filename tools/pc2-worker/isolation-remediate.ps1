@@ -252,7 +252,9 @@ if ($FixCache) {
   foreach ($f in $files) {
     if (-not (Test-WorkerDenied $f $workerSid)) {
       Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$workerSid)"
-      Invoke-Icacls @($f, '/deny', "*${workerSid}:(F)") | Out-Null; $added++
+      # jfnsj1-F1: a failed deny must not end the run before Verify: count it, report it, and let Verify write DRIFT.
+      try { Invoke-Icacls @($f, '/deny', "*${workerSid}:(F)") | Out-Null; $added++ }
+      catch { $bad++; Write-Host "  FAIL could not add the worker deny to $f ($($_.Exception.Message))" -ForegroundColor Red }
     }
     foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $workerSid $trustedFix $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
   }
