@@ -3,100 +3,124 @@
 Status: **code and tests only. Ships disabled. Nothing is scheduled, installed or live.** Spec: `REQUIREMENTS.md`.
 Builds on stage 2 (`ledger.js`, `message.js`, `shadow.js`). Risk tier: Medium while dry-run; the change that turns
 the live executor on is High (it sends board posts) and needs its own review and owner approval.
+Revised after review round 1 (PR #43): see section 9.
 
 ## 1. What it does
 One tick (every 3-5 min, no model call):
-1. Stop flag (`STOP` in the dispatcher home)? Stop before reading anything.
+1. `STOP` or `PAUSE` file in the dispatcher home or the worker home? Stop before reading anything (`STOP_FLAG` / `PAUSED`).
 2. Read the board once (the worker's `readOpenTasks` shape: `{ open, rows }`).
 3. For each open task, inside ONE SQLite transaction (`BEGIN IMMEDIATE`): read its assignment and lease, call the pure
    router `route()`, write the decision, its audit line and any outbound action.
-4. Hand every undelivered outbound action to the executor. The stop flag is checked again before each action.
-5. Record the tick's cost (wall time, CPU, bytes read, network calls, model calls).
+4. Assignments whose task is no longer open become `CLOSED` (skipped when the read was truncated).
+5. Deliver due actions: claim each one atomically, re-check it against the board just read, then hand it to the
+   executor. `STOP` is checked again before each action.
+6. Record the tick and its cost (wall time, CPU, bytes read, network calls, model calls). The tick row is always
+   written, even when something failed; any error makes the outcome `ERROR`, never `IDLE`.
 
 | File | Role |
 |---|---|
-| `tools/dispatcher/route.js` | Pure routing: `route()`, `taskClass()`, `agentAck()`, `isIsolated()` |
-| `tools/dispatcher/ledger.js` | SQLite: leases (stage 2), `assignments`, `outbox`, append-only `audit`, `tick_cost` |
-| `tools/dispatcher/dispatch.js` | `dispatchTick()`, `dryRunExecutor`, `liveExecutor()`, `chooseExecutor()`, `idleCostReport()` |
+| `tools/dispatcher/route.js` | Pure routing: `route()`, `actionCheck()`, `taskClass()`, `agentAck()`, `lockOf()`, `isIsolated()`, `available()` |
+| `tools/dispatcher/ledger.js` | SQLite (private handle): leases, `assignments`, `outbox`, append-only `audit`, `tick_cost` |
+| `tools/dispatcher/dispatch.js` | `dispatchTick()`, `dryRunExecutor`, `liveExecutor()`, `chooseExecutor()`, `idleCostReport()`, meter |
 
 ## 2. Routing rules
-Decisions: `ASSIGN(agent)`, `ACK_PENDING`, `ACKED`, `RETRY`, `ESCALATE`, `REASSIGN(agent)`, `LOCKED`, `SKIP(reason)`.
+Decisions: `ASSIGN`, `ACK_PENDING`, `ACKED`, `CONFLICT`, `RETRY`, `ESCALATE`, `REASSIGN`, `REQUEUE`, `PARK`, `LOCKED`, `SKIP(reason)`.
 
 Checked in this order:
 1. Bad task id: `SKIP(BAD_ID)`.
-2. Isolation: title, details, blocked note, note or assignee matching
-   `sharepoint|formgen|wjg|oracle-hcm|hcm-communicate|safety-forms|dossier|job-search|interview|claritev|mycheatsheet`:
-   `SKIP(ISOLATED)`. Nothing is written to the ledger for it.
+2. Isolation: the worker's own shared list (`isEmployerTask` in `tools/pc2-worker/isolation.js`: SharePoint, Formgen,
+   WJG, oracle-hcm-suite, Power Automate, Dataverse, Power Apps, safety forms, lockout-tagout, LOTO, dossier, job
+   search, interview, HCM Communicate, "employer") plus `claritev|mycheatsheet|dossier|job-search|interview`, over every
+   text field (title, details, blocked, note, repo, project, labels, assignee): `SKIP(ISOLATED)`, no ledger trace.
+   The owner's own oracle-hcm-tables is not employer work and is routed.
 3. Class from the assignee (`for`), using the worker's own `names.js` rules:
    - owner / Matt: `SKIP(OWNER_TASK)`. Owner tasks are never assigned to an agent.
    - Muse / lilSlug: class `muse`, agent `Muse`.
-   - a PC1 name: class `claude`, agent `PC1` only. A PC2 name (including the generic "claude code"): `PC2` only.
-     With `[ANY-CLAUDE]` in the title or details, either Claude worker may take it.
+   - a PC1 name: `PC1` only. A PC2 name (including the generic "claude code"): `PC2` only. With `[ANY-CLAUDE]` in the
+     title or details, either Claude worker may take it.
    - an interactive session, Codex, a relay on a PC: `SKIP(OTHER_AGENT)`. Empty: `SKIP(UNASSIGNED)` unless `[ANY-CLAUDE]`.
-4. `by`/`via` outside the worker's trusted lists: `SKIP(UNTRUSTED)`.
-5. Claim-guard lock (section 4): `LOCKED`. Any other blocked note: `SKIP(BLOCKED)` (parked, never retried on a timer).
-   `after` in the future: `SKIP(NOT_YET)`.
-6. A HELD lease that is still live, a board claim, or the assignee's own IN PROGRESS / RECEIVED post: `ACKED`. A task held
-   under a live lease is **never** reassigned. A lapsed lease: `SKIP(LEASE_LAPSED)`; `Ledger.recover()` handles it
-   (verify-not-running first).
-7. Not yet assigned: `ASSIGN` to an available eligible agent (seen in the last 15 min, or `wakeable`), else to the pinned one.
-8. Assigned, no agent-ACK: wait until `next_retry_at`, then `RETRY` (attempts 2 and 3; deadlines +5, +10, +20 min),
-   then `ESCALATE` once (claude tasks to Muse; Muse's own tasks to `OWNER_QUEUE`, which the daily owner report reads,
-   never an interrupt), then after 10 min of grace `REASSIGN` to another available agent **of the same class's
-   eligible list**. For a pinned task that list has one agent, so it stays escalated and is never moved to the other PC.
+4. Status done/closed/cancelled: `SKIP(CLOSED)`. `by`/`via` outside the worker's trusted lists: `SKIP(UNTRUSTED)`.
+5. Lease DEAD (stage 2 retry limit): `SKIP(RETRY_LIMIT)`. Lease lapsed: `SKIP(LEASE_LAPSED)` (`recover()` verifies first).
+6. Someone holds it (section 3): an **eligible** holder gives `ACKED`; any other holder gives `CONFLICT` (never adopted,
+   the assignment keeps its agent, one escalation). A held task is never reassigned. The ACK check comes before the lock
+   check, so a lock never downgrades a live ACK.
+7. Claim-guard lock (section 4): `LOCKED`. Any other blocked note: `SKIP(BLOCKED)`. `after` in the future: `SKIP(NOT_YET)`.
+8. Not yet assigned: `ASSIGN` to an available eligible agent, else to the pinned one.
+9. The task reopened (assignment `CLOSED`, or `created_at`/`reopened_at` changed): `REQUEUE` from scratch (moves reset).
+10. It was `ACKED` (or in `CONFLICT`) but nobody holds it now (released, failed, claim cleared, claim gone stale):
+    `REQUEUE` to the same agent if still eligible, new generation, fresh window. Not lost, not terminal.
+11. Assigned, no agent-ACK: wait until `next_retry_at`, then `RETRY` (attempts 2 and 3; deadlines +5, +10, +20 min),
+    then `ESCALATE` once (claude tasks to Muse; Muse's own tasks to `OWNER_QUEUE`, read in the daily owner report, never
+    an interrupt), then after 10 min of grace `REASSIGN` to another available agent of the same eligible list.
+12. **At most `maxMoves` (2) reassignments/requeues per task**, then `PARK`: it stays with the coordinator, no more
+    notices (no PC1/PC2 ping-pong). A pinned task has no other agent, so after escalation it parks.
 
-Defaults (`ROUTE_DEFAULTS`): `ackWindowMs` 5 min, `maxAttempts` 3, `escalateGraceMs` 10 min, `liveWindowMs` 15 min,
-`lockRecheckMs` 10 min.
+An agent is available when `wakeable`, or seen in the last 15 min and not more than 2 min in the future (clock skew).
+`lastSeenAt` may be ms, a `Date` or an ISO string.
+
+Defaults (`ROUTE_DEFAULTS`): `ackWindowMs` 5 min, `maxAttempts` 3, `escalateGraceMs` 10 min, `maxMoves` 2,
+`liveWindowMs` 15 min, `skewMs` 2 min, `boardAckHorizonMs` 2 h, `lockRecheckMs` 10 min, `maxSendTries` 5,
+`sendBackoffMs` 1 min, `sendLeaseMs` 2 min, `keepHistoryMs` 14 days.
 
 ## 3. ACK definitions
 Both are rows in `assignments` and lines in `audit`, with timestamps.
 - **dispatcher-ACK** (`dispatch_ack_at`, audit `DISPATCH_ACK`): the tick that first sees a routable task records it and
-  its intended assignee. By construction this is the same tick (`dispatchAckMs` = 0 from first sight;
-  `sinceCreatedMs` measures from the board's `created_at`, so it includes tick spacing and any dispatcher downtime).
-- **agent-ACK** (`agent_ack_at`, audit `AGENT_ACK`): the assignee claimed the task: a live ledger lease, a board claim
-  (`status` claimed/in progress or `claimed_by`), or its own harness post that the worker's `boardSkip()` reads as
-  IN PROGRESS / RECEIVED / awaiting review. `agentAckMs` = `agent_ack_at - assigned_at`.
+  its intended assignee (`dispatchAckMs` = 0 from first sight; `sinceCreatedMs` measures from the board's `created_at`).
+- **agent-ACK** (`agent_ack_at`, audit `AGENT_ACK`), only while it still holds:
+  - a live ledger lease (HELD, not expired) whose machine is eligible;
+  - a board claim with `claimed_by` naming an eligible agent and `claimed_at` within 2 h (a bare `status: claimed`
+    without a claimer does not count);
+  - the PC2 harness's own IN PROGRESS / RECEIVED / awaiting-review post, as the worker's `boardSkip()` reads it (2 h).
+  When the ACK goes away the task is requeued (section 2, step 10). `agent_ack_at` is cleared on lock, conflict,
+  reassign and requeue. `agentAckMs` = `agent_ack_at - assigned_at`.
 - `Ledger.ackMetrics(taskId)` returns both, plus attempt and generation.
 
 ## 4. Coexistence with the repo claim guard (PC1, built separately)
 - The dispatcher decides **which agent owns a TASK**. The guard decides **who may edit or deploy a REPO**. Shared key:
   the board task id.
-- The dispatcher treats a task as LOCKED when its blocked note contains `BLOCKED:LOCKED` (or starts with `LOCKED`), or
-  when the task carries a guard fence token (`fence` field or `fence=<token>` in the blocked note).
-- LOCKED is **blocked, not failed**: no retries, no escalation and no new notification while locked. The fence token is
-  stored (`assignments.fence_token`); `recheck_at` = the task's `lock_expires_at`, else now + 10 min.
-- When the lock clears, the task goes back to waiting for its ACK with a **fresh** window (audit `UNLOCKED`), so a
-  released lock never triggers a burst of retries.
+- LOCKED needs the structured marker `BLOCKED:LOCKED` in the blocked note **and** a non-empty fence token
+  (`fence=<token>` in the note, or a `fence` string field). Anything looser is an ordinary `BLOCKED`.
+- LOCKED is **blocked, not failed**: no retries, no escalation, no notification while locked; queued actions for the
+  task are cancelled at send time. The fence token is stored (`assignments.fence_token`, audited once per change);
+  `recheck_at` = the task's `lock_expires_at`, else now + 10 min, renewed when it passes.
+- When the lock clears, the task waits for its ACK with a **fresh** window (audit `UNLOCKED`): no burst of retries.
 - The dispatcher never writes the guard's state and never reads the repo.
 
-## 5. Outbound actions and idempotency
-- Every action is a row in `outbox`, keyed `<kind>:<task>:g<generation>:<agent>:a<attempt>`, inserted with
-  `INSERT OR IGNORE` in the same transaction as the decision. The same key can only ever exist once, so a repeated
-  decision or a second dispatcher queues nothing new.
-- An action stays queued until the executor reports success. A failed or refused send is retried next tick **under
-  the same key**; the live `send()` must pass that key to Crosswalk as `idempotency_key`, so the board also refuses a
-  duplicate post or task. A crash between commit and send loses nothing: the next tick (after a restart) sends it.
-- Kinds: `notify` (tell the assignee), `update` (reassign: change `for`), `escalate`, and `claim` (reserved; claiming
-  stays the agent's own act).
-- Executors: `dryRunExecutor` (the default) marks each action `DRY_RUN` and sends nothing. `liveExecutor({ home, env,
-  send })` refuses with `NOT_LIVE` unless `DISPATCHER_LIVE=1`, refuses with `STOP_FLAG` while a `STOP` file exists
-  (checked per action), and calls the injected `send()`. Stage 3 has **no real `send()`**: none is wired to Crosswalk,
-  and no test reaches a real service.
+## 5. Outbound actions, idempotency and delivery
+- Every action is a row in `outbox`, keyed `<kind>:<task>:g<generation>:<agent>:<tag>` (`a<attempt>`; `ac` conflict,
+  `ap` parked, `af` delivery failed), inserted with `INSERT OR IGNORE` in the same transaction as the decision. A
+  repeated decision or a second dispatcher queues nothing new.
+- States: `QUEUED` → `SENT` | `CANCELLED` | `FAILED`. Every change is audited (`ACTION_SENT`, `ACTION_DRY_RUN`,
+  `ACTION_CANCELLED`, `SEND_RETRY`, `SEND_FAILED`).
+- **One sender per action:** a dispatcher claims the row (`claimed_until`, `claimer`) in a write transaction before
+  sending; only that claimer can settle it. If it crashes mid-send, the hold lapses after 2 min and the action is sent
+  by the next tick under the same key (the board must dedupe on `idempotency_key`).
+- **Re-check before send** (`actionCheck`, against the board read in the same tick): the task must still be open,
+  routable (not isolated, owner, closed, untrusted, locked or blocked), in the same generation; a notify must be the
+  current attempt for the current assignee and not yet ACKed. Otherwise `CANCELLED` with the reason.
+- **Bounded delivery:** a send counts as delivered only when `send()` returns `true` or `{ ok: true }`. Failures back off
+  1, 2, 4, 8 min; after 5 tries the action is `FAILED` and one `escalate` (tag `af`) is queued.
+- Kinds: `notify`, `update` (reassign: change `for`), `escalate`, and `claim` (reserved; claiming is the agent's own act).
+- Executors: `dryRunExecutor` (default) shows each action once (`dry_at`) and leaves it `QUEUED`, so a later live run
+  still delivers what is still valid. `liveExecutor({ home, env, send, workerHome })` refuses (not counted as a try)
+  unless `DISPATCHER_LIVE=1` and no `STOP`/`PAUSE` file, and calls the injected `send()`. Stage 3 has **no real
+  `send()`**; no test reaches a real service.
 
 ## 6. Idle cost
-`dispatchTick` records per tick: wall ms, CPU µs (`process.cpuUsage`), bytes read and network calls (reported by
-`readTasks`/`send` through the meter), model calls (always 0) and actions. `idleCostReport(ledger, from, to)` gives
-per-hour totals over ticks that sent nothing.
+Each tick records wall ms, CPU µs (`process.cpuUsage`), bytes read, network calls and model calls. While a tick runs,
+every `fetch` is counted; calls to model hosts (anthropic.com, claude.ai, openai.com) count as model calls, so the
+"0 model calls" figure is measured, not assumed (a test makes one and sees it counted). `idleCostReport(ledger, from,
+to)` gives per-hour totals over ticks that sent nothing. Ticks and tick costs older than 14 days are pruned.
 
 Measured on PC2 (ARM64, Node 24), simulated 24 h at one tick per 5 min, 20 open tasks, board read stubbed at 8 KB:
-**12 ticks/h, ~34 ms wall/h and ~27 ms CPU/h for the dispatcher's own work, 12 board reads/h, 0 model calls**;
-the ledger file was 68 KB after the day. The real board read (one Crosswalk session per tick, as the worker already
-does) is the dominant cost and must be measured in the shadow run.
+**12 ticks/h, ~34 ms wall/h and ~27 ms CPU/h for the dispatcher's own work, 12 board reads/h, 0 model calls**.
+The real board read (one Crosswalk session per tick) is the dominant cost and must be measured in the shadow run.
 
 ## 7. Still needed before it goes live
-1. A CLI/scheduled entry point for `dispatchTick` (not written: stage 3 must not schedule anything) and a real `send()`
-   wired to Crosswalk with the dispatcher's own least-privilege key (never the owner's).
-2. A roster source (agents' last-seen times: worker state files, board posts), read-only.
+1. A scheduled entry point for `dispatchTick` (not written: stage 3 must not schedule anything) and a real `send()`
+   wired to Crosswalk with the dispatcher's own least-privilege key (never the owner's), passing `idempotency_key`.
+2. A roster source (agents' last-seen times), read-only. Confirm Crosswalk task fields `claimed_by` / `claimed_at` /
+   `reopened_at`; the ACK and reopen rules assume them.
 3. **24 h shadow run** of stages 2 + 3 together in dry-run, on PC2, comparing its decisions with what actually happened.
 4. **Independent code review (Codex) and security review (Security Engineer)** of this branch.
 5. Owner approval of the specific commit that sets `DISPATCHER_LIVE=1` (High tier: outbound posts).
@@ -104,17 +128,24 @@ does) is the dominant cost and must be measured in the shadow run.
 
 | # | Check | How it is measured |
 |---|---|---|
-| 1 | Delivery to the correct agent | Every `ASSIGN`/`REASSIGN` agent is in the task class's eligible list; audit vs board `for` |
+| 1 | Delivery to the correct agent | Every `ASSIGN`/`REASSIGN`/`REQUEUE` agent is in the task class's eligible list; audit vs board `for` |
 | 2 | ACK within 5 min | `ackMetrics`: `agentAckMs` ≤ 5 min (or a `RETRY` row exists), per task, over the run |
 | 3 | Execution starts without the owner | Tasks reaching agent-ACK with no owner post between assign and ACK |
 | 4 | Agents talk directly | Every outbound action's target is PC1/PC2/Muse (`OWNER_QUEUE` only for a silent Muse) |
-| 5 | Retries, no duplicates | Board posts/tasks per outbox key = 1; outbox `tries` > 1 rows still produce one post |
-| 6 | Survives reboots and outages | Tick gaps from `ticks`; drills: kill mid-tick, reboot, board outage (`BOARD_READ_FAILED`) |
-| 7 | No blanket permissions | Dedicated key with post/task rights only; no admin; stop flag and isolation intact |
-| 8 | Minimal idle cost | `idleCostReport` over 24 h; model calls = 0 |
+| 5 | Retries, no duplicates | Board posts/tasks per outbox key = 1; rows with `tries` > 1 still produce one post |
+| 6 | Survives reboots and outages | Tick gaps from `ticks`; drills: kill mid-send, reboot, board outage (`BOARD_READ_FAILED`) |
+| 7 | No blanket permissions | Dedicated key with post/task rights only; no admin; stop flag, pause and isolation intact |
+| 8 | Minimal idle cost | `idleCostReport` over 24 h; model calls = 0 (measured by the fetch meter) |
 | 9 | Owner, status, audit per task | Every routed task has an `assignments` row (agent, state) and an `audit` trail |
 
 ## 8. Rollback
 - It is off unless `DISPATCHER_LIVE=1`. Unset it: every action is refused and stays queued (or use the dry run).
-- `STOP` file in the dispatcher home: the tick stops before reading the board and before each action.
+- `STOP` or `PAUSE` file in the dispatcher home (or the worker home): the tick stops before reading the board.
 - Code: revert the stage 3 commits. The ledger's new tables are additive; stage 2 code ignores them.
+
+## 9. Review round 1 (PR #43) changes
+Shared isolation list on every field; ACK only while it holds and only from an eligible holder (CONFLICT otherwise);
+requeue on release and reopen; pre-send re-check and cancellation; bounded delivery retries and a move cap with PARK;
+atomic per-action claims; dry run no longer closes actions; PAUSE honored; structured LOCKED marker; schema created in
+one write transaction; `message.check` returns `LEDGER_ERROR` instead of throwing; private db handle; a tick row on
+every path; a real model-call meter; roster skew; history pruning. One test per item in `test/stage3-review.test.js`.
