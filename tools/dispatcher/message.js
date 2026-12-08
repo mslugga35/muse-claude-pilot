@@ -12,7 +12,11 @@ const SKEW = 5 * 60 * 1000;
 export const SEEN_TTL = MAX_AGE + SKEW;
 const payload = (f) => ['CLAUDE-OPS/1', ...NAMES.map((n) => `${n}=${f[n]}`)].join('\n');
 
-/** The key as bytes, or null. Accepts a Buffer, a hex string or a base64 string that decodes to at least 32 bytes. */
+/**
+ * The key as bytes, or null. Accepts a Buffer, a hex string or a base64 string that decodes to at least 32 bytes.
+ * A string made only of hex digits (even length) is ALWAYS read as hex, so give a base64 key that happens to be all hex
+ * digits as a Buffer instead. Both ends must use the same form.
+ */
 export function decodeKey(key) {
   let buf = null;
   if (Buffer.isBuffer(key)) buf = key;
@@ -51,6 +55,8 @@ export function check(mail, { key, machine, now, ledger } = {}) {
   const age = +now - Date.parse(f.issued);
   if (!(age <= MAX_AGE && age >= -SKEW)) return no('EXPIRED');
   if (f.machine !== machine) return no('OTHER_MACHINE');
-  if (!ledger.firstSeen(`mail:${f.id}`, now)) return no('DUPLICATE');
+  let first;
+  try { first = ledger.firstSeen(`mail:${f.id}`, now); } catch { return no('LEDGER_ERROR'); } // missing ledger, SQLITE_BUSY, ...
+  if (!first) return no('DUPLICATE');
   return { ok: true, id: f.id, task: f.task };
 }
