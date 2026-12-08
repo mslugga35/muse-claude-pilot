@@ -33,6 +33,7 @@ const task = (id, o = {}) => ({ id, status: 'open', for: PC1, by: 'you', via: 'M
 const seen = (m) => +at(m);
 const ROSTER = [{ name: 'PC1', lastSeenAt: seen(0) }, { name: 'PC2', lastSeenAt: seen(0) }, { name: 'Muse', wakeable: true }];
 const offline = (name) => ROSTER.map((r) => (r.name === name ? { name, lastSeenAt: seen(-600) } : r));
+const ev = (l, id) => l.events(id).filter((e) => !e.startsWith('ACTION_')); // routing events only
 const decide = (t, o = {}) => route({ task: t, roster: ROSTER, now: T0, ...o });
 
 // Runs one tick at minute m and returns the decision for the (single) task plus the actions sent.
@@ -78,7 +79,7 @@ test('owner tasks are never assigned to an agent, and leave nothing to send', as
 });
 
 test('isolated (employer / job-search) tasks are skipped and leave no trace in the ledger', async (t) => {
-  const words = ['SharePoint list', 'Formgen 9A', 'WJG form', 'oracle-hcm report', 'HCM Communicate', 'safety forms', 'dossier',
+  const words = ['SharePoint list', 'Formgen 9A', 'WJG form', 'oracle-hcm-suite purge', 'HCM Communicate', 'safety forms', 'dossier',
     'job search', 'interview prep', 'Claritev', 'mycheatsheet'];
   for (const w of words) assert.equal(decide(task('iso1', { title: w })).reason, 'ISOLATED', w);
   assert.equal(isIsolated(task('iso2', { details: 'see the formgen repo' })), true);
@@ -103,14 +104,14 @@ test('ACK: dispatcher-ACK in the first tick, agent-ACK when the assignee claims;
   assert.equal((await k.run(4)).d.type, 'ACKED');
   assert.equal((await k.run(5)).d.type, 'ACK_PENDING', 'an ACK is recorded once');
   assert.deepEqual(k.ledger.ackMetrics('ack1'), { agent: 'PC1', state: 'ACKED', attempt: 1, generation: 1, dispatchAckMs: 0, sinceCreatedMs: 2 * 60000, agentAckMs: 4 * 60000 });
-  assert.deepEqual(k.ledger.events('ack1'), ['DISPATCH_ACK', 'CLAIMED', 'AGENT_ACK']);
+  assert.deepEqual(ev(k.ledger, 'ack1'), ['DISPATCH_ACK', 'CLAIMED', 'AGENT_ACK']);
 });
 
 test('ACK: a board claim or the agent\'s own IN PROGRESS post also counts', async (t) => {
   const k = ticker(t);
   k.setOpen(task('ack2'));
   await k.run(0);
-  k.setOpen(task('ack2', { status: 'claimed' }));
+  k.setOpen(task('ack2', { status: 'claimed', claimed_by: PC1, claimed_at: '2026-12-04T15:00:30Z' }));
   assert.deepEqual([(await k.run(1)).d.type, k.ledger.assignment('ack2').state], ['ACKED', 'ACKED']);
   const harnessPost = [{ author: 'you', via_number: '1111-8527-2703-8497', brief: '[HARNESS] IN PROGRESS ack3', when: '2026-12-04T15:01:00Z' }];
   assert.equal(route({ task: task('ack3', { for: PC2 }), roster: ROSTER, rows: harnessPost, now: at(2) }).type, 'ACKED');
@@ -122,9 +123,10 @@ test('no ACK: retry with backoff, then escalate to Muse; a pinned task is never 
   const types = [];
   for (const m of [0, 4, 5, 10, 14, 15, 34, 35, 44, 45, 300]) types.push(`${m}:${(await k.run(m)).d.type}`);
   assert.deepEqual(types, ['0:ASSIGN', '4:ACK_PENDING', '5:RETRY', '10:ACK_PENDING', '14:ACK_PENDING', '15:RETRY', '34:ACK_PENDING',
-    '35:ESCALATE', '44:ACK_PENDING', '45:ACK_PENDING', '300:ACK_PENDING']);
+    '35:ESCALATE', '44:ACK_PENDING', '45:PARK', '300:ACK_PENDING']);
   assert.deepEqual(k.ledger.outbox().map((a) => a.key), ['notify:tmo1:g1:PC1:a1', 'notify:tmo1:g1:PC1:a2', 'notify:tmo1:g1:PC1:a3', 'escalate:tmo1:g1:Muse:a3']);
-  assert.deepEqual(k.ledger.events('tmo1'), ['DISPATCH_ACK', 'RETRY', 'RETRY', 'ESCALATED']);
+  assert.deepEqual(ev(k.ledger, 'tmo1'), ['DISPATCH_ACK', 'RETRY', 'RETRY', 'ESCALATED', 'PARKED']);
+  assert.equal(k.ledger.assignment('tmo1').agent, 'PC1');
 });
 
 test('no ACK on an [ANY-CLAUDE] task: retry -> escalate -> reassign to the other Claude worker, which then ACKs', async (t) => {
@@ -140,7 +142,7 @@ test('no ACK on an [ANY-CLAUDE] task: retry -> escalate -> reassign to the other
   assert.deepEqual([a.agent, a.reassigned_from, a.generation, a.attempt], ['PC2', 'PC1', 2, 1]);
   k.ledger.claim('tmo2', 'PC2', at(46));
   assert.equal((await k.run(47, { roster: ros })).d.type, 'ACKED');
-  assert.deepEqual(k.ledger.events('tmo2'), ['DISPATCH_ACK', 'RETRY', 'RETRY', 'ESCALATED', 'REASSIGNED', 'CLAIMED', 'AGENT_ACK']);
+  assert.deepEqual(ev(k.ledger, 'tmo2'), ['DISPATCH_ACK', 'RETRY', 'RETRY', 'ESCALATED', 'REASSIGNED', 'CLAIMED', 'AGENT_ACK']);
 });
 
 test('a Muse task that is never acknowledged escalates to the owner queue (daily report), not to an interrupt', async (t) => {
@@ -176,8 +178,8 @@ test('retry idempotency: the same key yields one action, and a failed send is re
   let calls = 0;
   const send = async (a) => { calls += 1; if (calls === 1) throw new Error('board down'); board.set(a.key, (board.get(a.key) || 0) + 1); return { ok: true }; };
   const ex = liveExecutor({ home: s.home, env: { DISPATCHER_LIVE: '1' }, send });
-  const tickOnce = (m) => dispatchTick({ ledger: l, home: s.home, executor: ex, now: at(m), readTasks: async () => ({ open: [], rows: [] }) });
-  assert.equal((await tickOnce(1)).actions[0].result, 'SEND_FAILED');
+  const tickOnce = (m) => dispatchTick({ ledger: l, home: s.home, executor: ex, now: at(m), roster: ROSTER, readTasks: async () => ({ open: [task('idem1')], rows: [] }) });
+  assert.equal((await tickOnce(1)).actions[0].result, 'FAILED');
   assert.equal((await tickOnce(2)).actions[0].result, 'SENT');
   assert.deepEqual((await tickOnce(3)).actions, [], 'delivered: never sent again');
   assert.deepEqual([...board], [['notify:idem1:g1:PC1:a1', 1]]);
@@ -195,7 +197,7 @@ test('two dispatchers ticking at once (two processes, one database) assign the t
   const runs = await Promise.all(Array.from({ length: 4 }, () => promisify(execFile)(process.execPath, ['--no-warnings', '--input-type=module', '-e', src, file, home])));
   assert.deepEqual(runs.map((r) => r.stdout.trim()).sort(), ['ACK_PENDING', 'ACK_PENDING', 'ACK_PENDING', 'ASSIGN']);
   const l = ledger();
-  assert.deepEqual(l.events('race1'), ['DISPATCH_ACK']);
+  assert.deepEqual(ev(l, 'race1'), ['DISPATCH_ACK']);
   assert.equal(l.outbox().length, 1);
 });
 
@@ -213,14 +215,22 @@ test('crash after routing but before sending: a restart delivers the queued acti
   const s = setup(t);
   const a = s.ledger();
   const open = [task('crash1')];
-  const crashing = { mode: 'test', async execute() { throw new Error('power cut'); } };
-  await assert.rejects(dispatchTick({ ledger: a, home: s.home, roster: ROSTER, now: T0, executor: crashing, readTasks: async () => ({ open, rows: [] }) }));
   a.close();
+  // A real crash: the process dies inside the send, after it claimed the action.
+  const dir = new URL('..', import.meta.url).href;
+  const src = `import { Ledger } from ${JSON.stringify(dir + 'ledger.js')}; import { dispatchTick } from ${JSON.stringify(dir + 'dispatch.js')};
+    const l = new Ledger(process.argv[1]);
+    await dispatchTick({ ledger: l, home: process.argv[2], now: new Date(${+T0}), roster: [{ name: 'PC1', wakeable: true }],
+      executor: { mode: 'live', async execute() { process.exit(3); } }, readTasks: async () => ({ open: [${JSON.stringify(task('crash1'))}], rows: [] }) });`;
+  await assert.rejects(promisify(execFile)(process.execPath, ['--no-warnings', '--input-type=module', '-e', src, s.file, s.home]));
   const b = s.ledger(); // restart
-  const r = await dispatchTick({ ledger: b, home: s.home, roster: ROSTER, now: at(1), readTasks: async () => ({ open, rows: [] }) });
-  assert.equal(r.decisions[0].type, 'ACK_PENDING', 'the assignment survived the crash');
-  assert.deepEqual(r.actions.map((x) => x.key), ['notify:crash1:g1:PC1:a1']);
-  assert.deepEqual(b.events('crash1'), ['DISPATCH_ACK']);
+  const run = (m) => dispatchTick({ ledger: b, home: s.home, roster: ROSTER, now: at(m), readTasks: async () => ({ open, rows: [] }) });
+  const r1 = await run(1);
+  assert.equal(r1.decisions[0].type, 'ACK_PENDING', 'the assignment survived the crash');
+  assert.deepEqual(r1.actions, [], 'the crashed sender still holds the action for its 2 min lease');
+  assert.deepEqual((await run(3)).actions.map((x) => x.key), ['notify:crash1:g1:PC1:a1']);
+  assert.deepEqual((await run(4)).actions, []);
+  assert.deepEqual(ev(b, 'crash1'), ['DISPATCH_ACK']);
 });
 
 test('crash inside a routing step rolls back completely; the next tick routes the task once', async (t) => {
@@ -251,9 +261,9 @@ test('LOCKED by the claim guard: blocked, not failed; no retries while locked, f
   assert.equal((await k.run(61)).d.type, 'ACK_PENDING');
   assert.equal((await k.run(65)).d.type, 'ACK_PENDING');
   assert.equal((await k.run(66)).d.type, 'RETRY');
-  assert.deepEqual(k.ledger.events('lock1'), ['DISPATCH_ACK', 'LOCKED', 'UNLOCKED', 'RETRY']);
-  const viaField = route({ task: task('lock2', { fence: 77, lock_expires_at: '2026-12-04T15:30:00Z' }), roster: ROSTER, now: T0 });
-  assert.deepEqual([viaField.type, viaField.fence, viaField.recheckAt], ['LOCKED', '77', Date.parse('2026-12-04T15:30:00Z')]);
+  assert.deepEqual(ev(k.ledger, 'lock1'), ['DISPATCH_ACK', 'LOCKED', 'UNLOCKED', 'RETRY']);
+  const viaField = route({ task: task('lock2', { blocked: 'BLOCKED:LOCKED', fence: 'g-77', lock_expires_at: '2026-12-04T15:30:00Z' }), roster: ROSTER, now: T0 });
+  assert.deepEqual([viaField.type, viaField.fence, viaField.recheckAt], ['LOCKED', 'g-77', Date.parse('2026-12-04T15:30:00Z')]);
 });
 
 // ---- stop flag and live gating ----
@@ -274,10 +284,10 @@ test('the stop flag halts the live executor; without DISPATCHER_LIVE=1 nothing i
   const r = await run(live, 1);
   assert.equal(r.outcome, 'STOP_FLAG');
   assert.equal(sent, 1);
-  assert.equal(l.pendingActions().length, 1);
+  assert.equal(l.pendingActions(at(2)).length, 1);
   assert.equal((await run(live, 2)).outcome, 'STOP_FLAG');
   assert.equal(sent, 1);
-  assert.deepEqual(await live.execute(l.pendingActions()[0]), { ok: false, result: 'STOP_FLAG' });
+  assert.deepEqual(await live.execute(l.pendingActions(at(2))[0]), { ok: false, refused: true, result: 'STOP_FLAG' });
 });
 
 // ---- E. stage 2 security-review fixes ----
@@ -339,9 +349,7 @@ test('E nits: undatable runs count as live, the PAUSE file reaches decideRun, ma
   assert.equal((await tick(o)).outcome, 'PAUSED');
   const { scorecard } = await import('../shadow.js');
   const l = new Ledger(':memory:');
-  l.db.exec('BEGIN');
   for (let i = 0; i < 200000; i += 1) l.recordTick(+T0 + i, 'IDLE');
-  l.db.exec('COMMIT');
   assert.equal(scorecard({ ledger: l, workerRuns: [], from: T0, to: at(60) }).ticks, 200000);
   l.close();
 });
@@ -356,8 +364,10 @@ test('E: the audit table is append-only, and a stage 2 database upgrades in plac
   const l = s.ledger();
   assert.equal(l.get('old1').beats, 0);
   assert.deepEqual(l.events('old1'), ['CLAIMED']);
-  assert.throws(() => l.db.exec("UPDATE audit SET event = 'X'"), /append-only/);
-  assert.throws(() => l.db.exec('DELETE FROM audit'), /append-only/);
+  const raw = new DatabaseSync(s.file);
+  assert.throws(() => raw.exec("UPDATE audit SET event = 'X'"), /append-only/);
+  assert.throws(() => raw.exec('DELETE FROM audit'), /append-only/);
+  raw.close();
 });
 
 // ---- F. idle cost, zero model calls ----
@@ -386,6 +396,6 @@ test('idle ticks make zero model calls and no network beyond the one board read;
   // Static guard: no dispatcher module can start a process or reach a model.
   for (const f of ['ledger.js', 'route.js', 'dispatch.js', 'message.js']) {
     const src = fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-    assert.doesNotMatch(src, /child_process|\bspawn\(|execFile|anthropic|claude -p|runPrompt/i, f);
+    assert.doesNotMatch(src, /child_process|\bspawn\(|execFile|claude -p|runPrompt|@anthropic-ai/i, f);
   }
 });

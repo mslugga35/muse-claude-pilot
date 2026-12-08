@@ -1,15 +1,19 @@
 // Dispatcher stage 3: the routing engine. Pure functions: no I/O, no clock, no network, no model call.
 // Given one open board task, the roster and what the ledger already knows, it decides ONE of:
-//   ASSIGN(agent)  first routing; the tick that writes it is the dispatcher-ACK
-//   ACK_PENDING    assigned, still inside the ACK window (or waiting out an escalation)
-//   ACKED          the assignee has the task (live ledger lease, board claim, or its own IN PROGRESS / RECEIVED post)
-//   RETRY          no agent-ACK in the window: notify the same agent again (bounded, exponential backoff)
-//   ESCALATE       retries used up: tell the coordinator once
-//   REASSIGN(agent) escalation grace passed and another eligible agent of the SAME class is available
-//   LOCKED         the claim/collision guard holds the task's repo: blocked, not failed (no retries while locked)
-//   SKIP(reason)   not the dispatcher's to route (isolated, owner, other agent, untrusted, not yet, ...)
+//   ASSIGN(agent)   first routing; the tick that writes it is the dispatcher-ACK
+//   ACK_PENDING     nothing to do now (waiting for the ACK, an escalation's grace, a parked task, or already ACKED)
+//   ACKED           the assignee (or another ELIGIBLE agent) holds the task
+//   CONFLICT        an agent that is NOT eligible holds it: never adopted, escalated once
+//   RETRY           no agent-ACK in the window: notify the same agent again (bounded, exponential backoff)
+//   ESCALATE        retries used up: tell the coordinator once
+//   REASSIGN(agent) escalation grace passed and another eligible agent is available (at most maxMoves moves)
+//   REQUEUE(agent)  the ACK went away (released, claim cleared) or the task reopened: route again, new generation
+//   PARK            out of moves: stays with the coordinator, no more notices
+//   LOCKED          the claim guard holds the task's repo: blocked, not failed (no retries while locked)
+//   SKIP(reason)    not the dispatcher's to route (isolated, owner, other agent, untrusted, not yet, ...)
 import { WORKER_DEFAULTS, boardSkip } from '../pc2-worker/lib.js';
 import { NAMES, matchName } from '../pc2-worker/names.js';
+import { isEmployerTask, taskText } from '../pc2-worker/isolation.js';
 import { TASK_ID } from './ledger.js';
 
 const MIN = 60 * 1000;
@@ -17,21 +21,30 @@ export const ROUTE_DEFAULTS = Object.freeze({
   ackWindowMs: 5 * MIN, // one or two dispatcher ticks (3-5 min)
   maxAttempts: 3, // notifications before escalating: deadlines at +5, +10, +20 min
   escalateGraceMs: 10 * MIN, // after escalating, wait this long before reassigning
+  maxMoves: 2, // reassignments/requeues per task (reset on reopen); then it is parked with the coordinator
   liveWindowMs: 15 * MIN, // an agent seen this recently counts as up
+  skewMs: 2 * MIN, // a last-seen time further in the future than this is not trusted
+  boardAckHorizonMs: 120 * MIN, // a board claim older than this (with no live lease) no longer counts as an ACK
   lockRecheckMs: 10 * MIN, // a LOCKED task with no lease expiry is looked at again after this
+  maxSendTries: 5, // delivery attempts per outbound action, then FAILED + escalate
+  sendBackoffMs: 1 * MIN, // delivery retry backoff base (1, 2, 4, 8 min)
+  sendLeaseMs: 2 * MIN, // how long one dispatcher holds an action while sending it
+  keepHistoryMs: 14 * 24 * 60 * MIN, // ticks and tick costs kept this long
   trustedBy: WORKER_DEFAULTS.trustedBy,
   trustedVia: WORKER_DEFAULTS.trustedVia,
 });
 
-// Employer / job-search isolation (owner rule): these tasks are never routed, whatever else they say. Fail closed: the
-// list is deliberately broad ('oracle-hcm' also hides the owner's own oracle-hcm-tables; he routes those by hand).
-export const ISOLATED = /sharepoint|formgen|wjg|oracle[\s_-]?hcm|hcm[\s_-]?communicate|safety[\s_-]?forms?|dossier|job[\s_-]?search|interview|claritev|mycheatsheet/i;
-export const isIsolated = (t) => ISOLATED.test([t.title, t.details, t.blocked, t.note, t.for].filter((x) => typeof x === 'string').join('\n'));
+// Employer / job-search isolation: the worker's own shared list (isolation.js, every text field) plus a few names that
+// only the dispatcher needs. Fail closed.
+const EXTRA_ISOLATED = /claritev|mycheatsheet|dossier|job[\s_-]?search|interview/i;
+export const isIsolated = (t) => isEmployerTask(t) || EXTRA_ISOLATED.test(taskText(t));
 
 const OWNER = /\b(owner|matt|mpmmorales)\b/i;
 const MUSE = /\b(muse|lilslug)\b/i;
 const ANY_CLAUDE = /\[any-claude\]/i;
+const CLOSED = /^(done|closed|cancel+ed)$/i;
 const profile = (m) => ({ machine: m, harnessNames: NAMES.machines[m].names });
+const toMs = (v) => (v instanceof Date ? +v : typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN);
 
 /**
  * Who may own a task. { class, eligible: [agent names], pinned } or { skip: reason }.
@@ -53,69 +66,128 @@ export function taskClass(task) {
   return { skip: 'UNKNOWN_ASSIGNEE' };
 }
 
-/** The assignee acknowledged: a ledger claim with a live lease, a board claim, or its own IN PROGRESS/RECEIVED post. */
-export function agentAck(task, lease, rows, now) {
-  if (lease && lease.state === 'HELD' && lease.expires_at > +now) return { agent: lease.machine, via: 'ledger' };
-  const claimedBy = typeof task.claimed_by === 'string' ? task.claimed_by : null;
-  if (claimedBy || /^(claimed|in[_ ]progress)$/i.test(String(task.status || ''))) return { agent: null, via: 'board-claim', claimedBy };
-  if (rows && ['IN_PROGRESS_ELSEWHERE', 'AWAITING_REVIEW', 'CC_HAS_IT'].includes(boardSkip(task, rows, now))) return { agent: null, via: 'board-post' };
+/** The agent a board name belongs to (PC1, PC2 or Muse), or null. A PC session counts as its machine. */
+export function agentOfName(name) {
+  if (typeof name !== 'string' || !name.trim()) return null;
+  if (MUSE.test(name)) return 'Muse';
+  for (const m of ['PC1', 'PC2']) if (matchName(name, profile(m))) return m;
   return null;
 }
 
-/** An agent can take work: recently seen, or wakeable on demand (a scheduled worker, Muse's addressed-post wake). */
-export const available = (agent, now, cfg) => !!agent && (agent.wakeable === true || (Number.isFinite(agent.lastSeenAt) && +now - agent.lastSeenAt <= cfg.liveWindowMs));
+/** Locked by the repo claim guard: the structured marker BLOCKED:LOCKED plus a non-empty fence token, nothing looser. */
+export function lockOf(task, now, cfg = ROUTE_DEFAULTS) {
+  const note = typeof task.blocked === 'string' ? task.blocked : '';
+  if (!/\bBLOCKED:LOCKED\b/.test(note)) return null;
+  const fence = (/\bfence=([\w.-]{1,80})/.exec(note) || [])[1] || (typeof task.fence === 'string' && /^[\w.-]{1,80}$/.test(task.fence) ? task.fence : null);
+  if (!fence) return null;
+  const until = toMs(task.lock_expires_at);
+  return { fence, recheckAt: Number.isFinite(until) ? until : +now + cfg.lockRecheckMs };
+}
 
 /**
- * route({ task, assignment, lease, roster, rows, now, cfg }) -> decision. roster: [{ name, lastSeenAt (ms), wakeable }].
+ * Who holds the task now: { agent, via } or null. A live ledger lease; a FRESH board claim naming its claimer; or the PC2
+ * harness's own IN PROGRESS / RECEIVED / awaiting-review post. agent null = a holder we cannot map to an agent.
+ */
+export function agentAck(task, lease, rows, now, cfg = ROUTE_DEFAULTS) {
+  if (lease && lease.state === 'HELD' && lease.expires_at > +now) return { agent: lease.machine, via: 'ledger' };
+  if (typeof task.claimed_by === 'string' && task.claimed_by.trim()) {
+    const t = toMs(task.claimed_at);
+    if (Number.isFinite(t) && +now - t <= cfg.boardAckHorizonMs) return { agent: agentOfName(task.claimed_by), via: 'board-claim' };
+  }
+  if (rows && ['IN_PROGRESS_ELSEWHERE', 'AWAITING_REVIEW'].includes(boardSkip(task, rows, now))) return { agent: 'PC2', via: 'board-post' };
+  return null;
+}
+
+/** An agent can take work: wakeable on demand, or seen within the live window (and not implausibly in the future). */
+export function available(agent, now, cfg = ROUTE_DEFAULTS) {
+  if (!agent) return false;
+  if (agent.wakeable === true) return true;
+  const seen = toMs(agent.lastSeenAt);
+  const age = +now - seen;
+  return Number.isFinite(seen) && age <= cfg.liveWindowMs && age >= -cfg.skewMs;
+}
+
+/** SKIP reason for a task that is not routable at all, else null. Shared by route() and the pre-send check. */
+function notRoutable(task, cfg) {
+  if (!task || typeof task.id !== 'string' || !TASK_ID.test(task.id)) return 'BAD_ID';
+  if (isIsolated(task)) return 'ISOLATED';
+  const cls = taskClass(task);
+  if (cls.skip) return cls.skip;
+  if (CLOSED.test(String(task.status || 'open'))) return 'CLOSED';
+  if (!cfg.trustedBy.includes(String(task.by || '').trim().toLowerCase()) || !cfg.trustedVia.includes(String(task.via || '').trim().toLowerCase())) return 'UNTRUSTED';
+  return null;
+}
+const boardSig = (task) => `${task.created_at || ''}|${task.reopened_at || ''}`.slice(0, 80);
+
+/**
+ * route({ task, assignment, lease, roster, rows, now, cfg }) -> decision. roster: [{ name, lastSeenAt (ms, Date or ISO), wakeable }].
  * assignment and lease are the ledger rows (or undefined).
  */
 export function route({ task, assignment: a, lease, roster = [], rows = null, now, cfg: over = {} }) {
   const cfg = { ...ROUTE_DEFAULTS, ...over };
   const skip = (reason, extra = {}) => ({ type: 'SKIP', reason, ...extra });
-  if (!task || typeof task.id !== 'string' || !TASK_ID.test(task.id)) return skip('BAD_ID');
-  if (isIsolated(task)) return skip('ISOLATED');
+  const why = notRoutable(task, cfg);
+  if (why) return skip(why);
   const cls = taskClass(task);
-  if (cls.skip) return skip(cls.skip);
-  if (String(task.status || 'open').toLowerCase() === 'done') return skip('CLOSED');
-  if (!cfg.trustedBy.includes(String(task.by || '').trim().toLowerCase()) || !cfg.trustedVia.includes(String(task.via || '').trim().toLowerCase())) return skip('UNTRUSTED');
-  const createdAt = Date.parse(task.created_at);
-  const base = { createdAt: Number.isFinite(createdAt) ? createdAt : null };
+  const base = { sig: boardSig(task) };
+  const to = cls.class === 'muse' ? 'OWNER_QUEUE' : 'Muse'; // a silent Muse goes to the owner's daily report, never an interrupt
 
-  // Coexistence with the repo claim guard: LOCKED is blocked, not failed. Remember the fence; look again after the lease.
-  const blocked = typeof task.blocked === 'string' ? task.blocked : '';
-  const fence = typeof task.fence === 'string' || Number.isFinite(task.fence) ? String(task.fence).slice(0, 80) : (/\bfence[=:]\s*([\w.-]{1,80})/i.exec(blocked) || [])[1];
-  if (/\bBLOCKED:LOCKED\b|^LOCKED\b/i.test(blocked) || fence) {
-    const until = Date.parse(task.lock_expires_at);
-    return { type: 'LOCKED', ...base, fence: fence || null, recheckAt: Number.isFinite(until) ? until : +now + cfg.lockRecheckMs };
-  }
-  if (blocked.trim()) return skip('BLOCKED'); // parked on its blocker (owner, credential, dependency): never retried on a timer
-  const after = Date.parse(task.after);
-  if (Number.isFinite(after) && after > +now) return skip('NOT_YET');
-
-  // Never reassign a task someone holds. A lapsed lease is recover()'s job (verify-not-running first), not routing's.
-  if (lease && lease.state === 'HELD' && !(lease.expires_at > +now)) return skip('LEASE_LAPSED');
-  const ack = agentAck(task, lease, rows, now);
+  if (lease && lease.state === 'DEAD') return skip('RETRY_LIMIT'); // stage 2 retry limit: revived by hand
+  if (lease && lease.state === 'HELD' && !(lease.expires_at > +now)) return skip('LEASE_LAPSED'); // recover() verifies first
+  // Never reassign a task someone holds. Only an eligible holder is adopted; anyone else is a conflict.
+  const ack = agentAck(task, lease, rows, now, cfg);
   if (ack) {
-    const agent = ack.agent || (a && a.agent) || cls.pinned;
-    if (!agent) return skip('ACK_AGENT_UNKNOWN');
-    return a && a.state === 'ACKED' && a.agent === agent ? { type: 'ACK_PENDING', acked: true, agent } : { type: 'ACKED', ...base, agent, via: ack.via };
+    if (!ack.agent || !cls.eligible.includes(ack.agent)) return a && a.state === 'CONFLICT' ? { type: 'ACK_PENDING', conflict: true } : { type: 'CONFLICT', ...base, holder: ack.agent, via: ack.via, to };
+    return a && a.state === 'ACKED' && a.agent === ack.agent ? { type: 'ACK_PENDING', acked: true, agent: ack.agent } : { type: 'ACKED', ...base, agent: ack.agent, via: ack.via };
   }
+
+  const lock = lockOf(task, now, cfg);
+  if (lock) return { type: 'LOCKED', ...base, ...lock };
+  if (typeof task.blocked === 'string' && task.blocked.trim()) return skip('BLOCKED'); // parked on its blocker, never retried on a timer
+  const after = toMs(task.after);
+  if (Number.isFinite(after) && after > +now) return skip('NOT_YET');
 
   const byName = (n) => roster.find((r) => r.name === n);
   const pick = (exclude = []) => cls.eligible.filter((n) => !exclude.includes(n)).find((n) => available(byName(n), now, cfg));
   if (!a || !a.agent) {
-    // Prefer an available eligible agent; else the pinned one, so the notification waits for it (retries then escalate).
-    const agent = pick() || cls.pinned || cls.eligible[0];
+    const agent = pick() || cls.pinned || cls.eligible[0]; // the pinned agent's notice waits for it (retries, then escalate)
     return { type: 'ASSIGN', ...base, agent, why: pick() ? 'available' : 'pinned, not seen recently' };
   }
-  if (a.state === 'ACKED') return { type: 'ACK_PENDING', acked: true, agent: a.agent };
+  const same = cls.eligible.includes(a.agent) ? a.agent : (pick() || cls.pinned || cls.eligible[0]);
+  if (a.state === 'CLOSED' || (a.board_sig && a.board_sig !== base.sig)) return { type: 'REQUEUE', ...base, agent: same, reset: true };
+  const moved = a.moves >= cfg.maxMoves;
+  if (a.state === 'PARKED') return { type: 'ACK_PENDING', parked: true, agent: a.agent };
+  if (a.state === 'ACKED' || a.state === 'CONFLICT') return moved ? { type: 'PARK', to } : { type: 'REQUEUE', ...base, agent: same, reset: false };
   if (a.state === 'LOCKED') return { type: 'ACK_PENDING', agent: a.agent, unlocked: true };
-  if (!cls.eligible.includes(a.agent)) return { type: 'REASSIGN', agent: pick() || cls.pinned, why: 'assignee no longer eligible' };
+  if (!cls.eligible.includes(a.agent)) return moved ? { type: 'PARK', to } : { type: 'REASSIGN', agent: same, why: 'assignee no longer eligible' };
   if (+now < a.next_retry_at) return { type: 'ACK_PENDING', agent: a.agent };
   if (a.state === 'ESCALATED') {
     const other = pick([a.agent]);
-    return other ? { type: 'REASSIGN', agent: other } : { type: 'ACK_PENDING', agent: a.agent, escalated: true };
+    return other && !moved ? { type: 'REASSIGN', agent: other } : { type: 'PARK', to };
   }
   if (a.attempt < cfg.maxAttempts) return { type: 'RETRY', agent: a.agent, attempt: a.attempt + 1 };
-  return { type: 'ESCALATE', agent: a.agent, to: cls.class === 'muse' ? 'OWNER_QUEUE' : 'Muse' };
+  return { type: 'ESCALATE', agent: a.agent, to };
+}
+
+/**
+ * Pre-send check against the CURRENT board snapshot: null if the queued action may still go out, else why it is cancelled.
+ * task = the task as the board shows it now (undefined if no longer open); a = its assignment row now.
+ */
+export function actionCheck({ action, task, assignment: a, now, cfg: over = {} }) {
+  const cfg = { ...ROUTE_DEFAULTS, ...over };
+  if (!task) return 'NOT_OPEN';
+  const why = notRoutable(task, cfg);
+  if (why) return why;
+  if (lockOf(task, now, cfg)) return 'LOCKED';
+  if (typeof task.blocked === 'string' && task.blocked.trim()) return 'BLOCKED';
+  const p = action.payload || {};
+  if (!a || a.generation !== p.generation) return 'SUPERSEDED';
+  if (a.state === 'CLOSED') return 'NOT_OPEN';
+  if (action.kind === 'notify') {
+    if (a.state === 'ACKED') return 'ACKED';
+    if (a.state !== 'PENDING' || a.agent !== action.agent || a.attempt !== p.attempt) return 'SUPERSEDED';
+  }
+  if (action.kind === 'update' && (a.agent !== action.agent || a.state === 'ACKED')) return 'SUPERSEDED';
+  if (action.kind === 'escalate' && a.state === 'ACKED') return 'ACKED';
+  return null;
 }
