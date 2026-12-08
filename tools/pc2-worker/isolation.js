@@ -22,10 +22,24 @@ export function mentionsEmployer(text) {
   return EMPLOYER_PATTERNS.some((re) => re.test(s));
 }
 
-/** True when a board task is employer / job-search work (title, details or any text field). */
+// Task-only patterns, on top of EMPLOYER_PATTERNS, for board tasks only. Not in the run guard on purpose: there it would
+// block the worker's own required block note ("employer-isolated: owner handles directly").
+export const EMPLOYER_TASK_PATTERNS = Object.freeze([/\bemployer\b/i]);
+/** Every text field of a board task as one string (strings and string arrays only; anything else is ignored). */
+export function taskText(task) {
+  if (!task || typeof task !== 'object') return '';
+  const parts = [];
+  for (const k of ['title', 'details', 'blocked', 'note', 'repo', 'project', 'labels', 'for']) {
+    const v = task[k];
+    if (typeof v === 'string') parts.push(v);
+    else if (Array.isArray(v)) parts.push(...v.filter((x) => typeof x === 'string'));
+  }
+  return parts.join('\n');
+}
+/** True when a board task is employer / job-search work (any text field: title, details, blocked, note, repo, project, labels, assignee). */
 export function isEmployerTask(task) {
-  if (!task || typeof task !== 'object') return false;
-  return mentionsEmployer([task.title, task.details, task.blocked, task.note].filter(Boolean).join('\n'));
+  const s = taskText(task);
+  return mentionsEmployer(s) || EMPLOYER_TASK_PATTERNS.some((re) => re.test(s));
 }
 
 // Reviews-only rules for a dedicated identity (owner v52). Second layer behind the run's own tool list: exact command forms and
