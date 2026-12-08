@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isEmployerTask, guardDecision } from '../isolation.js';
-import { harnessTasks, WORKER_DEFAULTS as D, MACHINE_PROFILES } from '../lib.js';
+import { harnessTasks, refusedTasks, WORKER_DEFAULTS as D, MACHINE_PROFILES } from '../lib.js';
 import { writeIsolationSettings, writeBoardMcpConfig } from '../worker.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -82,4 +82,12 @@ test('guard round 2: non-board MCP, file: URLs and self-tampering are blocked; t
   assert.equal(r.status, 2);
   const ok = spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: j('Read', { file_path: 'C:/Users/w/src/site/README.md' }) });
   assert.equal(ok.status, 0);
+});
+
+test('N3: null and primitive board rows are dropped by the trust filter, and refusedTasks does not throw on them', () => {
+  const ok = { id: 'ok1', title: 'Pickleball fix', status: 'open', for: D.harnessNames[0], by: D.trustedBy[0], via: D.trustedVia[0], created_at: '2026-12-01T00:00:00Z' };
+  const junk = [null, undefined, 0, 42, '', 'formgen', true, Symbol('x')];
+  assert.deepEqual(harnessTasks([...junk, ok]).map((t) => t.id), ['ok1']);
+  assert.doesNotThrow(() => refusedTasks([...junk, ok]));
+  assert.deepEqual(refusedTasks([...junk, ok]), []);
 });
