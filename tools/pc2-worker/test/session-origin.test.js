@@ -37,6 +37,25 @@ test('NOT trusted: another account, a lookalike label, a non-[DEV]/[REVIEW] titl
   assert.deepEqual(refusedTasks(rows, pc1).map((t) => t.id), ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'], 'every refusal is logged');
 });
 
+test('PC2 harness: a session [DEV] task with an employer title is refused; repo scope on PC2 is unchanged (none, as before)', () => {
+  const p2 = (id, title) => row(id, title, { for: 'Pilot Harness (Claude Code PC2)', via: S1 })
+  assert.deepEqual(ids([p2('e1', '[DEV] mslugga35/x: update the WJG safety form')], pc2), [])
+  // Pre-existing: the full PC2 harness has no repo list (reviewOnly is false); its old 'claude' path took any title.
+  // The session path is narrower ([DEV]/[REVIEW] only) and adds no new repo scope.
+  assert.deepEqual(ids([p2('u1', '[DEV] mslugga35/not-listed: something')], pc2), ['u1'])
+})
+
+test('labels and accounts: uppercase label accepted; empty/other account, non-hex or 7-char keys refused', () => {
+  assert.deepEqual(ids([row('k1', '[REVIEW] mslugga35/x#4', { via: 'CLAUDE CODE PC2 SESSION 8A160639 (INTERACTIVE)' })], pc1), ['k1'])
+  const bad = [
+    row('k2', '[REVIEW] mslugga35/x#4', { by: '' }),
+    row('k3', '[REVIEW] mslugga35/x#4', { by: 'You2' }),
+    row('k4', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PC1 session zzzzzzzz (interactive)' }),
+    row('k5', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PC1 session c21bfcd (interactive)' }),
+  ]
+  assert.deepEqual(ids(bad, pc1), [])
+})
+
 test('isSessionTask: label shape and title kind only (the account check lives in harnessTasks)', () => {
   assert.equal(isSessionTask({ via: S1, title: '[DEV] mslugga35/x: y' }), true);
   assert.equal(isSessionTask({ via: S1, title: '[REVIEW] mslugga35/x#1' }), true);
