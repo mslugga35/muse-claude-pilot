@@ -1,0 +1,46 @@
+// Owner 2026-12-09 (OWNER-DECISIONS v82 item 3): interactive Claude sessions may assign eligible [DEV]/[REVIEW] tasks to the
+// workers directly. The account (by) is the proof of authorization; the unique session label is attribution.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, refusedTasks, isSessionTask } from '../lib.js';
+
+const pc1 = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: ['x', 'rv-dump-stations'] };
+const pc2 = { ...D, ...MACHINE_PROFILES.PC2 };
+const S1 = 'Claude Code PC1 session c21bfcd6 (interactive)';
+const S2 = 'Claude Code PC2 session 8a160639 (interactive)';
+const row = (id, title, extra = {}) => ({ id, title, status: 'open', by: 'you', via: S2, for: 'Claude Code PC1', created_at: '2026-12-09T20:00:00Z', ...extra });
+const ids = (rows, cfg) => harnessTasks(rows, cfg).map((t) => t.id);
+
+test('a session [REVIEW] (with PR#) or [DEV] task from the owner account is worked by the dedicated PC1 worker', () => {
+  const rows = [row('r1', '[REVIEW] mslugga35/x#4 @abc1234'), row('d1', '[DEV] mslugga35/rv-dump-stations: fix the footer link')];
+  assert.deepEqual(ids(rows, pc1), ['r1', 'd1']);
+});
+
+test('the PC2 harness also takes a session [DEV]/[REVIEW] task addressed to it, from either PC session', () => {
+  const rows = [row('d2', '[DEV] mslugga35/x: tidy', { for: 'Pilot Harness (Claude Code PC2)', via: S1 })];
+  assert.deepEqual(ids(rows, pc2), ['d2']);
+});
+
+test('NOT trusted: another account, a lookalike label, a non-[DEV]/[REVIEW] title, an employer task, an unlisted repo', () => {
+  const rows = [
+    row('a1', '[REVIEW] mslugga35/x#4', { by: 'someone-else' }), // display name alone never suffices
+    row('a2', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PC1 session (interactive)' }), // no session key
+    row('a3', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PC3 session c21bfcd6 (interactive)' }),
+    row('a4', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PC1 session c21bfcd6 (interactive) ' + 'x' }),
+    row('a5', 'DEPLOY rv-dump-stations to production'), // sessions may not hand workers anything but [DEV]/[REVIEW]
+    row('a6', 'Delete the old branch'),
+    row('a7', '[DEV] mslugga35/x: update the WJG safety form'), // employer isolation still refuses it
+    row('a8', '[DEV] mslugga35/not-listed: something'), // repo restriction still applies (reviewOnly worker)
+  ];
+  assert.deepEqual(ids(rows, pc1), []);
+  assert.deepEqual(ids(rows.slice(0, 6), pc2), [], 'the full harness refuses them too (no trusted origin)');
+  assert.deepEqual(refusedTasks(rows, pc1).map((t) => t.id), ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'], 'every refusal is logged');
+});
+
+test('isSessionTask: label shape and title kind only (the account check lives in harnessTasks)', () => {
+  assert.equal(isSessionTask({ via: S1, title: '[DEV] mslugga35/x: y' }), true);
+  assert.equal(isSessionTask({ via: S1, title: '[REVIEW] mslugga35/x#1' }), true);
+  assert.equal(isSessionTask({ via: 'Claude', title: '[DEV] mslugga35/x: y' }), false);
+  assert.equal(isSessionTask({ via: S1, title: '[DEVELOP] x' }), false);
+  assert.equal(isSessionTask({ via: S1, title: undefined }), false);
+});
