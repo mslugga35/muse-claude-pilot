@@ -89,10 +89,12 @@ $live = (Get-Acl -LiteralPath $p).GetSecurityDescriptorSddlForm('Access')
 'audit=' + ($null -eq (ConvertTo-SavedDacl ($live + 'S:AI(AU;SA;FA;;;WD)') $p))
 'changed=' + ((ConvertTo-SavedDacl ($live + '(A;;FA;;;WD)') $p) -ceq $live)
 'junk=' + ($null -eq (ConvertTo-SavedDacl 'not an sddl' $p))
+'badflags=' + ($null -eq (ConvertTo-SavedDacl ($live + 'S:ZZZ') $p))
+'pflags=' + ((ConvertTo-SavedDacl ($live + 'S:PAIAR') $p) -ceq $live)
 'owner=' + ($null -eq (ConvertTo-SavedDacl ('O:BA' + $live) $p))
 `);
     const out = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' }).stdout;
-    for (const [k, v] of [['flags', 'True'], ['plain', 'True'], ['audit', 'True'], ['changed', 'False'], ['junk', 'True'], ['owner', 'True']]) {
+    for (const [k, v] of [['flags', 'True'], ['plain', 'True'], ['audit', 'True'], ['changed', 'False'], ['junk', 'True'], ['owner', 'True'], ['badflags', 'True'], ['pflags', 'True']]) {
       assert.match(out, new RegExp(`${k}=${v}`), `${k}: ${out}`);
     }
   } finally { rmSync(root, { recursive: true, force: true }); }

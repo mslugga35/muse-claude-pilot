@@ -47,7 +47,7 @@ function Get-DaclSddl([string]$p) { (Get-Acl -LiteralPath $p).GetSecurityDescrip
 # DACL through the same .NET class makes the two comparable without loosening the check: every ACE, flag and the
 # protected/auto-inherit bits must still match. A SACL section that holds audit ACEs is not accepted (fail closed).
 function ConvertTo-SavedDacl([string]$line, [string]$p) {
-  $m = [regex]::Match($line.Trim(), '^(D:[A-Z]*(?:\([^)]*\))*)(S:(?:[A-Z]{1,2})*(?:NO_ACCESS_CONTROL)?)?$')
+  $m = [regex]::Match($line.Trim(), '^(D:[A-Z]*(?:\([^)]*\))*)(S:(?:P|AI|AR)*(?:NO_ACCESS_CONTROL)?)?$')
   if (-not $m.Success) { return $null }
   $sec = if (Test-Path -LiteralPath $p -PathType Container) { New-Object Security.AccessControl.DirectorySecurity } else { New-Object Security.AccessControl.FileSecurity }
   try { $sec.SetSecurityDescriptorSddlForm($m.Groups[1].Value, 'Access') } catch { return $null }
