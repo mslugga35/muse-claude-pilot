@@ -302,9 +302,11 @@ try {
   # file, and the owner's apps reach the cache only through that grant, so it is never tightened for anyone else. Instead
   # each file, and LocalLow\Intel, gets a DENY for this worker only, on every install (new files appear all the time).
   # The proof then opens a real cache file by full path for read AND write as the worker; both must be DENIED.
-  $cacheFiles = @(Get-ShaderCacheFiles $ownerProfile)
+  # One walk of LocalLow\Intel (junctions/symlinks never followed) feeds the denies, the probes and the problem check.
+  $cacheTree = Get-IntelCacheTree $ownerProfile
+  $cacheFiles = @(Get-ShaderCacheFiles $ownerProfile $cacheTree)
   $cacheProbes = @()
-  if ($cacheFiles.Count -or (Test-Path -LiteralPath (Join-Path $ownerProfile 'AppData\LocalLow\Intel'))) {
+  if ($cacheFiles.Count -or $cacheTree.Dirs.Count -or $cacheTree.Problems.Count) {
     $added = 0
     foreach ($f in $cacheFiles) {
       if (Test-WorkerDenied $f $sid) { continue }
@@ -312,8 +314,7 @@ try {
       if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on a shader cache file ($f): icacls exit $LASTEXITCODE" }
       $added++
     }
-    # LocalLow\Intel and every folder below it (Get-IntelCacheTree: junctions/symlinks are never followed; any one stops here).
-    $cacheTree = Get-IntelCacheTree $ownerProfile
+    # LocalLow\Intel and every folder below it: any junction/symlink or unlistable folder stops here.
     if ($cacheTree.Problems.Count) { throw "Intel shader cache: $($cacheTree.Problems -join '; ')" }
     foreach ($d in $cacheTree.Dirs) {
       if (Test-WorkerDenied $d $sid) { continue }

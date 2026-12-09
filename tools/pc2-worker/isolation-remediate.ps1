@@ -257,11 +257,14 @@ foreach ($c in $changes) {
 # -FixCache (owner, unelevated: the driver grants Authenticated Users Full control, WRITE_DAC included) adds a worker-only deny
 # to any Intel cache file that lacks one. With -Verify (the hourly owner task) it runs first and the Verify below is the strict
 # re-check: a file still open makes it write DRIFT (the worker gate blocks at once) and exit 1 (Infra Monitor alerts).
+$cacheTree = $null
 if ($FixCache) {
   if (-not $workerSid) { Write-Host "STOPPED: worker account $($cfg.worker) not found." -ForegroundColor Red; exit 1 }
   if (-not $cfg.ownerProfile) { Write-Host 'STOPPED: the list has no ownerProfile.' -ForegroundColor Red; exit 1 }
   $trustedFix = @($TrustedSidsBase) + @(Get-OwnerSid $cfg.ownerProfile)
-  $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile)
+  # One walk of LocalLow\Intel per run: FixCache and Verify below use the same snapshot.
+  $cacheTree = Get-IntelCacheTree $cfg.ownerProfile
+  $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile $cacheTree)
   foreach ($f in $files) {
     if (-not (Test-WorkerDenied $f $workerSid)) {
       Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$workerSid)"
@@ -272,7 +275,6 @@ if ($FixCache) {
     foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $workerSid $trustedFix $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
   }
   # Folders under LocalLow\Intel (Intel included): an inheritable worker deny, so new files that DO inherit are closed at once.
-  $cacheTree = Get-IntelCacheTree $cfg.ownerProfile
   foreach ($d in $cacheTree.Dirs) {
     if (-not (Test-WorkerDenied $d $workerSid)) {
       Write-Host "  CHANGE: worker-only deny on folder $d (undo: icacls `"$d`" /remove:d *$workerSid)"
@@ -323,16 +325,17 @@ if ($Verify) {
   # install (they inherit nothing), must be closed to the worker for read AND write; LocalLow and LocalLow\Intel too.
   $cacheFiles = @(); $guards = @(); $exposed = @()
   if ($workerSid -and $cfg.ownerProfile) {
-    $cacheFiles = @(Get-ShaderCacheFiles $cfg.ownerProfile)
-    # Same lists as FixCache (Get-ShaderCacheFiles / Get-ShaderCacheGuards walk LocalLow\Intel recursively).
-    $guards = @(Get-ShaderCacheGuards $cfg.ownerProfile)
+    # Same snapshot and lists as FixCache (Get-ShaderCacheFiles / Get-ShaderCacheGuards walk LocalLow\Intel recursively).
+    if (-not $cacheTree) { $cacheTree = Get-IntelCacheTree $cfg.ownerProfile }
+    $cacheFiles = @(Get-ShaderCacheFiles $cfg.ownerProfile $cacheTree)
+    $guards = @(Get-ShaderCacheGuards $cfg.ownerProfile $cacheTree)
     $before = $fail
     foreach ($f in $cacheFiles) {
       $f0 = $fail; & $check $f 'worker (cache file)' $workerSid 'DENIED'; & $check $f 'worker (cache file)' $workerSid 'DENIED' 'Write'
       if ($fail -gt $f0) { $exposed += (Split-Path $f -Leaf) }
     }
     foreach ($g in $guards) { & $check $g 'worker (cache guard)' $workerSid 'DENIED' }
-    foreach ($p in (Get-IntelCacheTree $cfg.ownerProfile).Problems) { $fail++; $exposed += $p; Write-Host "  FAIL Intel cache $p" -ForegroundColor Red }
+    foreach ($p in $cacheTree.Problems) { $fail++; $exposed += $p; Write-Host "  FAIL Intel cache $p" -ForegroundColor Red }
     Write-Host "  Intel shader cache: $($cacheFiles.Count) files, $($exposed.Count) open to the worker$(if ($exposed.Count) { ' (fix: isolation-remediate.ps1 -Machine ' + $Machine + ' -FixCache, as the owner)' })"
   }
   if ($StatusFile) {

@@ -200,6 +200,39 @@ test('adr8hk-B8: nested Intel cache (LocalLow\\Intel\\ShaderCache\\...): new and
   }
 });
 
+test('adr8hk-B9: fail closed when LocalLow\\Intel itself is a dangling junction, or a folder under it cannot be listed', { skip }, () => {
+  const c = cacheSetup();
+  const intel = join(c.root, 'AppData', 'LocalLow', 'Intel');
+  const target = join(c.root, 'gone-target');
+  const hidden = join(intel, 'locked');
+  try {
+    // A folder the owner run cannot list: a Problem, never skipped.
+    // (Skipped where the runner lists any folder anyway, e.g. SeBackupPrivilege; see listBypass.)
+    mkdirSync(hidden); writeFileSync(join(hidden, 'x'), 'x'); spawnSync('icacls', [hidden, '/deny', `*${ME}:(RD)`]);
+    if (!listBypass(hidden)) {
+      const l = run(['-Config', c.config, '-TestRoot', c.root, '-FixCache', '-Verify', '-StatusFile', c.status]);
+      assert.equal(l.status, 1, l.stdout + l.stderr);
+      assert.match(l.stdout, /FAIL Intel cache could not list: .*locked/);
+      assert.equal(JSON.parse(readFileSync(c.status, 'utf8')).verdict, 'DRIFT');
+    }
+    spawnSync('icacls', [hidden, '/remove:d', `*${ME}`]);
+
+    // Intel replaced by a junction whose target is gone: reported, not read as "no cache".
+    unlock(intel); rmSync(intel, { recursive: true, force: true });
+    mkdirSync(target);
+    assert.equal(spawnSync('cmd', ['/c', 'mklink', '/J', intel, target]).status, 0, 'mklink /J');
+    rmSync(target, { recursive: true, force: true });
+    const v = run(['-Config', c.config, '-TestRoot', c.root, '-Verify', '-StatusFile', c.status]);
+    assert.equal(v.status, 1, v.stdout + v.stderr);
+    assert.match(v.stdout, /FAIL Intel cache reparse point: .*Intel/);
+    assert.equal(JSON.parse(readFileSync(c.status, 'utf8')).verdict, 'DRIFT');
+    assert.match(verdict(c.status), /^BLOCKED owner check verdict DRIFT/);
+  } finally {
+    spawnSync('cmd', ['/c', 'rmdir', intel]);
+    unlock(c.root); rmSync(c.root, { recursive: true, force: true });
+  }
+});
+
 test('adr8hk-B5: run-worker.ps1 stops before any key or Claude run when the gate blocks, and logs GATE_BLOCKED', { skip }, () => {
   const t = tree();
   try {
