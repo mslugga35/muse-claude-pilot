@@ -58,7 +58,33 @@ function Test-WriteAccess([string]$Path) {
   }
 }
 
-# The Intel driver's shader cache files directly in <profile>\AppData\LocalLow: 64-hex names starting with "INSC".
+# <profile>\AppData\LocalLow\Intel walked recursively: Dirs (Intel itself included), Files, and Problems (a junction, symlink or
+# other reparse point, or a folder that could not be listed). Reparse points are never followed or returned as cache entries:
+# they are Problems, which fail Verify and stop FixCache from touching them. The driver gives every file and some folders a
+# PROTECTED DACL (nothing inherits) and every account can open a file by full path (bypass traverse checking), so the deny
+# on LocalLow\Intel does not reach them: each file needs its own worker deny.
+function Get-IntelCacheTree([string]$OwnerProfile) {
+  $tree = [pscustomobject]@{ Dirs = @(); Files = @(); Problems = @() }
+  $intel = Join-Path $OwnerProfile 'AppData\LocalLow\Intel'
+  if (-not (Test-Path -LiteralPath $intel)) { return $tree }
+  $rp = [IO.FileAttributes]::ReparsePoint
+  if ((Get-Item -LiteralPath $intel -Force).Attributes -band $rp) { $tree.Problems += "reparse point: $intel"; return $tree }
+  $todo = New-Object System.Collections.Generic.Stack[string]; $todo.Push($intel)
+  while ($todo.Count) {
+    $d = $todo.Pop(); $tree.Dirs += $d
+    try { $items = @((New-Object IO.DirectoryInfo $d).GetFileSystemInfos()) } catch { $tree.Problems += "could not list: $d"; continue }
+    foreach ($i in $items) {
+      if ($i.Attributes -band $rp) { $tree.Problems += "reparse point: $($i.FullName)" }
+      elseif ($i.Attributes -band [IO.FileAttributes]::Directory) { $todo.Push($i.FullName) }
+      else { $tree.Files += $i.FullName }
+    }
+  }
+  $tree
+}
+
+# The Intel driver's shader cache files: 64-hex names starting with "INSC" directly in <profile>\AppData\LocalLow, plus every
+# file at any depth under LocalLow\Intel (Get-IntelCacheTree). FixCache, Verify, the status file, the worker gate and the
+# isolation proof all use this one list, so what is remediated is exactly what is verified.
 function Get-ShaderCacheFiles([string]$OwnerProfile) {
   $low = Join-Path $OwnerProfile 'AppData\LocalLow'
   if (-not (Test-Path -LiteralPath $low)) { return }
@@ -66,6 +92,14 @@ function Get-ShaderCacheFiles([string]$OwnerProfile) {
     if ((Split-Path $f -Leaf) -cnotmatch '^[0-9a-f]{64}$') { continue }
     if (Test-SharedShaderCache "$f (S-1-5-11)" $OwnerProfile) { $f }
   }
+  (Get-IntelCacheTree $OwnerProfile).Files
+}
+
+# Folders the worker must not list: LocalLow, LocalLow\Intel and every folder below it.
+function Get-ShaderCacheGuards([string]$OwnerProfile) {
+  $low = Join-Path $OwnerProfile 'AppData\LocalLow'
+  if (Test-Path -LiteralPath $low) { $low }
+  (Get-IntelCacheTree $OwnerProfile).Dirs
 }
 
 # Does $Path carry a DENY (explicit or inherited) for $Sid that covers reading (ReadData/ListDirectory, GENERIC_READ or
