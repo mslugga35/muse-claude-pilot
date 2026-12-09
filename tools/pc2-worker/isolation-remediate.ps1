@@ -41,6 +41,19 @@ function Get-Sha([string]$p) {
   -join ($h.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') })
 }
 function Get-DaclSddl([string]$p) { (Get-Acl -LiteralPath $p).GetSecurityDescriptorSddlForm('Access') }
+# The DACL from an `icacls /save` line in the same form Get-DaclSddl returns, or $null when the line is not exactly a DACL
+# plus an optional ACE-free SACL control section. icacls writes ACEs in on-disk order and appends SACL control flags (e.g.
+# C:\inetpub: "S:AINO_ACCESS_CONTROL"); Get-Acl returns the DACL only, in .NET's canonical order. Normalizing the saved
+# DACL through the same .NET class makes the two comparable without loosening the check: every ACE, flag and the
+# protected/auto-inherit bits must still match. The SACL section may hold only control flags and mandatory-label ACEs
+# (ML, e.g. LocalLow's "S:AI(ML;OICIID;NW;;;LW)"); a SACL section that holds audit ACEs is not accepted (fail closed).
+function ConvertTo-SavedDacl([string]$line, [string]$p) {
+  $m = [regex]::Match($line.Trim(), '^(D:[A-Z]*(?:\([^)]*\))*)(S:(?:P|AI|AR)*(?:NO_ACCESS_CONTROL|(?:\(ML;[A-Z]*;[A-Z]*;;;(?:LW|ME|MP|HI|SI)\))*)?)?$')
+  if (-not $m.Success) { return $null }
+  $sec = if (Test-Path -LiteralPath $p -PathType Container) { New-Object Security.AccessControl.DirectorySecurity } else { New-Object Security.AccessControl.FileSecurity }
+  try { $sec.SetSecurityDescriptorSddlForm($m.Groups[1].Value, 'Access') } catch { return $null }
+  $sec.GetSecurityDescriptorSddlForm('Access')
+}
 function Resolve-Sid([string]$name) {
   if ($name -match '^S-1-') { return $name }
   ([Security.Principal.NTAccount]$name).Translate([Security.Principal.SecurityIdentifier]).Value
@@ -244,11 +257,14 @@ foreach ($c in $changes) {
 # -FixCache (owner, unelevated: the driver grants Authenticated Users Full control, WRITE_DAC included) adds a worker-only deny
 # to any Intel cache file that lacks one. With -Verify (the hourly owner task) it runs first and the Verify below is the strict
 # re-check: a file still open makes it write DRIFT (the worker gate blocks at once) and exit 1 (Infra Monitor alerts).
+$cacheTree = $null
 if ($FixCache) {
   if (-not $workerSid) { Write-Host "STOPPED: worker account $($cfg.worker) not found." -ForegroundColor Red; exit 1 }
   if (-not $cfg.ownerProfile) { Write-Host 'STOPPED: the list has no ownerProfile.' -ForegroundColor Red; exit 1 }
   $trustedFix = @($TrustedSidsBase) + @(Get-OwnerSid $cfg.ownerProfile)
-  $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile)
+  # One walk of LocalLow\Intel per run: FixCache and Verify below use the same snapshot.
+  $cacheTree = Get-IntelCacheTree $cfg.ownerProfile
+  $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile $cacheTree)
   foreach ($f in $files) {
     if (-not (Test-WorkerDenied $f $workerSid)) {
       Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$workerSid)"
@@ -258,7 +274,18 @@ if ($FixCache) {
     }
     foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $workerSid $trustedFix $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
   }
-  Write-Host "FIXCACHE: $($files.Count) cache files, $added deny(s) added, $bad still open." -ForegroundColor $(if ($bad) { 'Red' } else { 'Green' })
+  # Folders under LocalLow\Intel (Intel included): an inheritable worker deny, so new files that DO inherit are closed at once.
+  foreach ($d in $cacheTree.Dirs) {
+    if (-not (Test-WorkerDenied $d $workerSid)) {
+      Write-Host "  CHANGE: worker-only deny on folder $d (undo: icacls `"$d`" /remove:d *$workerSid)"
+      try { Invoke-Icacls @($d, '/deny', "*${workerSid}:(OI)(CI)(F)") | Out-Null; $added++ }
+      catch { $bad++; Write-Host "  FAIL could not add the worker deny to $d ($($_.Exception.Message))" -ForegroundColor Red }
+    }
+    if ((Get-EffectiveAccessStrict $d $workerSid $trustedFix 'Read') -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still list $d" -ForegroundColor Red }
+  }
+  # Junctions/symlinks are never followed or changed; any one is a failure for the owner to look at.
+  foreach ($p in $cacheTree.Problems) { $bad++; Write-Host "  FAIL Intel cache $p (left unchanged)" -ForegroundColor Red }
+  Write-Host "FIXCACHE: $($files.Count) cache files, $added deny(s) added, $bad still open ($($cacheTree.Dirs.Count) folder(s) under LocalLow\Intel)." -ForegroundColor $(if ($bad) { 'Red' } else { 'Green' })
   if ($bad -and -not $Verify) { exit 1 }
   if (-not $Verify) { return }
 }
@@ -298,14 +325,17 @@ if ($Verify) {
   # install (they inherit nothing), must be closed to the worker for read AND write; LocalLow and LocalLow\Intel too.
   $cacheFiles = @(); $guards = @(); $exposed = @()
   if ($workerSid -and $cfg.ownerProfile) {
-    $cacheFiles = @(Get-ShaderCacheFiles $cfg.ownerProfile)
-    $guards = @(@((Join-Path $cfg.ownerProfile 'AppData\LocalLow'), (Join-Path $cfg.ownerProfile 'AppData\LocalLow\Intel')) | Where-Object { Test-Path -LiteralPath $_ })
+    # Same snapshot and lists as FixCache (Get-ShaderCacheFiles / Get-ShaderCacheGuards walk LocalLow\Intel recursively).
+    if (-not $cacheTree) { $cacheTree = Get-IntelCacheTree $cfg.ownerProfile }
+    $cacheFiles = @(Get-ShaderCacheFiles $cfg.ownerProfile $cacheTree)
+    $guards = @(Get-ShaderCacheGuards $cfg.ownerProfile $cacheTree)
     $before = $fail
     foreach ($f in $cacheFiles) {
       $f0 = $fail; & $check $f 'worker (cache file)' $workerSid 'DENIED'; & $check $f 'worker (cache file)' $workerSid 'DENIED' 'Write'
       if ($fail -gt $f0) { $exposed += (Split-Path $f -Leaf) }
     }
     foreach ($g in $guards) { & $check $g 'worker (cache guard)' $workerSid 'DENIED' }
+    foreach ($p in $cacheTree.Problems) { $fail++; $exposed += $p; Write-Host "  FAIL Intel cache $p" -ForegroundColor Red }
     Write-Host "  Intel shader cache: $($cacheFiles.Count) files, $($exposed.Count) open to the worker$(if ($exposed.Count) { ' (fix: isolation-remediate.ps1 -Machine ' + $Machine + ' -FixCache, as the owner)' })"
   }
   if ($StatusFile) {
@@ -339,7 +369,7 @@ foreach ($p in @($changes | Where-Object { $_.Action -notin 'archive-file', 'unt
   Invoke-Icacls @($p, '/save', (Join-Path $bak $file)) | Out-Null
   $saved = @(Get-Content -Encoding Unicode (Join-Path $bak $file))
   $live = Get-DaclSddl $p
-  if ($saved.Count -lt 2 -or $saved[0] -ine (Split-Path $p -Leaf) -or $saved[1].Trim() -ne $live) {
+  if ($saved.Count -lt 2 -or $saved[0] -ine (Split-Path $p -Leaf) -or (ConvertTo-SavedDacl $saved[1] $p) -cne $live) {
     Write-Host "STOPPED before any change: the backup of $p does not match its live ACL. Backups: $bak" -ForegroundColor Red; exit 1
   }
   $parent = Split-Path $p -Parent; if (-not $parent) { $parent = [IO.Path]::GetPathRoot($p) }

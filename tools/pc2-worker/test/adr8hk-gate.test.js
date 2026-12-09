@@ -138,6 +138,101 @@ test('adr8hk-B7: the hourly owner run (-FixCache -Verify) closes a new cache fil
   } finally { unlock(c.root); rmSync(c.root, { recursive: true, force: true }); }
 });
 
+test('adr8hk-B8: nested Intel cache (LocalLow\\Intel\\ShaderCache\\...): new and recreated files and protected folders are found, fixed and verified by the same scan; junctions are never followed', { skip }, () => {
+  const c = cacheSetup();
+  const intel = join(c.root, 'AppData', 'LocalLow', 'Intel');
+  const sc = join(intel, 'ShaderCache'); mkdirSync(sc);
+  const deep = join(sc, 'sub'); mkdirSync(deep);
+  const nested = join(sc, 'c'.repeat(64)); const deeper = join(deep, 'd'.repeat(64));
+  // Like the driver: each nested file and the deep folder get a PROTECTED DACL open to Authenticated Users, so the
+  // inheritable deny on Intel never reaches them.
+  const driverAcl = (p) => spawnSync('icacls', [p, '/inheritance:r', '/grant:r', '*S-1-5-11:(F)', '*S-1-5-18:(F)', `*${ME}:(F)`]);
+  const mk = (f) => { writeFileSync(f, Buffer.from('INSCdata', 'latin1')); driverAcl(f); };
+  mk(nested); mk(deeper); driverAcl(deep);
+  spawnSync('icacls', [c.old, '/remove:d', `*${GUEST}`]); spawnSync('icacls', [c.old, '/deny', `*${GUEST}:(F)`]);
+  const outside = join(c.root, 'outside'); mkdirSync(outside); writeFileSync(join(outside, 'e'.repeat(64)), 'INSC');
+  const link = join(intel, 'link');
+  const sddl = (p) => spawnSync('powershell', ['-NoProfile', '-Command', `(Get-Acl -LiteralPath '${p}').Sddl`], { encoding: 'utf8' }).stdout.trim();
+  try {
+    const before = run(['-Config', c.config, '-TestRoot', c.root, '-Verify', '-StatusFile', c.status]);
+    assert.equal(before.status, 1, before.stdout + before.stderr);
+    let st = JSON.parse(readFileSync(c.status, 'utf8'));
+    assert.equal(st.verdict, 'DRIFT');
+    for (const f of [nested, deeper]) assert.ok(st.cacheFiles.includes(f), `nested file listed: ${f}`);
+    assert.ok(st.exposed.includes('c'.repeat(64)) && st.exposed.includes('d'.repeat(64)), st.exposed.join(','));
+    assert.ok(st.guards.includes(sc) && st.guards.includes(deep), 'nested folders are guards');
+
+    // A junction under Intel: reported, never followed, its target left untouched.
+    assert.equal(spawnSync('cmd', ['/c', 'mklink', '/J', link, outside]).status, 0, 'mklink /J');
+    const outsideAcl = sddl(join(outside, 'e'.repeat(64)));
+    const j = run(['-Config', c.config, '-TestRoot', c.root, '-FixCache', '-Verify', '-StatusFile', c.status]);
+    assert.equal(j.status, 1, j.stdout + j.stderr);
+    assert.match(j.stdout, /FAIL Intel cache reparse point: .*link/);
+    assert.equal(sddl(join(outside, 'e'.repeat(64))), outsideAcl, 'junction target not modified');
+    assert.ok(!JSON.parse(readFileSync(c.status, 'utf8')).cacheFiles.some((f) => f.includes('e'.repeat(64))), 'junction not followed');
+    spawnSync('cmd', ['/c', 'rmdir', link]);
+
+    // One hourly run closes every nested file and folder, for the worker only.
+    const fix = run(['-Config', c.config, '-TestRoot', c.root, '-FixCache', '-Verify', '-StatusFile', c.status]);
+    assert.equal(fix.status, 0, fix.stdout + fix.stderr);
+    st = JSON.parse(readFileSync(c.status, 'utf8'));
+    assert.equal(st.verdict, 'OK'); assert.deepEqual(st.exposed, []);
+    for (const p of [nested, deeper, deep]) {
+      const s = sddl(p);
+      assert.match(s, new RegExp(`\\(D;[A-Z]*;FA;;;(LG|${GUEST})\\)`), `worker deny on ${p}: ${s}`);
+      assert.match(s, /\(A;[A-Z]*;FA;;;AU\)/, `Authenticated Users keep Full control on ${p}`);
+      assert.match(s, new RegExp(`\\(A;[A-Z]*;FA;;;${ME}\\)`), `owner keeps Full control on ${p}`);
+    }
+
+    // The driver deletes and recreates a cache file: the new file is open again, caught and closed by the next run.
+    rmSync(nested); mk(nested);
+    const again = run(['-Config', c.config, '-TestRoot', c.root, '-Verify', '-StatusFile', c.status]);
+    assert.equal(again.status, 1, again.stdout + again.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(c.status, 'utf8')).exposed, ['c'.repeat(64)]);
+    assert.match(verdict(c.status), /^BLOCKED owner check verdict DRIFT/);
+    const refix = run(['-Config', c.config, '-TestRoot', c.root, '-FixCache', '-Verify', '-StatusFile', c.status]);
+    assert.equal(refix.status, 0, refix.stdout + refix.stderr);
+    assert.match(refix.stdout, /FIXCACHE: 4 cache files, 1 deny\(s\) added, 0 still open/);
+    assert.equal(JSON.parse(readFileSync(c.status, 'utf8')).verdict, 'OK');
+  } finally {
+    spawnSync('cmd', ['/c', 'rmdir', link]);
+    unlock(c.root); rmSync(c.root, { recursive: true, force: true });
+  }
+});
+
+test('adr8hk-B9: fail closed when LocalLow\\Intel itself is a dangling junction, or a folder under it cannot be listed', { skip }, () => {
+  const c = cacheSetup();
+  const intel = join(c.root, 'AppData', 'LocalLow', 'Intel');
+  const target = join(c.root, 'gone-target');
+  const hidden = join(intel, 'locked');
+  try {
+    // A folder the owner run cannot list: a Problem, never skipped.
+    // (Skipped where the runner lists any folder anyway, e.g. SeBackupPrivilege; see listBypass.)
+    mkdirSync(hidden); writeFileSync(join(hidden, 'x'), 'x'); spawnSync('icacls', [hidden, '/deny', `*${ME}:(RD)`]);
+    if (!listBypass(hidden)) {
+      const l = run(['-Config', c.config, '-TestRoot', c.root, '-FixCache', '-Verify', '-StatusFile', c.status]);
+      assert.equal(l.status, 1, l.stdout + l.stderr);
+      assert.match(l.stdout, /FAIL Intel cache could not list: .*locked/);
+      assert.equal(JSON.parse(readFileSync(c.status, 'utf8')).verdict, 'DRIFT');
+    }
+    spawnSync('icacls', [hidden, '/remove:d', `*${ME}`]);
+
+    // Intel replaced by a junction whose target is gone: reported, not read as "no cache".
+    unlock(intel); rmSync(intel, { recursive: true, force: true });
+    mkdirSync(target);
+    assert.equal(spawnSync('cmd', ['/c', 'mklink', '/J', intel, target]).status, 0, 'mklink /J');
+    rmSync(target, { recursive: true, force: true });
+    const v = run(['-Config', c.config, '-TestRoot', c.root, '-Verify', '-StatusFile', c.status]);
+    assert.equal(v.status, 1, v.stdout + v.stderr);
+    assert.match(v.stdout, /FAIL Intel cache reparse point: .*Intel/);
+    assert.equal(JSON.parse(readFileSync(c.status, 'utf8')).verdict, 'DRIFT');
+    assert.match(verdict(c.status), /^BLOCKED owner check verdict DRIFT/);
+  } finally {
+    spawnSync('cmd', ['/c', 'rmdir', intel]);
+    unlock(c.root); rmSync(c.root, { recursive: true, force: true });
+  }
+});
+
 test('adr8hk-B5: run-worker.ps1 stops before any key or Claude run when the gate blocks, and logs GATE_BLOCKED', { skip }, () => {
   const t = tree();
   try {

@@ -38,6 +38,71 @@ function tree() {
   return { root, config };
 }
 
+const ps = (cmd) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
+const ME = win ? ps('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value').stdout.trim() : '';
+
+// PC1 12-08 (C:\inetpub): icacls /save keeps the on-disk ACE order and appends ACE-free SACL control flags, while
+// Get-Acl returns the DACL alone in .NET's canonical order. The backup check stopped a correct backup. It must now accept
+// the same DACL in either form, and still stop on any real difference.
+test('backup check: a protected DACL in non-canonical order (like C:\\inetpub) is accepted, applied and rolled back', { skip }, () => {
+  const root = mkdtempSync(join(tmpdir(), 'remediate-'));
+  try {
+    const odd = join(root, 'odd'); mkdirSync(odd);
+    // Same ACEs .NET would sort as SY, me, BA; written in a different order, protected (P) like C:\inetpub.
+    const sddl = `D:PAI(A;OICI;FA;;;${ME})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)`;
+    const saveFile = join(root, 'odd.acl');
+    writeFileSync(saveFile, Buffer.from(`\ufeffodd\r\n${sddl}\r\n`, 'utf16le'));
+    const r = spawnSync('icacls', [root, '/restore', saveFile], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    // Precondition (falsifiable): the two forms really differ as raw strings, so the OLD check would have stopped here.
+    const chk = join(root, 'chk.acl'); spawnSync('icacls', [odd, '/save', chk]);
+    const savedLine = readFileSync(chk, 'utf16le').replace(/^\ufeff/, '').split(/\r?\n/)[1].trim();
+    const live = ps(`(Get-Acl -LiteralPath '${odd}').GetSecurityDescriptorSddlForm('Access')`).stdout.trim();
+    assert.notEqual(savedLine, live, 'test setup did not produce a non-canonical DACL; the regression is not exercised');
+    const before = acl(odd);
+    const config = join(root, 'cfg.json');
+    writeFileSync(config, JSON.stringify({ machine: 'PC1', worker: GUEST_USER, codexGroup: GUESTS, archiveDir: join(root, 'archive'),
+      denyWorker: [{ path: odd, why: 't', kind: 'shared-system' }] }));
+    const apply = run(['-Config', config, '-TestRoot', root, '-Apply']);
+    assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+    assert.doesNotMatch(apply.stdout, /does not match its live ACL/);
+    assert.match(apply.stdout, /DONE\. 1 changes applied and verified/);
+    const bak = /-Rollback "([^"]+)"/.exec(apply.stdout)[1];
+    const back = run(['-Rollback', bak]);
+    assert.equal(back.status, 0, back.stdout + back.stderr);
+    assert.equal(acl(odd), before, 'rollback restored the original non-canonical ACL');
+  } finally { spawnSync('cmd', ['/c', 'rd', '/s', '/q', long(root)]); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('backup check: ACE-free SACL flags are ignored; audit ACEs, changed ACEs and junk are refused', { skip }, () => {
+  const src = readFileSync(script, 'utf8');
+  const fn = /function ConvertTo-SavedDacl[\s\S]*?\r?\n\}\r?\n/.exec(src);
+  assert.ok(fn, 'ConvertTo-SavedDacl not found in the script');
+  const root = mkdtempSync(join(tmpdir(), 'remediate-'));
+  try {
+    const f = join(root, 'fn.ps1');
+    writeFileSync(f, fn[0] + `
+$p = '${root}'
+$live = (Get-Acl -LiteralPath $p).GetSecurityDescriptorSddlForm('Access')
+'flags=' + ((ConvertTo-SavedDacl ($live + 'S:AINO_ACCESS_CONTROL') $p) -ceq $live)
+'plain=' + ((ConvertTo-SavedDacl $live $p) -ceq $live)
+'audit=' + ($null -eq (ConvertTo-SavedDacl ($live + 'S:AI(AU;SA;FA;;;WD)') $p))
+'changed=' + ((ConvertTo-SavedDacl ($live + '(A;;FA;;;WD)') $p) -ceq $live)
+'junk=' + ($null -eq (ConvertTo-SavedDacl 'not an sddl' $p))
+'badflags=' + ($null -eq (ConvertTo-SavedDacl ($live + 'S:ZZZ') $p))
+'pflags=' + ((ConvertTo-SavedDacl ($live + 'S:PAIAR') $p) -ceq $live)
+'label=' + ((ConvertTo-SavedDacl ($live + 'S:AI(ML;OICIID;NW;;;LW)') $p) -ceq $live)
+'labelaudit=' + ($null -eq (ConvertTo-SavedDacl ($live + 'S:AI(ML;OICIID;NW;;;LW)(AU;SA;FA;;;WD)') $p))
+'labelsid=' + ($null -eq (ConvertTo-SavedDacl ($live + 'S:(ML;;NW;;;WD)') $p))
+'owner=' + ($null -eq (ConvertTo-SavedDacl ('O:BA' + $live) $p))
+`);
+    const out = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' }).stdout;
+    for (const [k, v] of [['flags', 'True'], ['plain', 'True'], ['audit', 'True'], ['changed', 'False'], ['junk', 'True'], ['owner', 'True'], ['badflags', 'True'], ['pflags', 'True'], ['label', 'True'], ['labelaudit', 'True'], ['labelsid', 'True']]) {
+      assert.match(out, new RegExp(`${k}=${v}`), `${k}: ${out}`);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('plan changes nothing; apply makes exactly the listed changes; rollback restores every ACL and file', { skip }, () => {
   const { root, config } = tree();
   try {

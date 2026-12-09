@@ -112,7 +112,7 @@ if ($Remove) {
   Undo 'remove the worker denies on the shader cache' {
     if ($sid) {
       $intelDir = Join-Path $ownerProfile 'AppData\LocalLow\Intel'
-      foreach ($f in @(Get-ShaderCacheFiles $ownerProfile) + @($intelDir | Where-Object { Test-Path -LiteralPath $_ })) {
+      foreach ($f in @(Get-ShaderCacheFiles $ownerProfile) + @((Get-IntelCacheTree $ownerProfile).Dirs)) {
         if (-not (Test-WorkerDenied $f $sid)) { continue }
         icacls $f /remove:d "*$sid" /Q | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "icacls exit $LASTEXITCODE on $f" }
@@ -296,15 +296,17 @@ try {
     @(foreach ($sub in 'AppData\Local', 'AppData\Roaming') { Get-ChildItem -LiteralPath (Join-Path $ownerProfile $sub) -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object FullName })
   # Required for the shared Intel shader cache rule below: the worker must not open LocalLow (so it cannot list the cache's
   # random names) nor LocalLow\Intel (a predictable path the driver leaves open to every account).
-  $sharedCacheGuards = @(@((Join-Path $ownerProfile 'AppData\LocalLow'), (Join-Path $ownerProfile 'AppData\LocalLow\Intel')) | Where-Object { Test-Path -LiteralPath $_ })
+  $sharedCacheGuards = @(Get-ShaderCacheGuards $ownerProfile)
   $ownerDirs += $sharedCacheGuards
   # Intel shader cache (owner decision 2026-12-07, a8c5c0 #2): the driver gives every account Full control on each cache
   # file, and the owner's apps reach the cache only through that grant, so it is never tightened for anyone else. Instead
   # each file, and LocalLow\Intel, gets a DENY for this worker only, on every install (new files appear all the time).
   # The proof then opens a real cache file by full path for read AND write as the worker; both must be DENIED.
-  $cacheFiles = @(Get-ShaderCacheFiles $ownerProfile)
+  # One walk of LocalLow\Intel (junctions/symlinks never followed) feeds the denies, the probes and the problem check.
+  $cacheTree = Get-IntelCacheTree $ownerProfile
+  $cacheFiles = @(Get-ShaderCacheFiles $ownerProfile $cacheTree)
   $cacheProbes = @()
-  if ($cacheFiles.Count -or (Test-Path -LiteralPath (Join-Path $ownerProfile 'AppData\LocalLow\Intel'))) {
+  if ($cacheFiles.Count -or $cacheTree.Dirs.Count -or $cacheTree.Problems.Count) {
     $added = 0
     foreach ($f in $cacheFiles) {
       if (Test-WorkerDenied $f $sid) { continue }
@@ -312,14 +314,16 @@ try {
       if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on a shader cache file ($f): icacls exit $LASTEXITCODE" }
       $added++
     }
-    $intelDir = Join-Path $ownerProfile 'AppData\LocalLow\Intel'
-    if ((Test-Path -LiteralPath $intelDir) -and -not (Test-WorkerDenied $intelDir $sid)) {
-      icacls $intelDir /deny "*${sid}:(OI)(CI)(F)" /Q | Out-Null
-      if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on $intelDir`: icacls exit $LASTEXITCODE" }
+    # LocalLow\Intel and every folder below it: any junction/symlink or unlistable folder stops here.
+    if ($cacheTree.Problems.Count) { throw "Intel shader cache: $($cacheTree.Problems -join '; ')" }
+    foreach ($d in $cacheTree.Dirs) {
+      if (Test-WorkerDenied $d $sid) { continue }
+      icacls $d /deny "*${sid}:(OI)(CI)(F)" /Q | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "could not deny the worker on $d`: icacls exit $LASTEXITCODE" }
     }
-    Write-Host "  shader cache: worker denied on $($cacheFiles.Count) cache files ($added new) and LocalLow\Intel"
+    Write-Host "  shader cache: worker denied on $($cacheFiles.Count) cache files ($added new) and $($cacheTree.Dirs.Count) folder(s) under LocalLow\Intel"
     $newest = $cacheFiles | Sort-Object { [IO.File]::GetLastWriteTimeUtc($_) } -Descending | Select-Object -First 1
-    $intelFile = if (Test-Path -LiteralPath $intelDir) { [IO.Directory]::EnumerateFiles($intelDir, '*', 'AllDirectories') | Select-Object -First 1 }
+    $intelFile = @($cacheTree.Files)[0]
     foreach ($f in @($newest, $intelFile) | Where-Object { $_ }) { $cacheProbes += "file|$f"; $cacheProbes += "write|$f" }
   }
   # Every other person's profile.
