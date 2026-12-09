@@ -134,6 +134,16 @@ export function isPeerReview(t, cfg = WORKER_DEFAULTS) {
   const peer = own === WORKER_VIA.PC1 ? WORKER_VIA.PC2 : WORKER_VIA.PC1;
   return via === peer && /^\s*\[REVIEW\]/i.test(String(t.title || ''));
 }
+// Direct assignment by an interactive Claude session (owner 2026-12-09, OWNER-DECISIONS v82 item 3): "authenticated Claude
+// sessions assigning eligible review and development tasks directly to PC1 and PC2 without waiting for Muse ... Do not rely
+// solely on a shared display name." So a session task counts only when ALL hold: it was created from the owner's own account
+// (by is in trustedBy, checked in harnessTasks, i.e. the authenticated account, not the label); its label is a council
+// session's own unique label 'Claude Code PC<1|2> session <8 hex> (interactive)' (attribution kept); and it is an eligible
+// [DEV] or [REVIEW] task. Every later filter (repo list, employer isolation, claims, review gates) still applies.
+const SESSION_VIA = /^claude code pc[12] session [0-9a-f]{8} \(interactive\)$/;
+export function isSessionTask(t) {
+  return SESSION_VIA.test(String(t.via || '').trim().toLowerCase()) && /^\s*\[(DEV|REVIEW)\]\s/i.test(String(t.title || ''));
+}
 /** A task with no assignee (shared queue). A malformed (non-string) assignee is NOT unassigned, and never throws. */
 export const isUnassigned = (t) => t.for == null || (typeof t.for === 'string' && !t.for.trim());
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
@@ -143,7 +153,7 @@ export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => isOurs(t.for, cfg) || (isUnassigned(t) && scoped(t)))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
-    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg))
+    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t))
     .filter((t) => !cfg.reviewOnly || scoped(t)) // dedicated identity: reviews (owner v52) and controlled development (v55), listed projects only
     .filter((t) => !isEmployerTask(t)) // employer isolation in code: refused before any AI run, logged by refusedTasks
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
