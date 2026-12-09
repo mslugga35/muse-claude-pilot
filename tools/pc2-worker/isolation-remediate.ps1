@@ -45,9 +45,10 @@ function Get-DaclSddl([string]$p) { (Get-Acl -LiteralPath $p).GetSecurityDescrip
 # plus an optional ACE-free SACL control section. icacls writes ACEs in on-disk order and appends SACL control flags (e.g.
 # C:\inetpub: "S:AINO_ACCESS_CONTROL"); Get-Acl returns the DACL only, in .NET's canonical order. Normalizing the saved
 # DACL through the same .NET class makes the two comparable without loosening the check: every ACE, flag and the
-# protected/auto-inherit bits must still match. A SACL section that holds audit ACEs is not accepted (fail closed).
+# protected/auto-inherit bits must still match. The SACL section may hold only control flags and mandatory-label ACEs
+# (ML, e.g. LocalLow's "S:AI(ML;OICIID;NW;;;LW)"); a SACL section that holds audit ACEs is not accepted (fail closed).
 function ConvertTo-SavedDacl([string]$line, [string]$p) {
-  $m = [regex]::Match($line.Trim(), '^(D:[A-Z]*(?:\([^)]*\))*)(S:(?:P|AI|AR)*(?:NO_ACCESS_CONTROL)?)?$')
+  $m = [regex]::Match($line.Trim(), '^(D:[A-Z]*(?:\([^)]*\))*)(S:(?:P|AI|AR)*(?:NO_ACCESS_CONTROL|(?:\(ML;[A-Z]*;[A-Z]*;;;(?:LW|ME|MP|HI|SI)\))*)?)?$')
   if (-not $m.Success) { return $null }
   $sec = if (Test-Path -LiteralPath $p -PathType Container) { New-Object Security.AccessControl.DirectorySecurity } else { New-Object Security.AccessControl.FileSecurity }
   try { $sec.SetSecurityDescriptorSddlForm($m.Groups[1].Value, 'Access') } catch { return $null }
