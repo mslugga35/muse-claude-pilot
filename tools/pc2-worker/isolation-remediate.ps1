@@ -41,6 +41,18 @@ function Get-Sha([string]$p) {
   -join ($h.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') })
 }
 function Get-DaclSddl([string]$p) { (Get-Acl -LiteralPath $p).GetSecurityDescriptorSddlForm('Access') }
+# The DACL from an `icacls /save` line in the same form Get-DaclSddl returns, or $null when the line is not exactly a DACL
+# plus an optional ACE-free SACL control section. icacls writes ACEs in on-disk order and appends SACL control flags (e.g.
+# C:\inetpub: "S:AINO_ACCESS_CONTROL"); Get-Acl returns the DACL only, in .NET's canonical order. Normalizing the saved
+# DACL through the same .NET class makes the two comparable without loosening the check: every ACE, flag and the
+# protected/auto-inherit bits must still match. A SACL section that holds audit ACEs is not accepted (fail closed).
+function ConvertTo-SavedDacl([string]$line, [string]$p) {
+  $m = [regex]::Match($line.Trim(), '^(D:[A-Z]*(?:\([^)]*\))*)(S:(?:[A-Z]{1,2})*(?:NO_ACCESS_CONTROL)?)?$')
+  if (-not $m.Success) { return $null }
+  $sec = if (Test-Path -LiteralPath $p -PathType Container) { New-Object Security.AccessControl.DirectorySecurity } else { New-Object Security.AccessControl.FileSecurity }
+  try { $sec.SetSecurityDescriptorSddlForm($m.Groups[1].Value, 'Access') } catch { return $null }
+  $sec.GetSecurityDescriptorSddlForm('Access')
+}
 function Resolve-Sid([string]$name) {
   if ($name -match '^S-1-') { return $name }
   ([Security.Principal.NTAccount]$name).Translate([Security.Principal.SecurityIdentifier]).Value
@@ -339,7 +351,7 @@ foreach ($p in @($changes | Where-Object { $_.Action -notin 'archive-file', 'unt
   Invoke-Icacls @($p, '/save', (Join-Path $bak $file)) | Out-Null
   $saved = @(Get-Content -Encoding Unicode (Join-Path $bak $file))
   $live = Get-DaclSddl $p
-  if ($saved.Count -lt 2 -or $saved[0] -ine (Split-Path $p -Leaf) -or $saved[1].Trim() -ne $live) {
+  if ($saved.Count -lt 2 -or $saved[0] -ine (Split-Path $p -Leaf) -or (ConvertTo-SavedDacl $saved[1] $p) -cne $live) {
     Write-Host "STOPPED before any change: the backup of $p does not match its live ACL. Backups: $bak" -ForegroundColor Red; exit 1
   }
   $parent = Split-Path $p -Parent; if (-not $parent) { $parent = [IO.Path]::GetPathRoot($p) }
