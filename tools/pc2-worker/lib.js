@@ -172,10 +172,16 @@ export function taskKeys(task) {
   return [...keys];
 }
 
-// Identity by Crosswalk number, never by display name or brief text (security review 2026-11-25).
+// Identity by Crosswalk number, never by display name or brief text alone (security review 2026-11-25).
+// 1111-8527-2703-8497 is the account's SHARED Claude line: every interactive Claude session (PC1 and PC2) posts from it
+// too, so the number alone cannot tell a worker status post from a session's post (12-10: a session post that named an
+// open task and contained "RESULT" parked that task as AWAITING_REVIEW for 76 min). A post is the harness's own only when
+// the number is a harness number AND its label is a worker label. The label check only NARROWS the set (a label never
+// makes a post count on its own), so it cannot be used to gain trust; at worst a copied label parks a task, as before.
 export const HARNESS_NUMBERS = ['1111-8527-2703-8497'];
 const fromOwnerAccount = (r) => String(r.author || '').toLowerCase() === 'you';
-const isHarness = (r) => HARNESS_NUMBERS.includes(String(r.via_number || ''));
+export const isHarness = (r) => HARNESS_NUMBERS.includes(String(r.via_number || ''))
+  && Object.values(WORKER_VIA).includes(String(r.via || '').trim().toLowerCase());
 const isCcAck = (r) => (POLLER.engineerNumbers || []).includes(String(r.via_number || '')) && /^\[CC\] ACK\b/.test(String(r.brief || ''));
 // Keys are task ids (\w+) or TASK_IDs (T-\d{8}-\d{2}), so they hold no regex specials; still reject anything else.
 const safeKey = (k) => (/^[\w-]+$/.test(k) ? k : null);

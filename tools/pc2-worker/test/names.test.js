@@ -97,7 +97,7 @@ test('a malformed assignee on an untrusted row does not stop valid work', () => 
 });
 
 test('a NAME NOTE is never read as a task status; a real status under it still is', () => {
-  const post = (brief) => ({ author: 'you', via_number: HARNESS_NUMBERS[0], brief, when: 'x' });
+  const post = (brief) => ({ author: 'you', via: 'Pilot Harness (Claude Code PC2)', via_number: HARNESS_NUMBERS[0], brief, when: 'x' });
   const note = post('[HARNESS] NAME NOTE abc123: assignee was "PC2 DONE box"');
   assert.equal(boardSkip(task('abc123', 'PC2'), [note], NOON), null);
   assert.equal(boardSkip(task('abc123', 'PC2'), [note, post('[HARNESS] READY FOR REVIEW abc123')], NOON), 'AWAITING_REVIEW');
