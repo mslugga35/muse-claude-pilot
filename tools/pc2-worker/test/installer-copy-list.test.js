@@ -52,6 +52,27 @@ for (const installer of ['install-worker.ps1', 'worker-identity.ps1']) {
   });
 }
 
+/** File names on the Copy-Item line(s) that target the app root ($app), where run-worker.ps1 lives. */
+function rootCopyList(installer) {
+  const lines = read(installer).split(/\r?\n/).filter((l) => /^\s*Copy-Item\b/.test(l) && /\s\$app\s*$/.test(l));
+  assert.ok(lines.length >= 1, `${installer}: no Copy-Item line for the app root`);
+  return new Set(lines.flatMap((l) => [...l.matchAll(/Join-Path \$PSScriptRoot '([^']+)'/g)].map((m) => m[1])));
+}
+/** Same-folder scripts a PowerShell file dot-sources: . (Join-Path $PSScriptRoot 'x.ps1'). */
+const psDeps = (file) => new Set([...read(file).matchAll(/^\s*\.\s+\(Join-Path \$PSScriptRoot '([^'/\\]+\.ps1)'\)/gm)].map((m) => m[1]));
+
+test('the PowerShell scan finds the gate run-worker.ps1 dot-sources (scanner is not vacuous)', () => {
+  assert.ok(psDeps('run-worker.ps1').has('worker-gate.ps1'));
+});
+
+for (const installer of ['install-worker.ps1', 'worker-identity.ps1']) {
+  test(`${installer} copies every script run-worker.ps1 dot-sources next to it`, () => {
+    const root = rootCopyList(installer);
+    assert.ok(root.has('run-worker.ps1'));
+    assert.deepEqual([...psDeps('run-worker.ps1')].filter((d) => !root.has(d)), []);
+  });
+}
+
 test('install-worker.ps1 refuses (exit 2) when the board key file is missing, before creating or copying anything', () => {
   const src = read('install-worker.ps1');
   const check = src.indexOf("creds\\crosswalk-key.bin");
