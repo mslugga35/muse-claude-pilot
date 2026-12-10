@@ -9,10 +9,19 @@ $TaskName = "MuseOps-${Machine}Worker" + $(if ($Validate) { '-VALIDATE' } else {
 $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 $app = if ($Validate) { Join-Path $env:TEMP 'muse-ops-worker-validate' } else { Join-Path $home_ 'app' }
 $src = Split-Path $PSScriptRoot -Parent
+# Fail closed BEFORE touching app\ (12-10, jvw1jg): worker.js gives every headless run its board access through
+# board-headers.ps1, which reads ONLY creds\crosswalk-key.bin. A legacy install (key in the wake-poller store) would get a
+# worker whose runs cannot reach the board. Use worker-identity.ps1 -Machine <PC> (dedicated identity) instead.
+$boardKey = Join-Path $home_ 'creds\crosswalk-key.bin'
+if (-not $Validate -and -not (Test-Path -LiteralPath $boardKey)) {
+  Write-Host "STOP: $boardKey is missing, so this worker build could not reach the board. Nothing was changed." -ForegroundColor Red
+  Write-Host "Install with the dedicated identity instead: tools\pc2-worker\worker-identity.ps1 -Machine $Machine (admin PowerShell)."
+  exit 2
+}
 foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
-Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'names.js'), (Join-Path $PSScriptRoot 'harness-names.json'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js') (Join-Path $app 'pc2-worker')
+Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'names.js'), (Join-Path $PSScriptRoot 'harness-names.json'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'board-headers.ps1'), (Join-Path $PSScriptRoot 'gh-file.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js') (Join-Path $app 'pc2-worker')
 Copy-Item -Force (Join-Path $src 'wake-poller\lib.js'), (Join-Path $src 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
-Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1') $app
+Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1'), (Join-Path $PSScriptRoot 'worker-gate.ps1') $app
 @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
 '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
 if (-not $Validate -and -not (Test-Path (Join-Path $home_ 'worker-prompt.md'))) { Write-Warning 'worker-prompt.md missing: runs will log NO_PROMPT_FILE until it exists.' }
