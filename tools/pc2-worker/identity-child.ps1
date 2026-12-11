@@ -28,12 +28,24 @@ try {
   # The token must be in this user's Windows credential store, never in plain text.
   $hosts = Join-Path $env:APPDATA 'GitHub CLI\hosts.yml'
   if ((Test-Path -LiteralPath $hosts) -and (Test-HostsPlaintext ([IO.File]::ReadAllText($hosts)))) { $bad = 'gh stored the GitHub token in plain text (hosts.yml)' }
-  # The token must see exactly the repositories on the owner's list: at least one, every listed one, nothing else.
+  # The token must read exactly the repositories on the owner's list: at least one, every listed one (listed by /user/repos
+  # OR readable by name: the listing can omit selected private repos), nothing else listed, and none of repos-deny.json
+  # (each must answer a clean 404; any other answer fails the install). Test-RepoScope in proof-lib.ps1.
   if (-not $bad) {
-    $allowed = @((Get-Content -Raw (Join-Path (Split-Path $PSScriptRoot -Parent) 'repos.json') | ConvertFrom-Json | ForEach-Object { $_ }))
-    $visible = @(& gh api --paginate 'user/repos?per_page=100' --jq '.[].full_name' 2>$null)
-    if ($LASTEXITCODE -ne 0) { $bad = 'could not list the repositories the GitHub token can see' }
-    else { $scope = @(Get-RepoScopeProblems $visible $allowed); if ($scope.Count) { $bad = "the GitHub token's repositories do not match repos.json: $($scope -join '; ')" } }
+    try {
+      $cfgDir = Split-Path $PSScriptRoot -Parent
+      $allowed = @(Read-RepoList (Join-Path $cfgDir 'repos.json'))
+      $denyFile = Join-Path $cfgDir 'repos-deny.json'
+      $deny = $null
+      if (Test-Path -LiteralPath $denyFile) { $deny = @(Read-RepoList $denyFile) }
+      else { [Console]::Out.WriteLine('WARNING: no repos-deny.json next to repos.json: excluded private repositories are NOT checked.') }
+      $listed = Get-GhListedRepos
+      if (-not $listed.Ok) { $bad = 'could not list the repositories the GitHub token can see' }
+      else {
+        $scope = Test-RepoScope $listed.Repos $allowed $deny { param($n) Invoke-GhRepoProbe $n }
+        if ($scope.Problems.Count) { $bad = "the GitHub token's repositories do not match repos.json / repos-deny.json: $($scope.Problems -join '; ')" }
+      }
+    } catch { $bad = "the repository scope check failed: $($_.Exception.Message)" }
   }
   if ($bad) { & gh auth logout --hostname github.com 2>$null | Out-Null; throw "$bad. The token was signed out again; make a new one for exactly the repos.json list." }
   & gh auth setup-git --hostname github.com 2>$null | Out-Null

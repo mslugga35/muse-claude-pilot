@@ -126,6 +126,8 @@ if ($Remove) {
     if (Test-Path $base) {
       $keep = Join-Path $base 'repos.json'
       if (Test-Path $keep) { New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; Copy-Item -Force $keep (Join-Path $bakDir "repos-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).json") }
+      $keepDeny = Join-Path $base 'repos-deny.json'
+      if (Test-Path $keepDeny) { New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; Copy-Item -Force $keepDeny (Join-Path $bakDir "repos-deny-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).json") }
       Remove-Item -Recurse -Force $base -ErrorAction Stop; Write-Host "Removed $base (project list copied to $bakDir)."
     }
   }
@@ -168,6 +170,12 @@ $live = Join-Path $base 'repos.json'
 $seed = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos.json'
 $repos = if (Test-Path $live) { Get-Content $live -Raw } elseif (Test-Path $seed) { Get-Content $seed -Raw } else { throw "The project list is missing: $seed" }
 $null = $repos | ConvertFrom-Json
+# Repositories the GitHub token must NOT read (identity-child.ps1 probes each: it must answer 404). Same place, seed and ACL as
+# repos.json. Missing: the install still runs, but excluded private repositories are not checked (a warning says so).
+$liveDeny = Join-Path $base 'repos-deny.json'
+$seedDeny = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos-deny.json'
+$reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Test-Path $seedDeny) { Get-Content $seedDeny -Raw } else { $null }
+if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json } else { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny): excluded private repositories will NOT be checked." -ForegroundColor Yellow }
 
 if ($Update) {
   Step 'Update: keep the worker user and its stored keys'
@@ -246,6 +254,10 @@ try {
   # The owner may edit the project list without an admin window; the worker can only read it.
   [IO.File]::WriteAllText($live, $repos)
   icacls $live /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+  if ($null -ne $reposDeny) {
+    [IO.File]::WriteAllText($liveDeny, $reposDeny)
+    icacls $liveDeny /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+  }
 
   # Runs one of the constant setup scripts AS the worker; data lines go to its stdin.
   function As-Worker([string]$file, [string[]]$argv = @(), [string[]]$stdin = @()) {

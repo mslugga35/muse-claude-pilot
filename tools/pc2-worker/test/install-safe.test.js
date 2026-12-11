@@ -1,0 +1,228 @@
+// install-safe.ps1 end to end in -TestMode, WITHOUT real tokens and without touching MuseOps-PC1/PC2Worker: a dummy task
+// MuseOps-ZZTEST<random>Worker registered for the CURRENT user (Interactive logon, no password), a fake preflight and a fake
+// installer. Every test unregisters only its own ZZTEST task. Windows PowerShell 5.1 + ScheduledTasks only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomBytes, createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const installSafe = join(here, '..', 'install-safe.ps1');
+const winps = process.platform === 'win32' ? spawnSync('powershell.exe', ['-NoProfile', '-Command', '$PSVersionTable.PSVersion.Major'], { encoding: 'utf8' }) : { status: 1 };
+const skip = winps.status === 0 && winps.stdout.trim() === '5' ? false : 'needs Windows + Windows PowerShell 5.1 + ScheduledTasks';
+const MARK = 'ZZTEST worker principal (simulated)';
+
+function ps(script, env = {}) {
+  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { env: { ...process.env, ...env }, encoding: 'utf8' });
+}
+const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
+
+// The dummy task's action and the shared registration helper (used by the test and by the fake installer).
+const REGISTER = `
+function Register-Dummy([string]$Name, [string]$Action, [string]$Description = 'owner task (dummy)') {
+  $a = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \`"$Action\`""
+  $p = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+  Register-ScheduledTask -TaskName $Name -Action $a -Principal $p -Settings (New-ScheduledTaskSettingsSet -Hidden -MultipleInstances IgnoreNew) -Description $Description -Force | Out-Null
+}`;
+
+function setup() {
+  const d = mkdtempSync(join(tmpdir(), 'install-safe-'));
+  const task = `MuseOps-ZZTEST${randomBytes(4).toString('hex')}Worker`;
+  const log = join(d, 'owner-worker.log');
+  const action = join(d, 'dummy-action.ps1');
+  writeFileSync(action, `Add-Content -LiteralPath '${log}' -Value '{"event":"CHECK","outcome":"NO_HARNESS_TASKS"}'\r\n`);
+  writeFileSync(join(d, 'register.ps1'), REGISTER);
+  // Fake preflight: records the call and its arguments; ZZ_PREFLIGHT=fail makes it fail.
+  writeFileSync(join(d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny)
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine $Repos $Deny"
+if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
+'PREFLIGHT PASS'; exit 0
+`);
+  // Fake installer (stands in for worker-identity.ps1 -RestoreOld). Modes in ZZ_INSTALL.
+  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $env:ZZ_DIR 'register.ps1')
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer $Machine RestoreOld=$RestoreOld"
+switch ($env:ZZ_INSTALL) {
+  'fail-after-disable' { Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; 'FAILED: isolation proof (simulated)'; exit 1 }
+  'delete' { Unregister-ScheduledTask -TaskName $env:ZZ_TASK -Confirm:$false; 'FAILED (simulated, task removed)'; exit 1 }
+  'worker-disabled' { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK; Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; exit 0 }
+  'success' {
+    Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK
+    Start-ScheduledTask -TaskName $env:ZZ_TASK
+    $end = (Get-Date).AddSeconds(60)
+    while ((Get-ScheduledTaskInfo -TaskName $env:ZZ_TASK).LastTaskResult -ne 0 -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
+    'DONE (simulated)'; exit 0
+  }
+  default { 'unknown mode'; exit 2 }
+}
+`);
+  const reg = ps(`$ErrorActionPreference = 'Stop'; . '${join(d, 'register.ps1')}'; Register-Dummy '${task}' '${action}'`);
+  assert.equal(reg.status, 0, `could not register the dummy task: ${reg.stdout}${reg.stderr}`);
+  return { d, task, log, action };
+}
+
+function cleanup({ d, task }) {
+  assert.ok(/^MuseOps-ZZTEST[0-9a-f]{8}Worker$/.test(task), 'refusing to unregister anything but a ZZTEST task');
+  ps(`Unregister-ScheduledTask -TaskName '${task}' -Confirm:$false -ErrorAction SilentlyContinue`);
+  rmSync(d, { recursive: true, force: true });
+}
+
+function state(task) {
+  const r = ps(`$t = Get-ScheduledTask -TaskName '${task}' -ErrorAction SilentlyContinue; if (-not $t) { 'MISSING' } else { "$($t.State)|$($t.Description)|$((Get-ScheduledTaskInfo -TaskName '${task}').LastTaskResult)" }`);
+  return r.stdout.trim();
+}
+
+function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false } = {}) {
+  const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
+    '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
+    '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK,
+    '-TaskBackupDir', join(ctx.d, 'task-backups'), '-WaitMinutes', '1', '-VerifyMinutes', '1', ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
+  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install }, timeout: 300000 });
+  const calls = existsSync(join(ctx.d, 'calls.txt')) ? readFileSync(join(ctx.d, 'calls.txt'), 'utf8') : '';
+  return { code: r.status, out: `${r.stdout}${r.stderr}`, calls };
+}
+
+test('install-safe (1): preflight FAIL => nothing switched off, the dummy task stays Enabled, installer never runs', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { preflight: 'fail' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /RESULT: NOT INSTALLED \(preflight failed; nothing was changed\)/);
+    assert.match(state(ctx.task), /^Ready\|owner task/);
+    assert.match(r.calls, /preflight PC2/);
+    assert.doesNotMatch(r.calls, /installer/);
+    assert.ok(!existsSync(join(ctx.d, 'base')), 'nothing may be copied before the preflight passes');
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe (2): installer FAIL after disabling => automatic rollback re-enables the owner task, fresh CHECK, ROLLED BACK', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'fail-after-disable' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /re-enabled your own task/);
+    assert.match(r.out, /your own worker logged a fresh CHECK/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+    assert.match(r.calls, /installer PC2 RestoreOld=True/);
+    // (4) repeated run after a rollback: installs normally this time.
+    const again = runSafe(ctx, { install: 'success' });
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /RESULT: INSTALLED/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe (3)+(4): SUCCESS => INSTALLED with lists copied and hash-checked; a second run is ALREADY INSTALLED and changes nothing', { skip }, () => {
+  const ctx = setup();
+  try {
+    const staged = join(ctx.d, 'staged'); mkdirSync(staged);
+    writeFileSync(join(staged, 'repos.json'), '["a","b"]'); writeFileSync(join(staged, 'repos-deny.json'), '["secret"]');
+    const extra = ['-StagedRepos', join(staged, 'repos.json'), '-ExpectRepoHash', sha(join(staged, 'repos.json')),
+      '-StagedDeny', join(staged, 'repos-deny.json'), '-ExpectDenyHash', sha(join(staged, 'repos-deny.json'))];
+    const r = runSafe(ctx, { extra });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /RESULT: INSTALLED/);
+    assert.equal(readFileSync(join(ctx.d, 'base', 'repos-deny.json'), 'utf8'), '["secret"]');
+    assert.match(r.calls, new RegExp(`preflight PC2 ${join(staged, 'repos.json').replace(/\\/g, '\\\\')}`), 'the preflight checks the STAGED lists');
+    assert.match(state(ctx.task), new RegExp(`^(Ready|Running)\\|${MARK.replace(/[()]/g, '\\$&')}\\|0$`));
+    const again = runSafe(ctx, { extra, install: 'fail-after-disable' });
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /RESULT: ALREADY INSTALLED/);
+    assert.equal((again.calls.match(/installer/g) || []).length, 1, 'the installer must not run again');
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: a hash mismatch stops before anything (no preflight, no install)', { skip }, () => {
+  const ctx = setup();
+  try {
+    writeFileSync(join(ctx.d, 'repos.json'), '["a"]');
+    const r = runSafe(ctx, { extra: ['-StagedRepos', join(ctx.d, 'repos.json'), '-ExpectRepoHash', '0'.repeat(64)] });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /hash mismatch/);
+    assert.match(r.out, /RESULT: NOT INSTALLED \(nothing was changed\)/);
+    assert.equal(r.calls, '');
+    assert.match(state(ctx.task), /^Ready\|owner task/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: the new worker task does not verify => it is disabled and ROLLBACK INCOMPLETE gives the restore command', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'worker-disabled' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /is disabled/);
+    assert.match(r.out, /worker-identity\.ps1" -Machine PC2 -Remove -RestoreOld/);
+    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
+    assert.doesNotMatch(r.out, /RESULT: ROLLED BACK/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: task missing after a failed install and no backup => ROLLBACK INCOMPLETE with the exact command', { skip }, () => {
+  const ctx = setup();
+  try {
+    mkdirSync(join(ctx.d, 'task-backups'));
+    writeFileSync(join(ctx.d, 'task-backups', 'before-identity-20261211-000000.xml'), '<x/>');
+    const r = runSafe(ctx, { install: 'delete' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /is missing and was not restored/);
+    assert.match(r.out, /Register-ScheduledTask -TaskName '.+' -Xml \(Get-Content -Raw '.+before-identity-20261211-000000\.xml'\)/);
+    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: re-pin after INSTALLED writes UTF-8 without BOM; an ERROR from the drift check restores the old files', { skip }, () => {
+  const ctx = setup();
+  try {
+    const home = join(ctx.d, 'home', '.claude');
+    mkdirSync(join(home, 'machine', 'tools'), { recursive: true }); mkdirSync(join(home, 'rules'), { recursive: true });
+    writeFileSync(join(home, 'machine', 'tools', 'permissions-drift.mjs'), 'old drift');
+    writeFileSync(join(home, 'permissions-approved.json'), '{"old":true}');
+    const staged = join(ctx.d, 'staged'); mkdirSync(staged);
+    // Fake drift tool: --print-pin prints a pin; the check prints ERROR when ZZ_DRIFT_ERROR is set. USERPROFILE must point at the test home.
+    writeFileSync(join(staged, 'permissions-drift.mjs'), `
+const home = process.env.USERPROFILE;
+if (!home || !home.includes('install-safe-')) { console.log('ERROR wrong USERPROFILE ' + home); process.exit(2); }
+if (process.argv.includes('--print-pin')) { console.log(JSON.stringify({ fingerprint: 'fp-test', approvedBy: 'Matt' }, null, 2)); process.exit(0); }
+if (process.env.ZZ_DRIFT_ERROR) { console.log('ERROR simulated drift'); process.exit(2); }
+console.log('OK    no permission drift'); process.exit(0);
+`);
+    writeFileSync(join(staged, 'permissions-canonical.md'), '# canonical (test)\n');
+    const extra = ['-StagedDrift', join(staged, 'permissions-drift.mjs'), '-ExpectDriftHash', sha(join(staged, 'permissions-drift.mjs')),
+      '-StagedCanonical', join(staged, 'permissions-canonical.md'), '-ExpectCanonicalHash', sha(join(staged, 'permissions-canonical.md'))];
+    let r = runSafe(ctx, { extra, rePin: true });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /RESULT: INSTALLED \+ RE-PIN OK/);
+    const pin = readFileSync(join(home, 'permissions-approved.json'));
+    assert.notEqual(pin[0], 0xef, 'no UTF-8 BOM'); assert.notEqual(pin[0], 0xff, 'not UTF-16');
+    assert.equal(JSON.parse(pin.toString('utf8')).fingerprint, 'fp-test');
+    assert.equal(readFileSync(join(home, 'rules', 'permissions-canonical.md'), 'utf8'), '# canonical (test)\n');
+    // Second run (ALREADY INSTALLED) with a drift ERROR: the files from before THIS run are put back.
+    const before = readFileSync(join(home, 'permissions-approved.json'), 'utf8');
+    writeFileSync(join(home, 'permissions-approved.json'), '{"marker":1}');
+    const r2 = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
+      '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
+      '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK, '-TaskBackupDir', join(ctx.d, 'task-backups'),
+      '-ClaudeHome', home, '-BackupRoot', join(ctx.d, 'pbak'), ...extra], { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_DRIFT_ERROR: '1' } });
+    const out2 = `${r2.stdout}${r2.stderr}`;
+    assert.equal(r2.status, 1, out2);
+    assert.match(out2, /RESULT: ALREADY INSTALLED, but RE-PIN FAILED \(previous permission files restored\)/);
+    assert.equal(readFileSync(join(home, 'permissions-approved.json'), 'utf8'), '{"marker":1}');
+    assert.ok(before.includes('fp-test'));
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: test-only parameters need -TestMode, and -TestMode refuses a real task name', { skip }, () => {
+  let r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TaskName', 'MuseOps-ZZTESTxWorker', '-NoRePin'], { encoding: 'utf8' });
+  assert.equal(r.status, 1); assert.match(r.stdout, /for tests only/);
+  r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode', '-TaskName', 'MuseOps-PC2Worker', '-NoRePin',
+    '-BaseDir', join(tmpdir(), 'x'), '-OwnerLogFile', join(tmpdir(), 'x.log'), '-TaskBackupDir', join(tmpdir(), 'y')], { encoding: 'utf8' });
+  assert.equal(r.status, 1); assert.match(r.stdout, /TestMode refused: -TaskName must start with MuseOps-ZZTEST/);
+  r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode', '-TaskName', 'MuseOps-ZZTESTxWorker', '-NoRePin',
+    '-BaseDir', 'C:\\ProgramData\\MuseOps\\PC2', '-OwnerLogFile', join(tmpdir(), 'x.log'), '-TaskBackupDir', join(tmpdir(), 'y')], { encoding: 'utf8' });
+  assert.equal(r.status, 1); assert.match(r.stdout, /-BaseDir must be under/);
+});

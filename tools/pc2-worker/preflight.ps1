@@ -1,0 +1,147 @@
+# READ-ONLY preflight for the worker install (2026-12-11). Run it as the OWNER in a NORMAL (non-admin) Windows PowerShell 5.1
+# BEFORE anything is switched off; install-safe.ps1 runs it first too. It changes nothing: no gh login, no task, no user, no file
+# outside a temp folder it deletes again.
+#   1. GitHub token: fine-grained shape, then the SAME scope checks as the installer (proof-lib.ps1 Test-RepoScope): every
+#      repos.json entry readable (listed by /user/repos OR readable by name), nothing else listed, and every repos-deny.json
+#      entry answers a clean 404 (any other answer is a FAIL, never "denied").
+#   2. Crosswalk key: one read-only board read through the worker's own code path (preflight-board.js -> readOpenTasks).
+#   3. Claude token: `claude -p` from an empty temp folder with user settings, hooks and MCP servers NOT loaded.
+# The three keys are typed into hidden prompts (same wording and order as worker-identity.ps1), passed ONLY in the
+# environment of the child process that needs each one, and never printed, stored or logged. Last line: PREFLIGHT PASS or
+# PREFLIGHT FAIL; exit 0 only on a full pass.
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\preflight.ps1 -Machine PC2 [-Repos <path>] [-Deny <path>]
+param(
+  [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
+  [string]$Repos,
+  [string]$Deny,
+  # Test only (rejected unless -TestMode): fake keys instead of prompts, fake claude and board script.
+  [switch]$TestMode,
+  [string]$TestKeys,
+  [string]$ClaudeExe,
+  [string]$BoardScript
+)
+$ErrorActionPreference = 'Stop'
+$failed = New-Object System.Collections.Generic.List[string]
+function Fail([string]$Why) { $failed.Add($Why); Write-Host "  FAIL $Why" -ForegroundColor Red }
+function Pass([string]$What) { Write-Host "  PASS $What" -ForegroundColor Green }
+$secrets = @()
+try {
+  if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' }
+  foreach ($p in 'TestKeys', 'ClaudeExe', 'BoardScript') { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { throw "-$p is for tests only (needs -TestMode)." } }
+  . (Join-Path $PSScriptRoot 'proof-lib.ps1')
+  $base = Join-Path $env:ProgramData "MuseOps\$Machine"
+  if (-not $Repos) { $Repos = Join-Path $base 'repos.json' }
+  if (-not $Deny) { $Deny = Join-Path $base 'repos-deny.json' }
+
+  Write-Host "== Preflight for $Machine (read-only; nothing is changed)" -ForegroundColor Cyan
+  Write-Host "  repos.json:      $Repos"
+  Write-Host "  repos-deny.json: $Deny"
+  if (-not (Test-Path -LiteralPath $Repos -PathType Leaf)) { throw "repos.json not found: $Repos" }
+  $allowed = @(Read-RepoList $Repos)
+  $denyList = $null
+  if (Test-Path -LiteralPath $Deny -PathType Leaf) { $denyList = @(Read-RepoList $Deny) }
+  else { Write-Host '  WARNING: no repos-deny.json: excluded private repositories will NOT be checked.' -ForegroundColor Yellow }
+
+  # Keys: same wording and order as worker-identity.ps1.
+  if ($TestMode -and $TestKeys) {
+    $tk = @($TestKeys.Split(','))
+    if ($tk.Count -ne 3) { throw '-TestKeys needs exactly 3 comma-separated values.' }
+    $k1, $k2, $k3 = $tk; $tk = $null
+  } else {
+    $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine]
+    Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin."
+    $s1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
+    Write-Host '  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.'
+    $s2 = Read-Host -AsSecureString '  Paste the Claude token'
+    Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only."
+    $s3 = Read-Host -AsSecureString '  Paste the GitHub token'
+    $plain = { param($s) $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
+    $k1 = & $plain $s1; $k2 = & $plain $s2; $k3 = & $plain $s3
+    foreach ($s in $s1, $s2, $s3) { $s.Dispose() }
+  }
+  $secrets = @($k1, $k2, $k3)
+  foreach ($k in $secrets) { if ("$k".Length -lt 20) { throw 'A key looks too short.' } }
+  # Child output is printed only after every key value in it is replaced.
+  $hide = { param([string]$t) foreach ($k in $secrets) { if ($k) { $t = $t.Replace($k, '[redacted]') } }; $t }
+  # One child process with ONE extra environment variable (the key it needs); stdout+stderr captured with a time limit.
+  function Invoke-Child([string]$File, [string]$Arguments, [hashtable]$Env, [string]$Dir, [int]$Seconds, [string[]]$DropEnv = @()) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $File; $psi.Arguments = $Arguments; $psi.WorkingDirectory = $Dir
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+    foreach ($d in $DropEnv) { if ($psi.EnvironmentVariables.ContainsKey($d)) { $psi.EnvironmentVariables.Remove($d) } }
+    foreach ($n in $Env.Keys) { $psi.EnvironmentVariables[$n] = $Env[$n] }
+    $p = [Diagnostics.Process]::Start($psi)
+    $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync(); $p.StandardInput.Close()
+    if (-not $p.WaitForExit($Seconds * 1000)) { try { $p.Kill() } catch { }; return @{ Code = -1; Out = ''; Err = "did not finish within $Seconds s (stopped)" } }
+    @{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
+  }
+
+  # (a) GitHub. GH_TOKEN for gh only, in this process's environment for the duration of the check; removed right after.
+  Write-Host '== (a) GitHub token' -ForegroundColor Cyan
+  if (-not (Test-GitHubTokenShape $k3)) { Fail 'the GitHub token must be a fine-grained token (starts with github_pat_)' }
+  elseif (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Fail 'gh (GitHub CLI) is not installed' }
+  else {
+    $savedGh = $env:GH_TOKEN; $savedGithub = $env:GITHUB_TOKEN
+    try {
+      $env:GH_TOKEN = $k3; Remove-Item Env:GITHUB_TOKEN -ErrorAction SilentlyContinue
+      $listed = Get-GhListedRepos
+      if (-not $listed.Ok) { Fail 'could not list the repositories the GitHub token can see (gh api user/repos failed)' }
+      else {
+        $scope = Test-RepoScope $listed.Repos $allowed $denyList { param($n) Invoke-GhRepoProbe $n }
+        Write-Host "  repos.json: $($scope.AllowedReadable) of $($scope.AllowedTotal) readable ($($scope.AllowedTotal - $scope.AllowedReadable) not), $($scope.AllowedByProbe) of them only by name (not in the listing)"
+        Write-Host "  listing: $($scope.Listed) repositories, $($scope.Extras) not in repos.json"
+        if ($scope.DenyChecked) { Write-Host "  repos-deny.json: $($scope.DenyNotReadable) of $($scope.DenyTotal) answer 404 (not readable)" }
+        else { Write-Host '  repos-deny.json: NOT CHECKED (file missing)' -ForegroundColor Yellow }
+        if ($scope.Problems.Count) { foreach ($x in $scope.Problems) { Fail (& $hide $x) } } else { Pass 'GitHub token scope' }
+      }
+    } finally {
+      if ($null -ne $savedGh) { $env:GH_TOKEN = $savedGh } else { Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue }
+      if ($null -ne $savedGithub) { $env:GITHUB_TOKEN = $savedGithub }
+    }
+  }
+
+  # (b) Crosswalk: the worker's own read path, key only in the child's environment.
+  Write-Host '== (b) Crosswalk key' -ForegroundColor Cyan
+  if (-not $BoardScript) { $BoardScript = Join-Path $PSScriptRoot 'preflight-board.js' }
+  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+  if (-not $node) { Fail 'node is not installed' }
+  elseif (-not (Test-Path -LiteralPath $BoardScript)) { Fail "board check script missing: $BoardScript" }
+  else {
+    $r = Invoke-Child $node "`"$BoardScript`"" @{ CROSSWALK_POLLER_KEY = $k1 } $PSScriptRoot 120 @('CROSSWALK_WORKER_KEY')
+    $line = @((& $hide "$($r.Out)") -split "`r?`n" | Where-Object { $_ -like 'BOARD-*' } | Select-Object -Last 1)[0]
+    if ($r.Code -eq 0 -and $line -match '^BOARD-OK \d+$') { Pass "board read from museclaudepilot ($($line.Substring(9)) open tasks)" }
+    else { Fail "board read failed: $(if ($line) { $line } else { (& $hide "$($r.Err)").Trim() })" }
+  }
+
+  # (c) Claude: an empty temp folder (no project settings), user settings and hooks off, no MCP servers, the token only in env.
+  Write-Host '== (c) Claude token' -ForegroundColor Cyan
+  if (-not $ClaudeExe) {
+    $npmExe = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe'
+    $nativeExe = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+    $ClaudeExe = if (Test-Path $npmExe) { $npmExe } elseif (Test-Path $nativeExe) { $nativeExe } else { $null }
+  }
+  if (-not $ClaudeExe -or -not (Test-Path -LiteralPath $ClaudeExe)) { Fail 'Claude Code not found (npm or native install)' }
+  else {
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("museops-preflight-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+      $cArgs = '-p "Reply with exactly: PREFLIGHT-OK" --max-turns 1 --setting-sources project --strict-mcp-config'
+      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2 } $tmp 180 @('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'GH_TOKEN', 'GITHUB_TOKEN')
+      if ($r.Code -eq 0 -and "$($r.Out)" -match 'PREFLIGHT-OK') { Pass 'claude answered PREFLIGHT-OK with the worker token' }
+      else {
+        $t = ((& $hide "$($r.Out) $($r.Err)").Trim() -replace '\s+', ' ')
+        if ($t.Length -gt 200) { $t = $t.Substring(0, 200) }
+        Fail "claude did not answer PREFLIGHT-OK (exit $($r.Code)): $t"
+      }
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+} catch {
+  $msg = $_.Exception.Message
+  foreach ($k in $secrets) { if ($k) { $msg = $msg.Replace($k, '[redacted]') } }
+  Fail $msg
+} finally {
+  $k1 = $null; $k2 = $null; $k3 = $null; $secrets = @(); $TestKeys = $null
+}
+if ($failed.Count) { Write-Host "PREFLIGHT FAIL ($($failed.Count) problem(s))" -ForegroundColor Red; exit 1 }
+Write-Host 'PREFLIGHT PASS' -ForegroundColor Green
+exit 0
