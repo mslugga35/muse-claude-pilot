@@ -6,8 +6,8 @@
 param(
   [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
   [Parameter(Mandatory)][string]$StagedDir,
-  [string]$ExpectRepoHash, [string]$ExpectDenyHash, [string]$ExpectDriftHash, [string]$ExpectCanonicalHash,
-  [string]$ExpectFingerprint, [string]$ExpectCommit
+  [Parameter(Mandatory)][string]$ExpectRepoHash, [Parameter(Mandatory)][string]$ExpectDenyHash, [Parameter(Mandatory)][string]$ExpectDriftHash,
+  [Parameter(Mandatory)][string]$ExpectCanonicalHash, [Parameter(Mandatory)][string]$ExpectFingerprint, [Parameter(Mandatory)][string]$ExpectCommit
 )
 $ErrorActionPreference = 'Continue'
 $fails = 0; $warns = 0
@@ -20,6 +20,7 @@ $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $head = (& git -C $root rev-parse HEAD 2>$null)
 if ($ExpectCommit) { if ($head -eq $ExpectCommit) { Out-Check PASS "checkout at $head" } else { Out-Check FAIL "checkout is at $head, expected $ExpectCommit" } } else { Out-Check WARN "checkout at $head (no -ExpectCommit given)" }
 $dirty = @(& git -C $root status --porcelain -- tools 2>$null)
+if ($LASTEXITCODE -ne 0 -or -not $head) { Out-Check FAIL "git could not read the checkout at $root" }
 if ($dirty.Count) { Out-Check FAIL "uncommitted changes under tools/: $($dirty -join '; ')" } else { Out-Check PASS 'no local changes under tools/' }
 
 # 2. Staged files and their hashes (exactly what install-safe will be given)
@@ -43,6 +44,7 @@ if (-not $t) { Out-Check WARN "no task $task (a fresh install; rollback then has
   $lt = "$($t.Principal.LogonType)"
   if ($lt -eq 'Password') { Out-Check PASS "LogonType Password: install-safe @ this commit asks for your Windows password once, checks it, and uses it only for a restore" }
   elseif ($lt -in 'Interactive', 'S4U', 'InteractiveOrPassword') { Out-Check PASS "LogonType $lt (restorable from XML)" } else { Out-Check WARN "LogonType $lt (unusual)" }
+  try { $null = Get-ScheduledTaskInfo -TaskName $task -TaskPath '\' -ErrorAction Stop } catch { Out-Check FAIL "cannot read task info: $($_.Exception.Message)" }
   Out-Check PASS "state $($t.State), RunLevel $($t.Principal.RunLevel), last result 0x$('{0:X}' -f [long](Get-ScheduledTaskInfo -TaskName $task -TaskPath '\').LastTaskResult)"
   try { $x = Export-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction Stop; if ($x -match '<Task[\s>]') { Out-Check PASS 'task exports (rollback copy possible)' } else { Out-Check FAIL 'task export is empty' } } catch { Out-Check FAIL "task export failed: $($_.Exception.Message)" }
 }

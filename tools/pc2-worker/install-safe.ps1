@@ -5,7 +5,7 @@
 #      switched off. A failed preflight stops here and NOTHING is changed.
 #   3. Copies the snapshot repos.json / repos-deny.json into C:\ProgramData\MuseOps\<PC>\ (worker-identity.ps1 keeps them and
 #      sets their ACL: the worker reads, cannot change). The previous lists are kept and put back if the install fails.
-#   4. Runs worker-identity.ps1 -Machine <PC> -RestoreOld (it asks for the 3 keys again: the keys are not handed over between
+#   4. Runs worker-identity.ps1 -Machine <PC> (no -RestoreOld; this script restores) (it asks for the 3 keys again: the keys are not handed over between
 #      processes on purpose).
 #   5. Verifies HEALTH, not job length: task \MuseOps-<PC>Worker exists, its principal is the LOCAL museops-<pc> account (by
 #      SID), it is enabled, and either its last run ended with 0 or it is running a job it started after this install (a fresh
@@ -117,7 +117,7 @@ function Test-OwnerPassword([string]$User, [Security.SecureString]$Pw) {
     Unregister-ScheduledTask -TaskName $tn -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
   }
 }
-$restoreCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove -RestoreOld; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'"
+$restoreCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove; then re-register your task from the export named above (with -User/-Password if it ran logged-off); Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'"
 
 # SID of a task principal ("user", "MACHINE\user" or a SID). $null when it does not resolve.
 function Get-PrincipalSid([string]$UserId) {
@@ -386,10 +386,12 @@ if (-not $outcome) {
     if (-not $snap['repos-deny.json']) {
       foreach ($p in (Join-Path $base 'repos-deny.json'), (Join-Path $seedDir 'repos-deny.json')) { if (Test-Path -LiteralPath $p) { throw "$p appeared after the preflight; run this again so it is checked" } }
     }
-    Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
+    # No -RestoreOld: the installer's own restore re-registers from XML WITHOUT a password, which breaks (or silently downgrades) a
+    # stored-password owner task. This script restores from its own export, with the password when needed (step 7).
+    Step "Install: $installer -Machine $Machine (it asks for the 3 keys again)"
     # Second-level precision is enough: worker log lines carry ISO timestamps; 2 s of slack for clock rounding.
     $installStartUtc = (Get-Date).ToUniversalTime().AddSeconds(-2)
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld @noDeny
+    & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine @noDeny
     $instCode = $LASTEXITCODE
     if ($instCode -ne 0) { throw "the installer failed (exit $instCode)" }
     Step 'Verify (worker health, not job length)'
@@ -474,7 +476,7 @@ if (-not $outcome) {
         if (-not $listFails.Count) { Result 'ROLLED BACK (no task existed before; none exists now)' Yellow 1 }
       } elseif (-not $s2.Exists) {
         Write-Host "  Task $task is missing and was not restored. Restore it in this admin window with:" -ForegroundColor Red
-        if ($ownerTaskXml -and (Test-Path -LiteralPath $ownerTaskXml)) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$ownerTaskXml') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
+        if ($ownerTaskXml -and (Test-Path -LiteralPath $ownerTaskXml)) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$ownerTaskXml') -Force$(if ($ownerPw) { " -User '$ownerUser' -Password (Read-Host 'Windows password')" }); Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
         else {
           $xml = Get-ChildItem -LiteralPath $taskBak -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
           if ($xml) { Write-Host "    (check first that this older backup is the task you want) Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$($xml.FullName)') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
@@ -491,7 +493,7 @@ if (-not $outcome) {
         Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
         Write-Host '  The new worker task could not be removed automatically; it is now DISABLED. To bring back your own task:' -ForegroundColor Red
         Write-Host "    powershell -NoProfile -ExecutionPolicy Bypass -File `"$installer`" -Machine $Machine -Remove"
-        if ($ownerTaskXml) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$ownerTaskXml') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
+        if ($ownerTaskXml) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$ownerTaskXml') -Force$(if ($ownerPw) { " -User '$ownerUser' -Password (Read-Host 'Windows password')" }); Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
       } elseif ($s2.IsOwner) {
         if (-not $s2.Enabled) { Enable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Write-Host "  re-enabled your own task $task" }
         $before = Get-LogLineCount

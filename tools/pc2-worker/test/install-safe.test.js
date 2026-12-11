@@ -133,7 +133,7 @@ test('install-safe (2): installer FAIL after disabling => automatic rollback re-
     assert.match(r.out, /your own worker logged a fresh CHECK/);
     assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again/);
     assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
-    assert.match(r.calls, /installer PC2 RestoreOld=True/);
+    assert.match(r.calls, /installer PC2 RestoreOld=False/, 'the installer never restores by itself (no password); install-safe does');
     // (4) repeated run after a rollback: installs normally this time.
     const again = runSafe(ctx, { install: 'success' });
     assert.equal(again.code, 0, again.out);
@@ -232,7 +232,7 @@ test('install-safe: the new worker is running but HUNG (no log) => automatic rem
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /FAILED: task .+ is running but its log shows no CHECK or RUN_START since the install/);
-    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\n(?:installer-flags .*\r?\n)?installer PC2 RestoreOld=False Remove=True/, 'install, then the automatic -Remove');
+    assert.match(r.calls, /installer PC2 RestoreOld=False Remove=False\r?\n(?:installer-flags .*\r?\n)?installer PC2 RestoreOld=False Remove=True/, 'install, then the automatic -Remove');
     assert.match(r.out, /re-registered your own task .+ from this run's export/);
     assert.match(r.out, /re-enabled your own task|your own worker logged a fresh CHECK/);
     assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
