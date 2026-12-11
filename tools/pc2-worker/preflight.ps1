@@ -125,7 +125,10 @@ try {
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
       $cArgs = '-p "Reply with exactly: PREFLIGHT-OK" --max-turns 1 --setting-sources project --strict-mcp-config --no-session-persistence'
-      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2 } $tmp 180
+      # CLAUDE_CONFIG_DIR = an empty folder: claude cannot fall back to the owner's own login (~/.claude credentials), so a
+      # PASS proves the WORKER token, and nothing is written into the owner's ~/.claude.
+      $cfg = Join-Path $tmp 'claude-config'; New-Item -ItemType Directory -Path $cfg | Out-Null
+      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2; CLAUDE_CONFIG_DIR = $cfg } $tmp 180
       if ($r.Code -eq 0 -and "$($r.Out)" -match 'PREFLIGHT-OK') { Pass 'claude answered PREFLIGHT-OK with the worker token' }
       else {
         # Fixed text only: claude's own output is never echoed here (it could contain anything).

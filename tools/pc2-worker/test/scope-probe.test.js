@@ -173,10 +173,14 @@ if (ans === 'net') { process.stderr.write('error connecting to api.github.com\\n
 console.log('{"message":"Not Found","status":"404"}'); process.stderr.write('gh: Not Found (HTTP 404)\\n'); process.exit(1);
 `);
   writeFileSync(join(d, 'gh.cmd'), '@node "%~dp0gh-fake.cjs" %*\r\n');
-  // claude: answers PREFLIGHT-OK only with the right token, user settings off, MCP strict, max one turn.
+  // claude: answers PREFLIGHT-OK only with the right token, user settings off, MCP strict, max one turn, and an EMPTY private
+  // config folder (CLAUDE_CONFIG_DIR inside the preflight's temp folder), so it can never fall back to the owner's login.
   writeFileSync(join(d, 'claude-fake.cjs'), `
+const fs = require('fs'), path = require('path');
 const a = process.argv.slice(2).join(' ');
-const ok = process.env.CLAUDE_CODE_OAUTH_TOKEN === ${JSON.stringify(CL_TOKEN)} && a.includes('--setting-sources project') && a.includes('--strict-mcp-config') && a.includes('--max-turns 1') && !process.env.ANTHROPIC_API_KEY && !process.env.GH_TOKEN;
+const cfg = process.env.CLAUDE_CONFIG_DIR || '';
+const cfgOk = !!cfg && fs.existsSync(cfg) && fs.readdirSync(cfg).length === 0 && path.resolve(cfg).startsWith(path.resolve(process.cwd()));
+const ok = cfgOk && process.env.CLAUDE_CODE_OAUTH_TOKEN === ${JSON.stringify(CL_TOKEN)} && a.includes('--setting-sources project') && a.includes('--strict-mcp-config') && a.includes('--max-turns 1') && !process.env.ANTHROPIC_API_KEY && !process.env.GH_TOKEN;
 if (process.env.FAKE_CLAUDE_ECHO) console.log('echo ' + process.env.CLAUDE_CODE_OAUTH_TOKEN);
 console.log(ok ? 'PREFLIGHT-OK' : 'Invalid API key'); process.exit(ok ? 0 : 1);
 `);

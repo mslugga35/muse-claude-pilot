@@ -44,11 +44,27 @@ if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
 'PREFLIGHT PASS'; exit 0
 `);
   // Fake installer (stands in for worker-identity.ps1 -RestoreOld). Modes in ZZ_INSTALL.
-  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld)
+  // The NEW worker's actions: a long real job (logs RUN_START with a timestamp, then works for 2 minutes) and a hung one (logs
+  // nothing). Both run far longer than -VerifyMinutes.
+  const wlog = join(d, 'worker.log');
+  writeFileSync(join(d, 'worker-long-job.ps1'), `Add-Content -LiteralPath '${wlog}' -Value ('{"ts":"' + (Get-Date).ToUniversalTime().ToString('o') + '","event":"RUN_START","task":"zz"}')\r\nStart-Sleep -Seconds 120\r\n`);
+  writeFileSync(join(d, 'worker-hung.ps1'), 'Start-Sleep -Seconds 120\r\n');
+  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld, [switch]$Remove)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $env:ZZ_DIR 'register.ps1')
-Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer $Machine RestoreOld=$RestoreOld"
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer $Machine RestoreOld=$RestoreOld Remove=$Remove"
+if ($Remove) {
+  # Stands in for worker-identity.ps1 -Remove -RestoreOld: the worker task goes, the owner's backed-up task comes back (not started).
+  if ($env:ZZ_REMOVE -eq 'fail') { 'NOT fully removed (simulated)'; exit 1 }
+  Stop-ScheduledTask -TaskName $env:ZZ_TASK -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName $env:ZZ_TASK -Confirm:$false -ErrorAction SilentlyContinue
+  if ($RestoreOld) { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION; 'Restored the previous task (simulated).' }
+  'Fully removed (simulated).'; exit 0
+}
+function Register-Worker([string]$Action) { Register-Dummy $env:ZZ_TASK $Action $env:ZZ_MARK; Start-ScheduledTask -TaskName $env:ZZ_TASK }
 switch ($env:ZZ_INSTALL) {
+  'success-long-job' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-long-job.ps1'); 'DONE (simulated; a real job started)'; exit 0 }
+  'worker-hung' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-hung.ps1'); 'DONE (simulated; the worker hangs)'; exit 0 }
   'fail-after-disable' { Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; 'FAILED: isolation proof (simulated)'; exit 1 }
   'delete' { Unregister-ScheduledTask -TaskName $env:ZZ_TASK -Confirm:$false; 'FAILED (simulated, task removed)'; exit 1 }
   'worker-disabled' { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK; Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; exit 0 }
@@ -69,7 +85,7 @@ switch ($env:ZZ_INSTALL) {
 
 function cleanup({ d, task }) {
   assert.ok(/^MuseOps-ZZTEST[0-9a-f]{8}Worker$/.test(task), 'refusing to unregister anything but a ZZTEST task');
-  ps(`Unregister-ScheduledTask -TaskName '${task}' -Confirm:$false -ErrorAction SilentlyContinue`);
+  ps(`Stop-ScheduledTask -TaskName '${task}' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '${task}' -Confirm:$false -ErrorAction SilentlyContinue`);
   rmSync(d, { recursive: true, force: true });
 }
 
@@ -78,12 +94,12 @@ function state(task) {
   return r.stdout.trim();
 }
 
-function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false, wait = '1' } = {}) {
+function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false, wait = '2', verify = '1', remove = 'ok' } = {}) {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
     '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
-    '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK,
-    '-TaskBackupDir', join(ctx.d, 'task-backups'), '-SeedDir', join(ctx.d, 'seed'), '-WaitMinutes', wait, '-VerifyMinutes', '1', ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
-  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install }, timeout: 300000 });
+    '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK, '-WorkerLogFile', join(ctx.d, 'worker.log'),
+    '-TaskBackupDir', join(ctx.d, 'task-backups'), '-SeedDir', join(ctx.d, 'seed'), '-WaitMinutes', wait, '-VerifyMinutes', verify, ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
+  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install, ZZ_REMOVE: remove }, timeout: 300000 });
   const calls = existsSync(join(ctx.d, 'calls.txt')) ? readFileSync(join(ctx.d, 'calls.txt'), 'utf8') : '';
   return { code: r.status, out: `${r.stdout}${r.stderr}`, calls };
 }
@@ -153,16 +169,106 @@ test('install-safe: a hash mismatch stops before anything (no preflight, no inst
   } finally { cleanup(ctx); }
 });
 
-test('install-safe: the new worker task does not verify => it is disabled and ROLLBACK INCOMPLETE gives the restore command', { skip }, () => {
+test('install-safe: the new worker task does not verify (disabled) => removed and the owner task restored AUTOMATICALLY, fresh CHECK, ROLLED BACK', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'worker-disabled' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /is disabled/);
+    assert.match(r.out, /removing it and restoring your own worker automatically/);
+    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=True/, 'the rollback itself runs -Remove -RestoreOld');
+    assert.match(r.out, /your own worker logged a fresh CHECK/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+  } finally { cleanup(ctx); }
+});
+
+// HIGH-1 (PC1 review, owner 12-11): worker health is separate from how long its first job takes.
+test('install-safe: the new worker is RUNNING a real job longer than -VerifyMinutes => INSTALLED (healthy), not rolled back', { skip }, () => {
+  const ctx = setup();
+  try {
+    const t0 = Date.now();
+    const r = runSafe(ctx, { install: 'success-long-job', verify: '0.25' }); // the job runs 120 s; verify allows 15 s
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /healthy: it is running a job it started after the install/);
+    assert.match(r.out, /RESULT: INSTALLED/);
+    assert.doesNotMatch(r.out, /Roll back/);
+    assert.ok(Date.now() - t0 < 100000, 'verify must not wait for the job to finish');
+    assert.match(state(ctx.task), new RegExp(`^Running\\|${MARK.replace(/[()]/g, '\\$&')}\\|267009$`), 'the job is still running, untouched');
+    assert.doesNotMatch(r.calls, /Remove=True/);
+    // MEDIUM-3: a re-run while that job is still running is ALREADY INSTALLED and does not touch it.
+    const again = runSafe(ctx, { install: 'fail-after-disable' });
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /RESULT: ALREADY INSTALLED/);
+    assert.equal((again.calls.match(/installer PC2/g) || []).length, 1, 'the installer must not run again');
+    assert.match(state(ctx.task), /^Running\|/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: a worker log line from BEFORE the install does not count as health', { skip }, () => {
+  const ctx = setup();
+  try {
+    writeFileSync(join(ctx.d, 'worker.log'), '{"ts":"2026-01-01T00:00:00.000Z","event":"RUN_START"}\n{"ts":"2026-01-01T00:00:01.000Z","event":"CHECK","outcome":"NO_HARNESS_TASKS"}\n');
+    const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /is running but its log shows no CHECK or RUN_START since the install/);
+    assert.match(r.out, /RESULT: ROLLED BACK/);
+  } finally { cleanup(ctx); }
+});
+
+// HIGH-2 (PC1 review, owner 12-11): a failed install restores and restarts the previous worker by itself.
+test('install-safe: the new worker is running but HUNG (no log) => automatic removal, owner task restored and started, fresh CHECK, ROLLED BACK', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /FAILED: task .+ is running but its log shows no CHECK or RUN_START since the install/);
+    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\ninstaller PC2 RestoreOld=True Remove=True/, 'install, then the automatic -Remove -RestoreOld');
+    assert.match(r.out, /re-enabled your own task|your own worker logged a fresh CHECK/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    assert.doesNotMatch(r.out, /ROLLBACK INCOMPLETE/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/, 'the previous (owner) task is back');
+    assert.ok(readFileSync(ctx.log, 'utf8').includes('"event":"CHECK"'), 'the restored owner worker actually ran');
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: automatic removal fails => the worker is DISABLED and ROLLBACK INCOMPLETE prints the exact command', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2', remove: 'fail' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /the removal reported exit 1/);
+    assert.match(r.out, /could not be removed automatically; it is now DISABLED/);
     assert.match(r.out, /worker-identity\.ps1" -Machine PC2 -Remove -RestoreOld/);
     assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
-    assert.doesNotMatch(r.out, /RESULT: ROLLED BACK/);
+    assert.match(state(ctx.task), /^Disabled\|/);
   } finally { cleanup(ctx); }
+});
+
+test('install-safe: task missing after a failed install WITH a valid backup => re-registered automatically, started, ROLLED BACK', { skip }, () => {
+  const ctx = setup();
+  try {
+    mkdirSync(join(ctx.d, 'task-backups'));
+    const xml = join(ctx.d, 'task-backups', 'before-identity-20261211-000001.xml');
+    const ex = ps(`Export-ScheduledTask -TaskName '${ctx.task}' | Set-Content -Encoding Unicode -LiteralPath '${xml}'`);
+    assert.equal(ex.status, 0, ex.stderr);
+    const r = runSafe(ctx, { install: 'delete' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /re-registered your own task .+ from before-identity-20261211-000001\.xml/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: outside -TestMode every staged file needs its expected SHA-256 (refused before anything else)', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'install-safe-'));
+  try {
+    writeFileSync(join(d, 'repos.json'), '["a"]');
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-NoRePin', '-StagedRepos', join(d, 'repos.json')], { encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /Expected SHA-256 required outside -TestMode: -ExpectRepoHash \(for -StagedRepos\)/);
+    assert.match(r.stdout, /RESULT: NOT INSTALLED \(nothing was changed\)/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
 test('install-safe: task missing after a failed install and no backup => ROLLBACK INCOMPLETE with the exact command', { skip }, () => {
@@ -294,7 +400,8 @@ test('install-safe: a failed re-pin backup changes nothing and deletes nothing',
 });
 
 test('worker-identity.ps1: -Update refuses a deny list that was not checked against the token (static)', () => {
-  const s = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  // CRLF-normalized: a Windows checkout with core.autocrlf=true has CRLF line ends (this check failed there, PC1 12-11).
+  const s = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8').replace(/\r\n/g, '\n');
   assert.match(s, /if \(\$Update\) \{\s*\$was = .*repos-deny|\$denyVerified/);
   assert.match(s, /if \(\$was -ne \$denyHash\) \{ throw 'repos-deny\.json changed since it was last checked/);
   assert.ok(s.indexOf("throw 'repos-deny.json changed") < s.indexOf('Stop-ExistingWorker\n} else {'), 'the check runs before the update switches anything off');
