@@ -123,12 +123,13 @@ try {
   else {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("museops-preflight-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
+    # A fresh, EMPTY config/home folder for this child only (CLAUDE_CONFIG_DIR, HOME, USERPROFILE): claude can never find
+    # the owner's saved login, settings or history, so PREFLIGHT-OK proves the pasted token alone works.
+    $cfgHome = Join-Path $tmp 'home'
+    New-Item -ItemType Directory -Path $cfgHome, (Join-Path $tmp 'work') | Out-Null
     try {
       $cArgs = '-p "Reply with exactly: PREFLIGHT-OK" --max-turns 1 --setting-sources project --strict-mcp-config --no-session-persistence'
-      # CLAUDE_CONFIG_DIR = an empty folder: claude cannot fall back to the owner's own login (~/.claude credentials), so a
-      # PASS proves the WORKER token, and nothing is written into the owner's ~/.claude.
-      $cfg = Join-Path $tmp 'claude-config'; New-Item -ItemType Directory -Path $cfg | Out-Null
-      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2; CLAUDE_CONFIG_DIR = $cfg } $tmp 180
+      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2; CLAUDE_CONFIG_DIR = $cfgHome; HOME = $cfgHome; USERPROFILE = $cfgHome } (Join-Path $tmp 'work') 180
       if ($r.Code -eq 0 -and "$($r.Out)" -match 'PREFLIGHT-OK') { Pass 'claude answered PREFLIGHT-OK with the worker token' }
       else {
         # Fixed text only: claude's own output is never echoed here (it could contain anything).
