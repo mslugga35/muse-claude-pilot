@@ -14,9 +14,9 @@ param(
   [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
   [string]$Repos,
   [string]$Deny,
-  # Test only (rejected unless -TestMode): fake keys instead of prompts, fake claude and board script.
+  # Test only (rejected unless -TestMode): fake claude and board script. Fake keys come from the environment variable
+  # MUSEOPS_PREFLIGHT_TEST_KEYS (3 comma-separated values; TestMode only, removed at once), never from the command line.
   [switch]$TestMode,
-  [string]$TestKeys,
   [string]$ClaudeExe,
   [string]$BoardScript
 )
@@ -27,11 +27,12 @@ function Pass([string]$What) { Write-Host "  PASS $What" -ForegroundColor Green 
 $secrets = @()
 try {
   if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' }
-  foreach ($p in 'TestKeys', 'ClaudeExe', 'BoardScript') { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { throw "-$p is for tests only (needs -TestMode)." } }
+  foreach ($p in 'ClaudeExe', 'BoardScript') { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { throw "-$p is for tests only (needs -TestMode)." } }
   . (Join-Path $PSScriptRoot 'proof-lib.ps1')
-  $base = Join-Path $env:ProgramData "MuseOps\$Machine"
-  if (-not $Repos) { $Repos = Join-Path $base 'repos.json' }
-  if (-not $Deny) { $Deny = Join-Path $base 'repos-deny.json' }
+  # Defaults: the same files worker-identity.ps1 will use (ProgramData copy, else the owner's seed copy).
+  $lists = Resolve-RepoListPaths (Join-Path $env:ProgramData "MuseOps\$Machine") (Join-Path $env:LOCALAPPDATA 'muse-ops-worker')
+  if (-not $Repos) { $Repos = $lists.Repos }
+  if (-not $Deny) { $Deny = $lists.Deny }
 
   Write-Host "== Preflight for $Machine (read-only; nothing is changed)" -ForegroundColor Cyan
   Write-Host "  repos.json:      $Repos"
@@ -39,13 +40,14 @@ try {
   if (-not (Test-Path -LiteralPath $Repos -PathType Leaf)) { throw "repos.json not found: $Repos" }
   $allowed = @(Read-RepoList $Repos)
   $denyList = $null
-  if (Test-Path -LiteralPath $Deny -PathType Leaf) { $denyList = @(Read-RepoList $Deny) }
+  # Only a path that does not exist at all means "no deny list"; a folder or unreadable file there is a failure.
+  if (Test-Path -LiteralPath $Deny) { $denyList = @(Read-RepoList $Deny) }
   else { Write-Host '  WARNING: no repos-deny.json: excluded private repositories will NOT be checked.' -ForegroundColor Yellow }
 
   # Keys: same wording and order as worker-identity.ps1.
-  if ($TestMode -and $TestKeys) {
-    $tk = @($TestKeys.Split(','))
-    if ($tk.Count -ne 3) { throw '-TestKeys needs exactly 3 comma-separated values.' }
+  if ($TestMode -and $env:MUSEOPS_PREFLIGHT_TEST_KEYS) {
+    $tk = @($env:MUSEOPS_PREFLIGHT_TEST_KEYS.Split(',')); Remove-Item Env:MUSEOPS_PREFLIGHT_TEST_KEYS
+    if ($tk.Count -ne 3) { throw 'MUSEOPS_PREFLIGHT_TEST_KEYS needs exactly 3 comma-separated values.' }
     $k1, $k2, $k3 = $tk; $tk = $null
   } else {
     $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine]
@@ -63,8 +65,11 @@ try {
   foreach ($k in $secrets) { if ("$k".Length -lt 20) { throw 'A key looks too short.' } }
   # Child output is printed only after every key value in it is replaced.
   $hide = { param([string]$t) foreach ($k in $secrets) { if ($k) { $t = $t.Replace($k, '[redacted]') } }; $t }
-  # One child process with ONE extra environment variable (the key it needs); stdout+stderr captured with a time limit.
-  function Invoke-Child([string]$File, [string]$Arguments, [hashtable]$Env, [string]$Dir, [int]$Seconds, [string[]]$DropEnv = @()) {
+  # One child process with ONE extra environment variable (the key it needs). Every known credential variable inherited
+  # from this shell is removed first. stdout+stderr captured with a time limit.
+  $credVars = @('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
+    'CLAUDE_CODE_OAUTH_TOKEN', 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'ROUTINE_FIRE_TOKEN', 'OPENAI_API_KEY', 'MUSEOPS_PREFLIGHT_TEST_KEYS')
+  function Invoke-Child([string]$File, [string]$Arguments, [hashtable]$Env, [string]$Dir, [int]$Seconds, [string[]]$DropEnv = $credVars) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $File; $psi.Arguments = $Arguments; $psi.WorkingDirectory = $Dir
     $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
@@ -76,28 +81,23 @@ try {
     @{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
   }
 
-  # (a) GitHub. GH_TOKEN for gh only, in this process's environment for the duration of the check; removed right after.
+  # (a) GitHub. GH_TOKEN only in the environment of each gh child process (Invoke-Gh in proof-lib.ps1), github.com pinned.
   Write-Host '== (a) GitHub token' -ForegroundColor Cyan
   if (-not (Test-GitHubTokenShape $k3)) { Fail 'the GitHub token must be a fine-grained token (starts with github_pat_)' }
-  elseif (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Fail 'gh (GitHub CLI) is not installed' }
+  elseif (-not (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue)) { Fail 'gh (GitHub CLI) is not installed' }
   else {
-    $savedGh = $env:GH_TOKEN; $savedGithub = $env:GITHUB_TOKEN
     try {
-      $env:GH_TOKEN = $k3; Remove-Item Env:GITHUB_TOKEN -ErrorAction SilentlyContinue
-      $listed = Get-GhListedRepos
-      if (-not $listed.Ok) { Fail 'could not list the repositories the GitHub token can see (gh api user/repos failed)' }
+      $listed = Get-GhListedRepos $k3
+      if (-not $listed.Ok) { Fail "could not list the repositories the GitHub token can see ($($listed.Reason))" }
       else {
-        $scope = Test-RepoScope $listed.Repos $allowed $denyList { param($n) Invoke-GhRepoProbe $n }
+        $scope = Test-RepoScope $listed.Repos $allowed $denyList { param($n) Invoke-GhRepoProbe $n $k3 }
         Write-Host "  repos.json: $($scope.AllowedReadable) of $($scope.AllowedTotal) readable ($($scope.AllowedTotal - $scope.AllowedReadable) not), $($scope.AllowedByProbe) of them only by name (not in the listing)"
         Write-Host "  listing: $($scope.Listed) repositories, $($scope.Extras) not in repos.json"
         if ($scope.DenyChecked) { Write-Host "  repos-deny.json: $($scope.DenyNotReadable) of $($scope.DenyTotal) answer 404 (not readable)" }
         else { Write-Host '  repos-deny.json: NOT CHECKED (file missing)' -ForegroundColor Yellow }
         if ($scope.Problems.Count) { foreach ($x in $scope.Problems) { Fail (& $hide $x) } } else { Pass 'GitHub token scope' }
       }
-    } finally {
-      if ($null -ne $savedGh) { $env:GH_TOKEN = $savedGh } else { Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue }
-      if ($null -ne $savedGithub) { $env:GITHUB_TOKEN = $savedGithub }
-    }
+    } catch { Fail "GitHub check failed: $(& $hide $_.Exception.Message)" }
   }
 
   # (b) Crosswalk: the worker's own read path, key only in the child's environment.
@@ -107,10 +107,10 @@ try {
   if (-not $node) { Fail 'node is not installed' }
   elseif (-not (Test-Path -LiteralPath $BoardScript)) { Fail "board check script missing: $BoardScript" }
   else {
-    $r = Invoke-Child $node "`"$BoardScript`"" @{ CROSSWALK_POLLER_KEY = $k1 } $PSScriptRoot 120 @('CROSSWALK_WORKER_KEY')
+    $r = Invoke-Child $node "`"$BoardScript`"" @{ CROSSWALK_POLLER_KEY = $k1 } $PSScriptRoot 120
     $line = @((& $hide "$($r.Out)") -split "`r?`n" | Where-Object { $_ -like 'BOARD-*' } | Select-Object -Last 1)[0]
     if ($r.Code -eq 0 -and $line -match '^BOARD-OK \d+$') { Pass "board read from museclaudepilot ($($line.Substring(9)) open tasks)" }
-    else { Fail "board read failed: $(if ($line) { $line } else { (& $hide "$($r.Err)").Trim() })" }
+    else { Fail "board read failed: $(if ($line) { $line } else { "exit $($r.Code), no BOARD line" })" }
   }
 
   # (c) Claude: an empty temp folder (no project settings), user settings and hooks off, no MCP servers, the token only in env.
@@ -125,13 +125,12 @@ try {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("museops-preflight-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
-      $cArgs = '-p "Reply with exactly: PREFLIGHT-OK" --max-turns 1 --setting-sources project --strict-mcp-config'
-      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2 } $tmp 180 @('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'GH_TOKEN', 'GITHUB_TOKEN')
+      $cArgs = '-p "Reply with exactly: PREFLIGHT-OK" --max-turns 1 --setting-sources project --strict-mcp-config --no-session-persistence'
+      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2 } $tmp 180
       if ($r.Code -eq 0 -and "$($r.Out)" -match 'PREFLIGHT-OK') { Pass 'claude answered PREFLIGHT-OK with the worker token' }
       else {
-        $t = ((& $hide "$($r.Out) $($r.Err)").Trim() -replace '\s+', ' ')
-        if ($t.Length -gt 200) { $t = $t.Substring(0, 200) }
-        Fail "claude did not answer PREFLIGHT-OK (exit $($r.Code)): $t"
+        # Fixed text only: claude's own output is never echoed here (it could contain anything).
+        Fail "claude did not answer PREFLIGHT-OK (exit $($r.Code); $("$($r.Out)".Length) chars of output, $("$($r.Err)".Length) of errors). Check the token: run claude setup-token again."
       }
     } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
   }
@@ -140,7 +139,8 @@ try {
   foreach ($k in $secrets) { if ($k) { $msg = $msg.Replace($k, '[redacted]') } }
   Fail $msg
 } finally {
-  $k1 = $null; $k2 = $null; $k3 = $null; $secrets = @(); $TestKeys = $null
+  $k1 = $null; $k2 = $null; $k3 = $null; $secrets = @()
+  Remove-Item Env:MUSEOPS_PREFLIGHT_TEST_KEYS -ErrorAction SilentlyContinue
 }
 if ($failed.Count) { Write-Host "PREFLIGHT FAIL ($($failed.Count) problem(s))" -ForegroundColor Red; exit 1 }
 Write-Host 'PREFLIGHT PASS' -ForegroundColor Green

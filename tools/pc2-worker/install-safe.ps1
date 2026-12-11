@@ -1,20 +1,24 @@
 # The ONE command the owner runs to install the isolated worker (2026-12-11). ADMIN Windows PowerShell 5.1.
-#   1. Checks the staged files first (SHA-256 when -Expect*Hash is given; the lists must be JSON arrays of names).
-#   2. Runs preflight.ps1 (read-only; asks for the 3 keys) BEFORE anything is switched off. A failed preflight stops here
-#      and NOTHING is changed.
-#   3. Copies the staged repos.json / repos-deny.json into C:\ProgramData\MuseOps\<PC>\ (worker-identity.ps1 keeps them and
-#      sets their ACL: the worker reads, cannot change).
+#   1. Snapshots the staged files once into an admin-only folder and checks them there (SHA-256 when -Expect*Hash is given;
+#      the lists must be JSON arrays of names). Every later step uses exactly those snapshot bytes.
+#   2. Runs preflight.ps1 (read-only; asks for the 3 keys) on the SAME project lists the installer will use, BEFORE anything is
+#      switched off. A failed preflight stops here and NOTHING is changed.
+#   3. Copies the snapshot repos.json / repos-deny.json into C:\ProgramData\MuseOps\<PC>\ (worker-identity.ps1 keeps them and
+#      sets their ACL: the worker reads, cannot change). The previous lists are kept and put back if the install fails.
 #   4. Runs worker-identity.ps1 -Machine <PC> -RestoreOld (it asks for the 3 keys again: the keys are not handed over between
 #      processes on purpose).
-#   5. Verifies: task MuseOps-<PC>Worker exists, runs as museops-<pc>, is enabled, LastTaskResult 0.
+#   5. Verifies: task \MuseOps-<PC>Worker exists, its principal is the LOCAL museops-<pc> account (by SID), it is enabled and
+#      LastTaskResult is 0.
 #   6. On ANY failure rolls back: the owner's old task (restored by -RestoreOld or only switched off) is enabled and started,
-#      and the owner's worker log must show a fresh CHECK. Prints ROLLED BACK (or ROLLBACK INCOMPLETE with the exact command).
-#   7. Only after a successful install (-RePin, on by default; -NoRePin turns it off): copies the owner-approved permissions-drift.mjs and
-#      permissions-canonical.md into ~/.claude, writes the approval pin (UTF-8, no BOM) and requires a drift check without ERROR.
-#      The three files are backed up first and put back if the check fails.
+#      and the owner's worker log must show a fresh CHECK => ROLLED BACK. No fresh CHECK => ROLLBACK UNCONFIRMED. Anything it
+#      cannot restore => ROLLBACK INCOMPLETE with the exact command.
+#   7. Only after a successful install (on by default; -NoRePin turns it off): copies the owner-approved permissions-drift.mjs
+#      and permissions-canonical.md into ~/.claude, writes the approval pin (UTF-8, no BOM) and requires a drift check without
+#      ERROR. The files are backed up first (verified) and exactly the touched ones are put back (verified) if anything fails.
 # A run on a PC where the worker is already installed (task runs as the worker, enabled, last result 0) changes nothing but the
 # re-pin; -Reinstall installs again anyway.
-# Usage: see the -? help or the report in the PR. Example:
+# Note: the preflight runs inside this elevated window (it reads only; the keys go only to its own child processes).
+# Example:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\install-safe.ps1 -Machine PC2 `
 #     -StagedRepos <dir>\repos.json -ExpectRepoHash <sha256> -StagedDeny <dir>\repos-deny.json -ExpectDenyHash <sha256> `
 #     -StagedDrift <dir>\permissions-drift.mjs -ExpectDriftHash <sha256> -StagedCanonical <dir>\permissions-canonical.md -ExpectCanonicalHash <sha256>
@@ -30,18 +34,23 @@ param(
   [switch]$Reinstall,
   [double]$WaitMinutes = 4,
   [double]$VerifyMinutes = 5,
-  # Test only (each one is rejected unless -TestMode; -TestMode refuses real task names and paths outside %TEMP%).
+  # Test only (each one is rejected unless -TestMode; -TestMode refuses real task names, requires fake preflight AND installer
+  # scripts, and refuses every path outside %TEMP%).
   [switch]$TestMode,
   [string]$TaskName, [string]$WorkerUser, [string]$BaseDir, [string]$InstallerScript, [string]$PreflightScript,
-  [string]$ClaudeHome, [string]$OwnerLogFile, [string]$TestWorkerDescription, [string]$BackupRoot, [string]$TaskBackupDir
+  [string]$ClaudeHome, [string]$OwnerLogFile, [string]$TestWorkerDescription, [string]$BackupRoot, [string]$TaskBackupDir, [string]$SeedDir
 )
 $ErrorActionPreference = 'Stop'
 if ($NoRePin) { $RePin = $false }
+$stage = $null
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
-function Result([string]$Word, [string]$Color, [int]$Code) { Write-Host "RESULT: $Word" -ForegroundColor $Color; exit $Code }
+function Result([string]$Word, [string]$Color, [int]$Code) {
+  if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+  Write-Host "RESULT: $Word" -ForegroundColor $Color; exit $Code
+}
 
 if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
-$testOnly = 'TaskName', 'WorkerUser', 'BaseDir', 'InstallerScript', 'PreflightScript', 'ClaudeHome', 'OwnerLogFile', 'TestWorkerDescription', 'BackupRoot', 'TaskBackupDir'
+$testOnly = 'TaskName', 'WorkerUser', 'BaseDir', 'InstallerScript', 'PreflightScript', 'ClaudeHome', 'OwnerLogFile', 'TestWorkerDescription', 'BackupRoot', 'TaskBackupDir', 'SeedDir'
 foreach ($p in $testOnly) { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { Write-Host "-$p is for tests only (needs -TestMode)." -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 } }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 
@@ -50,8 +59,8 @@ function Test-UnderTemp([string]$Path) { return [bool]($Path -and [IO.Path]::Get
 if ($TestMode) {
   $bad = @()
   if ($TaskName -notlike 'MuseOps-ZZTEST*') { $bad += '-TaskName must start with MuseOps-ZZTEST' }
-  foreach ($p in 'BaseDir', 'OwnerLogFile', 'TaskBackupDir') { if (-not (Test-UnderTemp (Get-Variable $p -ValueOnly))) { $bad += "-$p must be under $tempRoot" } }
-  foreach ($p in 'ClaudeHome', 'BackupRoot') { if ($RePin -and -not (Test-UnderTemp (Get-Variable $p -ValueOnly))) { $bad += "-$p must be under $tempRoot" } }
+  foreach ($p in 'BaseDir', 'OwnerLogFile', 'TaskBackupDir', 'InstallerScript', 'PreflightScript', 'SeedDir') { if (-not (Test-UnderTemp (Get-Variable $p -ValueOnly))) { $bad += "-$p must be given and under $tempRoot" } }
+  foreach ($p in 'ClaudeHome', 'BackupRoot') { if ($RePin -and -not (Test-UnderTemp (Get-Variable $p -ValueOnly))) { $bad += "-$p must be given and under $tempRoot" } }
   if ($bad.Count) { Write-Host "TestMode refused: $($bad -join '; ')" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
   Write-Host "TEST MODE: task $TaskName, base $BaseDir" -ForegroundColor Yellow
 } else {
@@ -62,24 +71,39 @@ if ($TestMode) {
 $task = if ($TaskName) { $TaskName } else { "MuseOps-${Machine}Worker" }
 $user = if ($WorkerUser) { $WorkerUser } else { "museops-$($Machine.ToLower())" }
 $base = if ($BaseDir) { $BaseDir } else { Join-Path $env:ProgramData "MuseOps\$Machine" }
+$seedDir = if ($SeedDir) { $SeedDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker' }
 $installer = if ($InstallerScript) { $InstallerScript } else { Join-Path $PSScriptRoot 'worker-identity.ps1' }
 $preflight = if ($PreflightScript) { $PreflightScript } else { Join-Path $PSScriptRoot 'preflight.ps1' }
 $claudeDir = if ($ClaudeHome) { $ClaudeHome } else { Join-Path $env:USERPROFILE '.claude' }
 $ownerLog = if ($OwnerLogFile) { $OwnerLogFile } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker\worker.log' }
 $taskBak = if ($TaskBackupDir) { $TaskBackupDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker\task-backups' }
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$me = [Security.Principal.WindowsIdentity]::GetCurrent()
-$ownerName = $me.Name.Split('\')[-1]; $ownerSid = $me.User.Value
-$restoreCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove -RestoreOld"
+$ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$restoreCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove -RestoreOld; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'"
 
+# SID of a task principal ("user", "MACHINE\user" or a SID). $null when it does not resolve.
+function Get-PrincipalSid([string]$UserId) {
+  if (-not $UserId) { return $null }
+  if ($UserId -match '^S-1-[0-9-]+$') { return $UserId }
+  try { return ([Security.Principal.NTAccount]$UserId).Translate([Security.Principal.SecurityIdentifier]).Value } catch { return $null }
+}
+# State of exactly \<task>. A task that does not exist is Exists=$false; any OTHER query error throws (never read as "missing").
 function Get-TaskState {
-  $t = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-  if (-not $t) { return @{ Exists = $false; IsWorker = $false; IsOwner = $false; Enabled = $false; LastResult = $null; UserId = '' } }
+  try { $t = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction Stop }
+  catch {
+    if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { return @{ Exists = $false; IsWorker = $false; IsOwner = $false; Enabled = $false; LastResult = $null; UserId = '' } }
+    throw "could not query task ${task}: $($_.Exception.Message)"
+  }
   $uid = "$($t.Principal.UserId)"
-  $isWorker = if ($TestMode -and $TestWorkerDescription) { "$($t.Description)" -eq $TestWorkerDescription } else { Test-WorkerPrincipal $uid $user }
-  $isOwner = (-not $isWorker) -and ((Test-WorkerPrincipal $uid $ownerName) -or $uid -eq $ownerSid)
-  $info = Get-ScheduledTaskInfo -TaskName $task -ErrorAction SilentlyContinue
-  @{ Exists = $true; IsWorker = $isWorker; IsOwner = $isOwner; Enabled = ("$($t.State)" -ne 'Disabled'); LastResult = $(if ($info) { $info.LastTaskResult } else { $null }); UserId = $uid }
+  $sid = Get-PrincipalSid $uid
+  if ($TestMode -and $TestWorkerDescription) { $isWorker = "$($t.Description)" -eq $TestWorkerDescription }
+  else {
+    $wu = Get-LocalUser -Name $user -ErrorAction SilentlyContinue
+    $isWorker = [bool]($wu -and $sid -and $sid -eq $wu.SID.Value)
+  }
+  $isOwner = (-not $isWorker) -and $sid -eq $ownerSid
+  $info = Get-ScheduledTaskInfo -TaskName $task -TaskPath '\' -ErrorAction Stop
+  @{ Exists = $true; IsWorker = $isWorker; IsOwner = $isOwner; Enabled = ("$($t.State)" -ne 'Disabled'); LastResult = $info.LastTaskResult; UserId = $uid }
 }
 function Show-State([string]$Label, $S) {
   if (-not $S.Exists) { Write-Host "  ${Label}: task $task does not exist"; return }
@@ -87,43 +111,53 @@ function Show-State([string]$Label, $S) {
   $last = if ($null -eq $S.LastResult) { 'unknown' } else { '0x{0:X}' -f [long]$S.LastResult }
   Write-Host "  ${Label}: task $task runs as $($S.UserId) ($who), $(if ($S.Enabled) { 'enabled' } else { 'DISABLED' }), last result $last"
 }
+function Show-StateSafe([string]$Label) { try { Show-State $Label (Get-TaskState) } catch { Write-Host "  ${Label}: $($_.Exception.Message)" -ForegroundColor Red } }
 function Get-FileSha([string]$Path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLower() }
-function Assert-Staged([string]$Label, [string]$Path, [string]$Expect, [switch]$List) {
-  if ($Expect -and -not $Path) { throw "-Expect hash given for $Label but no staged file" }
-  if (-not $Path) { return }
-  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "$Label not found: $Path" }
-  $h = Get-FileSha $Path
-  if ($Expect -and $h -ne $Expect.Trim().ToLower()) { throw "$Label hash mismatch: $Path is $h, expected $Expect" }
-  if ($List) { $n = @(Read-RepoList $Path).Count; Write-Host "  $Label OK: $n names, sha256 $h" } else { Write-Host "  $Label OK: sha256 $h" }
-}
 function Get-LogLineCount { if (Test-Path -LiteralPath $ownerLog) { @(Get-Content -LiteralPath $ownerLog).Count } else { 0 } }
 function Wait-FreshCheck([int]$Before) {
   $end = (Get-Date).AddMinutes($WaitMinutes)
   while ((Get-Date) -lt $end) {
-    if (Test-Path -LiteralPath $ownerLog) {
-      foreach ($l in @(Get-Content -LiteralPath $ownerLog | Select-Object -Skip $Before)) {
-        try { if ((ConvertFrom-Json $l).event -eq 'CHECK') { return $true } } catch { }
+    try {
+      if (Test-Path -LiteralPath $ownerLog) {
+        foreach ($l in @(Get-Content -LiteralPath $ownerLog | Select-Object -Skip $Before)) {
+          try { if ((ConvertFrom-Json $l).event -eq 'CHECK') { return $true } } catch { }
+        }
       }
-    }
+    } catch { }
     Start-Sleep -Seconds 3
   }
   $false
 }
 
-# --- 1. Staged files --------------------------------------------------------------------------------------------------
-Step 'Staged files'
+# --- 1. Snapshot and check the staged files --------------------------------------------------------------------------------
+Step 'Staged files (snapshot once; every later step uses these bytes)'
+$snap = @{}
 try {
-  Assert-Staged 'repos.json' $StagedRepos $ExpectRepoHash -List
-  Assert-Staged 'repos-deny.json' $StagedDeny $ExpectDenyHash -List
-  if ($RePin) {
-    Assert-Staged 'permissions-drift.mjs' $StagedDrift $ExpectDriftHash
-    Assert-Staged 'permissions-canonical.md' $StagedCanonical $ExpectCanonicalHash
+  $stage = if ($TestMode) { Join-Path (Split-Path $base -Parent) ("install-stage-" + [guid]::NewGuid().ToString('N')) } else { Join-Path $env:ProgramData ("MuseOps\install-stage-$Machine-" + [guid]::NewGuid().ToString('N')) }
+  New-Item -ItemType Directory -Path $stage | Out-Null
+  if (-not $TestMode) {
+    icacls $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "could not protect $stage (icacls exit $LASTEXITCODE)" }
+  }
+  $inputs = @(@('repos.json', $StagedRepos, $ExpectRepoHash, $true), @('repos-deny.json', $StagedDeny, $ExpectDenyHash, $true))
+  if ($RePin) { $inputs += , @('permissions-drift.mjs', $StagedDrift, $ExpectDriftHash, $false); $inputs += , @('permissions-canonical.md', $StagedCanonical, $ExpectCanonicalHash, $false) }
+  foreach ($i in $inputs) {
+    $name, $src, $expect, $isList = $i
+    if ($expect -and -not $src) { throw "an expected hash was given for $name but no staged file" }
+    if (-not $src) { continue }
+    if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw "$name not found: $src" }
+    $copy = Join-Path $stage $name
+    [IO.File]::WriteAllBytes($copy, [IO.File]::ReadAllBytes($src))
+    $h = Get-FileSha $copy
+    if ($expect -and $h -ne $expect.Trim().ToLower()) { throw "$name hash mismatch: $src is $h, expected $expect" }
+    if ($isList) { $n = @(Read-RepoList $copy).Count; Write-Host "  $name OK: $n names, sha256 $h" } else { Write-Host "  $name OK: sha256 $h" }
+    $snap[$name] = @{ Path = $copy; Hash = $h }
   }
 } catch { Write-Host "  FAILED: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
 
-# --- 2. Current state ---------------------------------------------------------------------------------------------------
+# --- 2. Current state ---------------------------------------------------------------------------------------------------------
 Step 'Current state'
-$s0 = Get-TaskState
+try { $s0 = Get-TaskState } catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
 Show-State 'before' $s0
 $outcome = $null
 if ($s0.Exists -and $s0.IsWorker -and $s0.Enabled -and $s0.LastResult -eq 0 -and -not $Reinstall) {
@@ -132,73 +166,72 @@ if ($s0.Exists -and $s0.IsWorker -and $s0.Enabled -and $s0.LastResult -eq 0 -and
 }
 
 if (-not $outcome) {
-  # --- 3. Preflight (read-only) -----------------------------------------------------------------------------------------
+  # --- 3. Preflight (read-only) on the lists the installer will use ---------------------------------------------------------
   Step 'Preflight (read-only; nothing has been changed so far)'
-  $pfRepos = if ($StagedRepos) { $StagedRepos } else { Join-Path $base 'repos.json' }
-  $pfDeny = if ($StagedDeny) { $StagedDeny } else { Join-Path $base 'repos-deny.json' }
+  $eff = Resolve-RepoListPaths $base $seedDir
+  $pfRepos = if ($snap['repos.json']) { $snap['repos.json'].Path } else { $eff.Repos }
+  $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { $eff.Deny }
   & $ps -NoProfile -ExecutionPolicy Bypass -File $preflight -Machine $Machine -Repos $pfRepos -Deny $pfDeny
   $pfCode = $LASTEXITCODE
   if ($pfCode -ne 0) {
     Write-Host "  Preflight failed (exit $pfCode). Nothing was switched off or changed." -ForegroundColor Red
-    Show-State 'now' (Get-TaskState)
+    Show-StateSafe 'now'
     Result 'NOT INSTALLED (preflight failed; nothing was changed)' Red 1
   }
 
-  # --- 4. Project lists -------------------------------------------------------------------------------------------------
+  # --- 4..6. Lists, install, verify: one failure path ---------------------------------------------------------------------
   $failure = $null
+  $listBackup = @{}   # destination -> @{ Existed; Copy }
   try {
-    if ($StagedRepos -or $StagedDeny) {
+    if ($snap['repos.json'] -or $snap['repos-deny.json']) {
       Step "Project lists into $base"
       New-Item -ItemType Directory -Force -Path $base | Out-Null
-      foreach ($pair in @(@($StagedRepos, 'repos.json'), @($StagedDeny, 'repos-deny.json'))) {
-        if (-not $pair[0]) { continue }
-        $dst = Join-Path $base $pair[1]
-        $want = Get-FileSha $pair[0]
-        Copy-Item -LiteralPath $pair[0] -Destination $dst -Force
-        if ((Get-FileSha $dst) -ne $want) { throw "$dst does not match the staged file after copying" }
-        Write-Host "  $($pair[1]) copied (sha256 $want)"
+      foreach ($name in 'repos.json', 'repos-deny.json') {
+        if (-not $snap[$name]) { continue }
+        $dst = Join-Path $base $name
+        $orig = Join-Path $stage "orig-$name"
+        $existed = Test-Path -LiteralPath $dst
+        if ($existed) { [IO.File]::WriteAllBytes($orig, [IO.File]::ReadAllBytes($dst)) }
+        $listBackup[$dst] = @{ Existed = $existed; Copy = $orig }
+        [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($snap[$name].Path))
+        if ((Get-FileSha $dst) -ne $snap[$name].Hash) { throw "$dst does not match the checked file after copying" }
+        Write-Host "  $name copied (sha256 $($snap[$name].Hash))"
       }
     }
-  } catch { $failure = "copying the project lists failed: $($_.Exception.Message)" }
-  if ($failure) {
-    # The worker task has not been touched yet: report, do not roll anything back.
-    Write-Host "  $failure" -ForegroundColor Red
-    Show-State 'now' (Get-TaskState)
-    Result 'NOT INSTALLED (the task was not touched)' Red 1
-  }
-
-  # --- 5. Install -------------------------------------------------------------------------------------------------------
-  Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
-  try {
+    Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
     & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld
     $instCode = $LASTEXITCODE
-    if ($instCode -ne 0) { $failure = "the installer failed (exit $instCode)" }
-  } catch { $failure = "the installer could not run: $($_.Exception.Message)" }
-
-  # --- 6. Verify --------------------------------------------------------------------------------------------------------
-  if (-not $failure) {
+    if ($instCode -ne 0) { throw "the installer failed (exit $instCode)" }
     Step 'Verify'
     $end = (Get-Date).AddMinutes($VerifyMinutes)
     $s1 = Get-TaskState
     while ($s1.Exists -and $s1.LastResult -eq 267009 -and (Get-Date) -lt $end) { Start-Sleep -Seconds 5; $s1 = Get-TaskState } # 0x41301 = running
     Show-State 'after' $s1
-    if (-not $s1.Exists) { $failure = "task $task does not exist after the install" }
-    elseif (-not $s1.IsWorker) { $failure = "task $task does not run as $user" }
-    elseif (-not $s1.Enabled) { $failure = "task $task is disabled" }
-    elseif ($s1.LastResult -ne 0) { $failure = ('task {0} last result is 0x{1:X}, not 0' -f $task, [long]$s1.LastResult) }
-  }
+    if (-not $s1.Exists) { throw "task $task does not exist after the install" }
+    if (-not $s1.IsWorker) { throw "task $task does not run as the local account $user" }
+    if (-not $s1.Enabled) { throw "task $task is disabled" }
+    if ($s1.LastResult -ne 0) { throw ('task {0} last result is 0x{1:X}, not 0' -f $task, [long]$s1.LastResult) }
+  } catch { $failure = $_.Exception.Message }
 
-  # --- 7. Roll back on any failure -------------------------------------------------------------------------------------
+  # --- 7. Roll back on any failure ----------------------------------------------------------------------------------------
   if ($failure) {
     Write-Host "  FAILED: $failure" -ForegroundColor Red
     Step 'Roll back'
-    $s2 = Get-TaskState
-    Show-State 'found' $s2
-    $rolled = $false
+    # Project lists first: put back what was there before this run (only where this run wrote).
+    foreach ($dst in @($listBackup.Keys)) {
+      try {
+        if (-not (Test-Path -LiteralPath (Split-Path $dst -Parent))) { Write-Host "  $dst : its folder is gone (the installer removed it); nothing to put back." ; continue }
+        $b = $listBackup[$dst]
+        if ($b.Existed) { [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy)); Write-Host "  put back the previous $(Split-Path $dst -Leaf)" }
+        elseif (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Force; Write-Host "  removed $(Split-Path $dst -Leaf) (it did not exist before)" }
+      } catch { Write-Host "  could not put back ${dst}: $($_.Exception.Message)" -ForegroundColor Red }
+    }
+    $verdict = 'ROLLBACK INCOMPLETE'
     try {
+      $s2 = Get-TaskState
+      Show-State 'found' $s2
       if (-not $s2.Exists -and -not $s0.Exists) {
         Write-Host "  There was no task $task before this run and there is none now: nothing to restore."
-        Show-State 'now' $s2
         Result 'ROLLED BACK (no task existed before; none exists now)' Yellow 1
       } elseif (-not $s2.Exists) {
         $xml = Get-ChildItem -LiteralPath $taskBak -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
@@ -206,52 +239,53 @@ if (-not $outcome) {
         if ($xml) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$($xml.FullName)') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
         else { Write-Host "    (no backup in $taskBak) $restoreCmd" }
       } elseif ($s2.IsWorker) {
-        Disable-ScheduledTask -TaskName $task | Out-Null; Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-        Write-Host "  The new worker task did not verify; it is now DISABLED. To undo the install and bring back your own task:" -ForegroundColor Red
+        Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
+        Write-Host '  The new worker task did not verify; it is now DISABLED. To undo the install and bring back your own task:' -ForegroundColor Red
         Write-Host "    $restoreCmd"
       } elseif ($s2.IsOwner) {
-        if (-not $s2.Enabled) { Enable-ScheduledTask -TaskName $task | Out-Null; Write-Host "  re-enabled your own task $task" }
+        if (-not $s2.Enabled) { Enable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Write-Host "  re-enabled your own task $task" }
         $before = Get-LogLineCount
-        Start-ScheduledTask -TaskName $task
+        Start-ScheduledTask -TaskName $task -TaskPath '\'
         $s3 = Get-TaskState
-        if ($s3.Enabled -and $s3.IsOwner) { $rolled = $true }
+        if (-not ($s3.Enabled -and $s3.IsOwner)) { throw 'your own task is not enabled after re-enabling it' }
+        Write-Host "  waiting up to $WaitMinutes min for a fresh CHECK in $ownerLog ..."
+        if (Wait-FreshCheck $before) {
+          Write-Host '  your own worker logged a fresh CHECK.' -ForegroundColor Green
+          Write-Host '  Left in place on purpose: the (disabled) worker user; re-running this command reuses it.'
+          Show-StateSafe 'now'
+          Result 'ROLLED BACK (your own worker is running again)' Yellow 1
+        }
+        Write-Host "  No fresh CHECK in $ownerLog within $WaitMinutes min, although your task is enabled and was started. Look at the log." -ForegroundColor Red
+        $verdict = 'ROLLBACK UNCONFIRMED (task enabled and started, no fresh CHECK seen)'
       } else {
         Write-Host "  Task $task runs as $($s2.UserId), neither the worker nor you: left as it is. Check it, then: $restoreCmd" -ForegroundColor Red
       }
-    } catch { Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red; $rolled = $false }
-    if (-not $rolled) { Show-State 'now' (Get-TaskState); Result 'ROLLBACK INCOMPLETE (see the command above)' Red 1 }
-    Write-Host "  waiting up to $WaitMinutes min for a fresh CHECK in $ownerLog ..."
-    if (Wait-FreshCheck $before) { Write-Host '  your own worker logged a fresh CHECK.' -ForegroundColor Green; Show-State 'now' (Get-TaskState); Write-Host '  Left in place on purpose: the (disabled) worker user and the copied project lists; re-running this command reuses them.'; Result 'ROLLED BACK (your own worker is running again)' Yellow 1 }
-    Write-Host "  WARNING: no fresh CHECK in $ownerLog within $WaitMinutes min, although the task is enabled and was started. Look at the log." -ForegroundColor Red
-    Show-State 'now' (Get-TaskState)
-    Result 'ROLLED BACK (task enabled and started, but NO fresh CHECK seen yet)' Red 1
+    } catch {
+      Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red
+      Write-Host "  Restore your own task in this admin window with: $restoreCmd" -ForegroundColor Red
+    }
+    Show-StateSafe 'now'
+    Result $verdict Red 1
   }
   $outcome = 'INSTALLED'
 }
 
-# --- 8. Re-pin (only after a successful install) -------------------------------------------------------------------------
+# --- 8. Re-pin (only after a successful install) ------------------------------------------------------------------------------
 Write-Host "  install result: $outcome" -ForegroundColor Green
 if (-not $RePin) { Result "$outcome (re-pin skipped: -NoRePin)" Green 0 }
-if (-not $StagedDrift -or -not $StagedCanonical) { Result "$outcome (re-pin skipped: -StagedDrift / -StagedCanonical not given)" Yellow 0 }
+if (-not $snap['permissions-drift.mjs'] -or -not $snap['permissions-canonical.md']) { Result "$outcome (re-pin skipped: -StagedDrift / -StagedCanonical not given)" Yellow 0 }
 Step 'Permission drift patch and re-pin'
 $driftDst = Join-Path $claudeDir 'machine\tools\permissions-drift.mjs'
 $canonDst = Join-Path $claudeDir 'rules\permissions-canonical.md'
 $pinDst = Join-Path $claudeDir 'permissions-approved.json'
 $bakRoot = if ($BackupRoot) { $BackupRoot } else { Join-Path $env:USERPROFILE ("archive\{0}\permissions-backup" -f (Get-Date -Format yyyy-MM-dd)) }
-$bak = Join-Path $bakRoot ("install-safe-" + (Get-Date -Format HHmmss))
-$saved = @{}
-function Restore-Pinned {
-  foreach ($d in $driftDst, $canonDst, $pinDst) {
-    try {
-      if ($saved[$d]) { Copy-Item -LiteralPath $saved[$d] -Destination $d -Force }
-      elseif (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Force }
-    } catch { Write-Host "  could not put back ${d}: $($_.Exception.Message)" -ForegroundColor Red }
-  }
-}
+$bak = Join-Path $bakRoot ("install-safe-{0}-{1}" -f (Get-Date -Format HHmmss), [guid]::NewGuid().ToString('N').Substring(0, 8))
+$orig = @{}      # destination -> @{ Existed; Copy; Hash }
+$touched = New-Object System.Collections.Generic.List[string]
 function Invoke-Drift([string[]]$DriftArgs) {
   # The drift tool finds ~/.claude through USERPROFILE: point it at the folder being pinned (the same one in a real run).
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = (Get-Command node).Source
+  $psi.FileName = (Get-Command node -CommandType Application).Source
   $psi.Arguments = (@("`"$driftDst`"") + $DriftArgs) -join ' '
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
   $psi.EnvironmentVariables['USERPROFILE'] = (Split-Path $claudeDir -Parent)
@@ -261,41 +295,67 @@ function Invoke-Drift([string[]]$DriftArgs) {
   if (-not $p.WaitForExit(300000)) { try { $p.Kill() } catch { }; return @{ Code = -1; Out = ''; Err = 'drift tool did not finish within 5 minutes' } }
   @{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
 }
+# Backup first, completely and verified, before any destination changes.
 try {
-  New-Item -ItemType Directory -Force -Path $bak | Out-Null
+  New-Item -ItemType Directory -Path $bak | Out-Null
   $sums = @()
   foreach ($d in $driftDst, $canonDst, $pinDst) {
-    if (Test-Path -LiteralPath $d) {
-      $copy = Join-Path $bak (Split-Path $d -Leaf); Copy-Item -LiteralPath $d -Destination $copy -Force; $saved[$d] = $copy
-      $sums += "$(Get-FileSha $copy)  $(Split-Path $d -Leaf)"
-    }
+    $existed = Test-Path -LiteralPath $d -PathType Leaf
+    $copy = Join-Path $bak (Split-Path $d -Leaf)
+    $h = $null
+    if ($existed) {
+      [IO.File]::WriteAllBytes($copy, [IO.File]::ReadAllBytes($d)); $h = Get-FileSha $d
+      if ((Get-FileSha $copy) -ne $h) { throw "backup of $d does not match the original" }
+      $sums += "$h  $(Split-Path $d -Leaf)"
+    } elseif (Test-Path -LiteralPath $d) { throw "$d exists but is not a file" }
+    $orig[$d] = @{ Existed = $existed; Copy = $copy; Hash = $h }
   }
   [IO.File]::WriteAllText((Join-Path $bak 'SHA256SUMS'), (($sums -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
-  Write-Host "  backup of the current files: $bak"
-  foreach ($pair in @(@($StagedDrift, $driftDst), @($StagedCanonical, $canonDst))) {
+  Write-Host "  backup of the current files (verified): $bak"
+} catch { Write-Host "  could not back up the permission files: $($_.Exception.Message). Nothing was changed." -ForegroundColor Red; Result "$outcome, but RE-PIN NOT DONE (backup failed; permission files unchanged)" Red 1 }
+try {
+  foreach ($pair in @(@('permissions-drift.mjs', $driftDst), @('permissions-canonical.md', $canonDst))) {
     New-Item -ItemType Directory -Force -Path (Split-Path $pair[1] -Parent) | Out-Null
-    $want = Get-FileSha $pair[0]
-    Copy-Item -LiteralPath $pair[0] -Destination $pair[1] -Force
-    if ((Get-FileSha $pair[1]) -ne $want) { throw "$($pair[1]) does not match the staged file after copying" }
-    Write-Host "  copied $(Split-Path $pair[1] -Leaf) (sha256 $want)"
+    $touched.Add($pair[1])
+    [IO.File]::WriteAllBytes($pair[1], [IO.File]::ReadAllBytes($snap[$pair[0]].Path))
+    if ((Get-FileSha $pair[1]) -ne $snap[$pair[0]].Hash) { throw "$($pair[1]) does not match the checked file after copying" }
+    Write-Host "  copied $($pair[0]) (sha256 $($snap[$pair[0]].Hash))"
   }
   $r = Invoke-Drift @('--print-pin')
-  if ($r.Code -ne 0) { throw "permissions-drift --print-pin failed (exit $($r.Code)): $($r.Out)$($r.Err)" }
+  if ($r.Code -ne 0) { throw "permissions-drift --print-pin failed (exit $($r.Code))" }
   $pinText = "$($r.Out)".Trim()
   $pin = ConvertFrom-Json $pinText
   if (-not $pin.fingerprint) { throw 'permissions-drift --print-pin printed no fingerprint' }
-  # UTF-8 WITHOUT BOM (Windows PowerShell's > and Set-Content -Encoding utf8 would add a BOM or write UTF-16).
+  # UTF-8 WITHOUT BOM (Windows PowerShell's > writes UTF-16 and Set-Content -Encoding utf8 adds a BOM).
+  $touched.Add($pinDst)
   [IO.File]::WriteAllText($pinDst, $pinText + "`n", (New-Object Text.UTF8Encoding $false))
   Write-Host "  pin written: $pinDst"
   $c = Invoke-Drift @()
   $lines = @("$($c.Out)$($c.Err)" -split "`r?`n" | Where-Object { $_ })
   $lines | ForEach-Object { Write-Host "    $_" }
   $errors = @($lines | Where-Object { $_ -match '^\s*ERROR' })
-  if ($errors.Count -or $c.Code -ge 2 -or $c.Code -lt 0) { throw "the drift check still reports $($errors.Count) ERROR line(s) (exit $($c.Code))" }
+  if ($errors.Count -or $c.Code -ge 2 -or $c.Code -lt 0) { throw "the drift check reports $($errors.Count) ERROR line(s) (exit $($c.Code))" }
 } catch {
   Write-Host "  RE-PIN FAILED: $($_.Exception.Message)" -ForegroundColor Red
-  Restore-Pinned
-  Write-Host "  the previous drift tool, rules file and pin were put back (backup: $bak)."
+  $restoreFails = @()
+  foreach ($d in $touched) {
+    $o = $orig[$d]
+    try {
+      if ($o.Existed) {
+        [IO.File]::WriteAllBytes($d, [IO.File]::ReadAllBytes($o.Copy))
+        if ((Get-FileSha $d) -ne $o.Hash) { throw 'restored bytes differ' }
+      } elseif (Test-Path -LiteralPath $d) {
+        Remove-Item -LiteralPath $d -Force
+        if (Test-Path -LiteralPath $d) { throw 'still present' }
+      }
+    } catch { $restoreFails += $(if ($o.Existed) { "Copy-Item -LiteralPath '$($o.Copy)' -Destination '$d' -Force" } else { "Remove-Item -LiteralPath '$d' -Force" }) }
+  }
+  if ($restoreFails.Count) {
+    Write-Host '  Could NOT put every file back. Run these in this window:' -ForegroundColor Red
+    $restoreFails | ForEach-Object { Write-Host "    $_" }
+    Result "$outcome, but RE-PIN FAILED and the previous permission files were NOT all restored (commands above)" Red 1
+  }
+  Write-Host "  the previous files were put back and verified (backup: $bak)."
   Result "$outcome, but RE-PIN FAILED (previous permission files restored)" Red 1
 }
 Result "$outcome + RE-PIN OK" Green 0

@@ -176,6 +176,14 @@ $liveDeny = Join-Path $base 'repos-deny.json'
 $seedDeny = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos-deny.json'
 $reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Test-Path $seedDeny) { Get-Content $seedDeny -Raw } else { $null }
 if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json } else { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny): excluded private repositories will NOT be checked." -ForegroundColor Yellow }
+# The deny list is checked against the GitHub token only by a full install (identity-child.ps1). -Update keeps the token, so it
+# refuses a deny list that differs from the one last checked (hash kept in $base, which only admins can write).
+$denyHash = if ($null -ne $reposDeny) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($reposDeny))).Replace('-', '') } else { 'none' }
+$denyVerified = Join-Path $base 'repos-deny.verified'
+if ($Update) {
+  $was = if (Test-Path -LiteralPath $denyVerified) { ([IO.File]::ReadAllText($denyVerified)).Trim() } else { 'none' }
+  if ($was -ne $denyHash) { throw 'repos-deny.json changed since it was last checked against the worker''s GitHub token. Run a full install (without -Update) so the token is checked against it.' }
+}
 
 if ($Update) {
   Step 'Update: keep the worker user and its stored keys'
@@ -284,6 +292,8 @@ try {
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Key file $n was not written." } }
   }
+  # The deny list that was just checked against the token (fresh install) or found unchanged (-Update). Admins only can change it.
+  [IO.File]::WriteAllText($denyVerified, $denyHash)
   # Start gate (adr8hk B) wherever the Intel shader cache exists: run-worker.ps1 refuses to start without a fresh OK status
   # from the owner's check AND its own DENIED probes. Status folder: the owner may write (unelevated daily check), the worker
   # may only read, nothing inherited.

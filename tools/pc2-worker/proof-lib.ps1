@@ -397,52 +397,62 @@ function Get-RepoScopeProblems([string[]]$Visible, [string[]]$Allowed, [string]$
 # readable nor that an excluded private repository is NOT readable. Test-RepoScope therefore asks GitHub for each repository
 # by name ($Probe) wherever the listing is not enough, and an answer that is not a clean HTTP 404 never counts as "no access".
 
-# "repo" (owner mslugga35) or "owner/repo" -> lowercased "owner/repo", or $null when the name is not a plain GitHub name
-# (it ends up in an API path, so nothing like "..", "?" or "#" may pass).
+# "repo" or "<Owner>/repo" -> lowercased "<owner>/repo", or $null when the name is not a plain GitHub name or names another
+# owner (it ends up in an API path, so nothing like "..", "?" or "#" may pass, and probes stay on the owner's repositories).
 function ConvertTo-RepoFullName([string]$Name, [string]$Owner = 'mslugga35') {
   if (-not $Name) { return $null }
   $n = $Name.Trim()
-  if ($n -notmatch '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' -and $n -notmatch '^[A-Za-z0-9._-]+$') { return $null }
-  if ($n -notlike '*/*') { $n = "$Owner/$n" }
-  if (($n -split '/')[1] -match '^\.+$') { return $null }
-  return $n.ToLower()
+  if ($n -match '^([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)$') {
+    if ($Matches[1] -ine $Owner) { return $null }
+    $repo = $Matches[2]
+  } elseif ($n -match '^[A-Za-z0-9._-]+$') { $repo = $n } else { return $null }
+  if ($repo -match '^\.+$') { return $null }
+  return "$Owner/$repo".ToLower()
 }
 
-# Result of `gh api repos/<owner>/<repo>` (exit code + stdout and stderr together) -> READABLE, NOT_FOUND or ERROR <why>.
-# NOT_FOUND only for a failed call whose text says HTTP 404 and no other HTTP status. Network trouble, 401/403 (bad token,
-# rate limit), 5xx or anything unrecognised is ERROR: the caller must treat it as a failed check, never as "denied".
-function Get-GhRepoProbeClass([int]$ExitCode, [string]$Text) {
-  $t = "$Text"
+# Result of `gh api --hostname github.com repos/<owner>/<repo> --jq .full_name` -> READABLE, NOT_FOUND or ERROR <why>.
+#   READABLE   exit 0 and stdout is exactly the requested full name (case-insensitive).
+#   NOT_FOUND  exit non-zero, stderr names HTTP 404 and no other HTTP status, and stdout is empty or GitHub's 404 body.
+#   ERROR      everything else: network trouble, 401/403 (bad token, rate limit), 5xx, timeouts, a different repository
+#              (rename redirect), unparseable output. The caller must treat ERROR as a failed check, never as "denied".
+function Get-GhRepoProbeClass([int]$ExitCode, [string]$StdOut, [string]$StdErr, [string]$Expected) {
+  $o = "$StdOut".Trim(); $e = "$StdErr"
   if ($ExitCode -eq 0) {
-    if ($t.Trim()) { return 'READABLE' }
-    return 'ERROR empty answer'
+    if ($Expected -and $o -ieq $Expected) { return 'READABLE' }
+    if (-not $o) { return 'ERROR empty answer' }
+    return 'ERROR answer is not the requested repository'
   }
-  $codes = @([regex]::Matches($t, '\(HTTP (\d{3})\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-  if ($codes.Count -eq 1 -and $codes[0] -eq '404') { return 'NOT_FOUND' }
+  $codes = @([regex]::Matches($e, '\(HTTP (\d{3})\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+  if ($codes.Count -eq 1 -and $codes[0] -eq '404') {
+    if (-not $o) { return 'NOT_FOUND' }
+    try { $j = ConvertFrom-Json $o } catch { return 'ERROR HTTP 404 with an unreadable body' }
+    if ("$($j.status)" -eq '404' -or "$($j.message)" -eq 'Not Found') { return 'NOT_FOUND' }
+    return 'ERROR HTTP 404 with an unexpected body'
+  }
   if ($codes.Count) { return "ERROR HTTP $($codes -join ',')" }
-  return 'ERROR no HTTP status (network or gh failure)'
+  return 'ERROR no HTTP status (network, timeout or gh failure)'
 }
 
 # Problems (empty = pass) and counts for a token's repository scope.
 #   $Visible  what GET /user/repos listed (full names).
 #   $Allowed  repos.json entries: each must be listed OR readable by name; at least one must be readable.
 #   $Deny     repos-deny.json entries (or $null = no deny list): each must NOT be listed and must answer a clean 404.
-#   $Probe    scriptblock param($fullName) -> @{ Code = <exit code>; Text = <output> } (gh api repos/<fullName>).
-# Anything listed that is not in repos.json is a problem (unchanged rule).
+#   $Probe    scriptblock param($fullName) -> @{ Code = <exit code>; Out = <stdout>; Err = <stderr> } (Invoke-GhRepoProbe).
+# Anything listed that is not in repos.json is a problem (unchanged rule). Blank or invalid entries are problems.
 function Test-RepoScope([string[]]$Visible, [string[]]$Allowed, $Deny, [scriptblock]$Probe, [string]$Owner = 'mslugga35') {
   $r = [pscustomobject]@{ Problems = New-Object System.Collections.Generic.List[string]; AllowedTotal = 0; AllowedReadable = 0
     AllowedByProbe = 0; Listed = 0; Extras = 0; DenyChecked = $false; DenyTotal = 0; DenyNotReadable = 0 }
   $vis = @($Visible | Where-Object { $_ } | ForEach-Object { "$_".Trim().ToLower() })
   $r.Listed = $vis.Count
   $ok = New-Object System.Collections.Generic.List[string]
-  foreach ($a in @($Allowed | Where-Object { $_ })) {
+  foreach ($a in @($Allowed)) {
     $full = ConvertTo-RepoFullName $a $Owner
-    if (-not $full) { $r.Problems.Add("repos.json entry is not a valid repository name: $a"); continue }
+    if (-not $full) { $r.Problems.Add("repos.json entry is not a valid repository name of ${Owner}: '$a'"); continue }
     if ($ok.Contains($full)) { continue }
     $ok.Add($full); $r.AllowedTotal++
     if ($vis -contains $full) { $r.AllowedReadable++; continue }
     $p = & $Probe $full
-    $c = Get-GhRepoProbeClass ([int]$p.Code) ([string]$p.Text)
+    $c = Get-GhRepoProbeClass ([int]$p.Code) ([string]$p.Out) ([string]$p.Err) $full
     if ($c -eq 'READABLE') { $r.AllowedReadable++; $r.AllowedByProbe++ }
     elseif ($c -eq 'NOT_FOUND') { $r.Problems.Add("repos.json entry not readable by the token: $full") }
     else { $r.Problems.Add("could not check repos.json entry ${full}: $($c.Substring(6))") }
@@ -453,15 +463,15 @@ function Test-RepoScope([string[]]$Visible, [string[]]$Allowed, $Deny, [scriptbl
   if ($null -ne $Deny) {
     $r.DenyChecked = $true
     $seen = New-Object System.Collections.Generic.List[string]
-    foreach ($d in @($Deny | Where-Object { $_ })) {
+    foreach ($d in @($Deny)) {
       $full = ConvertTo-RepoFullName $d $Owner
-      if (-not $full) { $r.Problems.Add("repos-deny.json entry is not a valid repository name: $d"); continue }
+      if (-not $full) { $r.Problems.Add("repos-deny.json entry is not a valid repository name of ${Owner}: '$d'"); continue }
       if ($seen.Contains($full)) { continue }
       $seen.Add($full); $r.DenyTotal++
       if ($ok.Contains($full)) { $r.Problems.Add("repository is on both repos.json and repos-deny.json: $full"); continue }
       if ($vis -contains $full) { $r.Problems.Add("token can read excluded repo: $full"); continue }
       $p = & $Probe $full
-      $c = Get-GhRepoProbeClass ([int]$p.Code) ([string]$p.Text)
+      $c = Get-GhRepoProbeClass ([int]$p.Code) ([string]$p.Out) ([string]$p.Err) $full
       if ($c -eq 'NOT_FOUND') { $r.DenyNotReadable++ }
       elseif ($c -eq 'READABLE') { $r.Problems.Add("token can read excluded repo: $full") }
       else { $r.Problems.Add("could not check excluded repo ${full}: $($c.Substring(6))") }
@@ -470,33 +480,60 @@ function Test-RepoScope([string[]]$Visible, [string[]]$Allowed, $Deny, [scriptbl
   $r
 }
 
-# One `gh api repos/<fullName>` call with whatever credentials gh uses (its store, or GH_TOKEN). Exit code + all output.
-# Continue: under Stop, Windows PowerShell 5.1 turns a redirected native stderr line into a terminating error.
-function Invoke-GhRepoProbe([string]$FullName) {
-  $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+# One gh call as its own process: the gh APPLICATION found on PATH (no alias/function), github.com pinned (GH_HOST and
+# enterprise tokens removed from the child's environment), prompts off, stdout and stderr captured separately, hard time limit.
+# $Token: the token for THIS child only (GH_TOKEN in its environment); without it, GH_TOKEN/GITHUB_TOKEN are removed and gh
+# uses its own credential store. Returns @{ Code; Out; Err } (Code -1 = could not run or timed out).
+function Invoke-Gh([string[]]$GhArgs, [string]$Token = $null, [int]$Seconds = 120) {
+  $gh = @(Get-Command gh -CommandType Application -ErrorAction SilentlyContinue)[0]
+  if (-not $gh) { return @{ Code = -1; Out = ''; Err = 'gh (GitHub CLI) is not installed' } }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $gh.Source
+  $psi.Arguments = ($GhArgs | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
+  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+  $psi.WorkingDirectory = [IO.Path]::GetTempPath()
+  foreach ($v in 'GH_HOST', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN') { if ($psi.EnvironmentVariables.ContainsKey($v)) { $psi.EnvironmentVariables.Remove($v) } }
+  $psi.EnvironmentVariables['GH_PROMPT_DISABLED'] = '1'; $psi.EnvironmentVariables['NO_COLOR'] = '1'
+  if ($Token) { $psi.EnvironmentVariables['GH_TOKEN'] = $Token }
   try {
-    $out = @(& gh api "repos/$FullName" --jq '.full_name' 2>&1 | ForEach-Object { "$_" })
-    return @{ Code = $LASTEXITCODE; Text = ($out -join "`n") }
-  } catch { return @{ Code = 1; Text = "probe failed: $($_.Exception.GetType().Name)" } }
-  finally { $ErrorActionPreference = $eap }
+    $p = [Diagnostics.Process]::Start($psi)
+    $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync(); $p.StandardInput.Close()
+    if (-not $p.WaitForExit($Seconds * 1000)) { try { $p.Kill() } catch { }; return @{ Code = -1; Out = ''; Err = "gh did not finish within $Seconds s" } }
+    $p.WaitForExit()
+    return @{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
+  } catch { return @{ Code = -1; Out = ''; Err = "gh could not run: $($_.Exception.GetType().Name)" } }
+  finally { $psi.EnvironmentVariables.Remove('GH_TOKEN') }
 }
 
-# Every repository GET /user/repos lists (all pages). Ok = $false when gh failed (the caller fails the check).
-function Get-GhListedRepos {
-  $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-  try {
-    $out = @(& gh api --paginate 'user/repos?per_page=100' --jq '.[].full_name' 2>$null)
-    return @{ Ok = ($LASTEXITCODE -eq 0); Repos = @($out | Where-Object { $_ } | ForEach-Object { "$_".Trim() }) }
-  } catch { return @{ Ok = $false; Repos = @() } }
-  finally { $ErrorActionPreference = $eap }
+# One `gh api repos/<fullName>` (github.com). $fullName must come from ConvertTo-RepoFullName.
+function Invoke-GhRepoProbe([string]$FullName, [string]$Token = $null) {
+  Invoke-Gh @('api', '--hostname', 'github.com', "repos/$FullName", '--jq', '.full_name') $Token
 }
 
-# repos.json / repos-deny.json: a JSON array of names. Throws on anything else (fail closed).
+# Every repository GET /user/repos lists (all pages, github.com). Ok = $false when gh failed or printed anything that is not
+# an owner/repo name (the caller fails the check). An empty list with exit 0 is valid (a token with only private repos).
+function Get-GhListedRepos([string]$Token = $null) {
+  $r = Invoke-Gh @('api', '--hostname', 'github.com', '--paginate', 'user/repos?per_page=100', '--jq', '.[].full_name') $Token
+  if ($r.Code -ne 0) { return @{ Ok = $false; Repos = @(); Reason = "gh exit $($r.Code)" } }
+  $lines = @("$($r.Out)" -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  foreach ($l in $lines) { if ($l -notmatch '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$') { return @{ Ok = $false; Repos = @(); Reason = 'unexpected output from the listing' } } }
+  @{ Ok = $true; Repos = $lines; Reason = '' }
+}
+
+# The project lists worker-identity.ps1 will use: the copy in $Base (C:\ProgramData\MuseOps\<PC>), else the owner's seed copy
+# in $SeedDir (%LOCALAPPDATA%\muse-ops-worker). The Deny path may not exist (= no deny list).
+function Resolve-RepoListPaths([string]$Base, [string]$SeedDir) {
+  $pick = { param($n) $live = Join-Path $Base $n; $seed = Join-Path $SeedDir $n; if (Test-Path -LiteralPath $live) { $live } elseif (Test-Path -LiteralPath $seed) { $seed } else { $live } }
+  @{ Repos = (& $pick 'repos.json'); Deny = (& $pick 'repos-deny.json') }
+}
+
+# repos.json / repos-deny.json: a JSON array of non-blank names. Throws on anything else (fail closed).
 function Read-RepoList([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "$Path is not a file" }
   $raw = [IO.File]::ReadAllText($Path).Trim([char]0xFEFF).Trim()
   if (-not $raw.StartsWith('[') -or -not $raw.EndsWith(']')) { throw "$Path must be a JSON array of repository names" }
   $items = @(ConvertFrom-Json $raw | ForEach-Object { $_ })
-  foreach ($i in $items) { if ($i -isnot [string]) { throw "$Path must contain only repository names (strings)" } }
+  foreach ($i in $items) { if ($i -isnot [string] -or -not $i.Trim()) { throw "$Path must contain only non-blank repository names (strings)" } }
   $items
 }
 

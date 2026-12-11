@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes, createHash } from 'node:crypto';
@@ -77,11 +77,11 @@ function state(task) {
   return r.stdout.trim();
 }
 
-function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false } = {}) {
+function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false, wait = '1' } = {}) {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
     '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
     '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK,
-    '-TaskBackupDir', join(ctx.d, 'task-backups'), '-WaitMinutes', '1', '-VerifyMinutes', '1', ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
+    '-TaskBackupDir', join(ctx.d, 'task-backups'), '-SeedDir', join(ctx.d, 'seed'), '-WaitMinutes', wait, '-VerifyMinutes', '1', ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
   const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install }, timeout: 300000 });
   const calls = existsSync(join(ctx.d, 'calls.txt')) ? readFileSync(join(ctx.d, 'calls.txt'), 'utf8') : '';
   return { code: r.status, out: `${r.stdout}${r.stderr}`, calls };
@@ -128,7 +128,9 @@ test('install-safe (3)+(4): SUCCESS => INSTALLED with lists copied and hash-chec
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /RESULT: INSTALLED/);
     assert.equal(readFileSync(join(ctx.d, 'base', 'repos-deny.json'), 'utf8'), '["secret"]');
-    assert.match(r.calls, new RegExp(`preflight PC2 ${join(staged, 'repos.json').replace(/\\/g, '\\\\')}`), 'the preflight checks the STAGED lists');
+    assert.match(r.calls, /preflight PC2 \S+\\install-stage-[0-9a-f]{32}\\repos\.json \S+\\install-stage-[0-9a-f]{32}\\repos-deny\.json/, 'the preflight checks the checked SNAPSHOT of the staged lists');
+    assert.ok(!readFileSync(join(ctx.d, 'calls.txt'), 'utf8').includes(staged), 'never the staged originals');
+    assert.deepEqual(readdirSync(ctx.d).filter((f) => f.startsWith('install-stage-')), [], 'the snapshot folder is removed');
     assert.match(state(ctx.task), new RegExp(`^(Ready|Running)\\|${MARK.replace(/[()]/g, '\\$&')}\\|0$`));
     const again = runSafe(ctx, { extra, install: 'fail-after-disable' });
     assert.equal(again.code, 0, again.out);
@@ -207,7 +209,7 @@ console.log('OK    no permission drift'); process.exit(0);
     const r2 = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
       '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
       '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK, '-TaskBackupDir', join(ctx.d, 'task-backups'),
-      '-ClaudeHome', home, '-BackupRoot', join(ctx.d, 'pbak'), ...extra], { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_DRIFT_ERROR: '1' } });
+      '-SeedDir', join(ctx.d, 'seed'), '-ClaudeHome', home, '-BackupRoot', join(ctx.d, 'pbak'), ...extra], { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_DRIFT_ERROR: '1' } });
     const out2 = `${r2.stdout}${r2.stderr}`;
     assert.equal(r2.status, 1, out2);
     assert.match(out2, /RESULT: ALREADY INSTALLED, but RE-PIN FAILED \(previous permission files restored\)/);
@@ -224,5 +226,70 @@ test('install-safe: test-only parameters need -TestMode, and -TestMode refuses a
   assert.equal(r.status, 1); assert.match(r.stdout, /TestMode refused: -TaskName must start with MuseOps-ZZTEST/);
   r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode', '-TaskName', 'MuseOps-ZZTESTxWorker', '-NoRePin',
     '-BaseDir', 'C:\\ProgramData\\MuseOps\\PC2', '-OwnerLogFile', join(tmpdir(), 'x.log'), '-TaskBackupDir', join(tmpdir(), 'y')], { encoding: 'utf8' });
-  assert.equal(r.status, 1); assert.match(r.stdout, /-BaseDir must be under/);
+  assert.equal(r.status, 1); assert.match(r.stdout, /-BaseDir must be given and under/);
+  // TestMode without fake preflight/installer scripts would reach the real worker-identity.ps1: refused.
+  r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode', '-TaskName', 'MuseOps-ZZTESTxWorker', '-NoRePin',
+    '-BaseDir', join(tmpdir(), 'x'), '-OwnerLogFile', join(tmpdir(), 'x.log'), '-TaskBackupDir', join(tmpdir(), 'y'), '-SeedDir', join(tmpdir(), 's')], { encoding: 'utf8' });
+  assert.equal(r.status, 1); assert.match(r.stdout, /-InstallerScript must be given and under/); assert.match(r.stdout, /-PreflightScript must be given and under/);
+});
+
+test('install-safe: preflight checks the SAME lists the installer will use (seed copy when ProgramData has none)', { skip }, () => {
+  const ctx = setup();
+  try {
+    mkdirSync(join(ctx.d, 'seed'));
+    writeFileSync(join(ctx.d, 'seed', 'repos.json'), '["a"]'); writeFileSync(join(ctx.d, 'seed', 'repos-deny.json'), '["s"]');
+    const r = runSafe(ctx, { preflight: 'fail' });
+    assert.match(r.calls, new RegExp(`preflight PC2 ${join(ctx.d, 'seed', 'repos.json').replace(/\\/g, '\\\\')} ${join(ctx.d, 'seed', 'repos-deny.json').replace(/\\/g, '\\\\')}`), r.calls);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: a failed install puts the previous project lists back', { skip }, () => {
+  const ctx = setup();
+  try {
+    mkdirSync(join(ctx.d, 'base')); writeFileSync(join(ctx.d, 'base', 'repos.json'), '["old"]');
+    const staged = join(ctx.d, 'staged'); mkdirSync(staged);
+    writeFileSync(join(staged, 'repos.json'), '["new"]'); writeFileSync(join(staged, 'repos-deny.json'), '["secret"]');
+    const r = runSafe(ctx, { install: 'fail-after-disable', extra: ['-StagedRepos', join(staged, 'repos.json'), '-StagedDeny', join(staged, 'repos-deny.json')] });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /RESULT: ROLLED BACK/);
+    assert.equal(readFileSync(join(ctx.d, 'base', 'repos.json'), 'utf8'), '["old"]');
+    assert.ok(!existsSync(join(ctx.d, 'base', 'repos-deny.json')), 'a list that did not exist before is removed again');
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: owner task re-enabled but no fresh CHECK => ROLLBACK UNCONFIRMED, never ROLLED BACK', { skip }, () => {
+  const ctx = setup();
+  try {
+    writeFileSync(ctx.action, 'exit 0\r\n'); // the owner's worker runs but logs nothing
+    const r = runSafe(ctx, { install: 'fail-after-disable', wait: '0.2' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /RESULT: ROLLBACK UNCONFIRMED/);
+    assert.doesNotMatch(r.out, /RESULT: ROLLED BACK/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: a failed re-pin backup changes nothing and deletes nothing', { skip }, () => {
+  const ctx = setup();
+  try {
+    const home = join(ctx.d, 'home', '.claude');
+    mkdirSync(join(home, 'machine', 'tools'), { recursive: true });
+    mkdirSync(join(home, 'rules', 'permissions-canonical.md'), { recursive: true }); // a FOLDER where the file goes: backup must fail
+    writeFileSync(join(home, 'machine', 'tools', 'permissions-drift.mjs'), 'old drift');
+    writeFileSync(join(home, 'permissions-approved.json'), '{"old":true}');
+    const staged = join(ctx.d, 'staged'); mkdirSync(staged);
+    writeFileSync(join(staged, 'permissions-drift.mjs'), 'console.log("x")'); writeFileSync(join(staged, 'permissions-canonical.md'), '# c\n');
+    const r = runSafe(ctx, { rePin: true, extra: ['-StagedDrift', join(staged, 'permissions-drift.mjs'), '-StagedCanonical', join(staged, 'permissions-canonical.md')] });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /RESULT: INSTALLED, but RE-PIN NOT DONE \(backup failed; permission files unchanged\)/);
+    assert.equal(readFileSync(join(home, 'machine', 'tools', 'permissions-drift.mjs'), 'utf8'), 'old drift');
+    assert.equal(readFileSync(join(home, 'permissions-approved.json'), 'utf8'), '{"old":true}');
+  } finally { cleanup(ctx); }
+});
+
+test('worker-identity.ps1: -Update refuses a deny list that was not checked against the token (static)', () => {
+  const s = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  assert.match(s, /if \(\$Update\) \{\s*\$was = .*repos-deny|\$denyVerified/);
+  assert.match(s, /if \(\$was -ne \$denyHash\) \{ throw 'repos-deny\.json changed since it was last checked/);
+  assert.ok(s.indexOf("throw 'repos-deny.json changed") < s.indexOf('Stop-ExistingWorker\n} else {'), 'the check runs before the update switches anything off');
 });
