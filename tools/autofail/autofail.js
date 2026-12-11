@@ -234,13 +234,13 @@ const triggered = (ks, now) => count24(ks, now) >= CONFIG.triggerCount || ks.con
  *  the anchor and reads the linked task id from it (board.findLinkedTask) and adopts that task.
  * h/f name where the pending fields live (a key's state, or the day record for the rollup).
  */
-async function createWithAnchor({ h, f, tag, brief, today, spec, board, persist }) {
+export async function createWithAnchor({ h, f, tag, brief, today, spec, board, persist }) {
   h[f.tag] ||= tag;
   persist(); // write-ahead: pending is on disk BEFORE anything reaches the board
   if (!h[f.anchor]) { h[f.anchor] = await board.postAnchor({ brief, idempotencyKey: `autofail-${tag}-${today}` }); persist(); }
   return board.addTask({ ...spec, details: `${spec.details}\nTag: ${tag}`, post: h[f.anchor] });
 }
-const ours = (t) => t && typeof t.id === 'string' && String(t.title || '').startsWith('[AUTOFAIL]'); // adopt only our own tasks
+export const ours = (t) => t && typeof t.id === 'string' && String(t.title || '').startsWith('[AUTOFAIL]'); // adopt only our own tasks
 
 // ---------- one poll ----------
 /**

@@ -1,6 +1,9 @@
 # Changelog
 
 
+## 2026-12-11 — r2lygm: heartbeat dead-man in tools/autofail (not installed)
+- `heartbeat.js` / `heartbeat-run.js`: a silent PC2 worker (worker.log older than 30 min, fail closed) or 6 BOARD_READ_FAILED checks becomes ONE task for Muse; owner post only past 2 h; auto-close on activity; a returning stall reopens the same task. Opt-in `--watch-pc1`. 18 tests. docs/engineering-notes/r2lygm.md.
+
 ## 2026-11-25 — dynamic workload (PR #11)
 - Fixed 6 runs/day removed (owner: "dont worry about the limit and work if i hit the limit i hit the limit").
 - Worker reads the subscription's live usage from each run (stream-json `rate_limit_event`): pauses on refusal until the reset, resumes itself; never runs while paid extra usage is on.
