@@ -565,6 +565,13 @@ function ConvertFrom-RepoListText([string]$Text, [string]$Path = 'the list') {
 # SHA-256 of bytes as uppercase hex (the deny-list marker format).
 function Get-BytesSha256([byte[]]$Bytes) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($Bytes)).Replace('-', '') }
 
+# Task names (owner 2026-12-11). The isolated worker has its OWN task, so the owner's existing task (which may run with a stored
+# password the installer cannot re-create) is never replaced or unregistered by an install: it is only DISABLED, and a rollback
+# only needs Enable-ScheduledTask. After a verified install it stays disabled (not deleted) as a zero-password way back.
+function Get-WorkerTaskNames([ValidateSet('PC1', 'PC2')][string]$Machine) {
+  @{ Worker = "MuseOps-${Machine}Worker-Isolated"; Owner = "MuseOps-${Machine}Worker" }
+}
+
 # GitHub: only fine-grained personal access tokens (scoped to selected repositories).
 function Test-GitHubTokenShape([string]$Token) { return [bool]($Token -and $Token -cmatch '^github_pat_[A-Za-z0-9_]{20,}$') }
 

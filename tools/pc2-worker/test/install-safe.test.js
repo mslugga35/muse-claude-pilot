@@ -1,6 +1,9 @@
-// install-safe.ps1 end to end in -TestMode, WITHOUT real tokens and without touching MuseOps-PC1/PC2Worker: a dummy task
-// MuseOps-ZZTEST<random>Worker registered for the CURRENT user (Interactive logon, no password), a fake preflight and a fake
-// installer. Every test unregisters only its own ZZTEST task. Windows PowerShell 5.1 + ScheduledTasks only.
+// install-safe.ps1 end to end in -TestMode, WITHOUT real tokens and without touching MuseOps-PC1/PC2Worker. Two dummy tasks for the
+// CURRENT user (Interactive logon, no password): the OWNER task MuseOps-ZZTEST<hex>Worker (its description carries a random nonce,
+// so a re-registration would be visible) and the isolated worker task MuseOps-ZZTEST<hex>Worker-Isolated (made by the fake
+// installer). A fake preflight and a fake installer. Every test unregisters only its own ZZTEST tasks.
+// A real Password-logon owner task cannot be created here without a password; that it is never re-registered is shown by the
+// nonce (the owner task object is never replaced) and by a static check that install-safe.ps1 has no Register/Unregister at all.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -29,9 +32,12 @@ function Register-Dummy([string]$Name, [string]$Action, [string]$Description = '
   Register-ScheduledTask -TaskName $Name -Action $a -Principal $p -Settings (New-ScheduledTaskSettingsSet -Hidden -MultipleInstances IgnoreNew) -Description $Description -Force | Out-Null
 }`;
 
-function setup() {
+function setup({ owner = true } = {}) {
   const d = mkdtempSync(join(tmpdir(), 'install-safe-'));
-  const task = `MuseOps-ZZTEST${randomBytes(4).toString('hex')}Worker`;
+  const hex = randomBytes(4).toString('hex');
+  const ownerTask = `MuseOps-ZZTEST${hex}Worker`;
+  const task = `${ownerTask}-Isolated`;
+  const nonce = `owner task (dummy) ${randomBytes(6).toString('hex')}`;
   const log = join(d, 'owner-worker.log');
   const action = join(d, 'dummy-action.ps1');
   writeFileSync(action, `Add-Content -LiteralPath '${log}' -Value '{"event":"CHECK","outcome":"NO_HARNESS_TASKS"}'\r\n`);
@@ -57,22 +63,23 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $env:ZZ_DIR 'register.ps1')
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer $Machine RestoreOld=$RestoreOld Remove=$Remove"
 if ($Remove) {
-  # Stands in for worker-identity.ps1 -Remove -RestoreOld: the worker task goes, the owner's backed-up task comes back (not started).
+  # Stands in for worker-identity.ps1 -Remove: only the ISOLATED worker task goes (never the owner's task).
   if ($env:ZZ_REMOVE -eq 'fail') { 'NOT fully removed (simulated)'; exit 1 }
   Stop-ScheduledTask -TaskName $env:ZZ_TASK -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName $env:ZZ_TASK -Confirm:$false -ErrorAction SilentlyContinue
-  if ($RestoreOld) { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION; 'Restored the previous task (simulated).' }
   Remove-Item -LiteralPath (Join-Path $env:ZZ_DIR 'base') -Recurse -Force -ErrorAction SilentlyContinue # like the real -Remove
   'Fully removed (simulated).'; exit 0
 }
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-flags NoDenyList=$NoDenyList"
+# Like worker-identity.ps1: the owner's task is DISABLED (never removed) before anything else.
+if (Get-ScheduledTask -TaskName $env:ZZ_OWNER -ErrorAction SilentlyContinue) { Disable-ScheduledTask -TaskName $env:ZZ_OWNER | Out-Null }
 function Register-Worker([string]$Action) { Register-Dummy $env:ZZ_TASK $Action $env:ZZ_MARK; Start-ScheduledTask -TaskName $env:ZZ_TASK }
 switch ($env:ZZ_INSTALL) {
   'success-long-job' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-long-job.ps1'); 'DONE (simulated; a real job started)'; exit 0 }
   'worker-hung' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-hung.ps1'); 'DONE (simulated; the worker hangs)'; exit 0 }
   'worker-silent-ok' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-silent-ok.ps1'); 'DONE (simulated; ends 0, logs nothing)'; exit 0 }
-  'fail-after-disable' { Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; 'FAILED: isolation proof (simulated)'; exit 1 }
-  'delete' { Unregister-ScheduledTask -TaskName $env:ZZ_TASK -Confirm:$false; 'FAILED (simulated, task removed)'; exit 1 }
+  'fail-after-disable' { 'FAILED: isolation proof (simulated)'; exit 1 }
+  'owner-deleted' { Unregister-ScheduledTask -TaskName $env:ZZ_OWNER -Confirm:$false; 'FAILED (simulated; something else removed the owner task)'; exit 1 }
   'worker-disabled' { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK; Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; exit 0 }
   'success' {
     # A healthy worker: logs a board CHECK (with its timestamp) to ITS OWN log and ends with 0.
@@ -85,16 +92,22 @@ switch ($env:ZZ_INSTALL) {
   default { 'unknown mode'; exit 2 }
 }
 `);
-  const reg = ps(`$ErrorActionPreference = 'Stop'; . '${join(d, 'register.ps1')}'; Register-Dummy '${task}' '${action}'`);
-  assert.equal(reg.status, 0, `could not register the dummy task: ${reg.stdout}${reg.stderr}`);
-  return { d, task, log, action };
+  if (owner) {
+    const reg = ps(`$ErrorActionPreference = 'Stop'; . '${join(d, 'register.ps1')}'; Register-Dummy '${ownerTask}' '${action}' '${nonce}'`);
+    assert.equal(reg.status, 0, `could not register the dummy owner task: ${reg.stdout}${reg.stderr}`);
+  }
+  return { d, task, ownerTask, nonce, log, action };
 }
 
-function cleanup({ d, task }) {
-  assert.ok(/^MuseOps-ZZTEST[0-9a-f]{8}Worker$/.test(task), 'refusing to unregister anything but a ZZTEST task');
-  ps(`Stop-ScheduledTask -TaskName '${task}' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '${task}' -Confirm:$false -ErrorAction SilentlyContinue`);
+function cleanup({ d, task, ownerTask }) {
+  for (const t of [task, ownerTask]) {
+    assert.ok(/^MuseOps-ZZTEST[0-9a-f]{8}Worker(-Isolated)?$/.test(t), 'refusing to unregister anything but a ZZTEST task');
+    ps(`Stop-ScheduledTask -TaskName '${t}' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '${t}' -Confirm:$false -ErrorAction SilentlyContinue`);
+  }
   rmSync(d, { recursive: true, force: true });
 }
+// The owner task is the SAME task object as at setup (never re-registered): its nonce description is unchanged.
+const ownerIs = (ctx, re) => { const st = state(ctx.ownerTask); assert.match(st, re, st); assert.ok(st.includes(ctx.nonce), `owner task replaced: ${st}`); };
 
 function state(task) {
   const r = ps(`$t = Get-ScheduledTask -TaskName '${task}' -ErrorAction SilentlyContinue; if (-not $t) { 'MISSING' } else { "$($t.State)|$($t.Description)|$((Get-ScheduledTaskInfo -TaskName '${task}').LastTaskResult)" }`);
@@ -103,45 +116,47 @@ function state(task) {
 
 function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false, wait = '2', verify = '1', remove = 'ok' } = {}) {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
-    '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
+    '-TaskName', ctx.task, '-OwnerTaskName', ctx.ownerTask, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
     '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK, '-WorkerLogFile', join(ctx.d, 'worker.log'),
     '-TaskBackupDir', join(ctx.d, 'task-backups'), '-SeedDir', join(ctx.d, 'seed'), '-WaitMinutes', wait, '-VerifyMinutes', verify, ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
-  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install, ZZ_REMOVE: remove }, timeout: 300000 });
+  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_OWNER: ctx.ownerTask, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install, ZZ_REMOVE: remove }, timeout: 300000 });
   const calls = existsSync(join(ctx.d, 'calls.txt')) ? readFileSync(join(ctx.d, 'calls.txt'), 'utf8') : '';
   return { code: r.status, out: `${r.stdout}${r.stderr}`, calls };
 }
 
-test('install-safe (1): preflight FAIL => nothing switched off, the dummy task stays Enabled, installer never runs', { skip }, () => {
+test('install-safe (1): preflight FAIL => nothing switched off, the owner task stays Enabled, installer never runs', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { preflight: 'fail' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /RESULT: NOT INSTALLED \(preflight failed; nothing was changed\)/);
-    assert.match(state(ctx.task), /^Ready\|owner task/);
+    ownerIs(ctx, /^Ready\|/);
+    assert.equal(state(ctx.task), 'MISSING');
     assert.match(r.calls, /preflight PC2/);
     assert.doesNotMatch(r.calls, /installer/);
     assert.ok(!existsSync(join(ctx.d, 'base')), 'nothing may be copied before the preflight passes');
   } finally { cleanup(ctx); }
 });
 
-test('install-safe (2): installer FAIL after disabling => automatic rollback re-enables the owner task, fresh CHECK, ROLLED BACK', { skip }, () => {
+test('install-safe (2): installer FAIL after disabling the owner task => rollback only RE-ENABLES it (same task object), fresh CHECK, ROLLED BACK; re-run installs', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'fail-after-disable' });
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, /re-enabled your own task/);
+    assert.match(r.out, /re-enabled your own task .+ \(its stored logon was never touched\)/);
     assert.match(r.out, /your own worker logged a fresh CHECK/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again/);
-    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    ownerIs(ctx, /^(Ready|Running)\|/);
     assert.match(r.calls, /installer PC2 RestoreOld=True/);
-    // (4) repeated run after a rollback: installs normally this time.
+    // (4) repeated run after a rollback: installs normally this time; the owner task stays registered, DISABLED.
     const again = runSafe(ctx, { install: 'success' });
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /RESULT: INSTALLED/);
+    ownerIs(ctx, /^Disabled\|/);
   } finally { cleanup(ctx); }
 });
 
-test('install-safe (3)+(4): SUCCESS => INSTALLED with lists copied and hash-checked; a second run is ALREADY INSTALLED and changes nothing', { skip }, () => {
+test('install-safe (3)+(4): SUCCESS => INSTALLED (own -Isolated task; owner task kept DISABLED, not deleted); a second run is ALREADY INSTALLED', { skip }, () => {
   const ctx = setup();
   try {
     const staged = join(ctx.d, 'staged'); mkdirSync(staged);
@@ -156,10 +171,27 @@ test('install-safe (3)+(4): SUCCESS => INSTALLED with lists copied and hash-chec
     assert.ok(!readFileSync(join(ctx.d, 'calls.txt'), 'utf8').includes(staged), 'never the staged originals');
     assert.deepEqual(readdirSync(ctx.d).filter((f) => f.startsWith('install-stage-')), [], 'the snapshot folder is removed');
     assert.match(state(ctx.task), new RegExp(`^(Ready|Running)\\|${MARK.replace(/[()]/g, '\\$&')}\\|0$`));
+    ownerIs(ctx, /^Disabled\|/);
     const again = runSafe(ctx, { extra, install: 'fail-after-disable' });
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /RESULT: ALREADY INSTALLED/);
     assert.equal((again.calls.match(/^installer PC2/gm) || []).length, 1, 'the installer must not run again');
+    ownerIs(ctx, /^Disabled\|/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: an owner task that is ENABLED next to a healthy isolated worker is never counted healthy (two workers)', { skip }, () => {
+  const ctx = setup();
+  try {
+    // A fake installer that "forgets" to disable the owner task.
+    const f = join(ctx.d, 'fake-installer.ps1');
+    writeFileSync(f, readFileSync(f, 'utf8').replace("Disable-ScheduledTask -TaskName $env:ZZ_OWNER | Out-Null", "'(owner left enabled)'"));
+    const r = runSafe(ctx, { install: 'success', verify: '0.2' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /your own task .+ is still enabled \(two workers would work the board\)/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
+    assert.equal(state(ctx.task), 'MISSING');
+    ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
 });
 
@@ -172,22 +204,22 @@ test('install-safe: a hash mismatch stops before anything (no preflight, no inst
     assert.match(r.out, /hash mismatch/);
     assert.match(r.out, /RESULT: NOT INSTALLED \(nothing was changed\)/);
     assert.equal(r.calls, '');
-    assert.match(state(ctx.task), /^Ready\|owner task/);
+    ownerIs(ctx, /^Ready\|/);
   } finally { cleanup(ctx); }
 });
 
-test('install-safe: the new worker task does not verify (disabled) => removed and the owner task restored AUTOMATICALLY, fresh CHECK, ROLLED BACK', { skip }, () => {
+test('install-safe: the new worker task does not verify (disabled) => removed (owner task untouched by -Remove), owner RE-ENABLED, fresh CHECK, ROLLED BACK', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'worker-disabled' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /is disabled/);
-    assert.match(r.out, /removing it and restoring your own worker automatically/);
+    assert.match(r.out, /removing it automatically/);
     assert.match(r.calls, /installer PC2 RestoreOld=False Remove=True/, 'the rollback runs -Remove WITHOUT -RestoreOld');
-    assert.match(r.out, /re-registered your own task .+ from this run's export/);
-    assert.match(r.out, /your own worker logged a fresh CHECK/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
-    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+    assert.match(r.out, /re-enabled your own task/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
+    assert.equal(state(ctx.task), 'MISSING');
+    ownerIs(ctx, /^(Ready|Running)\|/);
     assert.doesNotMatch(r.out, /Left in place/, 'after an automatic -Remove nothing is left behind');
   } finally { cleanup(ctx); }
 });
@@ -205,6 +237,7 @@ test('install-safe: the new worker is RUNNING a real job longer than -VerifyMinu
     assert.ok(Date.now() - t0 < 100000, 'verify must not wait for the job to finish');
     assert.match(state(ctx.task), new RegExp(`^Running\\|${MARK.replace(/[()]/g, '\\$&')}\\|267009$`), 'the job is still running, untouched');
     assert.doesNotMatch(r.calls, /Remove=True/);
+    ownerIs(ctx, /^Disabled\|/);
     // MEDIUM-3: a re-run while that job is still running is ALREADY INSTALLED and does not touch it.
     const again = runSafe(ctx, { install: 'fail-after-disable' });
     assert.equal(again.code, 0, again.out);
@@ -226,84 +259,71 @@ test('install-safe: a worker log line from BEFORE the install does not count as 
 });
 
 // HIGH-2 (PC1 review, owner 12-11): a failed install restores and restarts the previous worker by itself.
-test('install-safe: the new worker is running but HUNG (no log) => automatic removal, owner task restored and started, fresh CHECK, ROLLED BACK', { skip }, () => {
+test('install-safe: the new worker is running but HUNG (no log) => automatic removal, owner task re-enabled and started, fresh CHECK, ROLLED BACK', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /FAILED: task .+ is running but its log shows no CHECK or RUN_START since the install/);
     assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\n(?:installer-flags .*\r?\n)?installer PC2 RestoreOld=False Remove=True/, 'install, then the automatic -Remove');
-    assert.match(r.out, /re-registered your own task .+ from this run's export/);
-    assert.match(r.out, /re-enabled your own task|your own worker logged a fresh CHECK/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
     assert.doesNotMatch(r.out, /ROLLBACK INCOMPLETE/);
-    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/, 'the previous (owner) task is back');
+    ownerIs(ctx, /^(Ready|Running)\|/);
     assert.ok(readFileSync(ctx.log, 'utf8').includes('"event":"CHECK"'), 'the restored owner worker actually ran');
   } finally { cleanup(ctx); }
 });
 
-test('install-safe: automatic removal fails => the worker is DISABLED and ROLLBACK INCOMPLETE prints the exact command', { skip }, () => {
+test('install-safe: automatic removal fails => the new worker is DISABLED, owner re-enabled, ROLLBACK INCOMPLETE with the exact removal command', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2', remove: 'fail' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /the removal reported exit 1/);
-    assert.match(r.out, /could not be removed automatically; it is now DISABLED/);
-    assert.match(r.out, /fake-installer\.ps1" -Machine PC2 -Remove\r?\n/, 'the exact removal command (without -RestoreOld)');
-    assert.match(r.out, /Register-ScheduledTask -TaskName '.+' -Xml \(Get-Content -Raw '.+owner-task-before\.xml'\)/, 'and the re-register from this run\'s export');
-    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
+    assert.match(r.out, /could not be removed automatically; it is DISABLED/);
+    assert.match(r.out, /fake-installer\.ps1" -Machine PC2 -Remove/, 'the exact removal command (without -RestoreOld)');
+    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE \(your own worker is running again, but the disabled new worker task still needs removal/);
     assert.match(state(ctx.task), /^Disabled\|/);
+    ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
 });
 
-// A stale task backup from an earlier attempt (different description) must never be what comes back.
-function writeStaleBackup(ctx) {
-  mkdirSync(join(ctx.d, 'task-backups'), { recursive: true });
-  const tmp = `MuseOps-ZZTEST${randomBytes(4).toString('hex')}Worker`;
-  const xml = join(ctx.d, 'task-backups', 'before-identity-20260101-000000.xml');
-  const r = ps(`$ErrorActionPreference = 'Stop'; . '${join(ctx.d, 'register.ps1')}'; Register-Dummy '${tmp}' '${ctx.action}' 'STALE older backup'; Export-ScheduledTask -TaskName '${tmp}' | Set-Content -Encoding Unicode -LiteralPath '${xml}'; Unregister-ScheduledTask -TaskName '${tmp}' -Confirm:$false`);
-  assert.equal(r.status, 0, r.stderr);
-}
-
-test('install-safe: task missing after a failed install => YOUR task as it was at the start is re-registered (not an older backup), started, ROLLED BACK', { skip }, () => {
+test('install-safe: if something ELSE removes the owner task, it is reported, never re-registered (that would need the password)', { skip }, () => {
   const ctx = setup();
   try {
-    writeStaleBackup(ctx);
-    const r = runSafe(ctx, { install: 'delete' });
+    const r = runSafe(ctx, { install: 'owner-deleted' });
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, /re-registered your own task .+ from this run's export/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
-    assert.match(state(ctx.task), /^(Ready|Running)\|owner task \(dummy\)\|/, 'the start-of-run task, never the STALE backup');
+    assert.match(r.out, /existed at the start and is gone now\. It was NOT removed by this script/);
+    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
+    assert.equal(state(ctx.ownerTask), 'MISSING', 'never re-registered');
   } finally { cleanup(ctx); }
 });
 
 // Review finding (Security Engineer, 12-11) 1: a failed re-install over an already isolated worker never hands its jobs to the owner account.
-test('install-safe: the worker was ALREADY installed and a re-install fails => NOT removed, no owner task, disabled + INCOMPLETE', { skip }, () => {
+test('install-safe: the worker was ALREADY installed (owner task disabled) and a re-install fails => NOT removed, owner stays disabled, INCOMPLETE', { skip }, () => {
   const ctx = setup();
   try {
-    const reg = ps(`$ErrorActionPreference = 'Stop'; . '${join(ctx.d, 'register.ps1')}'; Register-Dummy '${ctx.task}' '${ctx.action}' '${MARK}'`); // worker, never ran
+    const reg = ps(`$ErrorActionPreference = 'Stop'; . '${join(ctx.d, 'register.ps1')}'; Register-Dummy '${ctx.task}' '${ctx.action}' '${MARK}'; Disable-ScheduledTask -TaskName '${ctx.ownerTask}' | Out-Null`); // worker, never ran
     assert.equal(reg.status, 0, reg.stderr);
-    writeStaleBackup(ctx);
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.doesNotMatch(r.calls, /Remove=True/, 'no automatic -Remove');
     assert.match(r.out, /already installed before this run and the re-install did not verify; it is now DISABLED/);
     assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
-    assert.match(state(ctx.task), new RegExp(`^Disabled\\|${MARK.replace(/[()]/g, '\\$&')}\\|`), 'still the worker task, never the owner');
+    assert.match(state(ctx.task), new RegExp(`^Disabled\\|${MARK.replace(/[()]/g, '\\$&')}\\|`), 'still the worker task');
+    ownerIs(ctx, /^Disabled\|/);
   } finally { cleanup(ctx); }
 });
 
-// Review finding 2: no task before this run => nothing is registered, whatever old backups exist.
-test('install-safe: NO task before the run + a stale backup on disk => worker removed, nothing registered, ROLLED BACK (none before, none now)', { skip }, () => {
-  const ctx = setup();
+// Review finding 2: no owner task before this run => nothing is registered.
+test('install-safe: NO owner task before the run => worker removed, nothing registered, ROLLED BACK (none before, none now)', { skip }, () => {
+  const ctx = setup({ owner: false });
   try {
-    ps(`Unregister-ScheduledTask -TaskName '${ctx.task}' -Confirm:$false`);
-    writeStaleBackup(ctx);
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.calls, /installer PC2 RestoreOld=False Remove=True/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(no task existed before; none exists now\)/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(no owner task existed before; none exists now\)/);
     assert.equal(state(ctx.task), 'MISSING');
+    assert.equal(state(ctx.ownerTask), 'MISSING');
   } finally { cleanup(ctx); }
 });
 
@@ -314,9 +334,23 @@ test('install-safe: the new worker ends 0 but logs nothing => not healthy, autom
     const r = runSafe(ctx, { install: 'worker-silent-ok', verify: '0.5' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /(ended with 0|is running) but its log shows no CHECK or RUN_START since the install/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
-    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
+    ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
+});
+
+test('install-safe.ps1 never registers or unregisters any task; worker-identity.ps1 never registers/unregisters the owner task (static)', () => {
+  const s = readFileSync(installSafe, 'utf8');
+  assert.doesNotMatch(s, /\bRegister-ScheduledTask\s+-/, 'install-safe must not (re-)register a task');
+  assert.doesNotMatch(s, /\bUnregister-ScheduledTask\b/, 'install-safe must not unregister a task');
+  const w = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  for (const l of w.split(/\r?\n/)) {
+    if (/^\s*#/.test(l)) continue;
+    if (/Register-ScheduledTask\b|Unregister-ScheduledTask\b/.test(l)) assert.doesNotMatch(l, /-TaskName \$ownerTask\b/, `worker-identity touches the owner task: ${l.trim()}`);
+  }
+  assert.match(w, /\$task = "MuseOps-\$\{Machine\}Worker-Isolated"/);
+  assert.match(w, /\$ownerTask = "MuseOps-\$\{Machine\}Worker"/);
+  assert.match(w, /Enable-ScheduledTask -TaskName \$ownerTask/);
 });
 
 test('install-safe: outside -TestMode every staged file needs its expected SHA-256 (refused before anything else)', { skip }, () => {
@@ -328,18 +362,6 @@ test('install-safe: outside -TestMode every staged file needs its expected SHA-2
     assert.match(r.stdout, /Expected SHA-256 required outside -TestMode: -ExpectRepoHash \(for -StagedRepos\)/);
     assert.match(r.stdout, /RESULT: NOT INSTALLED \(nothing was changed\)/);
   } finally { rmSync(d, { recursive: true, force: true }); }
-});
-
-test('install-safe: a corrupt older backup on disk is never used; the run\'s own export restores the task', { skip }, () => {
-  const ctx = setup();
-  try {
-    mkdirSync(join(ctx.d, 'task-backups'));
-    writeFileSync(join(ctx.d, 'task-backups', 'before-identity-20261211-000000.xml'), '<x/>');
-    const r = runSafe(ctx, { install: 'delete' });
-    assert.equal(r.code, 1, r.out);
-    assert.doesNotMatch(r.out, /before-identity-20261211-000000/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
-  } finally { cleanup(ctx); }
 });
 
 test('install-safe: re-pin after INSTALLED writes UTF-8 without BOM; an ERROR from the drift check restores the old files', { skip }, () => {
@@ -373,7 +395,7 @@ console.log('OK    no permission drift'); process.exit(0);
     const before = readFileSync(join(home, 'permissions-approved.json'), 'utf8');
     writeFileSync(join(home, 'permissions-approved.json'), '{"marker":1}');
     const r2 = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
-      '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
+      '-TaskName', ctx.task, '-OwnerTaskName', ctx.ownerTask, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
       '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK, '-TaskBackupDir', join(ctx.d, 'task-backups'),
       '-SeedDir', join(ctx.d, 'seed'), '-ClaudeHome', home, '-BackupRoot', join(ctx.d, 'pbak'), ...extra], { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_DRIFT_ERROR: '1' } });
     const out2 = `${r2.stdout}${r2.stderr}`;
@@ -436,7 +458,7 @@ test('install-safe: owner task re-enabled but no fresh CHECK => ROLLBACK UNCONFI
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /RESULT: ROLLBACK UNCONFIRMED/);
     assert.doesNotMatch(r.out, /RESULT: ROLLED BACK/);
-    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+    ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
 });
 

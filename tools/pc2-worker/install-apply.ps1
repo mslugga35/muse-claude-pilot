@@ -14,7 +14,9 @@ if ($Remove) {
   return
 }
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
-$worker = Get-ScheduledTask -TaskName 'MuseOps-PC*Worker' -ErrorAction SilentlyContinue | Where-Object { $_.Principal.UserId -notmatch 'museops-pc' }
+# An ENABLED worker task that runs as you (the owner's own MuseOps-PC*Worker stays registered but DISABLED once the isolated
+# MuseOps-PC*Worker-Isolated is installed; that is fine).
+$worker = Get-ScheduledTask -TaskName 'MuseOps-PC*Worker*' -ErrorAction SilentlyContinue | Where-Object { $_.Principal.UserId -notmatch 'museops-pc' -and "$($_.State)" -ne 'Disabled' }
 if ($worker -or -not (Get-LocalUser 'museops-pc*' -ErrorAction SilentlyContinue)) { throw 'The AI worker on this PC runs as you. Install its own user first (worker-identity.ps1).' }
 if (-not (Test-Path (Join-Path $base 'projects.json'))) { throw "The project list is missing: $base\projects.json" }
 $key = Read-Host -AsSecureString 'Paste the museops-apply GitHub key (hidden)'

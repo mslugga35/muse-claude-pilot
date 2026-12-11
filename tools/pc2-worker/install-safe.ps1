@@ -7,13 +7,16 @@
 #      sets their ACL: the worker reads, cannot change). The previous lists are kept and put back if the install fails.
 #   4. Runs worker-identity.ps1 -Machine <PC> -RestoreOld (it asks for the 3 keys again: the keys are not handed over between
 #      processes on purpose).
-#   5. Verifies HEALTH, not job length: task \MuseOps-<PC>Worker exists, its principal is the LOCAL museops-<pc> account (by
+#   Tasks: the isolated worker has its OWN task \MuseOps-<PC>Worker-Isolated. The owner's existing \MuseOps-<PC>Worker (it may run
+#   with a stored password that cannot be re-created) is NEVER unregistered or replaced: the installer only DISABLES it, a
+#   rollback only ENABLES it again (no password), and after a verified install it stays disabled as a zero-password way back.
+#   5. Verifies HEALTH, not job length: task \MuseOps-<PC>Worker-Isolated exists, its principal is the LOCAL museops-<pc> account (by
 #      SID), it is enabled, and either its last run ended with 0 or it is running a job it started after this install (a fresh
 #      CHECK or RUN_START in the worker's own log). A real job may take up to 45 minutes; that is not a failure.
 #   6. On ANY failure rolls back AUTOMATICALLY to the state at the start of this run: a new worker task is removed
-#      (worker-identity.ps1 -Remove, non-interactive, time limit), the owner's task is re-registered from THIS run's own export
-#      (never an older backup), the previous project lists are put back, and the owner's task is enabled and started; its log
-#      must then show a fresh CHECK from that start => ROLLED BACK. No fresh CHECK => ROLLBACK UNCONFIRMED. A failed
+#      (worker-identity.ps1 -Remove, non-interactive, time limit), the previous project lists are put back, and the owner's task,
+#      if it was enabled at the start, is ENABLED again and started; its log must then show a fresh CHECK from that start
+#      => ROLLED BACK. No fresh CHECK => ROLLBACK UNCONFIRMED. A failed
 #      -Reinstall over an already isolated worker only disables it (never hands its jobs to the owner account). Only what it
 #      cannot restore => ROLLBACK INCOMPLETE with the exact commands.
 #   7. Only after a successful install (on by default; -NoRePin turns it off): copies the owner-approved permissions-drift.mjs
@@ -49,7 +52,7 @@ param(
   [switch]$TestMode,
   [string]$TaskName, [string]$WorkerUser, [string]$BaseDir, [string]$InstallerScript, [string]$PreflightScript,
   [string]$ClaudeHome, [string]$OwnerLogFile, [string]$TestWorkerDescription, [string]$BackupRoot, [string]$TaskBackupDir, [string]$SeedDir,
-  [string]$WorkerLogFile
+  [string]$WorkerLogFile, [string]$OwnerTaskName
 )
 $ErrorActionPreference = 'Stop'
 if ($NoRePin) { $RePin = $false }
@@ -61,7 +64,7 @@ function Result([string]$Word, [string]$Color, [int]$Code) {
 }
 
 if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
-$testOnly = 'TaskName', 'WorkerUser', 'BaseDir', 'InstallerScript', 'PreflightScript', 'ClaudeHome', 'OwnerLogFile', 'TestWorkerDescription', 'BackupRoot', 'TaskBackupDir', 'SeedDir', 'WorkerLogFile'
+$testOnly = 'TaskName', 'WorkerUser', 'BaseDir', 'InstallerScript', 'PreflightScript', 'ClaudeHome', 'OwnerLogFile', 'TestWorkerDescription', 'BackupRoot', 'TaskBackupDir', 'SeedDir', 'WorkerLogFile', 'OwnerTaskName'
 foreach ($p in $testOnly) { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { Write-Host "-$p is for tests only (needs -TestMode)." -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 } }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 
@@ -70,6 +73,7 @@ function Test-UnderTemp([string]$Path) { return [bool]($Path -and [IO.Path]::Get
 if ($TestMode) {
   $bad = @()
   if ($TaskName -notlike 'MuseOps-ZZTEST*') { $bad += '-TaskName must start with MuseOps-ZZTEST' }
+  if ($OwnerTaskName -notlike 'MuseOps-ZZTEST*' -or $OwnerTaskName -eq $TaskName) { $bad += '-OwnerTaskName must start with MuseOps-ZZTEST and differ from -TaskName' }
   foreach ($p in 'BaseDir', 'OwnerLogFile', 'TaskBackupDir', 'InstallerScript', 'PreflightScript', 'SeedDir') { if (-not (Test-UnderTemp (Get-Variable $p -ValueOnly))) { $bad += "-$p must be given and under $tempRoot" } }
   foreach ($p in 'ClaudeHome', 'BackupRoot') { if ($RePin -and -not (Test-UnderTemp (Get-Variable $p -ValueOnly))) { $bad += "-$p must be given and under $tempRoot" } }
   if ($WorkerLogFile -and -not (Test-UnderTemp $WorkerLogFile)) { $bad += "-WorkerLogFile must be under $tempRoot" }
@@ -87,7 +91,9 @@ if ($TestMode) {
   if (-not $admin) { Write-Host 'Open Windows PowerShell as Administrator, then run this again.' -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
 }
 
-$task = if ($TaskName) { $TaskName } else { "MuseOps-${Machine}Worker" }
+$names = Get-WorkerTaskNames $Machine
+$task = if ($TaskName) { $TaskName } else { $names.Worker }               # the isolated worker's own task
+$ownerTask = if ($OwnerTaskName) { $OwnerTaskName } else { $names.Owner } # the owner's task: only ever disabled / enabled
 $user = if ($WorkerUser) { $WorkerUser } else { "museops-$($Machine.ToLower())" }
 $base = if ($BaseDir) { $BaseDir } else { Join-Path $env:ProgramData "MuseOps\$Machine" }
 $seedDir = if ($SeedDir) { $SeedDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker' }
@@ -98,8 +104,8 @@ $ownerLog = if ($OwnerLogFile) { $OwnerLogFile } else { Join-Path $env:LOCALAPPD
 $taskBak = if ($TaskBackupDir) { $TaskBackupDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker\task-backups' }
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$ownerTaskXml = $null   # this run's own export of the owner task (step 4), the ONLY source an automatic restore uses
-$restoreCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove -RestoreOld; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'"
+# The way back never needs a password: the owner's task is never removed, only disabled.
+$restoreCmd = "Disable-ScheduledTask -TaskName '$task'; Enable-ScheduledTask -TaskName '$ownerTask'; Start-ScheduledTask -TaskName '$ownerTask'"
 
 # SID of a task principal ("user", "MACHINE\user" or a SID). $null when it does not resolve.
 function Get-PrincipalSid([string]$UserId) {
@@ -107,12 +113,13 @@ function Get-PrincipalSid([string]$UserId) {
   if ($UserId -match '^S-1-[0-9-]+$') { return $UserId }
   try { return ([Security.Principal.NTAccount]$UserId).Translate([Security.Principal.SecurityIdentifier]).Value } catch { return $null }
 }
-# State of exactly \<task>. A task that does not exist is Exists=$false; any OTHER query error throws (never read as "missing").
-function Get-TaskState {
-  try { $t = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction Stop }
+# State of exactly \<Name> (default: the worker task). A task that does not exist is Exists=$false; any OTHER query error throws
+# (never read as "missing").
+function Get-TaskState([string]$Name = $task) {
+  try { $t = Get-ScheduledTask -TaskName $Name -TaskPath '\' -ErrorAction Stop }
   catch {
-    if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { return @{ Exists = $false; IsWorker = $false; IsOwner = $false; Enabled = $false; LastResult = $null; UserId = '' } }
-    throw "could not query task ${task}: $($_.Exception.Message)"
+    if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { return @{ Name = $Name; Exists = $false; IsWorker = $false; IsOwner = $false; Enabled = $false; LastResult = $null; UserId = ''; LogonType = '' } }
+    throw "could not query task ${Name}: $($_.Exception.Message)"
   }
   $uid = "$($t.Principal.UserId)"
   $sid = Get-PrincipalSid $uid
@@ -122,16 +129,16 @@ function Get-TaskState {
     $isWorker = [bool]($wu -and $sid -and $sid -eq $wu.SID.Value)
   }
   $isOwner = (-not $isWorker) -and $sid -eq $ownerSid
-  $info = Get-ScheduledTaskInfo -TaskName $task -TaskPath '\' -ErrorAction Stop
-  @{ Exists = $true; IsWorker = $isWorker; IsOwner = $isOwner; Enabled = ("$($t.State)" -ne 'Disabled'); LastResult = $info.LastTaskResult; UserId = $uid }
+  $info = Get-ScheduledTaskInfo -TaskName $Name -TaskPath '\' -ErrorAction Stop
+  @{ Name = $Name; Exists = $true; IsWorker = $isWorker; IsOwner = $isOwner; Enabled = ("$($t.State)" -ne 'Disabled'); LastResult = $info.LastTaskResult; UserId = $uid; LogonType = "$($t.Principal.LogonType)" }
 }
 function Show-State([string]$Label, $S) {
-  if (-not $S.Exists) { Write-Host "  ${Label}: task $task does not exist"; return }
+  if (-not $S.Exists) { Write-Host "  ${Label}: task $($S.Name) does not exist"; return }
   $who = if ($S.IsWorker) { 'the worker' } elseif ($S.IsOwner) { 'the OWNER' } else { 'someone else' }
   $last = if ($null -eq $S.LastResult) { 'unknown' } else { '0x{0:X}' -f [long]$S.LastResult }
-  Write-Host "  ${Label}: task $task runs as $($S.UserId) ($who), $(if ($S.Enabled) { 'enabled' } else { 'DISABLED' }), last result $last"
+  Write-Host "  ${Label}: task $($S.Name) runs as $($S.UserId) ($who, logon $($S.LogonType)), $(if ($S.Enabled) { 'enabled' } else { 'DISABLED' }), last result $last"
 }
-function Show-StateSafe([string]$Label) { try { Show-State $Label (Get-TaskState) } catch { Write-Host "  ${Label}: $($_.Exception.Message)" -ForegroundColor Red } }
+function Show-StateSafe([string]$Label) { foreach ($n in $task, $ownerTask) { try { Show-State $Label (Get-TaskState $n) } catch { Write-Host "  ${Label}: $($_.Exception.Message)" -ForegroundColor Red } } }
 function Get-FileSha([string]$Path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLower() }
 function Get-LogLineCount { if (Test-Path -LiteralPath $ownerLog) { @(Get-Content -LiteralPath $ownerLog).Count } else { 0 } }
 function Wait-FreshCheck([int]$Before) {
@@ -187,6 +194,8 @@ function Test-WorkerHealth([datetime]$SinceUtc) {
     if (-not $s.Exists) { return @{ Ok = $false; Why = "task $task does not exist after the install" } }
     if (-not $s.IsWorker) { return @{ Ok = $false; Why = "task $task does not run as the local account $user" } }
     if (-not $s.Enabled) { return @{ Ok = $false; Why = "task $task is disabled" } }
+    $o = Get-TaskState $ownerTask
+    if ($o.Exists -and $o.Enabled) { return @{ Ok = $false; Why = "your own task $ownerTask is still enabled (two workers would work the board)" } }
     $v = Get-FreshWorkerVerdict $SinceUtc
     if ($v -and $v -notin 'CHECK', 'RUN_START') { return @{ Ok = $false; Why = "the worker logged $v after the install" } }
     if ($s.LastResult -eq 0 -and $v) { return @{ Ok = $true; Why = 'it logged a board CHECK after the install and its run ended with 0' } }
@@ -204,19 +213,6 @@ function Test-WorkerHealth([datetime]$SinceUtc) {
       return @{ Ok = $false; Why = $why }
     }
     Start-Sleep -Seconds 5
-  }
-}
-# The owner's task exactly as it was at the START of this run (exported by this run, never an older backup), re-registered.
-# $true when registered.
-function Register-OwnerTaskFromExport {
-  if (-not $ownerTaskXml -or -not (Test-Path -LiteralPath $ownerTaskXml -PathType Leaf)) { Write-Host '  no export of your task from this run' -ForegroundColor Red; return $false }
-  try {
-    Register-ScheduledTask -TaskName $task -TaskPath '\' -Xml (Get-Content -Raw -LiteralPath $ownerTaskXml) -Force -ErrorAction Stop | Out-Null
-    Write-Host "  re-registered your own task $task from this run's export ($ownerTaskXml)"
-    return $true
-  } catch {
-    Write-Host "  could not re-register $task from ${ownerTaskXml}: $($_.Exception.Message)" -ForegroundColor Red
-    return $false
   }
 }
 # worker-identity.ps1 -Remove (NO -RestoreOld: its backup folder may hold an older task), non-interactive, with a time limit.
@@ -260,13 +256,16 @@ try {
 
 # --- 2. Current state ---------------------------------------------------------------------------------------------------------
 Step 'Current state'
-try { $s0 = Get-TaskState } catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
+try { $s0 = Get-TaskState $task; $o0 = Get-TaskState $ownerTask } catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
 Show-State 'before' $s0
+Show-State 'before' $o0
+if ($o0.Exists -and $o0.IsWorker) { Write-Host "  $ownerTask runs as the worker (an install made before 2026-12-11). Remove it first: worker-identity.ps1 -Machine $Machine -Remove" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
 $outcome = $null
 # A worker that is busy with a job (0x41301) is installed and healthy too: a re-run must not reinstall (and stop) it.
 if ($s0.Exists -and $s0.IsWorker -and $s0.Enabled -and $s0.LastResult -in 0, 267009 -and -not $Reinstall) {
   Write-Host '  The worker is already installed and healthy: nothing to install (use -Reinstall to install again). The staged project lists were NOT copied.'
   $outcome = 'ALREADY INSTALLED'
+  if ($o0.Exists -and $o0.Enabled) { Write-Host "  WARNING: your own $ownerTask is ENABLED too (two workers). Disable it: Disable-ScheduledTask -TaskName '$ownerTask'" -ForegroundColor Yellow }
 }
 
 if (-not $outcome) {
@@ -302,18 +301,6 @@ if (-not $outcome) {
   # Both live lists are backed up (the installer rebuilds $base) to the stage AND to a durable folder of the owner's.
   $listBackup = @{}   # destination -> @{ Existed; Copy; Hash }
   $durable = Join-Path $seedDir ("list-backups\" + (Get-Date -Format yyyyMMdd-HHmmss) + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
-  # The owner's task exactly as it is now: the only thing an automatic rollback re-registers (never an older backup). Nothing
-  # has been changed yet, so a failed export stops here.
-  if ($s0.Exists -and $s0.IsOwner) {
-    try {
-      New-Item -ItemType Directory -Force -Path $durable | Out-Null
-      $ownerTaskXml = Join-Path $durable 'owner-task-before.xml'
-      $x = Export-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction Stop
-      if (-not $x -or $x -notmatch '<Task[\s>]') { throw 'the export is empty' }
-      [IO.File]::WriteAllText($ownerTaskXml, $x, (New-Object Text.UnicodeEncoding $false, $true))
-      Write-Host "  your task exported (for an automatic rollback): $ownerTaskXml"
-    } catch { Write-Host "  could not export your task ${task}: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
-  }
   try {
     Step "Project lists into $base"
     New-Item -ItemType Directory -Force -Path $base | Out-Null
@@ -359,33 +346,37 @@ if (-not $outcome) {
   if ($failure) {
     Write-Host "  FAILED: $failure" -ForegroundColor Red
     Step 'Roll back (automatic)'
-    # (a) The task first, back to exactly what it was at the start of this run:
-    #   - it was YOUR task: a new worker task is removed (worker-identity.ps1 -Remove, non-interactive, time limit; it stops the
-    #     worker and its processes and deletes task, user, profile and $base), then your task is re-registered from THIS run's
-    #     export (never an older backup);
-    #   - there was NO task: a new worker task is removed; nothing is registered;
-    #   - it was already the WORKER (a failed -Reinstall): not removed automatically (its stored logon cannot be re-created from
-    #     an export, and removing it would leave your own account running the jobs); it is disabled with the exact command.
+    # (a) The worker task first, back to what it was at the start of this run:
+    #   - a NEW isolated worker task: removed (worker-identity.ps1 -Remove, non-interactive, time limit; it stops the worker and
+    #     its processes and deletes its task, user, profile and $base). The owner's task is never touched by -Remove.
+    #   - an isolated worker that existed before (a failed -Reinstall): disabled only, never removed or handed to the owner.
+    # The owner's task is only ever re-ENABLED in (c): it was never unregistered or replaced, so its stored logon is intact.
     # The project lists are put back AFTER this, because -Remove deletes $base.
-    $s2 = $null; $removed = $false; $note = ''; $verdict = 'ROLLBACK INCOMPLETE'
+    $s2 = $null; $removed = $false; $note = ''; $verdict = 'ROLLBACK INCOMPLETE'; $leftWorker = $false
     try {
-      $s2 = Get-TaskState
+      $s2 = Get-TaskState $task
       Show-State 'found' $s2
       if ($s2.Exists -and $s2.IsWorker -and -not ($s0.Exists -and $s0.IsWorker)) {
-        Write-Host '  The new worker did not verify: removing it and restoring your own worker automatically ...'
-        Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
+        Write-Host '  The new worker did not verify: removing it automatically ...'
+        Disable-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
         $rmCode = Invoke-WorkerRemove; $removed = $true
         # A partial -Remove (e.g. a profile still in use until a restart) can still have removed the task: the state decides.
         if ($rmCode -eq -1) { Write-Host "  the removal did not finish within $RemoveMinutes min (stopped)" -ForegroundColor Yellow }
         elseif ($rmCode -ne 0) { Write-Host "  the removal reported exit $rmCode; checking the task itself" -ForegroundColor Yellow }
-        $s2 = Get-TaskState
+        $s2 = Get-TaskState $task
         Show-State 'after removal' $s2
       }
-      if (-not $s2.Exists -and $s0.Exists -and $s0.IsOwner) {
-        Write-Host "  re-registering your own task $task as it was at the start of this run ..."
-        if (Register-OwnerTaskFromExport) { $s2 = Get-TaskState; Show-State 'after re-register' $s2 }
+      if ($s2.Exists -and $s2.IsWorker) {
+        Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
+        if ($s0.Exists -and $s0.IsWorker) {
+          Write-Host '  The worker was already installed before this run and the re-install did not verify; it is now DISABLED (not removed).' -ForegroundColor Red
+          Write-Host "  Fix the cause, then run this command again with -Reinstall. To switch it back on as it is: Enable-ScheduledTask -TaskName '$task'"
+        } else {
+          $leftWorker = $true
+          Write-Host "  The new worker task could not be removed automatically; it is DISABLED. Remove it later with: powershell -NoProfile -ExecutionPolicy Bypass -File `"$installer`" -Machine $Machine -Remove" -ForegroundColor Red
+        }
       }
-    } catch { Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red; $s2 = $null }
+    } catch { Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red }
     # What a rollback without -Remove leaves on purpose (F9): say it, with the command that removes it.
     if (-not $removed) {
       $note = "  Left in place (switched off, not running): the disabled worker user $user if it was created, its profile with the stored (encrypted) keys and gh login, $base with the project lists and repos-deny.verified. To remove all of it: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove"
@@ -422,57 +413,46 @@ if (-not $outcome) {
       $listFails | ForEach-Object { Write-Host "    $_" }
       if ($verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
     }
-    # (c) Start the owner's task and require a fresh CHECK.
+    # (c) The owner's task: exactly as at the start. Enabled then => Enable (no password: it was never removed) + start + a fresh
+    # CHECK. Disabled then (or a -Reinstall over an isolated worker) => stays disabled. It never existed => nothing to do.
     try {
-      if (-not $s2) { $s2 = Get-TaskState }
-      if (-not $s2.Exists -and -not $s0.Exists) {
-        Write-Host "  There was no task $task before this run and there is none now: nothing to restore."
-        if (-not $listFails.Count) { Result 'ROLLED BACK (no task existed before; none exists now)' Yellow 1 }
-      } elseif (-not $s2.Exists) {
-        Write-Host "  Task $task is missing and was not restored. Restore it in this admin window with:" -ForegroundColor Red
-        if ($ownerTaskXml -and (Test-Path -LiteralPath $ownerTaskXml)) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$ownerTaskXml') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
-        else {
-          $xml = Get-ChildItem -LiteralPath $taskBak -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
-          if ($xml) { Write-Host "    (check first that this older backup is the task you want) Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$($xml.FullName)') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
-          else { Write-Host "    (no export and no backup in $taskBak) $restoreCmd" }
-        }
-      } elseif ($s2.IsWorker -and $s0.Exists -and $s0.IsWorker) {
-        # A failed re-install over an already isolated worker: never switched back to your own account automatically.
-        Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-        Write-Host '  The worker was already installed before this run and the re-install did not verify; it is now DISABLED (not removed,' -ForegroundColor Red
-        Write-Host '  so your own account does not take over its jobs). Fix the cause, then run this command again with -Reinstall.' -ForegroundColor Red
-        Write-Host "  To switch the worker back on as it is: Enable-ScheduledTask -TaskName '$task'"
-      } elseif ($s2.IsWorker) {
-        # Only when the automatic removal above could not remove it.
-        Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-        Write-Host '  The new worker task could not be removed automatically; it is now DISABLED. To bring back your own task:' -ForegroundColor Red
-        Write-Host "    powershell -NoProfile -ExecutionPolicy Bypass -File `"$installer`" -Machine $Machine -Remove"
-        if ($ownerTaskXml) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$ownerTaskXml') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
-      } elseif ($s2.IsOwner) {
-        if (-not $s2.Enabled) { Enable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Write-Host "  re-enabled your own task $task" }
+      $o2 = Get-TaskState $ownerTask
+      Show-State 'found' $o2
+      if (-not $o0.Exists) {
+        if (-not $o2.Exists -and -not ($s0.Exists -and $s0.IsWorker)) {
+          Write-Host "  There was no task $ownerTask before this run and there is none now: no owner task to restore."
+          if (-not $listFails.Count -and -not ((Get-TaskState $task).Enabled)) { $verdict = 'ROLLED BACK (no owner task existed before; none exists now)' }
+        } elseif ($s0.Exists -and $s0.IsWorker) { $verdict = 'ROLLBACK INCOMPLETE (the isolated worker is disabled; see above)' }
+      } elseif (-not $o2.Exists) {
+        # Should be impossible (nothing here unregisters it). Say so plainly; never re-register it (that would need the password).
+        Write-Host "  Your task $ownerTask existed at the start and is gone now. It was NOT removed by this script. Look in Task Scheduler." -ForegroundColor Red
+      } elseif (-not $o0.Enabled) {
+        Write-Host "  Your task $ownerTask was already disabled at the start of this run; it stays disabled."
+        if (-not $listFails.Count -and -not ($s0.Exists -and $s0.IsWorker)) { $verdict = 'ROLLED BACK (your task was disabled before and stays disabled)' }
+        elseif ($s0.Exists -and $s0.IsWorker) { $verdict = 'ROLLBACK INCOMPLETE (the isolated worker is disabled; see above)' }
+      } else {
+        if (-not $o2.Enabled) { Enable-ScheduledTask -TaskName $ownerTask -TaskPath '\' | Out-Null; Write-Host "  re-enabled your own task $ownerTask (its stored logon was never touched)" }
         $before = Get-LogLineCount
         $rbStart = (Get-Date).AddSeconds(-2)
-        Start-ScheduledTask -TaskName $task -TaskPath '\'
-        $s3 = Get-TaskState
-        if (-not ($s3.Enabled -and $s3.IsOwner)) { throw 'your own task is not enabled after re-enabling it' }
+        Start-ScheduledTask -TaskName $ownerTask -TaskPath '\'
+        $o3 = Get-TaskState $ownerTask
+        if (-not $o3.Enabled) { throw 'your own task is not enabled after re-enabling it' }
         Write-Host "  waiting up to $WaitMinutes min for a fresh CHECK in $ownerLog ..."
         # The CHECK must come from THIS start of your task (its LastRunTime), not from an older process still writing the log.
-        if ((Wait-FreshCheck $before) -and (Get-ScheduledTaskInfo -TaskName $task -TaskPath '\').LastRunTime -ge $rbStart) {
+        if ((Wait-FreshCheck $before) -and (Get-ScheduledTaskInfo -TaskName $ownerTask -TaskPath '\').LastRunTime -ge $rbStart) {
           Write-Host '  your own worker logged a fresh CHECK.' -ForegroundColor Green
-          Write-Host '  A disabled worker user left by a failed install (if any) stays on purpose; the next run reuses it.'
-          Show-StateSafe 'now'
-          if ($listFails.Count) { Result 'ROLLBACK INCOMPLETE (your own worker runs again, but the project lists were not all put back; commands above)' Red 1 }
-          Result 'ROLLED BACK (your own worker is running again)' Yellow 1
+          $verdict = if ($removed) { 'ROLLED BACK (new worker removed; your own task re-enabled and running)' } else { 'ROLLED BACK (your own worker is running again)' }
+        } else {
+          Write-Host "  No fresh CHECK in $ownerLog within $WaitMinutes min, although your task is enabled and was started. Look at the log." -ForegroundColor Red
+          $verdict = 'ROLLBACK UNCONFIRMED (task enabled and started, no fresh CHECK seen)'
         }
-        Write-Host "  No fresh CHECK in $ownerLog within $WaitMinutes min, although your task is enabled and was started. Look at the log." -ForegroundColor Red
-        $verdict = 'ROLLBACK UNCONFIRMED (task enabled and started, no fresh CHECK seen)'
-      } else {
-        Write-Host "  Task $task runs as $($s2.UserId), neither the worker nor you: left as it is. Check it, then: $restoreCmd" -ForegroundColor Red
       }
     } catch {
       Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red
       Write-Host "  Restore your own task in this admin window with: $restoreCmd" -ForegroundColor Red
+      $verdict = 'ROLLBACK INCOMPLETE'
     }
+    if ($leftWorker -and $verdict -like 'ROLLED BACK*') { $verdict = 'ROLLBACK INCOMPLETE (your own worker is running again, but the disabled new worker task still needs removal: command above)' }
     if ($listFails.Count -and $verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
     Show-StateSafe 'now'
     Result $verdict $(if ($verdict -like 'ROLLED BACK*') { 'Yellow' } else { 'Red' }) 1
