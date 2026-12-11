@@ -49,6 +49,8 @@ if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
   const wlog = join(d, 'worker.log');
   writeFileSync(join(d, 'worker-long-job.ps1'), `Add-Content -LiteralPath '${wlog}' -Value ('{"ts":"' + (Get-Date).ToUniversalTime().ToString('o') + '","event":"RUN_START","task":"zz"}')\r\nStart-Sleep -Seconds 120\r\n`);
   writeFileSync(join(d, 'worker-hung.ps1'), 'Start-Sleep -Seconds 120\r\n');
+  writeFileSync(join(d, 'worker-silent-ok.ps1'), 'exit 0\r\n');
+  writeFileSync(join(d, 'worker-ok.ps1'), `Add-Content -LiteralPath '${wlog}' -Value ('{"ts":"' + (Get-Date).ToUniversalTime().ToString('o') + '","event":"CHECK","outcome":"NO_HARNESS_TASKS"}')\r\n`);
   writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld, [switch]$Remove)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $env:ZZ_DIR 'register.ps1')
@@ -65,11 +67,13 @@ function Register-Worker([string]$Action) { Register-Dummy $env:ZZ_TASK $Action 
 switch ($env:ZZ_INSTALL) {
   'success-long-job' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-long-job.ps1'); 'DONE (simulated; a real job started)'; exit 0 }
   'worker-hung' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-hung.ps1'); 'DONE (simulated; the worker hangs)'; exit 0 }
+  'worker-silent-ok' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-silent-ok.ps1'); 'DONE (simulated; ends 0, logs nothing)'; exit 0 }
   'fail-after-disable' { Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; 'FAILED: isolation proof (simulated)'; exit 1 }
   'delete' { Unregister-ScheduledTask -TaskName $env:ZZ_TASK -Confirm:$false; 'FAILED (simulated, task removed)'; exit 1 }
   'worker-disabled' { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK; Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; exit 0 }
   'success' {
-    Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK
+    # A healthy worker: logs a board CHECK (with its timestamp) to ITS OWN log and ends with 0.
+    Register-Dummy $env:ZZ_TASK (Join-Path $env:ZZ_DIR 'worker-ok.ps1') $env:ZZ_MARK
     Start-ScheduledTask -TaskName $env:ZZ_TASK
     $end = (Get-Date).AddSeconds(60)
     while ((Get-ScheduledTaskInfo -TaskName $env:ZZ_TASK).LastTaskResult -ne 0 -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
@@ -176,7 +180,8 @@ test('install-safe: the new worker task does not verify (disabled) => removed an
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /is disabled/);
     assert.match(r.out, /removing it and restoring your own worker automatically/);
-    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=True/, 'the rollback itself runs -Remove -RestoreOld');
+    assert.match(r.calls, /installer PC2 RestoreOld=False Remove=True/, 'the rollback runs -Remove WITHOUT -RestoreOld');
+    assert.match(r.out, /re-registered your own task .+ from this run's export/);
     assert.match(r.out, /your own worker logged a fresh CHECK/);
     assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
     assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
@@ -223,7 +228,8 @@ test('install-safe: the new worker is running but HUNG (no log) => automatic rem
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /FAILED: task .+ is running but its log shows no CHECK or RUN_START since the install/);
-    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\ninstaller PC2 RestoreOld=True Remove=True/, 'install, then the automatic -Remove -RestoreOld');
+    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\ninstaller PC2 RestoreOld=False Remove=True/, 'install, then the automatic -Remove');
+    assert.match(r.out, /re-registered your own task .+ from this run's export/);
     assert.match(r.out, /re-enabled your own task|your own worker logged a fresh CHECK/);
     assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
     assert.doesNotMatch(r.out, /ROLLBACK INCOMPLETE/);
@@ -239,22 +245,71 @@ test('install-safe: automatic removal fails => the worker is DISABLED and ROLLBA
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /the removal reported exit 1/);
     assert.match(r.out, /could not be removed automatically; it is now DISABLED/);
-    assert.match(r.out, /worker-identity\.ps1" -Machine PC2 -Remove -RestoreOld/);
+    assert.match(r.out, /fake-installer\.ps1" -Machine PC2 -Remove\r?\n/, 'the exact removal command (without -RestoreOld)');
+    assert.match(r.out, /Register-ScheduledTask -TaskName '.+' -Xml \(Get-Content -Raw '.+owner-task-before\.xml'\)/, 'and the re-register from this run\'s export');
     assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
     assert.match(state(ctx.task), /^Disabled\|/);
   } finally { cleanup(ctx); }
 });
 
-test('install-safe: task missing after a failed install WITH a valid backup => re-registered automatically, started, ROLLED BACK', { skip }, () => {
+// A stale task backup from an earlier attempt (different description) must never be what comes back.
+function writeStaleBackup(ctx) {
+  mkdirSync(join(ctx.d, 'task-backups'), { recursive: true });
+  const tmp = `MuseOps-ZZTEST${randomBytes(4).toString('hex')}Worker`;
+  const xml = join(ctx.d, 'task-backups', 'before-identity-20260101-000000.xml');
+  const r = ps(`$ErrorActionPreference = 'Stop'; . '${join(ctx.d, 'register.ps1')}'; Register-Dummy '${tmp}' '${ctx.action}' 'STALE older backup'; Export-ScheduledTask -TaskName '${tmp}' | Set-Content -Encoding Unicode -LiteralPath '${xml}'; Unregister-ScheduledTask -TaskName '${tmp}' -Confirm:$false`);
+  assert.equal(r.status, 0, r.stderr);
+}
+
+test('install-safe: task missing after a failed install => YOUR task as it was at the start is re-registered (not an older backup), started, ROLLED BACK', { skip }, () => {
   const ctx = setup();
   try {
-    mkdirSync(join(ctx.d, 'task-backups'));
-    const xml = join(ctx.d, 'task-backups', 'before-identity-20261211-000001.xml');
-    const ex = ps(`Export-ScheduledTask -TaskName '${ctx.task}' | Set-Content -Encoding Unicode -LiteralPath '${xml}'`);
-    assert.equal(ex.status, 0, ex.stderr);
+    writeStaleBackup(ctx);
     const r = runSafe(ctx, { install: 'delete' });
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, /re-registered your own task .+ from before-identity-20261211-000001\.xml/);
+    assert.match(r.out, /re-registered your own task .+ from this run's export/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task \(dummy\)\|/, 'the start-of-run task, never the STALE backup');
+  } finally { cleanup(ctx); }
+});
+
+// Review finding (Security Engineer, 12-11) 1: a failed re-install over an already isolated worker never hands its jobs to the owner account.
+test('install-safe: the worker was ALREADY installed and a re-install fails => NOT removed, no owner task, disabled + INCOMPLETE', { skip }, () => {
+  const ctx = setup();
+  try {
+    const reg = ps(`$ErrorActionPreference = 'Stop'; . '${join(ctx.d, 'register.ps1')}'; Register-Dummy '${ctx.task}' '${ctx.action}' '${MARK}'`); // worker, never ran
+    assert.equal(reg.status, 0, reg.stderr);
+    writeStaleBackup(ctx);
+    const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
+    assert.equal(r.code, 1, r.out);
+    assert.doesNotMatch(r.calls, /Remove=True/, 'no automatic -Remove');
+    assert.match(r.out, /already installed before this run and the re-install did not verify; it is now DISABLED/);
+    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
+    assert.match(state(ctx.task), new RegExp(`^Disabled\\|${MARK.replace(/[()]/g, '\\$&')}\\|`), 'still the worker task, never the owner');
+  } finally { cleanup(ctx); }
+});
+
+// Review finding 2: no task before this run => nothing is registered, whatever old backups exist.
+test('install-safe: NO task before the run + a stale backup on disk => worker removed, nothing registered, ROLLED BACK (none before, none now)', { skip }, () => {
+  const ctx = setup();
+  try {
+    ps(`Unregister-ScheduledTask -TaskName '${ctx.task}' -Confirm:$false`);
+    writeStaleBackup(ctx);
+    const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.calls, /installer PC2 RestoreOld=False Remove=True/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(no task existed before; none exists now\)/);
+    assert.equal(state(ctx.task), 'MISSING');
+  } finally { cleanup(ctx); }
+});
+
+// Review finding 3: a run that ends 0 without any CHECK/RUN_START in the worker log is not healthy.
+test('install-safe: the new worker ends 0 but logs nothing => not healthy, automatic rollback, ROLLED BACK', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'worker-silent-ok', verify: '0.2' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /ended with 0 but its log shows no CHECK or RUN_START since the install/);
     assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
     assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
   } finally { cleanup(ctx); }
@@ -271,16 +326,15 @@ test('install-safe: outside -TestMode every staged file needs its expected SHA-2
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
-test('install-safe: task missing after a failed install and no backup => ROLLBACK INCOMPLETE with the exact command', { skip }, () => {
+test('install-safe: a corrupt older backup on disk is never used; the run\'s own export restores the task', { skip }, () => {
   const ctx = setup();
   try {
     mkdirSync(join(ctx.d, 'task-backups'));
     writeFileSync(join(ctx.d, 'task-backups', 'before-identity-20261211-000000.xml'), '<x/>');
     const r = runSafe(ctx, { install: 'delete' });
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, /is missing and was not restored/);
-    assert.match(r.out, /Register-ScheduledTask -TaskName '.+' -Xml \(Get-Content -Raw '.+before-identity-20261211-000000\.xml'\)/);
-    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
+    assert.doesNotMatch(r.out, /before-identity-20261211-000000/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
   } finally { cleanup(ctx); }
 });
 
