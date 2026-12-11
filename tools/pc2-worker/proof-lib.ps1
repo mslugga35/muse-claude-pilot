@@ -492,15 +492,24 @@ function Test-RepoScope([string[]]$Visible, [string[]]$Allowed, $Deny, [scriptbl
 $CredentialEnvVars = @('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
   'CLAUDE_CODE_OAUTH_TOKEN', 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'ROUTINE_FIRE_TOKEN', 'OPENAI_API_KEY', 'MUSEOPS_PREFLIGHT_TEST_KEYS')
 
-# One gh call as its own process: the gh APPLICATION found on PATH (no alias/function), github.com pinned (GH_HOST and
+# Absolute, admin-owned install paths for the tools the installer runs (never a PATH lookup, which a user-writable folder
+# earlier in PATH could hijack while the window is elevated). $null when not installed there.
+function Get-TrustedTool([ValidateSet('node', 'gh')][string]$Name) {
+  $p = if ($Name -eq 'node') { Join-Path $env:ProgramFiles 'nodejs\node.exe' } else { Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe' }
+  if (Test-Path -LiteralPath $p -PathType Leaf) { $p } else { $null }
+}
+# TEST SEAM (F8): tests set $script:GhExeOverride to a fake gh after dot-sourcing this file. No production script sets it.
+$script:GhExeOverride = $null
+
+# One gh call as its own process: the gh at its admin-owned install path (Get-TrustedTool), github.com pinned (GH_HOST and
 # enterprise tokens removed from the child's environment), prompts off, stdout and stderr captured separately, hard time limit.
 # $Token: the token for THIS child only (GH_TOKEN in its environment); without it, GH_TOKEN/GITHUB_TOKEN are removed and gh
 # uses its own credential store. Returns @{ Code; Out; Err } (Code -1 = could not run or timed out).
 function Invoke-Gh([string[]]$GhArgs, [string]$Token = $null, [int]$Seconds = 120) {
-  $gh = @(Get-Command gh -CommandType Application -ErrorAction SilentlyContinue)[0]
-  if (-not $gh) { return @{ Code = -1; Out = ''; Err = 'gh (GitHub CLI) is not installed' } }
+  $gh = if ($script:GhExeOverride) { $script:GhExeOverride } else { Get-TrustedTool 'gh' }
+  if (-not $gh) { return @{ Code = -1; Out = ''; Err = "gh (GitHub CLI) is not installed at $(Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe')" } }
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = $gh.Source
+  $psi.FileName = $gh
   $psi.Arguments = ($GhArgs | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
   $psi.WorkingDirectory = [IO.Path]::GetTempPath()

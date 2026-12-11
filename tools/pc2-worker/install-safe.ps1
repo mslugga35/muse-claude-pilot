@@ -36,6 +36,11 @@ param(
   [string]$StagedDrift, [string]$ExpectDriftHash,
   [string]$StagedCanonical, [string]$ExpectCanonicalHash,
   [switch]$Reinstall,
+  # Required with -StagedDrift: the fingerprint the pin must carry (permissions-drift.mjs --print-pin). A different one stops
+  # the re-pin before the pin is written.
+  [string]$ExpectFingerprint,
+  # Install even without repos-deny.json (excluded private repositories are then NOT checked). Default: a missing list fails.
+  [switch]$NoDenyList,
   [double]$WaitMinutes = 4,
   [double]$VerifyMinutes = 5,
   [double]$RemoveMinutes = 10,
@@ -239,6 +244,7 @@ try {
     $name, $src, $expect, $isList = $i
     if ($expect -and -not $src) { throw "an expected hash was given for $name but no staged file" }
     if (-not $src) { continue }
+    if (-not $expect) { throw "every staged file needs its expected SHA-256 (-Expect...Hash) - missing for $name" }
     # One absolute provider path (PowerShell's location and .NET's working directory can differ in 5.1).
     $src = (Resolve-Path -LiteralPath $src -ErrorAction Stop).ProviderPath
     if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw "$name not found: $src" }
@@ -249,6 +255,7 @@ try {
     if ($isList) { $n = @(Read-RepoList $copy).Count; Write-Host "  $name OK: $n names, sha256 $h" } else { Write-Host "  $name OK: sha256 $h" }
     $snap[$name] = @{ Path = $copy; Hash = $h }
   }
+  if ($RePin -and $snap['permissions-drift.mjs'] -and $ExpectFingerprint -notmatch '^[0-9a-f]{8,64}$') { throw '-ExpectFingerprint (the approved permissions fingerprint, hex) is required for the re-pin' }
 } catch { Write-Host "  FAILED: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
 
 # --- 2. Current state ---------------------------------------------------------------------------------------------------------
@@ -281,7 +288,8 @@ if (-not $outcome) {
   } catch { Write-Host "  FAILED: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
   $pfRepos = $snap['repos.json'].Path
   $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { Join-Path $stage 'no-repos-deny.json' }
-  & $ps -NoProfile -ExecutionPolicy Bypass -File $preflight -Machine $Machine -Repos $pfRepos -Deny $pfDeny
+  $noDeny = @(if ($NoDenyList) { '-NoDenyList' })
+  & $ps -NoProfile -ExecutionPolicy Bypass -File $preflight -Machine $Machine -Repos $pfRepos -Deny $pfDeny @noDeny
   $pfCode = $LASTEXITCODE
   if ($pfCode -ne 0) {
     Write-Host "  Preflight failed (exit $pfCode). Nothing was switched off or changed." -ForegroundColor Red
@@ -337,7 +345,7 @@ if (-not $outcome) {
     Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
     # Second-level precision is enough: worker log lines carry ISO timestamps; 2 s of slack for clock rounding.
     $installStartUtc = (Get-Date).ToUniversalTime().AddSeconds(-2)
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld
+    & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld @noDeny
     $instCode = $LASTEXITCODE
     if ($instCode -ne 0) { throw "the installer failed (exit $instCode)" }
     Step 'Verify (worker health, not job length)'
@@ -359,14 +367,14 @@ if (-not $outcome) {
     #   - it was already the WORKER (a failed -Reinstall): not removed automatically (its stored logon cannot be re-created from
     #     an export, and removing it would leave your own account running the jobs); it is disabled with the exact command.
     # The project lists are put back AFTER this, because -Remove deletes $base.
-    $s2 = $null
+    $s2 = $null; $removed = $false; $note = ''; $verdict = 'ROLLBACK INCOMPLETE'
     try {
       $s2 = Get-TaskState
       Show-State 'found' $s2
       if ($s2.Exists -and $s2.IsWorker -and -not ($s0.Exists -and $s0.IsWorker)) {
         Write-Host '  The new worker did not verify: removing it and restoring your own worker automatically ...'
         Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-        $rmCode = Invoke-WorkerRemove
+        $rmCode = Invoke-WorkerRemove; $removed = $true
         # A partial -Remove (e.g. a profile still in use until a restart) can still have removed the task: the state decides.
         if ($rmCode -eq -1) { Write-Host "  the removal did not finish within $RemoveMinutes min (stopped)" -ForegroundColor Yellow }
         elseif ($rmCode -ne 0) { Write-Host "  the removal reported exit $rmCode; checking the task itself" -ForegroundColor Yellow }
@@ -378,12 +386,22 @@ if (-not $outcome) {
         if (Register-OwnerTaskFromExport) { $s2 = Get-TaskState; Show-State 'after re-register' $s2 }
       }
     } catch { Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red; $s2 = $null }
-    # (b) Project lists: put back exactly what was there before this run, verified (the folder is recreated when -Remove deleted
-    # it). A list that cannot be put back makes the result ROLLBACK INCOMPLETE whatever happens to the task.
+    # What a rollback without -Remove leaves on purpose (F9): say it, with the command that removes it.
+    if (-not $removed) {
+      $note = "  Left in place (switched off, not running): the disabled worker user $user if it was created, its profile with the stored (encrypted) keys and gh login, $base with the project lists and repos-deny.verified. To remove all of it: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove"
+      Write-Host $note
+    }
+    # (b) Project lists: put back exactly what was there before this run, verified. After -Remove the base folder is gone on
+    # purpose: the previous lists then stay in the durable copy (and -Remove's own backup). A list that cannot be put back makes
+    # the result ROLLBACK INCOMPLETE whatever happens to the task.
     $listFails = @()
     foreach ($dst in @($listBackup.Keys)) {
       $b = $listBackup[$dst]
       try {
+        if ($removed -and -not (Test-Path -LiteralPath (Split-Path $dst -Parent))) {
+          if ($b.Existed) { Write-Host "  $(Split-Path $dst -Leaf) was removed with the worker (-Remove); the previous copy is kept at $($b.Copy)" }
+          continue
+        }
         if ($b.Existed) {
           New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
           [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy))
@@ -402,9 +420,9 @@ if (-not $outcome) {
     if ($listFails.Count) {
       Write-Host '  To put the project lists back, run in this admin window:' -ForegroundColor Red
       $listFails | ForEach-Object { Write-Host "    $_" }
+      if ($verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
     }
     # (c) Start the owner's task and require a fresh CHECK.
-    $verdict = 'ROLLBACK INCOMPLETE'
     try {
       if (-not $s2) { $s2 = Get-TaskState }
       if (-not $s2.Exists -and -not $s0.Exists) {
@@ -455,9 +473,9 @@ if (-not $outcome) {
       Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red
       Write-Host "  Restore your own task in this admin window with: $restoreCmd" -ForegroundColor Red
     }
-    Show-StateSafe 'now'
     if ($listFails.Count -and $verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
-    Result $verdict Red 1
+    Show-StateSafe 'now'
+    Result $verdict $(if ($verdict -like 'ROLLED BACK*') { 'Yellow' } else { 'Red' }) 1
   }
   $outcome = 'INSTALLED'
 }
@@ -477,11 +495,15 @@ $touched = New-Object System.Collections.Generic.List[string]
 function Invoke-Drift([string[]]$DriftArgs) {
   # The drift tool finds ~/.claude through USERPROFILE: point it at the folder being pinned (the same one in a real run).
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = (Get-Command node -CommandType Application).Source
-  $psi.Arguments = (@("`"$driftDst`"") + $DriftArgs) -join ' '
+  # The admin-only stage copy (checked hash) runs, never the user-writable copy in ~\.claude; node from its admin-owned folder.
+  $node = Get-TrustedTool 'node'
+  if (-not $node) { throw "node is not installed at $(Join-Path $env:ProgramFiles 'nodejs\node.exe')" }
+  if ((Get-FileSha $snap['permissions-drift.mjs'].Path) -ne $snap['permissions-drift.mjs'].Hash) { throw 'the staged drift tool changed' }
+  $psi.FileName = $node
+  $psi.Arguments = (@("`"$($snap['permissions-drift.mjs'].Path)`"") + $DriftArgs) -join ' '
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
   $psi.EnvironmentVariables['USERPROFILE'] = (Split-Path $claudeDir -Parent)
-  $psi.WorkingDirectory = $claudeDir
+  $psi.WorkingDirectory = $stage
   $p = [Diagnostics.Process]::Start($psi)
   $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
   if (-not $p.WaitForExit(300000)) { try { $p.Kill() } catch { }; return @{ Code = -1; Out = ''; Err = 'drift tool did not finish within 5 minutes' } }
@@ -518,6 +540,7 @@ try {
   $pinText = "$($r.Out)".Trim()
   $pin = ConvertFrom-Json $pinText
   if (-not $pin.fingerprint) { throw 'permissions-drift --print-pin printed no fingerprint' }
+  if ("$($pin.fingerprint)" -ne $ExpectFingerprint) { throw "the permissions fingerprint is $($pin.fingerprint), not the approved $ExpectFingerprint; the pin was NOT written" }
   # UTF-8 WITHOUT BOM (Windows PowerShell's > writes UTF-16 and Set-Content -Encoding utf8 adds a BOM).
   $touched.Add($pinDst)
   [IO.File]::WriteAllText($pinDst, $pinText + "`n", (New-Object Text.UTF8Encoding $false))

@@ -24,7 +24,9 @@
 # -Update: new code on a PC that already has the worker. Keeps the user, its password and its stored keys (no prompts). The old task is
 # stopped first, the same isolation proof must pass, and only then is it switched on again.
 # Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
-param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld)
+# -NoDenyList: install even without repos-deny.json (excluded private repositories are then NOT checked). Without it, a missing
+# deny list stops the install before anything changes.
+param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld, [switch]$NoDenyList)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
 $user = "museops-$($Machine.ToLower())"
@@ -175,7 +177,9 @@ $null = $repos | ConvertFrom-Json
 $liveDeny = Join-Path $base 'repos-deny.json'
 $seedDeny = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos-deny.json'
 $reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Test-Path $seedDeny) { Get-Content $seedDeny -Raw } else { $null }
-if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json } else { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny): excluded private repositories will NOT be checked." -ForegroundColor Yellow }
+if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json }
+elseif ($NoDenyList) { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny) and -NoDenyList: excluded private repositories will NOT be checked." -ForegroundColor Yellow }
+else { throw "No repos-deny.json ($liveDeny or $seedDeny). Add one, or run again with -NoDenyList to accept that excluded private repositories are not checked. Nothing changed." }
 # The deny list is checked against the GitHub token only by a full install (identity-child.ps1). -Update keeps the token, so it
 # refuses a deny list that differs from the one last checked (hash kept in $base, which only admins can write).
 # Hash of the bytes written to the live file below (WriteAllText = UTF-8 without BOM).
@@ -287,7 +291,7 @@ try {
 
   if (-not $Update) {
   Step 'Worker profile and keys (as the worker)'
-  $r = As-Worker (Join-Path $base 'setup\identity-child.ps1') @() @((& $plain $k1), (& $plain $k2), (& $plain $k3))
+  $r = As-Worker (Join-Path $base 'setup\identity-child.ps1') @(if ($NoDenyList) { '-NoDenyList' }) @((& $plain $k1), (& $plain $k2), (& $plain $k3))
   if ($r.code -ne 0) { throw "Worker key setup failed: $($r.err.Trim())" }
   $wProfile = (($r.out -split "`r?`n") | Where-Object { $_ -like 'PROFILE=*' } | Select-Object -Last 1) -replace '^PROFILE=', ''
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'

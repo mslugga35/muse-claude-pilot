@@ -9,15 +9,21 @@
 # The three keys are typed into hidden prompts (same wording and order as worker-identity.ps1), passed ONLY in the
 # environment of the child process that needs each one, and never printed, stored or logged. Last line: PREFLIGHT PASS or
 # PREFLIGHT FAIL; exit 0 only on a full pass.
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\preflight.ps1 -Machine PC2 [-Repos <path>] [-Deny <path>]
+# Tools: node and gh only from their admin-owned install folders (%ProgramFiles%\nodejs, %ProgramFiles%\GitHub CLI). claude has
+# only a per-user install; when this runs ELEVATED (install-safe.ps1) the claude binary is hashed, copied into an admin-only
+# folder, re-hashed and that copy is run (accepted residual risk: the per-user binary itself could already be tampered with).
+# A missing repos-deny.json is a FAIL unless -NoDenyList says the owner accepts having no exclusion check.
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\preflight.ps1 -Machine PC2 [-Repos <path>] [-Deny <path>] [-NoDenyList]
 param(
   [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
   [string]$Repos,
   [string]$Deny,
-  # Test only (rejected unless -TestMode): fake claude and board script. Fake keys come from the environment variable
+  [switch]$NoDenyList,
+  # Test only (rejected unless -TestMode): fake claude, gh and board script. Fake keys come from the environment variable
   # MUSEOPS_PREFLIGHT_TEST_KEYS (3 comma-separated values; TestMode only, removed at once), never from the command line.
   [switch]$TestMode,
   [string]$ClaudeExe,
+  [string]$GhExe,
   [string]$BoardScript
 )
 $ErrorActionPreference = 'Stop'
@@ -27,8 +33,10 @@ function Pass([string]$What) { Write-Host "  PASS $What" -ForegroundColor Green 
 $secrets = @()
 try {
   if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' }
-  foreach ($p in 'ClaudeExe', 'BoardScript') { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { throw "-$p is for tests only (needs -TestMode)." } }
+  foreach ($p in 'ClaudeExe', 'GhExe', 'BoardScript') { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { throw "-$p is for tests only (needs -TestMode)." } }
   . (Join-Path $PSScriptRoot 'proof-lib.ps1')
+  if ($TestMode -and $GhExe) { $script:GhExeOverride = $GhExe }
+  $elevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
   # Defaults: the same files worker-identity.ps1 will use (ProgramData copy, else the owner's seed copy).
   $lists = Resolve-RepoListPaths (Join-Path $env:ProgramData "MuseOps\$Machine") (Join-Path $env:LOCALAPPDATA 'muse-ops-worker')
   if (-not $Repos) { $Repos = $lists.Repos }
@@ -41,8 +49,11 @@ try {
   $allowed = @(Read-RepoList $Repos)
   $denyList = $null
   # Only a path that does not exist at all means "no deny list"; a folder or unreadable file there is a failure.
-  if (Test-Path -LiteralPath $Deny) { $denyList = @(Read-RepoList $Deny) }
-  else { Write-Host '  WARNING: no repos-deny.json: excluded private repositories will NOT be checked.' -ForegroundColor Yellow }
+  if (Test-Path -LiteralPath $Deny) {
+    $denyList = @(Read-RepoList $Deny)
+    Write-Host '  note: repos-deny.json names are checked for form only; a misspelled name would simply answer 404.' -ForegroundColor Yellow
+  } elseif ($NoDenyList) { Write-Host '  WARNING: no repos-deny.json and -NoDenyList given: excluded private repositories will NOT be checked.' -ForegroundColor Yellow }
+  else { Fail "no repos-deny.json at $Deny (pass -NoDenyList only if you accept that excluded private repositories are not checked)" }
 
   # Keys: same wording and order as worker-identity.ps1.
   if ($TestMode -and $env:MUSEOPS_PREFLIGHT_TEST_KEYS) {
@@ -68,11 +79,12 @@ try {
   # One child process with ONE extra environment variable (the key it needs). Every known credential variable inherited
   # from this shell is removed first. stdout+stderr captured with a time limit.
   $credVars = $CredentialEnvVars # proof-lib.ps1: the same list Invoke-Gh drops
-  function Invoke-Child([string]$File, [string]$Arguments, [hashtable]$Env, [string]$Dir, [int]$Seconds, [string[]]$DropEnv = $credVars) {
+  function Invoke-Child([string]$File, [string]$Arguments, [hashtable]$Env, [string]$Dir, [int]$Seconds, [string[]]$DropEnv = $credVars, [string]$DropPattern = '') {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $File; $psi.Arguments = $Arguments; $psi.WorkingDirectory = $Dir
     $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
     foreach ($d in $DropEnv) { if ($psi.EnvironmentVariables.ContainsKey($d)) { $psi.EnvironmentVariables.Remove($d) } }
+    if ($DropPattern) { foreach ($d in @($psi.EnvironmentVariables.Keys)) { if ($d -match $DropPattern) { $psi.EnvironmentVariables.Remove($d) } } }
     foreach ($n in $Env.Keys) { $psi.EnvironmentVariables[$n] = $Env[$n] }
     $p = [Diagnostics.Process]::Start($psi)
     $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync(); $p.StandardInput.Close()
@@ -83,7 +95,7 @@ try {
   # (a) GitHub. GH_TOKEN only in the environment of each gh child process (Invoke-Gh in proof-lib.ps1), github.com pinned.
   Write-Host '== (a) GitHub token' -ForegroundColor Cyan
   if (-not (Test-GitHubTokenShape $k3)) { Fail 'the GitHub token must be a fine-grained token (starts with github_pat_)' }
-  elseif (-not (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue)) { Fail 'gh (GitHub CLI) is not installed' }
+  elseif (-not $script:GhExeOverride -and -not (Get-TrustedTool 'gh')) { Fail "gh (GitHub CLI) is not installed at $(Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe')" }
   else {
     try {
       $listed = Get-GhListedRepos $k3
@@ -102,8 +114,8 @@ try {
   # (b) Crosswalk: the worker's own read path, key only in the child's environment.
   Write-Host '== (b) Crosswalk key' -ForegroundColor Cyan
   if (-not $BoardScript) { $BoardScript = Join-Path $PSScriptRoot 'preflight-board.js' }
-  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
-  if (-not $node) { Fail 'node is not installed' }
+  $node = Get-TrustedTool 'node'
+  if (-not $node) { Fail "node is not installed at $(Join-Path $env:ProgramFiles 'nodejs\node.exe')" }
   elseif (-not (Test-Path -LiteralPath $BoardScript)) { Fail "board check script missing: $BoardScript" }
   else {
     $r = Invoke-Child $node "`"$BoardScript`"" @{ CROSSWALK_POLLER_KEY = $k1 } $PSScriptRoot 120
@@ -127,15 +139,35 @@ try {
     # the owner's saved login, settings or history, so PREFLIGHT-OK proves the pasted token alone works.
     $cfgHome = Join-Path $tmp 'home'
     New-Item -ItemType Directory -Path $cfgHome, (Join-Path $tmp 'work') | Out-Null
+    $binDir = $null
     try {
+      $runExe = $ClaudeExe
+      if ($elevated -and -not $TestMode) {
+        # Elevated: run a hashed copy from an admin-only folder, never the per-user path itself.
+        $binDir = Join-Path $env:ProgramData ('MuseOps\preflight-bin-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $binDir | Out-Null
+        icacls $binDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "could not protect $binDir (icacls exit $LASTEXITCODE)" }
+        $want = (Get-FileHash -Algorithm SHA256 -LiteralPath $ClaudeExe).Hash
+        $runExe = Join-Path $binDir 'claude.exe'
+        Copy-Item -LiteralPath $ClaudeExe -Destination $runExe
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $runExe).Hash -ne $want) { throw 'claude.exe changed while it was being copied' }
+        Write-Host "  running a hashed copy of $ClaudeExe from an admin-only folder (sha256 $($want.ToLower()))"
+      }
       $cArgs = '-p "Reply with exactly: PREFLIGHT-OK" --max-turns 1 --setting-sources project --strict-mcp-config --no-session-persistence'
-      $r = Invoke-Child $ClaudeExe $cArgs @{ CLAUDE_CODE_OAUTH_TOKEN = $k2; CLAUDE_CONFIG_DIR = $cfgHome; HOME = $cfgHome; USERPROFILE = $cfgHome } (Join-Path $tmp 'work') 180
+      # Every inherited ANTHROPIC_*/CLAUDE_*/cloud-provider/proxy-to-model setting is dropped (no other endpoint, model or
+      # provider); every config/home/appdata location points at the empty folder.
+      $claudeEnv = @{ CLAUDE_CODE_OAUTH_TOKEN = $k2; CLAUDE_CONFIG_DIR = $cfgHome; HOME = $cfgHome; USERPROFILE = $cfgHome; APPDATA = $cfgHome; LOCALAPPDATA = $cfgHome }
+      $r = Invoke-Child $runExe $cArgs $claudeEnv (Join-Path $tmp 'work') 180 $credVars '^(ANTHROPIC_|CLAUDE_|CLAUDECODE|AWS_|GOOGLE_|GCLOUD_|CLOUD_ML_|VERTEX_|BEDROCK_|NODE_OPTIONS$|NODE_EXTRA_CA_CERTS$|DISABLE_)'
       if ($r.Code -eq 0 -and "$($r.Out)" -match 'PREFLIGHT-OK') { Pass 'claude answered PREFLIGHT-OK with the worker token' }
       else {
         # Fixed text only: claude's own output is never echoed here (it could contain anything).
         Fail "claude did not answer PREFLIGHT-OK (exit $($r.Code); $("$($r.Out)".Length) chars of output, $("$($r.Err)".Length) of errors). Check the token: run claude setup-token again."
       }
-    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    } finally {
+      Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+      if ($binDir) { Remove-Item -LiteralPath $binDir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
   }
 } catch {
   $msg = $_.Exception.Message

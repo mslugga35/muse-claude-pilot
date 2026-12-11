@@ -19,6 +19,8 @@ try {
   process.exit(0);
 } catch (e) {
   // Crosswalk errors are fixed text (method + HTTP status or error code); cut to be safe.
-  console.log(`BOARD-FAIL ${String(e?.message || e).replace(/[^\w .:/-]/g, '').slice(0, 120)}`);
+  // The key is removed from the message FIRST (before any sanitizing or cutting could split it), then sanitized and cut.
+  const msg = String(e?.message || e).split(key).join('[redacted]');
+  console.log(`BOARD-FAIL ${msg.replace(/[^\w .:/\[\]-]/g, '').slice(0, 120)}`);
   process.exit(1);
 }
