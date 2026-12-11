@@ -14,7 +14,7 @@ function setup(tag, polExtra = {}) {
   const env = { root, jobs: path.join(root, 'jobs'), data: path.join(root, 'state'), vdir: path.join(root, 'verdicts'), out: path.join(root, 'out'), board: new FakeBoard(), privCalls: [] };
   for (const d of [env.jobs, env.vdir, env.out]) fs.mkdirSync(d, { recursive: true });
   env.policy = policy({ data_dir: env.data, ...polExtra });
-  env.secrets = { DEMO_TOKEN: 'tok_9f8e7d6c5b4a-secret-value' };
+  env.secrets = { DEMO_TOKEN: 'placeholder job value 42' };
   env.repoFiles = {};
   env.put = (m, approve = true) => {
     fs.writeFileSync(path.join(env.jobs, `${m.id}.json`), JSON.stringify(m, null, 2));

@@ -30,13 +30,13 @@ function setSecret(store, name, value) {
 
 test('secret store: set/get/list/remove round trip; values never printed; bad names refused', { skip }, () => {
   const store = path.join(tmpDir('secrets'), 'store');
-  assert.equal(setSecret(store, 'DEMO_TOKEN', 'v-12345-secret').status, 0);
-  assert.equal(setSecret(store, 'OTHER', 'other-value').status, 0);
+  assert.equal(setSecret(store, 'DEMO_TOKEN', 'placeholder demo value').status, 0);
+  assert.equal(setSecret(store, 'OTHER', 'placeholder other value').status, 0);
   const g = spawnSync(PS, ['-NoProfile', '-File', SECRETS, '-Action', 'Get', '-Store', store, '-Names', 'DEMO_TOKEN,OTHER'], { encoding: 'utf8' });
-  assert.equal(g.status, 0); assert.deepEqual(JSON.parse(g.stdout), { DEMO_TOKEN: 'v-12345-secret', OTHER: 'other-value' });
-  assert.ok(!fs.readFileSync(path.join(store, 'DEMO_TOKEN.bin')).includes('v-12345-secret'), 'encrypted at rest');
+  assert.equal(g.status, 0); assert.deepEqual(JSON.parse(g.stdout), { DEMO_TOKEN: 'placeholder demo value', OTHER: 'placeholder other value' });
+  assert.ok(!fs.readFileSync(path.join(store, 'DEMO_TOKEN.bin')).includes('placeholder demo value'), 'encrypted at rest');
   const l = spawnSync(PS, ['-NoProfile', '-File', SECRETS, '-Action', 'List', '-Store', store], { encoding: 'utf8' });
-  assert.match(l.stdout, /DEMO_TOKEN/); assert.ok(!l.stdout.includes('v-12345'));
+  assert.match(l.stdout, /DEMO_TOKEN/); assert.ok(!l.stdout.includes('placeholder demo'));
   assert.notEqual(spawnSync(PS, ['-NoProfile', '-File', SECRETS, '-Action', 'Get', '-Store', store, '-Names', 'MISSING'], { encoding: 'utf8' }).status, 0);
   assert.notEqual(spawnSync(PS, ['-NoProfile', '-File', SECRETS, '-Action', 'Get', '-Store', store, '-Names', '..\\x'], { encoding: 'utf8' }).status, 0);
   // a file renamed to another name does not decrypt (per-name entropy)
@@ -119,7 +119,7 @@ function release(installerBody, extra = {}) {
   const commit = 'b'.repeat(40);
   const files = { 'tools/pc2-worker/install-safe.ps1': sha256(Buffer.from(installerBody)) };
   const m = opManifest('Install-WorkerRelease', { repo: 'mslugga35/muse-claude-pilot', commit, machine: 'PC2', installer: 'tools/pc2-worker/install-safe.ps1', lists: 'installed', files }, { risk_class: 'updater' });
-  const e = endpoint(m, { github: { [`${commit}/tools/pc2-worker/install-safe.ps1`]: installerBody, ...extra }, secrets: { WORKER_CROSSWALK_KEY: 'cw-key-AAAA1111', WORKER_CLAUDE_TOKEN: 'claude-tok-BBBB2222', WORKER_GITHUB_TOKEN: 'gh-tok-CCCC3333' } });
+  const e = endpoint(m, { github: { [`${commit}/tools/pc2-worker/install-safe.ps1`]: installerBody, ...extra }, secrets: { WORKER_CROSSWALK_KEY: 'placeholder crosswalk value', WORKER_CLAUDE_TOKEN: 'placeholder claude value', WORKER_GITHUB_TOKEN: 'placeholder github value' } });
   fs.mkdirSync(path.join(e.root, 'worker'), { recursive: true });
   fs.writeFileSync(path.join(e.root, 'worker', 'repos.json'), '["muse-claude-pilot"]'); fs.writeFileSync(path.join(e.root, 'worker', 'repos-deny.json'), '[]');
   return e;
@@ -142,7 +142,7 @@ test('JEA Install-WorkerRelease: success, installer rollback, and keys redacted 
   const r = ok.call('Install-WorkerRelease');
   assert.equal(r.state, 'succeeded', r.raw);
   const log = fs.readFileSync(path.join(ok.root, 'secure', 'state', 'installs', `${ok.h}.log`), 'utf8');
-  assert.match(log, /machine=PC2 norepin=True key=\[SECRET\]/); assert.ok(!log.includes('cw-key-AAAA1111'));
+  assert.match(log, /machine=PC2 norepin=True key=\[SECRET\]/); assert.ok(!log.includes('placeholder crosswalk value'));
   const rb = release(fakeInstaller('ROLLED BACK (worker restored)', 1));
   assert.equal(rb.call('Install-WorkerRelease').state, 'rolled-back');
   const bad = release(fakeInstaller('ROLLBACK INCOMPLETE', 2));
@@ -168,7 +168,7 @@ test('JEA static rules: role capability exposes only the named functions; module
 
 test('one-time setup in -TestMode: installs files, policy, both key stores, a valid NoLanguage JEA session file; -Uninstall keeps state', { skip }, () => {
   const root = tmpDir('setup');
-  const keyFile = path.join(root, 'key.txt'); fs.writeFileSync(keyFile, 'cw-read-key-0123456789abcdef');
+  const keyFile = path.join(root, 'key.txt'); fs.writeFileSync(keyFile, 'placeholder read key value');
   const run = (extra) => spawnSync(PS, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(mr, 'setup-maint.ps1'), '-Machine', 'PC2', '-TestMode', '-TestRoot', root, '-TestBoardKeyFile', keyFile, ...extra], { encoding: 'utf8', timeout: 120000 });
   const r = run([]);
   assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /RESULT: INSTALLED/);
@@ -177,9 +177,9 @@ test('one-time setup in -TestMode: installs files, policy, both key stores, a va
   assert.equal(pol.machine, 'PC2'); assert.equal(pol.data_dir, path.join(data, 'state')); assert.deepEqual(pol.sources[1], { type: 'board', prefix: 'maint/PC2/' });
   for (const s of [path.join(data, 'store', 'broker'), path.join(data, 'secure', 'store-system')]) {
     const g = spawnSync(PS, ['-NoProfile', '-File', SECRETS, '-Action', 'Get', '-Store', s, '-Names', 'MAINT_BOARD_READ_KEY'], { encoding: 'utf8' });
-    assert.equal(JSON.parse(g.stdout).MAINT_BOARD_READ_KEY, 'cw-read-key-0123456789abcdef');
+    assert.equal(JSON.parse(g.stdout).MAINT_BOARD_READ_KEY, 'placeholder read key value');
   }
-  assert.ok(!r.stdout.includes('cw-read-key'), 'key never printed');
+  assert.ok(!r.stdout.includes('placeholder read key'), 'key never printed');
   const pssc = fs.readFileSync(path.join(data, 'secure', 'MuseOps.Maint.pssc'), 'utf16le').replace(/^\uFEFF/, '');
   assert.match(pssc, /SessionType = 'RestrictedRemoteServer'/); assert.match(pssc, /LanguageMode = 'NoLanguage'/); assert.match(pssc, /RunAsVirtualAccount = \$true/); assert.match(pssc, /TranscriptDirectory/); assert.match(pssc, /'RoleCapabilities' = 'MuseOpsMaint'/);
   const ep = JSON.parse(fs.readFileSync(path.join(root, 'Modules', 'MuseOpsMaint', 'endpoint.json'), 'utf8').replace(/^﻿/, ''));
@@ -203,7 +203,7 @@ test('setup refuses test switches without -TestMode and a test root outside %TEM
 
 test('installed layout from setup resolves its imports (broker.js --hash from the install copy)', { skip }, () => {
   const root = tmpDir('layout');
-  const keyFile = path.join(root, 'key.txt'); fs.writeFileSync(keyFile, 'cw-read-key-0123456789abcdef');
+  const keyFile = path.join(root, 'key.txt'); fs.writeFileSync(keyFile, 'placeholder read key value');
   const r = spawnSync(PS, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(mr, 'setup-maint.ps1'), '-Machine', 'PC1', '-TestMode', '-TestRoot', root, '-TestBoardKeyFile', keyFile], { encoding: 'utf8', timeout: 120000 });
   assert.match(r.stdout, /RESULT: INSTALLED/);
   const app = path.join(root, 'ProgramFiles', 'MuseOps', 'Maint', 'app', 'tools', 'maint-runner');
