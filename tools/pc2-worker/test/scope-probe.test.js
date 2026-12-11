@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -175,8 +175,12 @@ console.log('{"message":"Not Found","status":"404"}'); process.stderr.write('gh:
   writeFileSync(join(d, 'gh.cmd'), '@node "%~dp0gh-fake.cjs" %*\r\n');
   // claude: answers PREFLIGHT-OK only with the right token, user settings off, MCP strict, max one turn.
   writeFileSync(join(d, 'claude-fake.cjs'), `
-const a = process.argv.slice(2).join(' ');
-const ok = process.env.CLAUDE_CODE_OAUTH_TOKEN === ${JSON.stringify(CL_TOKEN)} && a.includes('--setting-sources project') && a.includes('--strict-mcp-config') && a.includes('--max-turns 1') && !process.env.ANTHROPIC_API_KEY && !process.env.GH_TOKEN;
+const a = process.argv.slice(2).join(' '); const fs = require('node:fs'); const path = require('node:path'); const os = require('node:os');
+const cfg = process.env.CLAUDE_CONFIG_DIR || '';
+const isolated = !!cfg && path.resolve(cfg).toLowerCase().startsWith(path.resolve(os.tmpdir()).toLowerCase()) && fs.statSync(cfg).isDirectory() && fs.readdirSync(cfg).length === 0
+  && process.env.HOME === cfg && process.env.USERPROFILE === cfg && path.resolve(process.cwd()) !== path.resolve(cfg);
+if (process.env.FAKE_CLAUDE_REPORT) fs.writeFileSync(process.env.FAKE_CLAUDE_REPORT, JSON.stringify({ cfg, isolated }));
+const ok = isolated && process.env.CLAUDE_CODE_OAUTH_TOKEN === ${JSON.stringify(CL_TOKEN)} && a.includes('--setting-sources project') && a.includes('--strict-mcp-config') && a.includes('--max-turns 1') && !process.env.ANTHROPIC_API_KEY && !process.env.GH_TOKEN;
 if (process.env.FAKE_CLAUDE_ECHO) console.log('echo ' + process.env.CLAUDE_CODE_OAUTH_TOKEN);
 console.log(ok ? 'PREFLIGHT-OK' : 'Invalid API key'); process.exit(ok ? 0 : 1);
 `);
@@ -258,6 +262,19 @@ test('preflight.ps1: wrong board key, wrong Claude token, classic GitHub token, 
     assert.equal(r.code, 1, r.out); assert.match(r.out, /must be a fine-grained token/);
     r = pf(d, cfg, { env: { FAKE_CLAUDE_ECHO: '1' } }); // a child that echoes the token: it must be redacted (pf asserts)
     assert.equal(r.code, 0, r.out);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('preflight.ps1: claude runs with CLAUDE_CONFIG_DIR/HOME/USERPROFILE = a fresh EMPTY temp folder, removed afterwards', { skip: pfSkip }, () => {
+  const d = fakes({ allowed: ['pub'] });
+  try {
+    const report = join(d, 'claude-report.json');
+    const r = pf(d, { listed: ['mslugga35/pub'] }, { env: { FAKE_CLAUDE_REPORT: report } });
+    assert.equal(r.code, 0, r.out);
+    const got = JSON.parse(readFileSync(report, 'utf8'));
+    assert.equal(got.isolated, true, JSON.stringify(got));
+    assert.ok(!got.cfg.toLowerCase().includes('\\.claude'), got.cfg);
+    assert.ok(!existsSync(got.cfg), 'the temp config folder is removed after the check');
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
