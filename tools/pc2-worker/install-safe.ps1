@@ -219,9 +219,13 @@ if (-not $outcome) {
       [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($snap[$name].Path))
       Write-Host "  $name written (sha256 $($snap[$name].Hash))"
     }
-    # Last check right before the installer reads them.
+    # Last check right before the installer reads them. A deny list that was absent at the preflight must still be absent
+    # (live and seed), so the installer cannot pick up a list the preflight never saw.
     foreach ($name in 'repos.json', 'repos-deny.json') {
       if ($snap[$name] -and (Get-FileSha (Join-Path $base $name)) -ne $snap[$name].Hash) { throw "$name in $base changed after it was checked" }
+    }
+    if (-not $snap['repos-deny.json']) {
+      foreach ($p in (Join-Path $base 'repos-deny.json'), (Join-Path $seedDir 'repos-deny.json')) { if (Test-Path -LiteralPath $p) { throw "$p appeared after the preflight; run this again so it is checked" } }
     }
     Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
     & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld
@@ -307,6 +311,7 @@ if (-not $outcome) {
       Write-Host "  Restore your own task in this admin window with: $restoreCmd" -ForegroundColor Red
     }
     Show-StateSafe 'now'
+    if ($listFails.Count -and $verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
     Result $verdict Red 1
   }
   $outcome = 'INSTALLED'

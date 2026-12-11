@@ -56,6 +56,9 @@ Check 'body status 404 alone is not enough' ((Get-GhRepoProbeClass 1 $body '' $x
 Check 'Not Found with status 500 contradicts' ((Get-GhRepoProbeClass 1 '{"message":"Not Found","status":"500"}' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
 Check 'status 404 with another message contradicts' ((Get-GhRepoProbeClass 1 '{"message":"Server Error","status":"404"}' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
 Check 'an array body is not a 404 body' ((Get-GhRepoProbeClass 1 '[{"message":"Not Found"}]' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
+Check 'a one-element array body is not a 404 body' ((Get-GhRepoProbeClass 1 '[{"message":"Not Found","status":"404"}]' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
+Check 'an array message is not a 404' ((Get-GhRepoProbeClass 1 '{"message":["Not Found"]}' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
+Check 'an array status is not a 404' ((Get-GhRepoProbeClass 1 '{"message":"Not Found","status":["404"]}' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
 Check 'Not Found without status is fine' ((Get-GhRepoProbeClass 1 '{"message":"Not Found"}' 'gh: Not Found (HTTP 404)' $x) -eq 'NOT_FOUND')
 `);
 });

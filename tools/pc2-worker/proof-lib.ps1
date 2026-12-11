@@ -425,11 +425,15 @@ function Get-GhRepoProbeClass([int]$ExitCode, [string]$StdOut, [string]$StdErr, 
   $codes = @([regex]::Matches($e, '\(HTTP (\d{3})\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
   if ($codes.Count -eq 1 -and $codes[0] -eq '404') {
     if (-not $o) { return 'NOT_FOUND' }
+    # Windows PowerShell 5.1 unrolls a one-element top-level array into its element: insist on an object in the text itself.
+    if (-not ($o.StartsWith('{') -and $o.EndsWith('}'))) { return 'ERROR HTTP 404 with an unexpected body' }
     try { $j = ConvertFrom-Json $o } catch { return 'ERROR HTTP 404 with an unreadable body' }
     # One JSON object, message exactly "Not Found", and a status (when present) of exactly 404. Anything else contradicts it.
     if ($j -is [array] -or $null -eq $j) { return 'ERROR HTTP 404 with an unexpected body' }
     $hasStatus = $j.PSObject.Properties.Name -contains 'status'
-    if ("$($j.message)" -ceq 'Not Found' -and (-not $hasStatus -or "$($j.status)" -eq '404')) { return 'NOT_FOUND' }
+    $msgOk = ($j.message -is [string]) -and $j.message -ceq 'Not Found'
+    $statusOk = (-not $hasStatus) -or ((($j.status -is [string]) -or ($j.status -is [int]) -or ($j.status -is [long])) -and "$($j.status)" -eq '404')
+    if ($msgOk -and $statusOk) { return 'NOT_FOUND' }
     return 'ERROR HTTP 404 with an unexpected body'
   }
   if ($codes.Count) { return "ERROR HTTP $($codes -join ',')" }

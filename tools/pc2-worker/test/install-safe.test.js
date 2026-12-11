@@ -319,3 +319,20 @@ test('identity-child.ps1 reports the hash of the deny bytes it parsed; worker-id
   const w = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
   assert.match(w, /if \(\$checked -ne \$denyHash\) \{ throw 'repos-deny\.json changed while the worker was checking it/);
 });
+
+test('install-safe: a deny list that appears after the preflight stops the install before the installer runs', { skip }, () => {
+  const ctx = setup();
+  try {
+    // The fake preflight creates the seed deny list while it runs (a list the preflight never saw).
+    writeFileSync(join(ctx.d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny)
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine"
+Set-Content -LiteralPath (Join-Path $env:ZZ_DIR 'seed\\repos-deny.json') -Value '["late"]'
+exit 0
+`);
+    const r = runSafe(ctx, { install: 'success' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /appeared after the preflight/);
+    assert.doesNotMatch(r.calls, /installer/);
+    assert.match(r.out, /RESULT: ROLLED BACK/); // nothing was switched off; the owner task is started and checked
+  } finally { cleanup(ctx); }
+});
