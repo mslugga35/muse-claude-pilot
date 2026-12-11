@@ -101,12 +101,12 @@ function state(task) {
   return r.stdout.trim();
 }
 
-function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false, wait = '2', verify = '1', remove = 'ok' } = {}) {
+function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false, wait = '2', verify = '1', remove = 'ok', env = {} } = {}) {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
     '-TaskName', ctx.task, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
     '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK, '-WorkerLogFile', join(ctx.d, 'worker.log'),
     '-TaskBackupDir', join(ctx.d, 'task-backups'), '-SeedDir', join(ctx.d, 'seed'), '-WaitMinutes', wait, '-VerifyMinutes', verify, ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
-  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install, ZZ_REMOVE: remove }, timeout: 300000 });
+  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install, ZZ_REMOVE: remove, ...env }, timeout: 300000 });
   const calls = existsSync(join(ctx.d, 'calls.txt')) ? readFileSync(join(ctx.d, 'calls.txt'), 'utf8') : '';
   return { code: r.status, out: `${r.stdout}${r.stderr}`, calls };
 }
@@ -570,4 +570,32 @@ test('identity-child.ps1 / worker-identity.ps1: a missing deny list fails unless
   assert.match(w, /\[switch\]\$NoDenyList\)/);
   assert.match(w, /else \{ throw "No repos-deny\.json/);
   assert.match(w, /As-Worker \(Join-Path \$base 'setup\\identity-child\.ps1'\) @\(if \(\$NoDenyList\) \{ '-NoDenyList' \}\)/);
+});
+
+// PC2 reality (12-11): the owner task is "run whether logged on or not" (LogonType Password). Windows cannot re-create it from XML without
+// the password, so the run asks for it once BEFORE anything changes, proves it, and uses it only for the restore.
+test('install-safe: owner task with a stored-password logon + WRONG password (3 tries) => NOT INSTALLED, nothing changed, installer never runs', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { extra: ['-TestOwnerLogonType', 'Password'], env: { ZZ_OWNER_PW: 'wrong', ZZ_OWNER_PW_OK: 'right-one' } });
+    assert.equal(r.code, 1, r.out);
+    assert.equal((r.out.match(/that password was not accepted by Windows \(try \d of 3\)/g) || []).length, 3);
+    assert.match(r.out, /RESULT: NOT INSTALLED \(the Windows password was not accepted; nothing was changed\)/);
+    assert.doesNotMatch(r.calls, /^installer/m, 'the installer never runs');
+    assert.match(state(ctx.task), /^Ready\|owner task/, 'your task untouched and enabled');
+    assert.ok(!r.out.includes('right-one') && !r.out.includes('wrong'), 'no password text in the output');
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: owner task with a stored-password logon + right password, install fails with the task deleted => restored WITH the password logon, ROLLED BACK', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'delete', extra: ['-TestOwnerLogonType', 'Password'], env: { ZZ_OWNER_PW: 'right-one', ZZ_OWNER_PW_OK: 'right-one' } });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /password OK \(checked with a throwaway task that was deleted again\)/);
+    assert.match(r.out, /TestMode: the password logon is simulated/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+    assert.ok(!r.out.includes('right-one'), 'no password text in the output');
+  } finally { cleanup(ctx); }
 });

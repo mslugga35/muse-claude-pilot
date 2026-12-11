@@ -49,7 +49,7 @@ param(
   [switch]$TestMode,
   [string]$TaskName, [string]$WorkerUser, [string]$BaseDir, [string]$InstallerScript, [string]$PreflightScript,
   [string]$ClaudeHome, [string]$OwnerLogFile, [string]$TestWorkerDescription, [string]$BackupRoot, [string]$TaskBackupDir, [string]$SeedDir,
-  [string]$WorkerLogFile
+  [string]$WorkerLogFile, [string]$TestOwnerLogonType
 )
 $ErrorActionPreference = 'Stop'
 if ($NoRePin) { $RePin = $false }
@@ -61,7 +61,7 @@ function Result([string]$Word, [string]$Color, [int]$Code) {
 }
 
 if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
-$testOnly = 'TaskName', 'WorkerUser', 'BaseDir', 'InstallerScript', 'PreflightScript', 'ClaudeHome', 'OwnerLogFile', 'TestWorkerDescription', 'BackupRoot', 'TaskBackupDir', 'SeedDir', 'WorkerLogFile'
+$testOnly = 'TaskName', 'WorkerUser', 'BaseDir', 'InstallerScript', 'PreflightScript', 'ClaudeHome', 'OwnerLogFile', 'TestWorkerDescription', 'BackupRoot', 'TaskBackupDir', 'SeedDir', 'WorkerLogFile', 'TestOwnerLogonType'
 foreach ($p in $testOnly) { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { Write-Host "-$p is for tests only (needs -TestMode)." -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 } }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 
@@ -99,6 +99,24 @@ $taskBak = if ($TaskBackupDir) { $TaskBackupDir } else { Join-Path $env:LOCALAPP
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $ownerTaskXml = $null   # this run's own export of the owner task (step 4), the ONLY source an automatic restore uses
+$ownerPw = $null        # SecureString, only when the owner task has a stored-password logon (memory only, never written)
+$ownerUser = $null
+# $true when Windows accepts $Pw for $User: registers a throwaway task (no trigger, never runs) with that logon and deletes it.
+# A wrong password fails the registration; the right one is the password Task Scheduler already stores, so nothing changes.
+function Test-OwnerPassword([string]$User, [Security.SecureString]$Pw) {
+  if ($TestMode) { return ((New-Object Net.NetworkCredential('', $Pw)).Password -ceq "$env:ZZ_OWNER_PW_OK") }
+  $tn = 'MuseOps-PwCheck-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+  $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Pw)
+  try {
+    $a = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\cmd.exe') -Argument '/c exit 0'
+    Register-ScheduledTask -TaskName $tn -TaskPath '\' -Action $a -Settings (New-ScheduledTaskSettingsSet -Hidden) -User $User -Password ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)) -RunLevel Limited -ErrorAction Stop | Out-Null
+    return $true
+  } catch { return $false }
+  finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b)
+    Unregister-ScheduledTask -TaskName $tn -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+  }
+}
 $restoreCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove -RestoreOld; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'"
 
 # SID of a task principal ("user", "MACHINE\user" or a SID). $null when it does not resolve.
@@ -211,7 +229,18 @@ function Test-WorkerHealth([datetime]$SinceUtc) {
 function Register-OwnerTaskFromExport {
   if (-not $ownerTaskXml -or -not (Test-Path -LiteralPath $ownerTaskXml -PathType Leaf)) { Write-Host '  no export of your task from this run' -ForegroundColor Red; return $false }
   try {
-    Register-ScheduledTask -TaskName $task -TaskPath '\' -Xml (Get-Content -Raw -LiteralPath $ownerTaskXml) -Force -ErrorAction Stop | Out-Null
+    $xmlText = Get-Content -Raw -LiteralPath $ownerTaskXml
+    if ($ownerPw -and -not $TestMode) {
+      # A "run whether logged on or not" (Password logon) task cannot be registered from XML without its password: use the one
+      # checked at the start of this run (memory only), so the task gets back exactly its stored logon.
+      $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ownerPw)
+      try { Register-ScheduledTask -TaskName $task -TaskPath '\' -Xml $xmlText -User $ownerUser -Password ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)) -Force -ErrorAction Stop | Out-Null }
+      finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+      Write-Host "  re-registered your own task $task from this run's export, with its stored-password logon"
+      return $true
+    }
+    Register-ScheduledTask -TaskName $task -TaskPath '\' -Xml $xmlText -Force -ErrorAction Stop | Out-Null
+    if ($ownerPw) { Write-Host '  (TestMode: the password logon is simulated)' }
     Write-Host "  re-registered your own task $task from this run's export ($ownerTaskXml)"
     return $true
   } catch {
@@ -313,6 +342,21 @@ if (-not $outcome) {
       [IO.File]::WriteAllText($ownerTaskXml, $x, (New-Object Text.UnicodeEncoding $false, $true))
       Write-Host "  your task exported (for an automatic rollback): $ownerTaskXml"
     } catch { Write-Host "  could not export your task ${task}: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
+    # Your task runs "whether you are logged on or not" (LogonType Password): Windows can only re-create it with your Windows
+    # password. Ask for it ONCE now (nothing has changed yet), prove it by registering and deleting a throwaway task that never
+    # runs, keep it in memory only, and use it only to put your task back if the install fails. Your stored credentials are not
+    # changed (the same password is what Task Scheduler already holds).
+    $lt = if ($TestMode -and $TestOwnerLogonType) { $TestOwnerLogonType } else { "$((Get-ScheduledTask -TaskName $task -TaskPath '\').Principal.LogonType)" }
+    $ownerUser = "$($s0.UserId)"
+    if ($lt -eq 'Password') {
+      Step 'Your Windows password (only to restore your task if the install fails; checked now, kept in memory, never saved)'
+      for ($try = 1; $try -le 3 -and -not $ownerPw; $try++) {
+        $sec = if ($TestMode) { ConvertTo-SecureString -String "$env:ZZ_OWNER_PW" -AsPlainText -Force } else { Read-Host -AsSecureString "  Windows password for $ownerUser" }
+        if (Test-OwnerPassword $ownerUser $sec) { $ownerPw = $sec; Write-Host '  password OK (checked with a throwaway task that was deleted again)' -ForegroundColor Green }
+        else { Write-Host "  that password was not accepted by Windows (try $try of 3)" -ForegroundColor Red }
+      }
+      if (-not $ownerPw) { Result 'NOT INSTALLED (the Windows password was not accepted; nothing was changed)' Red 1 }
+    }
   }
   try {
     Step "Project lists into $base"
