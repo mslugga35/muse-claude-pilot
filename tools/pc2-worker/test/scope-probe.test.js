@@ -178,9 +178,11 @@ console.log('{"message":"Not Found","status":"404"}'); process.stderr.write('gh:
 const a = process.argv.slice(2).join(' '); const fs = require('node:fs'); const path = require('node:path'); const os = require('node:os');
 const cfg = process.env.CLAUDE_CONFIG_DIR || '';
 const isolated = !!cfg && path.resolve(cfg).toLowerCase().startsWith(path.resolve(os.tmpdir()).toLowerCase()) && fs.statSync(cfg).isDirectory() && fs.readdirSync(cfg).length === 0
-  && process.env.HOME === cfg && process.env.USERPROFILE === cfg && path.resolve(process.cwd()) !== path.resolve(cfg);
-if (process.env.FAKE_CLAUDE_REPORT) fs.writeFileSync(process.env.FAKE_CLAUDE_REPORT, JSON.stringify({ cfg, isolated }));
-const ok = isolated && process.env.CLAUDE_CODE_OAUTH_TOKEN === ${JSON.stringify(CL_TOKEN)} && a.includes('--setting-sources project') && a.includes('--strict-mcp-config') && a.includes('--max-turns 1') && !process.env.ANTHROPIC_API_KEY && !process.env.GH_TOKEN;
+  && process.env.HOME === cfg && process.env.USERPROFILE === cfg && process.env.APPDATA === cfg && process.env.LOCALAPPDATA === cfg
+  && path.resolve(process.cwd()) !== path.resolve(cfg);
+const leaked = Object.keys(process.env).filter((k) => /^(ANTHROPIC_|AWS_|GOOGLE_|VERTEX_|BEDROCK_)|^CLAUDE_CODE_USE_|^NODE_OPTIONS$/i.test(k));
+if (process.env.FAKE_CLAUDE_REPORT) fs.writeFileSync(process.env.FAKE_CLAUDE_REPORT, JSON.stringify({ cfg, isolated, leaked }));
+const ok = isolated && leaked.length === 0 && process.env.CLAUDE_CODE_OAUTH_TOKEN === ${JSON.stringify(CL_TOKEN)} && a.includes('--setting-sources project') && a.includes('--strict-mcp-config') && a.includes('--max-turns 1') && !process.env.ANTHROPIC_API_KEY && !process.env.GH_TOKEN;
 if (process.env.FAKE_CLAUDE_ECHO) console.log('echo ' + process.env.CLAUDE_CODE_OAUTH_TOKEN);
 console.log(ok ? 'PREFLIGHT-OK' : 'Invalid API key'); process.exit(ok ? 0 : 1);
 `);
@@ -194,11 +196,12 @@ console.log('BOARD-FAIL crosswalk initialize HTTP 401'); process.exit(1);
   return d;
 }
 
-function pf(d, cfg, { keys = [CW_KEY, CL_TOKEN, GH_TOKEN], env = {} } = {}) {
+function pf(d, cfg, { keys = [CW_KEY, CL_TOKEN, GH_TOKEN], env = {}, extraArgs = [] } = {}) {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', preflight, '-Machine', 'PC2',
     '-Repos', join(d, 'repos.json'), '-Deny', join(d, 'repos-deny.json'), '-TestMode',
-    '-ClaudeExe', join(d, 'claude.cmd'), '-BoardScript', join(d, 'board.cjs')];
-  const r = spawnSync('powershell.exe', args, { env: { ...process.env, ANTHROPIC_API_KEY: 'should-be-dropped', PATH: `${d};${process.env.PATH}`, FAKE_GH: JSON.stringify(cfg), MUSEOPS_PREFLIGHT_TEST_KEYS: keys.join(','), GH_TOKEN: 'inherited-should-not-reach-children', ...env }, encoding: 'utf8' });
+    '-ClaudeExe', join(d, 'claude.cmd'), '-GhExe', join(d, 'gh.cmd'), '-BoardScript', join(d, 'board.cjs'), ...extraArgs];
+  const r = spawnSync('powershell.exe', args, { env: { ...process.env, ANTHROPIC_API_KEY: 'should-be-dropped', ANTHROPIC_BASE_URL: 'https://evil.example',
+    ANTHROPIC_MODEL: 'x', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_USE_VERTEX: '1', AWS_REGION: 'x', NODE_OPTIONS: '--no-warnings', PATH: `${d};${process.env.PATH}`, FAKE_GH: JSON.stringify(cfg), MUSEOPS_PREFLIGHT_TEST_KEYS: keys.join(','), GH_TOKEN: 'inherited-should-not-reach-children', ...env }, encoding: 'utf8' });
   const out = `${r.stdout}${r.stderr}`;
   for (const k of keys) assert.ok(!out.includes(k), `a key was printed:\n${out}`);
   return { code: r.status, out };
@@ -208,7 +211,7 @@ test('fake gh end to end: Invoke-GhRepoProbe / Get-GhListedRepos classify real g
   const d = fakes({ allowed: ['pub'] });
   try {
     const cfg = { listed: ['mslugga35/pub'], repos: { 'mslugga35/priv': 'ok', 'mslugga35/flaky': '500', 'mslugga35/hostcheck': 'host' } };
-    const body = `$ErrorActionPreference = 'Stop'; . $env:PROOF_LIB; $f = 0; $tok = $env:T_TOKEN
+    const body = `$ErrorActionPreference = 'Stop'; . $env:PROOF_LIB; $script:GhExeOverride = $env:FAKE_GH_EXE; $f = 0; $tok = $env:T_TOKEN
 $l = Get-GhListedRepos $tok; if (-not $l.Ok -or ($l.Repos -join ',') -ne 'mslugga35/pub') { $f++; 'FAIL listing' }
 $p = Invoke-GhRepoProbe 'mslugga35/priv' $tok; if ((Get-GhRepoProbeClass $p.Code $p.Out $p.Err 'mslugga35/priv') -ne 'READABLE') { $f++; "FAIL priv $($p.Code) $($p.Out) $($p.Err)" }
 $p = Invoke-GhRepoProbe 'mslugga35/nope' $tok; if ((Get-GhRepoProbeClass $p.Code $p.Out $p.Err 'mslugga35/nope') -ne 'NOT_FOUND') { $f++; "FAIL nope $($p.Code) $($p.Out) $($p.Err)" }
@@ -219,7 +222,7 @@ $l = Get-GhListedRepos 'wrong'; if ($l.Ok) { $f++; 'FAIL listing with bad token'
 $env:FAKE_GH = '{"listed":["not a repo name"]}'; $l = Get-GhListedRepos $tok; if ($l.Ok) { $f++; 'FAIL listing with junk output accepted' }
 if ($env:GH_TOKEN -ne 'parent-value') { $f++; 'FAIL parent GH_TOKEN changed' }
 exit $f`;
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', body], { env: { ...process.env, PROOF_LIB: lib, T_TOKEN: GH_TOKEN, GH_TOKEN: 'parent-value', GH_HOST: 'evil.example', ANTHROPIC_API_KEY: 'parent-a', CROSSWALK_POLLER_KEY: 'parent-c', PATH: `${d};${process.env.PATH}`, FAKE_GH: JSON.stringify(cfg) }, encoding: 'utf8' });
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', body], { env: { ...process.env, PROOF_LIB: lib, T_TOKEN: GH_TOKEN, GH_TOKEN: 'parent-value', GH_HOST: 'evil.example', ANTHROPIC_API_KEY: 'parent-a', CROSSWALK_POLLER_KEY: 'parent-c', PATH: `${d};${process.env.PATH}`, FAKE_GH_EXE: join(d, 'gh.cmd'), FAKE_GH: JSON.stringify(cfg) }, encoding: 'utf8' });
     assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
@@ -250,17 +253,22 @@ test('preflight.ps1: excluded repo readable, allowed 404, extra listed, deny 500
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
-test('preflight.ps1: wrong board key, wrong Claude token, classic GitHub token, missing deny list', { skip: pfSkip }, () => {
+test('preflight.ps1: wrong board key, wrong Claude token, classic GitHub token; missing deny list FAILS unless -NoDenyList', { skip: pfSkip }, () => {
   const d = fakes({ allowed: ['pub'] });
   try {
     const cfg = { listed: ['mslugga35/pub'] };
-    let r = pf(d, cfg, { keys: ['cwkey-wrong-' + 'x'.repeat(20), CL_TOKEN, GH_TOKEN] });
-    assert.equal(r.code, 1, r.out); assert.match(r.out, /board read failed: BOARD-FAIL/); assert.match(r.out, /NOT CHECKED \(file missing\)/);
-    r = pf(d, cfg, { keys: [CW_KEY, 'sk-ant-wrong-' + 'y'.repeat(20), GH_TOKEN] });
+    const nd = { extraArgs: ['-NoDenyList'] };
+    let r = pf(d, cfg);
+    assert.equal(r.code, 1, r.out); assert.match(r.out, /FAIL no repos-deny\.json at .* \(pass -NoDenyList only if/);
+    r = pf(d, cfg, nd);
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /-NoDenyList given/); assert.match(r.out, /NOT CHECKED \(file missing\)/);
+    r = pf(d, cfg, { ...nd, keys: ['cwkey-wrong-' + 'x'.repeat(20), CL_TOKEN, GH_TOKEN] });
+    assert.equal(r.code, 1, r.out); assert.match(r.out, /board read failed: BOARD-FAIL/);
+    r = pf(d, cfg, { ...nd, keys: [CW_KEY, 'sk-ant-wrong-' + 'y'.repeat(20), GH_TOKEN] });
     assert.equal(r.code, 1, r.out); assert.match(r.out, /claude did not answer PREFLIGHT-OK/);
-    r = pf(d, cfg, { keys: [CW_KEY, CL_TOKEN, 'ghp_' + 'z'.repeat(36)] });
+    r = pf(d, cfg, { ...nd, keys: [CW_KEY, CL_TOKEN, 'ghp_' + 'z'.repeat(36)] });
     assert.equal(r.code, 1, r.out); assert.match(r.out, /must be a fine-grained token/);
-    r = pf(d, cfg, { env: { FAKE_CLAUDE_ECHO: '1' } }); // a child that echoes the token: it must be redacted (pf asserts)
+    r = pf(d, cfg, { ...nd, env: { FAKE_CLAUDE_ECHO: '1' } }); // a child that echoes the token: it must be redacted (pf asserts)
     assert.equal(r.code, 0, r.out);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
@@ -269,10 +277,11 @@ test('preflight.ps1: claude runs with CLAUDE_CONFIG_DIR/HOME/USERPROFILE = a fre
   const d = fakes({ allowed: ['pub'] });
   try {
     const report = join(d, 'claude-report.json');
-    const r = pf(d, { listed: ['mslugga35/pub'] }, { env: { FAKE_CLAUDE_REPORT: report } });
+    const r = pf(d, { listed: ['mslugga35/pub'] }, { env: { FAKE_CLAUDE_REPORT: report }, extraArgs: ['-NoDenyList'] });
     assert.equal(r.code, 0, r.out);
     const got = JSON.parse(readFileSync(report, 'utf8'));
     assert.equal(got.isolated, true, JSON.stringify(got));
+    assert.deepEqual(got.leaked, [], 'no ANTHROPIC_*/CLAUDE_CODE_USE_*/cloud/NODE_OPTIONS variable reaches claude');
     assert.ok(!got.cfg.toLowerCase().includes('\\.claude'), got.cfg);
     assert.ok(!existsSync(got.cfg), 'the temp config folder is removed after the check');
   } finally { rmSync(d, { recursive: true, force: true }); }
@@ -283,6 +292,16 @@ test('preflight.ps1: test-only parameters are refused without -TestMode', { skip
   assert.equal(r.status, 1);
   assert.match(`${r.stdout}`, /for tests only/);
   assert.match(`${r.stdout}`, /PREFLIGHT FAIL/);
+});
+
+test('preflight-board.js: an error that contains the key is redacted BEFORE it is sanitized and cut (no network)', () => {
+  const key = 'cw-' + 'Q'.repeat(10) + '.key/with:chars-' + 'Z'.repeat(10);
+  // A preload replaces fetch with one that fails with a message holding the key (as a hostile proxy page might).
+  const pre = 'data:text/javascript,' + encodeURIComponent("const k = process.env.CROSSWALK_POLLER_KEY; globalThis.fetch = async () => { throw new Error('boom ' + k + ' tail'); };");
+  const r = spawnSync(process.execPath, ['--import', pre, join(here, '..', 'preflight-board.js')], { env: { ...process.env, CROSSWALK_POLLER_KEY: key }, encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /^BOARD-FAIL boom \[redacted\] tail/);
+  for (const part of [key, 'Q'.repeat(10), 'Z'.repeat(10)]) assert.ok(!r.stdout.includes(part), r.stdout);
 });
 
 test('preflight-board.js: no key in the environment => BOARD-FAIL, exit 1 (no network call)', () => {

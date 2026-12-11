@@ -32,6 +32,11 @@ param(
   [string]$StagedDrift, [string]$ExpectDriftHash,
   [string]$StagedCanonical, [string]$ExpectCanonicalHash,
   [switch]$Reinstall,
+  # Required with -StagedDrift: the fingerprint the pin must carry (permissions-drift.mjs --print-pin). A different one stops
+  # the re-pin before the pin is written.
+  [string]$ExpectFingerprint,
+  # Install even without repos-deny.json (excluded private repositories are then NOT checked). Default: a missing list fails.
+  [switch]$NoDenyList,
   [double]$WaitMinutes = 4,
   [double]$VerifyMinutes = 5,
   # Test only (each one is rejected unless -TestMode; -TestMode refuses real task names, requires fake preflight AND installer
@@ -145,6 +150,7 @@ try {
     $name, $src, $expect, $isList = $i
     if ($expect -and -not $src) { throw "an expected hash was given for $name but no staged file" }
     if (-not $src) { continue }
+    if (-not $expect) { throw "every staged file needs its expected SHA-256 (-Expect...Hash) - missing for $name" }
     # One absolute provider path (PowerShell's location and .NET's working directory can differ in 5.1).
     $src = (Resolve-Path -LiteralPath $src -ErrorAction Stop).ProviderPath
     if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw "$name not found: $src" }
@@ -155,6 +161,7 @@ try {
     if ($isList) { $n = @(Read-RepoList $copy).Count; Write-Host "  $name OK: $n names, sha256 $h" } else { Write-Host "  $name OK: sha256 $h" }
     $snap[$name] = @{ Path = $copy; Hash = $h }
   }
+  if ($RePin -and $snap['permissions-drift.mjs'] -and $ExpectFingerprint -notmatch '^[0-9a-f]{8,64}$') { throw '-ExpectFingerprint (the approved permissions fingerprint, hex) is required for the re-pin' }
 } catch { Write-Host "  FAILED: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
 
 # --- 2. Current state ---------------------------------------------------------------------------------------------------------
@@ -186,7 +193,8 @@ if (-not $outcome) {
   } catch { Write-Host "  FAILED: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
   $pfRepos = $snap['repos.json'].Path
   $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { Join-Path $stage 'no-repos-deny.json' }
-  & $ps -NoProfile -ExecutionPolicy Bypass -File $preflight -Machine $Machine -Repos $pfRepos -Deny $pfDeny
+  $noDeny = @(if ($NoDenyList) { '-NoDenyList' })
+  & $ps -NoProfile -ExecutionPolicy Bypass -File $preflight -Machine $Machine -Repos $pfRepos -Deny $pfDeny @noDeny
   $pfCode = $LASTEXITCODE
   if ($pfCode -ne 0) {
     Write-Host "  Preflight failed (exit $pfCode). Nothing was switched off or changed." -ForegroundColor Red
@@ -228,7 +236,7 @@ if (-not $outcome) {
       foreach ($p in (Join-Path $base 'repos-deny.json'), (Join-Path $seedDir 'repos-deny.json')) { if (Test-Path -LiteralPath $p) { throw "$p appeared after the preflight; run this again so it is checked" } }
     }
     Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld
+    & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld @noDeny
     $instCode = $LASTEXITCODE
     if ($instCode -ne 0) { throw "the installer failed (exit $instCode)" }
     Step 'Verify'
@@ -246,12 +254,67 @@ if (-not $outcome) {
   if ($failure) {
     Write-Host "  FAILED: $failure" -ForegroundColor Red
     Step 'Roll back'
-    # Project lists first: put back exactly what was there before this run, verified. A list that cannot be put back makes the
-    # result ROLLBACK INCOMPLETE whatever happens to the task (the durable copies stay, with the commands).
+    $verdict = 'ROLLBACK INCOMPLETE'; $removed = $false; $note = ''
+    try {
+      $s2 = Get-TaskState
+      Show-State 'found' $s2
+      if ($s2.Exists -and $s2.IsWorker) {
+        # The new worker task exists but did not verify: undo the whole install (task, user, profile, keys, base) and bring
+        # back the owner's own task from its backup, then confirm it like any other rollback.
+        Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
+        Write-Host "  The new worker task did not verify. Undoing the install: $installer -Machine $Machine -Remove -RestoreOld" -ForegroundColor Yellow
+        & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -Remove -RestoreOld
+        $rmCode = $LASTEXITCODE; $removed = $true
+        if ($rmCode -ne 0) { Write-Host "  -Remove reported problems (exit $rmCode); see its lines above." -ForegroundColor Red }
+        $s2 = Get-TaskState
+        Show-State 'after -Remove -RestoreOld' $s2
+      }
+      if (-not $s2.Exists -and -not $s0.Exists) {
+        Write-Host "  There was no task $task before this run and there is none now: no task to restore."
+        $verdict = 'ROLLED BACK (no task existed before; none exists now)'
+      } elseif (-not $s2.Exists) {
+        $xml = Get-ChildItem -LiteralPath $taskBak -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+        Write-Host "  Task $task is missing and was not restored. Restore it in this admin window with:" -ForegroundColor Red
+        if ($xml) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$($xml.FullName)') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
+        else { Write-Host "    (no backup in $taskBak) $restoreCmd" }
+      } elseif ($s2.IsOwner) {
+        if (-not $s2.Enabled) { Enable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Write-Host "  re-enabled your own task $task" }
+        $before = Get-LogLineCount
+        Start-ScheduledTask -TaskName $task -TaskPath '\'
+        $s3 = Get-TaskState
+        if (-not ($s3.Enabled -and $s3.IsOwner)) { throw 'your own task is not enabled after re-enabling it' }
+        Write-Host "  waiting up to $WaitMinutes min for a fresh CHECK in $ownerLog ..."
+        if (Wait-FreshCheck $before) {
+          Write-Host '  your own worker logged a fresh CHECK.' -ForegroundColor Green
+          $verdict = if ($removed) { 'ROLLED BACK (new worker removed; your own task restored and running)' } else { 'ROLLED BACK (your own worker is running again)' }
+        } else {
+          Write-Host "  No fresh CHECK in $ownerLog within $WaitMinutes min, although your task is enabled and was started. Look at the log." -ForegroundColor Red
+          $verdict = 'ROLLBACK UNCONFIRMED (task enabled and started, no fresh CHECK seen)'
+        }
+      } elseif ($s2.IsWorker) {
+        Write-Host "  The task still runs as the worker after -Remove. It is disabled. Run: $restoreCmd" -ForegroundColor Red
+      } else {
+        Write-Host "  Task $task runs as $($s2.UserId), neither the worker nor you: left as it is. Check it, then: $restoreCmd" -ForegroundColor Red
+      }
+    } catch {
+      Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red
+      Write-Host "  Restore your own task in this admin window with: $restoreCmd" -ForegroundColor Red
+    }
+    # What a rollback without -Remove leaves on purpose (F9): say it, with the command that removes it.
+    if (-not $removed) {
+      $note = "  Left in place (switched off, not running): the disabled worker user $user if it was created, its profile with the stored (encrypted) keys and gh login, $base with the project lists and repos-deny.verified. To remove all of it: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove"
+    }
+    # Project lists: put back exactly what was there before this run, verified. A list that cannot be put back makes the result
+    # ROLLBACK INCOMPLETE whatever happened to the task (the durable copies stay, with the commands). After -Remove the base folder
+    # is gone on purpose: the previous lists then stay in the durable copy (and -Remove's own backup).
     $listFails = @()
     foreach ($dst in @($listBackup.Keys)) {
       $b = $listBackup[$dst]
       try {
+        if ($removed -and -not (Test-Path -LiteralPath (Split-Path $dst -Parent))) {
+          if ($b.Existed) { Write-Host "  $(Split-Path $dst -Leaf) was removed with the worker (-Remove); the previous copy is kept at $($b.Copy)" }
+          continue
+        }
         if ($b.Existed) {
           if (-not (Test-Path -LiteralPath (Split-Path $dst -Parent))) { throw 'its folder is gone (the installer removed it)' }
           [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy))
@@ -270,49 +333,11 @@ if (-not $outcome) {
     if ($listFails.Count) {
       Write-Host '  To put the project lists back, run in this admin window:' -ForegroundColor Red
       $listFails | ForEach-Object { Write-Host "    $_" }
+      if ($verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
     }
-    $verdict = 'ROLLBACK INCOMPLETE'
-    try {
-      $s2 = Get-TaskState
-      Show-State 'found' $s2
-      if (-not $s2.Exists -and -not $s0.Exists) {
-        Write-Host "  There was no task $task before this run and there is none now: nothing to restore."
-        if (-not $listFails.Count) { Result 'ROLLED BACK (no task existed before; none exists now)' Yellow 1 }
-      } elseif (-not $s2.Exists) {
-        $xml = Get-ChildItem -LiteralPath $taskBak -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
-        Write-Host "  Task $task is missing and was not restored. Restore it in this admin window with:" -ForegroundColor Red
-        if ($xml) { Write-Host "    Register-ScheduledTask -TaskName '$task' -Xml (Get-Content -Raw '$($xml.FullName)') -Force; Enable-ScheduledTask -TaskName '$task'; Start-ScheduledTask -TaskName '$task'" }
-        else { Write-Host "    (no backup in $taskBak) $restoreCmd" }
-      } elseif ($s2.IsWorker) {
-        Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-        Write-Host '  The new worker task did not verify; it is now DISABLED. To undo the install and bring back your own task:' -ForegroundColor Red
-        Write-Host "    $restoreCmd"
-      } elseif ($s2.IsOwner) {
-        if (-not $s2.Enabled) { Enable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Write-Host "  re-enabled your own task $task" }
-        $before = Get-LogLineCount
-        Start-ScheduledTask -TaskName $task -TaskPath '\'
-        $s3 = Get-TaskState
-        if (-not ($s3.Enabled -and $s3.IsOwner)) { throw 'your own task is not enabled after re-enabling it' }
-        Write-Host "  waiting up to $WaitMinutes min for a fresh CHECK in $ownerLog ..."
-        if (Wait-FreshCheck $before) {
-          Write-Host '  your own worker logged a fresh CHECK.' -ForegroundColor Green
-          Write-Host '  Left in place on purpose: the (disabled) worker user; re-running this command reuses it.'
-          Show-StateSafe 'now'
-          if ($listFails.Count) { Result 'ROLLBACK INCOMPLETE (your own worker runs again, but the project lists were not all put back; commands above)' Red 1 }
-          Result 'ROLLED BACK (your own worker is running again)' Yellow 1
-        }
-        Write-Host "  No fresh CHECK in $ownerLog within $WaitMinutes min, although your task is enabled and was started. Look at the log." -ForegroundColor Red
-        $verdict = 'ROLLBACK UNCONFIRMED (task enabled and started, no fresh CHECK seen)'
-      } else {
-        Write-Host "  Task $task runs as $($s2.UserId), neither the worker nor you: left as it is. Check it, then: $restoreCmd" -ForegroundColor Red
-      }
-    } catch {
-      Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red
-      Write-Host "  Restore your own task in this admin window with: $restoreCmd" -ForegroundColor Red
-    }
+    if ($note) { Write-Host $note }
     Show-StateSafe 'now'
-    if ($listFails.Count -and $verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
-    Result $verdict Red 1
+    Result $verdict $(if ($verdict -like 'ROLLED BACK*') { 'Yellow' } else { 'Red' }) 1
   }
   $outcome = 'INSTALLED'
 }
@@ -332,11 +357,15 @@ $touched = New-Object System.Collections.Generic.List[string]
 function Invoke-Drift([string[]]$DriftArgs) {
   # The drift tool finds ~/.claude through USERPROFILE: point it at the folder being pinned (the same one in a real run).
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = (Get-Command node -CommandType Application).Source
-  $psi.Arguments = (@("`"$driftDst`"") + $DriftArgs) -join ' '
+  # The admin-only stage copy (checked hash) runs, never the user-writable copy in ~\.claude; node from its admin-owned folder.
+  $node = Get-TrustedTool 'node'
+  if (-not $node) { throw "node is not installed at $(Join-Path $env:ProgramFiles 'nodejs\node.exe')" }
+  if ((Get-FileSha $snap['permissions-drift.mjs'].Path) -ne $snap['permissions-drift.mjs'].Hash) { throw 'the staged drift tool changed' }
+  $psi.FileName = $node
+  $psi.Arguments = (@("`"$($snap['permissions-drift.mjs'].Path)`"") + $DriftArgs) -join ' '
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
   $psi.EnvironmentVariables['USERPROFILE'] = (Split-Path $claudeDir -Parent)
-  $psi.WorkingDirectory = $claudeDir
+  $psi.WorkingDirectory = $stage
   $p = [Diagnostics.Process]::Start($psi)
   $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
   if (-not $p.WaitForExit(300000)) { try { $p.Kill() } catch { }; return @{ Code = -1; Out = ''; Err = 'drift tool did not finish within 5 minutes' } }
@@ -373,6 +402,7 @@ try {
   $pinText = "$($r.Out)".Trim()
   $pin = ConvertFrom-Json $pinText
   if (-not $pin.fingerprint) { throw 'permissions-drift --print-pin printed no fingerprint' }
+  if ("$($pin.fingerprint)" -ne $ExpectFingerprint) { throw "the permissions fingerprint is $($pin.fingerprint), not the approved $ExpectFingerprint; the pin was NOT written" }
   # UTF-8 WITHOUT BOM (Windows PowerShell's > writes UTF-16 and Set-Content -Encoding utf8 adds a BOM).
   $touched.Add($pinDst)
   [IO.File]::WriteAllText($pinDst, $pinText + "`n", (New-Object Text.UTF8Encoding $false))

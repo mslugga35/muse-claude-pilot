@@ -37,6 +37,7 @@ function setup() {
   writeFileSync(action, `Add-Content -LiteralPath '${log}' -Value '{"event":"CHECK","outcome":"NO_HARNESS_TASKS"}'\r\n`);
   writeFileSync(join(d, 'register.ps1'), REGISTER);
   mkdirSync(join(d, 'seed')); writeFileSync(join(d, 'seed', 'repos.json'), '["a"]'); // the owner's seed project list
+  writeFileSync(join(d, 'seed', 'repos-deny.json'), '["denied"]');
   // Fake preflight: records the call and its arguments; ZZ_PREFLIGHT=fail makes it fail.
   writeFileSync(join(d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny)
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine $Repos $Deny"
@@ -44,10 +45,18 @@ if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
 'PREFLIGHT PASS'; exit 0
 `);
   // Fake installer (stands in for worker-identity.ps1 -RestoreOld). Modes in ZZ_INSTALL.
-  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld)
+  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld, [switch]$Remove, [switch]$NoDenyList)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $env:ZZ_DIR 'register.ps1')
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer $Machine RestoreOld=$RestoreOld"
+if ($Remove) {
+  # -Remove -RestoreOld (simulated): the worker install is removed and the owner's own task comes back from its backup.
+  Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "remove $Machine RestoreOld=$RestoreOld"
+  Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION
+  Remove-Item -LiteralPath (Join-Path $env:ZZ_DIR 'base') -Recurse -Force -ErrorAction SilentlyContinue
+  exit 0
+}
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-flags NoDenyList=$NoDenyList"
 switch ($env:ZZ_INSTALL) {
   'fail-after-disable' { Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; 'FAILED: isolation proof (simulated)'; exit 1 }
   'delete' { Unregister-ScheduledTask -TaskName $env:ZZ_TASK -Confirm:$false; 'FAILED (simulated, task removed)'; exit 1 }
@@ -136,7 +145,7 @@ test('install-safe (3)+(4): SUCCESS => INSTALLED with lists copied and hash-chec
     const again = runSafe(ctx, { extra, install: 'fail-after-disable' });
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /RESULT: ALREADY INSTALLED/);
-    assert.equal((again.calls.match(/installer/g) || []).length, 1, 'the installer must not run again');
+    assert.equal((again.calls.match(/^installer PC2/gm) || []).length, 1, 'the installer must not run again');
   } finally { cleanup(ctx); }
 });
 
@@ -153,15 +162,16 @@ test('install-safe: a hash mismatch stops before anything (no preflight, no inst
   } finally { cleanup(ctx); }
 });
 
-test('install-safe: the new worker task does not verify => it is disabled and ROLLBACK INCOMPLETE gives the restore command', { skip }, () => {
+test('install-safe: the new worker task does not verify => automatic -Remove -RestoreOld, owner task back with a fresh CHECK', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'worker-disabled' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /is disabled/);
-    assert.match(r.out, /worker-identity\.ps1" -Machine PC2 -Remove -RestoreOld/);
-    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE/);
-    assert.doesNotMatch(r.out, /RESULT: ROLLED BACK/);
+    assert.match(r.calls, /remove PC2 RestoreOld=True/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task restored and running\)/);
+    assert.match(state(ctx.task), /^(Ready|Running)\|owner task/);
+    assert.doesNotMatch(r.out, /Left in place/);
   } finally { cleanup(ctx); }
 });
 
@@ -190,19 +200,20 @@ test('install-safe: re-pin after INSTALLED writes UTF-8 without BOM; an ERROR fr
     writeFileSync(join(staged, 'permissions-drift.mjs'), `
 const home = process.env.USERPROFILE;
 if (!home || !home.includes('install-safe-')) { console.log('ERROR wrong USERPROFILE ' + home); process.exit(2); }
-if (process.argv.includes('--print-pin')) { console.log(JSON.stringify({ fingerprint: 'fp-test', approvedBy: 'Matt' }, null, 2)); process.exit(0); }
+if (!/install-stage-[0-9a-f]{32}/.test(process.argv[1])) { console.log('ERROR drift tool not run from the admin-only stage copy: ' + process.argv[1]); process.exit(2); }
+if (process.argv.includes('--print-pin')) { console.log(JSON.stringify({ fingerprint: 'abcdef0123456789', approvedBy: 'Matt' }, null, 2)); process.exit(0); }
 if (process.env.ZZ_DRIFT_ERROR) { console.log('ERROR simulated drift'); process.exit(2); }
 console.log('OK    no permission drift'); process.exit(0);
 `);
     writeFileSync(join(staged, 'permissions-canonical.md'), '# canonical (test)\n');
     const extra = ['-StagedDrift', join(staged, 'permissions-drift.mjs'), '-ExpectDriftHash', sha(join(staged, 'permissions-drift.mjs')),
-      '-StagedCanonical', join(staged, 'permissions-canonical.md'), '-ExpectCanonicalHash', sha(join(staged, 'permissions-canonical.md'))];
+      '-StagedCanonical', join(staged, 'permissions-canonical.md'), '-ExpectCanonicalHash', sha(join(staged, 'permissions-canonical.md')), '-ExpectFingerprint', 'abcdef0123456789'];
     let r = runSafe(ctx, { extra, rePin: true });
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /RESULT: INSTALLED \+ RE-PIN OK/);
     const pin = readFileSync(join(home, 'permissions-approved.json'));
     assert.notEqual(pin[0], 0xef, 'no UTF-8 BOM'); assert.notEqual(pin[0], 0xff, 'not UTF-16');
-    assert.equal(JSON.parse(pin.toString('utf8')).fingerprint, 'fp-test');
+    assert.equal(JSON.parse(pin.toString('utf8')).fingerprint, 'abcdef0123456789');
     assert.equal(readFileSync(join(home, 'rules', 'permissions-canonical.md'), 'utf8'), '# canonical (test)\n');
     // Second run (ALREADY INSTALLED) with a drift ERROR: the files from before THIS run are put back.
     const before = readFileSync(join(home, 'permissions-approved.json'), 'utf8');
@@ -215,7 +226,7 @@ console.log('OK    no permission drift'); process.exit(0);
     assert.equal(r2.status, 1, out2);
     assert.match(out2, /RESULT: ALREADY INSTALLED, but RE-PIN FAILED \(previous permission files restored\)/);
     assert.equal(readFileSync(join(home, 'permissions-approved.json'), 'utf8'), '{"marker":1}');
-    assert.ok(before.includes('fp-test'));
+    assert.ok(before.includes('abcdef0123456789'));
   } finally { cleanup(ctx); }
 });
 
@@ -255,7 +266,7 @@ test('install-safe: a failed install puts the previous project lists back', { sk
     mkdirSync(join(ctx.d, 'base')); writeFileSync(join(ctx.d, 'base', 'repos.json'), '["old"]');
     const staged = join(ctx.d, 'staged'); mkdirSync(staged);
     writeFileSync(join(staged, 'repos.json'), '["new"]'); writeFileSync(join(staged, 'repos-deny.json'), '["secret"]');
-    const r = runSafe(ctx, { install: 'fail-after-disable', extra: ['-StagedRepos', join(staged, 'repos.json'), '-StagedDeny', join(staged, 'repos-deny.json')] });
+    const r = runSafe(ctx, { install: 'fail-after-disable', extra: ['-StagedRepos', join(staged, 'repos.json'), '-ExpectRepoHash', sha(join(staged, 'repos.json')), '-StagedDeny', join(staged, 'repos-deny.json'), '-ExpectDenyHash', sha(join(staged, 'repos-deny.json'))] });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /RESULT: ROLLED BACK/);
     assert.equal(readFileSync(join(ctx.d, 'base', 'repos.json'), 'utf8'), '["old"]');
@@ -285,7 +296,7 @@ test('install-safe: a failed re-pin backup changes nothing and deletes nothing',
     writeFileSync(join(home, 'permissions-approved.json'), '{"old":true}');
     const staged = join(ctx.d, 'staged'); mkdirSync(staged);
     writeFileSync(join(staged, 'permissions-drift.mjs'), 'console.log("x")'); writeFileSync(join(staged, 'permissions-canonical.md'), '# c\n');
-    const r = runSafe(ctx, { rePin: true, extra: ['-StagedDrift', join(staged, 'permissions-drift.mjs'), '-StagedCanonical', join(staged, 'permissions-canonical.md')] });
+    const r = runSafe(ctx, { rePin: true, extra: ['-StagedDrift', join(staged, 'permissions-drift.mjs'), '-ExpectDriftHash', sha(join(staged, 'permissions-drift.mjs')), '-StagedCanonical', join(staged, 'permissions-canonical.md'), '-ExpectCanonicalHash', sha(join(staged, 'permissions-canonical.md')), '-ExpectFingerprint', 'abcdef0123456789'] });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /RESULT: INSTALLED, but RE-PIN NOT DONE \(backup failed; permission files unchanged\)/);
     assert.equal(readFileSync(join(home, 'machine', 'tools', 'permissions-drift.mjs'), 'utf8'), 'old drift');
@@ -323,6 +334,7 @@ test('identity-child.ps1 reports the hash of the deny bytes it parsed; worker-id
 test('install-safe: a deny list that appears after the preflight stops the install before the installer runs', { skip }, () => {
   const ctx = setup();
   try {
+    rmSync(join(ctx.d, 'seed', 'repos-deny.json')); // no deny list at the preflight (as with -NoDenyList)
     // The fake preflight creates the seed deny list while it runs (a list the preflight never saw).
     writeFileSync(join(ctx.d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny)
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine"
@@ -335,4 +347,72 @@ exit 0
     assert.doesNotMatch(r.calls, /installer/);
     assert.match(r.out, /RESULT: ROLLED BACK/); // nothing was switched off; the owner task is started and checked
   } finally { cleanup(ctx); }
+});
+
+test('install-safe F2/F3: a staged file without its hash, or a re-pin without -ExpectFingerprint, stops before anything', { skip }, () => {
+  const ctx = setup();
+  try {
+    writeFileSync(join(ctx.d, 'r.json'), '["a"]');
+    let r = runSafe(ctx, { extra: ['-StagedRepos', join(ctx.d, 'r.json')] });
+    assert.equal(r.code, 1, r.out); assert.match(r.out, /needs its expected SHA-256/); assert.match(r.out, /RESULT: NOT INSTALLED \(nothing was changed\)/);
+    writeFileSync(join(ctx.d, 'd.mjs'), 'x'); writeFileSync(join(ctx.d, 'c.md'), 'y');
+    r = runSafe(ctx, { rePin: true, extra: ['-StagedDrift', join(ctx.d, 'd.mjs'), '-ExpectDriftHash', sha(join(ctx.d, 'd.mjs')), '-StagedCanonical', join(ctx.d, 'c.md'), '-ExpectCanonicalHash', sha(join(ctx.d, 'c.md'))] });
+    assert.equal(r.code, 1, r.out); assert.match(r.out, /-ExpectFingerprint .* is required/); assert.equal(r.calls, '');
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe F3: a different fingerprint stops the re-pin before the pin is written; previous files restored', { skip }, () => {
+  const ctx = setup();
+  try {
+    const home = join(ctx.d, 'home', '.claude');
+    mkdirSync(join(home, 'machine', 'tools'), { recursive: true });
+    writeFileSync(join(home, 'permissions-approved.json'), '{"old":true}');
+    const staged = join(ctx.d, 'staged'); mkdirSync(staged);
+    writeFileSync(join(staged, 'permissions-drift.mjs'), "if (process.argv.includes('--print-pin')) { console.log(JSON.stringify({ fingerprint: '1111111111111111' })); } else { console.log('OK'); }");
+    writeFileSync(join(staged, 'permissions-canonical.md'), '# c\n');
+    const r = runSafe(ctx, { rePin: true, extra: ['-StagedDrift', join(staged, 'permissions-drift.mjs'), '-ExpectDriftHash', sha(join(staged, 'permissions-drift.mjs')),
+      '-StagedCanonical', join(staged, 'permissions-canonical.md'), '-ExpectCanonicalHash', sha(join(staged, 'permissions-canonical.md')), '-ExpectFingerprint', '1d522d7ae3c9e6b7'] });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /fingerprint is 1111111111111111, not the approved 1d522d7ae3c9e6b7; the pin was NOT written/);
+    assert.match(r.out, /RE-PIN FAILED \(previous permission files restored\)/);
+    assert.equal(readFileSync(join(home, 'permissions-approved.json'), 'utf8'), '{"old":true}');
+    assert.ok(!existsSync(join(home, 'machine', 'tools', 'permissions-drift.mjs')), 'a file that did not exist before is removed again');
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe F5: -NoDenyList reaches the preflight and the installer; default passes neither', { skip }, () => {
+  const ctx = setup();
+  try {
+    let r = runSafe(ctx, { install: 'success' });
+    assert.equal(r.code, 0, r.out); assert.match(r.calls, /installer-flags NoDenyList=False/);
+    const ctx2 = setup();
+    try {
+      rmSync(join(ctx2.d, 'seed', 'repos-deny.json'));
+      writeFileSync(join(ctx2.d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny, [switch]$NoDenyList)
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight NoDenyList=$NoDenyList"
+exit 0
+`);
+      r = runSafe(ctx2, { install: 'success', extra: ['-NoDenyList'] });
+      assert.equal(r.code, 0, r.out);
+      assert.match(r.calls, /preflight NoDenyList=True/); assert.match(r.calls, /installer-flags NoDenyList=True/);
+    } finally { cleanup(ctx2); }
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe F9: a rollback without -Remove says what was left in place and how to remove it', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'fail-after-disable' });
+    assert.match(r.out, /Left in place \(switched off, not running\): the disabled worker user zztest-nobody .*stored \(encrypted\) keys.*repos-deny\.verified.*-Remove/);
+  } finally { cleanup(ctx); }
+});
+
+test('identity-child.ps1 / worker-identity.ps1: a missing deny list fails unless -NoDenyList (static)', () => {
+  const c = readFileSync(join(here, '..', 'identity-child.ps1'), 'utf8');
+  assert.match(c, /param\(\[switch\]\$NoDenyList\)/);
+  assert.match(c, /else \{ throw 'no repos-deny\.json next to repos\.json/);
+  const w = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  assert.match(w, /\[switch\]\$NoDenyList\)/);
+  assert.match(w, /else \{ throw "No repos-deny\.json/);
+  assert.match(w, /As-Worker \(Join-Path \$base 'setup\\identity-child\.ps1'\) @\(if \(\$NoDenyList\) \{ '-NoDenyList' \}\)/);
 });

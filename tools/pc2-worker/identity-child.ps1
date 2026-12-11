@@ -1,5 +1,7 @@
 # Runs AS the worker user (started by worker-identity.ps1). Constant script: the three keys arrive as DATA on stdin, one per
 # line (crosswalk, claude, github), so they are never part of any compiled script text, command line or log.
+# -NoDenyList (passed by worker-identity.ps1 only when the owner gave it): a missing repos-deny.json is accepted with a warning.
+param([switch]$NoDenyList)
 $ErrorActionPreference = 'Stop'
 try {
   if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'needs Windows PowerShell 5.1' }
@@ -39,7 +41,8 @@ try {
       $deny = $null; $denyHash = 'none'
       # Read ONCE: the bytes that are parsed are the bytes whose hash is reported (the installer records it as "checked").
       if (Test-Path -LiteralPath $denyFile) { $db = [IO.File]::ReadAllBytes($denyFile); $denyHash = Get-BytesSha256 $db; $deny = @(ConvertFrom-RepoListText ([Text.Encoding]::UTF8.GetString($db)) $denyFile) }
-      else { [Console]::Out.WriteLine('WARNING: no repos-deny.json next to repos.json: excluded private repositories are NOT checked.') }
+      elseif ($NoDenyList) { [Console]::Out.WriteLine('WARNING: no repos-deny.json next to repos.json (-NoDenyList): excluded private repositories are NOT checked.') }
+      else { throw 'no repos-deny.json next to repos.json (run the installer with -NoDenyList to accept that)' }
       $listed = Get-GhListedRepos
       if (-not $listed.Ok) { $bad = 'could not list the repositories the GitHub token can see' }
       else {
