@@ -1,0 +1,14 @@
+# JEA role capability for the maintenance broker identity. Only the named maintenance functions are visible: no cmdlets,
+# no external commands, no providers, no aliases, no variables. Each function takes only -ManifestSha256 (validated hex) and
+# re-checks the owner-approved manifest itself. Enable-MaintEndpointTestMode is deliberately NOT listed.
+@{
+  GUID                    = '0c3d1f8e-2a4b-4e6c-8d9f-7a1b2c3d4e5f'
+  Author                  = 'MuseOps'
+  Description             = 'MuseOps maintenance broker: named maintenance functions only.'
+  ModulesToImport         = @('MuseOpsMaint')
+  VisibleFunctions        = @('Install-WorkerRelease', 'Restart-WorkerTask', 'Register-ApprovedTask', 'Get-MaintEndpointStatus')
+  VisibleCmdlets          = @()
+  VisibleExternalCommands = @()
+  VisibleProviders        = @()
+  VisibleAliases          = @()
+}

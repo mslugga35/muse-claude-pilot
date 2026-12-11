@@ -1,0 +1,19 @@
+# Linux reference broker (the Windows scheduled task's analogue). One cycle per start; the timer starts it.
+[Unit]
+Description=MuseOps maintenance broker (approved jobs only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=museops-maint
+Group=museops-maint
+ExecStart=/usr/bin/node /opt/museops/maint/app/tools/maint-runner/broker.js --cycle --config /etc/museops/maint/policy.json
+WorkingDirectory=/opt/museops/maint/app
+TimeoutStartSec=12h
+NoNewPrivileges=false
+# NoNewPrivileges stays off: the broker reaches privileged operations only through `sudo -n maint-op` (sudoers allows that one file).
+ProtectSystem=strict
+ReadWritePaths=/var/lib/museops/maint/state /var/lib/museops/maint/state/inbox
+ProtectHome=read-only
+PrivateTmp=true

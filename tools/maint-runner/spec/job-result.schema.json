@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mslugga35/muse-claude-pilot/tools/maint-runner/spec/job-result.schema.json",
+  "title": "museops result line - what a privileged endpoint (JEA function, maint-op) prints, and one audit.jsonl line",
+  "type": "object",
+  "required": ["state"],
+  "properties": {
+    "state": { "enum": ["succeeded", "failed", "rolled-back", "rollback-failed", "refused"] },
+    "reason": { "type": "string" },
+    "hash": { "type": "string", "pattern": "^([0-9a-f]{64})?$" },
+    "ts": { "type": "string" },
+    "event": { "enum": ["cycle-start", "cycle-end", "cycle-skipped", "source-error", "manifest-unreadable", "manifest-unhashable", "job-refused", "job-pending-approval", "job-start", "job-finished", "job-interrupted", "report-failed"] }
+  }
+}
