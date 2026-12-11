@@ -426,7 +426,10 @@ function Get-GhRepoProbeClass([int]$ExitCode, [string]$StdOut, [string]$StdErr, 
   if ($codes.Count -eq 1 -and $codes[0] -eq '404') {
     if (-not $o) { return 'NOT_FOUND' }
     try { $j = ConvertFrom-Json $o } catch { return 'ERROR HTTP 404 with an unreadable body' }
-    if ("$($j.status)" -eq '404' -or "$($j.message)" -eq 'Not Found') { return 'NOT_FOUND' }
+    # One JSON object, message exactly "Not Found", and a status (when present) of exactly 404. Anything else contradicts it.
+    if ($j -is [array] -or $null -eq $j) { return 'ERROR HTTP 404 with an unexpected body' }
+    $hasStatus = $j.PSObject.Properties.Name -contains 'status'
+    if ("$($j.message)" -ceq 'Not Found' -and (-not $hasStatus -or "$($j.status)" -eq '404')) { return 'NOT_FOUND' }
     return 'ERROR HTTP 404 with an unexpected body'
   }
   if ($codes.Count) { return "ERROR HTTP $($codes -join ',')" }
@@ -480,6 +483,11 @@ function Test-RepoScope([string[]]$Visible, [string[]]$Allowed, $Deny, [scriptbl
   $r
 }
 
+# Environment variables that may hold a credential. Every child process the installer tools start drops all of them and then
+# gets only the one key it needs.
+$CredentialEnvVars = @('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
+  'CLAUDE_CODE_OAUTH_TOKEN', 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'ROUTINE_FIRE_TOKEN', 'OPENAI_API_KEY', 'MUSEOPS_PREFLIGHT_TEST_KEYS')
+
 # One gh call as its own process: the gh APPLICATION found on PATH (no alias/function), github.com pinned (GH_HOST and
 # enterprise tokens removed from the child's environment), prompts off, stdout and stderr captured separately, hard time limit.
 # $Token: the token for THIS child only (GH_TOKEN in its environment); without it, GH_TOKEN/GITHUB_TOKEN are removed and gh
@@ -492,7 +500,7 @@ function Invoke-Gh([string[]]$GhArgs, [string]$Token = $null, [int]$Seconds = 12
   $psi.Arguments = ($GhArgs | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
   $psi.WorkingDirectory = [IO.Path]::GetTempPath()
-  foreach ($v in 'GH_HOST', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN') { if ($psi.EnvironmentVariables.ContainsKey($v)) { $psi.EnvironmentVariables.Remove($v) } }
+  foreach ($v in @('GH_HOST') + $CredentialEnvVars) { if ($psi.EnvironmentVariables.ContainsKey($v)) { $psi.EnvironmentVariables.Remove($v) } }
   $psi.EnvironmentVariables['GH_PROMPT_DISABLED'] = '1'; $psi.EnvironmentVariables['NO_COLOR'] = '1'
   if ($Token) { $psi.EnvironmentVariables['GH_TOKEN'] = $Token }
   try {
@@ -530,12 +538,19 @@ function Resolve-RepoListPaths([string]$Base, [string]$SeedDir) {
 # repos.json / repos-deny.json: a JSON array of non-blank names. Throws on anything else (fail closed).
 function Read-RepoList([string]$Path) {
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "$Path is not a file" }
-  $raw = [IO.File]::ReadAllText($Path).Trim([char]0xFEFF).Trim()
+  ConvertFrom-RepoListText ([IO.File]::ReadAllText($Path)) $Path
+}
+# The same rules for text already read (identity-child.ps1 hashes and parses the SAME bytes).
+function ConvertFrom-RepoListText([string]$Text, [string]$Path = 'the list') {
+  $raw = "$Text".Trim([char]0xFEFF).Trim()
   if (-not $raw.StartsWith('[') -or -not $raw.EndsWith(']')) { throw "$Path must be a JSON array of repository names" }
   $items = @(ConvertFrom-Json $raw | ForEach-Object { $_ })
   foreach ($i in $items) { if ($i -isnot [string] -or -not $i.Trim()) { throw "$Path must contain only non-blank repository names (strings)" } }
   $items
 }
+
+# SHA-256 of bytes as uppercase hex (the deny-list marker format).
+function Get-BytesSha256([byte[]]$Bytes) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($Bytes)).Replace('-', '') }
 
 # GitHub: only fine-grained personal access tokens (scoped to selected repositories).
 function Test-GitHubTokenShape([string]$Token) { return [bool]($Token -and $Token -cmatch '^github_pat_[A-Za-z0-9_]{20,}$') }

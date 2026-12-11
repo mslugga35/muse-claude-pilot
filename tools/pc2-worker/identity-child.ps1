@@ -36,8 +36,9 @@ try {
       $cfgDir = Split-Path $PSScriptRoot -Parent
       $allowed = @(Read-RepoList (Join-Path $cfgDir 'repos.json'))
       $denyFile = Join-Path $cfgDir 'repos-deny.json'
-      $deny = $null
-      if (Test-Path -LiteralPath $denyFile) { $deny = @(Read-RepoList $denyFile) }
+      $deny = $null; $denyHash = 'none'
+      # Read ONCE: the bytes that are parsed are the bytes whose hash is reported (the installer records it as "checked").
+      if (Test-Path -LiteralPath $denyFile) { $db = [IO.File]::ReadAllBytes($denyFile); $denyHash = Get-BytesSha256 $db; $deny = @(ConvertFrom-RepoListText ([Text.Encoding]::UTF8.GetString($db)) $denyFile) }
       else { [Console]::Out.WriteLine('WARNING: no repos-deny.json next to repos.json: excluded private repositories are NOT checked.') }
       $listed = Get-GhListedRepos
       if (-not $listed.Ok) { $bad = 'could not list the repositories the GitHub token can see' }
@@ -51,6 +52,7 @@ try {
   & gh auth setup-git --hostname github.com 2>$null | Out-Null
   & git config --global user.name 'mslugga35'
   & git config --global user.email '200022958+mslugga35@users.noreply.github.com'
+  [Console]::Out.WriteLine("DENYHASH=$denyHash")
   [Console]::Out.WriteLine("PROFILE=$env:USERPROFILE")
   exit 0
 } catch {

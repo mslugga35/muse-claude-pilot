@@ -53,6 +53,10 @@ Check 'timeout' ((Get-GhRepoProbeClass -1 '' 'gh did not finish within 120 s' $x
 Check 'empty failure' ((Get-GhRepoProbeClass 1 '' '' $x) -like 'ERROR *')
 Check '404 mixed with 500 is ERROR' ((Get-GhRepoProbeClass 1 '' 'gh: x (HTTP 404) gh: y (HTTP 500)' $x) -like 'ERROR HTTP*')
 Check 'body status 404 alone is not enough' ((Get-GhRepoProbeClass 1 $body '' $x) -like 'ERROR *')
+Check 'Not Found with status 500 contradicts' ((Get-GhRepoProbeClass 1 '{"message":"Not Found","status":"500"}' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
+Check 'status 404 with another message contradicts' ((Get-GhRepoProbeClass 1 '{"message":"Server Error","status":"404"}' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
+Check 'an array body is not a 404 body' ((Get-GhRepoProbeClass 1 '[{"message":"Not Found"}]' 'gh: Not Found (HTTP 404)' $x) -like 'ERROR *')
+Check 'Not Found without status is fine' ((Get-GhRepoProbeClass 1 '{"message":"Not Found"}' 'gh: Not Found (HTTP 404)' $x) -eq 'NOT_FOUND')
 `);
 });
 
@@ -155,6 +159,7 @@ function fakes(answers) {
   // gh: GH_TOKEN must be the test token (else 401); listing and per-repo answers come from FAKE_GH.
   writeFileSync(join(d, 'gh-fake.cjs'), `
 const a = process.argv.slice(2); const cfg = JSON.parse(process.env.FAKE_GH || '{}');
+if (process.env.ANTHROPIC_API_KEY || process.env.CROSSWALK_POLLER_KEY || process.env.CLAUDE_CODE_OAUTH_TOKEN) { process.stderr.write('gh: inherited credential (HTTP 418)\\n'); process.exit(1); }
 if (process.env.GH_TOKEN !== ${JSON.stringify(GH_TOKEN)}) { process.stderr.write('gh: Bad credentials (HTTP 401)\\n'); process.exit(1); }
 if (a.includes('--paginate')) { for (const r of cfg.listed || []) console.log(r); process.exit(0); }
 const m = /^repos\\/(.+)$/.exec(a.find((x) => /^repos\\//.test(x)) || ''); const ans = m && cfg.repos && cfg.repos[m[1].toLowerCase()];
@@ -207,7 +212,7 @@ $l = Get-GhListedRepos 'wrong'; if ($l.Ok) { $f++; 'FAIL listing with bad token'
 $env:FAKE_GH = '{"listed":["not a repo name"]}'; $l = Get-GhListedRepos $tok; if ($l.Ok) { $f++; 'FAIL listing with junk output accepted' }
 if ($env:GH_TOKEN -ne 'parent-value') { $f++; 'FAIL parent GH_TOKEN changed' }
 exit $f`;
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', body], { env: { ...process.env, PROOF_LIB: lib, T_TOKEN: GH_TOKEN, GH_TOKEN: 'parent-value', GH_HOST: 'evil.example', PATH: `${d};${process.env.PATH}`, FAKE_GH: JSON.stringify(cfg) }, encoding: 'utf8' });
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', body], { env: { ...process.env, PROOF_LIB: lib, T_TOKEN: GH_TOKEN, GH_TOKEN: 'parent-value', GH_HOST: 'evil.example', ANTHROPIC_API_KEY: 'parent-a', CROSSWALK_POLLER_KEY: 'parent-c', PATH: `${d};${process.env.PATH}`, FAKE_GH: JSON.stringify(cfg) }, encoding: 'utf8' });
     assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });

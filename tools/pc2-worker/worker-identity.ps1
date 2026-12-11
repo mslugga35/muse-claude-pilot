@@ -178,7 +178,8 @@ $reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Tes
 if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json } else { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny): excluded private repositories will NOT be checked." -ForegroundColor Yellow }
 # The deny list is checked against the GitHub token only by a full install (identity-child.ps1). -Update keeps the token, so it
 # refuses a deny list that differs from the one last checked (hash kept in $base, which only admins can write).
-$denyHash = if ($null -ne $reposDeny) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($reposDeny))).Replace('-', '') } else { 'none' }
+# Hash of the bytes written to the live file below (WriteAllText = UTF-8 without BOM).
+$denyHash = if ($null -ne $reposDeny) { Get-BytesSha256 ([Text.Encoding]::UTF8.GetBytes($reposDeny)) } else { 'none' }
 $denyVerified = Join-Path $base 'repos-deny.verified'
 if ($Update) {
   $was = if (Test-Path -LiteralPath $denyVerified) { ([IO.File]::ReadAllText($denyVerified)).Trim() } else { 'none' }
@@ -292,7 +293,12 @@ try {
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Key file $n was not written." } }
   }
-  # The deny list that was just checked against the token (fresh install) or found unchanged (-Update). Admins only can change it.
+  # The deny list that was just checked against the token (fresh install: the hash of the exact bytes identity-child parsed, which
+  # must be the bytes written here) or found unchanged (-Update). Only admins can change the marker.
+  if (-not $Update) {
+    $checked = (($r.out -split "`r?`n") | Where-Object { $_ -like 'DENYHASH=*' } | Select-Object -Last 1) -replace '^DENYHASH=', ''
+    if ($checked -ne $denyHash) { throw 'repos-deny.json changed while the worker was checking it against the token. Nothing was scheduled; run this again.' }
+  }
   [IO.File]::WriteAllText($denyVerified, $denyHash)
   # Start gate (adr8hk B) wherever the Intel shader cache exists: run-worker.ps1 refuses to start without a fresh OK status
   # from the owner's check AND its own DENIED probes. Status folder: the owner may write (unelevated daily check), the worker

@@ -145,6 +145,8 @@ try {
     $name, $src, $expect, $isList = $i
     if ($expect -and -not $src) { throw "an expected hash was given for $name but no staged file" }
     if (-not $src) { continue }
+    # One absolute provider path (PowerShell's location and .NET's working directory can differ in 5.1).
+    $src = (Resolve-Path -LiteralPath $src -ErrorAction Stop).ProviderPath
     if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw "$name not found: $src" }
     $copy = Join-Path $stage $name
     [IO.File]::WriteAllBytes($copy, [IO.File]::ReadAllBytes($src))
@@ -166,11 +168,24 @@ if ($s0.Exists -and $s0.IsWorker -and $s0.Enabled -and $s0.LastResult -eq 0 -and
 }
 
 if (-not $outcome) {
-  # --- 3. Preflight (read-only) on the lists the installer will use ---------------------------------------------------------
+  # --- 3. Preflight (read-only) on a snapshot of the lists the installer will use -----------------------------------------
+  # Lists that were not staged are snapshotted too (from the place worker-identity.ps1 would read them), and step 4 writes the
+  # snapshot into $base, so the installer reads exactly the bytes the preflight checked.
   Step 'Preflight (read-only; nothing has been changed so far)'
-  $eff = Resolve-RepoListPaths $base $seedDir
-  $pfRepos = if ($snap['repos.json']) { $snap['repos.json'].Path } else { $eff.Repos }
-  $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { $eff.Deny }
+  try {
+    $eff = Resolve-RepoListPaths $base $seedDir
+    foreach ($pair in @(@('repos.json', $eff.Repos), @('repos-deny.json', $eff.Deny))) {
+      if ($snap[$pair[0]] -or -not (Test-Path -LiteralPath $pair[1])) { continue }
+      $copy = Join-Path $stage $pair[0]
+      [IO.File]::WriteAllBytes($copy, [IO.File]::ReadAllBytes($pair[1]))
+      $null = @(Read-RepoList $copy)
+      $snap[$pair[0]] = @{ Path = $copy; Hash = (Get-FileSha $copy) }
+      Write-Host "  using $($pair[0]) from $($pair[1]) (sha256 $($snap[$pair[0]].Hash))"
+    }
+    if (-not $snap['repos.json']) { throw "no repos.json (staged, $($eff.Repos))" }
+  } catch { Write-Host "  FAILED: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
+  $pfRepos = $snap['repos.json'].Path
+  $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { Join-Path $stage 'no-repos-deny.json' }
   & $ps -NoProfile -ExecutionPolicy Bypass -File $preflight -Machine $Machine -Repos $pfRepos -Deny $pfDeny
   $pfCode = $LASTEXITCODE
   if ($pfCode -ne 0) {
@@ -181,22 +196,32 @@ if (-not $outcome) {
 
   # --- 4..6. Lists, install, verify: one failure path ---------------------------------------------------------------------
   $failure = $null
-  $listBackup = @{}   # destination -> @{ Existed; Copy }
+  # Both live lists are backed up (the installer rebuilds $base) to the stage AND to a durable folder of the owner's.
+  $listBackup = @{}   # destination -> @{ Existed; Copy; Hash }
+  $durable = Join-Path $seedDir ("list-backups\" + (Get-Date -Format yyyyMMdd-HHmmss) + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
   try {
-    if ($snap['repos.json'] -or $snap['repos-deny.json']) {
-      Step "Project lists into $base"
-      New-Item -ItemType Directory -Force -Path $base | Out-Null
-      foreach ($name in 'repos.json', 'repos-deny.json') {
-        if (-not $snap[$name]) { continue }
-        $dst = Join-Path $base $name
-        $orig = Join-Path $stage "orig-$name"
-        $existed = Test-Path -LiteralPath $dst
-        if ($existed) { [IO.File]::WriteAllBytes($orig, [IO.File]::ReadAllBytes($dst)) }
-        $listBackup[$dst] = @{ Existed = $existed; Copy = $orig }
-        [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($snap[$name].Path))
-        if ((Get-FileSha $dst) -ne $snap[$name].Hash) { throw "$dst does not match the checked file after copying" }
-        Write-Host "  $name copied (sha256 $($snap[$name].Hash))"
-      }
+    Step "Project lists into $base"
+    New-Item -ItemType Directory -Force -Path $base | Out-Null
+    foreach ($name in 'repos.json', 'repos-deny.json') {
+      $dst = Join-Path $base $name
+      $existed = Test-Path -LiteralPath $dst -PathType Leaf
+      $b = @{ Existed = $existed; Copy = (Join-Path $durable $name); Hash = $null }
+      if ($existed) {
+        New-Item -ItemType Directory -Force -Path $durable | Out-Null
+        [IO.File]::WriteAllBytes($b.Copy, [IO.File]::ReadAllBytes($dst)); $b.Hash = Get-FileSha $b.Copy
+      } elseif (Test-Path -LiteralPath $dst) { throw "$dst exists but is not a file" }
+      $listBackup[$dst] = $b
+    }
+    if (Test-Path -LiteralPath $durable) { Write-Host "  previous lists backed up to $durable" }
+    foreach ($name in 'repos.json', 'repos-deny.json') {
+      if (-not $snap[$name]) { continue }
+      $dst = Join-Path $base $name
+      [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($snap[$name].Path))
+      Write-Host "  $name written (sha256 $($snap[$name].Hash))"
+    }
+    # Last check right before the installer reads them.
+    foreach ($name in 'repos.json', 'repos-deny.json') {
+      if ($snap[$name] -and (Get-FileSha (Join-Path $base $name)) -ne $snap[$name].Hash) { throw "$name in $base changed after it was checked" }
     }
     Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
     & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld
@@ -217,14 +242,30 @@ if (-not $outcome) {
   if ($failure) {
     Write-Host "  FAILED: $failure" -ForegroundColor Red
     Step 'Roll back'
-    # Project lists first: put back what was there before this run (only where this run wrote).
+    # Project lists first: put back exactly what was there before this run, verified. A list that cannot be put back makes the
+    # result ROLLBACK INCOMPLETE whatever happens to the task (the durable copies stay, with the commands).
+    $listFails = @()
     foreach ($dst in @($listBackup.Keys)) {
+      $b = $listBackup[$dst]
       try {
-        if (-not (Test-Path -LiteralPath (Split-Path $dst -Parent))) { Write-Host "  $dst : its folder is gone (the installer removed it); nothing to put back." ; continue }
-        $b = $listBackup[$dst]
-        if ($b.Existed) { [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy)); Write-Host "  put back the previous $(Split-Path $dst -Leaf)" }
-        elseif (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Force; Write-Host "  removed $(Split-Path $dst -Leaf) (it did not exist before)" }
-      } catch { Write-Host "  could not put back ${dst}: $($_.Exception.Message)" -ForegroundColor Red }
+        if ($b.Existed) {
+          if (-not (Test-Path -LiteralPath (Split-Path $dst -Parent))) { throw 'its folder is gone (the installer removed it)' }
+          [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy))
+          if ((Get-FileSha $dst) -ne $b.Hash) { throw 'restored bytes differ' }
+          Write-Host "  put back the previous $(Split-Path $dst -Leaf)"
+        } elseif (Test-Path -LiteralPath $dst) {
+          Remove-Item -LiteralPath $dst -Force
+          if (Test-Path -LiteralPath $dst) { throw 'still present' }
+          Write-Host "  removed $(Split-Path $dst -Leaf) (it did not exist before)"
+        }
+      } catch {
+        Write-Host "  could not put back ${dst}: $($_.Exception.Message)" -ForegroundColor Red
+        $listFails += $(if ($b.Existed) { "New-Item -ItemType Directory -Force -Path '$(Split-Path $dst -Parent)'; Copy-Item -LiteralPath '$($b.Copy)' -Destination '$dst' -Force" } else { "Remove-Item -LiteralPath '$dst' -Force" })
+      }
+    }
+    if ($listFails.Count) {
+      Write-Host '  To put the project lists back, run in this admin window:' -ForegroundColor Red
+      $listFails | ForEach-Object { Write-Host "    $_" }
     }
     $verdict = 'ROLLBACK INCOMPLETE'
     try {
@@ -232,7 +273,7 @@ if (-not $outcome) {
       Show-State 'found' $s2
       if (-not $s2.Exists -and -not $s0.Exists) {
         Write-Host "  There was no task $task before this run and there is none now: nothing to restore."
-        Result 'ROLLED BACK (no task existed before; none exists now)' Yellow 1
+        if (-not $listFails.Count) { Result 'ROLLED BACK (no task existed before; none exists now)' Yellow 1 }
       } elseif (-not $s2.Exists) {
         $xml = Get-ChildItem -LiteralPath $taskBak -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
         Write-Host "  Task $task is missing and was not restored. Restore it in this admin window with:" -ForegroundColor Red
@@ -253,6 +294,7 @@ if (-not $outcome) {
           Write-Host '  your own worker logged a fresh CHECK.' -ForegroundColor Green
           Write-Host '  Left in place on purpose: the (disabled) worker user; re-running this command reuses it.'
           Show-StateSafe 'now'
+          if ($listFails.Count) { Result 'ROLLBACK INCOMPLETE (your own worker runs again, but the project lists were not all put back; commands above)' Red 1 }
           Result 'ROLLED BACK (your own worker is running again)' Yellow 1
         }
         Write-Host "  No fresh CHECK in $ownerLog within $WaitMinutes min, although your task is enabled and was started. Look at the log." -ForegroundColor Red

@@ -67,8 +67,7 @@ try {
   $hide = { param([string]$t) foreach ($k in $secrets) { if ($k) { $t = $t.Replace($k, '[redacted]') } }; $t }
   # One child process with ONE extra environment variable (the key it needs). Every known credential variable inherited
   # from this shell is removed first. stdout+stderr captured with a time limit.
-  $credVars = @('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
-    'CLAUDE_CODE_OAUTH_TOKEN', 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'ROUTINE_FIRE_TOKEN', 'OPENAI_API_KEY', 'MUSEOPS_PREFLIGHT_TEST_KEYS')
+  $credVars = $CredentialEnvVars # proof-lib.ps1: the same list Invoke-Gh drops
   function Invoke-Child([string]$File, [string]$Arguments, [hashtable]$Env, [string]$Dir, [int]$Seconds, [string[]]$DropEnv = $credVars) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $File; $psi.Arguments = $Arguments; $psi.WorkingDirectory = $Dir

@@ -36,6 +36,7 @@ function setup() {
   const action = join(d, 'dummy-action.ps1');
   writeFileSync(action, `Add-Content -LiteralPath '${log}' -Value '{"event":"CHECK","outcome":"NO_HARNESS_TASKS"}'\r\n`);
   writeFileSync(join(d, 'register.ps1'), REGISTER);
+  mkdirSync(join(d, 'seed')); writeFileSync(join(d, 'seed', 'repos.json'), '["a"]'); // the owner's seed project list
   // Fake preflight: records the call and its arguments; ZZ_PREFLIGHT=fail makes it fail.
   writeFileSync(join(d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny)
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine $Repos $Deny"
@@ -236,10 +237,15 @@ test('install-safe: test-only parameters need -TestMode, and -TestMode refuses a
 test('install-safe: preflight checks the SAME lists the installer will use (seed copy when ProgramData has none)', { skip }, () => {
   const ctx = setup();
   try {
-    mkdirSync(join(ctx.d, 'seed'));
-    writeFileSync(join(ctx.d, 'seed', 'repos.json'), '["a"]'); writeFileSync(join(ctx.d, 'seed', 'repos-deny.json'), '["s"]');
+    writeFileSync(join(ctx.d, 'seed', 'repos-deny.json'), '["s"]');
     const r = runSafe(ctx, { preflight: 'fail' });
-    assert.match(r.calls, new RegExp(`preflight PC2 ${join(ctx.d, 'seed', 'repos.json').replace(/\\/g, '\\\\')} ${join(ctx.d, 'seed', 'repos-deny.json').replace(/\\/g, '\\\\')}`), r.calls);
+    assert.ok(r.out.includes(`using repos.json from ${join(ctx.d, 'seed', 'repos.json')}`), r.out);
+    assert.ok(r.out.includes(`using repos-deny.json from ${join(ctx.d, 'seed', 'repos-deny.json')}`), r.out);
+    assert.match(r.calls, /preflight PC2 \S+\\install-stage-[0-9a-f]{32}\\repos\.json \S+\\install-stage-[0-9a-f]{32}\\repos-deny\.json/, r.calls);
+    // A ProgramData copy wins over the seed (the installer's own order).
+    mkdirSync(join(ctx.d, 'base')); writeFileSync(join(ctx.d, 'base', 'repos.json'), '["live"]');
+    const r2 = runSafe(ctx, { preflight: 'fail' });
+    assert.ok(r2.out.includes(`using repos.json from ${join(ctx.d, 'base', 'repos.json')}`), r2.out);
   } finally { cleanup(ctx); }
 });
 
@@ -292,4 +298,24 @@ test('worker-identity.ps1: -Update refuses a deny list that was not checked agai
   assert.match(s, /if \(\$Update\) \{\s*\$was = .*repos-deny|\$denyVerified/);
   assert.match(s, /if \(\$was -ne \$denyHash\) \{ throw 'repos-deny\.json changed since it was last checked/);
   assert.ok(s.indexOf("throw 'repos-deny.json changed") < s.indexOf('Stop-ExistingWorker\n} else {'), 'the check runs before the update switches anything off');
+});
+
+test('install-safe: unstaged lists are snapshotted and written back, so the installer reads the checked bytes; durable backup kept', { skip }, () => {
+  const ctx = setup();
+  try {
+    mkdirSync(join(ctx.d, 'base')); writeFileSync(join(ctx.d, 'base', 'repos.json'), '["live"]');
+    const r = runSafe(ctx, { install: 'success' });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(readFileSync(join(ctx.d, 'base', 'repos.json'), 'utf8'), '["live"]');
+    const bk = readdirSync(join(ctx.d, 'seed', 'list-backups'));
+    assert.equal(bk.length, 1); assert.equal(readFileSync(join(ctx.d, 'seed', 'list-backups', bk[0], 'repos.json'), 'utf8'), '["live"]');
+  } finally { cleanup(ctx); }
+});
+
+test('identity-child.ps1 reports the hash of the deny bytes it parsed; worker-identity records only that hash (static)', () => {
+  const c = readFileSync(join(here, '..', 'identity-child.ps1'), 'utf8');
+  assert.match(c, /\$db = \[IO\.File\]::ReadAllBytes\(\$denyFile\); \$denyHash = Get-BytesSha256 \$db; \$deny = @\(ConvertFrom-RepoListText/);
+  assert.match(c, /DENYHASH=\$denyHash/);
+  const w = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  assert.match(w, /if \(\$checked -ne \$denyHash\) \{ throw 'repos-deny\.json changed while the worker was checking it/);
 });
