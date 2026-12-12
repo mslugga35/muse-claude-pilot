@@ -51,6 +51,10 @@ param(
   [double]$WaitMinutes = 4,
   [double]$VerifyMinutes = 5,
   [double]$RemoveMinutes = 10,
+  # Hard limits for the two child scripts. A child still running then is stopped (with its child processes) and counted as
+  # failed, so the rollback always runs (a hung installer must never leave the owner's task switched off).
+  [double]$PreflightMinutes = 30,
+  [double]$InstallerMinutes = 60,
   # Test only (each one is rejected unless -TestMode; -TestMode refuses real task names, requires fake preflight AND installer
   # scripts, and refuses every path outside %TEMP%).
   [switch]$TestMode,
@@ -114,12 +118,15 @@ $restoreCmd = "Disable-ScheduledTask -TaskName '$task'; Enable-ScheduledTask -Ta
 # Keys typed ahead (an Enter pressed while a slow step ran, the line end of a paste) wait in the console input buffer and would
 # answer the next hidden prompt at once. Cleared before every prompt. No console (tests): nothing to clear.
 function Clear-TypeAhead { try { $Host.UI.RawUI.FlushInputBuffer() } catch { } }
+# Text to SecureString without binding the text to a cmdlet parameter (ConvertTo-SecureString -AsPlainText would put it in
+# PowerShell module logging / the event log where that is enabled).
+function New-SecureText([string]$Text) { $ss = New-Object Security.SecureString; foreach ($c in $Text.ToCharArray()) { $ss.AppendChar($c) }; $ss.MakeReadOnly(); return $ss }
 function ConvertFrom-Secure([Security.SecureString]$S) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($S); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
 # The 3 keys, asked once. A too-short or wrongly shaped entry is asked again (3 tries) instead of failing the whole run.
 function Read-InstallKeys {
   if ($TestMode -and $env:MUSEOPS_INSTALL_TEST_KEYS) {
     $tk = @($env:MUSEOPS_INSTALL_TEST_KEYS.Split(',')); Remove-Item Env:MUSEOPS_INSTALL_TEST_KEYS
-    return @($tk | ForEach-Object { ConvertTo-SecureString $_ -AsPlainText -Force })
+    return @($tk | ForEach-Object { New-SecureText $_ })
   }
   $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine]
   $ask = @(
@@ -139,18 +146,29 @@ function Read-InstallKeys {
     $ok
   }
 }
-# Runs a child script with the keys on its stdin (a private pipe). Its output still goes to this console, live. Returns its exit
-# code. -NonInteractive: a child that tried to prompt anyway fails at once instead of waiting or reading this pipe.
-function Invoke-WithKeys([string]$File, [string[]]$ArgList, [object[]]$Keys) {
+# Runs a child script with the keys on its stdin (a private pipe). Its output still goes to this console, live. -NonInteractive: a
+# child that tried to prompt anyway fails at once instead of waiting or reading this pipe. The 3 lines are far below the pipe
+# buffer, so writing them never waits on the child; the child reads them first thing. Returns @{ Code; Why }: Code is the exit
+# code, or -1 when the child had to be stopped at the time limit; Why says what went wrong besides a plain non-zero exit.
+function Invoke-WithKeys([string]$File, [string[]]$ArgList, [object[]]$Keys, [double]$Minutes) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $ps
   $psi.Arguments = (@('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$File`"") + @($ArgList | ForEach-Object { "`"$_`"" })) -join ' '
   $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true
   $p = [Diagnostics.Process]::Start($psi)
   $null = $p.Handle # PS 5.1: without touching Handle, ExitCode can stay empty after the process ends
-  try { foreach ($k in $Keys) { $p.StandardInput.WriteLine((ConvertFrom-Secure $k)) } } catch { } finally { try { $p.StandardInput.Close() } catch { } }
-  $p.WaitForExit()
-  return $p.ExitCode
+  $why = $null
+  try { foreach ($k in $Keys) { $p.StandardInput.WriteLine((ConvertFrom-Secure $k)) } } catch { $why = 'the keys could not be handed over (the child ended early)' } finally { try { $p.StandardInput.Close() } catch { } }
+  if (-not $p.WaitForExit([int]([Math]::Max(1, $Minutes) * 60000))) {
+    # Stop the child AND what it started (git, gh, claude...), then wait for it to be gone before anything else happens.
+    & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $p.Id /T /F 2>&1 | Out-Null
+    $null = $p.WaitForExit(60000)
+    return @{ Code = -1; Why = "it did not finish within $Minutes min and was stopped" }
+  }
+  $p.WaitForExit() # flush: the bounded wait can return before the exit code is final
+  $code = $p.ExitCode
+  if ($why -and $code -eq 0) { $code = 1 } # a run that never got its keys is a failure even if the child said 0
+  return @{ Code = $code; Why = $why }
 }
 
 # SID of a task principal ("user", "MACHINE\user" or a SID). $null when it does not resolve.
@@ -335,10 +353,15 @@ if (-not $outcome) {
   $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { Join-Path $stage 'no-repos-deny.json' }
   $noDeny = @(if ($NoDenyList) { '-NoDenyList' })
   Step 'Keys (asked ONCE; used by the preflight and the installer, never saved or shown)'
-  $keys = @(Read-InstallKeys)
-  $pfCode = Invoke-WithKeys $preflight (@('-Machine', $Machine, '-Repos', $pfRepos, '-Deny', $pfDeny, '-KeysFromStdin') + $noDeny) $keys
+  $pfCode = $null; $pfWhy = $null
+  try {
+    $keys = @(Read-InstallKeys)
+    $pf = Invoke-WithKeys $preflight (@('-Machine', $Machine, '-Repos', $pfRepos, '-Deny', $pfDeny, '-KeysFromStdin') + $noDeny) $keys $PreflightMinutes
+    $pfCode = $pf.Code; $pfWhy = $pf.Why
+  } catch { $pfCode = 1; $pfWhy = "the preflight could not be started: $($_.Exception.Message)" }
   if ($pfCode -ne 0) {
-    Write-Host "  Preflight failed (exit $pfCode). Nothing was switched off or changed." -ForegroundColor Red
+    if ($keys) { foreach ($k in $keys) { $k.Dispose() } }; $keys = $null
+    Write-Host "  Preflight failed (exit $pfCode$(if ($pfWhy) { "; $pfWhy" })). Nothing was switched off or changed." -ForegroundColor Red
     Show-StateSafe 'now'
     Result 'NOT INSTALLED (preflight failed; nothing was changed)' Red 1
   }
@@ -380,11 +403,15 @@ if (-not $outcome) {
     # Second-level precision is enough: worker log lines carry ISO timestamps; 2 s of slack for clock rounding.
     $installStartUtc = (Get-Date).ToUniversalTime().AddSeconds(-2)
     $instResult = Join-Path $stage 'installer-failure.txt'
-    $instCode = Invoke-WithKeys $installer (@('-Machine', $Machine, '-RestoreOld', '-KeysFromStdin', '-ResultFile', $instResult) + $noDeny) $keys
-    foreach ($k in $keys) { $k.Dispose() }; $keys = $null
-    if ($instCode -ne 0) {
-      $why = if (Test-Path -LiteralPath $instResult) { (Get-Content -LiteralPath $instResult -Raw).Trim() } else { 'no reason recorded (see the red lines above)' }
-      throw "the installer failed (exit $instCode): $why"
+    try { $inst = Invoke-WithKeys $installer (@('-Machine', $Machine, '-RestoreOld', '-KeysFromStdin', '-ResultFile', $instResult) + $noDeny) $keys $InstallerMinutes }
+    catch { $inst = @{ Code = 1; Why = "the installer could not be started: $($_.Exception.Message)" } }
+    finally { foreach ($k in $keys) { $k.Dispose() }; $keys = $null }
+    if ($inst.Code -ne 0) {
+      # The exit code stays the primary fact; the child's own reason (already masked by it) is added when it can be read.
+      $why = $inst.Why
+      if (-not $why) { try { $t = [IO.File]::ReadAllText($instResult).Trim(); if ($t) { $why = $t } } catch { } }
+      if (-not $why) { $why = 'no reason recorded (see the red lines above)' }
+      throw "the installer failed (exit $($inst.Code)): $why"
     }
     Step 'Verify (worker health, not job length)'
     $health = Test-WorkerHealth $installStartUtc

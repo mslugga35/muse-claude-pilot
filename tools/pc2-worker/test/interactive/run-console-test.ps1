@@ -6,6 +6,9 @@
 #   - Enter presses during the slow preflight (the 2026-12-12 failure) no longer reach any prompt;
 #   - the preflight and the REAL worker-identity.ps1 key path both receive the same 3 keys on stdin;
 #   - a failing installer's reason is shown with the rollback, and the run rolls back.
+# Input is sent only after the prompt it is meant for has appeared (until:), and the prompt/retry counts are exact, so junk that
+# reached a prompt would fail the run. NOT covered here: restoring a disabled owner task (this fixture has none and the test
+# copy stops before disabling anything); install-safe.test.js covers that path.
 # Safety: everything runs on a temp COPY. The copy of worker-identity.ps1 stops right after validating the keys (before any
 # change) and its -Remove path is disabled; install-safe.ps1 runs in -TestMode with ZZTEST task names and temp folders. Keys are
 # fake.
@@ -24,7 +27,7 @@ $fakeGh = 'github' + '_pat_fakecccccccccccccccccccccc'   # assembled at runtime 
 $env:ZZ_KEYS = "fakekey-crosswalk-aaaaaaaaaaaa,fakekey-claude-bbbbbbbbbbbbbbbbb,$fakeGh"
 if (-not $Steps) {
   # junk + Enters before the first prompt; key 1 pasted with a trailing LF; an empty Enter at prompt 2; 3 Enters during preflight.
-  $Steps = "w:300,e,e,t:junk,e,w:5000,t:fakekey-crosswalk-aaaaaaaaaaaa,e,lf,w:800,e,w:1200,t:fakekey-claude-bbbbbbbbbbbbbbbbb,e,w:800,t:$fakeGh,e,w:3000,e,w:1500,e,w:1500,e,w:40000"
+  $Steps = "w:300,e,e,t:junk,e,until:Paste the Crosswalk key,t:fakekey-crosswalk-aaaaaaaaaaaa,e,lf,until:Paste the Claude token,e,until:Paste it again,w:500,t:fakekey-claude-bbbbbbbbbbbbbbbbb,e,until:Paste the GitHub token,t:$fakeGh,e,until:checking (12 s),e,w:1500,e,w:1500,e,until:RESULT:,w:1000"
 }
 $hex = -join ((1..8) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
 $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$R\pc2-worker\install-safe.ps1`"", '-Machine', 'PC2', '-TestMode', '-NoRePin',
@@ -36,18 +39,23 @@ Set-Content -LiteralPath $cmd -Encoding ASCII -Value "@echo off`r`npowershell.ex
 $p = Start-Process cmd.exe -ArgumentList @('/c', "`"$cmd`"") -PassThru
 Start-Sleep -Seconds 2
 $screen = "$R\$Name.screen.txt"
-[void][Inject]::Run([uint32]$p.Id, "$Steps,dump:$screen")
+$injectRc = [Inject]::Run([uint32]$p.Id, $Steps)
+[void][Inject]::Run([uint32]$p.Id, "dump:$screen")
 Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
 $t = Get-Content -Raw $screen
+$n = { param($re) [regex]::Matches($t, $re).Count }
 $checks = [ordered]@{
-  'keys asked once (one Crosswalk prompt)'         = ([regex]::Matches($t, 'Paste the Crosswalk key').Count -ge 1 -and $t -notmatch 'asks for the 3 keys again')
-  'empty entry asked again'                        = ($t -match 'too short \(empty or cut off\)\. Paste it again')
+  'every milestone reached in time'                = ($injectRc -eq 0)
+  'Crosswalk key asked exactly once'               = ((& $n 'Paste the Crosswalk key') -eq 1)
+  'Claude token asked twice (one empty retry)'     = ((& $n 'Paste the Claude token') -eq 2)
+  'GitHub token asked exactly once'                = ((& $n 'Paste the GitHub token') -eq 1)
+  'exactly one retry (typed-ahead junk cleared)'   = ((& $n 'too short \(empty or cut off\)\. Paste it again') -eq 1)
   'preflight got the keys on stdin'                = ($t -match 'stub preflight\] keys via stdin=True match=True')
   'installer did not prompt'                       = ($t -match 'the keys you entered once at the start are used')
   'installer got the same keys on stdin'           = ($t -match 'TEST STOP after keys \(nothing changed\): 3 keys via stdin, match=True')
   'failure reason shown with the rollback'         = ($t -match 'the installer failed \(exit 1\): TEST STOP after keys')
-  'rolled back'                                    = ($t -match 'RESULT: ROLLED BACK')
+  'wrapper rolled back (no owner task here)'       = ($t -match 'RESULT: ROLLED BACK')
   'no key text on screen'                          = (-not ($env:ZZ_KEYS.Split(',') | Where-Object { $t.Contains($_) }))
 }
 $checks.GetEnumerator() | ForEach-Object { '{0} {1}' -f $(if ($_.Value) { 'PASS' } else { 'FAIL' }), $_.Key }

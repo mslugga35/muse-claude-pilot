@@ -33,6 +33,9 @@ $failed = New-Object System.Collections.Generic.List[string]
 function Fail([string]$Why) { $failed.Add($Why); Write-Host "  FAIL $Why" -ForegroundColor Red }
 function Pass([string]$What) { Write-Host "  PASS $What" -ForegroundColor Green }
 $secrets = @()
+# -KeysFromStdin: read the 3 keys before anything else runs, so no native program inherits the pipe with keys still in it.
+$stdinKeys = if ($KeysFromStdin) { @(foreach ($i in 1..3) { $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; $line.Trim() }) } else { $null }
+$line = $null
 try {
   if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' }
   foreach ($p in 'ClaudeExe', 'GhExe', 'BoardScript') { if ($PSBoundParameters.ContainsKey($p) -and -not $TestMode) { throw "-$p is for tests only (needs -TestMode)." } }
@@ -59,8 +62,8 @@ try {
 
   # Keys: same wording and order as worker-identity.ps1.
   if ($KeysFromStdin) {
-    $k1, $k2, $k3 = foreach ($i in 1..3) { $line = [Console]::In.ReadLine(); if ($null -eq $line) { throw 'The wrapper handed over fewer than 3 keys.' }; $line.Trim() }
-    $line = $null
+    if ($stdinKeys.Count -ne 3) { throw 'The wrapper handed over fewer than 3 keys.' }
+    $k1, $k2, $k3 = $stdinKeys; $stdinKeys = $null
   } elseif ($TestMode -and $env:MUSEOPS_PREFLIGHT_TEST_KEYS) {
     $tk = @($env:MUSEOPS_PREFLIGHT_TEST_KEYS.Split(',')); Remove-Item Env:MUSEOPS_PREFLIGHT_TEST_KEYS
     if ($tk.Count -ne 3) { throw 'MUSEOPS_PREFLIGHT_TEST_KEYS needs exactly 3 comma-separated values.' }

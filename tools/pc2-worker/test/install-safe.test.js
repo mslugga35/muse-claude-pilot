@@ -93,6 +93,7 @@ switch ($env:ZZ_INSTALL) {
     while ((Get-ScheduledTaskInfo -TaskName $env:ZZ_TASK).LastTaskResult -ne 0 -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
     'DONE (simulated)'; exit 0
   }
+  'hang' { 'hanging (simulated)'; Start-Sleep -Seconds 600; exit 0 }
   default { 'unknown mode'; exit 2 }
 }
 `);
@@ -162,6 +163,19 @@ test('install-safe (2): installer FAIL after disabling the owner task => rollbac
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /RESULT: INSTALLED/);
     ownerIs(ctx, /^Disabled\|/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: an installer that HANGS after disabling the owner task is stopped at -InstallerMinutes, then rolled back (owner re-enabled, fresh CHECK)', { skip }, () => {
+  const ctx = setup();
+  try {
+    const t0 = Date.now();
+    const r = runSafe(ctx, { install: 'hang', extra: ['-InstallerMinutes', '0.2'] });
+    assert.equal(r.code, 1, r.out);
+    assert.ok(Date.now() - t0 < 240000, 'the wrapper must not wait for the hung child');
+    assert.match(r.out, /the installer failed \(exit -1\): it did not finish within 0\.2 min and was stopped/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
+    ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
 });
 
@@ -366,6 +380,13 @@ test('installer key prompts: no second prompt in the wrapper path; typed-ahead k
   assert.match(s, /Invoke-WithKeys \$preflight .*'-KeysFromStdin'/);
   assert.doesNotMatch(s, /& \$ps [^\n]*-File \$(installer|preflight)/, 'a child that inherits the console would prompt again');
   assert.match(s, /RedirectStandardInput = \$true/);
+  // Keys never bound to a cmdlet parameter (module logging would record them); the stdin keys are read before anything runs.
+  for (const [name, src] of [['worker-identity', w], ['preflight', p], ['install-safe', s]]) assert.doesNotMatch(src, /ConvertTo-SecureString\s+\S+\s+-AsPlainText/, `${name} uses ConvertTo-SecureString -AsPlainText`);
+  assert.ok(w.indexOf('[Console]::In.ReadLine()') < w.indexOf('& git '), 'worker-identity reads the stdin keys before any git call');
+  assert.ok(p.indexOf('[Console]::In.ReadLine()') < p.indexOf('try {'), 'preflight reads the stdin keys first');
+  assert.match(w, /function Save-FailureReason[^\n]*Hide-Secrets/);
+  assert.doesNotMatch(w, /Write-Host "FAILED: \$failure"/, 'console FAILED lines must mask keys');
+  assert.match(s, /WaitForExit\(\[int\]/, 'child waits are bounded');
   assert.doesNotMatch(s, /RedirectStandardOutput = \$true[^\n]*\n[^\n]*Invoke-WithKeys/);
 });
 

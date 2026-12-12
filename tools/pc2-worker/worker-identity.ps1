@@ -34,7 +34,25 @@
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld,
   [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList)
 $ErrorActionPreference = 'Stop'
-function Save-FailureReason([string]$Why) { if ($ResultFile) { try { [IO.File]::WriteAllText($ResultFile, $Why) } catch { } } }
+# Text to SecureString without binding the text to a cmdlet parameter (ConvertTo-SecureString -AsPlainText would put it in
+# PowerShell module logging / the event log where that is enabled).
+function New-SecureText([string]$Text) { $ss = New-Object Security.SecureString; foreach ($c in $Text.ToCharArray()) { $ss.AppendChar($c) }; $ss.MakeReadOnly(); return $ss }
+$stdinKeys = $null
+if ($KeysFromStdin) {
+  # Read the 3 keys before ANYTHING else runs (git, gh, icacls...), so no native program inherits the pipe with keys still in it.
+  # The wrapper closes the pipe after the 3 lines; later programs see an empty stdin.
+  $stdinKeys = @(foreach ($i in 1..3) { $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; New-SecureText $line.Trim() })
+  $line = $null
+}
+# Failure text never carries key material: the known keys and anything shaped like a token are masked before it is shown or saved.
+function Hide-Secrets([string]$Text) {
+  if (-not $Text) { return $Text }
+  foreach ($k in @($stdinKeys) + @($k1, $k2, $k3)) {
+    if ($k -is [Security.SecureString] -and $k.Length -ge 8) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($k); try { $p = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }; if ($p) { $Text = $Text.Replace($p, '[redacted]') }; $p = $null }
+  }
+  return ($Text -replace 'github_pat_[A-Za-z0-9_]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{8,}', '[redacted]')
+}
+function Save-FailureReason([string]$Why) { if ($ResultFile) { try { [IO.File]::WriteAllText($ResultFile, (Hide-Secrets $Why)) } catch { } } }
 # Any error outside the install's own try/catch (checks before anything changes) still reports its reason, then stops (exit 1).
 trap { Save-FailureReason $_.Exception.Message; break }
 # Keys typed ahead (an Enter pressed while a slow step ran, or the line end of a paste) wait in the console's input buffer and
@@ -236,12 +254,8 @@ $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }
 Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin."
 if ($KeysFromStdin) {
   Write-Host '  (the keys you entered once at the start are used; nothing to type here)'
-  $k1, $k2, $k3 = foreach ($i in 1..3) {
-    $line = [Console]::In.ReadLine()
-    if ($null -eq $line) { throw 'The wrapper handed over fewer than 3 keys. Nothing changed.' }
-    ConvertTo-SecureString $line.Trim() -AsPlainText -Force
-    $line = $null
-  }
+  if ($stdinKeys.Count -ne 3) { throw 'The wrapper handed over fewer than 3 keys. Nothing changed.' }
+  $k1, $k2, $k3 = $stdinKeys
 } else {
 Clear-TypeAhead
 $k1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
@@ -276,7 +290,7 @@ try {
   Step "User $user"
   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
   $pwPlain = [Convert]::ToBase64String($bytes) + 'aZ9!'
-  $pw = ConvertTo-SecureString $pwPlain -AsPlainText -Force
+  $pw = New-SecureText $pwPlain
   if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Set-LocalUser -Name $user -Password $pw; Enable-LocalUser $user }
   else { New-LocalUser -Name $user -Password $pw -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Muse ops worker (standard automation user)' | Out-Null }
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user -ErrorAction SilentlyContinue
@@ -542,7 +556,7 @@ try {
     $failure = $_.Exception.Message
     Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null
     Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-    Write-Host "FAILED: $failure" -ForegroundColor Red
+    Write-Host "FAILED: $(Hide-Secrets $failure)" -ForegroundColor Red
     Write-Host 'The worker is switched off; its keys are kept. Fix the cause and run the same command again.'
     Save-FailureReason $failure
     exit 1
@@ -563,7 +577,7 @@ try {
     Disable-LocalUser $user -ErrorAction SilentlyContinue
     try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $u.SID.Value -Remove } catch { } # throws when it was never granted
   }
-  Write-Host "FAILED: $failure" -ForegroundColor Red
+  Write-Host "FAILED: $(Hide-Secrets $failure)" -ForegroundColor Red
   Write-Host "The worker user is disabled and $task is removed or switched off. Fix the cause and run this again (it reuses the user)."
   Save-FailureReason $failure
   exit 1
