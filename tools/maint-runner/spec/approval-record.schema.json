@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mslugga35/muse-claude-pilot/tools/maint-runner/spec/approval-record.schema.json",
+  "title": "museops.approval/1 - pointers to approvals of ONE manifest hash",
+  "description": "Anyone may write this file. It grants nothing by itself: the runner and the endpoint verify every pointer at its source (PROTOCOL.md section 4). At most the first 10 entries are read.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "manifest_sha256", "approvals"],
+  "properties": {
+    "schema": { "const": "museops.approval/1" },
+    "manifest_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "approvals": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "oneOf": [
+          { "type": "object", "additionalProperties": false, "required": ["type", "task"], "properties": { "type": { "const": "board-task" }, "task": { "type": "string", "pattern": "^[a-z0-9]{6}$" } } },
+          { "type": "object", "additionalProperties": false, "required": ["type", "path", "sha256"], "properties": { "type": { "const": "verdict-file" }, "path": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,120}\\.json$" }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } },
+          { "type": "object", "additionalProperties": false, "required": ["type", "task"], "properties": { "type": { "const": "owner-tap" }, "task": { "type": "string", "pattern": "^[a-z0-9]{6}$" } } },
+          { "type": "object", "additionalProperties": false, "required": ["type", "key_id", "signature"], "properties": { "type": { "const": "owner-signature" }, "key_id": { "type": "string" }, "signature": { "type": "string", "description": "base64 ed25519 over 'museops.approval/1\\n<sha256>\\n'" } } }
+        ]
+      }
+    }
+  }
+}
