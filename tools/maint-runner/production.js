@@ -1,0 +1,70 @@
+// Production wiring for host.js --cycle. Before anything runs, every trust root must be admin-owned and writable by nobody
+// else (trust.js aclProblems): the policy, allowed_signers, the trust folder and every file of the installed app. If any
+// check fails the host refuses to run at all (fail closed) and says why. Nothing here touches any user profile.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { parseJson } from './canon.js';
+import { readAcl, aclProblems, loadAllowedSigners, sshVerify, verifyOwnerStatement, icaclsApplier, defaultPowershell } from './trust.js';
+import { scheduledTaskExecutor } from './executor.js';
+import { fetchRepoFile, defaultInterpreters } from './host.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const APP_FILES = Object.freeze(['host.js', 'production.js', 'approvals.js', 'trust.js', 'journal.js', 'outcomes.js', 'canon.js', 'executor.js', 'step-shim.js',
+  'verify-statement.ps1', 'verify-statement-cli.ps1', 'steptask.ps1', 'secrets.ps1', path.join('..', 'pc2-worker', 'isolation.js')]);
+
+/** Required policy fields and their shapes (strict: a typo never silently weakens anything). */
+export function policyProblems(p) {
+  const e = [];
+  const keys = ['schema', 'machine', 'reviewers_required', 'allowed_repos', 'secrets', 'retry', 'max_attempts', 'interpreters', 'dirs', 'allowed_signers', 'job_user', 'job_sid', 'node', 'secret_store', 'employer_roots'];
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return ['policy is not an object'];
+  for (const k of Object.keys(p)) if (!keys.includes(k)) e.push(`unknown key ${k}`);
+  if (p.schema !== 'museops.runner-policy/2') e.push('schema');
+  if (!['PC1', 'PC2'].includes(p.machine)) e.push('machine');
+  if (!Number.isSafeInteger(p.reviewers_required) || p.reviewers_required < 1 || p.reviewers_required > 4) e.push('reviewers_required (1-4)');
+  if (!Array.isArray(p.allowed_repos) || !p.allowed_repos.every((r) => /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(r))) e.push('allowed_repos');
+  if (!p.secrets || typeof p.secrets !== 'object' || Object.keys(p.secrets).some((n) => !/^[A-Z][A-Z0-9_]{1,63}$/.test(n) || n.startsWith('MAINT_'))) e.push('secrets');
+  for (const d of ['secure', 'runs', 'inbox', 'outbox']) if (!p.dirs || typeof p.dirs[d] !== 'string' || !path.isAbsolute(p.dirs[d])) e.push(`dirs.${d}`);
+  if (typeof p.allowed_signers !== 'string' || !path.isAbsolute(p.allowed_signers)) e.push('allowed_signers');
+  if (!/^[A-Za-z0-9._-]+\\museops-job-pc[12]$/.test(String(p.job_user))) e.push('job_user');
+  if (!/^S-1-5-21-\d+-\d+-\d+-\d+$/.test(String(p.job_sid))) e.push('job_sid');
+  if (!Array.isArray(p.employer_roots)) e.push('employer_roots');
+  return e;
+}
+
+/** DPAPI LocalMachine store, admin-only folder, through secrets.ps1 (unchanged from v1). */
+function dpapiSecrets(store) {
+  return async (names) => {
+    if (!names.length) return {};
+    const r = spawnSync(defaultPowershell(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(HERE, 'secrets.ps1'), '-Action', 'Get', '-Store', store, '-Names', names.join(',')], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
+    if (r.status !== 0) throw new Error('secret store: a named secret is missing or not readable');
+    return parseJson(r.stdout);
+  };
+}
+
+export function productionDeps(policyFile) {
+  let policy;
+  try { policy = parseJson(fs.readFileSync(policyFile)); } catch (e) { return { ok: false, reason: `policy unreadable: ${e.message}` }; }
+  const pp = policyProblems(policy);
+  if (pp.length) return { ok: false, reason: `policy: ${pp.join(', ')}` };
+  const problems = [];
+  const check = (f, label) => problems.push(...aclProblems(readAcl(f), label));
+  check(policyFile, 'policy.json');
+  check(path.dirname(policyFile), 'trust folder');
+  check(policy.allowed_signers, 'allowed_signers');
+  for (const f of APP_FILES) check(path.join(HERE, f), f);
+  check(policy.dirs.secure, 'secure folder');
+  if (problems.length) return { ok: false, reason: problems.join('; ') };
+  try { loadAllowedSigners(policy.allowed_signers); } catch (e) { return { ok: false, reason: e.message }; }
+  return {
+    ok: true,
+    deps: {
+      policy, dirs: policy.dirs, allowedSigners: policy.allowed_signers, jobSid: policy.job_sid,
+      verify: { ssh: sshVerify, owner: verifyOwnerStatement },
+      executor: scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }),
+      fetchRepo: (r, c, f) => fetchRepoFile(r, c, f), secrets: dpapiSecrets(policy.secret_store), applyAcl: icaclsApplier(),
+      interp: { ...defaultInterpreters(), ...(policy.interpreters || {}) },
+    },
+  };
+}

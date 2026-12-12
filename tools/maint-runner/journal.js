@@ -1,14 +1,19 @@
-// Durable job state (spec/job-status.schema.json), the append-only audit log, and the single-instance lock.
-// Every write of a status file is temp + rename (atomic), so a crash or power cut never leaves half a status.
+// Durable runner state (DESIGN-v2.md sections 5-6), all under the admin-only secure\ folder:
+//   requests\<request_id>.bytes    the request exactly as ingested (immutable)
+//   requests\<request_id>.json     its record: state, code, retries, next_at, attempts, run_id, history
+//   runs\<run_id>\run.json         the active/finished run: verified statement, phase, launch handle, deadlines, cause
+//   runs\<run_id>\pristine\<file>  the verified script bytes (what recovery runs; never re-fetched)
+//   grants.json                    counters for verify-statement.ps1: seq per job id, runs per id@seq, disabled ids, last_seen
+//   audit.jsonl                    append-only, redacted
+// Every record write is temp + rename, so a crash or power cut never leaves half a record.
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseJson } from './canon.js';
 
-export const TERMINAL = ['succeeded', 'failed', 'rolled-back', 'rollback-failed', 'refused'];
+export const FINAL = Object.freeze(['succeeded', 'failed', 'rolled-back', 'rollback-failed', 'refused', 'interrupted']);
+export const REQUEST_ID = /^[a-z0-9][a-z0-9-]{5,63}$/;
 
-/**
- * Token shapes, as in wake-poller/lib.js redact(), except that 40/64-hex commit and manifest hashes stay readable (they are
- * the evidence). Any other run of 32+ token characters is treated as a secret.
- */
+/** Token shapes (as wake-poller redact()); 40/64-hex commit and content hashes stay readable (they are the evidence). */
 export function redactBase(value) {
   return String(value)
     .replace(/sk-ant-[\w-]+/g, 'sk-ant-[REDACTED]')
@@ -16,73 +21,116 @@ export function redactBase(value) {
     .replace(/\b(ghp|gho|ghs|ghu|github_pat|xox[abprs]|sk|rk|whsec)_[A-Za-z0-9_]{8,}/g, '[REDACTED]')
     .replace(/[A-Za-z0-9_+=]{32,}/g, (m) => (/^[0-9a-f]{40}$|^[0-9a-f]{64}$/.test(m) ? m : '[REDACTED]'));
 }
-
 /** Redact known secret values first (exact match), then generic token shapes. */
 export function redactWith(secrets) {
   const vals = [...new Set(Object.values(secrets || {}).map(String).filter((v) => v.length >= 4))].sort((a, b) => b.length - a.length);
-  return (text) => {
-    let s = String(text);
-    for (const v of vals) s = s.split(v).join('[SECRET]');
-    return redactBase(s);
-  };
+  return (text) => { let s = String(text); for (const v of vals) s = s.split(v).join('[SECRET]'); return redactBase(s); };
 }
 
+export function writeAtomic(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, file);
+}
+const readJson = (f) => { try { return parseJson(fs.readFileSync(f)); } catch { return null; } };
+
 export class Journal {
-  constructor(dataDir, { now = () => new Date() } = {}) {
-    this.dir = dataDir; this.now = now;
-    this.jobsDir = path.join(dataDir, 'jobs');
-    this.logFile = path.join(dataDir, 'logs', 'audit.jsonl');
-    fs.mkdirSync(this.jobsDir, { recursive: true });
-    fs.mkdirSync(path.dirname(this.logFile), { recursive: true });
+  constructor(secureDir, { now = () => new Date() } = {}) {
+    this.dir = secureDir; this.now = now;
+    for (const d of ['requests', 'runs']) fs.mkdirSync(path.join(secureDir, d), { recursive: true });
   }
-  /** Append-only audit line. Redaction is applied to the whole serialized line. */
-  audit(event, fields = {}, redact = redactWith({})) {
-    const line = redact(JSON.stringify({ ts: this.now().toISOString(), event, ...fields }));
-    fs.appendFileSync(this.logFile, `${line}\n`);
+  iso() { return this.now().toISOString(); }
+  audit(event, fields = {}, redact = redactBase) {
+    fs.appendFileSync(path.join(this.dir, 'audit.jsonl'), `${redact(JSON.stringify({ ts: this.iso(), event, ...fields }))}\n`);
   }
-  jobDir(hash) { return path.join(this.jobsDir, hash); }
-  read(hash) {
-    try { return JSON.parse(fs.readFileSync(path.join(this.jobDir(hash), 'status.json'), 'utf8')); } catch { return null; }
+  auditLines() { try { return fs.readFileSync(path.join(this.dir, 'audit.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } }
+
+  // ----- requests -----
+  reqFile(id) { if (!REQUEST_ID.test(id)) throw new Error('bad request id'); return path.join(this.dir, 'requests', `${id}.json`); }
+  request(id) { return readJson(this.reqFile(id)); }
+  requestBytes(id) { return fs.readFileSync(path.join(this.dir, 'requests', `${id}.bytes`)); }
+  addRequest(id, bytes, sha) {
+    fs.writeFileSync(path.join(this.dir, 'requests', `${id}.bytes`), bytes, { flag: 'wx' });
+    return this.saveRequest({ request_id: id, sha256: sha, state: 'received', retries: 0, attempts: 0, received_at: this.iso(), history: [] });
   }
-  write(hash, status) {
-    const d = this.jobDir(hash);
-    fs.mkdirSync(d, { recursive: true });
-    const f = path.join(d, 'status.json');
-    const next = { schema: 'museops.status/1', ...status, updated_at: this.now().toISOString() };
-    fs.writeFileSync(`${f}.tmp`, JSON.stringify(next, null, 2));
-    fs.renameSync(`${f}.tmp`, f);
-    return next;
+  saveRequest(rec) { writeAtomic(this.reqFile(rec.request_id), JSON.stringify(rec, null, 1)); return rec; }
+  updateRequest(id, patch, note) {
+    const r = { ...this.request(id), ...patch };
+    if (note) r.history = [...(r.history || []).slice(-30), { at: this.iso(), ...note }];
+    return this.saveRequest(r);
   }
-  update(hash, patch) { return this.write(hash, { ...(this.read(hash) || {}), ...patch }); }
-  all() {
+  requests() {
     let names = [];
-    try { names = fs.readdirSync(this.jobsDir); } catch { /* none */ }
-    return names.filter((n) => /^[0-9a-f]{64}$/.test(n)).map((n) => this.read(n)).filter(Boolean);
+    try { names = fs.readdirSync(path.join(this.dir, 'requests')); } catch { /* none */ }
+    return names.filter((n) => n.endsWith('.json')).map((n) => readJson(path.join(this.dir, 'requests', n))).filter(Boolean);
   }
+  /** Oldest request that may start now: received, or waiting whose next_at has passed. */
+  nextReady() {
+    const t = this.now().getTime();
+    return this.requests()
+      .filter((r) => r.state === 'received' || (r.state === 'waiting' && Date.parse(r.next_at) <= t))
+      .sort((a, b) => Date.parse(a.received_at) - Date.parse(b.received_at) || a.request_id.localeCompare(b.request_id))[0] || null;
+  }
+
+  // ----- runs -----
+  runDir(runId) { if (!/^[a-z0-9][a-z0-9-]{5,80}$/.test(runId)) throw new Error('bad run id'); return path.join(this.dir, 'runs', runId); }
+  run(runId) { return readJson(path.join(this.runDir(runId), 'run.json')); }
+  saveRun(run) { writeAtomic(path.join(this.runDir(run.run_id), 'run.json'), JSON.stringify(run, null, 1)); return run; }
+  updateRun(runId, patch) { return this.saveRun({ ...this.run(runId), ...patch }); }
+  pristinePath(runId, name) { return path.join(this.runDir(runId), 'pristine', name); }
+  /** The one run that is not finished (one job at a time per PC). */
+  activeRun() {
+    let names = [];
+    try { names = fs.readdirSync(path.join(this.dir, 'runs')); } catch { /* none */ }
+    const open = names.map((n) => readJson(path.join(this.dir, 'runs', n, 'run.json'))).filter((r) => r && !FINAL.includes(r.state));
+    return open.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))[0] || null;
+  }
+
+  // ----- grant counters (input to verify-statement.ps1, kept by the host) -----
+  grants() { return readJson(path.join(this.dir, 'grants.json')) || { seq: {}, runs: {}, disabled: {}, last_seen: null }; }
+  saveGrants(g) { writeAtomic(path.join(this.dir, 'grants.json'), JSON.stringify(g, null, 1)); return g; }
+  /** The clock may only move forward (verify-statement refuses a clock more than 5 min behind last_seen). */
+  touchClock() {
+    const g = this.grants(); const now = this.iso().replace(/\.\d{3}Z$/, 'Z');
+    if (!g.last_seen || Date.parse(now) > Date.parse(g.last_seen)) { g.last_seen = now; this.saveGrants(g); }
+    return g;
+  }
+  /**
+   * The State hashtable for Test-RunnerStatement, scoped to ONE job id: seq replay/downgrade is judged per job id (an older
+   * version of the same job never runs after a newer one) and runs are counted per id@seq (a newly signed version starts at
+   * zero). A catalog signed in one batch can therefore be used in any order.
+   */
+  verifierState(jobId, seq) {
+    const g = this.grants();
+    const known = Number.isSafeInteger(g.seq[jobId]) ? g.seq[jobId] : null;
+    const st = { max_seq: { job: known || 0 }, job_seq: {}, job_runs: {}, failed: [] };
+    if (g.last_seen) st.last_seen = g.last_seen;
+    if (known !== null) { st.job_seq[jobId] = known; st.job_runs[jobId] = g.runs[`${jobId}@${seq}`] || 0; }
+    return st;
+  }
+  recordSeq(jobId, seq) { const g = this.grants(); if (!(g.seq[jobId] >= seq)) g.seq[jobId] = seq; return this.saveGrants(g); }
+  countRun(jobId, seq) { const g = this.grants(); const k = `${jobId}@${seq}`; g.runs[k] = (g.runs[k] || 0) + 1; this.saveGrants(g); return g.runs[k]; }
+  runsOf(jobId, seq) { return this.grants().runs[`${jobId}@${seq}`] || 0; }
+  disable(jobId, seq, reason) { const g = this.grants(); g.disabled[jobId] = { seq, reason, at: this.iso() }; return this.saveGrants(g); }
+  disabledSeq(jobId) { const d = this.grants().disabled[jobId]; return d ? d.seq : 0; }
 }
 
 /**
- * Single-instance lock with a heartbeat. A directory (mkdir is atomic) holding owner.json {token, pid, beat}. A healthy
- * long job keeps beating; a lock whose beat is older than staleMs belongs to a broker that died (crash, reboot) and is
- * taken over by atomic rename. Returns { release, beat } or null when another live broker holds it.
+ * Single-instance lock with a heartbeat. A directory (mkdir is atomic) holding owner.json {token, pid, beat}. A lock whose
+ * beat is older than staleMs belongs to a host that died (crash, reboot) and is taken over by atomic rename.
  */
 export function acquireLock(dir, { now = () => new Date(), staleMs = 120000 } = {}) {
-  const lock = path.join(dir, 'broker.lock');
+  const lock = path.join(dir, 'host.lock');
   const token = `${process.pid}-${Math.random().toString(36).slice(2)}`;
   const own = () => path.join(lock, 'owner.json');
-  const writeOwner = () => {
-    fs.writeFileSync(`${own()}.tmp`, JSON.stringify({ token, pid: process.pid, beat: now().toISOString() }));
-    fs.renameSync(`${own()}.tmp`, own());
-  };
+  const writeOwner = () => writeAtomic(own(), JSON.stringify({ token, pid: process.pid, beat: now().toISOString() }));
   for (let i = 0; i < 2; i += 1) {
     try {
       fs.mkdirSync(lock);
       writeOwner();
       const mine = () => { try { return JSON.parse(fs.readFileSync(own(), 'utf8')).token === token; } catch { return false; } };
-      return {
-        beat: () => { if (mine()) writeOwner(); },
-        release: () => { if (mine()) fs.rmSync(lock, { recursive: true, force: true }); },
-      };
+      return { beat: () => { if (mine()) writeOwner(); }, release: () => { if (mine()) fs.rmSync(lock, { recursive: true, force: true }); } };
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
       let beat = NaN;

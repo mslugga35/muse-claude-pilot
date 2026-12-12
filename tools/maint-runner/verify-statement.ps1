@@ -9,7 +9,9 @@
 # Kinds:
 #   release    {kind, seq, repo, commit, files, rollout, soak_minutes, not_before, expires}                         (v5)
 #   job        {kind, id, seq, pcs, repo, commit, entry, args, preflight, verify, rollback, files, timeout_min,
-#               max_runs, not_before, expires}                                                                     (v6 E2)
+#               max_runs, not_before, expires, run_as, secrets}                                                    (v6 E2)
+#              run_as  = "job" (standard user museops-job-<pc>) | "system"          (runner v2, DESIGN-v2.md 4.1)
+#              secrets = [NAME, ...] secret names only, values never in a statement   (runner v2, DESIGN-v2.md 4.1)
 #   credential {kind, seq, name, pcs, not_before, expires}  (the VALUE is typed locally by the owner, never in a statement)
 # files = { "<repo-relative path>": "<sha256 hex>" } and must cover every path the statement names; the runner fetches each file by
 # commit and refuses any byte that does not match.
@@ -18,7 +20,7 @@ Set-StrictMode -Version 2
 
 $script:RunnerKinds = @{
   release    = @('kind', 'seq', 'repo', 'commit', 'files', 'rollout', 'soak_minutes', 'not_before', 'expires')
-  job        = @('kind', 'id', 'seq', 'pcs', 'repo', 'commit', 'entry', 'args', 'preflight', 'verify', 'rollback', 'files', 'timeout_min', 'max_runs', 'not_before', 'expires')
+  job        = @('kind', 'id', 'seq', 'pcs', 'repo', 'commit', 'entry', 'args', 'preflight', 'verify', 'rollback', 'files', 'timeout_min', 'max_runs', 'not_before', 'expires', 'run_as', 'secrets')
   credential = @('kind', 'seq', 'name', 'pcs', 'not_before', 'expires')
 }
 $script:RunnerMaxBytes = 65536
@@ -190,6 +192,13 @@ function Test-RunnerStatement {
       foreach ($a in $args_) { if ($a -isnot [string] -or $a.Length -gt 1024 -or $a -match '[\x00-\x1f]') { return New-RunnerResult $false 'args must be plain strings' } }
       if (-not (Test-RunnerInt $o.timeout_min 1 240)) { return New-RunnerResult $false 'timeout_min must be 1-240' }
       if (-not (Test-RunnerInt $o.max_runs 1 100000)) { return New-RunnerResult $false 'max_runs must be >= 1' }
+      # runner v2: who the steps run as, and which secret NAMES they may receive (both visible to the owner when signing)
+      if ($o.run_as -isnot [string] -or $o.run_as -cnotin 'job', 'system') { return New-RunnerResult $false 'run_as must be "job" or "system"' }
+      if ($o.secrets -isnot [array] -and $null -ne $o.secrets) { return New-RunnerResult $false 'secrets must be a list' }
+      $sec = @($o.secrets | Where-Object { $null -ne $_ })
+      if ($sec.Count -gt 16) { return New-RunnerResult $false 'too many secrets' }
+      foreach ($n in $sec) { if ($n -isnot [string] -or $n -cnotmatch '^[A-Z][A-Z0-9_]{1,63}$' -or $n.StartsWith('MAINT_')) { return New-RunnerResult $false 'secret names must be UPPER_CASE and not MAINT_*' } }
+      if (@($sec | Select-Object -Unique).Count -ne $sec.Count) { return New-RunnerResult $false 'duplicate secret name' }
       $known = if ($State['job_seq']) { $State['job_seq'][$o.id] } else { $null }
       if ($null -ne $known) {
         if ([long]$o.seq -ne [long]$known) { if ([long]$o.seq -le $maxSeq) { return New-RunnerResult $false 'stale seq for this job id' } }

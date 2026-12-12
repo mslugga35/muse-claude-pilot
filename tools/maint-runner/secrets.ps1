@@ -1,13 +1,13 @@
 # Named secrets for the maintenance runner. Windows PowerShell 5.1.
 # One file per name: <Store>\<Name>.bin = DPAPI (LocalMachine scope, per-name entropy). The folder ACL is the access control:
-#   store\broker  Administrators + SYSTEM full, the broker identity READ   (job secrets + the broker's read-only board key)
-#   store\system  Administrators + SYSTEM only                             (the JEA endpoint's own read-only board key)
-# Manifests name secrets; values never appear in manifests, logs or command lines.
+#   runner v2: <Data>\secure\store-system, Administrators + SYSTEM only. The host (SYSTEM) reads the names a signed statement
+#   lists and hands them to that one step only (DESIGN-v2.md section 6). Statements name secrets; values never appear in
+#   statements, requests, logs or command lines.
 #
 #   Owner, once per secret (admin PowerShell, hidden prompt):
-#     powershell -NoProfile -ExecutionPolicy Bypass -File secrets.ps1 -Action Set -Store C:\ProgramData\MuseOps\Maint\store\broker -Name GITHUB_READ
+#     powershell -NoProfile -ExecutionPolicy Bypass -File secrets.ps1 -Action Set -Store C:\ProgramData\MuseOps\Runner\secure\store-system -Name GITHUB_READ
 #   Rotate = Set again. Remove: -Action Remove. List names (never values): -Action List.
-#   The broker (non-interactive): -Action Get -Names A,B  -> one JSON object on stdout.
+#   The host (non-interactive): -Action Get -Names A,B  -> one JSON object on stdout.
 param(
   [Parameter(Mandatory)][ValidateSet('Get', 'Set', 'Remove', 'List')][string]$Action,
   [Parameter(Mandatory)][string]$Store,

@@ -44,7 +44,7 @@ function verify(p, { machine = 'PC2', state = '@{}', now = NOW, sig = p + '.sig'
 const job = (o = {}) => ({ kind: 'job', id: 'restart-worker', seq: 5, pcs: ['PC2'], repo: 'mslugga35/muse-claude-pilot', commit: COMMIT,
   entry: 'jobs/restart.ps1', args: ['-Quiet'], preflight: null, verify: 'jobs/verify.ps1', rollback: null,
   files: { 'jobs/restart.ps1': SHA, 'jobs/verify.ps1': SHA }, timeout_min: 10, max_runs: 3,
-  not_before: '2026-12-11T00:00:00Z', expires: '2026-12-31T00:00:00Z', ...o });
+  not_before: '2026-12-11T00:00:00Z', expires: '2026-12-31T00:00:00Z', run_as: 'job', secrets: [], ...o });
 
 test('setup keys', { skip }, () => { setup(); });
 
@@ -106,6 +106,17 @@ test('release: rollout, failed seq never retried, replay/downgrade refused', { s
   assert.match(verify(p, { state: "@{ failed = @('release:12') }" }).reason, /never retried/);
   assert.match(verify(p, { state: '@{ max_seq = @{ release = 12 } }' }).reason, /replay or downgrade/);
   assert.match(verify(sign('rel1.json', { ...rel, rollout: ['PC1'] }), { machine: 'PC2' }).reason, /not for PC2/);
+});
+
+test('runner v2 fields: run_as and secret names are required and strict', { skip }, () => {
+  assert.ok(verify(sign('ra.json', job({ run_as: 'system', secrets: ['DEMO_TOKEN'] }))).ok);
+  assert.match(verify(sign('ra1.json', job({ run_as: 'admin' }))).reason, /run_as must be/);
+  const m = job(); delete m.run_as;
+  assert.match(verify(sign('ra2.json', m)).reason, /missing field: run_as/);
+  assert.match(verify(sign('se1.json', job({ secrets: ['MAINT_BOARD_READ_KEY'] }))).reason, /not MAINT_/);
+  assert.match(verify(sign('se2.json', job({ secrets: ['lower'] }))).reason, /UPPER_CASE/);
+  assert.match(verify(sign('se3.json', job({ secrets: ['A_B', 'A_B'] }))).reason, /duplicate secret/);
+  assert.match(verify(sign('se4.json', job({ secrets: 'A_B' }))).reason, /secrets must be a list/);
 });
 
 test('cleanup', { skip }, () => { rmSync(d, { recursive: true, force: true }); });

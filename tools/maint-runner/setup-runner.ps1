@@ -1,0 +1,249 @@
+# ONE-TIME owner setup of the maintenance runner v2 on one PC (DESIGN-v2.md section 8). ADMIN Windows PowerShell 5.1.
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\maint-runner\setup-runner.ps1 -Machine PC2 `
+#     -OwnerPublicKey 'ssh-ed25519 AAAA... museops-owner' `
+#     -ReviewerKeys @{ 'reviewer-pc1' = 'ssh-ed25519 AAAA...'; 'reviewer-pc2' = 'ssh-ed25519 AAAA...' }
+#   ... -Uninstall      undo every recorded step (job history kept)
+#
+# Steps (each recorded in secure\setup-record.json; a failure undoes every recorded step):
+#   1 Preflight: admin, PS 5.1, admin-owned node.exe, ssh-keygen, the OWNER key (required) and >= 2 distinct reviewer keys.
+#   2 Code  -> %ProgramFiles%\MuseOps\Runner\app (Administrators/SYSTEM write, others read).
+#   3 Job account museops-job-<pc>: standard user, random password never stored or shown (steps run as S4U tasks).
+#   4 Data  %ProgramData%\MuseOps\Runner: trust\ (admin-owned, read-only to everyone else), secure\ (Administrators+SYSTEM
+#     only), runs\ (the host grants the job account one run at a time), inbox\ (owner may write requests), outbox\ (read).
+#   5 Trust: allowed_signers (owner + reviewer keys, each with its namespaces) and policy.json, owned by Administrators.
+#   6 Employer isolation: an explicit inherited DENY for the job account on every employer folder (prior ACL saved).
+#   7 Task \MuseOps-Runner-<PC> as SYSTEM: at startup + every 5 minutes, one instance.
+#   8 Verify: trust files pass the host's own ACL check, the deny ACEs are present, one host cycle completes.
+# It never opens a remoting endpoint (no WinRM, no JEA) and never touches any user's Claude Code configuration.
+param(
+  [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
+  [string]$OwnerPublicKey,
+  [hashtable]$ReviewerKeys = @{},
+  [ValidateRange(1, 4)][int]$ReviewersRequired = 1,
+  [string[]]$EmployerRoots = @(),
+  [switch]$Uninstall,
+  [string]$NodeExe = (Join-Path $env:ProgramFiles 'nodejs\node.exe'),
+  # Tests only: everything under -TestRoot (must be under %TEMP%); no account, no ACL change, no task. -TestProfile stands
+  # in for the owner's profile when looking for employer folders.
+  [switch]$TestMode, [string]$TestRoot, [string]$TestProfile
+)
+$ErrorActionPreference = 'Stop'
+function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
+function Done([string]$Word, [string]$Color, [int]$Code) { Write-Host "RESULT: $Word" -ForegroundColor $Color; exit $Code }
+$NotInstalled = 'NOT INSTALLED (nothing was changed)'
+
+if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this with Windows PowerShell 5.1 (powershell.exe).' -ForegroundColor Red; Done $NotInstalled Red 1 }
+$pc = $Machine.ToLower()
+$jobUser = "museops-job-$pc"
+$taskName = "MuseOps-Runner-$Machine"
+$src = Split-Path $PSScriptRoot -Parent # tools\
+$profileDir = $env:USERPROFILE
+if ($TestMode) {
+  $tmp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+  if (-not $TestRoot -or -not ([IO.Path]::GetFullPath($TestRoot)).StartsWith($tmp, [StringComparison]::OrdinalIgnoreCase)) { Write-Host "TestMode needs -TestRoot under $tmp" -ForegroundColor Red; Done $NotInstalled Red 1 }
+  $prog = Join-Path $TestRoot 'ProgramFiles\MuseOps\Runner'; $data = Join-Path $TestRoot 'ProgramData\MuseOps\Runner'
+  if ($TestProfile) { $profileDir = $TestProfile }
+  $taskName = "MuseOps-ZZTEST-Runner-$Machine"
+  Write-Host "TEST MODE under $TestRoot (no account, no ACL change, no task)" -ForegroundColor Yellow
+} else {
+  if ($TestRoot -or $TestProfile) { Write-Host '-TestRoot / -TestProfile need -TestMode.' -ForegroundColor Red; Done $NotInstalled Red 1 }
+  $prog = Join-Path $env:ProgramFiles 'MuseOps\Runner'; $data = Join-Path $env:ProgramData 'MuseOps\Runner'
+}
+$app = Join-Path $prog 'app'
+$trust = Join-Path $data 'trust'; $secure = Join-Path $data 'secure'
+$recordFile = Join-Path $secure 'setup-record.json'
+$ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$keyLine = '^ssh-ed25519 ([A-Za-z0-9+/]{68})(\s+[\x21-\x7e ]{0,80})?$'
+$A = '*S-1-5-32-544:(OI)(CI)F'; $S = '*S-1-5-18:(OI)(CI)F'
+$plan = New-Object System.Collections.Generic.List[string] # TestMode: what would have been changed
+
+function Save-Record($r) { New-Item -ItemType Directory -Force -Path $secure | Out-Null; $r | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $recordFile -Encoding UTF8 }
+function Invoke-Icacls([string[]]$IcArgs) {
+  if ($TestMode) { $plan.Add('icacls ' + ($IcArgs -join ' ')); return }
+  & (Join-Path $env:SystemRoot 'System32\icacls.exe') @IcArgs | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "icacls exit $LASTEXITCODE on $($IcArgs[0])" }
+}
+function Write-NoBom([string]$Path, [string]$Text) { [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding $false)) }
+
+function Undo-Setup($r) {
+  $ok = $true
+  $steps = @($r.steps); [array]::Reverse($steps)
+  foreach ($s in $steps) {
+    try {
+      switch ($s) {
+        'task' { if (-not $TestMode) { Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue } }
+        'deny' {
+          foreach ($e in @($r.employer)) {
+            if ($TestMode) { continue }
+            & (Join-Path $env:SystemRoot 'System32\icacls.exe') (Split-Path $e.root -Parent) /restore $e.backup | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "could not restore the ACL of $($e.root)" }
+          }
+        }
+        'jobuser' { if (-not $TestMode) { $u = Get-LocalUser -Name $jobUser -ErrorAction SilentlyContinue; if ($u) { & (Join-Path $src 'pc2-worker\logon-right.ps1') -Sid $u.SID.Value -Remove; Remove-LocalUser -Name $jobUser } } }
+        'data' {
+          $keep = Join-Path (Split-Path $data -Parent) "Runner-removed-$(Get-Date -Format yyyyMMdd-HHmmss)"
+          New-Item -ItemType Directory -Force -Path $keep | Out-Null
+          foreach ($d in 'secure', 'outbox') { $p = Join-Path $data $d; if (Test-Path $p) { Move-Item -LiteralPath $p -Destination (Join-Path $keep $d) } }
+          Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host "  Kept the journal and results in $keep"
+        }
+        'code' { Remove-Item -LiteralPath $prog -Recurse -Force -ErrorAction SilentlyContinue }
+      }
+      Write-Host "  undone: $s"
+    } catch { $ok = $false; Write-Host "  COULD NOT UNDO $s : $($_.Exception.Message)" -ForegroundColor Red }
+  }
+  return $ok
+}
+
+if ($Uninstall) {
+  if (-not $TestMode -and -not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Done 'NOT REMOVED (run as Administrator)' Red 1 }
+  if (-not (Test-Path $recordFile)) { Done 'NOTHING TO REMOVE (no setup record)' Yellow 0 }
+  Step "Removing the maintenance runner from $Machine"
+  if (Undo-Setup (Get-Content -LiteralPath $recordFile -Raw | ConvertFrom-Json)) { Done 'REMOVED' Green 0 } else { Done 'REMOVAL INCOMPLETE (see the lines above)' Red 2 }
+}
+
+# ---- 1 preflight (read-only) ----
+Step '1 Preflight'
+$bad = @()
+if (-not $TestMode -and -not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $bad += 'run as Administrator' }
+if (-not (Test-Path -LiteralPath $NodeExe -PathType Leaf)) { $bad += "node.exe not found at $NodeExe" }
+elseif (-not $TestMode -and -not ([IO.Path]::GetFullPath($NodeExe)).StartsWith($env:ProgramFiles, [StringComparison]::OrdinalIgnoreCase)) { $bad += 'node.exe must be the admin-owned install under Program Files' }
+$keygen = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
+if (-not (Test-Path -LiteralPath $keygen -PathType Leaf)) { $bad += 'Windows OpenSSH ssh-keygen.exe is missing (Settings > Optional features > OpenSSH Client)' }
+# The owner's phone key is the trust root for every job: no key, no install.
+$om = if ($OwnerPublicKey) { [regex]::Match($OwnerPublicKey.Trim(), $keyLine) } else { $null }
+if (-not $om -or -not $om.Success) { $bad += '-OwnerPublicKey is required: the ssh-ed25519 public key line from the owner''s phone (ssh-keygen -t ed25519 -C museops-owner)' }
+$keys = @{}
+foreach ($k in $ReviewerKeys.Keys) {
+  $m = [regex]::Match(([string]$ReviewerKeys[$k]).Trim(), $keyLine)
+  if ([string]$k -cnotmatch '^reviewer-[a-z0-9][a-z0-9-]{0,39}$') { $bad += "reviewer name $k must look like reviewer-pc1" }
+  elseif (-not $m.Success) { $bad += "reviewer key for $k is not an ssh-ed25519 public key line" }
+  else { $keys[[string]$k] = $m.Groups[1].Value }
+}
+if ($keys.Count -lt ($ReviewersRequired + 1)) { $bad += "needs at least $($ReviewersRequired + 1) reviewer keys (an author plus $ReviewersRequired independent reviewer(s))" }
+$all = @($keys.Values) + @(if ($om -and $om.Success) { $om.Groups[1].Value })
+if (@($all | Select-Object -Unique).Count -ne $all.Count) { $bad += 'every key must be different: one key = one principal (and the owner key is never a reviewer key)' }
+if (-not $TestMode -and (Test-Path $recordFile)) { $bad += "already installed ($recordFile); run -Uninstall first" }
+foreach ($p in $prog, $data) { if (Test-Path -LiteralPath $p) { $bad += "$p already exists (not made by this setup)" } }
+if (-not $TestMode) {
+  if (Get-LocalUser -Name $jobUser -ErrorAction SilentlyContinue) { $bad += "local user $jobUser already exists" }
+  if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { $bad += "task $taskName already exists" }
+}
+$need = @('maint-runner\host.js', 'maint-runner\production.js', 'maint-runner\approvals.js', 'maint-runner\trust.js', 'maint-runner\journal.js', 'maint-runner\outcomes.js', 'maint-runner\canon.js', 'maint-runner\executor.js', 'maint-runner\step-shim.js', 'maint-runner\employer-roots.js', 'maint-runner\verify-statement.ps1', 'maint-runner\verify-statement-cli.ps1', 'maint-runner\steptask.ps1', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1')
+foreach ($f in $need) { if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { $bad += "missing source file tools\$f" } }
+if ($bad.Count) { $bad | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; Done $NotInstalled Red 1 }
+Write-Host '  PASS'
+
+$rec = [ordered]@{ machine = $Machine; at = (Get-Date).ToUniversalTime().ToString('o'); test = [bool]$TestMode; steps = @(); hashes = @{}; employer = @() }
+try {
+  # ---- 2 code ----
+  Step "2 Code -> $app"
+  New-Item -ItemType Directory -Force -Path $prog | Out-Null
+  $rec.steps += 'code'
+  foreach ($f in $need) {
+    $dst = Join-Path $app "tools\$f"
+    New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $src $f) -Destination $dst -Force
+    $rec.hashes[$f] = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLower()
+  }
+  '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
+  Invoke-Icacls @($prog, '/setowner', '*S-1-5-32-544', '/T', '/Q')
+  Invoke-Icacls @($prog, '/inheritance:r', '/grant:r', $A, $S, '*S-1-5-32-545:(OI)(CI)RX', '/T', '/Q')
+
+  # ---- 3 job account ----
+  Step "3 Job account $jobUser (standard user)"
+  if ($TestMode) { $jobSid = 'S-1-5-21-1000000000-1000000000-1000000000-1999' } else {
+    $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $pw = ConvertTo-SecureString ([Convert]::ToBase64String($bytes) + 'a1!') -AsPlainText -Force
+    New-LocalUser -Name $jobUser -Password $pw -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'MuseOps runner jobs (standard user; owner-signed scripts only)' | Out-Null
+    $pw = $null; $bytes = $null
+    $rec.steps += 'jobuser'; Save-Record $rec
+    $jobSid = (Get-LocalUser -Name $jobUser).SID.Value
+    if ((Get-LocalGroupMember -SID 'S-1-5-32-544' | ForEach-Object { [string]$_.SID }) -contains $jobSid) { throw "$jobUser is an administrator; refusing" }
+    & (Join-Path $src 'pc2-worker\logon-right.ps1') -Sid $jobSid
+  }
+
+  # ---- 4 data + ACLs ----
+  Step "4 Data folders $data"
+  New-Item -ItemType Directory -Force -Path $secure | Out-Null # ACL'd before anything secret is written into it
+  if (-not ($rec.steps -contains 'data')) { $rec.steps += 'data' }
+  Invoke-Icacls @($data, '/inheritance:r', '/grant:r', $A, $S, "*${ownerSid}:(RX)")
+  Invoke-Icacls @($secure, '/inheritance:r', '/grant:r', $A, $S)
+  Save-Record $rec
+  foreach ($d in 'trust', 'runs', 'inbox', 'outbox', 'secure\store-system', 'secure\employer-acl-backup') { New-Item -ItemType Directory -Force -Path (Join-Path $data $d) | Out-Null }
+  Invoke-Icacls @($trust, '/inheritance:r', '/grant:r', $A, $S, '*S-1-5-11:(OI)(CI)RX')
+  Invoke-Icacls @((Join-Path $data 'runs'), '/inheritance:r', '/grant:r', $A, $S)
+  Invoke-Icacls @((Join-Path $data 'inbox'), '/inheritance:r', '/grant:r', $A, $S, "*${ownerSid}:(OI)(CI)M")
+  Invoke-Icacls @((Join-Path $data 'outbox'), '/inheritance:r', '/grant:r', $A, $S, "*${ownerSid}:(OI)(CI)RX")
+
+  # ---- 5 trust roots ----
+  Step '5 Trust: allowed_signers + policy'
+  $lines = @("museops-owner namespaces=`"museops-job,museops-release,museops-credential`" ssh-ed25519 $($om.Groups[1].Value) museops-owner")
+  foreach ($k in ($keys.Keys | Sort-Object)) { $lines += "$k namespaces=`"museops-review,museops-author`" ssh-ed25519 $($keys[$k]) $k" }
+  $signers = Join-Path $trust 'allowed_signers'
+  Write-NoBom $signers (($lines -join "`n") + "`n")
+  # employer folders: the owner's SharePoint folder, every profile folder whose name the worker's guard flags, and -EmployerRoots
+  $roots = @()
+  $sp = Join-Path $profileDir 'SharePoint'; if (Test-Path -LiteralPath $sp -PathType Container) { $roots += $sp }
+  $roots += @(& $NodeExe (Join-Path $app 'tools\maint-runner\employer-roots.js') $profileDir | Where-Object { $_ })
+  $roots += @($EmployerRoots | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+  $roots = @($roots | ForEach-Object { [IO.Path]::GetFullPath($_) } | Sort-Object -Unique)
+  $esc = { param($s) $s.Replace('\', '\\') }
+  $policyText = (Get-Content -LiteralPath (Join-Path $src 'maint-runner\policy.template.json') -Raw).Replace('__MACHINE__', $Machine).Replace('__DATA__', (& $esc $data)).Replace('__JOBUSER__', (& $esc "$env:COMPUTERNAME\$jobUser")).Replace('__JOBSID__', $jobSid).Replace('__NODE__', (& $esc $NodeExe))
+  $policy = $policyText | ConvertFrom-Json
+  $policy.reviewers_required = $ReviewersRequired
+  $policy.employer_roots = @($roots)
+  $policyFile = Join-Path $trust 'policy.json'
+  Write-NoBom $policyFile ($policy | ConvertTo-Json -Depth 6)
+  Invoke-Icacls @($trust, '/setowner', '*S-1-5-32-544', '/T', '/Q')
+
+  # ---- 6 employer isolation (explicit DENY for the job account) ----
+  Step "6 Employer isolation: DENY $jobUser on $($roots.Count) folder(s)"
+  $rec.steps += 'deny'; Save-Record $rec
+  $i = 0
+  foreach ($r in $roots) {
+    $i++
+    $backup = Join-Path $secure "employer-acl-backup\$i.acl"
+    Invoke-Icacls @($r, '/save', $backup, '/Q')
+    $rec.employer += @{ root = $r; backup = $backup }; Save-Record $rec
+    Invoke-Icacls @($r, '/deny', "*${jobSid}:(OI)(CI)F", '/Q')
+  }
+
+  # ---- 7 task ----
+  Step "7 Task \$taskName as SYSTEM (at startup + every 5 min)"
+  $hostJs = Join-Path $app 'tools\maint-runner\host.js'
+  if ($TestMode) { $plan.Add("task $taskName SYSTEM: `"$NodeExe`" `"$hostJs`" --cycle --config `"$policyFile`"") } else {
+    $action = New-ScheduledTaskAction -Execute $NodeExe -Argument "`"$hostJs`" --cycle --config `"$policyFile`"" -WorkingDirectory ([Environment]::SystemDirectory)
+    $triggers = @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)))
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+    $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+    Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'MuseOps maintenance runner: owner-signed jobs only' | Out-Null
+    $rec.steps += 'task'; Save-Record $rec
+  }
+
+  # ---- 8 verify ----
+  Step '8 Verify'
+  if ($TestMode) {
+    Write-NoBom (Join-Path $data 'setup-plan.json') (@{ plan = @($plan); employer_roots = @($roots); job_sid = $jobSid } | ConvertTo-Json -Depth 4)
+  } else {
+    $t = Get-ScheduledTask -TaskName $taskName -TaskPath '\'
+    if ([string]$t.Principal.UserId -notin 'SYSTEM', 'S-1-5-18', 'NT AUTHORITY\SYSTEM') { throw "task principal is $($t.Principal.UserId), expected SYSTEM" }
+    foreach ($r in $roots) {
+      $deny = @((Get-Acl -LiteralPath $r).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference.Value -eq $jobSid })
+      if (-not $deny.Count) { throw "no DENY for $jobUser on $r" }
+    }
+    Start-ScheduledTask -TaskName $taskName -TaskPath '\'
+    $audit = Join-Path $secure 'audit.jsonl'
+    $deadline = (Get-Date).AddSeconds(120)
+    do { Start-Sleep -Seconds 5; $ok = (Test-Path $audit) -and (Select-String -LiteralPath $audit -Pattern '"cycle-end"' -Quiet) } until ($ok -or (Get-Date) -gt $deadline)
+    if (-not $ok) { throw 'no completed host cycle within 2 minutes (the host refuses to run when a trust file ACL is wrong; run node host.js --cycle by hand to see why)' }
+  }
+  $rec.verified = $true; Save-Record $rec
+  Write-Host "Installed. Requests: $(Join-Path $data 'inbox')\<request_id>.json (node host.js --make-request ...). Results: $(Join-Path $data 'outbox')." -ForegroundColor Green
+  Done 'INSTALLED' Green 0
+} catch {
+  Write-Host "FAILED: $($_.Exception.Message)" -ForegroundColor Red
+  Write-Host 'Undoing every step done so far:'
+  if (Undo-Setup $rec) { Done 'NOT INSTALLED (rolled back)' Yellow 1 } else { Done 'ROLLBACK INCOMPLETE (see the lines above)' Red 2 }
+}

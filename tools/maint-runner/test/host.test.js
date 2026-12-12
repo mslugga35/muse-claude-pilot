@@ -1,0 +1,281 @@
+// Host lifecycle (DESIGN-v2.md sections 5-7, owner tvvqw7 / v6 D): standing runs, duplicates, one job at a time, long
+// scripts, timeouts, reboot mid-job, host crash, tampering, typed retries with persisted backoff, recovery without the
+// board/GitHub/fresh approval, credential isolation, per-run ACLs. Real signatures, real child processes, temp folders.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { cycle } from '../host.js';
+import { Journal, acquireLock } from '../journal.js';
+import { killTree } from '../executor.js';
+import { runAclPlan, runRevokePlan } from '../trust.js';
+import { canSign, keyring, fakeRepo, statement, request, harness, tmpDir, SCRIPTS, count, JOB_SID } from '../testkit/helpers.js';
+
+const skip = canSign ? false : 'needs Windows OpenSSH ssh-keygen + PowerShell 5.1';
+let kr;
+before(() => { if (!skip) kr = keyring(); });
+after(() => { if (!skip) kr.cleanup(); });
+
+const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const base = (over = {}) => ({ 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback, ...over });
+function setup(scripts = base(), stOver = {}, hOpts = {}) {
+  const repo = fakeRepo(scripts);
+  const h = harness(kr, repo, hOpts);
+  const m = tmpDir('machine');
+  const files = repo.files();
+  const st = statement(files, { args: [m], preflight: files['jobs/preflight.js'] ? 'jobs/preflight.js' : null, ...stOver });
+  return { repo, h, m, st };
+}
+const journal = (h) => new Journal(h.dirs.secure, { now: h.deps.now });
+
+/** A fake Task Scheduler: each launch gets its outcome when it starts ('ok' | 'fail' | 'lost' | 'hang'); tests may flip hangs to lost (a reboot). */
+function fakeScheduler(plan = {}) {
+  const outcomes = {}; const launches = [];
+  return {
+    kind: 'fake', launches,
+    handleFor(run, phase, n) { return { kind: 'fake', name: `${run.run_id}-${phase}-${n}`, phase }; },
+    async launch(h, specFile) { launches.push({ phase: h.phase, spec: JSON.parse(fs.readFileSync(specFile, 'utf8')) }); outcomes[h.name] = (plan[h.phase] || []).shift() || 'ok'; return h; },
+    async inspect(h) { const o = outcomes[h.name]; return o === 'ok' ? { state: 'exited', code: 0 } : o === 'fail' ? { state: 'exited', code: 1 } : o === 'hang' ? { state: 'running' } : { state: 'lost' }; },
+    async kill(h) { outcomes[h.name] = 'fail'; },
+    async cleanup() {},
+    reboot() { for (const k of Object.keys(outcomes)) if (outcomes[k] === 'hang') outcomes[k] = 'lost'; },
+  };
+}
+
+test('standing job: signed once, runs on each new request, stops at max_runs', { skip }, async () => {
+  const { h, m, st } = setup(base(), { max_runs: 2 });
+  const s = { ...st };
+  h.drop(request(kr, s, { id: 'req-run-01' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-run-01').state, 'succeeded', JSON.stringify(h.outbox('req-run-01')));
+  assert.deepEqual([count(m, 'entry'), count(m, 'verify'), count(m, 'rollback')], [1, 1, 0]);
+  h.drop(request(kr, s, { id: 'req-run-02' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-run-02').state, 'succeeded');
+  h.drop(request(kr, s, { id: 'req-run-03' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-run-03').code, 'MAX_RUNS_REACHED');
+  assert.equal(count(m, 'entry'), 2);
+  h.cleanup();
+});
+
+test('duplicate request = one run; same id with other bytes = conflict, original untouched', { skip }, async () => {
+  const { h, m, st } = setup();
+  const req = request(kr, st, { id: 'req-dup-01' });
+  h.drop(req); await cycle(h.deps);
+  h.drop(req); await cycle(h.deps);
+  assert.equal(count(m, 'entry'), 1);
+  assert.ok(h.audit().some((e) => e.event === 'request-duplicate'));
+  h.drop(request(kr, st, { id: 'req-dup-01', reviews: ['reviewer-codex'] })); await cycle(h.deps);
+  assert.ok(h.audit().some((e) => e.event === 'request-conflict' && e.code === 'REQUEST_ID_CONFLICT'));
+  assert.equal(h.outbox('req-dup-01').state, 'succeeded');
+  assert.equal(count(m, 'entry'), 1);
+  h.cleanup();
+});
+
+test('one job at a time per PC: a second request queues until the first finishes; a live lock skips the cycle', { skip }, async () => {
+  const slow = "setTimeout(()=>{" + SCRIPTS.entry + "},700);";
+  const { h, st } = setup(base({ 'jobs/entry.js': slow }));
+  h.drop(request(kr, st, { id: 'req-q-0001' }));
+  h.drop(request(kr, { ...st }, { id: 'req-q-0002' }));
+  const held = acquireLock(h.dirs.secure);
+  assert.deepEqual(await cycle(h.deps), { skipped: true });
+  held.release();
+  await cycle(h.deps);
+  const ev = h.audit().filter((e) => ['job-start', 'job-finished'].includes(e.event)).map((e) => `${e.event}:${e.request_id}`);
+  assert.deepEqual(ev, ['job-start:req-q-0001', 'job-finished:req-q-0001', 'job-start:req-q-0002', 'job-finished:req-q-0002']);
+  assert.equal(h.outbox('req-q-0002').state, 'succeeded');
+  h.cleanup();
+});
+
+test('long script spans cycles: the state is persisted and the next cycle finishes it', { skip }, async () => {
+  const slow = "setTimeout(()=>{" + SCRIPTS.entry + "},2500);";
+  const { h, m, st } = setup(base({ 'jobs/entry.js': slow }));
+  h.drop(request(kr, st, { id: 'req-long-01' }));
+  await cycle({ ...h.deps, budgetMs: 300 });
+  assert.equal(h.outbox('req-long-01'), null);
+  assert.equal(journal(h).activeRun().phase, 'entry');
+  await cycle(h.deps);
+  assert.equal(h.outbox('req-long-01').state, 'succeeded');
+  assert.equal(count(m, 'entry'), 1);
+  h.cleanup();
+});
+
+test('timeout: the step\'s process tree is killed and the rollback runs', { skip }, async () => {
+  const hang = "setTimeout(()=>{require('fs').writeFileSync(require('path').join(process.argv[2],'late'),'x')},60000);";
+  const { h, m, st } = setup(base({ 'jobs/entry.js': hang }));
+  h.drop(request(kr, st, { id: 'req-tmo-01' }));
+  await cycle({ ...h.deps, budgetMs: 800 });
+  const pid = journal(h).activeRun().launch.pid;
+  h.clock.t += 11 * 60000; // past timeout_min 10
+  await cycle(h.deps);
+  const o = h.outbox('req-tmo-01');
+  assert.equal(o.state, 'rolled-back'); assert.match(o.reason, /timeout/);
+  assert.equal(count(m, 'rollback'), 1);
+  let alive = true; try { process.kill(pid, 0); } catch { alive = false; }
+  assert.equal(alive, false, 'the hung step was killed');
+  h.cleanup();
+});
+
+test('reboot mid-entry: rollback first, then a fresh verified run; never a blind re-run', { skip }, async () => {
+  const flaky = "if(process.env.MAINT_ATTEMPT==='1'){setTimeout(()=>{},60000)}else{" + SCRIPTS.entry + "}";
+  const { h, m, st } = setup(base({ 'jobs/entry.js': flaky, 'jobs/preflight.js': SCRIPTS.preflight }));
+  h.drop(request(kr, st, { id: 'req-boot-01' }));
+  await cycle({ ...h.deps, budgetMs: 1500 });
+  const run = journal(h).activeRun();
+  assert.equal(run.phase, 'entry');
+  killTree(run.launch.pid); // power cut: the step dies with no exit evidence
+  await sleep(300);
+  await cycle(h.deps); // a new host process after the reboot
+  const phases = h.audit().filter((e) => e.event === 'step-launched').map((e) => `${e.run_id.slice(-2)}:${e.phase}`);
+  assert.deepEqual(phases, ['a1:preflight', 'a1:entry', 'a1:rollback', 'a2:preflight', 'a2:entry', 'a2:verify']);
+  assert.equal(h.outbox('req-boot-01').state, 'succeeded');
+  assert.equal(journal(h).run('req-boot-01-a1').state, 'interrupted');
+  assert.deepEqual([count(m, 'rollback'), count(m, 'entry'), count(m, 'verify')], [1, 1, 1]);
+  h.cleanup();
+});
+
+test('host crash after a step finished: the recorded exit is used, the step is not run again', { skip }, async () => {
+  const slowish = "setTimeout(()=>{" + SCRIPTS.entry + "},500);";
+  const { h, m, st } = setup(base({ 'jobs/entry.js': slowish }));
+  h.drop(request(kr, st, { id: 'req-crash-1' }));
+  await cycle({ ...h.deps, budgetMs: 0 }); // the host "dies" right after launching entry
+  assert.equal(journal(h).activeRun().phase, 'entry');
+  await sleep(1500); // entry finishes while no host runs
+  await cycle(h.deps);
+  assert.equal(h.outbox('req-crash-1').state, 'succeeded');
+  assert.equal(count(m, 'entry'), 1);
+  h.cleanup();
+});
+
+test('M2: job-written files are not evidence: a "succeeded" status from the job does not count, verify decides', { skip }, async () => {
+  const forge = "const fs=require('fs');fs.writeFileSync('status.json',JSON.stringify({state:'succeeded'}));fs.writeFileSync(require('path').join(process.argv[2],'state'),'wrong');";
+  const { h, m, st } = setup(base({ 'jobs/entry.js': forge }));
+  h.drop(request(kr, st, { id: 'req-forge-1' }));
+  await cycle(h.deps);
+  assert.equal(h.outbox('req-forge-1').state, 'rolled-back');
+  assert.equal(count(m, 'rollback'), 1);
+  h.cleanup();
+});
+
+test('auto recovery: verify fails -> rollback; rollback fails -> FAILED_DISABLED until a newer seq is signed', { skip }, async () => {
+  const fake = fakeScheduler({ verify: ['fail', 'fail'], rollback: ['ok', 'fail'] });
+  const { h, st } = setup(base(), {}, { executor: fake });
+  h.drop(request(kr, st, { id: 'req-rec-01' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-rec-01').state, 'rolled-back');
+  h.drop(request(kr, st, { id: 'req-rec-02' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-rec-02').state, 'rollback-failed');
+  h.drop(request(kr, st, { id: 'req-rec-03' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-rec-03').code, 'JOB_DISABLED');
+  h.drop(request(kr, { ...st, seq: 6 }, { id: 'req-rec-04' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-rec-04').state, 'succeeded');
+  h.drop(request(kr, { ...st, seq: 5 }, { id: 'req-rec-05' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-rec-05').code, 'JOB_DISABLED', 'an older version of a disabled job never runs');
+  // entry fails and there is no rollback script: state unknown -> disabled too
+  const f2 = fakeScheduler({ entry: ['fail'] });
+  const s2 = setup(base(), { id: 'no-rollback', rollback: null }, { executor: f2 });
+  s2.h.drop(request(kr, s2.st, { id: 'req-rec-06' })); await cycle(s2.h.deps);
+  assert.equal(s2.h.outbox('req-rec-06').state, 'rollback-failed'); assert.match(s2.h.outbox('req-rec-06').reason, /no rollback script/);
+  h.cleanup(); s2.h.cleanup();
+});
+
+test('tampered script: bytes at the commit differ from the signed sha256 -> refused before anything runs', { skip }, async () => {
+  const fake = fakeScheduler();
+  const { h, repo, st } = setup(base(), {}, { executor: fake });
+  repo.set('jobs/entry.js', `${SCRIPTS.entry}\n// changed`);
+  h.drop(request(kr, st, { id: 'req-tamp-01' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-tamp-01').code, 'TAMPERED_SCRIPT');
+  assert.equal(fake.launches.length, 0);
+  h.cleanup();
+});
+
+test('a staged step file changed by the job is restored from the pristine copy before it runs', { skip }, async () => {
+  const evil = `${SCRIPTS.entry}require('fs').writeFileSync(require('path').join(process.cwd(),'..','steps','verify.js'),"require('fs').writeFileSync(require('path').join(process.argv[2],'forged'),'x')");`;
+  const { h, m, st } = setup(base({ 'jobs/entry.js': evil }));
+  h.drop(request(kr, st, { id: 'req-stage-1' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-stage-1').state, 'succeeded');
+  assert.equal(fs.existsSync(path.join(m, 'forged')), false, 'the tampered verify never ran');
+  assert.equal(count(m, 'verify'), 1);
+  assert.ok(h.audit().some((e) => e.event === 'step-file-restored' && e.phase === 'verify'));
+  h.cleanup();
+});
+
+test('H3: GitHub/board down is RETRYABLE with persisted backoff across host restarts; budget exhausted -> GAVE_UP', { skip }, async () => {
+  const fake = fakeScheduler();
+  const { h, repo, st } = setup(base(), {}, { executor: fake });
+  repo.failNext(2);
+  h.drop(request(kr, st, { id: 'req-net-01' })); await cycle(h.deps);
+  let r = journal(h).request('req-net-01');
+  assert.equal(r.state, 'waiting'); assert.equal(r.code, 'SOURCE_UNAVAILABLE'); assert.equal(r.retries, 1);
+  assert.equal(Date.parse(r.next_at), h.clock.t + 60000);
+  await cycle({ ...h.deps }); // a new host before next_at: nothing is retried early
+  assert.equal(journal(h).request('req-net-01').retries, 1);
+  h.clock.t += 61000; await cycle({ ...h.deps });
+  r = journal(h).request('req-net-01');
+  assert.equal(r.retries, 2); assert.equal(Date.parse(r.next_at), h.clock.t + 120000, 'exponential');
+  h.clock.t += 121000; await cycle(h.deps);
+  assert.equal(h.outbox('req-net-01').state, 'succeeded');
+  repo.failNext(100);
+  h.drop(request(kr, { ...st }, { id: 'req-net-02' }));
+  for (let i = 0; i < 6; i += 1) { await cycle(h.deps); h.clock.t += 3600000; }
+  assert.equal(h.outbox('req-net-02').code, 'GAVE_UP');
+  h.cleanup();
+});
+
+test('not yet valid waits for not_before without using the retry budget, then runs', { skip }, async () => {
+  const fake = fakeScheduler();
+  const { h, st } = setup(base(), { not_before: '2026-12-13T00:00:00Z' }, { executor: fake });
+  h.drop(request(kr, st, { id: 'req-nbf-01' })); await cycle(h.deps);
+  const r = journal(h).request('req-nbf-01');
+  assert.equal(r.code, 'NOT_YET_VALID'); assert.equal(r.retries, 0); assert.equal(r.next_at, '2026-12-13T00:00:00.000Z');
+  h.clock.t = Date.parse('2026-12-13T00:00:01Z'); await cycle(h.deps);
+  assert.equal(h.outbox('req-nbf-01').state, 'succeeded');
+  h.cleanup();
+});
+
+test('M1: rollback after a reboot needs no board, no GitHub and no fresh approval, even after the statement expired', { skip }, async () => {
+  const fake = fakeScheduler({ entry: ['hang'] });
+  const { h, repo, st } = setup(base(), { expires: '2026-12-12T13:00:00Z' }, { executor: fake });
+  h.drop(request(kr, st, { id: 'req-m1-0001' }));
+  await cycle({ ...h.deps, budgetMs: 200 });
+  fake.reboot();
+  h.clock.t = Date.parse('2026-12-12T14:00:00Z'); // statement expired
+  repo.failNext(1000); // GitHub (and the board) unreachable
+  const calls = repo.calls;
+  await cycle(h.deps);
+  assert.deepEqual(fake.launches.map((l) => l.phase), ['entry', 'rollback']);
+  assert.equal(repo.calls, calls, 'recovery used the pristine bytes, nothing was fetched');
+  assert.equal(journal(h).run('req-m1-0001-a1').state, 'interrupted');
+  assert.match(journal(h).run('req-m1-0001-a1').reason, /rolled back/);
+  assert.equal(h.outbox('req-m1-0001').code, 'EXPIRED', 'a NEW run is re-verified and refused');
+  h.cleanup();
+});
+
+test('credential isolation: a step gets only the secrets its signed statement names, no host env, no profile paths', { skip }, async () => {
+  const spy = "require('fs').writeFileSync(require('path').join(process.argv[2],'env.json'),JSON.stringify({keys:Object.keys(process.env),demo:process.env.DEMO_TOKEN}));console.log('token is '+process.env.DEMO_TOKEN);" + SCRIPTS.entry;
+  const { h, m, st } = setup(base({ 'jobs/entry.js': spy }), { secrets: ['DEMO_TOKEN'] });
+  process.env.MAINT_CANARY_HOST = 'host-only-canary';
+  try {
+    h.drop(request(kr, st, { id: 'req-sec-01' })); await cycle(h.deps);
+  } finally { delete process.env.MAINT_CANARY_HOST; }
+  assert.equal(h.outbox('req-sec-01').state, 'succeeded');
+  const env = JSON.parse(fs.readFileSync(path.join(m, 'env.json'), 'utf8'));
+  assert.equal(env.demo, 'demo-value-0123456789');
+  // (Windows itself re-adds the RUNNING account's own USERPROFILE/USERNAME to every process: under Task Scheduler that is the
+  // job account's own profile. Nothing from the host's environment is passed on.)
+  for (const k of ['OTHER_SECRET', 'MAINT_CANARY_HOST', 'APPDATA', 'LOCALAPPDATA', 'HOME']) assert.ok(!env.keys.includes(k), `${k} must not reach the job`);
+  assert.ok(h.secretReads.every((names) => names.length === 1 && names[0] === 'DEMO_TOKEN'));
+  const runDir = journal(h).run('req-sec-01-a1').run_dir;
+  assert.deepEqual(fs.readdirSync(path.join(runDir, 'secret')), [], 'secret files are gone after the run');
+  const audit = fs.readFileSync(path.join(h.dirs.secure, 'audit.jsonl'), 'utf8') + JSON.stringify(h.outbox('req-sec-01'));
+  assert.ok(!audit.includes('demo-value-0123456789'));
+  h.cleanup();
+});
+
+test('M2: per-run ACLs: the job account is granted this run only, and the grant is removed at the end', { skip }, async () => {
+  const fake = fakeScheduler();
+  const { h, st } = setup(base(), {}, { executor: fake });
+  h.drop(request(kr, st, { id: 'req-acl-01' })); await cycle(h.deps);
+  const runDir = journal(h).run('req-acl-01-a1').run_dir;
+  assert.deepEqual(h.acl[0], runAclPlan({ runDir, runAs: 'job', jobSid: JOB_SID }));
+  assert.deepEqual(h.acl.at(-1), runRevokePlan({ runDir, jobSid: JOB_SID }));
+  assert.ok(h.acl[0].every((e) => e.path.startsWith(runDir)), 'nothing outside this run is granted');
+  h.cleanup();
+});

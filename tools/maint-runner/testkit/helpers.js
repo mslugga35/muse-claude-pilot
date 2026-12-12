@@ -1,66 +1,128 @@
-// Shared fixtures for the maintenance-runner tests: a policy, a fake board and approval builders. No network, no real board.
+// Shared fixtures for the runner v2 tests: REAL ed25519 keys and SSH signatures (Windows OpenSSH ssh-keygen), a pinned
+// allowed_signers, signed job statements, a fake GitHub, and a host harness on temp folders. No network, no board, no
+// account, no task, no ACL change. Keys exist only in a temp folder for the duration of the run.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { manifestHash, ownerOption, agentApprovalLine, sha256 } from '../canon.js';
+import { sha256 } from '../canon.js';
+import { defaultKeygen, sshVerify, verifyOwnerStatement } from '../trust.js';
+import { processExecutor } from '../executor.js';
+import { REQUEST_SCHEMA } from '../approvals.js';
 
-export const NOW = new Date('2026-12-11T12:00:00Z');
 export const IS_WIN = process.platform === 'win32';
+export const KEYGEN = defaultKeygen();
+export const canSign = IS_WIN && fs.existsSync(KEYGEN);
+export const NOW = Date.parse('2026-12-12T12:00:00Z');
+export const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+export const REPO = 'mslugga35/muse-claude-pilot';
+export const JOB_SID = 'S-1-5-21-1000000000-1000000000-1000000000-1999';
 
-export function tmpDir(tag) { return fs.mkdtempSync(path.join(os.tmpdir(), `maint-${tag}-`)); }
+export function tmpDir(tag) { return fs.mkdtempSync(path.join(os.tmpdir(), `runner-${tag}-`)); }
 
-export function policy(extra = {}) {
-  const p = JSON.parse(fs.readFileSync(new URL('../policy.template.json', import.meta.url), 'utf8').replaceAll('__MACHINE__', 'PC2').replaceAll('__DATA__', 'X:\\\\unused'));
-  return { ...p, secrets: { DEMO_TOKEN: { min_class: 'routine' }, SENSITIVE_KEY: { min_class: 'credential' } }, ...extra };
+/** One temp keyring: owner, reviewer-pc1, reviewer-pc2, reviewer-codex (pinned) and rogue (NOT pinned). */
+export function keyring() {
+  const dir = tmpDir('keys');
+  const keys = {};
+  for (const n of ['owner', 'reviewer-pc1', 'reviewer-pc2', 'reviewer-codex', 'rogue']) {
+    const f = path.join(dir, n);
+    const r = spawnSync(KEYGEN, ['-q', '-t', 'ed25519', '-N', '', '-C', n, '-f', f], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`ssh-keygen: ${r.stderr}`);
+    keys[n] = { priv: f, pub: fs.readFileSync(`${f}.pub`, 'utf8').trim().split(/\s+/).slice(0, 2).join(' ') };
+  }
+  const signersText = (lines) => `${lines.join('\n')}\n`;
+  const standard = [
+    `museops-owner namespaces="museops-job,museops-release,museops-credential" ${keys.owner.pub} museops-owner`,
+    ...['reviewer-pc1', 'reviewer-pc2', 'reviewer-codex'].map((n) => `${n} namespaces="museops-review,museops-author" ${keys[n].pub} ${n}`),
+  ];
+  const allowedSigners = path.join(dir, 'allowed_signers');
+  fs.writeFileSync(allowedSigners, signersText(standard));
+  let n = 0;
+  /** Armored SSH signature of `bytes` by key `who` in namespace `ns`. */
+  const sign = (who, ns, bytes) => {
+    n += 1;
+    const f = path.join(dir, `msg-${n}`);
+    fs.writeFileSync(f, bytes);
+    const r = spawnSync(KEYGEN, ['-Y', 'sign', '-f', keys[who].priv, '-n', ns, f], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`sign: ${r.stderr}`);
+    return fs.readFileSync(`${f}.sig`, 'utf8');
+  };
+  return { dir, keys, allowedSigners, standard, sign, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
-export function scriptManifest(over = {}) {
+/** A fake GitHub: { path: text } at COMMIT. Returns { files (sha map), fetchRepo, set(path, text) }. */
+export function fakeRepo(scripts) {
+  const store = { ...scripts };
+  let down = 0;
+  const api = {
+    files: () => Object.fromEntries(Object.entries(scripts).map(([p, t]) => [p, sha256(Buffer.from(t))])),
+    set: (p, t) => { store[p] = t; },
+    failNext: (n) => { down = n; },
+    calls: 0,
+    fetchRepo: async (repo, commit, rel) => {
+      api.calls += 1;
+      if (down > 0) { down -= 1; throw new Error('HTTP 503'); }
+      if (repo !== REPO || commit !== COMMIT || !(rel in store)) throw new Error('HTTP 404');
+      return Buffer.from(store[rel]);
+    },
+  };
+  return api;
+}
+
+export function statement(files, over = {}) {
   return {
-    schema: 'museops.job/1', id: 'demo-job', description: 'demo', author: 'PC2', machines: ['PC2'],
-    risk_class: 'routine', privilege: 'user', kind: 'script', expires: '2026-12-31T00:00:00Z',
-    steps: { run: { interpreter: 'node', source: { inline: 'console.log("hi")' } } },
-    ...over,
+    kind: 'job', id: 'rotate-logs', seq: 5, pcs: ['PC2'], repo: REPO, commit: COMMIT,
+    entry: 'jobs/entry.js', args: [], preflight: null, verify: 'jobs/verify.js', rollback: 'jobs/rollback.js',
+    files, timeout_min: 10, max_runs: 50, not_before: '2026-12-11T00:00:00Z', expires: '2026-12-31T00:00:00Z',
+    run_as: 'job', secrets: [], ...over,
   };
 }
-export function opManifest(name, params, over = {}) {
-  return { schema: 'museops.job/1', id: 'op-job', description: 'op', author: 'PC2', machines: ['PC2'], risk_class: 'privileged', privilege: 'system', kind: 'operation', expires: '2026-12-31T00:00:00Z', operation: { name, params }, ...over };
+
+/** A complete museops.request/2 (owner + author + reviews), all signed over the same statement bytes. */
+export function request(kr, st, { id = 'req-000001', author = 'reviewer-pc2', reviews = ['reviewer-pc1'], ownerKey = 'owner', bytes = null, mutate = null } = {}) {
+  const b = bytes || Buffer.from(JSON.stringify(st));
+  const r = {
+    schema: REQUEST_SCHEMA, request_id: id, statement: b.toString('base64'), owner_signature: kr.sign(ownerKey, 'museops-job', b),
+    author: { principal: author, signature: kr.sign(author === 'museops-owner' ? 'owner' : author, 'museops-author', b) },
+    reviews: reviews.map((p) => (typeof p === 'string' ? { principal: p, signature: kr.sign(p, 'museops-review', b) } : p)),
+  };
+  if (mutate) mutate(r, b);
+  return r;
 }
 
-/** A fake board: tasks by id. */
-export class FakeBoard {
-  constructor() { this.tasks = {}; this.n = 0; this.reads = 0; }
-  id() { this.n += 1; return `t${String(this.n).padStart(5, '0')}`; }
-  agentApproval(hash, via = 'Claude Code PC1 session 1a2b3c4d (interactive)', over = {}) {
-    const id = this.id();
-    this.tasks[id] = { id, crosswalk: 'museclaudepilot', for: 'Claude Code PC2', status: 'done', done_via: via, done_at: '2026-12-11T10:00:00Z', done_note: `${agentApprovalLine(hash)}\nreviewed`, ...over };
-    return { type: 'board-task', task: id };
-  }
-  ownerTap(hash, over = {}) {
-    const id = this.id();
-    this.tasks[id] = { id, crosswalk: 'museclaudepilot', for: 'owner', status: 'done', done_via: 'crosswalk.to/me', done_at: '2026-12-11T11:00:00Z', done_note: ownerOption(hash), details: `Approve maintenance job ${hash}`, ...over };
-    return { type: 'owner-tap', task: id };
-  }
-  getTask = async (id) => { this.reads += 1; return this.tasks[id] ? { ...this.tasks[id] } : null; };
+export const policy = (over = {}) => ({
+  schema: 'museops.runner-policy/2', machine: 'PC2', reviewers_required: 1, allowed_repos: [REPO],
+  secrets: { DEMO_TOKEN: {}, OTHER_SECRET: {} }, retry: { base_sec: 60, max_sec: 600, max_retries: 3 }, max_attempts: 2, ...over,
+});
+
+/** A host on temp folders with the real verifiers, the process executor and a fake clock. */
+export function harness(kr, repo, { policyOver = {}, executor = null, secretValues = { DEMO_TOKEN: 'demo-value-0123456789', OTHER_SECRET: 'other-value-0123456789' } } = {}) {
+  const root = tmpDir('host');
+  const dirs = { secure: path.join(root, 'secure'), runs: path.join(root, 'runs'), inbox: path.join(root, 'inbox'), outbox: path.join(root, 'outbox') };
+  for (const d of Object.values(dirs)) fs.mkdirSync(d, { recursive: true });
+  const clock = { t: NOW };
+  const acl = [];
+  const secretReads = [];
+  const deps = {
+    policy: policy(policyOver), dirs, allowedSigners: kr.allowedSigners, jobSid: JOB_SID,
+    verify: { ssh: sshVerify, owner: verifyOwnerStatement },
+    executor: executor || processExecutor({ evidenceDir: path.join(dirs.secure, 'evidence') }),
+    fetchRepo: repo.fetchRepo,
+    secrets: async (names) => { secretReads.push(names); return Object.fromEntries(names.map((n) => { if (!(n in secretValues)) throw new Error('missing'); return [n, secretValues[n]]; })); },
+    applyAcl: (plan) => { acl.push(plan); },
+    now: () => new Date(clock.t), budgetMs: 15000, tickMs: 40,
+  };
+  const drop = (req, name = req.request_id) => fs.writeFileSync(path.join(dirs.inbox, `${name}.json`), JSON.stringify(req));
+  const outbox = (id) => { try { return JSON.parse(fs.readFileSync(path.join(dirs.outbox, `${id}.json`), 'utf8')); } catch { return null; } };
+  const audit = () => { try { return fs.readFileSync(path.join(dirs.secure, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
+  return { root, dirs, deps, clock, acl, secretReads, drop, outbox, audit, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
-/** A Codex verdict file in dir; returns its approval pointer. */
-export function codexVerdict(dir, hash, over = {}) {
-  const body = JSON.stringify({ task_id: `manifest:${hash}`, round: 1, agent: 'Codex', model: 'x', position: 'APPROVE', rationale: '', evidence: [], concerns: [], objections: [], proposed_improvement: '', next_action: '', disagreement_status: 'verified_agreement', ...over });
-  const name = `codex-${hash.slice(0, 8)}-${Math.random().toString(36).slice(2, 6)}.json`;
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, name), body);
-  return { type: 'verdict-file', path: name, sha256: sha256(Buffer.from(body)) };
-}
-export const verdictReader = (dir) => async (name) => fs.readFileSync(path.join(dir, path.basename(name)));
-
-export function record(hash, approvals) { return { schema: 'museops.approval/1', manifest_sha256: hash, approvals }; }
-
-/** Routine approvals (PC1 board task + Codex verdict) for a manifest. */
-export function approveRoutine(board, vdir, m) {
-  const h = manifestHash(m);
-  return record(h, [board.agentApproval(h), codexVerdict(vdir, h)]);
-}
-
-export const has = (cmd, args = ['--version']) => { try { return spawnSync(cmd, args, { encoding: 'utf8', timeout: 20000, windowsHide: true }).status === 0; } catch { return false; } };
-export const hasWslBash = () => IS_WIN && has('wsl.exe', ['-e', 'bash', '-c', 'exit 0']);
+/** Node step scripts that act on a "machine state" folder passed as args[0]. */
+export const SCRIPTS = {
+  entry: "const fs=require('fs'),p=require('path');const d=process.argv[2];fs.appendFileSync(p.join(d,'entry.count'),'x');fs.writeFileSync(p.join(d,'state'),'new');",
+  verify: "const fs=require('fs'),p=require('path');const d=process.argv[2];fs.appendFileSync(p.join(d,'verify.count'),'x');process.exit(fs.readFileSync(p.join(d,'state'),'utf8')==='new'?0:1);",
+  rollback: "const fs=require('fs'),p=require('path');const d=process.argv[2];fs.appendFileSync(p.join(d,'rollback.count'),'x');fs.writeFileSync(p.join(d,'state'),'old');",
+  preflight: "const fs=require('fs'),p=require('path');const d=process.argv[2];fs.appendFileSync(p.join(d,'preflight.count'),'x');",
+};
+export const count = (dir, name) => { try { return fs.readFileSync(path.join(dir, `${name}.count`), 'utf8').length; } catch { return 0; } };
