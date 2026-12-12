@@ -70,8 +70,13 @@ $checks = [ordered]@{
 }
 if ($NoFlushControl) {
   # Expected to fail like the owner's run: the typed-ahead Enters/junk answer the Crosswalk prompt.
+  # The exact failure: the typed-ahead Enter, Enter, junk answer all 3 Crosswalk tries, so the run ends NOT INSTALLED before the
+  # Claude prompt ever appears (the injector then times out waiting for it: rc 3 is EXPECTED here).
   $checks = [ordered]@{
-    'CONTROL: typed-ahead keys answered the prompt (2+ retries)' = ((& $n 'too short \(empty or cut off\)\. Paste it again') -ge 2)
+    'CONTROL: injector stopped at the missing Claude prompt (rc 3)' = ($injectRc -eq 3)
+    'CONTROL: all 3 Crosswalk tries consumed by typed-ahead input'  = ((& $n 'too short \(empty or cut off\)\. Paste it again') -eq 3 -and (& $n 'Paste the Crosswalk key') -eq 3)
+    'CONTROL: run ended NOT INSTALLED (no valid key after 3 tries)'  = ($t -match 'No valid key after 3 tries' -and $t -match 'RESULT: NOT INSTALLED')
+    'CONTROL: no Claude prompt was reached'                          = ((& $n 'Paste the Claude token') -eq 0)
     'CONTROL: no key text on screen'                             = (-not ($env:ZZ_KEYS.Split(',') | Where-Object { $t.Contains($_) }))
   }
 }
