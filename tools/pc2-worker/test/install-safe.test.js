@@ -94,6 +94,7 @@ switch ($env:ZZ_INSTALL) {
     'DONE (simulated)'; exit 0
   }
   'hang' { 'hanging (simulated)'; Start-Sleep -Seconds 600; exit 0 }
+  'hang-tree' { $g = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList @('-NoProfile','-Command','Start-Sleep -Seconds 600') -WindowStyle Hidden -PassThru; Set-Content -LiteralPath (Join-Path $env:ZZ_DIR 'grandchild.pid') -Value $g.Id; 'hanging with a helper (simulated)'; Start-Sleep -Seconds 600; exit 0 }
   default { 'unknown mode'; exit 2 }
 }
 `);
@@ -177,6 +178,30 @@ test('install-safe: an installer that HANGS after disabling the owner task is st
     assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
     ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
+});
+
+test('install-safe: a hung installer is stopped WITH its helper processes before the rollback (no orphan races the rollback)', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'hang-tree', extra: ['-InstallerMinutes', '0.2'] });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /the installer failed \(exit -1\): it did not finish within 0\.2 min and was stopped/);
+    const gp = Number(readFileSync(join(ctx.d, 'grandchild.pid'), 'utf8').trim());
+    assert.ok(gp > 0, 'the fake installer recorded its helper');
+    const alive = spawnSync('powershell.exe', ['-NoProfile', '-Command', `[bool](Get-Process -Id ${gp} -ErrorAction SilentlyContinue)`], { encoding: 'utf8' }).stdout.trim();
+    assert.equal(alive, 'False', 'the helper process must be gone');
+    assert.match(r.out, /RESULT: ROLLED BACK/);
+    ownerIs(ctx, /^(Ready|Running)\|/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe: the timeout path walks the process tree itself (does not rely on taskkill alone) and the key hand-over is size-bounded', () => {
+  const s = readFileSync(join(here, '..', 'install-safe.ps1'), 'utf8');
+  assert.match(s, /function Get-ProcessTree/);
+  assert.match(s, /\$tree = Get-ProcessTree \$p\.Id/);
+  assert.match(s, /foreach \(\$id in @\(\$tree\) \+ @\(\$p\.Id\)\) \{ try \{ Stop-Process -Id \$id -Force/);
+  assert.match(s, /if \(\$bytes -gt 3500\)/);
+  assert.match(s, /within \$eff min/);
 });
 
 test('install-safe (3)+(4): SUCCESS => INSTALLED (own -Isolated task; owner task kept DISABLED, not deleted); a second run is ALREADY INSTALLED', { skip }, () => {

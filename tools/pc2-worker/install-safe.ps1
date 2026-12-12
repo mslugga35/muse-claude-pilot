@@ -153,7 +153,16 @@ function Read-InstallKeys {
 # child that tried to prompt anyway fails at once instead of waiting or reading this pipe. The 3 lines are far below the pipe
 # buffer, so writing them never waits on the child; the child reads them first thing. Returns @{ Code; Why }: Code is the exit
 # code, or -1 when the child had to be stopped at the time limit; Why says what went wrong besides a plain non-zero exit.
+# Every descendant of a process (children first), from Win32_Process parent links. Used when taskkill /T failed:
+# a native helper (git, gh, claude) must not outlive the installer and race the rollback.
+function Get-ProcessTree([int]$Root) {
+  $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Select-Object ProcessId, ParentProcessId)
+  $out = New-Object System.Collections.Generic.List[int]; $queue = New-Object System.Collections.Generic.Queue[int]; $queue.Enqueue($Root)
+  while ($queue.Count -gt 0) { $cur = $queue.Dequeue(); foreach ($c in $all) { if ($c.ParentProcessId -eq $cur -and $c.ProcessId -ne $Root -and -not $out.Contains([int]$c.ProcessId)) { $out.Add([int]$c.ProcessId); $queue.Enqueue([int]$c.ProcessId) } } }
+  $out.Reverse(); return ,$out
+}
 function Invoke-WithKeys([string]$File, [string[]]$ArgList, [object[]]$Keys, [double]$Minutes) {
+  $eff = [Math]::Max(0.05, $Minutes) # floor 3 s; messages show the limit actually used
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $ps
   $psi.Arguments = (@('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$File`"") + @($ArgList | ForEach-Object { "`"$_`"" })) -join ' '
@@ -161,13 +170,26 @@ function Invoke-WithKeys([string]$File, [string[]]$ArgList, [object[]]$Keys, [do
   $p = [Diagnostics.Process]::Start($psi)
   $null = $p.Handle # PS 5.1: without touching Handle, ExitCode can stay empty after the process ends
   $why = $null
-  try { foreach ($k in $Keys) { $p.StandardInput.WriteLine((ConvertFrom-Secure $k)) } } catch { $why = 'the keys could not be handed over (the child ended early)' } finally { try { $p.StandardInput.Close() } catch { } }
-  if (-not $p.WaitForExit([int]([Math]::Max(0.05, $Minutes) * 60000))) {
-    # Stop the child AND what it started (git, gh, claude...), each wait bounded, and confirm it is gone before the rollback.
+  # The hand-over cannot block: the whole payload must fit the 4 KB anonymous-pipe buffer, so the write completes even if
+  # the child never reads it (the timed wait below then stops it). A larger payload is refused before anything is written.
+  try {
+    $lines = @(); foreach ($k in $Keys) { $lines += (ConvertFrom-Secure $k) }
+    $bytes = $p.StandardInput.Encoding.GetByteCount((($lines -join "`r`n") + "`r`n"))
+    if ($bytes -gt 3500) { $why = "the keys are too large to hand over safely ($bytes bytes)" }
+    else { foreach ($l in $lines) { $p.StandardInput.WriteLine($l) } }
+    $lines = $null
+  } catch { $why = 'the keys could not be handed over (the child ended early)' } finally { try { $p.StandardInput.Close() } catch { } }
+  $limitMs = if ($why) { 1 } else { [int]($eff * 60000) }
+  if (-not $p.WaitForExit($limitMs)) {
+    # Stop the child AND what it started (git, gh, claude...), each wait bounded, and confirm all of it is gone before the rollback.
+    $tree = Get-ProcessTree $p.Id
     try { $tk = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\taskkill.exe') -ArgumentList @('/PID', $p.Id, '/T', '/F') -NoNewWindow -PassThru; $null = $tk.WaitForExit(30000) } catch { }
-    if (-not $p.WaitForExit(30000)) { try { $p.Kill() } catch { }; $null = $p.WaitForExit(30000) }
-    if (-not $p.HasExited) { return @{ Code = -2; Why = "it did not finish within $Minutes min and could NOT be stopped (process $($p.Id) is still running; the rollback runs anyway)" } }
-    return @{ Code = -1; Why = "it did not finish within $Minutes min and was stopped" }
+    foreach ($id in @($tree) + @($p.Id)) { try { Stop-Process -Id $id -Force -ErrorAction Stop } catch { } }
+    $null = $p.WaitForExit(30000)
+    $alive = @(@($tree) + @($p.Id) | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
+    $what = if ($why) { $why } else { "it did not finish within $eff min" }
+    if ($alive.Count) { return @{ Code = -2; Why = "$what and could NOT be fully stopped (still running: process $($alive -join ', ')); the rollback runs anyway" } }
+    return @{ Code = -1; Why = "$what and was stopped" }
   }
   $p.WaitForExit() # flush: the bounded wait can return before the exit code is final
   $code = $p.ExitCode
