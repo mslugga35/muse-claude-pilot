@@ -16,37 +16,43 @@ import { defaultInterpreters } from '../runner.js';
 import { policy, scriptManifest, FakeBoard, codexVerdict, verdictReader, record, approveRoutine, tmpDir, NOW } from '../testkit/helpers.js';
 
 const node = (code) => ({ interpreter: 'node', source: { inline: code } });
-async function prepared(m, secrets) {
+async function prepared(m, secrets, { attempt = 1, recover = false } = {}) {
   const runDir = tmpDir('run');
-  await prepareRun({ verified: { manifest: m, hash: manifestHash(m) }, outDir: runDir, fetchRepo: async () => { throw new Error('no repo'); }, interp: defaultInterpreters() });
+  await prepareRun({ verified: { manifest: m, hash: manifestHash(m) }, outDir: runDir, fetchRepo: async () => { throw new Error('no repo'); }, interp: defaultInterpreters(), attempt, recover });
   if (secrets) fs.writeFileSync(path.join(runDir, 'secrets.json'), JSON.stringify(secrets));
   return runDir;
 }
 const status = (runDir) => JSON.parse(fs.readFileSync(path.join(runDir, 'work', 'status.json'), 'utf8'));
 
-test('job host: runs the prepared steps, reads the secrets file once and deletes it, never replays a finished run', async () => {
+test('job host: runs the prepared steps, reads the secrets file once and deletes it', async () => {
   const out = tmpDir('hostout');
   const m = scriptManifest({ id: 'host-job', secrets: ['DEMO_TOKEN'], steps: { run: node(`require('fs').appendFileSync(${JSON.stringify(path.join(out, 'n').replace(/\\/g, '/'))}, String(process.env.DEMO_TOKEN.length))`) } });
   const runDir = await prepared(m, { DEMO_TOKEN: 'placeholder value 123' });
   const r = await hostRun(runDir, { tickMs: 200 });
   assert.equal(r.state, 'succeeded'); assert.equal(status(runDir).state, 'succeeded');
   assert.ok(!fs.existsSync(path.join(runDir, 'secrets.json')), 'secrets file deleted after reading');
-  await hostRun(runDir, { tickMs: 200 });
-  assert.equal(fs.readFileSync(path.join(out, 'n'), 'utf8'), '21', 'ran exactly once');
+  assert.equal(fs.readFileSync(path.join(out, 'n'), 'utf8'), '21');
 });
 
-test('job host after a crash: rolls back first, retries only when the manifest allows it', async () => {
+test('job host recovery (endpoint says the last start never finished): rolls back first, retries only when allowed and the rollback verified', async () => {
   const out = tmpDir('hostcrash');
   const p = (f) => JSON.stringify(path.join(out, f).replace(/\\/g, '/'));
   for (const retry of [true, false]) {
     const m = scriptManifest({ id: `crash-${retry}`, retry_on_interrupt: retry, max_attempts: 2, steps: { run: node(`require('fs').appendFileSync(${p(`run-${retry}`)}, 'r')`), rollback: node(`require('fs').appendFileSync(${p(`rb-${retry}`)}, 'b')`) } });
-    const runDir = await prepared(m);
-    fs.mkdirSync(path.join(runDir, 'work'), { recursive: true });
-    fs.writeFileSync(path.join(runDir, 'work', 'status.json'), JSON.stringify({ hash: manifestHash(m), state: 'running', attempt: 1 }));
+    const runDir = await prepared(m, null, { attempt: 2, recover: true });
     const r = await hostRun(runDir, { tickMs: 200 });
     assert.equal(fs.readFileSync(path.join(out, `rb-${retry}`), 'utf8'), 'b');
     if (retry) { assert.equal(r.state, 'succeeded'); assert.equal(r.attempt, 2); assert.equal(fs.readFileSync(path.join(out, `run-${retry}`), 'utf8'), 'r'); } else { assert.equal(r.state, 'rolled-back'); assert.ok(!fs.existsSync(path.join(out, `run-${retry}`))); }
   }
+  // R2-05: a failed rollback never leads to a retry
+  const bad = scriptManifest({ id: 'crash-rbfail', retry_on_interrupt: true, max_attempts: 3, steps: { run: node(`require('fs').appendFileSync(${p('run-rbfail')}, 'r')`), rollback: node('process.exit(4)') } });
+  const r2 = await hostRun(await prepared(bad, null, { attempt: 2, recover: true }), { tickMs: 200 });
+  assert.equal(r2.state, 'rollback-failed'); assert.ok(!fs.existsSync(path.join(out, 'run-rbfail')));
+  // a job-writable status claiming "running" changes nothing: only the admin-written spec decides recovery
+  const plain = scriptManifest({ id: 'crash-forged', steps: { run: node(`require('fs').appendFileSync(${p('run-forged')}, 'r')`), rollback: node(`require('fs').appendFileSync(${p('rb-forged')}, 'b')`) } });
+  const dir = await prepared(plain);
+  fs.mkdirSync(path.join(dir, 'work'), { recursive: true }); fs.writeFileSync(path.join(dir, 'work', 'status.json'), JSON.stringify({ hash: manifestHash(plain), state: 'running', attempt: 1 }));
+  assert.equal((await hostRun(dir, { tickMs: 200 })).state, 'succeeded'); assert.ok(!fs.existsSync(path.join(out, 'rb-forged')));
 });
 
 function endpointBroker(tag, start) {
@@ -57,7 +63,11 @@ function endpointBroker(tag, start) {
   const calls = [];
   const pol = policy({ data_dir: data, runs_dir: runs });
   const run = (extra = {}) => cycle({ policy: pol, dataDir: data, sources: [dirSource(jobs)], getTask: board.getTask, readVerdictFile: verdictReader(vdir), fetchRepo: async () => { throw new Error('x'); }, secrets: async () => ({}), scriptExecutor: 'endpoint', tickMs: 100,
-    privileged: async (op, hash) => { calls.push(op); if (op === 'Stop-ApprovedJob') return { state: 'stopped', reason: 'ok' }; return start(hash, runs, data); }, ...extra });
+    privileged: async (op, hash) => {
+      calls.push(op);
+      if (op === 'Stop-ApprovedJob') { let st = null; try { st = JSON.parse(fs.readFileSync(path.join(runs, hash, 'work', 'status.json'), 'utf8')); } catch { /* none */ } return { state: 'stopped', result: st && st.finished_at ? st.state : 'interrupted', reason: 'fake exit code' }; }
+      return start(hash, runs, data);
+    }, ...extra });
   return { root, jobs, vdir, data, runs, board, calls, run, j: () => new Journal(data) };
 }
 
@@ -67,7 +77,7 @@ test('broker endpoint executor: Start-ApprovedJob runs the job as the job identi
     const runDir = path.join(runs, hash);
     await prepareRun({ verified: { manifest: b.manifest, hash }, outDir: runDir, fetchRepo: async () => { throw new Error('x'); }, interp: defaultInterpreters() });
     setTimeout(() => hostRun(runDir, { tickMs: 100 }), 50); // the task scheduler would start it as museops-job-<pc>
-    return { state: 'started', reason: 'running as job user' };
+    return { state: 'started', reason: 'running as job user', attempt: 1 };
   });
   const m = scriptManifest({ id: 'ep-job', steps: { run: node('setTimeout(()=>{}, 600)') } });
   fs.writeFileSync(path.join(e.jobs, 'ep-job.json'), JSON.stringify(m));
@@ -77,18 +87,18 @@ test('broker endpoint executor: Start-ApprovedJob runs the job as the job identi
   assert.equal(st.state, 'succeeded', st.reason); assert.deepEqual(e.calls, ['Start-ApprovedJob', 'Stop-ApprovedJob']);
 });
 
-test('broker endpoint executor: a host that stops beating is stopped by the broker and the job fails', async () => {
+test('broker endpoint executor: a host that stops beating is stopped and queued for recovery (rollback first) on the next start', async () => {
   const e = endpointBroker('ephung', async (hash, runs) => {
     const w = path.join(runs, hash, 'work'); fs.mkdirSync(w, { recursive: true });
     fs.writeFileSync(path.join(w, 'status.json'), JSON.stringify({ hash, state: 'running', attempt: 1, heartbeat_at: new Date(Date.now() - 60000).toISOString() }));
-    return { state: 'started', reason: 'x' };
+    return { state: 'started', reason: 'x', attempt: 1 };
   });
   const m = scriptManifest({ id: 'ep-hung', steps: { run: node('1') } });
   fs.writeFileSync(path.join(e.jobs, 'ep-hung.json'), JSON.stringify(m));
   fs.writeFileSync(path.join(e.jobs, 'ep-hung.approval.json'), JSON.stringify(approveRoutine(e.board, e.vdir, m)));
   await e.run({ hostGraceMs: 500 });
   const st = e.j().read(manifestHash(m));
-  assert.equal(st.state, 'failed'); assert.match(st.reason, /stopped beating/); assert.deepEqual(e.calls, ['Start-ApprovedJob', 'Stop-ApprovedJob']);
+  assert.equal(st.state, 'queued'); assert.match(st.reason, /stopped beating/); assert.deepEqual(e.calls, ['Start-ApprovedJob', 'Stop-ApprovedJob']);
 });
 
 test('strict JSON: duplicate keys and invalid UTF-8 are refused at the approval boundary', () => {
@@ -127,4 +137,32 @@ test('recovery never runs a stored copy whose hash changed', async () => {
   await cycle({ policy: policy({ data_dir: data }), dataDir: data, sources: [], getTask: async () => null, readVerdictFile: async () => Buffer.from(''), fetchRepo: async () => Buffer.from(''), secrets: async () => ({}), privileged: async () => ({ state: 'refused' }) });
   assert.equal(j.read(h).state, 'failed'); assert.match(j.read(h).reason, /missing or changed/);
   assert.ok(!fs.existsSync(path.join(out, 'evil')));
+});
+
+test('broker endpoint executor: the result is the endpoint exit-code verdict, not the job-written status', async () => {
+  const e = endpointBroker('epforge', async (hash, runs) => {
+    const w = path.join(runs, hash, 'work'); fs.mkdirSync(w, { recursive: true });
+    fs.writeFileSync(path.join(w, 'status.json'), JSON.stringify({ hash, state: 'succeeded', attempt: 1, finished_at: 'x', heartbeat_at: new Date().toISOString() }));
+    return { state: 'started', reason: 'x', attempt: 1 };
+  });
+  const m = scriptManifest({ id: 'ep-forged', steps: { run: node('1') } });
+  fs.writeFileSync(path.join(e.jobs, 'ep-forged.json'), JSON.stringify(m));
+  fs.writeFileSync(path.join(e.jobs, 'ep-forged.approval.json'), JSON.stringify(approveRoutine(e.board, e.vdir, m)));
+  await e.run({ privileged: async (op) => (op === 'Stop-ApprovedJob' ? { state: 'stopped', result: 'interrupted', reason: 'host still running (exit 267009)' } : { state: 'started', attempt: 1 }) });
+  assert.equal(e.j().read(manifestHash(m)).state, 'queued', 'a forged "succeeded" file does not count');
+});
+
+test('JEA adapter command: lifecycle functions allowed on Windows; anything else or a bad hash refused', async () => {
+  const { jeaCommand } = await import('../broker.js');
+  const h = 'a'.repeat(64);
+  for (const op of ['Start-ApprovedJob', 'Stop-ApprovedJob', 'Restart-WorkerTask', 'Install-WorkerRelease', 'Register-ApprovedTask']) assert.match(jeaCommand(op, h), new RegExp(`Create\\('${op} -ManifestSha256 ${h}'\\)`));
+  for (const [op, hh] of [['Get-ChildItem', h], ['Start-ApprovedJob', 'x'], ["Start-ApprovedJob'; calc; '", h], ['Start-ApprovedJob', `${h}'; calc`]]) assert.equal(jeaCommand(op, hh), null);
+});
+
+test('strict UTF-8 scripts: UTF-16 or NUL-bearing sources are refused before anything runs', async () => {
+  const { strictText } = await import('../runner.js');
+  assert.throws(() => strictText(Buffer.from([0xff, 0xfe, 0x41, 0x00])), /UTF-16/);
+  assert.throws(() => strictText(Buffer.from('a\u0000b')), /NUL/);
+  assert.throws(() => strictText(Buffer.from([0xc3, 0x28])));
+  assert.equal(strictText(Buffer.from('\uFEFFok')), 'ok');
 });

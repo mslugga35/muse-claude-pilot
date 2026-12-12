@@ -70,7 +70,21 @@ that happens only when the owner runs `setup-maint.ps1` as admin.
 | R1-17 | High | REJECTED (false positive): `04bb365f8c14e88ada7c57f620e55af4abf78bd7` is 40 hex characters; spec.test.js asserts the manifest validates. |
 | R1-18 | Medium | FIXED: A1 needs zero interactive sessions and the job identity; A4 needs a specific tamper verdict and a positive denial; A6 counts only cycles after Prepare; A7 needs rollback evidence; release stub removed. |
 
+## Codex round 2 (12fc5e6, diff-only): REQUEST CHANGES, 10 findings. Disposition
+| id | sev | disposition |
+|---|---|---|
+| R2-01 | High | FIXED: the Windows adapter allows `Start-ApprovedJob`/`Stop-ApprovedJob` (separate list, not manifest operations, not on Linux); `jeaCommand` tested. |
+| R2-02 | High | FIXED: the job-writable status is only a liveness hint. The result is the host's exit code as recorded by Task Scheduler, read by `Stop-ApprovedJob`; replay and recovery come from the endpoint's admin-only record (`state\jobruns`), and recover/attempt reach the host through the admin-written spec. Residual: a job could attach to its own host process (same user) and change its exit code. |
+| R2-03 | High | FIXED: the secrets file is created empty, gets its final ACL (job identity only), then the content is written; removed on any failure. |
+| R2-04 | High | FIXED: Stop takes the endpoint lock, refuses a run that is not the active task's, matches `DOMAIN\user`, does not suppress task errors, and verifies the task, the job processes and the secrets file are gone. |
+| R2-05 | High | FIXED: retry only after a verified `rolled-back`. |
+| R2-06 | High | FIXED: a stopped-before-finished run is `queued` (not terminal); the next cycle starts it in recovery mode (rollback first), bounded by the endpoint's start limit. |
+| R2-07 | High | FIXED: the busy path has no side effects; only the invocation that took a claim (under the lock) clears it. |
+| R2-08 | High | FIXED: scripts must be strict UTF-8 (no UTF-16 BOM, no NUL), so the scanner and the interpreter see the same text. |
+| R2-09 | Medium | FIXED: full RESULT line matched; only fixed labels are reported. |
+| R2-10 | Medium | FIXED: per-call staging removed in `finally` for every function. |
+
 ## Evidence
-Tests: `node --test tools/maint-runner/test/*.test.js` (Windows: 65, all run; WSL as root: 41 pass, 22 skip (PowerShell and
+Tests: `node --test tools/maint-runner/test/*.test.js` (Windows: 70, all run; WSL as root: 41 pass, 22 skip (PowerShell and
 root-refused maint-op); WSL as a normal user: linux.test.js 5 pass). Whole repo `npm test` locally: the 5 pre-existing temp-ACL
 failures in isolation-remediate.test.js / review-findings.test.js (same on main 6d9a68a; they pass in CI).

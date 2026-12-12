@@ -23,6 +23,8 @@ $script:Test = $false
 $script:Cfg = $null
 $script:JobTask = 'MuseOps-Job-Run'
 $script:CurrentOp = ''
+$script:ClaimHeld = ''
+$script:Stage = $null
 function Get-EndpointConfig {
   if ($script:Cfg) { return $script:Cfg }
   $f = Join-Path $PSScriptRoot 'endpoint.json' # written by setup-maint.ps1; the module folder is admin-only
@@ -55,8 +57,9 @@ function Out-Result([string]$Hash, [string]$State, [string]$Reason) {
   $json = (@{ state = $State; reason = $Reason; hash = $Hash } | ConvertTo-Json -Compress)
   $stored = (@{ state = $State; reason = $Reason; hash = $Hash; op = $script:CurrentOp } | ConvertTo-Json -Compress)
   # Every outcome except "refused" (nothing was done; an approval may still come) is final for this hash: no replay.
-  if ($State -ne 'refused' -and $State -ne 'started' -and $State -ne 'stopped') { [IO.File]::WriteAllText((Get-StateFile 'results' $Hash), $stored) }
-  Remove-Item -LiteralPath (Get-StateFile 'claims' $Hash) -Force -ErrorAction SilentlyContinue
+  if ($State -ne 'refused' -and $State -ne 'started' -and $State -ne 'stopped' -and $script:CurrentOp -ne 'Start-ApprovedJob') { [IO.File]::WriteAllText((Get-StateFile 'results' $Hash), $stored) }
+  # Only the invocation that took the claim (under the lock) may clear it, after its result is stored.
+  if ($script:ClaimHeld -eq $Hash) { Remove-Item -LiteralPath (Get-StateFile 'claims' $Hash) -Force -ErrorAction SilentlyContinue; $script:ClaimHeld = '' }
   return $json
 }
 # One operation at a time; a stored result is returned instead of running again; an interrupted run is never re-run blind.
@@ -65,19 +68,22 @@ function Invoke-Serialized([string]$Hash, [string]$Op, [scriptblock]$Body) {
   $held = $false
   try {
     try { $held = $m.WaitOne(600000) } catch [Threading.AbandonedMutexException] { $held = $true }
-    if (-not $held) { return Out-Result $Hash 'refused' 'endpoint busy with another operation; try again' }
-    $script:CurrentOp = $Op
+    if (-not $held) { return (@{ state = 'refused'; reason = 'endpoint busy with another operation; try again'; hash = $Hash } | ConvertTo-Json -Compress) } # no side effects
+    $script:CurrentOp = $Op; $script:ClaimHeld = ''; $script:Stage = $null
     $done = Get-StateFile 'results' $Hash
     if (Test-Path -LiteralPath $done) {
       $r = Get-Content -LiteralPath $done -Raw | ConvertFrom-Json
       if ($r.PSObject.Properties['op'] -and $r.op -ne $Op) { return (@{ state = 'refused'; reason = "this hash was a $($r.op) job, not $Op"; hash = $Hash } | ConvertTo-Json -Compress) }
       return (@{ state = $r.state; reason = "already executed (no replay): $($r.reason)"; hash = $Hash } | ConvertTo-Json -Compress) }
     $claim = Get-StateFile 'claims' $Hash
-    if (Test-Path -LiteralPath $claim) { return Out-Result $Hash 'failed' "a previous $Op run of this hash was interrupted ($((Get-Content -LiteralPath $claim -Raw).Trim())); not re-run: the owner checks the endpoint journal" }
+    if (Test-Path -LiteralPath $claim) { $script:ClaimHeld = $Hash; return Out-Result $Hash 'failed' "a previous $Op run of this hash was interrupted ($((Get-Content -LiteralPath $claim -Raw).Trim())); not re-run: the owner checks the endpoint journal" }
     return (& $Body)
-  } finally { if ($held) { $m.ReleaseMutex() }; $m.Dispose() }
+  } finally {
+    if ($script:Stage) { Remove-Item -LiteralPath $script:Stage -Recurse -Force -ErrorAction SilentlyContinue } # no staging left behind
+    if ($held) { $m.ReleaseMutex() }; $m.Dispose()
+  }
 }
-function Set-Claim([string]$Hash, [string]$Op) { [IO.File]::WriteAllText((Get-StateFile 'claims' $Hash), "$Op started $((Get-Date).ToUniversalTime().ToString('o'))") }
+function Set-Claim([string]$Hash, [string]$Op) { [IO.File]::WriteAllText((Get-StateFile 'claims' $Hash), "$Op started $((Get-Date).ToUniversalTime().ToString('o'))"); $script:ClaimHeld = $Hash }
 function Test-NoReparse([string]$Path) {
   $i = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
   return -not ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)
@@ -97,6 +103,7 @@ function Copy-BundleToStaging([string]$Hash) {
   } finally { $fs.Dispose() }
   $stage = Join-Path $c.secure_dir "staging\$Hash-$([guid]::NewGuid().ToString('N'))" # fresh folder per call
   New-Item -ItemType Directory -Path $stage -Force | Out-Null
+  $script:Stage = $stage # removed when the call ends
   [IO.File]::WriteAllBytes((Join-Path $stage 'bundle.json'), $bytes)
   return $stage
 }
@@ -174,7 +181,7 @@ function Stop-JobIdentityProcesses {
   $n = 0
   foreach ($p in @(Get-CimInstance Win32_Process)) {
     $o = Invoke-CimMethod -InputObject $p -MethodName GetOwner -ErrorAction SilentlyContinue
-    if ($o -and $o.User -eq $c.job_user) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }
+    if ($o -and $o.User -and ("$($o.Domain)\$($o.User)" -eq $c.job_user -or $o.User -eq ($c.job_user -replace '^.*\\', ''))) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }
   }
   return $n
 }
@@ -187,25 +194,35 @@ function Start-ApprovedJob {
   $c = Get-EndpointConfig
   $m = New-Object Threading.Mutex($false, 'Global\MuseOpsMaintEndpoint')
   $held = $false
+  $script:Stage = $null; $script:ClaimHeld = ''; $script:CurrentOp = 'Start-ApprovedJob'
+  $sf = $null
   try {
     try { $held = $m.WaitOne(600000) } catch [Threading.AbandonedMutexException] { $held = $true }
-    if (-not $held) { return Out-Result $h 'refused' 'endpoint busy with another operation; try again' }
-    $runDir = Join-Path $c.runs_dir $h
-    $statusFile = Join-Path $runDir 'work\status.json'
-    if (Test-Path -LiteralPath $statusFile) {
-      $st = Get-Content -LiteralPath $statusFile -Raw | ConvertFrom-Json
-      if ($st.state -in 'succeeded', 'failed', 'rolled-back', 'rollback-failed') { return Out-Result $h 'refused' "this job already finished ($($st.state)); no replay" }
-    }
+    if (-not $held) { return (@{ state = 'refused'; reason = 'endpoint busy with another operation; try again'; hash = $h } | ConvertTo-Json -Compress) }
+    # The endpoint's own record (admin-only) decides replay and recovery, never the job-writable status file.
+    $recFile = Get-StateFile 'jobruns' $h
+    $rec = if (Test-Path -LiteralPath $recFile) { Get-Content -LiteralPath $recFile -Raw | ConvertFrom-Json } else { [pscustomobject]@{ starts = 0; last = ''; result = '' } }
+    if ($rec.last -eq 'finished') { return (@{ state = [string]$rec.result; reason = "already finished (no replay): $($rec.result)"; hash = $h; replay = $true } | ConvertTo-Json -Compress) }
     $t = Get-TaskInfo $script:JobTask
-    if ($t -and $t.state -eq 'Running') { return Out-Result $h 'refused' 'another job is running as the job identity' }
+    if ($t -and $t.state -eq 'Running') { return (@{ state = 'refused'; reason = 'another job is running as the job identity'; hash = $h } | ConvertTo-Json -Compress) }
+    $recover = ($rec.last -eq 'started') # a previous start never reached Stop with a finished exit code
+    $attempt = [int]$rec.starts + 1
     $stage = Copy-BundleToStaging $h
+    $runDir = Join-Path $c.runs_dir $h
     New-Item -ItemType Directory -Path $runDir -Force | Out-Null
-    # gate (op Start-ApprovedJob = a script job) + fetch, hash-check and employer-scan the approved scripts into runDir\steps
-    $out = & $c.node $c.gate_cli prepare --bundle (Join-Path $stage 'bundle.json') --policy $c.policy --hash $h --out $runDir 2>$null
+    # gate (op Start-ApprovedJob = a script job) + fetch, hash-check, UTF-8-check and employer-scan the scripts into runDir\steps
+    $gateArgs = @('prepare', '--bundle', (Join-Path $stage 'bundle.json'), '--policy', $c.policy, '--hash', $h, '--out', $runDir, '--attempt', [string]$attempt)
+    if ($recover) { $gateArgs += '--recover' }
+    $out = & $c.node $c.gate_cli @gateArgs 2>$null
     $code = $LASTEXITCODE
     $line = @($out | Where-Object { $_ -like '{*' })[-1]
     $p = if ($line) { $line | ConvertFrom-Json } else { $null }
     if ($code -ne 0 -or -not $p -or -not $p.ok -or $p.hash -ne $h) { return Out-Result $h 'refused' "endpoint gate: $(if ($p) { $p.reason } else { "no answer (exit $code)" })" }
+    if ($attempt -gt ([int]$p.max_attempts + 1)) {
+      # one start per allowed attempt, plus one recovery start that only rolls back
+      [IO.File]::WriteAllText($recFile, (@{ starts = $attempt - 1; last = 'finished'; result = 'failed' } | ConvertTo-Json -Compress))
+      return Out-Result $h 'failed' "start limit reached ($($attempt - 1) starts); not started again"
+    }
     $work = Join-Path $runDir 'work'; New-Item -ItemType Directory -Path $work -Force | Out-Null
     Set-PathAcl $runDir @('*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', "$($c.broker_user):(OI)(CI)RX", "$($c.job_user):(OI)(CI)RX")
     Set-PathAcl $work @('*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', "$($c.broker_user):(OI)(CI)RX", "$($c.job_user):(OI)(CI)M")
@@ -213,13 +230,17 @@ function Start-ApprovedJob {
     if ($names.Count) {
       $vals = Get-StoreSecrets $c.job_store $names
       $sf = Join-Path $runDir 'secrets.json'
-      [IO.File]::WriteAllText($sf, ($vals | ConvertTo-Json -Compress))
+      # Final ACL on an EMPTY file first (job identity only), then the content: never readable by anyone else.
+      [IO.File]::WriteAllText($sf, '')
       Set-PathAcl $sf @('*S-1-5-32-544:F', '*S-1-5-18:F', "$($c.job_user):M")
+      [IO.File]::WriteAllText($sf, ($vals | ConvertTo-Json -Compress))
+      $vals = $null
     }
+    [IO.File]::WriteAllText($recFile, (@{ starts = $attempt; last = 'started'; result = '' } | ConvertTo-Json -Compress))
     $hostJs = if ($c.PSObject.Properties['host_js'] -and $c.host_js) { $c.host_js } else { Join-Path (Split-Path $c.gate_cli -Parent) 'job-host.js' }
     if ($script:Test) {
       $tk = Read-FakeTasks
-      $tk | Add-Member -NotePropertyName $script:JobTask -NotePropertyValue ([pscustomobject]@{ user = $c.job_user; enabled = $true; state = 'Running'; last_run = (Get-Date).ToString('o'); last_result = 0; action = $c.node; args = "`"$hostJs`" `"$runDir`"" }) -Force
+      $tk | Add-Member -NotePropertyName $script:JobTask -NotePropertyValue ([pscustomobject]@{ user = $c.job_user; enabled = $true; state = 'Running'; last_run = (Get-Date).ToString('o'); last_result = 267009; action = $c.node; args = "`"$hostJs`" `"$runDir`"" }) -Force
       Save-FakeTasks $tk
     } else {
       $action = New-ScheduledTaskAction -Execute $c.node -Argument "`"$hostJs`" `"$runDir`""
@@ -228,31 +249,60 @@ function Start-ApprovedJob {
       Register-ScheduledTask -TaskName $script:JobTask -TaskPath '\' -Action $action -Principal $principal -Settings $set -Force | Out-Null
       Start-ScheduledTask -TaskName $script:JobTask -TaskPath '\'
     }
-    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
-    Write-EndpointJournal 'job-started' @{ hash = $h; run = $runDir; user = $c.job_user }
-    return (@{ state = 'started'; reason = "running as $($c.job_user)"; hash = $h; run = $runDir } | ConvertTo-Json -Compress)
-  } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
-  finally { if ($held) { $m.ReleaseMutex() }; $m.Dispose() }
+    $sf = $null # handed over: the host deletes it after reading
+    Write-EndpointJournal 'job-started' @{ hash = $h; run = $runDir; user = $c.job_user; attempt = $attempt; recover = $recover }
+    return (@{ state = 'started'; reason = "running as $($c.job_user)$(if ($recover) { ' (recovery: rollback first)' })"; hash = $h; run = $runDir; attempt = $attempt } | ConvertTo-Json -Compress)
+  } catch {
+    if ($sf) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue }
+    return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)"
+  } finally {
+    if ($script:Stage) { Remove-Item -LiteralPath $script:Stage -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($held) { $m.ReleaseMutex() }; $m.Dispose()
+  }
 }
 
 function Stop-ApprovedJob {
   [CmdletBinding()]
   param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string]$ManifestSha256)
-  # Always safe: ends the one-shot job task and every process of the job identity, removes any unread secrets file.
+  # Ends the one-shot job task and every process of the job identity, removes any unread secrets file, and reports the
+  # host's EXIT CODE as recorded by Task Scheduler (0 succeeded, 10 failed, 11 rolled-back, 12 rollback-failed). A host
+  # still running when stopped = interrupted: the record stays "started" and the next Start recovers (rollback first).
   $h = $ManifestSha256
   $c = Get-EndpointConfig
+  $m = New-Object Threading.Mutex($false, 'Global\MuseOpsMaintEndpoint')
+  $held = $false
+  $fail = { param($why) (@{ state = 'failed'; reason = "stop: $why"; hash = $h } | ConvertTo-Json -Compress) }
   try {
+    try { $held = $m.WaitOne(600000) } catch [Threading.AbandonedMutexException] { $held = $true }
+    if (-not $held) { return (& $fail 'endpoint busy') }
+    $runDir = Join-Path $c.runs_dir $h
+    $t = Get-TaskInfo $script:JobTask
+    if ($t -and $t.args -notlike "*$runDir*") { return (& $fail 'the active job task belongs to another job; not touched') }
+    $wasRunning = $t -and $t.state -eq 'Running'
+    $code = if ($t) { [int64]$t.last_result } else { -1 }
+    $map = @{ 0 = 'succeeded'; 10 = 'failed'; 11 = 'rolled-back'; 12 = 'rollback-failed' }
+    $result = if (-not $wasRunning -and $map.ContainsKey([int]$code)) { $map[[int]$code] } else { 'interrupted' }
     if ($script:Test) { $tk = Read-FakeTasks; $tk.PSObject.Properties.Remove($script:JobTask); Save-FakeTasks $tk }
     else {
-      Stop-ScheduledTask -TaskName $script:JobTask -TaskPath '\' -ErrorAction SilentlyContinue
-      Unregister-ScheduledTask -TaskName $script:JobTask -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+      if ($wasRunning) { Stop-ScheduledTask -TaskName $script:JobTask -TaskPath '\' }
+      if ($t) { Unregister-ScheduledTask -TaskName $script:JobTask -TaskPath '\' -Confirm:$false }
     }
     $n = Stop-JobIdentityProcesses
-    Remove-Item -LiteralPath (Join-Path (Join-Path $c.runs_dir $h) 'secrets.json') -Force -ErrorAction SilentlyContinue
-    if (-not $script:Test) { Start-Sleep -Seconds 1; if ((Stop-JobIdentityProcesses) -gt 0) { throw 'job identity processes survived the stop' } }
-    Write-EndpointJournal 'job-stopped' @{ hash = $h; killed = $n }
-    return (@{ state = 'stopped'; reason = "$n process(es) of the job identity ended"; hash = $h } | ConvertTo-Json -Compress)
-  } catch { return (@{ state = 'failed'; reason = "stop: $($_.Exception.Message)"; hash = $h } | ConvertTo-Json -Compress) }
+    $sf = Join-Path $runDir 'secrets.json'
+    Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue
+    # verify containment: no task, no process of the job identity, no secrets file
+    if (Get-TaskInfo $script:JobTask) { return (& $fail 'the job task is still registered') }
+    if (Test-Path -LiteralPath $sf) { return (& $fail 'the secrets file could not be removed') }
+    if (-not $script:Test) { Start-Sleep -Seconds 1; if ((Stop-JobIdentityProcesses) -gt 0) { return (& $fail 'job identity processes survived the stop') } }
+    $recFile = Get-StateFile 'jobruns' $h
+    if ($result -ne 'interrupted' -and (Test-Path -LiteralPath $recFile)) {
+      $rec = Get-Content -LiteralPath $recFile -Raw | ConvertFrom-Json
+      [IO.File]::WriteAllText($recFile, (@{ starts = [int]$rec.starts; last = 'finished'; result = $result } | ConvertTo-Json -Compress))
+    }
+    Write-EndpointJournal 'job-stopped' @{ hash = $h; killed = $n; exit = $code; result = $result }
+    return (@{ state = 'stopped'; result = $result; reason = "host exit $code => $result; $n process(es) of the job identity ended"; hash = $h } | ConvertTo-Json -Compress)
+  } catch { return (& $fail $_.Exception.Message) }
+  finally { if ($held) { $m.ReleaseMutex() }; $m.Dispose() }
 }
 
 function Restart-WorkerTask {
@@ -432,12 +482,22 @@ function Install-WorkerRelease {
       foreach ($v in @($keys.WORKER_CROSSWALK_KEY, $keys.WORKER_CLAUDE_TOKEN, $keys.WORKER_GITHUB_TOKEN)) { if ($v) { $all = $all.Replace([string]$v, '[SECRET]') } }
       $logDir = Join-Path $c.secure_dir 'state\installs'; New-Item -ItemType Directory -Path $logDir -Force | Out-Null
       Set-Content -LiteralPath (Join-Path $logDir "$h.log") -Value $all -Encoding UTF8
-      $result = ([regex]::Matches($all, 'RESULT: ([A-Z][A-Z ()]{2,60})') | Select-Object -Last 1)
-      $word = if ($result) { $result.Groups[1].Value.Trim() } else { 'no RESULT line' }
+      $result = ([regex]::Matches($all, '(?m)^RESULT: ([^\r\n]+)') | Select-Object -Last 1)
+      $line = if ($result) { $result.Groups[1].Value.Trim() } else { '' }
+      # Only fixed labels leave this function; the installer's own text stays in the admin-only log.
+      $word = switch -Regex ($line) {
+        '^NOT INSTALLED \(nothing was changed\)' { 'NOT INSTALLED (nothing was changed)'; break }
+        '^ALREADY INSTALLED' { 'ALREADY INSTALLED'; break }
+        '^INSTALLED' { 'INSTALLED'; break }
+        '^ROLLED BACK' { 'ROLLED BACK'; break }
+        '^ROLLBACK INCOMPLETE' { 'ROLLBACK INCOMPLETE'; break }
+        '^ROLLBACK UNCONFIRMED' { 'ROLLBACK UNCONFIRMED'; break }
+        default { 'unrecognized RESULT' }
+      }
       # verify: the installer's own verdict (task principal by SID, enabled, health) + exit code. Only fixed words are reported.
       if ($proc.ExitCode -eq 0 -and $word -match '^(INSTALLED|ALREADY INSTALLED)') { return Out-Result $h 'succeeded' "installer: $word" }
-      if ($word -match 'ROLLED BACK') { return Out-Result $h 'rolled-back' "installer: $word" }
-      if ($word -match 'NOT INSTALLED \(nothing was changed\)') { return Out-Result $h 'failed' "installer: $word" }
+      if ($word -eq 'ROLLED BACK') { return Out-Result $h 'rolled-back' "installer: $word" }
+      if ($word -eq 'NOT INSTALLED (nothing was changed)') { return Out-Result $h 'failed' "installer: $word" }
       return Out-Result $h 'rollback-failed' "installer: $word (exit $($proc.ExitCode)); needs the owner"
     } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
   }

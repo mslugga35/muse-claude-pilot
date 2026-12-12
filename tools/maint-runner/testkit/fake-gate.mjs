@@ -24,7 +24,7 @@ const r = await verifyBundle({
 if (argv[0] === 'prepare' && r.ok) {
   try {
     const fetchRepo = async (repo, commit, file) => fs.readFileSync(path.join(process.env.FAKE_GITHUB, commit, ...file.split('/')));
-    console.log(JSON.stringify(await prepareRun({ verified: r, outDir: arg('--out'), fetchRepo, interp: defaultInterpreters() })));
+    console.log(JSON.stringify(await prepareRun({ verified: r, outDir: arg('--out'), fetchRepo, interp: defaultInterpreters(), attempt: Number.parseInt(arg('--attempt') || '1', 10), recover: argv.includes('--recover') })));
     process.exitCode = 0;
   } catch (e) { console.log(JSON.stringify({ ok: false, state: 'failed', reason: `prepare: ${e.message}` })); process.exitCode = 3; }
 } else {

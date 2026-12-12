@@ -58,6 +58,14 @@ export async function fetchRepoFile(repo, commit, file, fetchImpl = fetch) {
 
 // ---------- privileged adapters ----------
 const FN = Object.keys(OPERATIONS);
+// The Windows endpoint also has the two script-job lifecycle functions (not manifest operations, not on Linux).
+export const JEA_FUNCTIONS = Object.freeze([...FN, 'Start-ApprovedJob', 'Stop-ApprovedJob']);
+/** The exact PowerShell text the broker runs for one JEA call, or null. Built only from a listed name and a validated hash. */
+export function jeaCommand(op, hash, configurationName = 'MuseOps.Maint') {
+  if (!JEA_FUNCTIONS.includes(op) || !isHash(hash)) return null;
+  return `$ErrorActionPreference='Stop'; $sb=[scriptblock]::Create('${op} -ManifestSha256 ${hash}'); `
+    + `Invoke-Command -ComputerName localhost -ConfigurationName ${configurationName} -ScriptBlock $sb`;
+}
 const kebab = (n) => n.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
 function lastJson(stdout) {
   const lines = String(stdout).trim().split(/\r?\n/).reverse();
@@ -67,10 +75,8 @@ function lastJson(stdout) {
 /** Windows: one named function of the MuseOps.Maint JEA endpoint, called over loopback WinRM as the broker identity. */
 export function jeaAdapter({ powershell = defaultInterpreters().powershell, configurationName = 'MuseOps.Maint', timeoutMs = 4 * 3600000 } = {}) {
   return async (op, hash) => {
-    if (!FN.includes(op) || !isHash(hash)) return { state: 'refused', reason: 'bad operation or hash' };
-    // The script block text is built only from the fixed function name and a validated hash: nothing else reaches it.
-    const cmd = `$ErrorActionPreference='Stop'; $sb=[scriptblock]::Create('${op} -ManifestSha256 ${hash}'); `
-      + `Invoke-Command -ComputerName localhost -ConfigurationName ${configurationName} -ScriptBlock $sb`;
+    const cmd = jeaCommand(op, hash, configurationName);
+    if (!cmd) return { state: 'refused', reason: 'bad operation or hash' };
     const r = await spawnAsync(powershell, ['-NoProfile', '-NonInteractive', '-Command', cmd], timeoutMs);
     return lastJson(r.stdout) || { state: 'failed', reason: `JEA call failed (exit ${r.status}${r.timedOut ? ', timed out' : ''})` };
   };
@@ -218,37 +224,42 @@ function writeBundle(dataDir, hash, manifest, record) {
 }
 /**
  * Windows production path for script jobs: the endpoint (Start-ApprovedJob) re-checks the approval, stages the scripts
- * and starts them as the dedicated job identity. The broker only watches <runs_dir>\<hash>\work\status.json, beats, and
- * enforces a backstop deadline; Stop-ApprovedJob always runs afterwards (kills every process of the job identity,
- * removes the one-shot task and any unread secrets file).
+ * and starts them as the dedicated job identity. The job-writable status file is only a liveness hint here. The RESULT comes
+ * from Stop-ApprovedJob, which reads the host's exit code recorded by Task Scheduler. A run that had to be stopped before it
+ * finished (hung host, deadline, forged "done") comes back 'queued': the next cycle starts it again in recovery mode, where
+ * the host rolls back first (retrying only if the manifest allows it and the rollback verified).
  */
 async function runViaEndpoint({ hash, manifest, record, deps, beat }) {
   const statusFile = path.join(deps.policy.runs_dir, hash, 'work', 'status.json');
-  const readHost = () => { try { const s = JSON.parse(fs.readFileSync(statusFile, 'utf8')); return s.hash === hash ? s : null; } catch { return null; } };
-  const before = readHost();
-  if (before && HOST_TERMINAL.includes(before.state)) return { state: before.state, reason: before.reason, steps: before.steps };
+  const readHint = () => { try { const s = JSON.parse(fs.readFileSync(statusFile, 'utf8')); return s && s.hash === hash ? s : null; } catch { return null; } };
   writeBundle(deps.dataDir, hash, manifest, record);
   let res;
   try { res = await deps.privileged('Start-ApprovedJob', hash); } catch (e) { res = { state: 'failed', reason: `endpoint: ${e.message}` }; }
+  if (res.replay && HOST_TERMINAL.includes(res.state)) return { state: res.state, reason: res.reason }; // finished before: endpoint's record
   if (res.state !== 'started') return res;
+  const attempt = Number(res.attempt) || 1;
   const steps = Object.values(manifest.steps);
   const deadline = Date.now() + (steps.reduce((a, st) => a + (st.timeout_sec || manifest.timeout_sec || 3600), 0) + 300) * 1000;
   const graceMs = deps.hostGraceMs ?? 180000; // no host heartbeat for this long = the host itself is hung
   const t0 = Date.now();
-  let out = null;
-  while (!out) {
+  let why = null;
+  for (;;) {
     await sleep(deps.tickMs || 5000);
     beat();
-    const st = readHost();
-    if (st && HOST_TERMINAL.includes(st.state) && (st.attempt || 0) > (before?.attempt || 0)) { out = { state: st.state, reason: st.reason, steps: st.steps }; break; }
-    const hb = st && st.attempt > (before?.attempt || 0) ? Date.parse(st.heartbeat_at) : t0;
-    if (Date.now() > deadline) out = { state: 'failed', reason: 'job host over its deadline; stopped by the broker (the host rolls back on the next start)' };
-    else if (Date.now() - hb > graceMs) out = { state: 'failed', reason: 'job host stopped beating (hung or killed); stopped by the broker (the host rolls back on the next start)' };
+    const st = readHint();
+    const mine = st && st.attempt === attempt ? st : null;
+    if (mine && HOST_TERMINAL.includes(mine.state)) break; // looks done: Stop reads the real exit code
+    const hb = mine ? Date.parse(mine.heartbeat_at) : t0;
+    if (Date.now() > deadline) { why = 'job host over its deadline'; break; }
+    if (Date.now() - hb > graceMs) { why = 'job host stopped beating (hung or killed)'; break; }
   }
   let stop;
   try { stop = await deps.privileged('Stop-ApprovedJob', hash); } catch (e) { stop = { state: 'failed', reason: e.message }; }
-  if (stop.state !== 'stopped') out.reason += `; CLEANUP FAILED: ${stop.reason}`;
-  return out;
+  if (stop.state !== 'stopped') return { state: 'failed', reason: `CLEANUP FAILED after the job (${stop.reason}); the job identity may still be running: needs the owner` };
+  const hint = readHint();
+  if (HOST_TERMINAL.includes(stop.result)) return { state: stop.result, reason: `${stop.reason}${hint?.reason ? `; job reported: ${String(hint.reason).slice(0, 200)}` : ''}`, steps: hint?.steps };
+  // Not finished when stopped: recovery (rollback first) on the next cycle, bounded by the endpoint's start count.
+  return { state: 'queued', reason: `${why || 'stopped before it finished'}; stopped by the broker; the host rolls back on the next start` };
 }
 
 async function execute({ journal, lock, manifest, record, hash, gate, prev, origin, now = () => new Date(), ...deps }) {
@@ -279,9 +290,9 @@ async function execute({ journal, lock, manifest, record, hash, gate, prev, orig
     try { res = await deps.privileged(manifest.operation.name, hash); } catch (e) { res = { state: 'failed', reason: `endpoint: ${e.message}` }; } finally { clearInterval(t); }
   }
   res = { ...res, reason: redact(String(res.reason ?? '')) };
-  const final = journal.update(hash, { state: res.state, reason: res.reason, steps: res.steps, finished_at: now().toISOString() });
+  const final = journal.update(hash, { state: res.state, reason: res.reason, steps: res.steps, finished_at: res.state === 'queued' ? undefined : now().toISOString() });
   journal.audit('job-finished', { hash, id: manifest.id, state: res.state, reason: res.reason, steps: res.steps }, redact);
-  if (manifest.report_task && deps.reporter) {
+  if (manifest.report_task && deps.reporter && res.state !== 'queued') {
     try { await deps.reporter(manifest.report_task, { ok: res.state === 'succeeded', id: manifest.id, hash, state: res.state, reason: res.reason }); journal.update(hash, { reported: true }); } catch { journal.audit('report-failed', { hash }); }
   }
   return final;

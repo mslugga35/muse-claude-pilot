@@ -49,6 +49,17 @@ export function killTree(child) {
   else { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } } }
 }
 
+/**
+ * The one text form every script must have: strict UTF-8 (optional BOM), no NUL, no UTF-16 BOM. The employer scan and the
+ * interpreter then see the same characters (a UTF-16 file would read differently to the scanner and to PowerShell).
+ */
+export function strictText(buf) {
+  if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) throw new Error('UTF-16 script refused: scripts must be UTF-8');
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(buf); // throws on malformed UTF-8
+  if (text.includes('\u0000')) throw new Error('script contains NUL bytes: refused');
+  return text.replace(/^\uFEFF/, '');
+}
+
 /** Fetch + pin every step's script into the work folder. Returns { files, texts } or throws with a reason. */
 export async function materialize(manifest, workDir, fetchRepoFile) {
   const files = {}; const texts = [];
@@ -64,7 +75,9 @@ export async function materialize(manifest, workDir, fetchRepoFile) {
     const ext = step.source.path ? (path.extname(step.source.path) || EXT[step.interpreter]) : EXT[step.interpreter];
     const f = path.join(workDir, 'steps', `${name}${ext}`);
     fs.writeFileSync(f, buf); // written from the same buffer that was hashed: no check/use gap
-    files[name] = f; texts.push(buf.toString('utf8'));
+    let text;
+    try { text = strictText(buf); } catch (e) { throw new Error(`steps.${name}: ${e.message}`); }
+    files[name] = f; texts.push(text);
   }
   const emp = employerReason({}, texts);
   if (emp) throw new Error(emp);
@@ -78,7 +91,8 @@ export function runStep({ name, step, file, env, workDir, timeoutSec, heartbeatS
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     const hbFile = env.MAINT_HEARTBEAT_FILE;
     if (hbFile) fs.writeFileSync(hbFile, new Date().toISOString());
-    const started = Date.now();
+    const started = performance.now(); // monotonic: wall-clock jumps never stretch or shrink a timeout
+    const wallStart = Date.now();
     let out = ''; let truncated = false; let timedOut = false; let hung = false; let done = false;
     const add = (d) => { if (out.length < OUT_CAP) out += d.toString('utf8'); else truncated = true; };
     let child;
@@ -93,18 +107,19 @@ export function runStep({ name, step, file, env, workDir, timeoutSec, heartbeatS
     const timer = setInterval(() => {
       if (done) return;
       try { onTick?.(); } catch { /* status write trouble must not kill the job */ }
-      if (Date.now() - started > timeoutSec * 1000) { timedOut = true; killTree(child); return; }
+      if (performance.now() - started > timeoutSec * 1000) { timedOut = true; killTree(child); return; }
       if (heartbeatSec && hbFile) {
-        let last = started;
+        let last = wallStart;
         try { last = fs.statSync(hbFile).mtimeMs; } catch { /* job removed it: treated as missed */ }
-        if (Date.now() - last > heartbeatSec * 1000) { hung = true; killTree(child); }
+        const age = Date.now() - last;
+        if (age > heartbeatSec * 1000 || age < -5000) { hung = true; killTree(child); } // a future timestamp is not a beat
       }
     }, tickMs);
     const finish = (code) => {
       if (done) return; done = true; clearInterval(timer);
-      const header = `step=${name} exit=${code} timed_out=${timedOut} hung=${hung} ms=${Date.now() - started}${truncated ? ' output_truncated=1' : ''}\n`;
+      const header = `step=${name} exit=${code} timed_out=${timedOut} hung=${hung} ms=${Math.round(performance.now() - started)}${truncated ? ' output_truncated=1' : ''}\n`;
       fs.writeFileSync(logFile, redact(header + out));
-      resolve({ exit: code, timedOut, hung, ms: Date.now() - started, log: logFile });
+      resolve({ exit: code, timedOut, hung, ms: Math.round(performance.now() - started), log: logFile });
     };
     child.on('error', () => finish(-1));
     child.on('close', (code) => finish(code ?? -1));

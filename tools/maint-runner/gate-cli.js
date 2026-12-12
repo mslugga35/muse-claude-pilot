@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseJson, manifestHash, isHash } from './canon.js';
 import { checkJob } from './gate.js';
 import { mentionsEmployer } from '../pc2-worker/isolation.js';
+import { strictText } from './runner.js';
 
 export const SCRIPT_OP = 'Start-ApprovedJob';
 
@@ -31,18 +32,19 @@ export async function verifyBundle({ bundleText, policy, op, hash, getTask, read
 }
 
 /** Verified script job -> <runDir>\steps + spec.json. Returns the verify result plus the secret names the job needs. */
-export async function prepareRun({ verified, outDir, fetchRepo, interp }) {
+export async function prepareRun({ verified, outDir, fetchRepo, interp, attempt = 1, recover = false }) {
   const { materialize } = await import('./runner.js');
   const m = verified.manifest;
   const { files } = await materialize(m, outDir, fetchRepo); // writes <outDir>\steps\<name>.<ext>, employer-scans the bytes
-  fs.writeFileSync(path.join(outDir, 'spec.json'), JSON.stringify({ manifest: m, hash: verified.hash, files, interp }));
+  fs.writeFileSync(path.join(outDir, 'spec.json'), JSON.stringify({ manifest: m, hash: verified.hash, files, interp, attempt, recover }));
   return { ok: true, state: 'prepared', hash: verified.hash, id: m.id, secrets: m.secrets || [], max_attempts: m.retry_on_interrupt ? (m.max_attempts || 2) : 1 };
 }
 
 async function main(argv) {
   const arg = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   if (argv[0] === 'scan') {
-    const text = fs.readFileSync(arg('--file'), 'utf8');
+    let text;
+    try { text = strictText(fs.readFileSync(arg('--file'))); } catch (e) { console.log(JSON.stringify({ ok: false, reason: e.message })); return 3; }
     const hit = mentionsEmployer(text);
     console.log(JSON.stringify({ ok: !hit, reason: hit ? 'employer-isolated: the file names employer / job-search resources' : 'clean' }));
     return hit ? 3 : 0;
@@ -63,7 +65,8 @@ async function main(argv) {
   });
   if (!r.ok || argv[0] === 'verify') { delete r.manifest; console.log(JSON.stringify(r)); return r.ok ? 0 : 3; }
   try {
-    const p = await prepareRun({ verified: r, outDir: arg('--out'), fetchRepo: (a, b, c) => fetchRepoFile(a, b, c), interp: { ...defaultInterpreters(), ...(policy.interpreters || {}) } });
+    const attempt = Number.parseInt(arg('--attempt') || '1', 10);
+    const p = await prepareRun({ verified: r, outDir: arg('--out'), fetchRepo: (a, b, c) => fetchRepoFile(a, b, c), interp: { ...defaultInterpreters(), ...(policy.interpreters || {}) }, attempt: Number.isSafeInteger(attempt) && attempt > 0 && attempt < 10 ? attempt : 1, recover: argv.includes('--recover') });
     console.log(JSON.stringify(p)); return 0;
   } catch (e) { console.log(JSON.stringify({ ok: false, state: 'failed', reason: `prepare: ${String(e.message).slice(0, 200)}; nothing ran`, hash: r.hash })); return 3; }
 }

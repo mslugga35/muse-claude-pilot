@@ -254,10 +254,11 @@ test('JEA Start-ApprovedJob: approved script staged for the job identity (steps,
   assert.equal(e.fakeTasks()['MuseOps-Job-Run'].user, 'museops-job-test');
   await hostRun(runDir, { tickMs: 200 }); // what the one-shot task runs as the job identity
   assert.equal(fs.readFileSync(path.join(out, 'ran'), 'utf8'), String('placeholder job secret'.length));
+  const tk = e.fakeTasks(); tk['MuseOps-Job-Run'].state = 'Ready'; tk['MuseOps-Job-Run'].last_result = 0; fs.writeFileSync(path.join(e.root, 'fake-tasks.json'), JSON.stringify(tk)); // Task Scheduler records exit 0
   const s2 = e.call('Stop-ApprovedJob');
-  assert.equal(s2.state, 'stopped', s2.raw); assert.equal(e.fakeTasks()['MuseOps-Job-Run'], undefined); assert.ok(!fs.existsSync(path.join(runDir, 'secrets.json')));
+  assert.equal(s2.state, 'stopped', s2.raw); assert.equal(s2.result, 'succeeded'); assert.equal(e.fakeTasks()['MuseOps-Job-Run'], undefined); assert.ok(!fs.existsSync(path.join(runDir, 'secrets.json')));
   const again = e.call('Start-ApprovedJob');
-  assert.equal(again.state, 'refused'); assert.match(again.reason, /already finished/);
+  assert.equal(again.state, 'succeeded'); assert.equal(again.replay, true); assert.match(again.reason, /no replay/);
 });
 
 test('JEA Start-ApprovedJob: unapproved, tampered or employer scripts never start', { skip }, () => {
@@ -295,4 +296,29 @@ test('JEA Register-ApprovedTask: a script that names employer resources is refus
   const e = endpoint(opManifest('Register-ApprovedTask', params, { risk_class: 'security-boundary' }), { github: { [`${'a'.repeat(40)}/ops/jobs/emp.ps1`]: body } });
   const r = e.call('Register-ApprovedTask');
   assert.equal(r.state, 'refused', r.raw); assert.match(r.reason, /employer-isolated/); assert.equal(e.fakeTasks()['MuseOps-Job-Emp'], undefined);
+});
+
+test('JEA Stop-ApprovedJob: a host still running is "interrupted" and the next Start recovers (rollback first); a foreign run is not touched', { skip }, () => {
+  const m = { schema: 'museops.job/1', id: 'jea-int', description: 'demo', author: 'PC2', machines: ['PC2'], risk_class: 'routine', privilege: 'user', kind: 'script', expires: '2026-12-31T00:00:00Z', retry_on_interrupt: true, max_attempts: 2, steps: { run: { interpreter: 'node', source: { inline: '1' } }, rollback: { interpreter: 'node', source: { inline: '2' } } } };
+  const e = endpoint(m);
+  assert.equal(e.call('Start-ApprovedJob').state, 'started');
+  assert.equal(e.call('Stop-ApprovedJob', 'f'.repeat(64)).state, 'failed', 'Stop for another hash leaves the active run alone');
+  assert.ok(e.fakeTasks()['MuseOps-Job-Run']);
+  const s = e.call('Stop-ApprovedJob');
+  assert.equal(s.state, 'stopped'); assert.equal(s.result, 'interrupted');
+  const r = e.call('Start-ApprovedJob');
+  assert.equal(r.state, 'started'); assert.equal(r.attempt, 2);
+  const spec = JSON.parse(fs.readFileSync(path.join(e.root, 'runs', e.h, 'spec.json'), 'utf8'));
+  assert.equal(spec.recover, true); assert.equal(spec.attempt, 2);
+  e.call('Stop-ApprovedJob'); e.call('Start-ApprovedJob'); e.call('Stop-ApprovedJob');
+  const last = e.call('Start-ApprovedJob');
+  assert.equal(last.state, 'failed'); assert.match(last.reason, /start limit/);
+});
+
+test('JEA Install-WorkerRelease: "NOT INSTALLED (nothing was changed)" maps to failed; only fixed labels are reported', { skip }, () => {
+  const e = release(fakeInstaller('NOT INSTALLED (nothing was changed)', 1));
+  const r = e.call('Install-WorkerRelease');
+  assert.equal(r.state, 'failed', r.raw); assert.equal(r.reason, 'installer: NOT INSTALLED (nothing was changed)');
+  const x = release(fakeInstaller('INSTALLED but here is a token placeholder crosswalk value', 0));
+  assert.equal(x.call('Install-WorkerRelease').reason, 'installer: INSTALLED');
 });
