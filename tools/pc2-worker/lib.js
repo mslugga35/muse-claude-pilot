@@ -1,4 +1,4 @@
-import { isEmployerTask, parseDevTask, reviewAllowed } from './isolation.js';
+import { isEmployerTask, parseDevTask, parseRunTask, reviewAllowed } from './isolation.js';
 // PC2 worker: pure decision logic (no I/O), so every rule is unit-tested.
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
 import { inWakeWindow, wallClock, parseWhen, DEFAULTS as POLLER } from '../wake-poller/lib.js';
@@ -69,6 +69,9 @@ export const WORKER_DEFAULTS = Object.freeze({
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
   maxAttemptsPerTask: 3, // then it is left for Muse/owner with the evidence already on the board
   runTimeoutMinutes: 45, // the claude process is killed after this (was 60: one run held the only lane for an hour)
+  // [RUN] script tasks (owner 12-11): the script's whole process tree is killed after this. Max 120, and always under the
+  // scheduled task's own limit (taskTimeLimitMinutes - 10), or Task Scheduler would stop the worker mid-run (runScriptTimeoutMs).
+  runScriptTimeoutMinutes: 30,
   taskTimeLimitMinutes: 75, // Task Scheduler's ExecutionTimeLimit for the worker task (worker-identity.ps1 / install-worker.ps1)
   maxRunsPerTaskPerDay: 2, // fairness: past this, a task yields to any other ready task (it is not a stop: alone, it runs)
   // Below this, skip the run (LOW_MEMORY) instead of risking a failed run or slowing other apps. Was 1500: on the 16 GB
@@ -142,19 +145,20 @@ export function isPeerReview(t, cfg = WORKER_DEFAULTS) {
 // [DEV] or [REVIEW] task. Every later filter (repo list, employer isolation, claims, review gates) still applies.
 const SESSION_VIA = /^claude code pc[12] session [0-9a-f]{8} \(interactive\)$/;
 export function isSessionTask(t) {
-  return SESSION_VIA.test(String(t.via || '').trim().toLowerCase()) && /^\s*\[(DEV|REVIEW)\]\s/i.test(String(t.title || ''));
+  return SESSION_VIA.test(String(t.via || '').trim().toLowerCase()) && /^\s*\[(DEV|REVIEW|RUN)\]\s/i.test(String(t.title || ''));
 }
 /** A task with no assignee (shared queue). A malformed (non-string) assignee is NOT unassigned, and never throws. */
 export const isUnassigned = (t) => t.for == null || (typeof t.for === 'string' && !t.for.trim());
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
   // Shared queue: with no assignee, whichever dedicated worker has room takes it first (the board's claim is atomic).
-  const scoped = (t) => cfg.reviewOnly && (reviewAllowed(t.title, cfg.repos) || parseDevTask(t.title, cfg.repos));
+  const scoped = (t) => cfg.reviewOnly && (reviewAllowed(t.title, cfg.repos) || parseDevTask(t.title, cfg.repos) || parseRunTask(t.title, cfg.repos));
   return (openRows || [])
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => isOurs(t.for, cfg) || (isUnassigned(t) && scoped(t)))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t))
     .filter((t) => !cfg.reviewOnly || scoped(t)) // dedicated identity: reviews (owner v52) and controlled development (v55), listed projects only
+    .filter((t) => cfg.reviewOnly || !/^\s*\[RUN\]/i.test(String(t.title || ''))) // scripts run only under the dedicated non-admin identity, never as the owner
     .filter((t) => !isEmployerTask(t)) // employer isolation in code: refused before any AI run, logged by refusedTasks
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }

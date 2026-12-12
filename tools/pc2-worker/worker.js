@@ -10,9 +10,10 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
-import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer } from './isolation.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, parseRunTask, runTaskProblem, readRepos, mentionsEmployer } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
+import { executeRunTask, reportRun, blockRun, runScriptTimeoutMs, DUPLICATE } from './run-task.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
@@ -121,6 +122,43 @@ async function devBoard({ key, fetchImpl }) {
   await cw.connect();
   return cw;
 }
+// A [RUN] problem that another try cannot fix: the task is blocked instead of given back.
+const RUN_FINAL = /requested sha|ordinary file|no interpreter|bad run task/;
+/**
+ * One [RUN] script task (owner 12-11), fixed code, no AI: claim it, run the script (run-task.js), stop anything it left behind,
+ * post the result and close the task. Runs under the check's lock, so one script at a time per worker.
+ */
+async function scriptTask({ home, cfg, d, script, env, fetchImpl, board, runImpl, machine, cleanupImpl }) {
+  const end = (outcome, extra = {}) => {
+    const s = loadState(home); const l = s.runs[s.runs.length - 1];
+    if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome, ...extra });
+    saveState(home, s);
+  };
+  let cw; let r;
+  try {
+    cw = await board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+    if (!(await cw.claimTask(d.taskId, Math.ceil(runScriptTimeoutMs(cfg) / 60000) + 45))) throw new Error(LOST);
+    r = await runImpl.execute({ home, taskId: d.taskId, t: script, cfg });
+    if (r.duplicate) throw new Error(DUPLICATE);
+  } catch (e) {
+    const why = String(e.message).slice(0, 100);
+    end(e.message === LOST ? 'CLAIM_LOST' : e.message === DUPLICATE ? 'DUPLICATE' : 'SPAWN_FAILED');
+    log(home, 'RUN_PREPARE_FAILED', { taskId: d.taskId, error: why });
+    if (cw && e.message !== LOST) try { if (e.message === DUPLICATE || RUN_FINAL.test(e.message)) await blockRun(cw, d.taskId, why); else await cw.releaseTask(d.taskId); } catch { /* the lease runs out by itself */ }
+    return { outcome: e.message === DUPLICATE ? 'RUN_DUPLICATE' : 'RUN_PREPARE_FAILED', taskId: d.taskId };
+  }
+  const cleaned = r.pid ? await cleanupImpl(r.pid, r.startedAt) : 0;
+  if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
+  const outcome = r.timedOut ? 'KILLED_TIMEOUT' : r.code === 0 ? 'EXITED_OK' : 'EXITED_ERROR';
+  end(outcome, { exitCode: r.code, seconds: r.seconds, kind: 'RUN' });
+  let status = '';
+  try { status = await runImpl.report(cw, { machine, taskId: d.taskId, repo: script.repo, r }); const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId && status === 'OK') { l.finished = 1; saveState(home, s); } } catch (e) {
+    log(home, 'RUN_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
+  }
+  log(home, 'RUN_END', { taskId: d.taskId, kind: 'RUN', outcome, status, exitCode: r.code, seconds: r.seconds, timedOut: r.timedOut, sha: script.sha, path: script.path, stdoutSha256: r.stdout?.sha256, stderrSha256: r.stderr?.sha256 });
+  return { outcome, taskId: d.taskId, status };
+}
+
 /** Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment. */
 function ghCanSee(repo, n) {
   const env = { ...process.env };
@@ -195,14 +233,14 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey }, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey }, runImpl = { execute: executeRunTask, report: reportRun }, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
   if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
   // Lock held for the whole run, so two runs can never overlap. Stale only after the longer of the run timeout and the
   // scheduled task's own time limit, plus 10 min: a live run is never taken over.
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000);
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, runScriptTimeoutMs(cfg) / 60000, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000);
   const running = !lock;
   let openRows = []; let boardRows = null;
   try {
@@ -235,6 +273,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       openRows = r.rows;
       if (r.hidden.length) log(home, 'REVIEW_UNREACHABLE', { tasks: r.hidden, note: 'GitHub does not show this worker the pull request; checked again next time' });
     }
+    if (cfg.reviewOnly) { // a [RUN] title not in the exact form is never worked; the reason is logged, never silent
+      const bad = openRows.filter((t) => /^\s*\[RUN\]/i.test(String(t?.title || ''))).map((t) => ({ id: String(t.id).slice(0, 20), reason: runTaskProblem(t.title, cfg.repos) })).filter((x) => x.reason);
+      if (bad.length) log(home, 'RUN_REFUSED', { tasks: bad.slice(0, 10) });
+    }
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
@@ -263,6 +305,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
+    const script = cfg.reviewOnly ? parseRunTask(d.title, cfg.repos) : null; // dedicated identity only: never as the owner
+    if (script) return await scriptTask({ home, cfg, d, script, env, fetchImpl, board: devImpl.board, runImpl, machine: profile.machine, cleanupImpl });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
     const row = openRows.find((t) => t?.id === d.taskId);
     if (dev || (cfg.reviewOnly && row && isUnassigned(row))) {

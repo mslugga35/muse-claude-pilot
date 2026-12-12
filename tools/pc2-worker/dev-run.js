@@ -12,7 +12,7 @@ export const CHANGES = 'mslugga35/worker-changes';
 export const ALREADY = 'a saved change for this task already exists';
 const MAX_FILES = 60; const MAX_BYTES = 1024 * 1024;
 const GITHUB_HOST_KEY = 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n'; // public, from api.github.com/meta
-const SECRET = /(eyJ[\w-]{10,}\.[\w-]{10,}|bearer\s+[\w.~+/-]{20}|sk-ant-[\w-]{20}|sk_(live|test)_\w{16}|sb_secret_\w{10}|gh[pousr]_\w{30}|github_pat_\w{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)/i;
+export const SECRET = /(eyJ[\w-]{10,}\.[\w-]{10,}|bearer\s+[\w.~+/-]{20}|sk-ant-[\w-]{20}|sk_(live|test)_\w{16}|sb_secret_\w{10}|gh[pousr]_\w{30}|github_pat_\w{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)/i;
 /** Known key shapes, this worker's own keys, and any long random-looking string. Checked on added text only. */
 export function looksSecret(text, env = process.env) {
   if (SECRET.test(text)) return true;

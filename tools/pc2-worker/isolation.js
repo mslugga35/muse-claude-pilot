@@ -55,6 +55,29 @@ export function parseDevTask(title, repos) {
   const m = /^\s*\[DEV\]\s+mslugga35\/([A-Za-z0-9][\w.-]*):\s+(\S.*)$/.exec(String(title || ''));
   return m && (repos || []).includes(m[1]) && repoOk(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
 }
+// Script runs (owner 12-11): "[RUN] mslugga35/<repo>@<40-hex sha>: <repo-relative path> [args...]". One exact commit of a listed
+// project, one ordinary file in it, plain argument tokens. run-task.js runs it with a fixed interpreter, no shell.
+export const RUN_EXTENSIONS = Object.freeze(['.ps1', '.py', '.js', '.mjs', '.cjs', '.sh']);
+const RUN_TOKEN = /^[A-Za-z0-9._:=/@+-]{1,200}$/;
+/** Why a "[RUN]" title is refused ('' = accepted). Anything not exactly in the documented form is refused. */
+export function runTaskProblem(title, repos) {
+  const m = /^\s*\[RUN\]\s+mslugga35\/([^@\s]+)@(\S+):\s+(\S.*)$/.exec(String(title || ''));
+  if (!m) return 'not in the form [RUN] mslugga35/<repo>@<sha>: <path> [args]';
+  const [, repo, sha, rest] = m;
+  if (!(repos || []).includes(repo) || !repoOk(repo)) return 'repo not allowed';
+  if (!/^[0-9a-f]{40}$/.test(sha)) return 'sha must be a full 40-hex commit';
+  const [file, ...args] = rest.trim().split(/ +/);
+  if (!RUN_TOKEN.test(file) || file.startsWith('-') || file.startsWith('/') || file.split('/').some((p) => p === '..' || p === '.') || forbiddenPath(file)) return 'path not allowed';
+  if (!RUN_EXTENSIONS.includes(path.posix.extname(file).toLowerCase())) return 'unsupported extension';
+  if (args.length > 16 || !args.every((a) => RUN_TOKEN.test(a))) return 'arguments not allowed';
+  return '';
+}
+export function parseRunTask(title, repos) {
+  if (runTaskProblem(title, repos)) return null;
+  const [, repo, sha, rest] = /^\s*\[RUN\]\s+mslugga35\/([^@\s]+)@(\S+):\s+(\S.*)$/.exec(String(title));
+  const [file, ...args] = rest.trim().split(/ +/);
+  return { repo, sha, path: file, args };
+}
 export function forbiddenPath(rel) {
   const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces
   if (parts.some((p) => !p || p.includes(':') || p.includes('~') || ['.git', '.github', '.claude', '.husky', '.vscode', '.devcontainer', 'node_modules'].includes(p))) return true;
