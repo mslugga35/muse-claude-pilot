@@ -11,7 +11,7 @@ const IS_WIN = process.platform === 'win32';
 const SYS = process.env.SystemRoot || 'C:\\Windows';
 
 export const OWNER = 'museops-owner';
-export const OWNER_NAMESPACES = Object.freeze(['museops-job', 'museops-release', 'museops-credential']);
+export const OWNER_NAMESPACES = Object.freeze(['museops-job', 'museops-release', 'museops-credential', 'museops-policy']);
 export const REVIEW_NS = 'museops-review';
 export const AUTHOR_NS = 'museops-author';
 export const REVIEWER = /^reviewer-[a-z0-9][a-z0-9-]{0,39}$/;
@@ -169,4 +169,26 @@ export function icaclsApplier() {
       if (r.status !== 0) throw new Error(`icacls failed on ${path.basename(e.path)} (exit ${r.status})`);
     }
   };
+}
+
+/**
+ * A signing identity's PRIVATE key file: owned by that identity's account and readable by nobody else (SYSTEM tolerated,
+ * Administrators NOT: a key another account can read is a key another agent can use). Fail closed on anything else.
+ */
+export function keyFileProblems(acl, ownerSid, label = 'signing key') {
+  if (!acl || !Array.isArray(acl.rules)) return [`${label}: ACL unreadable`];
+  const p = [];
+  if (acl.owner !== ownerSid) p.push(`${label}: owned by ${acl.owner}, not by its identity ${ownerSid}`);
+  for (const r of acl.rules) if (r.type === 'Allow' && r.sid !== ownerSid && r.sid !== SID.SYSTEM) p.push(`${label}: ${r.sid} can access it`);
+  if (!acl.rules.some((r) => r.type === 'Allow' && r.sid === ownerSid)) p.push(`${label}: its identity has no access`);
+  return p;
+}
+
+// CLI: node trust.js --check-key <private key file> [--owner-sid <SID>]   (default: the current account). Exit 0 = safe.
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv[2] === '--check-key') {
+  const a = process.argv.slice(2); const get = (n) => a[a.indexOf(n) + 1];
+  const me = spawnSync(defaultPowershell(), ['-NoProfile', '-Command', '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'], { encoding: 'utf8' }).stdout.trim();
+  const p = keyFileProblems(readAcl(get('--check-key')), a.includes('--owner-sid') ? get('--owner-sid') : me);
+  console.log(p.length ? `UNSAFE: ${p.join('; ')}` : 'ok: owner-only');
+  process.exitCode = p.length ? 3 : 0;
 }

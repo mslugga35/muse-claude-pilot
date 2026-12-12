@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseAllowedSigners, allowedSignersProblems, aclProblems, employerDenyProblems, readAcl, runAclPlan, runRevokePlan, icaclsArgs, SID } from '../trust.js';
+import { keyFileProblems, parseAllowedSigners, allowedSignersProblems, aclProblems, employerDenyProblems, readAcl, runAclPlan, runRevokePlan, icaclsArgs, SID } from '../trust.js';
 import { tmpDir, IS_WIN, JOB_SID } from '../testkit/helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -107,5 +107,16 @@ test('H1: the production host refuses to run when its trust files are writable b
   assert.equal(r.ok, false); assert.match(r.reason, /policy\.json: owned by|policy\.json: .* can write it/);
   fs.writeFileSync(pol, JSON.stringify({ schema: 'museops.runner-policy/2', machine: 'PC2', reviewers_required: 0 }));
   assert.match(productionDeps(pol).reason, /reviewers_required/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('key protection: a signing key must be owned by its identity and readable by nobody else (fail closed)', { skip: !IS_WIN && 'Windows' }, () => {
+  const me = spawnSync('powershell.exe', ['-NoProfile', '-Command', '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'], { encoding: 'utf8' }).stdout.trim();
+  assert.deepEqual(keyFileProblems({ owner: me, rules: [{ sid: me, type: 'Allow', rights: 2032127 }, { sid: SID.SYSTEM, type: 'Allow', rights: 2032127 }] }, me), []);
+  assert.match(keyFileProblems({ owner: me, rules: [{ sid: me, type: 'Allow', rights: 2032127 }, { sid: SID.ADMINS, type: 'Allow', rights: 1179817 }] }, me).join(), /S-1-5-32-544 can access it/);
+  assert.match(keyFileProblems({ owner: SID.ADMINS, rules: [] }, me).join(), /not by its identity/);
+  const d = tmpDir('key'); const f = path.join(d, 'reviewer-pc2'); fs.writeFileSync(f, 'not a real key');
+  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'trust.js'), '--check-key', f], { encoding: 'utf8' });
+  assert.equal(r.status, 3, r.stdout); assert.match(r.stdout, /UNSAFE/); // a default temp-file ACL also lets Administrators in
   fs.rmSync(d, { recursive: true, force: true });
 });

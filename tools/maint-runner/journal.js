@@ -65,7 +65,8 @@ export class Journal {
   saveRequest(rec) { writeAtomic(this.reqFile(rec.request_id), JSON.stringify(rec, null, 1)); return rec; }
   updateRequest(id, patch, note) {
     const r = { ...this.request(id), ...patch };
-    if (note) r.history = [...(r.history || []).slice(-30), { at: this.iso(), ...note }];
+    // a replayed transition (same key) adds no second history entry
+    if (note && !(note.key && (r.history || []).some((h) => h.key === note.key))) r.history = [...(r.history || []).slice(-30), { at: this.iso(), ...note }];
     return this.saveRequest(r);
   }
   requests() {
@@ -94,11 +95,11 @@ export class Journal {
     const open = names.map((n) => readJson(path.join(this.dir, 'runs', n, 'run.json'))).filter((r) => r && !FINAL.includes(r.state));
     return open.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))[0] || null;
   }
-  /** Finished runs whose seal (job-account access removal) has not been confirmed. */
-  unsealedRuns() {
+  /** Finished runs whose close record is not fully applied yet. */
+  openCloses() {
     let names = [];
     try { names = fs.readdirSync(path.join(this.dir, 'runs')); } catch { /* none */ }
-    return names.map((n) => readJson(path.join(this.dir, 'runs', n, 'run.json'))).filter((r) => r && FINAL.includes(r.state) && r.seal_pending === true);
+    return names.map((n) => readJson(path.join(this.dir, 'runs', n, 'run.json'))).filter((r) => r && FINAL.includes(r.state) && r.close && r.close.done !== true);
   }
 
   // ----- grant counters (input to verify-statement.ps1, kept by the host) -----
@@ -124,14 +125,29 @@ export class Journal {
     return st;
   }
   recordSeq(jobId, seq) { const g = this.grants(); if (!(g.seq[jobId] >= seq)) g.seq[jobId] = seq; return this.saveGrants(g); }
-  /** Reserve one run for an entry launch, keyed by the launch name: calling it again for the same launch changes nothing. */
-  reserveRun(jobId, seq, launchName) {
-    const g = this.grants(); const k = `${jobId}@${seq}`;
-    const list = Array.isArray(g.runs[k]) ? g.runs[k] : [];
-    if (!list.includes(launchName)) { g.runs[k] = [...list, launchName]; this.saveGrants(g); }
-    return this.runsOf(jobId, seq);
+  /**
+   * One charge per run, capped. The ledger entry is { count, ids }: count = runs recorded before reservations existed
+   * (any older numeric or array value is migrated, never dropped), ids = run ids charged since. Reserving a run id that is
+   * already charged changes nothing; a new one is refused once count + ids reaches maxRuns.
+   */
+  ledger(g, k) {
+    const v = g.runs[k];
+    if (Number.isSafeInteger(v)) return { count: v, ids: [] };
+    if (Array.isArray(v)) return { count: 0, ids: v.filter((x) => typeof x === 'string') };
+    if (v && typeof v === 'object' && Number.isSafeInteger(v.count) && Array.isArray(v.ids)) return v;
+    if (v === undefined) return { count: 0, ids: [] };
+    throw new Error(`grants: run ledger ${k} unreadable; the host stops until it is repaired`);
   }
-  runsOf(jobId, seq) { const v = this.grants().runs[`${jobId}@${seq}`]; return Array.isArray(v) ? v.length : 0; }
+  reserveRun(jobId, seq, runId, maxRuns) {
+    const g = this.grants(); const k = `${jobId}@${seq}`;
+    const l = this.ledger(g, k);
+    if (l.ids.includes(runId)) return { ok: true, used: l.count + l.ids.length };
+    if (!Number.isSafeInteger(maxRuns) || l.count + l.ids.length >= maxRuns) return { ok: false, used: l.count + l.ids.length };
+    g.runs[k] = { count: l.count, ids: [...l.ids, runId] };
+    this.saveGrants(g);
+    return { ok: true, used: l.count + l.ids.length + 1 };
+  }
+  runsOf(jobId, seq) { const l = this.ledger(this.grants(), `${jobId}@${seq}`); return l.count + l.ids.length; }
   disable(jobId, seq, reason) { const g = this.grants(); g.disabled[jobId] = { seq, reason, at: this.iso() }; return this.saveGrants(g); }
   disabledSeq(jobId) { const d = this.grants().disabled[jobId]; return d ? d.seq : 0; }
 }

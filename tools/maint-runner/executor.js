@@ -4,7 +4,6 @@
 //   handleFor(run, phase, n) -> handle (persisted by the host before launch)
 //   launch(handle, specFile, run) -> handle (may add fields, e.g. pid)
 //   inspect(handle) -> { state: 'running' } | { state: 'exited', code } | { state: 'lost' }
-//   kill(handle, run)      end the step's process tree now (timeout)                         -> { ok, reason }
 //   cleanup(handle, run)   after every step: remove the launch, end every leftover process of
 //                          the job account, and CONFIRM it (the host advances only on ok)  -> { ok, reason }
 //
@@ -50,7 +49,6 @@ export function processExecutor({ node = process.execPath, evidenceDir }) {
       try { const c = Number.parseInt(fs.readFileSync(handle.evidence, 'utf8'), 10); if (Number.isInteger(c)) return { state: 'exited', code: c }; } catch { /* lost */ }
       return { state: 'lost' };
     },
-    async kill(handle) { killTree(handle.pid); return confirmDead(handle.pid); },
     async cleanup(handle) { if (handle.pid && alive(handle.pid)) killTree(handle.pid); return confirmDead(handle.pid); },
   };
 }
@@ -68,7 +66,7 @@ export function scheduledTaskExecutor({ powershell = defaultPowershell(), node, 
     kind: 'task',
     handleFor(run, phase, n) { return { kind: 'task', name: `MuseOps-Step-${run.run_id}-${phase}-${n}`, run_as: run.run_as, started_at: new Date().toISOString() }; },
     async launch(handle, specFile, run) {
-      const r = call(['-Action', 'Launch', ...common(handle), '-JobUser', jobUser, '-Node', node, '-Shim', SHIM, '-Spec', specFile, '-TimeoutMin', String(run.statement.timeout_min)]);
+      const r = call(['-Action', 'Launch', ...common(handle), '-JobUser', jobUser, '-Node', node, '-Shim', SHIM, '-Spec', specFile, '-TimeoutMin', String(handle.timeout_min)]);
       if (!r.ok) throw new Error(`launch refused: ${r.reason}`);
       return handle;
     },
@@ -79,7 +77,6 @@ export function scheduledTaskExecutor({ powershell = defaultPowershell(), node, 
       // running, queued, or Task Scheduler unavailable: never guess an outcome; ask again (the run deadline still applies)
       return { state: 'running' };
     },
-    async kill(handle) { const r = call(['-Action', 'Kill', ...common(handle)]); return { ok: r.ok === true, reason: r.reason }; },
     async cleanup(handle) { const r = call(['-Action', 'Remove', ...common(handle)]); return { ok: r.ok === true, reason: r.reason }; },
   };
 }

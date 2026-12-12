@@ -4,7 +4,7 @@
 # the host trusts is Task Scheduler's LastTaskResult for that task, recorded by the Task Scheduler service.
 # Prints one JSON line. Dot-sourced without -Action it only defines the functions (tests use Test-ExactPrincipal).
 param(
-  [ValidateSet('Launch', 'Inspect', 'Kill', 'Remove')][string]$Action,
+  [ValidateSet('Launch', 'Inspect', 'Remove')][string]$Action,
   [ValidatePattern('^MuseOps-Step-[a-z0-9-]{8,120}$')][string]$TaskName,
   [ValidateSet('job', 'system')][string]$RunAs,
   [ValidatePattern('^S-1-5-21-\d+-\d+-\d+-\d+$')][string]$JobSid,
@@ -54,7 +54,7 @@ try {
       if (Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue) { Out-Json @{ ok = $false; reason = 'a task with this launch name already exists' }; exit 3 }
       $principal = if ($RunAs -eq 'system') { New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest } else { New-ScheduledTaskPrincipal -UserId $JobUser -LogonType S4U -RunLevel Limited }
       $action = New-ScheduledTaskAction -Execute $Node -Argument "`"$Shim`" `"$Spec`"" -WorkingDirectory ([Environment]::SystemDirectory)
-      $set = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes ($TimeoutMin + 10))
+      $set = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes ($TimeoutMin + 2))
       Register-ScheduledTask -TaskName $TaskName -TaskPath '\' -Action $action -Principal $principal -Settings $set | Out-Null
       $t = Get-ScheduledTask -TaskName $TaskName -TaskPath '\'
       if (-not (Test-ExactPrincipal ([string]$t.Principal.UserId) (Get-ExpectedSid))) {
@@ -80,13 +80,6 @@ try {
       # A recorded exit survives a reboot. Only a termination after a reboot (shutdown killed it) is "lost".
       if ($code -eq 267014 -and $boot -gt $started) { Out-Json @{ state = 'lost'; code = $code }; break }
       Out-Json @{ state = 'exited'; code = $code }
-    }
-    'Kill' {
-      Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
-      $left = if ($RunAs -eq 'job') { Stop-AccountProcesses $JobSid } else { 0 }
-      $t = Get-StepTask
-      $running = $t -and [string]$t.State -eq 'Running'
-      Out-Json @{ ok = ($left -eq 0 -and -not $running); reason = "left=$left running=$running" }
     }
     'Remove' {
       Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue

@@ -1,9 +1,11 @@
-// The approval gate v2 (DESIGN-v2.md section 4). A request runs only when ALL of these verify, over the EXACT statement bytes:
-//   owner      ssh-keygen -Y verify, principal museops-owner, namespace museops-job, plus every rule of PC1's
-//              verify-statement.ps1 (expiry, not_before, seq replay per job id, max_runs, PC scope, path/hash/arg rules)
+// The approval gate v2 (DESIGN-v2.md section 4). Every request carries, over the EXACT statement bytes:
 //   author     a pinned reviewer-* principal, namespace museops-author   (who wrote it is a verified identity, not a label)
-//   reviews    >= max(1, policy.reviewers_required) pinned reviewer-* principals, namespace museops-review, all distinct and
-//              none equal to the author
+//   reviews    pinned reviewer-* principals, namespace museops-review, distinct, none equal to the author
+// and then, by class (decided by policy.js from the owner-signed standing policy, never by the request):
+//   ROUTINE     owner_signature null. The job must be entirely inside the standing policy, and the author and every counted
+//               reviewer must sit on DIFFERENT machines (the policy maps each reviewer key to its machine).
+//   PRIVILEGED  owner_signature = ssh-keygen -Y verify by museops-owner, namespace museops-job, plus every rule of PC1's
+//               verify-statement.ps1 (expiry, not_before, seq replay per job id, max_runs, PC scope, path/hash/arg rules).
 // No board label, verdict file, tap or file location counts as an approval. Results are typed (outcomes.js).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +14,7 @@ import { fail, codeForStatementReason } from './outcomes.js';
 import { OWNER, REVIEWER, REVIEW_NS, AUTHOR_NS, SIG } from './trust.js';
 import { REQUEST_ID } from './journal.js';
 import { mentionsEmployer } from '../pc2-worker/isolation.js';
+import { loadStandingPolicy, routineCheck } from './policy.js';
 
 export const REQUEST_SCHEMA = 'museops.request/2';
 const REQ_KEYS = ['schema', 'request_id', 'statement', 'owner_signature', 'author', 'reviews'];
@@ -32,7 +35,7 @@ export function parseRequest(bytes, expectedId) {
   if (typeof r.statement !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(r.statement)) return fail('BAD_REQUEST', 'statement must be base64 of the signed bytes');
   const statementBytes = Buffer.from(r.statement, 'base64');
   if (!statementBytes.length || statementBytes.length > MAX_STATEMENT || statementBytes.toString('base64') !== r.statement) return fail('BAD_REQUEST', 'statement base64 is not canonical or too large');
-  if (typeof r.owner_signature !== 'string' || !SIG.test(r.owner_signature)) return fail('BAD_REQUEST', 'owner_signature is not an SSH signature');
+  if (r.owner_signature !== null && (typeof r.owner_signature !== 'string' || !SIG.test(r.owner_signature))) return fail('BAD_REQUEST', 'owner_signature must be an SSH signature, or null for a routine job');
   if (!sigEntry(r.author)) return fail('BAD_REQUEST', 'author must be {principal, signature}');
   if (!Array.isArray(r.reviews) || r.reviews.length > 8 || !r.reviews.every(sigEntry)) return fail('BAD_REQUEST', 'reviews must be a list (max 8) of {principal, signature}');
   return { ok: true, request: r, statementBytes };
@@ -51,7 +54,7 @@ function strings(v, out = []) {
  *         allowedSigners (path) }
  * Returns { ok:true, statement, statementBytes, statementSha, author, reviewers } or a typed failure.
  */
-export async function verifyRequest({ bytes, requestId, policy, journal, now, scratch, allowedSigners, ssh, owner }) {
+export async function verifyRequest({ bytes, requestId, policy, journal, now, scratch, allowedSigners, ssh, owner, standing = null }) {
   const p = parseRequest(bytes, requestId);
   if (!p.ok) return p;
   const { request: r, statementBytes } = p;
@@ -62,35 +65,60 @@ export async function verifyRequest({ bytes, requestId, policy, journal, now, sc
   // case-SENSITIVE here (the PowerShell match is not): one canonical id per job for the seq, run and disable ledgers
   if (!/^[a-z][a-z0-9-]{2,63}$/.test(st.id)) return fail('BAD_STATEMENT', 'job id must be lowercase [a-z][a-z0-9-]{2,63}');
   if (strings(st).some(mentionsEmployer)) return fail('EMPLOYER_ISOLATED', 'the statement names employer / job-search resources');
-  if (!(policy.allowed_repos || []).includes(st.repo)) return fail('REPO_NOT_ALLOWED', `repo ${st.repo} is not in the policy's allowed_repos`);
-  for (const s of Array.isArray(st.secrets) ? st.secrets : []) {
-    if (typeof s !== 'string' || s.startsWith('MAINT_') || LOADER_ENV.test(s) || !Object.hasOwn(policy.secrets || {}, s)) return fail('SECRET_NOT_DECLARED', `secret ${s} is not declared in the policy (or names a loader variable)`);
-  }
   if (journal.disabledSeq(st.id) >= st.seq) return fail('JOB_DISABLED', `job ${st.id} is disabled after a failed rollback; a newer signed seq is needed`);
-
   fs.mkdirSync(scratch, { recursive: true });
   const verify = (principal, namespace, signature) => ssh({ allowedSigners, principal, namespace, data: statementBytes, signature, scratch });
+  const routine = r.owner_signature === null;
+
+  // ROUTINE: the standing policy decides, mechanically, before any signature is trusted.
+  let sp = null;
+  if (routine) {
+    const l = loadStandingPolicy({ bytes: standing?.bytes, signature: standing?.signature, ssh, allowedSigners, scratch, machine: policy.machine, now });
+    if (l.unavailable) return fail('VERIFIER_UNAVAILABLE', l.reason);
+    if (!l.ok) return fail('PRIVILEGED_REQUIRES_OWNER', `no valid standing policy (${l.reason}); this job needs the owner's signature`);
+    sp = l.policy;
+    const c = routineCheck(st, sp, { machine: policy.machine, now });
+    if (c.privileged) return fail('PRIVILEGED_REQUIRES_OWNER', c.reason);
+    if (c.notYet) return { ...fail('NOT_YET_VALID', 'not yet valid'), next_at: st.not_before };
+    if (c.expired) return fail('EXPIRED', 'expired');
+    if (!c.ok) return fail(/^not for /.test(c.reason) ? 'NOT_FOR_THIS_PC' : 'BAD_STATEMENT', c.reason);
+    const known = journal.grants().seq[st.id];
+    if (Number.isSafeInteger(known) && st.seq < known) return fail('REPLAYED_SEQ', 'an older version of this job never runs after a newer one');
+    if (journal.runsOf(st.id, st.seq) >= st.max_runs) return fail('MAX_RUNS_REACHED', 'max_runs reached');
+  } else {
+    if (!(policy.allowed_repos || []).includes(st.repo)) return fail('REPO_NOT_ALLOWED', `repo ${st.repo} is not in the policy's allowed_repos`);
+    for (const s of Array.isArray(st.secrets) ? st.secrets : []) {
+      if (typeof s !== 'string' || s.startsWith('MAINT_') || LOADER_ENV.test(s) || !Object.hasOwn(policy.secrets || {}, s)) return fail('SECRET_NOT_DECLARED', `secret ${s} is not declared in the policy (or names a loader variable)`);
+    }
+  }
 
   // Author: a verified pinned reviewer principal.
   if (!REVIEWER.test(r.author.principal)) return fail('AUTHOR_NOT_VERIFIED', 'author must be a pinned reviewer-* principal');
   const a = verify(r.author.principal, AUTHOR_NS, r.author.signature);
   if (a.unavailable) return fail('VERIFIER_UNAVAILABLE', a.reason);
   if (!a.ok) return fail('AUTHOR_NOT_VERIFIED', `author ${r.author.principal}: ${a.reason}`);
+  // Independence (any number of identities): a different key AND a different identity AND a different host.
+  const who = (pr) => (sp && Object.hasOwn(sp.reviewers, pr) ? sp.reviewers[pr] : null);
+  if (routine && !who(r.author.principal)) return fail('AUTHOR_NOT_VERIFIED', `author ${r.author.principal} is not an identity in the standing policy`);
+  const independent = (pr) => { const a = who(r.author.principal); const b = who(pr); return !!b && b.identity !== a.identity && b.host !== a.host; };
 
-  // Reviews: distinct pinned principals, none the author.
+  // Reviews: distinct pinned principals, none the author; for ROUTINE also on another machine than the author.
   const reviewers = []; const problems = [];
   for (const rv of r.reviews) {
     if (!REVIEWER.test(rv.principal) || rv.principal === OWNER) { problems.push(`${rv.principal}: not a reviewer principal`); continue; }
     if (rv.principal === r.author.principal) { problems.push(`${rv.principal}: the author cannot review its own request`); continue; }
     if (reviewers.includes(rv.principal)) { problems.push(`${rv.principal}: counted once`); continue; }
+    if (routine && !independent(rv.principal)) { problems.push(`${rv.principal}: a routine review must come from another identity on another host than the author's`); continue; }
+    if (routine && reviewers.some((x) => who(x).identity === who(rv.principal).identity)) { problems.push(`${rv.principal}: identity ${who(rv.principal).identity} counted once`); continue; }
     const v = verify(rv.principal, REVIEW_NS, rv.signature);
     if (v.unavailable) return fail('VERIFIER_UNAVAILABLE', v.reason);
     if (v.ok) reviewers.push(rv.principal); else problems.push(v.reason);
   }
-  const need = Math.max(1, Number.isSafeInteger(policy.reviewers_required) ? policy.reviewers_required : 1);
+  const need = Math.max(1, Number.isSafeInteger(routine ? sp.reviewers_required : policy.reviewers_required) ? (routine ? sp.reviewers_required : policy.reviewers_required) : 1);
   if (reviewers.length < need) return fail('INSUFFICIENT_APPROVALS', [`needs ${need} independent review(s) besides the author, has ${reviewers.length}`, ...problems].join('; '));
+  if (routine) return { ok: true, cls: 'routine', standing: sp, statement: st, statementBytes, statementSha: sha256(statementBytes), author: r.author.principal, reviewers, ignored: problems };
 
-  // Owner: PC1's verifier over the same bytes, with this host's counters for this job id.
+  // PRIVILEGED: PC1's verifier over the same bytes, with this host's counters for this job id.
   const stmtFile = path.join(scratch, 'statement.json');
   fs.writeFileSync(stmtFile, statementBytes);
   fs.writeFileSync(`${stmtFile}.sig`, r.owner_signature);
@@ -102,5 +130,5 @@ export async function verifyRequest({ bytes, requestId, policy, journal, now, sc
     if (code === 'NOT_YET_VALID') f.next_at = st.not_before;
     return f;
   }
-  return { ok: true, statement: st, statementBytes, statementSha: sha256(statementBytes), author: r.author.principal, reviewers, ignored: problems };
+  return { ok: true, cls: 'privileged', statement: st, statementBytes, statementSha: sha256(statementBytes), author: r.author.principal, reviewers, ignored: problems };
 }

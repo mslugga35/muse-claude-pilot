@@ -18,11 +18,11 @@ export const APP_FILES = Object.freeze(['host.js', 'production.js', 'approvals.j
 /** Required policy fields and their shapes (strict: a typo never silently weakens anything). */
 export function policyProblems(p) {
   const e = [];
-  const keys = ['schema', 'machine', 'reviewers_required', 'allowed_repos', 'secrets', 'retry', 'max_attempts', 'interpreters', 'dirs', 'allowed_signers', 'job_user', 'job_sid', 'node', 'secret_store', 'employer_roots'];
+  const keys = ['schema', 'machine', 'standing_policy', 'reviewers_required', 'allowed_repos', 'secrets', 'retry', 'max_attempts', 'interpreters', 'dirs', 'allowed_signers', 'job_user', 'job_sid', 'node', 'secret_store', 'employer_roots'];
   if (!p || typeof p !== 'object' || Array.isArray(p)) return ['policy is not an object'];
   for (const k of Object.keys(p)) if (!keys.includes(k)) e.push(`unknown key ${k}`);
   if (p.schema !== 'museops.runner-policy/2') e.push('schema');
-  if (!['PC1', 'PC2'].includes(p.machine)) e.push('machine');
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]{1,31}$/.test(String(p.machine))) e.push('machine');
   if (!Number.isSafeInteger(p.reviewers_required) || p.reviewers_required < 1 || p.reviewers_required > 4) e.push('reviewers_required (1-4)');
   if (!Array.isArray(p.allowed_repos) || !p.allowed_repos.every((r) => /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(r))) e.push('allowed_repos');
   if (!p.secrets || typeof p.secrets !== 'object' || Object.keys(p.secrets).some((n) => !/^[A-Z][A-Z0-9_]{1,63}$/.test(n) || n.startsWith('MAINT_') || LOADER_ENV.test(n))) e.push('secrets');
@@ -33,6 +33,7 @@ export function policyProblems(p) {
   if (!/^[A-Za-z0-9._-]+\\museops-job-pc[12]$/.test(String(p.job_user))) e.push('job_user');
   if (!/^S-1-5-21-\d+-\d+-\d+-\d+$/.test(String(p.job_sid))) e.push('job_sid');
   if (!Array.isArray(p.employer_roots)) e.push('employer_roots');
+  if (p.standing_policy !== undefined && (typeof p.standing_policy !== 'string' || !path.isAbsolute(p.standing_policy))) e.push('standing_policy (absolute path; its signature is <path>.sig)');
   return e;
 }
 
@@ -67,10 +68,17 @@ export function productionDeps(policyFile) {
   check(policy.dirs.secure, 'secure folder');
   if (problems.length) return { ok: false, reason: problems.join('; ') };
   try { loadAllowedSigners(policy.allowed_signers); } catch (e) { return { ok: false, reason: e.message }; }
+  // The standing policy (optional: without it every job needs the owner) is a trust root too.
+  let standing = null;
+  if (policy.standing_policy) {
+    for (const f of [policy.standing_policy, `${policy.standing_policy}.sig`]) problems.push(...aclProblems(readAcl(f), path.basename(f)));
+    if (problems.length) return { ok: false, reason: problems.join('; ') };
+    standing = { bytes: fs.readFileSync(policy.standing_policy), signature: fs.readFileSync(`${policy.standing_policy}.sig`, 'utf8') };
+  }
   return {
     ok: true,
     deps: {
-      policy, dirs: policy.dirs, allowedSigners: policy.allowed_signers, jobSid: policy.job_sid,
+      policy, dirs: policy.dirs, allowedSigners: policy.allowed_signers, jobSid: policy.job_sid, standing,
       verify: { ssh: sshVerify, owner: verifyOwnerStatement },
       executor: scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }),
       fetchRepo: (r, c, f) => fetchRepoFile(r, c, f), secrets: dpapiSecrets(policy.secret_store), applyAcl: icaclsApplier(),

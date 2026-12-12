@@ -39,65 +39,61 @@ The host **refuses to start** when any of these files is owned by, or writable b
 Namespaces keep the roles apart even if a key were mis-listed: an owner signature is `museops-job`, a review is
 `museops-review`, authorship is `museops-author`; `ssh-keygen -Y verify -I <principal> -n <namespace>` must match both.
 
-## 4. Approval classes
-Every runner job is an owner-signed `job` statement (PC1's schema plus `run_as` and `secrets`, section 4.1). The request
-that asks the runner to run it carries the statement bytes, the owner signature, the author's signature and the reviews.
+## 4. Approval classes (owner correction 2026-12-12: the owner does NOT sign every routine job)
+The class is decided by the runner (`policy.js`), mechanically, from the owner-signed STANDING POLICY and the job's own
+bytes. It is never taken from the request.
 
-| Class | When | Required, all over the EXACT statement bytes | Owner effort |
+| Class | Who signs (all over the exact statement bytes) | Runs as | Examples |
 |---|---|---|---|
-| **standing** | `max_runs` > 1 (rotate logs, restart worker task, clear stale locks, refresh repos, self-check) | owner signature (once) + author signature + `reviewers_required` review signatures by distinct reviewer principals, none = author | one phone signature per script version; then any number of runs until `expires` / `max_runs` |
-| **one-shot privileged** | `max_runs` = 1, or `run_as: "system"` for a NEW operation | the same | one phone signature |
-| (removed) agent-only routine | v1 let two agent labels approve a script with no owner | - | routine work without an owner signature belongs to the worker's `[RUN]` tier (v6 E1), never to this runner |
-| (removed) owner tap | v1 accepted `done_via = crosswalk.to/me` | - | a board tap is not an identity proof; signatures only (finding 2) |
+| **ROUTINE** | author key + 1 (policy `reviewers_required`) review key of a **different identity on a different host**; NO owner signature. The job must be entirely inside the standing policy: operation kind listed, repo listed, every `touches` path under that operation's paths, `timeout_min` <= the op's max, `max_runs`/validity within limits, args one of the op's allowed vectors, no secrets, no privileged pattern in statement or scripts | job account | rotate logs under named folders, refresh a repo checkout, run the isolation self-check, build/test jobs |
+| **ROUTINE admin op** | same as ROUTINE; the operation is listed in the policy with `run_as: "system"`, **script_hashes** (reviewed bytes) and fixed `allowed_args` | SYSTEM | worker `-Update` to a reviewed commit, restart named worker task/service, cache cleanup under named paths (`allow_delete`) |
+| **PRIVILEGED** | owner phone signature (verify-statement.ps1) + author + reviewer | job account or SYSTEM | credentials and secrets; security configuration (Claude settings, permissions, hooks, the approval pin) on any PC; identity/ACL/task changes outside a named op; destructive operations outside named cleanup paths; spending; anything not in the policy; **any change to the standing policy or allowed_signers** |
 
-Rules, enforced in `approvals.js` (floors in code; a weaker policy cannot lower them):
-1. The author is a **verified** signer: `author.principal` must verify in namespace `museops-author`. No signature, no author.
-2. Every review must verify in `museops-review`; principals must be `reviewer-*`, distinct from each other and from the author.
-3. At least `max(1, policy.reviewers_required)` valid reviews, plus the owner signature. So every job has at least two
-   independent pinned principals (owner + a reviewer that is not the author), and no single agent key can supply two.
-4. A request is immutable: missing reviews do not "wait"; a new request with the reviews is submitted (TERMINAL
-   `INSUFFICIENT_APPROVALS`).
+Standing policy (`museops-policy` namespace, owner-signed once, admin-only `trust\standing-policy.json` + `.sig`): hosts
+(`pcs`), identities (`reviewers`: key principal -> `{identity, host}`, any number; adding PC3 = one owner-signed policy
+change plus its key in allowed_signers), `reviewers_required`, repos, `max_runs`, `max_validity_days`, and named
+`operations` (`paths`, `max_timeout_min`, optional `run_as`, `script_hashes`, `allowed_args`, `allow_delete`). Always
+PRIVILEGED regardless of the policy: security configuration (incl. `~\.claude\settings*.json` and
+`permissions-approved.json` on every PC), credentials, the runner's own policy and trust store.
 
-### 4.1 Statement extension (`job` kind)
-PC1's fields plus two, both required so the owner sees them when signing:
-- `run_as`: `"job"` (standard user `museops-job-<pc>`, the default for standing maintenance) or `"system"` (SYSTEM; only for
-  operations that need it).
-- `secrets`: list of secret NAMES (values never in statements). Each must be declared in the policy; `MAINT_*` reserved.
+Rules in code: author verified (`museops-author`); reviews verified (`museops-review`), distinct keys, never the author, and
+for ROUTINE a different identity AND a different host than the author, each identity counted once; floor of one review.
+No labels or free-text identities anywhere. Without a valid standing policy every job is PRIVILEGED.
 
-## 5. Request lifecycle and retry state machine
-A request (`inbox\<request_id>.json`, schema `museops.request/2`) is ingested once into `secure\requests\` (admin-only)
-and the inbox copy is deleted. Same `request_id` + same bytes = the same request (duplicate is a no-op); same id + other
-bytes = `REQUEST_ID_CONFLICT`, the original is untouched.
+### 4.1 Key protection (threat: a compromised agent on host A must not sign as B)
+Each identity's private key lives only in that identity's own account on its own host (worker accounts are isolated
+standard users), is owned by that account and readable by nobody else (`node trust.js --check-key <file>`; setup
+`-SigningKeys @{ <file> = <account> }` fails closed otherwise; Administrators may not read it either). Keys are never on a
+share and no API or board path exposes them. An agent on A holds at most A's key, so it can author OR review, never both;
+a second identity's signature requires a second host. The owner key never leaves the phone.
 
-```
-received ──verify──► refused (TERMINAL code)
-    │         └────► waiting (RETRYABLE code, next_at, retries) ──(next_at reached)──► received
-    ▼ (no active run; one job at a time per PC)
- preparing (fetch scripts by commit, hash, scan) ──RETRYABLE──► waiting
-    │                                         └──TERMINAL──► refused
-    ▼
- preflight ──exit≠0──► failed (nothing changed)
-    ▼ exit 0           (job_runs += 1 here: a run is counted when its entry starts)
- entry ──exit≠0 / timeout──► rollback
-    ▼ exit 0
- verify ──exit≠0 / timeout──► rollback
-    ▼ exit 0
- succeeded
- rollback ──exit 0──► rolled-back            (or, after an INTERRUPT, back to waiting for a fresh run if attempts remain)
-          └─exit≠0 / no rollback script──► rollback-failed = FAILED_DISABLED (job id disabled until a newer seq is signed)
- waiting ──retries > max_retries──► gave-up (TERMINAL)      waiting ──statement expired──► expired (TERMINAL)
-```
+### 4.2 Statement extension (`job` kind)
+PRIVILEGED statements: PC1's fields plus required `run_as` and `secrets`. ROUTINE statements: the same fields plus
+`operation` and `touches` (absolute paths the job changes), validated in `policy.js routineCheck`.
 
-Typed results (`outcomes.js`):
-- **TERMINAL**: `BAD_REQUEST`, `BAD_SIGNATURE` / any statement refusal from verify-statement.ps1 except not-yet-valid,
-  `EXPIRED`, `REPLAYED_SEQ`, `MAX_RUNS_REACHED`, `NOT_FOR_THIS_PC`, `INSUFFICIENT_APPROVALS`, `AUTHOR_NOT_VERIFIED`,
-  `REPO_NOT_ALLOWED`, `SECRET_NOT_DECLARED`, `EMPLOYER_ISOLATED`, `TAMPERED_SCRIPT`, `BAD_SCRIPT_TEXT`, `JOB_DISABLED`,
-  `REQUEST_ID_CONFLICT`, `GAVE_UP`.
-- **RETRYABLE**: `NOT_YET_VALID` (waits until `not_before`, no budget used), `BUSY` (another run is active: stays queued,
-  no budget used), `SOURCE_UNAVAILABLE` (GitHub/board/network, HTTP 429/5xx/404-before-propagation), `SECRET_STORE_UNAVAILABLE`,
-  `VERIFIER_UNAVAILABLE` (ssh-keygen/PowerShell missing or timed out), `HOST_ERROR`.
-- Backoff: `min(base * 2^(n-1), max)`, defaults 60 s / 1 h, `max_retries` 8; `next_at` and `retries` live in the request
-  record, so a reboot resumes the schedule instead of restarting it.
+## 5. Request lifecycle and the ONE run rule
+Requests: `received` -> verified -> a run, or `refused` (TERMINAL) / `waiting` (RETRYABLE, persisted `retries`/`next_at`,
+bounded backoff; `NOT_YET_VALID`/`BUSY` use no budget; exhausted = `GAVE_UP`). Same id + same bytes = one request.
+
+Runs follow one rule (round-3 simplification; the earlier pending/defer/closing/replay states are deleted):
+- A phase is **NOT DISPATCHED** (`run.next = {phase, tries, at}`): it may be retried (only a prerequisite such as the secret
+  store can fail here), the bounded counter written in the same journal write as the state.
+- Or **DISPATCHED** (`run.launch` set in the same write that clears `run.next`): it is **never dispatched again**. It is
+  resolved from evidence only (Task Scheduler record / process + exit evidence): running = wait; exited = its code;
+  lost/unclear = failed.
+- Interrupted entry: the entry is not re-run; a fresh **verify** checks the actual state: passes = COMPLETE, fails =
+  ROLLBACK (from the stored signed record). Lost verify = rollback. Lost preflight = nothing changed, request re-queued.
+  Lost rollback = `rollback-failed` + owner alert + job disabled (never dispatched twice).
+- The deadline is checked **once, at dispatch**; what is left is the step's own time limit (shim kill -> exit 124; Task
+  Scheduler `ExecutionTimeLimit` as backstop). A run is charged once (by run id), the signed cap checked at the charge.
+- **Close** = the final state and its close record (fixed request disposition) in one write; applying it (seal, request,
+  outbox, alert) is idempotent and repeated until `close.done`; no new run starts while a close is not done.
+
+Typed results (`outcomes.js`): TERMINAL `BAD_REQUEST`, `BAD_STATEMENT`, `BAD_SIGNATURE`, `EXPIRED`, `REPLAYED_SEQ`,
+`MAX_RUNS_REACHED`, `NOT_FOR_THIS_PC`, `INSUFFICIENT_APPROVALS`, `AUTHOR_NOT_VERIFIED`, `REPO_NOT_ALLOWED`,
+`SECRET_NOT_DECLARED`, `EMPLOYER_ISOLATED`, `TAMPERED_SCRIPT`, `BAD_SCRIPT_TEXT`, `JOB_DISABLED`, `REQUEST_ID_CONFLICT`,
+`GAVE_UP`, `NO_INTERPRETER`, `PRIVILEGED_REQUIRES_OWNER`; RETRYABLE `NOT_YET_VALID`, `BUSY`, `SOURCE_UNAVAILABLE`,
+`SECRET_STORE_UNAVAILABLE`, `VERIFIER_UNAVAILABLE`, `CLOCK_ROLLBACK`, `HOST_ERROR`, `INTERRUPTED`.
 
 ## 6. Execution, evidence and recovery
 - **Host** = `host.js --cycle` in the SYSTEM task `MuseOps-Runner-<PC>` (at startup + every 5 min, one instance). One
@@ -211,3 +207,13 @@ Not changed (evidence-based, for round 2):
   host now refuses any step script that names that configuration (`PROTECTED_CONFIG`).
 - C3 part 2 (same-account shim exit code): success is never taken from the entry alone; it needs a fresh verify launch after
   confirmed containment. A per-launch Job Object supervisor is a further hardening, not done here.
+
+## 12. Round 2 (5dfd01f..b2046e8) -> round 3
+| r2 | Bug class | Fix | Test |
+|---|---|---|---|
+| C23, C24, C25, C26, C32 | too many retry/replay states | the one run rule above; launch errors resolved from evidence; one charge per run, cap at charge; rollback never re-dispatched; deadline only at dispatch; tracked secret handoffs must be gone before anything continues | host "C23/C24", "C25", "C26", "C32", "interrupted entry" |
+| C27 | replayed close not idempotent | close record carries the fixed disposition; history de-duplicated by key | host "C27" |
+| C28 | redaction | every value masked, no minimum length, one buffer per stream | shim |
+| C29 | adopting an existing dir | a pre-existing guard dir stops setup | setup "C29" |
+| C30 | undo misses DACLs | one `Add-EmployerDeny` path: save + record before every deny (roots and children) | setup "C30" |
+| C31 | counter format | ledger `{count, ids}` migrates numeric and array forms | host "C31" |

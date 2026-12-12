@@ -66,3 +66,23 @@ test('setup -TestMode: pins allowed_signers + a valid policy, plans employer DEN
   assert.equal(fs.existsSync(path.join(data, 'trust')), false);
   fs.rmSync(k, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('C29: a pre-existing node_modules guard is refused, never adopted', { skip }, () => {
+  const k = tmpDir('setupkeys');
+  const [o, a, b] = ['museops-owner', 'reviewer-pc1', 'reviewer-pc2'].map((n) => pub(k, n));
+  const root = tmpDir('s6');
+  fs.mkdirSync(path.join(root, 'node_modules', 'planted'), { recursive: true });
+  const r = setup(root, `-OwnerPublicKey '${o}' -ReviewerKeys @{ 'reviewer-pc1' = '${a}'; 'reviewer-pc2' = '${b}' }`);
+  assert.equal(r.code, 1); assert.match(r.out, /node_modules already exists; it is not adopted/);
+  fs.rmSync(k, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('C30: every DACL setup changes that it did not create is saved first (one code path: Add-EmployerDeny)', () => {
+  const t = fs.readFileSync(SETUP, 'utf8');
+  const denies = t.split('\n').filter((l) => /'\/deny'/.test(l));
+  assert.equal(denies.length, 1, 'exactly one /deny call site');
+  const fn = t.slice(t.indexOf('function Add-EmployerDeny'), t.indexOf('$script:denyN = 0'));
+  assert.ok(fn.indexOf("'/save'") > 0 && fn.indexOf("'/save'") < fn.indexOf("'/deny'"), 'the DACL is saved before the deny');
+  assert.ok(fn.includes('$rec.employer +=') && fn.indexOf('$rec.employer +=') < fn.indexOf("'/deny'"), 'and recorded for undo before the change');
+  assert.ok(!/Invoke-Icacls @\(\$x, '\/deny'/.test(t), 'children go through Add-EmployerDeny too');
+});

@@ -22,6 +22,12 @@ param(
   [hashtable]$ReviewerKeys = @{},
   [ValidateRange(1, 4)][int]$ReviewersRequired = 1,
   [string[]]$EmployerRoots = @(),
+  # Optional: the owner-signed standing policy (ROUTINE class) and its signature (<file>.sig). Without it, every job needs
+  # the owner's signature. Changing it later = re-running setup (admin): a policy change is always PRIVILEGED.
+  [string]$StandingPolicyFile,
+  # Optional, repeatable check of a signing identity's private key file on THIS host: path=account. Fails closed unless
+  # the file is owned by that account and readable by nobody else (SYSTEM tolerated).
+  [hashtable]$SigningKeys = @{},
   [switch]$Uninstall,
   [string]$NodeExe = (Join-Path $env:ProgramFiles 'nodejs\node.exe'),
   # Tests only: everything under -TestRoot (must be under %TEMP%); no account, no ACL change, no task. -TestProfile stands
@@ -64,6 +70,16 @@ function Invoke-Icacls([string[]]$IcArgs) {
   & (Join-Path $env:SystemRoot 'System32\icacls.exe') @IcArgs | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "icacls exit $LASTEXITCODE on $($IcArgs[0])" }
 }
+# The ONLY place setup changes a DACL it did not create: the prior DACL is saved and recorded BEFORE the change, so undo
+# (and -Uninstall) restores every one of them, roots and children alike.
+function Add-EmployerDeny([string]$Path, [string]$JobSid) {
+  $script:denyN++
+  $backup = Join-Path $secure "employer-acl-backup\$($script:denyN).acl"
+  Invoke-Icacls @($Path, '/save', $backup, '/Q')
+  $rec.employer += @{ root = $Path; backup = $backup }; Save-Record $rec
+  Invoke-Icacls @($Path, '/deny', "*${JobSid}:(OI)(CI)F", '/Q')
+}
+$script:denyN = 0
 function Write-NoBom([string]$Path, [string]$Text) { [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding $false)) }
 
 function Undo-Setup($r) {
@@ -144,6 +160,20 @@ if ($keys.Count -lt ($ReviewersRequired + 1)) { $bad += "needs at least $($Revie
 $all = @($keys.Values) + @(if ($om -and $om.Success) { $om.Groups[1].Value })
 if (@($all | Select-Object -Unique).Count -ne $all.Count) { $bad += 'every key must be different: one key = one principal (and the owner key is never a reviewer key)' }
 if (-not $TestMode -and (Test-Path $recordFile)) { $bad += "already installed ($recordFile); run -Uninstall first" }
+# Node resolves bare require() names by walking up from the script folder. The folders above the data root that standard
+# users could otherwise create (drive root, ProgramData, ProgramData\MuseOps) get admin-owned guards. A guard that ALREADY
+# exists was not made by this setup and is never adopted (it could hold planted modules or foreign ACEs): setup stops.
+$guardBase = if ($TestMode) { $TestRoot } else { Split-Path $data -Qualifier }
+$guards = @((Join-Path $guardBase 'node_modules'), (Join-Path (Split-Path (Split-Path $data -Parent) -Parent) 'node_modules'), (Join-Path (Split-Path $data -Parent) 'node_modules'))
+foreach ($g in $guards) { if (Test-Path -LiteralPath $g) { $bad += "$g already exists; it is not adopted (remove it, or check where it came from)" } }
+if ($StandingPolicyFile -and -not ((Test-Path -LiteralPath $StandingPolicyFile -PathType Leaf) -and (Test-Path -LiteralPath "$StandingPolicyFile.sig" -PathType Leaf))) { $bad += 'standing policy file and its .sig must both exist' }
+foreach ($kf in $SigningKeys.Keys) {
+  try {
+    $acct = (New-Object Security.Principal.NTAccount([string]$SigningKeys[$kf])).Translate([Security.Principal.SecurityIdentifier]).Value
+    $out = & $NodeExe (Join-Path $PSScriptRoot 'trust.js') --check-key ([string]$kf) --owner-sid $acct
+    if ($LASTEXITCODE -ne 0) { $bad += "signing key $kf : $out" }
+  } catch { $bad += "signing key $kf : account $($SigningKeys[$kf]) not found" }
+}
 foreach ($p in $prog, $data) { if (Test-Path -LiteralPath $p) { $bad += "$p already exists (not made by this setup)" } }
 if (-not $TestMode) {
   if (Get-LocalUser -Name $jobUser -ErrorAction SilentlyContinue) { $bad += "local user $jobUser already exists" }
@@ -198,7 +228,7 @@ try {
 
   # ---- 5 trust roots ----
   Step '5 Trust: allowed_signers + policy'
-  $lines = @("museops-owner namespaces=`"museops-job,museops-release,museops-credential`" ssh-ed25519 $($om.Groups[1].Value) museops-owner")
+  $lines = @("museops-owner namespaces=`"museops-job,museops-release,museops-credential,museops-policy`" ssh-ed25519 $($om.Groups[1].Value) museops-owner")
   foreach ($k in ($keys.Keys | Sort-Object)) { $lines += "$k namespaces=`"museops-review,museops-author`" ssh-ed25519 $($keys[$k]) $k" }
   $signers = Join-Path $trust 'allowed_signers'
   Write-NoBom $signers (($lines -join "`n") + "`n")
@@ -213,6 +243,11 @@ try {
   $policy = $policyText | ConvertFrom-Json
   $policy.reviewers_required = $ReviewersRequired
   $policy.employer_roots = @($roots)
+  if ($StandingPolicyFile) {
+    Copy-Item -LiteralPath $StandingPolicyFile -Destination (Join-Path $trust 'standing-policy.json')
+    Copy-Item -LiteralPath "$StandingPolicyFile.sig" -Destination (Join-Path $trust 'standing-policy.json.sig')
+    $policy | Add-Member -NotePropertyName standing_policy -NotePropertyValue (Join-Path $trust 'standing-policy.json')
+  }
   $policyFile = Join-Path $trust 'policy.json'
   Write-NoBom $policyFile ($policy | ConvertTo-Json -Depth 6)
   Invoke-Icacls @($trust, '/setowner', '*S-1-5-32-544', '/T', '/Q')
@@ -220,20 +255,11 @@ try {
   # ---- 6 employer isolation (explicit DENY for the job account) ----
   Step "6 Employer isolation: DENY $jobUser on $($roots.Count) folder(s)"
   $rec.steps += 'deny'; Save-Record $rec
-  $i = 0
-  foreach ($r in $roots) {
-    $i++
-    $backup = Join-Path $secure "employer-acl-backup\$i.acl"
-    Invoke-Icacls @($r, '/save', $backup, '/Q')
-    $rec.employer += @{ root = $r; backup = $backup }; Save-Record $rec
-    Invoke-Icacls @($r, '/deny', "*${jobSid}:(OI)(CI)F", '/Q')
-  }
+  foreach ($r in $roots) { Add-EmployerDeny $r $jobSid }
 
-  # Node resolves bare require() names by walking up from the script folder; the two folders above the data root that
-  # standard users could otherwise create (drive root, ProgramData, ProgramData\MuseOps) are pre-created admin-owned (read-only to others), so nothing can be planted there.
-  foreach ($g in (Join-Path (Split-Path $data -Qualifier) 'node_modules'), (Join-Path (Split-Path (Split-Path $data -Parent) -Parent) 'node_modules'), (Join-Path (Split-Path $data -Parent) 'node_modules')) {
+  foreach ($g in $guards) {
     if ($TestMode) { $plan.Add("guard $g"); continue }
-    if (-not (Test-Path -LiteralPath $g)) { New-Item -ItemType Directory -Path $g | Out-Null; $rec.guards += $g; if ($rec.steps -notcontains 'guards') { $rec.steps += 'guards' }; Save-Record $rec }
+    New-Item -ItemType Directory -Path $g | Out-Null; $rec.guards += $g; if ($rec.steps -notcontains 'guards') { $rec.steps += 'guards' }; Save-Record $rec
     Invoke-Icacls @($g, '/setowner', '*S-1-5-32-544', '/Q'); Invoke-Icacls @($g, '/inheritance:r', '/grant:r', $A, $S, '*S-1-5-32-545:(OI)(CI)RX')
   }
 
@@ -262,7 +288,7 @@ try {
       foreach ($x in @($r) + @(Get-ChildItem -LiteralPath $r -Force -ErrorAction SilentlyContinue | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | ForEach-Object FullName)) {
         $acl = Get-Acl -LiteralPath $x
         $deny = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference.Value -eq $jobSid -and ([int64]$_.FileSystemRights -band 1) })
-        if (-not $deny.Count) { Invoke-Icacls @($x, '/deny', "*${jobSid}:(OI)(CI)F", '/Q'); $deny = @((Get-Acl -LiteralPath $x).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference.Value -eq $jobSid }) }
+        if (-not $deny.Count) { Add-EmployerDeny $x $jobSid; $deny = @((Get-Acl -LiteralPath $x).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference.Value -eq $jobSid }) }
         if (-not $deny.Count) { throw "no DENY for $jobUser on $x" }
       }
     }

@@ -24,7 +24,7 @@ export function tmpDir(tag) { return fs.mkdtempSync(path.join(os.tmpdir(), `runn
 export function keyring() {
   const dir = tmpDir('keys');
   const keys = {};
-  for (const n of ['owner', 'reviewer-pc1', 'reviewer-pc2', 'reviewer-codex', 'rogue']) {
+  for (const n of ['owner', 'reviewer-pc1', 'reviewer-pc2', 'reviewer-codex', 'reviewer-pc2b', 'rogue']) {
     const f = path.join(dir, n);
     const r = spawnSync(KEYGEN, ['-q', '-t', 'ed25519', '-N', '', '-C', n, '-f', f], { encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`ssh-keygen: ${r.stderr}`);
@@ -32,8 +32,8 @@ export function keyring() {
   }
   const signersText = (lines) => `${lines.join('\n')}\n`;
   const standard = [
-    `museops-owner namespaces="museops-job,museops-release,museops-credential" ${keys.owner.pub} museops-owner`,
-    ...['reviewer-pc1', 'reviewer-pc2', 'reviewer-codex'].map((n) => `${n} namespaces="museops-review,museops-author" ${keys[n].pub} ${n}`),
+    `museops-owner namespaces="museops-job,museops-release,museops-credential,museops-policy" ${keys.owner.pub} museops-owner`,
+    ...['reviewer-pc1', 'reviewer-pc2', 'reviewer-codex', 'reviewer-pc2b'].map((n) => `${n} namespaces="museops-review,museops-author" ${keys[n].pub} ${n}`),
   ];
   const allowedSigners = path.join(dir, 'allowed_signers');
   fs.writeFileSync(allowedSigners, signersText(standard));
@@ -78,11 +78,37 @@ export function statement(files, over = {}) {
   };
 }
 
-/** A complete museops.request/2 (owner + author + reviews), all signed over the same statement bytes. */
+/**
+ * The owner-signed standing policy. Identities: pc1 on host PC1, pc2 (two keys: reviewer-pc2 and reviewer-pc2b) on host PC2,
+ * codex on host CODEX1. Operations: rotate-logs (job account, under logsDir) and restart-worker (admin, pinned scripts).
+ */
+export function standingPolicy(over = {}, { logsDir = 'C:\\MuseOpsTest\\logs', adminHashes = ['a'.repeat(64)] } = {}) {
+  return {
+    kind: 'standing-policy', seq: 1, pcs: ['PC2'], not_before: '2026-12-01T00:00:00Z', expires: '2027-06-01T00:00:00Z',
+    reviewers: { 'reviewer-pc1': { identity: 'pc1', host: 'PC1' }, 'reviewer-pc2': { identity: 'pc2', host: 'PC2' }, 'reviewer-pc2b': { identity: 'pc2', host: 'PC2' }, 'reviewer-codex': { identity: 'codex', host: 'CODEX1' } },
+    reviewers_required: 1, allowed_repos: [REPO], max_runs: 1000, max_validity_days: 90,
+    operations: {
+      'rotate-logs': { paths: [logsDir], max_timeout_min: 30, allowed_args: [[], [logsDir]] },
+      'restart-worker': { paths: ['C:\\ProgramData\\MuseOps\\PC2'], max_timeout_min: 30, run_as: 'system', script_hashes: adminHashes, allowed_args: [[], ['-Quiet']] },
+    },
+    ...over,
+  };
+}
+export function signedStanding(kr, sp, signer = 'owner') {
+  const bytes = Buffer.from(JSON.stringify(sp));
+  return { bytes, signature: kr.sign(signer, 'museops-policy', bytes) };
+}
+/** A ROUTINE statement (no owner signature): the job fields plus operation and touches. */
+export function routineStatement(files, over = {}) {
+  const st = statement(files, { operation: 'rotate-logs', touches: ['C:\\MuseOpsTest\\logs\\app'], ...over });
+  return st;
+}
+
+/** A complete museops.request/2 (owner + author + reviews), all signed over the same statement bytes. ownerKey null = ROUTINE. */
 export function request(kr, st, { id = 'req-000001', author = 'reviewer-pc2', reviews = ['reviewer-pc1'], ownerKey = 'owner', bytes = null, mutate = null } = {}) {
   const b = bytes || Buffer.from(JSON.stringify(st));
   const r = {
-    schema: REQUEST_SCHEMA, request_id: id, statement: b.toString('base64'), owner_signature: kr.sign(ownerKey, 'museops-job', b),
+    schema: REQUEST_SCHEMA, request_id: id, statement: b.toString('base64'), owner_signature: ownerKey === null ? null : kr.sign(ownerKey, 'museops-job', b),
     author: { principal: author, signature: kr.sign(author === 'museops-owner' ? 'owner' : author, 'museops-author', b) },
     reviews: reviews.map((p) => (typeof p === 'string' ? { principal: p, signature: kr.sign(p, 'museops-review', b) } : p)),
   };
@@ -96,7 +122,7 @@ export const policy = (over = {}) => ({
 });
 
 /** A host on temp folders with the real verifiers, the process executor and a fake clock. */
-export function harness(kr, repo, { policyOver = {}, executor = null, secretValues = { DEMO_TOKEN: 'demo-value-0123456789', OTHER_SECRET: 'other-value-0123456789' } } = {}) {
+export function harness(kr, repo, { policyOver = {}, executor = null, standing = null, secretValues = { DEMO_TOKEN: 'demo-value-0123456789', OTHER_SECRET: 'other-value-0123456789' } } = {}) {
   const root = tmpDir('host');
   const dirs = { secure: path.join(root, 'secure'), runs: path.join(root, 'runs'), inbox: path.join(root, 'inbox'), outbox: path.join(root, 'outbox') };
   for (const d of Object.values(dirs)) fs.mkdirSync(d, { recursive: true });
@@ -104,7 +130,7 @@ export function harness(kr, repo, { policyOver = {}, executor = null, secretValu
   const acl = [];
   const secretReads = [];
   const deps = {
-    policy: policy(policyOver), dirs, allowedSigners: kr.allowedSigners, jobSid: JOB_SID,
+    policy: policy(policyOver), dirs, allowedSigners: kr.allowedSigners, jobSid: JOB_SID, standing,
     verify: { ssh: sshVerify, owner: verifyOwnerStatement },
     executor: executor || processExecutor({ evidenceDir: path.join(dirs.secure, 'evidence') }),
     fetchRepo: repo.fetchRepo,
