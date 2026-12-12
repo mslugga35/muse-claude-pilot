@@ -12,7 +12,9 @@
 # Safety: everything runs on a temp COPY. The copy of worker-identity.ps1 stops right after validating the keys (before any
 # change) and its -Remove path is disabled; install-safe.ps1 runs in -TestMode with ZZTEST task names and temp folders. Keys are
 # fake.
-param([string]$Name = 'stress', [string]$Steps)
+# -NoFlushControl: the SAME run against a copy whose Clear-TypeAhead does nothing. It must FAIL the way the owner's run did
+# (typed-ahead keys answer the prompt): proof that the buffer clear, not timing luck, is what the fixed run relies on.
+param([string]$Name = 'stress', [string]$Steps, [switch]$NoFlushControl)
 $ErrorActionPreference = 'Stop'
 $src = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent   # tools\pc2-worker
 $R = Join-Path ([IO.Path]::GetTempPath()) ("console-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -22,12 +24,20 @@ Copy-Item "$PSScriptRoot\preflight-stub.ps1" $R
 Set-Content "$R\seed\repos.json" '["a"]'; Set-Content "$R\seed\repos-deny.json" '["denied"]'
 & node "$PSScriptRoot\patch.mjs" "$R\pc2-worker\worker-identity.ps1"
 if ($LASTEXITCODE -ne 0) { throw 'patch failed' }
+if ($NoFlushControl) {
+  $isf = "$R\pc2-worker\install-safe.ps1"; $line = 'function Clear-TypeAhead { try { $Host.UI.RawUI.FlushInputBuffer() } catch { } }'
+  $txt = [IO.File]::ReadAllText($isf); if ($txt.IndexOf($line) -lt 0) { throw 'control: Clear-TypeAhead not found' }
+  [IO.File]::WriteAllText($isf, $txt.Replace($line, 'function Clear-TypeAhead { }')); $Name = "$Name-noflush-control"
+}
+# Test-only hook (TestMode): a 4 s "slow step" right before each prompt's buffer clear. The junk below is typed during it, so it
+# is in the buffer BEFORE the clear every time (deterministic, not a startup race).
+$env:MUSEOPS_TEST_PROMPT_DELAY_MS = '4000'
 Add-Type -Path "$PSScriptRoot\Inject.cs"
 $fakeGh = 'github' + '_pat_fakecccccccccccccccccccccc'   # assembled at runtime so secret scanners do not flag a test literal
 $env:ZZ_KEYS = "fakekey-crosswalk-aaaaaaaaaaaa,fakekey-claude-bbbbbbbbbbbbbbbbb,$fakeGh"
 if (-not $Steps) {
   # junk + Enters before the first prompt; key 1 pasted with a trailing LF; an empty Enter at prompt 2; 3 Enters during preflight.
-  $Steps = "w:300,e,e,t:junk,e,until:Paste the Crosswalk key,t:fakekey-crosswalk-aaaaaaaaaaaa,e,lf,until:Paste the Claude token,e,until:Paste it again,w:500,t:fakekey-claude-bbbbbbbbbbbbbbbbb,e,until:Paste the GitHub token,t:$fakeGh,e,until:checking (12 s),e,w:1500,e,w:1500,e,until:RESULT:,w:1000"
+  $Steps = "until:== Keys (asked ONCE,w:500,e,e,t:junk,e,until:Paste the Crosswalk key,t:fakekey-crosswalk-aaaaaaaaaaaa,e,lf,until:Paste the Claude token,e,until:Paste it again,until:Paste the Claude token,t:fakekey-claude-bbbbbbbbbbbbbbbbb,e,until:Paste the GitHub token,t:$fakeGh,e,until:checking (12 s),e,w:1500,e,w:1500,e,until:RESULT:,w:1000"
 }
 $hex = -join ((1..8) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
 $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$R\pc2-worker\install-safe.ps1`"", '-Machine', 'PC2', '-TestMode', '-NoRePin',
@@ -57,6 +67,13 @@ $checks = [ordered]@{
   'failure reason shown with the rollback'         = ($t -match 'the installer failed \(exit 1\): TEST STOP after keys')
   'wrapper rolled back (no owner task here)'       = ($t -match 'RESULT: ROLLED BACK')
   'no key text on screen'                          = (-not ($env:ZZ_KEYS.Split(',') | Where-Object { $t.Contains($_) }))
+}
+if ($NoFlushControl) {
+  # Expected to fail like the owner's run: the typed-ahead Enters/junk answer the Crosswalk prompt.
+  $checks = [ordered]@{
+    'CONTROL: typed-ahead keys answered the prompt (2+ retries)' = ((& $n 'too short \(empty or cut off\)\. Paste it again') -ge 2)
+    'CONTROL: no key text on screen'                             = (-not ($env:ZZ_KEYS.Split(',') | Where-Object { $t.Contains($_) }))
+  }
 }
 $checks.GetEnumerator() | ForEach-Object { '{0} {1}' -f $(if ($_.Value) { 'PASS' } else { 'FAIL' }), $_.Key }
 "screen: $screen"

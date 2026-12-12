@@ -137,9 +137,12 @@ function Read-InstallKeys {
     Write-Host $a[0]
     $ok = $null
     for ($try = 1; $try -le 3 -and -not $ok; $try++) {
+      # Test only: simulate a slow step right before the prompt, so a test can type ahead deterministically.
+      if ($TestMode -and $env:MUSEOPS_TEST_PROMPT_DELAY_MS) { Start-Sleep -Milliseconds ([int]$env:MUSEOPS_TEST_PROMPT_DELAY_MS) }
       Clear-TypeAhead
       $k = Read-Host -AsSecureString $a[1]
-      $why = if ($k.Length -lt 20) { 'too short (empty or cut off)' } elseif ($a[2] -and -not (Test-GitHubTokenShape (ConvertFrom-Secure $k))) { 'not a fine-grained GitHub token (github_pat_...)' } else { $null }
+      # Capped at 1000 characters: all 3 keys then fit in the pipe buffer, so handing them to a child never waits on it.
+      $why = if ($k.Length -lt 20) { 'too short (empty or cut off)' } elseif ($k.Length -gt 1000) { 'too long (more than 1000 characters)' } elseif ($a[2] -and -not (Test-GitHubTokenShape (ConvertFrom-Secure $k))) { 'not a fine-grained GitHub token (github_pat_...)' } else { $null }
       if ($why) { $k.Dispose(); Write-Host "    That key is $why. Paste it again." -ForegroundColor Yellow } else { $ok = $k }
     }
     if (-not $ok) { Write-Host '  No valid key after 3 tries.' -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
@@ -159,10 +162,11 @@ function Invoke-WithKeys([string]$File, [string[]]$ArgList, [object[]]$Keys, [do
   $null = $p.Handle # PS 5.1: without touching Handle, ExitCode can stay empty after the process ends
   $why = $null
   try { foreach ($k in $Keys) { $p.StandardInput.WriteLine((ConvertFrom-Secure $k)) } } catch { $why = 'the keys could not be handed over (the child ended early)' } finally { try { $p.StandardInput.Close() } catch { } }
-  if (-not $p.WaitForExit([int]([Math]::Max(1, $Minutes) * 60000))) {
-    # Stop the child AND what it started (git, gh, claude...), then wait for it to be gone before anything else happens.
-    & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $p.Id /T /F 2>&1 | Out-Null
-    $null = $p.WaitForExit(60000)
+  if (-not $p.WaitForExit([int]([Math]::Max(0.05, $Minutes) * 60000))) {
+    # Stop the child AND what it started (git, gh, claude...), each wait bounded, and confirm it is gone before the rollback.
+    try { $tk = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\taskkill.exe') -ArgumentList @('/PID', $p.Id, '/T', '/F') -NoNewWindow -PassThru; $null = $tk.WaitForExit(30000) } catch { }
+    if (-not $p.WaitForExit(30000)) { try { $p.Kill() } catch { }; $null = $p.WaitForExit(30000) }
+    if (-not $p.HasExited) { return @{ Code = -2; Why = "it did not finish within $Minutes min and could NOT be stopped (process $($p.Id) is still running; the rollback runs anyway)" } }
     return @{ Code = -1; Why = "it did not finish within $Minutes min and was stopped" }
   }
   $p.WaitForExit() # flush: the bounded wait can return before the exit code is final

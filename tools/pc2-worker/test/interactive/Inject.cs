@@ -6,8 +6,8 @@ using System.Threading;
 // typing or a right-click paste produces. Used by run-console-test.ps1 (manual test, 2026-12-12).
 // Script: comma-separated steps.
 //   w:<ms>        wait
-//   until:<text>  wait (max 120 s) until <text> appears on the screen NOW more times than before this step; fails the run
-//                 (exit 3) on timeout, so input is only sent at the milestone it is meant for
+//   until:<text>  wait (max 120 s) for the NEXT not-yet-used occurrence of <text> on the screen (one already visible when the
+//                 step starts counts); fails the run (exit 3) on timeout, so input is only sent at the milestone it is meant for
 //   t:<text>      type text            e   press Enter            lf  send a bare LF character (the line end of a paste)
 //   dump:<file>   save the screen text (rows 0..cursor, at the real buffer width)
 public static class Inject {
@@ -52,13 +52,14 @@ public static class Inject {
     FreeConsole();
     if (!AttachConsole(pid)) return 2;
     IntPtr h = CreateFile("CONIN$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
-    int rc = 0;
+    int rc = 0; var used = new System.Collections.Generic.Dictionary<string, int>();
     foreach (var step in script.Split(',')) {
       if (step.StartsWith("w:")) Thread.Sleep(int.Parse(step.Substring(2)));
       else if (step.StartsWith("until:")) {
-        string text = step.Substring(6); int before = Count(Screen(), text); var end = DateTime.UtcNow.AddSeconds(120);
-        while (Count(Screen(), text) <= before) { if (DateTime.UtcNow > end) { rc = 3; break; } Thread.Sleep(200); }
+        string text = step.Substring(6); int seen; used.TryGetValue(text, out seen); var end = DateTime.UtcNow.AddSeconds(120);
+        while (Count(Screen(), text) <= seen) { if (DateTime.UtcNow > end) { rc = 3; break; } Thread.Sleep(100); }
         if (rc != 0) break;
+        used[text] = seen + 1;
         Thread.Sleep(300); // the prompt is printed; give Read-Host a moment to start reading
       }
       else if (step.StartsWith("t:")) foreach (var c in step.Substring(2)) Key(h, c, 0);
