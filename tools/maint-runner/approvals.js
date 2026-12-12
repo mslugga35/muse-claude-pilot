@@ -23,7 +23,8 @@ const sigEntry = (e) => exactKeys(e, ['principal', 'signature']) && typeof e.pri
 /** Shape of a request file. Returns { request, statementBytes } or a TERMINAL BAD_REQUEST. */
 export function parseRequest(bytes, expectedId) {
   let r;
-  try { r = parseJson(bytes); } catch (e) { return fail('BAD_REQUEST', `request is not strict JSON (${String(e.message).slice(0, 60)})`); }
+  // No parser message in the reason: it can quote input bytes, and reasons reach the owner-readable outbox.
+  try { r = parseJson(bytes); } catch { return fail('BAD_REQUEST', 'request is not strict JSON (UTF-8, no duplicate keys)'); }
   if (!exactKeys(r, REQ_KEYS) || r.schema !== REQUEST_SCHEMA) return fail('BAD_REQUEST', `request must have exactly ${REQ_KEYS.join(', ')} and schema ${REQUEST_SCHEMA}`);
   if (typeof r.request_id !== 'string' || !REQUEST_ID.test(r.request_id) || (expectedId && r.request_id !== expectedId)) return fail('BAD_REQUEST', 'request_id invalid or not the file name');
   if (typeof r.statement !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(r.statement)) return fail('BAD_REQUEST', 'statement must be base64 of the signed bytes');

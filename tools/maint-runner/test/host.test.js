@@ -70,6 +70,24 @@ test('duplicate request = one run; same id with other bytes = conflict, original
   h.cleanup();
 });
 
+test('inbox: a file still being written waits; a hard-linked file is never read', { skip }, async () => {
+  const { h, m, st } = setup();
+  const f = h.drop(request(kr, st, { id: 'req-inb-001' }), 'req-inb-001', { fresh: true });
+  await cycle(h.deps);
+  assert.equal(journal(h).request('req-inb-001'), null, 'too fresh: not ingested yet');
+  const t = new Date(Date.now() - 60000); fs.utimesSync(f, t, t);
+  await cycle(h.deps);
+  assert.equal(h.outbox('req-inb-001').state, 'succeeded');
+  const target = path.join(h.root, 'not-a-request.json'); fs.writeFileSync(target, '{"secret":"x"}');
+  fs.linkSync(target, path.join(h.dirs.inbox, 'req-inb-002.json'));
+  await cycle(h.deps);
+  assert.equal(journal(h).request('req-inb-002'), null);
+  assert.ok(h.audit().some((e) => e.event === 'inbox-skipped' && e.name === 'req-inb-002.json'));
+  assert.equal(fs.readFileSync(target, 'utf8'), '{"secret":"x"}');
+  assert.equal(count(m, 'entry'), 1);
+  h.cleanup();
+});
+
 test('one job at a time per PC: a second request queues until the first finishes; a live lock skips the cycle', { skip }, async () => {
   const slow = "setTimeout(()=>{" + SCRIPTS.entry + "},700);";
   const { h, st } = setup(base({ 'jobs/entry.js': slow }));

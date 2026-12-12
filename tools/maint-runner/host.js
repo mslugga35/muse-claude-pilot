@@ -24,6 +24,8 @@ import { mentionsEmployer } from '../pc2-worker/isolation.js';
 const IS_WIN = process.platform === 'win32';
 export const PHASES = Object.freeze(['preflight', 'entry', 'verify', 'rollback']);
 const MAX_REQUEST = 256 * 1024;
+const MAX_INGEST = 50;
+export const SETTLE_MS = 2000; // an inbox file younger than this may still be being written
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** The one text form every script must have: strict UTF-8 (optional BOM), no NUL, no UTF-16. */
@@ -80,11 +82,22 @@ function ingest(j, d) {
     const m = /^([a-z0-9][a-z0-9-]{5,63})\.json$/.exec(name);
     const f = path.join(d.dirs.inbox, name);
     if (!m) continue;
+    if (n >= MAX_INGEST) break; // a flood waits for the next cycle
     let bytes;
     try {
       const st = fs.lstatSync(f);
-      if (!st.isFile() || st.size > MAX_REQUEST) { j.audit('inbox-skipped', { name, reason: 'not a plain file under 256 KB' }); fs.rmSync(f, { force: true }); continue; }
-      bytes = fs.readFileSync(f);
+      if (!st.isFile() || st.nlink !== 1 || st.size > MAX_REQUEST) { j.audit('inbox-skipped', { name, reason: 'not a plain single-link file under 256 KB' }); fs.rmSync(f, { force: true }); continue; }
+      if (Date.now() - st.mtimeMs < SETTLE_MS) continue; // possibly still being written: next cycle
+      // One handle: the file read is the file that was checked (not a link swapped in between).
+      const fd = fs.openSync(f, 'r');
+      try {
+        const fst = fs.fstatSync(fd);
+        if (fst.ino !== st.ino || fst.dev !== st.dev || fst.size !== st.size || fst.nlink !== 1) { j.audit('inbox-skipped', { name, reason: 'file changed while it was opened' }); continue; }
+        bytes = Buffer.alloc(fst.size);
+        let off = 0;
+        while (off < bytes.length) { const r = fs.readSync(fd, bytes, off, bytes.length - off, off); if (r <= 0) break; off += r; }
+        if (off !== bytes.length) continue;
+      } finally { fs.closeSync(fd); }
     } catch { continue; } // being written: next cycle
     const id = m[1]; const sha = sha256(bytes);
     const prev = j.request(id);

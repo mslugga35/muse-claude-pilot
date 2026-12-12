@@ -112,7 +112,13 @@ export function harness(kr, repo, { policyOver = {}, executor = null, secretValu
     applyAcl: (plan) => { acl.push(plan); },
     now: () => new Date(clock.t), budgetMs: 15000, tickMs: 40,
   };
-  const drop = (req, name = req.request_id) => fs.writeFileSync(path.join(dirs.inbox, `${name}.json`), JSON.stringify(req));
+  /** Put a finished request in the inbox (aged past the host's settle time, as a file written earlier would be). */
+  const drop = (req, name = req.request_id, { fresh = false } = {}) => {
+    const f = path.join(dirs.inbox, `${name}.json`);
+    fs.writeFileSync(f, JSON.stringify(req));
+    if (!fresh) { const t = new Date(Date.now() - 60000); fs.utimesSync(f, t, t); }
+    return f;
+  };
   const outbox = (id) => { try { return JSON.parse(fs.readFileSync(path.join(dirs.outbox, `${id}.json`), 'utf8')); } catch { return null; } };
   const audit = () => { try { return fs.readFileSync(path.join(dirs.secure, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
   return { root, dirs, deps, clock, acl, secretReads, drop, outbox, audit, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
