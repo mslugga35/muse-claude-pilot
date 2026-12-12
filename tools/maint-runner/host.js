@@ -16,11 +16,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from './canon.js';
 import { verifyRequest, REQUEST_SCHEMA } from './approvals.js';
-import { fail, usesBudget, backoffMs, maxRetries } from './outcomes.js';
+import { fail, usesBudget, backoffMs, maxRetries, UNTIL_EXPIRY } from './outcomes.js';
 import { Journal, acquireLock, redactWith, writeAtomic, REQUEST_ID, FINAL } from './journal.js';
 import { runAclPlan, runRevokePlan } from './trust.js';
 import { mentionsEmployer } from '../pc2-worker/isolation.js';
-import { routineScriptReason } from './policy.js';
 
 const IS_WIN = process.platform === 'win32';
 export const PHASES = Object.freeze(['preflight', 'entry', 'verify', 'rollback']);
@@ -43,17 +42,26 @@ export function defaultInterpreters() {
     ? { powershell: path.join(sys, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), node: process.execPath, python: null, bash: 'C:\\Program Files\\Git\\bin\\bash.exe' }
     : { powershell: 'pwsh', node: process.execPath, python: '/usr/bin/python3', bash: '/bin/bash' };
 }
-/** argv for one step file, by extension (the set PC1's verifier allows). */
-export function commandFor(file, args, interp) {
-  const ext = path.extname(file).toLowerCase();
-  const key = { '.ps1': 'powershell', '.py': 'python', '.js': 'node', '.mjs': 'node', '.cjs': 'node', '.sh': 'bash' }[ext];
+const BY_EXT = { '.ps1': 'powershell', '.py': 'python', '.js': 'node', '.mjs': 'node', '.cjs': 'node', '.sh': 'bash' };
+const EXT_FOR = { powershell: '.ps1', python: '.py', node: '.js', bash: '.sh' };
+/**
+ * argv for one step file. The interpreter is `key` when given (a ROUTINE operation: fixed by the owner-signed policy, never
+ * by the file name); otherwise by extension (a PRIVILEGED job: the set PC1's verifier allows).
+ */
+export function commandFor(file, args, interp, key = null) {
+  const k = key || BY_EXT[path.extname(file).toLowerCase()];
   // Interpreters are absolute, pinned paths (never a PATH lookup that a writable folder could hijack).
-  if (!key || typeof interp[key] !== 'string' || !path.isAbsolute(interp[key])) throw new Error(`no pinned absolute interpreter for ${ext}`);
-  if (ext === '.ps1') return [interp.powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file, ...args];
-  if (ext === '.py') return [interp.python, '-I', '-X', 'utf8', file, ...args];
-  if (['.js', '.mjs', '.cjs'].includes(ext)) return [interp.node, file, ...args];
-  if (ext === '.sh') return [interp.bash, file, ...args];
-  throw new Error(`no interpreter for ${ext}`);
+  if (!k || typeof interp[k] !== 'string' || !path.isAbsolute(interp[k])) throw new Error(`no pinned absolute interpreter for ${k || path.extname(file)}`);
+  if (k === 'powershell') return [interp.powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file, ...args];
+  if (k === 'python') return [interp.python, '-I', '-X', 'utf8', file, ...args];
+  if (k === 'node') return [interp.node, file, ...args];
+  return [interp.bash, file, ...args];
+}
+/** The staged file name: its extension always matches the interpreter that runs it. */
+function stagedName(phase, rel, key) {
+  const ext = path.extname(rel).toLowerCase();
+  if (!key) return `${phase}${ext}`;
+  return `${phase}${BY_EXT[ext] === key ? ext : EXT_FOR[key]}`;
 }
 /**
  * The step environment: a fixed allowlist from the host plus the runner's own values; no profile paths are passed on.
@@ -126,8 +134,11 @@ function writeOutbox(d, name, data) {
  */
 export function disposition(req, f, policy, nowMs) {
   if (!f.retryable) return { state: 'refused', code: f.code, reason: f.reason, finished_at: new Date(nowMs).toISOString(), outbox: true };
+  // an outage outside the runner (GitHub, the verifier) costs no budget until `until` (the statement's expiry, capped)
+  const free = UNTIL_EXPIRY.has(f.code) && f.until && Date.parse(f.until) > nowMs;
+  // the counter still grows (it sets the backoff); only the give-up is suspended while the outage is free
   const retries = (req.retries || 0) + (usesBudget(f.code) ? 1 : 0);
-  if (retries > maxRetries(policy.retry)) return { state: 'refused', code: 'GAVE_UP', reason: `gave up after ${retries - 1} retries; last: ${f.code} ${f.reason}`, retries, finished_at: new Date(nowMs).toISOString(), outbox: true };
+  if (!free && retries > maxRetries(policy.retry)) return { state: 'refused', code: 'GAVE_UP', reason: `gave up after ${retries - 1} retries; last: ${f.code} ${f.reason}`, retries, finished_at: new Date(nowMs).toISOString(), outbox: true };
   const base = nowMs + backoffMs(Math.max(1, retries), policy.retry);
   const next = f.code === 'NOT_YET_VALID' && Date.parse(f.next_at) > nowMs ? Math.max(Date.parse(f.next_at), nowMs + 5000) : base;
   return { state: 'waiting', code: f.code, reason: f.reason, retries, next_at: new Date(next).toISOString() };
@@ -139,7 +150,15 @@ function applyDisposition(j, d, id, disp, key, outboxExtra = {}) {
   j.updateRequest(id, patch, { event: disp.state, code: disp.code ?? null, key });
   if (disp.outbox) writeOutbox(d, id, { request_id: id, state: disp.state, code: disp.code ?? null, reason: disp.reason, finished_at: disp.finished_at, ...outboxExtra });
 }
+/** Until when an outside outage is retried for free: the (unverified) statement expiry, never more than 30 days. */
+function retryUntil(j, req) {
+  const cap = Date.parse(req.received_at) + 30 * 86400000;
+  let exp = NaN;
+  try { exp = Date.parse(JSON.parse(Buffer.from(JSON.parse(j.requestBytes(req.request_id)).statement, 'base64')).expires); } catch { /* unknown: budget applies */ }
+  return Number.isFinite(exp) && Number.isFinite(cap) ? new Date(Math.min(exp, cap)).toISOString() : null;
+}
 function settle(j, d, req, f) {
+  if (UNTIL_EXPIRY.has(f.code)) f = { ...f, until: retryUntil(j, req) };
   const disp = disposition(req, f, d.policy, j.now().getTime());
   applyDisposition(j, d, req.request_id, disp, `settle:${j.iso()}`);
   j.audit(disp.state === 'waiting' ? 'request-waiting' : 'request-refused', { request_id: req.request_id, code: disp.code, reason: disp.reason, retries: disp.retries, next_at: disp.next_at });
@@ -158,10 +177,11 @@ async function start(j, d, req) {
   // Fetch and pin every step script: exact commit, sha256 from the signed statement, strict UTF-8, employer scan.
   const fileKey = (rel) => Object.keys(st.files).find((k) => k.toLowerCase() === rel.toLowerCase());
   const steps = {};
+  const interpKey = v.cls === 'routine' ? v.op.interpreter : null;
   for (const phase of PHASES) {
     const rel = st[phase];
     if (rel === null || rel === undefined) continue;
-    try { commandFor(rel, [], d.interp); } catch (e) { return settle(j, d, req, fail('NO_INTERPRETER', `${rel}: ${e.message} (the policy must pin an absolute interpreter path)`)); }
+    try { commandFor(rel, [], d.interp, interpKey); } catch (e) { return settle(j, d, req, fail('NO_INTERPRETER', `${rel}: ${e.message} (the policy must pin an absolute interpreter path)`)); }
     let buf;
     try { buf = Buffer.from(await d.fetchRepo(st.repo, st.commit, rel)); } catch (e) { return settle(j, d, req, fail('SOURCE_UNAVAILABLE', `fetch ${rel}@${st.commit.slice(0, 7)}: ${String(e.message).slice(0, 120)}`)); }
     const want = st.files[fileKey(rel)];
@@ -169,9 +189,6 @@ async function start(j, d, req) {
     let text;
     try { text = strictText(buf); } catch (e) { return settle(j, d, req, fail('BAD_SCRIPT_TEXT', `${rel}: ${e.message}`)); }
     if (mentionsEmployer(text)) return settle(j, d, req, fail('EMPLOYER_ISOLATED', `${rel} names employer / job-search resources`));
-    // A ROUTINE job's scripts are held to the same line as its statement: anything privileged needs the owner.
-    const why = v.cls === 'routine' ? routineScriptReason(st, v.standing, [text]) : null;
-    if (why) return settle(j, d, req, fail('PRIVILEGED_REQUIRES_OWNER', `PRIVILEGED: ${rel} does ${why} outside what its operation allows; needs the owner's signature`));
     steps[phase] = { rel, sha: want, buf };
   }
   if ((st.secrets || []).length) {
@@ -185,13 +202,13 @@ async function start(j, d, req) {
   const runId = `${id}-a${attempt}`;
   const runDir = path.join(d.dirs.runs, runId);
   const run = {
-    run_id: runId, request_id: id, job_id: st.id, seq: st.seq, statement_sha256: v.statementSha, statement: st, run_as: st.run_as,
+    run_id: runId, request_id: id, job_id: st.id, seq: st.seq, statement_sha256: v.statementSha, statement: st, run_as: st.run_as, interp_key: interpKey, operation: v.cls === 'routine' ? st.operation : null,
     cls: v.cls, secrets: st.secrets || [], args: st.args || [], author: v.author, reviewers: v.reviewers, attempt, state: 'preparing', phase: null, launch: null, next: null,
     launches: 0, cause: null, run_dir: runDir, started_at: j.iso(), deadline: new Date(t + st.timeout_min * 60000).toISOString(), steps: {},
   };
   fs.mkdirSync(path.join(j.runDir(runId), 'pristine'), { recursive: true });
   for (const [phase, s] of Object.entries(steps)) {
-    const name = `${phase}${path.extname(s.rel).toLowerCase()}`;
+    const name = stagedName(phase, s.rel, interpKey);
     writeAtomic(j.pristinePath(runId, name), s.buf);
     run.steps[phase] = { rel: s.rel, sha256: s.sha, name, file: path.join(runDir, 'steps', name) };
   }
@@ -230,7 +247,7 @@ function plan(j, d, run, phase, patch = {}) {
   return dispatch(j, d, j.updateRun(run.run_id, { ...patch, next: { phase, tries: 0, at: j.iso() } }));
 }
 function planRollback(j, d, run, cause, reason) {
-  if (!run.steps.rollback) return finalize(j, d, j.updateRun(run.run_id, { cause, cause_reason: reason }), 'rollback-failed', `${reason}; no rollback script: state unknown, needs the owner`);
+  if (!run.steps.rollback) return finalize(j, d, j.updateRun(run.run_id, { cause, cause_reason: reason }), 'rollback-failed', `${reason}; no rollback script: state unknown, needs the owner`, { alert: true });
   return plan(j, d, run, 'rollback', { cause, cause_reason: reason });
 }
 
@@ -238,14 +255,6 @@ async function dispatch(j, d, run0) {
   let run = j.run(run0.run_id);
   const { phase, tries } = run.next;
   const now = j.now().getTime();
-  // The one deadline check: a forward phase is never dispatched after the run deadline, and gets only what is left of it.
-  let limitMs = run.statement.timeout_min * 60000;
-  if (FORWARD.includes(phase)) {
-    limitMs = Date.parse(run.deadline) - now;
-    if (limitMs <= 0 && phase === 'verify' && run.probe) return planRollback(j, d, run, 'interrupted', 'interrupted during entry; the deadline passed before verify could check it');
-    if (limitMs <= 0) return phase === 'verify' ? planRollback(j, d, run, 'failed', 'deadline passed before verify') : finalize(j, d, run, 'failed', `deadline passed before ${phase} started; nothing more ran`);
-  }
-  if (d.maxStepMs) limitMs = Math.min(limitMs, d.maxStepMs); // tests only
   const s = run.steps[phase];
   const pristine = fs.readFileSync(j.pristinePath(run.run_id, s.name));
   if (sha256(pristine) !== s.sha256) return finalize(j, d, run, 'rollback-failed', `the stored ${phase} script no longer matches its signed hash; needs the owner`, { alert: true });
@@ -268,16 +277,28 @@ async function dispatch(j, d, run0) {
       return 'waiting';
     }
   }
+  // The one deadline check, AFTER every await above (the secret read can be slow): a forward phase is never dispatched after
+  // the run deadline, and gets only what is left of it.
+  let limitMs = run.statement.timeout_min * 60000;
+  if (FORWARD.includes(phase)) {
+    limitMs = Date.parse(run.deadline) - j.now().getTime();
+    if (limitMs <= 0) {
+      vals = null;
+      if (phase === 'verify' && run.probe) return planRollback(j, d, run, 'interrupted', 'interrupted during entry; the deadline passed before verify could check it');
+      return phase === 'verify' ? planRollback(j, d, run, 'failed', 'deadline passed before verify') : finalize(j, d, run, 'failed', `deadline passed before ${phase} started; nothing more ran`);
+    }
+  }
+  if (d.maxStepMs) limitMs = Math.min(limitMs, d.maxStepMs); // tests only
   if (phase === 'entry') {
     // One charge per RUN, and the signed cap is checked at the charge itself.
-    const r = j.reserveRun(run.job_id, run.seq, run.run_id, run.statement.max_runs);
+    const r = j.reserveRun(run.job_id, run.seq, run.run_id, run.statement.max_runs, run.statement.period_days);
     if (!r.ok) return finalize(j, d, run, 'failed', `max_runs (${run.statement.max_runs}) reached before the entry started; nothing more ran`);
   }
   const n = run.launches + 1;
   const handle = { ...d.executor.handleFor(run, phase, n), timeout_min: Math.max(1, Math.ceil(limitMs / 60000)) };
   const workDir = path.join(run.run_dir, 'work');
   const secretFile = vals ? path.join(run.run_dir, 'secret', `${phase}-${n}.json`) : null;
-  const spec = { argv: commandFor(s.file, run.args, d.interp), cwd: workDir, env: stepEnv(run, phase, workDir), secret_file: secretFile, log_file: path.join(workDir, `${phase}-${n}.log`), timeout_ms: limitMs };
+  const spec = { argv: commandFor(s.file, run.args, d.interp, run.interp_key || null), cwd: workDir, env: stepEnv(run, phase, workDir), secret_file: secretFile, log_file: path.join(workDir, `${phase}-${n}.out.log`), err_file: path.join(workDir, `${phase}-${n}.err.log`), timeout_ms: limitMs };
   // DISPATCHED: from this write on, the phase is resolved from evidence only and never dispatched again.
   run = j.updateRun(run.run_id, { phase, launch: handle, launches: n, next: null, ended: null, phase_started_at: j.iso(), secret_files: [...(run.secret_files || []), ...(secretFile ? [secretFile] : [])] });
   if (secretFile) { fs.writeFileSync(secretFile, JSON.stringify(vals)); vals = null; }
@@ -308,7 +329,8 @@ function clearSecrets(run) {
   const left = [];
   for (const f of run.secret_files || []) {
     try { fs.rmSync(f, { force: true }); } catch { /* checked below */ }
-    if (fs.existsSync(f)) left.push(path.basename(f));
+    // lstat, not existsSync: a dangling link or an unreadable entry still counts as present
+    try { fs.lstatSync(f); left.push(path.basename(f)); } catch (e) { if (e.code !== 'ENOENT') left.push(path.basename(f)); }
   }
   return left;
 }
@@ -323,8 +345,10 @@ async function resolve(j, d, run) {
   if (phase === 'rollback') {
     if (e.lost) return finalize(j, d, run, 'rollback-failed', `${run.cause_reason}; the rollback's outcome is unknown (never dispatched twice)`, { alert: true });
     if (!e.ok) return finalize(j, d, run, 'rollback-failed', `${run.cause_reason}; ROLLBACK FAILED (${e.why})`, { alert: true });
+    const pcr = postCheck(j, d, run);
+    if (!pcr.ok) return finalize(j, d, run, 'rollback-failed', `${run.cause_reason}; rolled back, but the post-check still fails (${pcr.reason}); needs the owner`, { alert: true });
     if (run.cause === 'interrupted' && run.attempt < maxAttempts(d.policy)) return finalize(j, d, run, 'interrupted', `${run.cause_reason}; rolled back; a fresh run follows`, { requeue: true });
-    return finalize(j, d, run, 'rolled-back', `${run.cause_reason}; rolled back`);
+    return finalize(j, d, run, 'rolled-back', `${run.cause_reason}; rolled back`, { alert: !!run.alert });
   }
   if (e.lost && phase === 'preflight') {
     return run.attempt < maxAttempts(d.policy)
@@ -337,8 +361,21 @@ async function resolve(j, d, run) {
   if (e.lost) return planRollback(j, d, run, 'interrupted', `interrupted during ${phase}`);
   if (phase === 'preflight') return e.ok ? plan(j, d, run, 'entry') : finalize(j, d, run, 'failed', `preflight failed (${e.why}); nothing changed`);
   if (phase === 'entry') return e.ok ? plan(j, d, run, 'verify') : planRollback(j, d, run, 'failed', `entry failed (${e.why})`);
-  if (run.probe) return e.ok ? finalize(j, d, run, 'succeeded', 'entry was interrupted; a fresh verify confirmed the change is in place (complete)') : planRollback(j, d, run, 'interrupted', 'interrupted during entry; verify shows it incomplete');
-  return e.ok ? finalize(j, d, run, 'succeeded', 'entry and a fresh verify both exited 0') : planRollback(j, d, run, 'failed', `verify failed (${e.why})`);
+  if (!e.ok) return run.probe ? planRollback(j, d, run, 'interrupted', 'interrupted during entry; verify shows it incomplete') : planRollback(j, d, run, 'failed', `verify failed (${e.why})`);
+  // Mandatory post-check after every job (N8): Bypass Permissions and the drift check must survive it, or it is rolled back.
+  const pc = postCheck(j, d, run);
+  if (!pc.ok) return planRollback(j, d, j.updateRun(run.run_id, { alert: true }), 'failed', `post-check failed after the job (${pc.reason})`);
+  return finalize(j, d, run, 'succeeded', run.probe ? 'entry was interrupted; a fresh verify confirmed the change is in place (complete); post-check passed' : 'entry and a fresh verify both exited 0; post-check passed');
+}
+
+/** The mandatory post-check (postcheck.js). Anything but a clean pass fails (fail closed). */
+function postCheck(j, d, run) {
+  let r;
+  try { r = d.postCheck(run); } catch (e) { r = { ok: false, reason: `post-check crashed (${String(e.message).slice(0, 80)})` }; }
+  if (!r || r.ok !== true) r = { ok: false, reason: r?.reason || 'post-check did not pass' };
+  j.audit('post-check', { run_id: run.run_id, ok: r.ok, reason: r.reason });
+  if (!r.ok) writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'post-check failed: Bypass Permissions or the permission drift check; rolling back', reason: r.reason });
+  return r;
 }
 
 /** The finished run: final state + its close record in ONE write, then applied (idempotently). */
@@ -365,7 +402,7 @@ export function sealRun(j, d, run) {
     let names = [];
     try { names = fs.readdirSync(work, { withFileTypes: true }); } catch { /* none */ }
     for (const e of names) {
-      if (!e.isFile() || !/^[a-z]+-\d+\.log$/.test(e.name)) continue;
+      if (!e.isFile() || !/^[a-z]+-\d+\.(out|err)\.log$/.test(e.name)) continue;
       const f = path.join(work, e.name);
       const st = fs.lstatSync(f);
       if (!st.isFile() || st.nlink !== 1) continue;
@@ -384,10 +421,14 @@ export function sealRun(j, d, run) {
 function applyClose(j, d, run) {
   const { disp, key, alert } = run.close;
   const sealed = sealRun(j, d, run);
-  if (run.state === 'rollback-failed') j.disable(run.job_id, run.seq, run.reason);
-  applyDisposition(j, d, run.request_id, disp, key, { run_id: run.run_id, job_id: run.job_id, seq: run.seq, class: run.cls, author: run.author, reviewers: run.reviewers });
-  if (alert) writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'needs the owner', state: run.state, reason: run.reason });
-  j.audit(disp.state === 'waiting' ? 'job-requeued' : 'job-finished', { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, state: run.state, reason: run.reason, key });
+  // The effects are applied once (close.applied, written after them); only the seal is retried until it is confirmed.
+  if (!run.close.applied) {
+    if (run.state === 'rollback-failed') j.disable(run.job_id, run.seq, run.reason);
+    applyDisposition(j, d, run.request_id, disp, key, { run_id: run.run_id, job_id: run.job_id, seq: run.seq, class: run.cls, author: run.author, reviewers: run.reviewers });
+    if (alert) writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'needs the owner', state: run.state, reason: run.reason });
+    j.audit(disp.state === 'waiting' ? 'job-requeued' : 'job-finished', { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, state: run.state, reason: run.reason, key });
+    run = j.updateRun(run.run_id, { close: { ...run.close, applied: true } });
+  }
   if (sealed) j.updateRun(run.run_id, { close: { ...run.close, done: true } });
   return sealed;
 }
@@ -395,13 +436,15 @@ function applyClose(j, d, run) {
 // ---------- the cycle ----------
 /**
  * deps: { policy, dirs: { secure, runs, inbox, outbox }, allowedSigners, verify: { ssh, owner }, executor, fetchRepo,
- *         secrets: async names => values, applyAcl: plan => void, jobSid, interp, now, budgetMs, tickMs, lockStaleMs }
+ *         secrets: async names => values, applyAcl: plan => void, postCheck: run => { ok, reason }, jobSid, interp, now,
+ *         budgetMs, tickMs, lockStaleMs }
  */
 export async function cycle(d) {
   const now = d.now || (() => new Date());
   const j = new Journal(d.dirs.secure, { now });
   const lock = acquireLock(d.dirs.secure, { now, staleMs: d.lockStaleMs ?? 600000 });
   if (!lock) { j.audit('cycle-skipped', { reason: 'another host cycle holds the lock' }); return { skipped: true }; }
+  if (typeof d.postCheck !== 'function') throw new Error('deps.postCheck is required (the mandatory post-check, postcheck.js)');
   const deps = { interp: defaultInterpreters(), ...d };
   const until = Date.now() + (d.budgetMs ?? 240000);
   const summary = { skipped: false, ingested: 0, started: 0 };

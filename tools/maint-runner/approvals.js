@@ -19,6 +19,14 @@ import { loadStandingPolicy, routineCheck } from './policy.js';
 export const REQUEST_SCHEMA = 'museops.request/2';
 const REQ_KEYS = ['schema', 'request_id', 'statement', 'owner_signature', 'author', 'reviews'];
 const MAX_STATEMENT = 65536;
+/** Defaults and HARD maximums for the owner's per-statement expiry and run limit. */
+export const LIMIT_DEFAULTS = Object.freeze({ max_validity_days: 366, allow_unlimited_runs: true });
+export const LIMIT_HARD_MAX_VALIDITY_DAYS = 732;
+export function statementLimits(policy) {
+  const l = { ...LIMIT_DEFAULTS, ...(policy.statement_limits || {}) };
+  return { max_validity_days: Math.min(l.max_validity_days, LIMIT_HARD_MAX_VALIDITY_DAYS), allow_unlimited_runs: l.allow_unlimited_runs === true };
+}
+
 /** Environment names that change what an interpreter loads or where it looks: never usable as secret names. */
 export const LOADER_ENV = /^(PATH|PATHEXT|COMSPEC|SYSTEMROOT|WINDIR|TEMP|TMP|PSMODULEPATH|NODE_[A-Z0-9_]*|PYTHON[A-Z0-9_]*|PERL[A-Z0-9_]*|RUBY[A-Z0-9_]*|BASH_ENV|ENV|LD_[A-Z0-9_]*|DYLD_[A-Z0-9_]*|GIT_[A-Z0-9_]*)$/;
 
@@ -65,13 +73,18 @@ export async function verifyRequest({ bytes, requestId, policy, journal, now, sc
   // case-SENSITIVE here (the PowerShell match is not): one canonical id per job for the seq, run and disable ledgers
   if (!/^[a-z][a-z0-9-]{2,63}$/.test(st.id)) return fail('BAD_STATEMENT', 'job id must be lowercase [a-z][a-z0-9-]{2,63}');
   if (strings(st).some(mentionsEmployer)) return fail('EMPLOYER_ISOLATED', 'the statement names employer / job-search resources');
+  // Owner-configurable expiry and run limit, inside this runner's hard maximums (policy.statement_limits, DESIGN 4.3).
+  const lim = statementLimits(policy);
+  const days = (Date.parse(st.expires) - Date.parse(st.not_before)) / 86400000;
+  if (!Number.isFinite(days) || days > lim.max_validity_days) return fail('BAD_STATEMENT', `validity window longer than this runner allows (${lim.max_validity_days} days)`);
+  if (st.max_runs === 0 && !lim.allow_unlimited_runs) return fail('BAD_STATEMENT', 'unlimited runs (max_runs 0) are not allowed by this runner');
   if (journal.disabledSeq(st.id) >= st.seq) return fail('JOB_DISABLED', `job ${st.id} is disabled after a failed rollback; a newer signed seq is needed`);
   fs.mkdirSync(scratch, { recursive: true });
   const verify = (principal, namespace, signature) => ssh({ allowedSigners, principal, namespace, data: statementBytes, signature, scratch });
   const routine = r.owner_signature === null;
 
   // ROUTINE: the standing policy decides, mechanically, before any signature is trusted.
-  let sp = null;
+  let sp = null; let op = null;
   if (routine) {
     const l = loadStandingPolicy({ bytes: standing?.bytes, signature: standing?.signature, ssh, allowedSigners, scratch, machine: policy.machine, now });
     if (l.unavailable) return fail('VERIFIER_UNAVAILABLE', l.reason);
@@ -82,9 +95,10 @@ export async function verifyRequest({ bytes, requestId, policy, journal, now, sc
     if (c.notYet) return { ...fail('NOT_YET_VALID', 'not yet valid'), next_at: st.not_before };
     if (c.expired) return fail('EXPIRED', 'expired');
     if (!c.ok) return fail(/^not for /.test(c.reason) ? 'NOT_FOR_THIS_PC' : 'BAD_STATEMENT', c.reason);
+    op = c.op;
     const known = journal.grants().seq[st.id];
     if (Number.isSafeInteger(known) && st.seq < known) return fail('REPLAYED_SEQ', 'an older version of this job never runs after a newer one');
-    if (journal.runsOf(st.id, st.seq) >= st.max_runs) return fail('MAX_RUNS_REACHED', 'max_runs reached');
+    if (journal.runsOf(st.id, st.seq, st.period_days) >= st.max_runs) return fail('MAX_RUNS_REACHED', st.period_days ? `max_runs per ${st.period_days} days reached; resumes as the window moves` : 'max_runs reached');
   } else {
     if (!(policy.allowed_repos || []).includes(st.repo)) return fail('REPO_NOT_ALLOWED', `repo ${st.repo} is not in the policy's allowed_repos`);
     for (const s of Array.isArray(st.secrets) ? st.secrets : []) {
@@ -116,13 +130,13 @@ export async function verifyRequest({ bytes, requestId, policy, journal, now, sc
   }
   const need = Math.max(1, Number.isSafeInteger(routine ? sp.reviewers_required : policy.reviewers_required) ? (routine ? sp.reviewers_required : policy.reviewers_required) : 1);
   if (reviewers.length < need) return fail('INSUFFICIENT_APPROVALS', [`needs ${need} independent review(s) besides the author, has ${reviewers.length}`, ...problems].join('; '));
-  if (routine) return { ok: true, cls: 'routine', standing: sp, statement: st, statementBytes, statementSha: sha256(statementBytes), author: r.author.principal, reviewers, ignored: problems };
+  if (routine) return { ok: true, cls: 'routine', standing: sp, op, statement: st, statementBytes, statementSha: sha256(statementBytes), author: r.author.principal, reviewers, ignored: problems };
 
   // PRIVILEGED: PC1's verifier over the same bytes, with this host's counters for this job id.
   const stmtFile = path.join(scratch, 'statement.json');
   fs.writeFileSync(stmtFile, statementBytes);
   fs.writeFileSync(`${stmtFile}.sig`, r.owner_signature);
-  const o = owner({ statementPath: stmtFile, signaturePath: `${stmtFile}.sig`, allowedSigners, machine: policy.machine, state: journal.verifierState(st.id, st.seq), now, scratch });
+  const o = owner({ statementPath: stmtFile, signaturePath: `${stmtFile}.sig`, allowedSigners, machine: policy.machine, state: journal.verifierState(st.id, st.seq, st.period_days), now, scratch });
   if (o.unavailable) return fail('VERIFIER_UNAVAILABLE', o.reason);
   if (!o.ok) {
     const code = codeForStatementReason(o.reason);

@@ -43,7 +43,7 @@ function verify(p, { machine = 'PC2', state = '@{}', now = NOW, sig = p + '.sig'
 }
 const job = (o = {}) => ({ kind: 'job', id: 'restart-worker', seq: 5, pcs: ['PC2'], repo: 'mslugga35/muse-claude-pilot', commit: COMMIT,
   entry: 'jobs/restart.ps1', args: ['-Quiet'], preflight: null, verify: 'jobs/verify.ps1', rollback: null,
-  files: { 'jobs/restart.ps1': SHA, 'jobs/verify.ps1': SHA }, timeout_min: 10, max_runs: 3,
+  files: { 'jobs/restart.ps1': SHA, 'jobs/verify.ps1': SHA }, timeout_min: 10, max_runs: 3, period_days: 0,
   not_before: '2026-12-11T00:00:00Z', expires: '2026-12-31T00:00:00Z', run_as: 'job', secrets: [], ...o });
 
 test('setup keys', { skip }, () => { setup(); });

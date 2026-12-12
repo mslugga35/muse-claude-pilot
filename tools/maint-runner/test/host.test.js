@@ -27,6 +27,15 @@ function setup(scripts = base(), stOver = {}, hOpts = {}) {
   return { repo, h, m, st };
 }
 const journal = (h) => new Journal(h.dirs.secure, { now: h.deps.now });
+/** Short cycles until the active run has launched `phase` (no fixed budget: a slow machine just takes more cycles). */
+async function untilPhase(h, phase, tries = 60) {
+  for (let i = 0; i < tries; i += 1) {
+    await cycle({ ...h.deps, budgetMs: 300 });
+    const r = journal(h).activeRun();
+    if (r && r.phase === phase && r.launch && r.launch.pid) { await sleep(400); return r; }
+  }
+  throw new Error(`the run never reached ${phase}`);
+}
 
 /** A fake Task Scheduler: each launch gets its outcome when it starts ('ok' | 'fail' | 'lost' | 'hang'); tests may flip hangs to lost (a reboot). */
 function fakeScheduler(plan = {}) {
@@ -135,8 +144,7 @@ test('reboot mid-entry: rollback first, then a fresh verified run; never a blind
   const flaky = "if(process.env.MAINT_ATTEMPT==='1'){setTimeout(()=>{},60000)}else{" + SCRIPTS.entry + "}";
   const { h, m, st } = setup(base({ 'jobs/entry.js': flaky, 'jobs/preflight.js': SCRIPTS.preflight }));
   h.drop(request(kr, st, { id: 'req-boot-01' }));
-  await cycle({ ...h.deps, budgetMs: 1500 });
-  const run = journal(h).activeRun();
+  const run = await untilPhase(h, 'entry');
   assert.equal(run.phase, 'entry');
   killTree(run.launch.pid); // power cut: the step dies with no exit evidence
   await sleep(300);
@@ -217,7 +225,7 @@ test('a staged step file changed by the job is restored from the pristine copy b
   h.cleanup();
 });
 
-test('H3: GitHub/board down is RETRYABLE with persisted backoff across host restarts; budget exhausted -> GAVE_UP', { skip }, async () => {
+test('H3: GitHub down is RETRYABLE with persisted backoff across host restarts; it is retried until the statement expires', { skip }, async () => {
   const fake = fakeScheduler();
   const { h, repo, st } = setup(base(), {}, { executor: fake });
   repo.failNext(2);
@@ -234,8 +242,11 @@ test('H3: GitHub/board down is RETRYABLE with persisted backoff across host rest
   assert.equal(h.outbox('req-net-01').state, 'succeeded');
   repo.failNext(100);
   h.drop(request(kr, { ...st }, { id: 'req-net-02' }));
-  for (let i = 0; i < 6; i += 1) { await cycle(h.deps); h.clock.t += 3600000; }
-  assert.equal(h.outbox('req-net-02').code, 'GAVE_UP');
+  for (let i = 0; i < 8; i += 1) { await cycle(h.deps); h.clock.t += 3600000; }
+  r = journal(h).request('req-net-02');
+  assert.equal(r.state, 'waiting'); assert.equal(r.code, 'SOURCE_UNAVAILABLE', 'an outside outage is not dropped after a few hours');
+  h.clock.t = Date.parse('2027-01-01T00:00:00Z'); await cycle(h.deps);
+  assert.equal(h.outbox('req-net-02').code, 'EXPIRED', 'it ends when the signed statement expires');
   h.cleanup();
 });
 
@@ -290,7 +301,7 @@ test('credential isolation: a step gets only the secrets its signed statement na
   const audit = fs.readFileSync(path.join(h.dirs.secure, 'audit.jsonl'), 'utf8') + JSON.stringify(h.outbox('req-sec-01'));
   assert.ok(!audit.includes('demo-value-0123456789'));
   // C9: the step printed its secret; the kept log has it replaced
-  const log = fs.readFileSync(path.join(journal(h).runDir('req-sec-01-a1'), 'logs', 'entry-1.log'), 'utf8');
+  const log = fs.readFileSync(path.join(journal(h).runDir('req-sec-01-a1'), 'logs', 'entry-1.out.log'), 'utf8');
   assert.match(log, /token is \[SECRET\]/); assert.ok(!log.includes('demo-value-0123456789'));
   h.cleanup();
 });
@@ -378,7 +389,7 @@ test('C17: an entry that finishes after the run deadline is rolled back, verify 
 test('C6/C22: a half-ingested request is recovered; a corrupt security record stops the host (fail closed)', { skip }, async () => {
   const fake = fakeScheduler();
   const { h, st } = setup(base(), {}, { executor: fake });
-  fs.mkdirSync(path.join(h.dirs.secure, 'requests'), { recursive: true });
+  journal(h); // a current-format journal
   fs.writeFileSync(path.join(h.dirs.secure, 'requests', 'req-c6-0001.bytes'), 'partial'); // crash before the record
   h.drop(request(kr, st, { id: 'req-c6-0001' })); await cycle(h.deps);
   assert.equal(h.outbox('req-c6-0001').state, 'succeeded');
@@ -469,23 +480,36 @@ test('C32: a secret handoff that cannot be removed holds the run: nothing later 
   h.cleanup();
 });
 
-test('C31: an older numeric run counter is migrated, never dropped (a used-up grant stays used up)', { skip }, async () => {
+test('N6: an older-format journal is refused with a clear message, never migrated (nothing runs)', { skip }, async () => {
   const fake = fakeScheduler();
-  const { h, st } = setup(base(), { max_runs: 2 }, { executor: fake });
-  fs.writeFileSync(path.join(h.dirs.secure, 'grants.json'), JSON.stringify({ seq: { 'rotate-logs': 5 }, runs: { 'rotate-logs@5': 2 }, disabled: {}, last_seen: null }));
-  assert.equal(journal(h).runsOf('rotate-logs', 5), 2);
-  h.drop(request(kr, st, { id: 'req-c31-001' })); await cycle(h.deps);
-  assert.equal(h.outbox('req-c31-001').code, 'MAX_RUNS_REACHED');
-  assert.equal(fake.launches.length, 0);
-  h.cleanup();
+  // (a) a v1 journal: records but no format marker
+  const a = setup(base(), {}, { executor: fake });
+  fs.mkdirSync(path.join(a.h.dirs.secure, 'requests'), { recursive: true });
+  fs.writeFileSync(path.join(a.h.dirs.secure, 'grants.json'), JSON.stringify({ seq: { 'rotate-logs': 5 }, runs: { 'rotate-logs@5': 2 }, disabled: {}, last_seen: null }));
+  a.h.drop(request(kr, a.st, { id: 'req-n6-0001' }));
+  await assert.rejects(cycle(a.h.deps), /older runner .* does not migrate/);
+  // (b) a marker naming another format
+  const b = setup(base(), {}, { executor: fake });
+  fs.writeFileSync(path.join(b.h.dirs.secure, 'format.json'), JSON.stringify({ format: 'museops.journal/1' }));
+  await assert.rejects(cycle(b.h.deps), /museops\.journal\/1, this runner reads museops\.journal\/2; it does not migrate/);
+  // (c) an old-shape counter inside a current journal stops the host instead of being reinterpreted
+  const c = setup(base(), { max_runs: 2 }, { executor: fake });
+  journal(c.h);
+  fs.writeFileSync(path.join(c.h.dirs.secure, 'grants.json'), JSON.stringify({ seq: { 'rotate-logs': 5 }, runs: { 'rotate-logs@5': 2 }, disabled: {}, last_seen: null }));
+  c.h.drop(request(kr, c.st, { id: 'req-n6-0003' }));
+  await cycle(c.h.deps);
+  assert.equal(fake.launches.length, 0, 'nothing ran');
+  assert.ok(c.h.audit().some((e) => /run ledger .* unreadable/.test(JSON.stringify(e))), 'the reason is recorded');
+  for (const x of [a, b, c]) x.h.cleanup();
 });
 
 test('interrupted entry: actual state is checked from evidence; a change that completed is COMPLETE, the entry is not re-run', { skip }, async () => {
   const doneThenHang = `${SCRIPTS.entry}setTimeout(()=>{},60000);`;
   const { h, m, st } = setup(base({ 'jobs/entry.js': doneThenHang }));
   h.drop(request(kr, st, { id: 'req-ev-0001' }));
-  await cycle({ ...h.deps, budgetMs: 1500 });
-  killTree(journal(h).activeRun().launch.pid); await sleep(300); // power cut after the change was made
+  const r0 = await untilPhase(h, 'entry');
+  for (let i = 0; i < 100 && count(m, 'entry') === 0; i += 1) await sleep(100); // the change is made, then the step hangs
+  killTree(r0.launch.pid); await sleep(300); // power cut after the change was made
   await cycle(h.deps);
   assert.equal(h.outbox('req-ev-0001').state, 'succeeded'); assert.match(h.outbox('req-ev-0001').reason, /verify confirmed/);
   assert.deepEqual([count(m, 'entry'), count(m, 'verify'), count(m, 'rollback')], [1, 1, 0]);

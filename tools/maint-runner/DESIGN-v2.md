@@ -39,37 +39,67 @@ The host **refuses to start** when any of these files is owned by, or writable b
 Namespaces keep the roles apart even if a key were mis-listed: an owner signature is `museops-job`, a review is
 `museops-review`, authorship is `museops-author`; `ssh-keygen -Y verify -I <principal> -n <namespace>` must match both.
 
-## 4. Approval classes (owner correction 2026-12-12: the owner does NOT sign every routine job)
-The class is decided by the runner (`policy.js`), mechanically, from the owner-signed STANDING POLICY and the job's own
-bytes. It is never taken from the request.
+## 4. Approval classes (owner 2026-12-12; simplified in round 4)
+The class is decided by the runner (`policy.js`), mechanically, from the owner-signed STANDING POLICY. It is never taken
+from the request. There is no path list and no script-text scanning: a ROUTINE job can do exactly what the owner pinned.
 
-| Class | Who signs (all over the exact statement bytes) | Runs as | Examples |
+| Class | What it is | Who signs (all over the exact statement bytes) | Runs as |
 |---|---|---|---|
-| **ROUTINE** | author key + 1 (policy `reviewers_required`) review key of a **different identity on a different host**; NO owner signature. The job must be entirely inside the standing policy: operation kind listed, repo listed, every `touches` path under that operation's paths, `timeout_min` <= the op's max, `max_runs`/validity within limits, args one of the op's allowed vectors, no secrets, no privileged pattern in statement or scripts | job account | rotate logs under named folders, refresh a repo checkout, run the isolation self-check, build/test jobs |
-| **ROUTINE admin op** | same as ROUTINE; the operation is listed in the policy with `run_as: "system"`, **script_hashes** (reviewed bytes) and fixed `allowed_args` | SYSTEM | worker `-Update` to a reviewed commit, restart named worker task/service, cache cleanup under named paths (`allow_delete`) |
-| **PRIVILEGED** | owner phone signature (verify-statement.ps1) + author + reviewer | job account or SYSTEM | credentials and secrets; security configuration (Claude settings, permissions, hooks, the approval pin) on any PC; identity/ACL/task changes outside a named op; destructive operations outside named cleanup paths; spending; anything not in the policy; **any change to the standing policy or allowed_signers** |
+| **ROUTINE** | EXACTLY an operation named in the standing policy: each step's bytes equal the sha256 the policy pins **for that step** (`preflight`/`entry`/`verify`/`rollback`, each its own hash, `null` = the step must be absent; a hash moved to another step is refused); the **interpreter is the operation's** (`node`/`powershell`/`python`/`bash`), never inferred from the file name; `args` match the operation's per-position schema (anchored, narrow patterns; no `.*`, `\S*`, `[^..]`, no `~`) and never name the protected configuration; `run_as` is the operation's; no secrets; repo, timeout, `max_runs` and validity inside the policy | author key + `reviewers_required` review keys, each a **different identity on a different host** (identities and hosts are policy data; any number); NO owner signature | the operation's `run_as` |
+| **PRIVILEGED** | everything else: any ad-hoc job, **anything as SYSTEM**, credentials/secrets, Claude configuration, identity/ACL/task changes, any change to the standing policy or allowed_signers | owner phone signature (verify-statement.ps1) + author + reviewer | job account or SYSTEM |
+| **PRIVILEGED standing statement** (pre-authorized admin maintenance) | one owner-signed job statement used again and again: it pins each step's bytes (`files` sha256 per step), the exact `args`, `run_as`, an expiry and a run limit (section 4.3); every run is still verified against it and still needs author + independent reviewer | owner signs ONCE; author + reviewer per run | as signed (usually SYSTEM) |
+
+ROUTINE never runs as SYSTEM (round 4, PC1 + owner): SYSTEM cannot be safely enforced from a hash list alone, so admin
+maintenance is owner-signed, but signed once per operation, not once per run.
 
 Standing policy (`museops-policy` namespace, owner-signed once, admin-only `trust\standing-policy.json` + `.sig`): hosts
-(`pcs`), identities (`reviewers`: key principal -> `{identity, host}`, any number; adding PC3 = one owner-signed policy
-change plus its key in allowed_signers), `reviewers_required`, repos, `max_runs`, `max_validity_days`, and named
-`operations` (`paths`, `max_timeout_min`, optional `run_as`, `script_hashes`, `allowed_args`, `allow_delete`). Always
-PRIVILEGED regardless of the policy: security configuration (incl. `~\.claude\settings*.json` and
-`permissions-approved.json` on every PC), credentials, the runner's own policy and trust store.
+(`pcs`), identities (`reviewers`: key principal -> `{identity, host}`), `reviewers_required`, repos, `max_runs`,
+`max_validity_days`, and `operations`: `{ run_as, interpreter, steps: {preflight|null, entry, verify, rollback|null},
+args: [{pattern}], max_timeout_min }`. No operation may name the protected configuration (Claude settings files, the
+approval pin, the bypass mode, the drift checker), in its name or its argument patterns; ROUTINE arguments naming it are
+refused at run time too. A policy window or job window that does not parse is refused (no NaN comparisons).
 
 Rules in code: author verified (`museops-author`); reviews verified (`museops-review`), distinct keys, never the author, and
 for ROUTINE a different identity AND a different host than the author, each identity counted once; floor of one review.
-No labels or free-text identities anywhere. Without a valid standing policy every job is PRIVILEGED.
+No PC1/PC2 allowlist anywhere: a host is a name (`[A-Za-z0-9][A-Za-z0-9-]{1,31}`) in the policy. Without a valid
+standing policy every job is PRIVILEGED.
 
 ### 4.1 Key protection (threat: a compromised agent on host A must not sign as B)
-Each identity's private key lives only in that identity's own account on its own host (worker accounts are isolated
-standard users), is owned by that account and readable by nobody else (`node trust.js --check-key <file>`; setup
-`-SigningKeys @{ <file> = <account> }` fails closed otherwise; Administrators may not read it either). Keys are never on a
-share and no API or board path exposes them. An agent on A holds at most A's key, so it can author OR review, never both;
-a second identity's signature requires a second host. The owner key never leaves the phone.
+Each identity's private key lives only in that identity's own account on its own host, is owned by that account and is
+readable by NOBODY else: not Administrators, not another agent account, not SYSTEM (`node trust.js --check-key`). Setup
+makes this mandatory and binds it: every `-SigningKeys` entry (`path=account`) must have a `<path>.pub` equal to a pinned
+key, and every standing-policy reviewer whose host is this machine must be listed; anything else stops the install.
+**SYSTEM**: refused for identity keys, because SYSTEM is the runner and an identity key the runner can read is a key any
+SYSTEM-level compromise can use as that reviewer. It is accepted only for a key the runner itself owns (`--runner-key`):
+there SYSTEM is the identity, so it adds no reader. (The runner holds no signing key today.) An agent on A holds at most
+A's key, so it can author OR review, never both. The owner key never leaves the phone.
+
+### 4.3 Owner-configurable expiry and run limit (owner 12-12)
+Every job statement carries `max_runs` and `period_days`, chosen by the owner when he signs:
+- `period_days: 0`, `max_runs: N`: N runs in total within the validity window.
+- `period_days: P`, `max_runs: N`: N runs in every rolling P-day window (e.g. 4 per 30 days); the count resets as the
+  window moves, so recurring maintenance needs no new approval.
+- `max_runs: 0`: unlimited runs within the expiry (if this runner allows it).
+- Expiry: `expires - not_before` up to the runner's `statement_limits.max_validity_days`.
+
+Defaults and hard maximums (runner `policy.json` `statement_limits`, admin-only): `max_validity_days` default 366 (1 year),
+hard maximum 732; `allow_unlimited_runs` default true; `period_days` 0-366; `max_runs` 0-100000. Runs are charged once
+per run id with a timestamp (`grants.json` `runs: [{id, at}]`); the verifier gets the count inside the current window.
+ROUTINE statements additionally stay inside the standing policy's own `max_runs` and `max_validity_days`.
+
+### 4.4 What this design does NOT protect against (stated plainly)
+- An **elevated agent on a PC** (Administrator or SYSTEM) can rewrite that PC's trust store, policy, standing policy and
+  host code. The runner protects against non-admin agents and job accounts; admin rights on a PC are outside the boundary.
+- The Claude Code permission **classifier is a lint, not a boundary**; the runner never relies on it.
+- **Reviewer keys never sync between PCs**: each identity's key exists only on its own host (4.1).
+- Secrets reach a step through a **short-lived plaintext file** `runs\<id>\secret\<step>-<n>.json`, readable by the step's
+  principal only, written just after the step is recorded as dispatched, deleted by the shim on read and again by the host
+  after the step (the host refuses to continue while one survives). An attacker with the step's own account during that
+  window can read it; that account is the one meant to receive it.
 
 ### 4.2 Statement extension (`job` kind)
-PRIVILEGED statements: PC1's fields plus required `run_as` and `secrets`. ROUTINE statements: the same fields plus
-`operation` and `touches` (absolute paths the job changes), validated in `policy.js routineCheck`.
+PRIVILEGED statements: PC1's fields plus required `run_as`, `secrets` and `period_days`. ROUTINE statements: the same fields plus
+`operation` (exact key set; the round-3 `touches` field is gone), validated in `policy.js routineCheck`.
 
 ## 5. Request lifecycle and the ONE run rule
 Requests: `received` -> verified -> a run, or `refused` (TERMINAL) / `waiting` (RETRYABLE, persisted `retries`/`next_at`,
@@ -114,14 +144,27 @@ Typed results (`outcomes.js`): TERMINAL `BAD_REQUEST`, `BAD_STATEMENT`, `BAD_SIG
 - **Reconcile before deciding** (finding 3): for the active run the host asks the executor about the recorded launch:
   `running` (keep waiting, or kill at the deadline), `exited <code>` (apply the transition; the step is NOT re-run),
   `lost` (reboot/crash killed it) → INTERRUPTED: preflight lost = nothing changed, re-queue; entry/verify lost = rollback
-  first, then a fresh run only if attempts remain (`max_attempts`, default 2), never a blind re-run; rollback lost = run the
-  rollback again (bounded), then FAILED_DISABLED.
+  first, then a fresh run only if attempts remain (`max_attempts`, default 2), never a blind re-run; rollback lost =
+  `rollback-failed`, job disabled, owner alerted (a dispatched step is never dispatched twice; section 5).
 - **Recovery is authorized by the original record** (finding M1): rollback and resume use the verified statement, the
   pristine script bytes and the counters stored in `secure\` when the run started. They never read the board, never
   re-check approval age or statement expiry, never re-fetch from GitHub. A new run (retry after a verified rollback) is
   re-verified like any start.
 - **Timeouts**: `timeout_min` from the statement bounds the whole run (wall-clock deadline persisted at start); on expiry
   the step's process tree is killed and the rollback runs.
+- **Logs** (C28): the shim keeps one UTF-8 decoder, one pending buffer and one file per stream (`<step>-<n>.out.log`,
+  `.err.log`). Redaction is by position: every occurrence of every secret value in the pending text is masked, text is
+  emitted only up to a cut that keeps the last (longest secret - 1) characters pending, and the cut never splits a masked
+  range. A secret split across chunks, even inside a multi-byte character, never reaches a log.
+- **Mandatory post-check** (N8, `postcheck.js`): after EVERY job, ROUTINE or PRIVILEGED, once verify passes and again after
+  any rollback, the host (1) runs the owner's permission drift checker, installed by setup as an admin-owned copy pinned by
+  sha256 (never run from the profile, because it runs as SYSTEM), and requires exit 0 or 1 (warnings), and (2) requires
+  `permissions.defaultMode` = the bypass mode in every settings file named at setup. Fail after verify = automatic rollback +
+  owner alert; still failing after the rollback = `rollback-failed`, job disabled, alert. A PRIVILEGED owner-signed job MAY
+  change Claude configuration; it cannot leave the bypass mode or the drift check broken. The host refuses to cycle
+  without a post-check. Updating the drift checker = re-running setup (it is pinned).
+- **Journal format** (N6): `secure\format.json` = `museops.journal/2`. A journal without it (or with another format) is
+  refused with a message saying what to do; nothing is migrated. Counter records of any other shape stop the run.
 
 ## 7. Invariants that are tested
 | Lifecycle (owner tvvqw7 / v6 D) | Test (file: title starts with) |
@@ -217,3 +260,27 @@ Not changed (evidence-based, for round 2):
 | C29 | adopting an existing dir | a pre-existing guard dir stops setup | setup "C29" |
 | C30 | undo misses DACLs | one `Add-EmployerDeny` path: save + record before every deny (roots and children) | setup "C30" |
 | C31 | counter format | ledger `{count, ids}` migrates numeric and array forms | host "C31" |
+
+## 13. Round 4 (owner GO: simplification, not patches) on 6370e17
+
+| Finding | Sev | Round-4 resolution | Test |
+|---|---|---|---|
+| N2, N3 (path list / script scanning bypassable) | HIGH | deleted: ROUTINE = an exact policy operation, per-step hashes, policy interpreter, arg schema | routine: "anything that is not exactly...", "interpreter comes from the policy" |
+| PC1 wf4ib8 #2 (SYSTEM as ROUTINE) | HIGH | ROUTINE SYSTEM tier deleted; admin maintenance = owner-signed PRIVILEGED standing statement (4.3 limits) | routine: "SYSTEM is always PRIVILEGED", "pre-authorized admin op", both "owner-configurable limits" |
+| PC1 wf4ib8 #1 (policy.js missing from install) | HIGH | see N1; plus a test that loads production.js from a tree built only from `$need` | setup: "N1: the host and production modules load..." |
+| outages dropped after ~3 h | MED | `SOURCE_UNAVAILABLE`/`VERIFIER_UNAVAILABLE` cost no budget until the statement expiry (capped at 30 days) | (outcomes) |
+| reboot test timing | LOW | waits for the phase instead of a fixed budget | host: "reboot mid-entry", "interrupted entry" |
+| N8 (protected config refusal removed for owner-signed) | HIGH | owner ruling: PRIVILEGED may change config; mandatory post-check after every job, rollback + alert | postcheck: all |
+| N1 (policy.js not in setup copy / trust check) | HIGH | `policy.js` + `postcheck.js` in `$need` and APP_FILES; test derives the list from the imports | setup: "N1" |
+| N5 (key ACL optional, SYSTEM tolerated) | HIGH | mandatory, bound to pinned keys via `.pub`, owner-only; SYSTEM only for the runner's own key | trust: "key protection"; setup: "N5 + N9" |
+| N6 (old journal format) | HIGH | format marker; older journal refused with a clear message; ledger migration deleted | host: "N6" |
+| C28 (redaction / decoding) | HIGH | per-stream StringDecoder, position-mask redaction, separate files | shim: both |
+| N9 (PC1/PC2 allowlists) | MED | removed from verify-statement(.ps1/-cli), steptask, production, setup, board | setup: "N9", "N5 + N9" |
+| N4 (NaN windows) | MED | ISO + finite parse required for policy and routine windows | routine: "standing policy rules" |
+| C26 (deadline before slow secret read) | MED | deadline computed after the secret read | (existing C26 test) |
+| C32 (existsSync misses dangling links) | MED | lstat-based presence check | (existing C32 test) |
+| N7 (close replay repeats disable/alert/audit) | MED | effects applied once (`close.applied`), only the seal retried | (covered by close-replay tests) |
+
+Not done (non-blocking): a launch that definitely never started is still charged as a run (the executor cannot yet
+prove "never started" apart from "started and lost"; over-charging only refuses early, it never runs extra). `board.js`
+deleted (unused); `employer-roots.js` kept (setup uses it); `reviewers_required` kept (the owner asked for N identities).

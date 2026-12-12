@@ -73,23 +73,26 @@ export function statement(files, over = {}) {
   return {
     kind: 'job', id: 'rotate-logs', seq: 5, pcs: ['PC2'], repo: REPO, commit: COMMIT,
     entry: 'jobs/entry.js', args: [], preflight: null, verify: 'jobs/verify.js', rollback: 'jobs/rollback.js',
-    files, timeout_min: 10, max_runs: 50, not_before: '2026-12-11T00:00:00Z', expires: '2026-12-31T00:00:00Z',
+    files, timeout_min: 10, max_runs: 50, period_days: 0, not_before: '2026-12-11T00:00:00Z', expires: '2026-12-31T00:00:00Z',
     run_as: 'job', secrets: [], ...over,
   };
 }
 
+const h = (t) => sha256(Buffer.from(t));
+/** The narrow argument schema of rotate-logs: one absolute Windows folder path (no wildcards in the pattern). */
+export const DIR_ARG = '[A-Za-z]:(\\\\[A-Za-z0-9 ._-]{1,64}){1,16}';
 /**
- * The owner-signed standing policy. Identities: pc1 on host PC1, pc2 (two keys: reviewer-pc2 and reviewer-pc2b) on host PC2,
- * codex on host CODEX1. Operations: rotate-logs (job account, under logsDir) and restart-worker (admin, pinned scripts).
+ * The owner-signed standing policy (round 4 schema). Identities: pc1 on host PC1, pc2 (two keys: reviewer-pc2 and
+ * reviewer-pc2b) on host PC2, codex on host CODEX1. One operation, each step pinned by its own sha256:
+ *   rotate-logs  node, the SCRIPTS entry/verify/rollback, one folder argument (always the job account)
  */
-export function standingPolicy(over = {}, { logsDir = 'C:\\MuseOpsTest\\logs', adminHashes = ['a'.repeat(64)] } = {}) {
+export function standingPolicy(over = {}, { scripts = SCRIPTS } = {}) {
   return {
     kind: 'standing-policy', seq: 1, pcs: ['PC2'], not_before: '2026-12-01T00:00:00Z', expires: '2027-06-01T00:00:00Z',
     reviewers: { 'reviewer-pc1': { identity: 'pc1', host: 'PC1' }, 'reviewer-pc2': { identity: 'pc2', host: 'PC2' }, 'reviewer-pc2b': { identity: 'pc2', host: 'PC2' }, 'reviewer-codex': { identity: 'codex', host: 'CODEX1' } },
     reviewers_required: 1, allowed_repos: [REPO], max_runs: 1000, max_validity_days: 90,
     operations: {
-      'rotate-logs': { paths: [logsDir], max_timeout_min: 30, allowed_args: [[], [logsDir]] },
-      'restart-worker': { paths: ['C:\\ProgramData\\MuseOps\\PC2'], max_timeout_min: 30, run_as: 'system', script_hashes: adminHashes, allowed_args: [[], ['-Quiet']] },
+      'rotate-logs': { interpreter: 'node', steps: { preflight: null, entry: h(scripts.entry), verify: h(scripts.verify), rollback: h(scripts.rollback) }, args: [{ pattern: DIR_ARG }], max_timeout_min: 30 },
     },
     ...over,
   };
@@ -98,10 +101,9 @@ export function signedStanding(kr, sp, signer = 'owner') {
   const bytes = Buffer.from(JSON.stringify(sp));
   return { bytes, signature: kr.sign(signer, 'museops-policy', bytes) };
 }
-/** A ROUTINE statement (no owner signature): the job fields plus operation and touches. */
+/** A ROUTINE statement (no owner signature): the job fields plus the operation it is. */
 export function routineStatement(files, over = {}) {
-  const st = statement(files, { operation: 'rotate-logs', touches: ['C:\\MuseOpsTest\\logs\\app'], ...over });
-  return st;
+  return statement(files, { operation: 'rotate-logs', ...over });
 }
 
 /** A complete museops.request/2 (owner + author + reviews), all signed over the same statement bytes. ownerKey null = ROUTINE. */
@@ -129,6 +131,7 @@ export function harness(kr, repo, { policyOver = {}, executor = null, standing =
   const clock = { t: NOW };
   const acl = [];
   const secretReads = [];
+  const postCheck = { calls: [], result: { ok: true } };
   const deps = {
     policy: policy(policyOver), dirs, allowedSigners: kr.allowedSigners, jobSid: JOB_SID, standing,
     verify: { ssh: sshVerify, owner: verifyOwnerStatement },
@@ -136,6 +139,8 @@ export function harness(kr, repo, { policyOver = {}, executor = null, standing =
     fetchRepo: repo.fetchRepo,
     secrets: async (names) => { secretReads.push(names); return Object.fromEntries(names.map((n) => { if (!(n in secretValues)) throw new Error('missing'); return [n, secretValues[n]]; })); },
     applyAcl: (plan) => { acl.push(plan); },
+    // the mandatory post-check (N8), faked: tests set h.postCheck.result to make it fail
+    postCheck: (run) => { postCheck.calls.push(run.run_id); return typeof postCheck.result === 'function' ? postCheck.result(run) : postCheck.result; },
     now: () => new Date(clock.t), budgetMs: 15000, tickMs: 40,
   };
   /** Put a finished request in the inbox (aged past the host's settle time, as a file written earlier would be). */
@@ -147,7 +152,7 @@ export function harness(kr, repo, { policyOver = {}, executor = null, standing =
   };
   const outbox = (id) => { try { return JSON.parse(fs.readFileSync(path.join(dirs.outbox, `${id}.json`), 'utf8')); } catch { return null; } };
   const audit = () => { try { return fs.readFileSync(path.join(dirs.secure, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
-  return { root, dirs, deps, clock, acl, secretReads, drop, outbox, audit, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+  return { root, dirs, deps, clock, acl, secretReads, postCheck, drop, outbox, audit, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 /** Node step scripts that act on a "machine state" folder passed as args[0]. */

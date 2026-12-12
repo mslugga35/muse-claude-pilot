@@ -172,23 +172,25 @@ export function icaclsApplier() {
 }
 
 /**
- * A signing identity's PRIVATE key file: owned by that identity's account and readable by nobody else (SYSTEM tolerated,
- * Administrators NOT: a key another account can read is a key another agent can use). Fail closed on anything else.
+ * A signing identity's PRIVATE key file: owned by that identity's account and readable by NOBODY else (N5). Administrators
+ * and every other account are refused: a key another account can read is a key another agent can use. SYSTEM is refused
+ * too, except for the runner's own key (runnerKey: SYSTEM IS the runner there, so it adds no reader). Fail closed.
  */
-export function keyFileProblems(acl, ownerSid, label = 'signing key') {
+export function keyFileProblems(acl, ownerSid, label = 'signing key', { runnerKey = false } = {}) {
   if (!acl || !Array.isArray(acl.rules)) return [`${label}: ACL unreadable`];
   const p = [];
   if (acl.owner !== ownerSid) p.push(`${label}: owned by ${acl.owner}, not by its identity ${ownerSid}`);
-  for (const r of acl.rules) if (r.type === 'Allow' && r.sid !== ownerSid && r.sid !== SID.SYSTEM) p.push(`${label}: ${r.sid} can access it`);
+  for (const r of acl.rules) if (r.type === 'Allow' && r.sid !== ownerSid && !(runnerKey && r.sid === SID.SYSTEM)) p.push(`${label}: ${r.sid} can access it`);
   if (!acl.rules.some((r) => r.type === 'Allow' && r.sid === ownerSid)) p.push(`${label}: its identity has no access`);
   return p;
 }
 
-// CLI: node trust.js --check-key <private key file> [--owner-sid <SID>]   (default: the current account). Exit 0 = safe.
+// CLI: node trust.js --check-key <private key file> [--owner-sid <SID>] [--runner-key]   (default: the current account).
+// Exit 0 = safe.
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv[2] === '--check-key') {
   const a = process.argv.slice(2); const get = (n) => a[a.indexOf(n) + 1];
   const me = spawnSync(defaultPowershell(), ['-NoProfile', '-Command', '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'], { encoding: 'utf8' }).stdout.trim();
-  const p = keyFileProblems(readAcl(get('--check-key')), a.includes('--owner-sid') ? get('--owner-sid') : me);
+  const p = keyFileProblems(readAcl(get('--check-key')), a.includes('--owner-sid') ? get('--owner-sid') : me, 'signing key', { runnerKey: a.includes('--runner-key') });
   console.log(p.length ? `UNSAFE: ${p.join('; ')}` : 'ok: owner-only');
   process.exitCode = p.length ? 3 : 0;
 }

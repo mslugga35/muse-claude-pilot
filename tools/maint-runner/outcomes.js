@@ -18,6 +18,8 @@ const FREE = new Set(['NOT_YET_VALID', 'BUSY']);
 
 export const isRetryable = (code) => RETRYABLE.includes(code);
 export const usesBudget = (code) => isRetryable(code) && !FREE.has(code);
+/** Outages outside the runner: retried without budget until the statement's own expiry (capped), never dropped early. */
+export const UNTIL_EXPIRY = new Set(['SOURCE_UNAVAILABLE', 'VERIFIER_UNAVAILABLE']);
 
 /** A result object: { ok:false, code, retryable, reason }. Unknown codes are terminal. */
 export function fail(code, reason) {

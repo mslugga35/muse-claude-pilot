@@ -18,9 +18,16 @@ function pub(dir, n) {
   spawnSync(KEYGEN, ['-q', '-t', 'ed25519', '-N', '', '-C', n, '-f', path.join(dir, n)]);
   return fs.readFileSync(path.join(dir, `${n}.pub`), 'utf8').trim();
 }
-function setup(root, args) {
+/** The post-check inputs (N8): a stand-in drift checker and settings file, outside the test root. */
+function postCheckArgs() {
+  const d = tmpDir('pcin');
+  fs.writeFileSync(path.join(d, 'drift.mjs'), 'process.exit(0);\n');
+  fs.writeFileSync(path.join(d, 'cfg.json'), JSON.stringify({ permissions: { defaultMode: ['bypass', 'Permissions'].join('') } }));
+  return `-DriftScript '${path.join(d, 'drift.mjs')}' -ClaudeSettingsFiles @('${path.join(d, 'cfg.json')}')`;
+}
+function setup(root, args, { machine = 'PC2', postCheck = true } = {}) {
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
-    `& '${SETUP}' -Machine PC2 -TestMode -TestRoot '${root}' -NodeExe '${process.execPath}' ${args}`], { encoding: 'utf8', timeout: 120000 });
+    `& '${SETUP}' -Machine ${machine} -TestMode -TestRoot '${root}' -NodeExe '${process.execPath}' ${postCheck ? postCheckArgs() : ''} ${args}`], { encoding: 'utf8', timeout: 120000 });
   return { code: r.status, out: `${r.stdout}\n${r.stderr}` };
 }
 
@@ -85,4 +92,59 @@ test('C30: every DACL setup changes that it did not create is saved first (one c
   assert.ok(fn.indexOf("'/save'") > 0 && fn.indexOf("'/save'") < fn.indexOf("'/deny'"), 'the DACL is saved before the deny');
   assert.ok(fn.includes('$rec.employer +=') && fn.indexOf('$rec.employer +=') < fn.indexOf("'/deny'"), 'and recorded for undo before the change');
   assert.ok(!/Invoke-Icacls @\(\$x, '\/deny'/.test(t), 'children go through Add-EmployerDeny too');
+});
+
+test('N1: every module the host loads is in APP_FILES (trust-file check) and in setup\'s copy list', async () => {
+  const { APP_FILES } = await import('../production.js');
+  const dir = path.join(HERE, '..');
+  const seen = new Set(); const todo = ['host.js', 'production.js', 'step-shim.js'];
+  while (todo.length) {
+    const f = todo.pop(); if (seen.has(f)) continue; seen.add(f);
+    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/from '(\.{1,2}\/[^']+)'/g)) todo.push(path.normalize(path.join(path.dirname(f), m[1])));
+  }
+  const setupText = fs.readFileSync(SETUP, 'utf8');
+  for (const f of seen) {
+    assert.ok(APP_FILES.map((x) => path.normalize(x)).includes(f), `${f} is loaded by the host but not ACL-checked (APP_FILES)`);
+    const rel = f.startsWith('..') ? f.replace(/^\.\.[\\/]/, '') : `maint-runner\\${f}`;
+    assert.ok(setupText.includes(`'${rel.replace(/\//g, '\\')}'`), `${rel} is loaded by the host but setup does not copy it`);
+  }
+  assert.ok(seen.has('policy.js') && seen.has('postcheck.js'));
+});
+
+test('N9: no PC1/PC2 allowlist anywhere in the runner (hosts are names in the policy)', () => {
+  const dir = path.join(HERE, '..');
+  for (const f of fs.readdirSync(dir).filter((x) => /\.(js|ps1)$/.test(x))) {
+    const t = fs.readFileSync(path.join(dir, f), 'utf8');
+    for (const re of [/ValidateSet\([^)]*PC1/i, /pc\[12\]/i, /-notin\s+'PC1'/i]) assert.ok(!re.test(t), `${f} has ${re}`);
+  }
+});
+
+test('N5 + N9: a host named BUILD-07; a signing key must bind to a pinned key, be owner-only, and cover this host\'s reviewers', { skip }, () => {
+  const k = tmpDir('setupkeys');
+  const [o, a, b] = ['museops-owner', 'reviewer-pc1', 'reviewer-b07'].map((n) => pub(k, n));
+  pub(k, 'stranger'); // a key file whose .pub is not pinned
+  const sp = path.join(k, 'standing.json');
+  fs.writeFileSync(sp, JSON.stringify({ reviewers: { 'reviewer-b07': { identity: 'b07', host: 'BUILD-07' }, 'reviewer-pc1': { identity: 'pc1', host: 'PC1' } } }));
+  fs.writeFileSync(`${sp}.sig`, 'x');
+  const me = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
+  const r = setup(tmpDir('s7'), `-OwnerPublicKey '${o}' -ReviewerKeys @{ 'reviewer-pc1' = '${a}'; 'reviewer-b07' = '${b}' } -StandingPolicyFile '${sp}' -SigningKeys @{ '${path.join(k, 'stranger')}' = '${me}' }`, { machine: 'BUILD-07' });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /stranger : its public key is not one of the pinned keys/);
+  assert.match(r.out, /reviewer reviewer-b07 signs on BUILD-07: list its private key/);
+  assert.doesNotMatch(r.out, /-Machine|ValidatePattern|Cannot validate/);
+  const r2 = setup(tmpDir('s8'), `-OwnerPublicKey '${o}' -ReviewerKeys @{ 'reviewer-pc1' = '${a}'; 'reviewer-b07' = '${b}' } -StandingPolicyFile '${sp}' -SigningKeys @{ '${path.join(k, 'reviewer-b07')}' = '${me}' }`, { machine: 'BUILD-07' });
+  assert.match(r2.out, /signing key .*reviewer-b07 : UNSAFE: .*can access it/, 'a default temp-file ACL lets others read it: refused');
+  assert.doesNotMatch(r2.out, /signs on BUILD-07/, 'bound');
+  fs.rmSync(k, { recursive: true, force: true });
+});
+
+test('N1: the host and production modules load from a tree built ONLY from setup\'s copy list', async () => {
+  const m = /\$need = @\(([^)]*)\)/.exec(fs.readFileSync(SETUP, 'utf8'));
+  const need = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1].replace(/\\/g, '/'));
+  const app = tmpDir('apptree');
+  for (const f of need) { const dst = path.join(app, 'tools', f); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(path.join(HERE, '..', '..', f), dst); }
+  fs.writeFileSync(path.join(app, 'package.json'), '{ "type": "module", "private": true }');
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(new URL(`file:///${path.join(app, 'tools', 'maint-runner', 'production.js').replace(/\\/g, '/')}`).href)});console.log('loaded');`], { encoding: 'utf8', cwd: app });
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /loaded/);
+  fs.rmSync(app, { recursive: true, force: true });
 });

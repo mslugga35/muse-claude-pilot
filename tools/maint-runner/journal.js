@@ -42,9 +42,23 @@ function readJson(f) {
   try { return parseJson(raw); } catch { throw new Error(`record corrupt: ${path.basename(path.dirname(f))}/${path.basename(f)}; the host stops until it is repaired`); }
 }
 
+/** The journal format this runner reads. An older (or unmarked) journal is refused, never migrated (N6). */
+export const JOURNAL_FORMAT = 'museops.journal/2';
+
 export class Journal {
   constructor(secureDir, { now = () => new Date() } = {}) {
     this.dir = secureDir; this.now = now;
+    const marker = path.join(secureDir, 'format.json');
+    const fmt = readJson(marker);
+    if (fmt === null) {
+      let existing = [];
+      try { existing = fs.readdirSync(secureDir).filter((n) => ['requests', 'runs', 'grants.json', 'audit.jsonl'].includes(n)); } catch { /* new */ }
+      if (existing.length) throw new Error(`journal format: ${secureDir} holds a journal from an older runner (no format marker; found ${existing.join(', ')}). This runner does not migrate it: finish or abandon the old runs, archive that folder and start with an empty one.`);
+      fs.mkdirSync(secureDir, { recursive: true });
+      writeAtomic(marker, JSON.stringify({ format: JOURNAL_FORMAT }));
+    } else if (fmt.format !== JOURNAL_FORMAT) {
+      throw new Error(`journal format: ${secureDir} is ${String(fmt.format).slice(0, 40)}, this runner reads ${JOURNAL_FORMAT}; it does not migrate. Archive that folder and start with an empty one.`);
+    }
     for (const d of ['requests', 'runs']) fs.mkdirSync(path.join(secureDir, d), { recursive: true });
   }
   iso() { return this.now().toISOString(); }
@@ -116,38 +130,44 @@ export class Journal {
    * version of the same job never runs after a newer one) and runs are counted per id@seq (a newly signed version starts at
    * zero). A catalog signed in one batch can therefore be used in any order.
    */
-  verifierState(jobId, seq) {
+  verifierState(jobId, seq, periodDays = 0) {
     const g = this.grants();
     const known = Number.isSafeInteger(g.seq[jobId]) ? g.seq[jobId] : null;
     const st = { max_seq: { job: known || 0 }, job_seq: {}, job_runs: {}, failed: [] };
     if (g.last_seen) st.last_seen = g.last_seen;
-    if (known !== null) { st.job_seq[jobId] = known; st.job_runs[jobId] = this.runsOf(jobId, seq); }
+    if (known !== null) { st.job_seq[jobId] = known; st.job_runs[jobId] = this.runsOf(jobId, seq, periodDays); }
     return st;
   }
   recordSeq(jobId, seq) { const g = this.grants(); if (!(g.seq[jobId] >= seq)) g.seq[jobId] = seq; return this.saveGrants(g); }
   /**
-   * One charge per run, capped. The ledger entry is { count, ids }: count = runs recorded before reservations existed
-   * (any older numeric or array value is migrated, never dropped), ids = run ids charged since. Reserving a run id that is
-   * already charged changes nothing; a new one is refused once count + ids reaches maxRuns.
+   * One charge per run, capped. The ledger entry is { runs: [{ id, at }] }: every run charged, with when. The limit the
+   * owner signed is max_runs within the whole validity (period_days 0) or within every rolling period_days window;
+   * max_runs 0 = unlimited within the expiry. Reserving a run id that is already charged changes nothing. Any other shape
+   * stops the host (no migration: the format marker already refused older journals).
    */
   ledger(g, k) {
     const v = g.runs[k];
-    if (Number.isSafeInteger(v)) return { count: v, ids: [] };
-    if (Array.isArray(v)) return { count: 0, ids: v.filter((x) => typeof x === 'string') };
-    if (v && typeof v === 'object' && Number.isSafeInteger(v.count) && Array.isArray(v.ids)) return v;
-    if (v === undefined) return { count: 0, ids: [] };
+    if (v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.runs) && v.runs.every((x) => x && typeof x.id === 'string' && Number.isFinite(Date.parse(x.at)))) return v;
+    if (v === undefined) return { runs: [] };
     throw new Error(`grants: run ledger ${k} unreadable; the host stops until it is repaired`);
   }
-  reserveRun(jobId, seq, runId, maxRuns) {
+  /** Runs charged inside the current window: the whole grant (periodDays 0) or the last periodDays days. */
+  runsOf(jobId, seq, periodDays = 0) {
+    const l = this.ledger(this.grants(), `${jobId}@${seq}`);
+    if (!periodDays) return l.runs.length;
+    const from = this.now().getTime() - periodDays * 86400000;
+    return l.runs.filter((r) => Date.parse(r.at) > from).length;
+  }
+  reserveRun(jobId, seq, runId, maxRuns, periodDays = 0) {
     const g = this.grants(); const k = `${jobId}@${seq}`;
     const l = this.ledger(g, k);
-    if (l.ids.includes(runId)) return { ok: true, used: l.count + l.ids.length };
-    if (!Number.isSafeInteger(maxRuns) || l.count + l.ids.length >= maxRuns) return { ok: false, used: l.count + l.ids.length };
-    g.runs[k] = { count: l.count, ids: [...l.ids, runId] };
+    const used = this.runsOf(jobId, seq, periodDays);
+    if (l.runs.some((r) => r.id === runId)) return { ok: true, used };
+    if (!Number.isSafeInteger(maxRuns) || maxRuns < 0 || (maxRuns > 0 && used >= maxRuns)) return { ok: false, used };
+    g.runs[k] = { runs: [...l.runs, { id: runId, at: this.iso() }].slice(-100000) };
     this.saveGrants(g);
-    return { ok: true, used: l.count + l.ids.length + 1 };
+    return { ok: true, used: used + 1 };
   }
-  runsOf(jobId, seq) { const l = this.ledger(this.grants(), `${jobId}@${seq}`); return l.count + l.ids.length; }
   disable(jobId, seq, reason) { const g = this.grants(); g.disabled[jobId] = { seq, reason, at: this.iso() }; return this.saveGrants(g); }
   disabledSeq(jobId) { const d = this.grants().disabled[jobId]; return d ? d.seq : 0; }
 }

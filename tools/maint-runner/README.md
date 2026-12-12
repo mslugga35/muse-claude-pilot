@@ -15,7 +15,6 @@ Design, threat model and finding map: [DESIGN-v2.md](DESIGN-v2.md). Review guide
 | Step executors (Task Scheduler in production) | `executor.js`, `steptask.ps1`, `step-shim.js` |
 | Secret store (DPAPI LocalMachine, admin-only) | `secrets.ps1` |
 | One-time owner setup / removal | `setup-runner.ps1` (+ `employer-roots.js`) |
-| Optional board fetcher (board files -> inbox) | `board.js` |
 
 ## Owner steps (once)
 See DESIGN-v2.md section 8: create the phone key, collect the reviewer public keys, run `setup-runner.ps1` as admin once per
@@ -24,8 +23,8 @@ run on request with no owner step; a NEW privileged operation needs one phone si
 
 ## Asking for a run
 `node host.js --make-request --id <request-id> --statement s.json --owner-sig s.json.sig --author reviewer-pc2=a.sig
---review reviewer-pc1=r.sig > <inbox>\<request-id>.json` (or put it on the board at `maint/<PC>/<request-id>.json` and let
-`board.js` fetch it). Result: `<outbox>\<request-id>.json`.
+--review reviewer-pc1=r.sig > <inbox>\<request-id>.json`.
+Result: `<outbox>\<request-id>.json`.
 
 ## Tests
 `node --test tools/maint-runner/test/*.test.js`. Real ed25519 keys and SSH signatures in temp folders, real child processes,

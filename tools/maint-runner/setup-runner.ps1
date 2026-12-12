@@ -17,7 +17,7 @@
 #   8 Verify: trust files pass the host's own ACL check, the deny ACEs are present, one host cycle completes.
 # It never opens a remoting endpoint (no WinRM, no JEA) and never touches any user's Claude Code configuration.
 param(
-  [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
+  [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]{1,31}$')][string]$Machine,
   [string]$OwnerPublicKey,
   [hashtable]$ReviewerKeys = @{},
   [ValidateRange(1, 4)][int]$ReviewersRequired = 1,
@@ -25,9 +25,14 @@ param(
   # Optional: the owner-signed standing policy (ROUTINE class) and its signature (<file>.sig). Without it, every job needs
   # the owner's signature. Changing it later = re-running setup (admin): a policy change is always PRIVILEGED.
   [string]$StandingPolicyFile,
-  # Optional, repeatable check of a signing identity's private key file on THIS host: path=account. Fails closed unless
-  # the file is owned by that account and readable by nobody else (SYSTEM tolerated).
+  # Every private signing key kept on THIS host: path=account (N5). Each must sit next to its <path>.pub, which must be one
+  # of the pinned keys (owner or a reviewer); the private file must be owned by that account and readable by NOBODY else.
+  # Every standing-policy reviewer whose host is this machine must be listed. Fails closed.
   [hashtable]$SigningKeys = @{},
+  # The mandatory post-check (N8): the owner's permission drift checker (copied into the admin-owned app folder and pinned
+  # by sha256; never run from the profile) and the Claude settings files whose defaultMode must stay the bypass mode.
+  [string]$DriftScript,
+  [string[]]$ClaudeSettingsFiles = @(),
   [switch]$Uninstall,
   [string]$NodeExe = (Join-Path $env:ProgramFiles 'nodejs\node.exe'),
   # Tests only: everything under -TestRoot (must be under %TEMP%); no account, no ACL change, no task. -TestProfile stands
@@ -42,6 +47,7 @@ $NotInstalled = 'NOT INSTALLED (nothing was changed)'
 if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this with Windows PowerShell 5.1 (powershell.exe).' -ForegroundColor Red; Done $NotInstalled Red 1 }
 $pc = $Machine.ToLower()
 $jobUser = "museops-job-$pc"
+if ($jobUser.Length -gt 20) { Write-Host "-Machine is too long for the job account name $jobUser (20 characters max)" -ForegroundColor Red; Done $NotInstalled Red 1 }
 $taskName = "MuseOps-Runner-$Machine"
 $src = Split-Path $PSScriptRoot -Parent # tools\
 $profileDir = $env:USERPROFILE
@@ -167,20 +173,38 @@ $guardBase = if ($TestMode) { $TestRoot } else { Split-Path $data -Qualifier }
 $guards = @((Join-Path $guardBase 'node_modules'), (Join-Path (Split-Path (Split-Path $data -Parent) -Parent) 'node_modules'), (Join-Path (Split-Path $data -Parent) 'node_modules'))
 foreach ($g in $guards) { if (Test-Path -LiteralPath $g) { $bad += "$g already exists; it is not adopted (remove it, or check where it came from)" } }
 if ($StandingPolicyFile -and -not ((Test-Path -LiteralPath $StandingPolicyFile -PathType Leaf) -and (Test-Path -LiteralPath "$StandingPolicyFile.sig" -PathType Leaf))) { $bad += 'standing policy file and its .sig must both exist' }
+# Key protection (N5): every signing key on this host is bound to a pinned key and readable only by its own account.
+$pinned = @{}; foreach ($k in $keys.Keys) { $pinned[$keys[$k]] = $k }; if ($om -and $om.Success) { $pinned[$om.Groups[1].Value] = 'museops-owner' }
+$bound = @()
 foreach ($kf in $SigningKeys.Keys) {
+  $pub = "$kf.pub"
+  $pm = if (Test-Path -LiteralPath $pub -PathType Leaf) { [regex]::Match((Get-Content -LiteralPath $pub -Raw).Trim(), $keyLine) } else { $null }
+  if (-not $pm -or -not $pm.Success) { $bad += "signing key $kf : no ssh-ed25519 $pub next to it"; continue }
+  if (-not $pinned.ContainsKey($pm.Groups[1].Value)) { $bad += "signing key $kf : its public key is not one of the pinned keys"; continue }
+  $bound += $pinned[$pm.Groups[1].Value]
   try {
     $acct = (New-Object Security.Principal.NTAccount([string]$SigningKeys[$kf])).Translate([Security.Principal.SecurityIdentifier]).Value
     $out = & $NodeExe (Join-Path $PSScriptRoot 'trust.js') --check-key ([string]$kf) --owner-sid $acct
     if ($LASTEXITCODE -ne 0) { $bad += "signing key $kf : $out" }
   } catch { $bad += "signing key $kf : account $($SigningKeys[$kf]) not found" }
 }
+if ($StandingPolicyFile -and (Test-Path -LiteralPath $StandingPolicyFile -PathType Leaf)) {
+  try {
+    $sp = Get-Content -LiteralPath $StandingPolicyFile -Raw | ConvertFrom-Json
+    foreach ($r in $sp.reviewers.PSObject.Properties) {
+      if ([string]$r.Value.host -eq $Machine -and $keys.ContainsKey($r.Name) -and $r.Name -notin $bound) { $bad += "reviewer $($r.Name) signs on $($Machine): list its private key in -SigningKeys (path=account) so its protection is checked" }
+    }
+  } catch { $bad += 'standing policy file is not JSON' }
+}
 foreach ($p in $prog, $data) { if (Test-Path -LiteralPath $p) { $bad += "$p already exists (not made by this setup)" } }
 if (-not $TestMode) {
   if (Get-LocalUser -Name $jobUser -ErrorAction SilentlyContinue) { $bad += "local user $jobUser already exists" }
   if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { $bad += "task $taskName already exists" }
 }
-$need = @('maint-runner\host.js', 'maint-runner\production.js', 'maint-runner\approvals.js', 'maint-runner\trust.js', 'maint-runner\journal.js', 'maint-runner\outcomes.js', 'maint-runner\canon.js', 'maint-runner\executor.js', 'maint-runner\step-shim.js', 'maint-runner\employer-roots.js', 'maint-runner\verify-statement.ps1', 'maint-runner\verify-statement-cli.ps1', 'maint-runner\steptask.ps1', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1')
+$need = @('maint-runner\host.js', 'maint-runner\production.js', 'maint-runner\approvals.js', 'maint-runner\policy.js', 'maint-runner\postcheck.js', 'maint-runner\trust.js', 'maint-runner\journal.js', 'maint-runner\outcomes.js', 'maint-runner\canon.js', 'maint-runner\executor.js', 'maint-runner\step-shim.js', 'maint-runner\employer-roots.js', 'maint-runner\verify-statement.ps1', 'maint-runner\verify-statement-cli.ps1', 'maint-runner\steptask.ps1', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1')
 foreach ($f in $need) { if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { $bad += "missing source file tools\$f" } }
+if (-not $DriftScript -or -not (Test-Path -LiteralPath $DriftScript -PathType Leaf)) { $bad += '-DriftScript is required: the permission drift checker the post-check runs after every job' }
+if (-not $ClaudeSettingsFiles.Count -or @($ClaudeSettingsFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }).Count) { $bad += '-ClaudeSettingsFiles is required: every settings file whose defaultMode the post-check holds' }
 if ($bad.Count) { $bad | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; Done $NotInstalled Red 1 }
 Write-Host '  PASS'
 
@@ -197,6 +221,10 @@ try {
     $rec.hashes[$f] = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLower()
   }
   '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
+  $drift = Join-Path $app 'postcheck\drift.mjs'
+  New-Item -ItemType Directory -Force -Path (Split-Path $drift -Parent) | Out-Null
+  Copy-Item -LiteralPath $DriftScript -Destination $drift -Force
+  $rec.hashes['postcheck\drift.mjs'] = (Get-FileHash -LiteralPath $drift -Algorithm SHA256).Hash.ToLower()
   Invoke-Icacls @($prog, '/setowner', '*S-1-5-32-544', '/T', '/Q')
   Invoke-Icacls @($prog, '/inheritance:r', '/grant:r', $A, $S, '*S-1-5-32-545:(OI)(CI)RX', '/T', '/Q')
 
@@ -243,6 +271,7 @@ try {
   $policy = $policyText | ConvertFrom-Json
   $policy.reviewers_required = $ReviewersRequired
   $policy.employer_roots = @($roots)
+  $policy | Add-Member -NotePropertyName post_check -NotePropertyValue ([ordered]@{ drift_script = $drift; drift_sha256 = $rec.hashes['postcheck\drift.mjs']; settings_files = @($ClaudeSettingsFiles | ForEach-Object { [IO.Path]::GetFullPath($_) }); profile = $profileDir })
   if ($StandingPolicyFile) {
     Copy-Item -LiteralPath $StandingPolicyFile -Destination (Join-Path $trust 'standing-policy.json')
     Copy-Item -LiteralPath "$StandingPolicyFile.sig" -Destination (Join-Path $trust 'standing-policy.json.sig')

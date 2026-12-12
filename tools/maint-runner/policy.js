@@ -1,69 +1,43 @@
-// Approval classes (owner correction 2026-12-12, DESIGN-v2.md section 4):
-//   ROUTINE     no owner signature per job. Needs an author signature and an independent review signature from a pinned key
-//               of a DIFFERENT identity on a DIFFERENT host (the policy maps every reviewer key to its identity and host; any
-//               number of identities), and the job must fall ENTIRELY inside the STANDING POLICY the owner signed once
-//               (operation kind, repos, touched paths, max runtime, no secrets). An operation the policy pins by script hash
-//               (and fixed argument vectors) may run as SYSTEM: needing admin rights alone does not make a job PRIVILEGED.
-//   PRIVILEGED  everything else: needs the owner's signature (verify-statement.ps1). Includes infrastructure, identity,
-//               scheduled tasks, ACLs, security configuration, credentials, destructive operations, run_as system, and any
-//               change to the policy itself.
-// The class is decided HERE, mechanically, from the signed policy and the job's own bytes; never from what a request says.
-import path from 'node:path';
+// Approval classes (owner, 2026-12-12; simplified in round 4, DESIGN-v2.md section 4):
+//   ROUTINE     no owner signature per job. The job is EXACTLY an operation named in the owner-signed standing policy:
+//               each step's bytes pinned by its own sha256, the interpreter fixed by the policy, the arguments matching the
+//               policy's per-position schema, always the job account (never SYSTEM), no secrets. It needs an author
+//               signature and a review from another identity on another host (identities come from the policy).
+//   PRIVILEGED  everything else (any ad-hoc job, anything as SYSTEM): needs the owner's signature (verify-statement.ps1).
+//               Pre-authorized admin maintenance is a PRIVILEGED standing statement: owner-signed once, pinning each step's
+//               bytes, the exact args, an expiry and a run limit (DESIGN-v2.md section 4).
+// There is no path list and no script-text scanning: what a ROUTINE job can do is exactly what the owner pinned.
 import { parseJson } from './canon.js';
 
-/**
- * What can never be ROUTINE, whatever the policy says. Matched against every string of the statement and every step
- * script's text. A match means the job needs the owner's signature (PRIVILEGED).
- */
-export const PRIVILEGED_PATTERNS = Object.freeze([
-  [/\.claude([\\/]|$)|settings(\.local)?\.json|permissions-approved|bypassPermissions|permissions-drift/i, 'security configuration'], // protected-config-pattern
-  [/\bicacls\b|\bcacls\b|Set-Acl|takeown|SetAccessControl|AddAccessRule/i, 'ACL change'],
-  [/ScheduledTask|schtasks|\bsc(\.exe)?\s+(create|config|delete)|New-Service|Set-Service/i, 'scheduled task or service'],
-  [/LocalUser|LocalGroup|\bnet(\.exe)?\s+(user|localgroup)\b|runas\b/i, 'identity'],
-  [/cmdkey|SecureString|ProtectedData|secrets\.ps1|[\\/]\.secrets[\\/]|credential|password|api[_-]?key|token/i, 'credential'],
-  [/Remove-Item|\brm\s+-|\brmdir\b|\bdel\s|rmSync|rmdirSync|unlinkSync|rimraf|Uninstall|msiexec|shutil\.rmtree|os\.remove/i, 'destructive (delete or uninstall)'],
-  [/Set-ExecutionPolicy|\breg(\.exe)?\s+(add|delete)|ItemProperty\s+-Path\s+['"]?HK|Start-Process[^\n]*-Verb\s+RunAs/i, 'system configuration or elevation'],
-  [/standing-policy|allowed_signers|MuseOps[\\/]Runner/i, 'runner policy or trust store'],
-]);
+/** The protected Claude configuration. No operation and no ROUTINE argument may name it (it can only change PRIVILEGED). */
+export const PROTECTED_CONFIG = /\.claude([\\/]|$)|settings(\.local)?\.json|permissions-approved|bypassPermissions|permissions-drift/i; // protected-config-pattern
 
-/** Classes that are ALWAYS privileged, whatever the policy says: security configuration, credentials, the runner's own trust. */
-export const ALWAYS_PRIVILEGED = Object.freeze(['security configuration', 'credential', 'runner policy or trust store']);
-/**
- * What an operation of the standing policy lifts: a hash-pinned operation (reviewed, owner-listed bytes) may do admin work
- * (ACLs, services, tasks, system configuration) and named-path cleanup; an unpinned one may delete only if allow_delete.
- */
-export function opAllows(op) {
-  if (!op) return [];
-  if (op.script_hashes) return PRIVILEGED_PATTERNS.map(([, why]) => why).filter((w) => !ALWAYS_PRIVILEGED.includes(w));
-  return op.allow_delete ? ['destructive (delete or uninstall)'] : [];
-}
-export function privilegedReason(texts, allowed = []) {
-  for (const t of texts) for (const [re, why] of PRIVILEGED_PATTERNS) if (!allowed.includes(why) && re.test(String(t))) return why;
-  return null;
-}
-/** The step scripts of a routine job against its operation (the statement was already checked by routineCheck). */
-export function routineScriptReason(st, sp, texts) {
-  const op = Object.hasOwn(sp?.operations || {}, String(st.operation)) ? sp.operations[st.operation] : null;
-  return privilegedReason(texts, opAllows(op));
-}
-
-const HOST = /^[A-Za-z0-9][A-Za-z0-9-]{1,31}$/;
+export const HOST = /^[A-Za-z0-9][A-Za-z0-9-]{1,31}$/;
+export const INTERPRETERS = Object.freeze(['node', 'powershell', 'python', 'bash']);
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const time = (v) => (typeof v === 'string' && ISO.test(v) && Number.isFinite(Date.parse(v)) ? Date.parse(v) : NaN);
+const windowOk = (a, b) => Number.isFinite(time(a)) && Number.isFinite(time(b)) && time(b) > time(a);
 const exactKeys = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
 const int = (v, a, b) => Number.isSafeInteger(v) && v >= a && v <= b;
-const REL = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
-const relOk = (p) => typeof p === 'string' && p.length <= 260 && REL.test(p) && p.split('/').every((s) => s !== '.' && s !== '..' && !s.endsWith('.'));
-const EXT = ['.ps1', '.py', '.js', '.mjs', '.cjs', '.sh'];
-/** Absolute Windows path, normalized, lowercase, no trailing separator; null if not acceptable. */
-export function normPath(p) {
-  if (typeof p !== 'string' || p.length > 260 || !/^[A-Za-z]:\\/.test(p) || /[\x00-\x1f"*?<>|]/.test(p) || p.split(/[\\/]/).includes('..')) return null;
-  return path.win32.normalize(p).replace(/[\\]+$/, '').toLowerCase();
-}
-const inside = (child, root) => child === root || child.startsWith(`${root}\\`);
+const HASH = /^[0-9a-f]{64}$/;
+export const STEPS = Object.freeze(['preflight', 'entry', 'verify', 'rollback']);
 
 // ---------- the standing policy (owner-signed once, namespace museops-policy) ----------
-const OP_KEYS = ['paths', 'max_timeout_min', 'run_as', 'script_hashes', 'allowed_args', 'allow_delete'];
 const POLICY_KEYS = ['kind', 'seq', 'pcs', 'not_before', 'expires', 'reviewers', 'reviewers_required', 'allowed_repos', 'max_runs', 'max_validity_days', 'operations'];
+const OP_KEYS = ['interpreter', 'steps', 'args', 'max_timeout_min'];
+
+/** An argument schema entry: an anchored pattern, short, and never able to express the protected configuration by name. */
+function argSchemaProblems(k, args) {
+  if (!Array.isArray(args) || args.length > 16) return [`operations.${k}.args must be a list (max 16) of { pattern }`];
+  const e = [];
+  args.forEach((a, i) => {
+    if (!exactKeys(a, ['pattern']) || typeof a.pattern !== 'string' || a.pattern.length > 200) { e.push(`operations.${k}.args[${i}]`); return; }
+    try { new RegExp(`^(?:${a.pattern})$`); } catch { e.push(`operations.${k}.args[${i}] is not a valid pattern`); return; }
+    if (PROTECTED_CONFIG.test(a.pattern) || PROTECTED_CONFIG.test(a.pattern.replace(/\\(.)/g, '$1')) || a.pattern.includes('~') || /[.][*+]|\\S[*+]|\[\^/.test(a.pattern)) e.push(`operations.${k}.args[${i}] must be a narrow pattern (no .*, \\S*, [^...]) and may not name the protected configuration`);
+  });
+  return e;
+}
+
 /** Shape of the standing policy. Returns [] when valid. */
 export function standingPolicyProblems(p) {
   if (!exactKeys(p, POLICY_KEYS)) return [`standing policy must have exactly ${POLICY_KEYS.join(', ')}`];
@@ -71,7 +45,7 @@ export function standingPolicyProblems(p) {
   if (p.kind !== 'standing-policy') e.push('kind');
   if (!int(p.seq, 1, 2147483647)) e.push('seq');
   if (!Array.isArray(p.pcs) || !p.pcs.length || p.pcs.some((x) => !HOST.test(String(x)))) e.push('pcs (host names)');
-  if (!ISO.test(String(p.not_before)) || !ISO.test(String(p.expires)) || Date.parse(p.expires) <= Date.parse(p.not_before)) e.push('not_before/expires');
+  if (!windowOk(p.not_before, p.expires)) e.push('not_before/expires');
   const rv = p.reviewers;
   if (!rv || typeof rv !== 'object' || Array.isArray(rv) || !Object.keys(rv).length || Object.entries(rv).some(([k, m]) => !/^reviewer-[a-z0-9][a-z0-9-]{0,39}$/.test(k) || !exactKeys(m, ['identity', 'host']) || !HOST.test(String(m.identity)) || !HOST.test(String(m.host)))) e.push('reviewers (reviewer-* -> { identity, host })');
   if (!int(p.reviewers_required, 1, 4)) e.push('reviewers_required');
@@ -79,27 +53,20 @@ export function standingPolicyProblems(p) {
   if (!int(p.max_runs, 1, 100000)) e.push('max_runs');
   if (!int(p.max_validity_days, 1, 366)) e.push('max_validity_days');
   const ops = p.operations;
-  if (!ops || typeof ops !== 'object' || Array.isArray(ops) || !Object.keys(ops).length) e.push('operations');
-  else {
-    for (const [k, o] of Object.entries(ops)) {
-      const keys = Object.keys(o || {});
-      if (!/^[a-z][a-z0-9-]{2,40}$/.test(k) || !o || typeof o !== 'object' || !['paths', 'max_timeout_min'].every((x) => keys.includes(x)) || keys.some((x) => !OP_KEYS.includes(x))) { e.push(`operations.${k}`); continue; }
-      if (!int(o.max_timeout_min, 1, 240)) e.push(`operations.${k}.max_timeout_min`);
-      if (!Array.isArray(o.paths) || !o.paths.length || o.paths.some((x) => !normPath(x))) e.push(`operations.${k}.paths (absolute)`);
-      else if (privilegedReason(o.paths)) e.push(`operations.${k}.paths name a privileged location (${privilegedReason(o.paths)})`);
-      const runAs = o.run_as ?? 'job';
-      if (!['job', 'system'].includes(runAs)) e.push(`operations.${k}.run_as`);
-      if (o.script_hashes !== undefined && (!Array.isArray(o.script_hashes) || !o.script_hashes.length || o.script_hashes.some((h) => !/^[0-9a-f]{64}$/.test(String(h))))) e.push(`operations.${k}.script_hashes`);
-      if (runAs === 'system' && o.script_hashes === undefined) e.push(`operations.${k}: run_as system needs script_hashes (an admin operation must be pinned to reviewed bytes)`);
-      if (o.allowed_args !== undefined && (!Array.isArray(o.allowed_args) || o.allowed_args.some((v) => !Array.isArray(v) || v.some((a) => typeof a !== 'string' || a.length > 1024)))) e.push(`operations.${k}.allowed_args`);
-      if (o.allow_delete !== undefined && typeof o.allow_delete !== 'boolean') e.push(`operations.${k}.allow_delete`);
-    }
+  if (!ops || typeof ops !== 'object' || Array.isArray(ops) || !Object.keys(ops).length) { e.push('operations'); return e; }
+  for (const [k, o] of Object.entries(ops)) {
+    if (!/^[a-z][a-z0-9-]{2,40}$/.test(k) || PROTECTED_CONFIG.test(k) || !exactKeys(o, OP_KEYS)) { e.push(`operations.${k} must have exactly ${OP_KEYS.join(', ')}`); continue; }
+    if (!INTERPRETERS.includes(o.interpreter)) e.push(`operations.${k}.interpreter`);
+    if (!int(o.max_timeout_min, 1, 240)) e.push(`operations.${k}.max_timeout_min`);
+    const s = o.steps;
+    if (!exactKeys(s, STEPS) || !HASH.test(String(s.entry)) || !HASH.test(String(s.verify)) || [s.preflight, s.rollback].some((h) => h !== null && !HASH.test(String(h)))) e.push(`operations.${k}.steps = { preflight|null, entry, verify, rollback|null } sha256 each`);
+    e.push(...argSchemaProblems(k, o.args));
   }
   return e;
 }
 
 /**
- * Load and verify the standing policy: owner signature (namespace museops-policy), shape, window, this PC.
+ * Load and verify the standing policy: owner signature (namespace museops-policy), shape, window, this host.
  * Returns { ok, policy } or { ok:false, reason, unavailable? }.
  */
 export function loadStandingPolicy({ bytes, signature, ssh, allowedSigners, scratch, machine, now }) {
@@ -112,72 +79,52 @@ export function loadStandingPolicy({ bytes, signature, ssh, allowedSigners, scra
   const e = standingPolicyProblems(p);
   if (e.length) return { ok: false, reason: `standing policy: ${e.join('; ')}` };
   const t = new Date(now).getTime();
-  if (t < Date.parse(p.not_before) || t >= Date.parse(p.expires)) return { ok: false, reason: 'standing policy is outside its signed window' };
+  if (!(t >= time(p.not_before) && t < time(p.expires))) return { ok: false, reason: 'standing policy is outside its signed window' };
   if (!p.pcs.includes(machine)) return { ok: false, reason: `standing policy is not for ${machine}` };
   return { ok: true, policy: p };
 }
 
 // ---------- a ROUTINE job statement ----------
-export const ROUTINE_KEYS = ['kind', 'id', 'seq', 'pcs', 'repo', 'commit', 'entry', 'args', 'preflight', 'verify', 'rollback', 'files', 'timeout_min', 'max_runs', 'not_before', 'expires', 'run_as', 'secrets', 'operation', 'touches'];
+export const ROUTINE_KEYS = ['kind', 'id', 'seq', 'pcs', 'repo', 'commit', 'entry', 'args', 'preflight', 'verify', 'rollback', 'files', 'timeout_min', 'max_runs', 'period_days', 'not_before', 'expires', 'run_as', 'secrets', 'operation'];
+const REL = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
+const relOk = (p) => typeof p === 'string' && p.length <= 260 && REL.test(p) && p.split('/').every((s) => s !== '.' && s !== '..' && !s.endsWith('.'));
 
 /**
- * Is this statement entirely inside the standing policy? Returns { ok:true } or { ok:false, privileged:true, reason } (needs the
- * owner) or { ok:false, reason } (malformed). Mechanical: shape, window, PC, repo, operation kind, every touched path,
- * runtime, run_as job, no secrets, no privileged pattern anywhere in the statement.
+ * Is this statement exactly a policy operation? Returns { ok:true, op } or { ok:false, privileged:true, reason } (an ad-hoc
+ * job: needs the owner) or { ok:false, reason } (malformed) / notYet / expired.
  */
 export function routineCheck(st, sp, { machine, now }) {
   if (!exactKeys(st, ROUTINE_KEYS) || st.kind !== 'job') return { ok: false, reason: `a routine statement has exactly ${ROUTINE_KEYS.join(', ')}` };
   if (typeof st.id !== 'string' || !/^[a-z][a-z0-9-]{2,63}$/.test(st.id) || !int(st.seq, 1, 2147483647)) return { ok: false, reason: 'id/seq' };
   if (!/^[0-9a-f]{40}$/.test(String(st.commit))) return { ok: false, reason: 'commit must be a full 40-hex sha' };
-  if (!st.files || typeof st.files !== 'object' || Array.isArray(st.files) || !Object.keys(st.files).length || Object.keys(st.files).length > 200) return { ok: false, reason: 'files' };
-  const lower = new Set();
-  for (const [k, v] of Object.entries(st.files)) {
-    if (!relOk(k) || !/^[0-9a-f]{64}$/.test(String(v)) || lower.has(k.toLowerCase())) return { ok: false, reason: `files entry ${k}` };
-    lower.add(k.toLowerCase());
-  }
-  for (const n of ['entry', 'preflight', 'verify', 'rollback']) {
-    const v = st[n];
-    if (n !== 'entry' && v === null) continue;
-    if (!relOk(v) || !lower.has(v.toLowerCase()) || !EXT.includes(path.extname(v).toLowerCase())) return { ok: false, reason: `${n} must be a hashed script with a supported interpreter` };
-  }
-  if (st.verify === null) return { ok: false, reason: 'a verify script is required' };
-  if (!Array.isArray(st.args) || st.args.length > 32 || st.args.some((a) => typeof a !== 'string' || a.length > 1024 || /[\x00-\x1f]/.test(a))) return { ok: false, reason: 'args' };
-  if (!int(st.timeout_min, 1, 240) || !int(st.max_runs, 1, 100000)) return { ok: false, reason: 'timeout_min/max_runs' };
-  if (!ISO.test(String(st.not_before)) || !ISO.test(String(st.expires)) || Date.parse(st.expires) <= Date.parse(st.not_before)) return { ok: false, reason: 'not_before/expires' };
+  if (!st.files || typeof st.files !== 'object' || Array.isArray(st.files) || !Object.keys(st.files).length || Object.keys(st.files).length > 8) return { ok: false, reason: 'files' };
+  for (const [k, v] of Object.entries(st.files)) if (!relOk(k) || !HASH.test(String(v))) return { ok: false, reason: `files entry ${k}` };
+  if (!int(st.timeout_min, 1, 240) || !int(st.max_runs, 1, 100000) || !int(st.period_days, 0, 366)) return { ok: false, reason: 'timeout_min/max_runs/period_days' };
+  if (!windowOk(st.not_before, st.expires)) return { ok: false, reason: 'not_before/expires' };
   if (!Array.isArray(st.pcs) || !st.pcs.length || st.pcs.some((x) => !HOST.test(String(x)))) return { ok: false, reason: 'pcs' };
-  if (!Array.isArray(st.touches) || !st.touches.length || st.touches.length > 32) return { ok: false, reason: 'touches must list the absolute paths the job changes' };
-  if (!Array.isArray(st.secrets)) return { ok: false, reason: 'secrets' };
-  // ---- everything below is "inside the policy or PRIVILEGED" ----
+  if (!Array.isArray(st.args) || st.args.some((a) => typeof a !== 'string' || a.length > 1024 || /[\x00-\x1f]/.test(a)) || !Array.isArray(st.secrets)) return { ok: false, reason: 'args/secrets' };
   const priv = (reason) => ({ ok: false, privileged: true, reason: `PRIVILEGED: ${reason}; needs the owner's signature` });
-  const strings = [st.id, st.repo, st.entry, st.preflight, st.verify, st.rollback, st.operation, ...st.args, ...st.touches, ...Object.keys(st.files)].filter((x) => typeof x === 'string');
   const op = Object.hasOwn(sp.operations, String(st.operation)) ? sp.operations[st.operation] : null;
-  if (!op) return priv(`operation ${st.operation} is outside the standing policy`);
-  const pr = privilegedReason(strings, opAllows(op));
-  if (pr) return priv(pr);
-  if (st.run_as !== (op.run_as ?? 'job')) return priv(`run_as ${st.run_as} is not what operation ${st.operation} allows`);
-  if (st.secrets.length) return priv('credentials and secrets');
-  if (!st.pcs.includes(machine)) return { ok: false, reason: `not for ${machine}` };
-  if (!sp.allowed_repos.includes(st.repo)) return priv(`repo ${st.repo} is outside the standing policy`);
-  const argSets = op.allowed_args ?? [[]];
-  if (!argSets.some((v) => v.length === st.args.length && v.every((a, i) => a === st.args[i]))) return priv(`args are not one of the vectors operation ${st.operation} allows`);
-  if (op.script_hashes) {
-    for (const n of ['entry', 'preflight', 'verify', 'rollback']) {
-      if (st[n] === null) continue;
-      const h = st.files[Object.keys(st.files).find((k) => k.toLowerCase() === st[n].toLowerCase())];
-      if (!op.script_hashes.includes(h)) return priv(`${n} script is not one the policy pins for operation ${st.operation}`);
-    }
+  if (!op) return priv(`operation ${st.operation} is not named in the standing policy`);
+  // Each step: exactly the bytes the policy pins for that step (a hash may not move to another step).
+  for (const n of STEPS) {
+    const want = op.steps[n];
+    if (want === null) { if (st[n] !== null) return priv(`operation ${st.operation} has no ${n} step`); continue; }
+    if (!relOk(st[n])) return priv(`${n} is missing`);
+    const key = Object.keys(st.files).find((k) => k.toLowerCase() === st[n].toLowerCase());
+    if (!key || st.files[key] !== want) return priv(`${n} is not the script the policy pins for ${n} of ${st.operation}`);
   }
+  // An argument must match its schema AND may never name the protected configuration (nor use an 8.3 short name, ~).
+  if (st.args.length !== op.args.length || st.args.some((a, i) => !new RegExp(`^(?:${op.args[i].pattern})$`).test(a) || PROTECTED_CONFIG.test(a) || a.includes('~'))) return priv(`args do not match the schema of ${st.operation}`);
+  if (st.run_as !== 'job') return priv('SYSTEM is always PRIVILEGED (a routine job runs as the job account)');
+  if (st.secrets.length) return priv('credentials and secrets');
+  if (!sp.allowed_repos.includes(st.repo)) return priv(`repo ${st.repo} is outside the standing policy`);
   if (st.timeout_min > op.max_timeout_min) return priv(`timeout ${st.timeout_min} min exceeds the policy's ${op.max_timeout_min}`);
   if (st.max_runs > sp.max_runs) return priv(`max_runs ${st.max_runs} exceeds the policy's ${sp.max_runs}`);
-  if (Date.parse(st.expires) - Date.parse(st.not_before) > sp.max_validity_days * 86400000) return priv('validity window longer than the policy allows');
-  const roots = op.paths.map(normPath);
-  for (const t of st.touches) {
-    const n = normPath(t);
-    if (!n) return { ok: false, reason: `touches entry ${t} is not an absolute path` };
-    if (!roots.some((r) => inside(n, r))) return priv(`${t} is outside the paths of operation ${st.operation}`);
-  }
+  if (time(st.expires) - time(st.not_before) > sp.max_validity_days * 86400000) return priv('validity window longer than the policy allows');
+  if (!st.pcs.includes(machine)) return { ok: false, reason: `not for ${machine}` };
   const tm = new Date(now).getTime();
-  if (tm < Date.parse(st.not_before)) return { ok: false, notYet: true, reason: 'not yet valid' };
-  if (tm >= Date.parse(st.expires)) return { ok: false, expired: true, reason: 'expired' };
-  return { ok: true };
+  if (tm < time(st.not_before)) return { ok: false, notYet: true, reason: 'not yet valid' };
+  if (tm >= time(st.expires)) return { ok: false, expired: true, reason: 'expired' };
+  return { ok: true, op };
 }

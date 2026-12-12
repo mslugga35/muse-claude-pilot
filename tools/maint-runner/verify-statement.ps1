@@ -9,7 +9,7 @@
 # Kinds:
 #   release    {kind, seq, repo, commit, files, rollout, soak_minutes, not_before, expires}                         (v5)
 #   job        {kind, id, seq, pcs, repo, commit, entry, args, preflight, verify, rollback, files, timeout_min,
-#               max_runs, not_before, expires, run_as, secrets}                                                    (v6 E2)
+#               max_runs, period_days, not_before, expires, run_as, secrets}                                       (v6 E2)
 #              run_as  = "job" (standard user museops-job-<pc>) | "system"          (runner v2, DESIGN-v2.md 4.1)
 #              secrets = [NAME, ...] secret names only, values never in a statement   (runner v2, DESIGN-v2.md 4.1)
 #   credential {kind, seq, name, pcs, not_before, expires}  (the VALUE is typed locally by the owner, never in a statement)
@@ -20,7 +20,7 @@ Set-StrictMode -Version 2
 
 $script:RunnerKinds = @{
   release    = @('kind', 'seq', 'repo', 'commit', 'files', 'rollout', 'soak_minutes', 'not_before', 'expires')
-  job        = @('kind', 'id', 'seq', 'pcs', 'repo', 'commit', 'entry', 'args', 'preflight', 'verify', 'rollback', 'files', 'timeout_min', 'max_runs', 'not_before', 'expires', 'run_as', 'secrets')
+  job        = @('kind', 'id', 'seq', 'pcs', 'repo', 'commit', 'entry', 'args', 'preflight', 'verify', 'rollback', 'files', 'timeout_min', 'max_runs', 'period_days', 'not_before', 'expires', 'run_as', 'secrets')
   credential = @('kind', 'seq', 'name', 'pcs', 'not_before', 'expires')
 }
 $script:RunnerMaxBytes = 65536
@@ -104,7 +104,7 @@ State (from the runner's admin-only state file; all optional):
 function Test-RunnerStatement {
   param(
     [Parameter(Mandatory)][string]$StatementPath, [Parameter(Mandatory)][string]$SignaturePath, [Parameter(Mandatory)][string]$AllowedSigners,
-    [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
+    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]{1,31}$')][string]$Machine,
     [hashtable]$State = @{}, [Nullable[datetime]]$NowUtc = $null,
     [string]$SshKeygen = (Join-Path ([Environment]::SystemDirectory) 'OpenSSH\ssh-keygen.exe')
   )
@@ -167,11 +167,11 @@ function Test-RunnerStatement {
     }
     if ($kind -ne 'release') {
       $pcs = @($o.pcs)
-      if ($o.pcs -isnot [array] -or $pcs.Count -lt 1 -or @($pcs | Where-Object { $_ -notin 'PC1', 'PC2' }).Count) { return New-RunnerResult $false 'pcs must be a list of PC1/PC2' }
+      if ($o.pcs -isnot [array] -or $pcs.Count -lt 1 -or @($pcs | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^[A-Za-z0-9][A-Za-z0-9-]{1,31}$' }).Count) { return New-RunnerResult $false 'pcs must be a list of host names' }
       if ($pcs -notcontains $Machine) { return New-RunnerResult $false "not for $Machine" }
     } else {
       $ro = @($o.rollout)
-      if ($o.rollout -isnot [array] -or $ro.Count -lt 1 -or @($ro | Where-Object { $_ -notin 'PC1', 'PC2' }).Count -or @($ro | Select-Object -Unique).Count -ne $ro.Count) { return New-RunnerResult $false 'rollout invalid' }
+      if ($o.rollout -isnot [array] -or $ro.Count -lt 1 -or @($ro | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^[A-Za-z0-9][A-Za-z0-9-]{1,31}$' }).Count -or @($ro | Select-Object -Unique).Count -ne $ro.Count) { return New-RunnerResult $false 'rollout invalid' }
       if ($ro -notcontains $Machine) { return New-RunnerResult $false "not for $Machine" }
       if (-not (Test-RunnerInt $o.soak_minutes 0 10080)) { return New-RunnerResult $false 'soak_minutes invalid' }
       if (@($State['failed']) -contains "release:$($o.seq)") { return New-RunnerResult $false 'this release seq failed before; never retried' }
@@ -192,7 +192,9 @@ function Test-RunnerStatement {
       if ($args_.Count -gt 32) { return New-RunnerResult $false 'too many args' }
       foreach ($a in $args_) { if ($a -isnot [string] -or $a.Length -gt 1024 -or $a -match '[\x00-\x1f]') { return New-RunnerResult $false 'args must be plain strings' } }
       if (-not (Test-RunnerInt $o.timeout_min 1 240)) { return New-RunnerResult $false 'timeout_min must be 1-240' }
-      if (-not (Test-RunnerInt $o.max_runs 1 100000)) { return New-RunnerResult $false 'max_runs must be >= 1' }
+      # runner v2 (owner 12-12): max_runs 0 = unlimited within the expiry; period_days N = max_runs per rolling N days
+      if (-not (Test-RunnerInt $o.max_runs 0 100000)) { return New-RunnerResult $false 'max_runs must be 0-100000 (0 = unlimited)' }
+      if (-not (Test-RunnerInt $o.period_days 0 366)) { return New-RunnerResult $false 'period_days must be 0-366 (0 = whole validity)' }
       # runner v2: who the steps run as, and which secret NAMES they may receive (both visible to the owner when signing)
       if ($o.run_as -isnot [string] -or $o.run_as -cnotin 'job', 'system') { return New-RunnerResult $false 'run_as must be "job" or "system"' }
       if ($o.secrets -isnot [array] -and $null -ne $o.secrets) { return New-RunnerResult $false 'secrets must be a list' }
@@ -205,7 +207,7 @@ function Test-RunnerStatement {
         if ([long]$o.seq -ne [long]$known) { if ([long]$o.seq -le $maxSeq) { return New-RunnerResult $false 'stale seq for this job id' } }
       } elseif ([long]$o.seq -le $maxSeq) { return New-RunnerResult $false 'seq not newer than the last one seen' }
       $runs = if ($State['job_runs'] -and $State['job_runs'][$o.id]) { [long]$State['job_runs'][$o.id] } else { 0 }
-      if ($null -ne $known -and [long]$o.seq -eq [long]$known -and $runs -ge [long]$o.max_runs) { return New-RunnerResult $false 'max_runs reached' }
+      if ($null -ne $known -and [long]$o.seq -eq [long]$known -and [long]$o.max_runs -gt 0 -and $runs -ge [long]$o.max_runs) { return New-RunnerResult $false 'max_runs reached' }
     } elseif ([long]$o.seq -le $maxSeq) { return New-RunnerResult $false 'seq not newer than the last one seen (replay or downgrade)' }
 
     return New-RunnerResult $true 'ok' $o

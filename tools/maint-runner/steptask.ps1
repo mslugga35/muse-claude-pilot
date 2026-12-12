@@ -8,7 +8,7 @@ param(
   [ValidatePattern('^MuseOps-Step-[a-z0-9-]{8,120}$')][string]$TaskName,
   [ValidateSet('job', 'system')][string]$RunAs,
   [ValidatePattern('^S-1-5-21-\d+-\d+-\d+-\d+$')][string]$JobSid,
-  [ValidatePattern('^[A-Za-z0-9._-]+\\museops-job-pc[12]$')][string]$JobUser,
+  [ValidatePattern('^[A-Za-z0-9._-]+\\museops-job-[a-z0-9][a-z0-9-]{0,19}$')][string]$JobUser,
   [string]$Node, [string]$Shim, [string]$Spec,
   [ValidateRange(1, 240)][int]$TimeoutMin = 60,
   [ValidatePattern('^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$')][string]$StartedAt

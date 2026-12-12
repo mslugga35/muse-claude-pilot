@@ -3,7 +3,7 @@
 # line {ok, reason}. It adds no checks of its own and never changes the verdict. Exit 0 = ok, 3 = refused.
 param(
   [Parameter(Mandatory)][string]$StatementPath, [Parameter(Mandatory)][string]$SignaturePath,
-  [Parameter(Mandatory)][string]$AllowedSigners, [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
+  [Parameter(Mandatory)][string]$AllowedSigners, [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]{1,31}$')][string]$Machine,
   [Parameter(Mandatory)][string]$StateFile, [Parameter(Mandatory)][ValidatePattern('^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')][string]$NowUtc
 )
 Set-StrictMode -Version 2
