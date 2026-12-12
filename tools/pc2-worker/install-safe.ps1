@@ -1,12 +1,16 @@
 # The ONE command the owner runs to install the isolated worker (2026-12-11). ADMIN Windows PowerShell 5.1.
 #   1. Snapshots the staged files once into an admin-only folder and checks them there (SHA-256 when -Expect*Hash is given;
 #      the lists must be JSON arrays of names). Every later step uses exactly those snapshot bytes.
-#   2. Runs preflight.ps1 (read-only; asks for the 3 keys) on the SAME project lists the installer will use, BEFORE anything is
+#   2. Asks for the 3 keys ONCE (hidden; keys typed ahead are cleared first, an empty or malformed entry is asked again), then
+#      runs preflight.ps1 (read-only) with them on the SAME project lists the installer will use, BEFORE anything is
 #      switched off. A failed preflight stops here and NOTHING is changed.
 #   3. Copies the snapshot repos.json / repos-deny.json into C:\ProgramData\MuseOps\<PC>\ (worker-identity.ps1 keeps them and
 #      sets their ACL: the worker reads, cannot change). The previous lists are kept and put back if the install fails.
-#   4. Runs worker-identity.ps1 -Machine <PC> -RestoreOld (it asks for the 3 keys again: the keys are not handed over between
-#      processes on purpose).
+#   4. Runs worker-identity.ps1 -Machine <PC> -RestoreOld with the SAME keys. Keys reach both child scripts only as 3 lines on
+#      their stdin (a private pipe; -KeysFromStdin): never on a command line, in a file, a log or a transcript. Until 2026-12-12 the
+#      installer asked again, and Enter presses made during the slow preflight sat in the console buffer and answered its hidden
+#      prompts with empty keys ("A key looks too short", exit 1, rollback). A failing child's exit code stops the run at once; its
+#      reason (-ResultFile, no key material) is shown with the rollback.
 #   Tasks: the isolated worker has its OWN task \MuseOps-<PC>Worker-Isolated. The owner's existing \MuseOps-<PC>Worker (it may run
 #   with a stored password that cannot be re-created) is NEVER unregistered or replaced: the installer only DISABLES it, a
 #   rollback only ENABLES it again (no password), and after a verified install it stays disabled as a zero-password way back.
@@ -106,6 +110,48 @@ $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 # The way back never needs a password: the owner's task is never removed, only disabled.
 $restoreCmd = "Disable-ScheduledTask -TaskName '$task'; Enable-ScheduledTask -TaskName '$ownerTask'; Start-ScheduledTask -TaskName '$ownerTask'"
+
+# Keys typed ahead (an Enter pressed while a slow step ran, the line end of a paste) wait in the console input buffer and would
+# answer the next hidden prompt at once. Cleared before every prompt. No console (tests): nothing to clear.
+function Clear-TypeAhead { try { $Host.UI.RawUI.FlushInputBuffer() } catch { } }
+function ConvertFrom-Secure([Security.SecureString]$S) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($S); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
+# The 3 keys, asked once. A too-short or wrongly shaped entry is asked again (3 tries) instead of failing the whole run.
+function Read-InstallKeys {
+  if ($TestMode -and $env:MUSEOPS_INSTALL_TEST_KEYS) {
+    $tk = @($env:MUSEOPS_INSTALL_TEST_KEYS.Split(',')); Remove-Item Env:MUSEOPS_INSTALL_TEST_KEYS
+    return @($tk | ForEach-Object { ConvertTo-SecureString $_ -AsPlainText -Force })
+  }
+  $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine]
+  $ask = @(
+    @("  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin.", '  Paste the Crosswalk key', $false),
+    @('  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.', '  Paste the Claude token', $false),
+    @("  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only.", '  Paste the GitHub token', $true))
+  foreach ($a in $ask) {
+    Write-Host $a[0]
+    $ok = $null
+    for ($try = 1; $try -le 3 -and -not $ok; $try++) {
+      Clear-TypeAhead
+      $k = Read-Host -AsSecureString $a[1]
+      $why = if ($k.Length -lt 20) { 'too short (empty or cut off)' } elseif ($a[2] -and -not (Test-GitHubTokenShape (ConvertFrom-Secure $k))) { 'not a fine-grained GitHub token (github_pat_...)' } else { $null }
+      if ($why) { $k.Dispose(); Write-Host "    That key is $why. Paste it again." -ForegroundColor Yellow } else { $ok = $k }
+    }
+    if (-not $ok) { Write-Host '  No valid key after 3 tries.' -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
+    $ok
+  }
+}
+# Runs a child script with the keys on its stdin (a private pipe). Its output still goes to this console, live. Returns its exit
+# code. -NonInteractive: a child that tried to prompt anyway fails at once instead of waiting or reading this pipe.
+function Invoke-WithKeys([string]$File, [string[]]$ArgList, [object[]]$Keys) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $ps
+  $psi.Arguments = (@('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$File`"") + @($ArgList | ForEach-Object { "`"$_`"" })) -join ' '
+  $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true
+  $p = [Diagnostics.Process]::Start($psi)
+  $null = $p.Handle # PS 5.1: without touching Handle, ExitCode can stay empty after the process ends
+  try { foreach ($k in $Keys) { $p.StandardInput.WriteLine((ConvertFrom-Secure $k)) } } catch { } finally { try { $p.StandardInput.Close() } catch { } }
+  $p.WaitForExit()
+  return $p.ExitCode
+}
 
 # SID of a task principal ("user", "MACHINE\user" or a SID). $null when it does not resolve.
 function Get-PrincipalSid([string]$UserId) {
@@ -288,8 +334,9 @@ if (-not $outcome) {
   $pfRepos = $snap['repos.json'].Path
   $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { Join-Path $stage 'no-repos-deny.json' }
   $noDeny = @(if ($NoDenyList) { '-NoDenyList' })
-  & $ps -NoProfile -ExecutionPolicy Bypass -File $preflight -Machine $Machine -Repos $pfRepos -Deny $pfDeny @noDeny
-  $pfCode = $LASTEXITCODE
+  Step 'Keys (asked ONCE; used by the preflight and the installer, never saved or shown)'
+  $keys = @(Read-InstallKeys)
+  $pfCode = Invoke-WithKeys $preflight (@('-Machine', $Machine, '-Repos', $pfRepos, '-Deny', $pfDeny, '-KeysFromStdin') + $noDeny) $keys
   if ($pfCode -ne 0) {
     Write-Host "  Preflight failed (exit $pfCode). Nothing was switched off or changed." -ForegroundColor Red
     Show-StateSafe 'now'
@@ -329,12 +376,16 @@ if (-not $outcome) {
     if (-not $snap['repos-deny.json']) {
       foreach ($p in (Join-Path $base 'repos-deny.json'), (Join-Path $seedDir 'repos-deny.json')) { if (Test-Path -LiteralPath $p) { throw "$p appeared after the preflight; run this again so it is checked" } }
     }
-    Step "Install: $installer -Machine $Machine -RestoreOld (it asks for the 3 keys again)"
+    Step "Install: $installer -Machine $Machine -RestoreOld (uses the keys from the start; nothing to type)"
     # Second-level precision is enough: worker log lines carry ISO timestamps; 2 s of slack for clock rounding.
     $installStartUtc = (Get-Date).ToUniversalTime().AddSeconds(-2)
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Machine $Machine -RestoreOld @noDeny
-    $instCode = $LASTEXITCODE
-    if ($instCode -ne 0) { throw "the installer failed (exit $instCode)" }
+    $instResult = Join-Path $stage 'installer-failure.txt'
+    $instCode = Invoke-WithKeys $installer (@('-Machine', $Machine, '-RestoreOld', '-KeysFromStdin', '-ResultFile', $instResult) + $noDeny) $keys
+    foreach ($k in $keys) { $k.Dispose() }; $keys = $null
+    if ($instCode -ne 0) {
+      $why = if (Test-Path -LiteralPath $instResult) { (Get-Content -LiteralPath $instResult -Raw).Trim() } else { 'no reason recorded (see the red lines above)' }
+      throw "the installer failed (exit $instCode): $why"
+    }
     Step 'Verify (worker health, not job length)'
     $health = Test-WorkerHealth $installStartUtc
     Show-StateSafe 'after'

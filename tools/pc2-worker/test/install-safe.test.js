@@ -45,8 +45,10 @@ function setup({ owner = true } = {}) {
   mkdirSync(join(d, 'seed')); writeFileSync(join(d, 'seed', 'repos.json'), '["a"]'); // the owner's seed project list
   writeFileSync(join(d, 'seed', 'repos-deny.json'), '["denied"]');
   // Fake preflight: records the call and its arguments; ZZ_PREFLIGHT=fail makes it fail.
-  writeFileSync(join(d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny)
+  writeFileSync(join(d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny, [switch]$KeysFromStdin)
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine $Repos $Deny"
+$got = if ($KeysFromStdin) { @(1..3 | ForEach-Object { [Console]::In.ReadLine() }) } else { @() }
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight-keys stdin=$KeysFromStdin match=$(($got -join ',') -eq $env:ZZ_KEYS)"
 if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
 'PREFLIGHT PASS'; exit 0
 `);
@@ -58,7 +60,7 @@ if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
   writeFileSync(join(d, 'worker-hung.ps1'), 'Start-Sleep -Seconds 120\r\n');
   writeFileSync(join(d, 'worker-silent-ok.ps1'), 'exit 0\r\n');
   writeFileSync(join(d, 'worker-ok.ps1'), `Add-Content -LiteralPath '${wlog}' -Value ('{"ts":"' + (Get-Date).ToUniversalTime().ToString('o') + '","event":"CHECK","outcome":"NO_HARNESS_TASKS"}')\r\n`);
-  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld, [switch]$Remove, [switch]$NoDenyList)
+  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld, [switch]$Remove, [switch]$NoDenyList, [switch]$KeysFromStdin, [string]$ResultFile)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $env:ZZ_DIR 'register.ps1')
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer $Machine RestoreOld=$RestoreOld Remove=$Remove"
@@ -71,6 +73,8 @@ if ($Remove) {
   'Fully removed (simulated).'; exit 0
 }
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-flags NoDenyList=$NoDenyList"
+$got = if ($KeysFromStdin) { @(1..3 | ForEach-Object { [Console]::In.ReadLine() }) } else { @() }
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-keys stdin=$KeysFromStdin match=$(($got -join ',') -eq $env:ZZ_KEYS) resultfile=$([bool]$ResultFile)"
 # Like worker-identity.ps1: the owner's task is DISABLED (never removed) before anything else.
 if (Get-ScheduledTask -TaskName $env:ZZ_OWNER -ErrorAction SilentlyContinue) { Disable-ScheduledTask -TaskName $env:ZZ_OWNER | Out-Null }
 function Register-Worker([string]$Action) { Register-Dummy $env:ZZ_TASK $Action $env:ZZ_MARK; Start-ScheduledTask -TaskName $env:ZZ_TASK }
@@ -78,7 +82,7 @@ switch ($env:ZZ_INSTALL) {
   'success-long-job' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-long-job.ps1'); 'DONE (simulated; a real job started)'; exit 0 }
   'worker-hung' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-hung.ps1'); 'DONE (simulated; the worker hangs)'; exit 0 }
   'worker-silent-ok' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-silent-ok.ps1'); 'DONE (simulated; ends 0, logs nothing)'; exit 0 }
-  'fail-after-disable' { 'FAILED: isolation proof (simulated)'; exit 1 }
+  'fail-after-disable' { if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, 'isolation proof (simulated)') }; 'FAILED: isolation proof (simulated)'; exit 1 }
   'owner-deleted' { Unregister-ScheduledTask -TaskName $env:ZZ_OWNER -Confirm:$false; 'FAILED (simulated; something else removed the owner task)'; exit 1 }
   'worker-disabled' { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK; Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; exit 0 }
   'success' {
@@ -114,12 +118,15 @@ function state(task) {
   return r.stdout.trim();
 }
 
+// Fake keys (not secrets). install-safe.ps1 reads them once (TestMode env) and hands them to both children on stdin.
+// The GitHub-shaped fake is assembled at runtime so secret scanners do not flag a test literal.
+const TEST_KEYS = ['zzfake-crosswalk-key-000000000000', 'zzfake-claude-token-00000000000', 'github' + '_pat_zzfake0000000000000000000'].join(',');
 function runSafe(ctx, { preflight = 'pass', install = 'success', extra = [], rePin = false, wait = '2', verify = '1', remove = 'ok' } = {}) {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installSafe, '-Machine', 'PC2', '-TestMode',
     '-TaskName', ctx.task, '-OwnerTaskName', ctx.ownerTask, '-WorkerUser', 'zztest-nobody', '-BaseDir', join(ctx.d, 'base'), '-InstallerScript', join(ctx.d, 'fake-installer.ps1'),
     '-PreflightScript', join(ctx.d, 'fake-preflight.ps1'), '-OwnerLogFile', ctx.log, '-TestWorkerDescription', MARK, '-WorkerLogFile', join(ctx.d, 'worker.log'),
     '-TaskBackupDir', join(ctx.d, 'task-backups'), '-SeedDir', join(ctx.d, 'seed'), '-WaitMinutes', wait, '-VerifyMinutes', verify, ...(rePin ? ['-ClaudeHome', join(ctx.d, 'home', '.claude'), '-BackupRoot', join(ctx.d, 'pbak')] : ['-NoRePin']), ...extra];
-  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_OWNER: ctx.ownerTask, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install, ZZ_REMOVE: remove }, timeout: 300000 });
+  const r = spawnSync('powershell.exe', args, { encoding: 'utf8', env: { ...process.env, ZZ_DIR: ctx.d, ZZ_TASK: ctx.task, ZZ_OWNER: ctx.ownerTask, ZZ_ACTION: ctx.action, ZZ_MARK: MARK, ZZ_PREFLIGHT: preflight, ZZ_INSTALL: install, ZZ_REMOVE: remove, ZZ_KEYS: TEST_KEYS, MUSEOPS_INSTALL_TEST_KEYS: TEST_KEYS }, timeout: 300000 });
   const calls = existsSync(join(ctx.d, 'calls.txt')) ? readFileSync(join(ctx.d, 'calls.txt'), 'utf8') : '';
   return { code: r.status, out: `${r.stdout}${r.stderr}`, calls };
 }
@@ -148,6 +155,8 @@ test('install-safe (2): installer FAIL after disabling the owner task => rollbac
     assert.match(r.out, /RESULT: ROLLED BACK \(your own worker is running again\)/);
     ownerIs(ctx, /^(Ready|Running)\|/);
     assert.match(r.calls, /installer PC2 RestoreOld=True/);
+    // 2026-12-12: the child's own failure reason is shown with the rollback (it was lost before).
+    assert.match(r.out, /the installer failed \(exit 1\): isolation proof \(simulated\)/);
     // (4) repeated run after a rollback: installs normally this time; the owner task stays registered, DISABLED.
     const again = runSafe(ctx, { install: 'success' });
     assert.equal(again.code, 0, again.out);
@@ -166,6 +175,11 @@ test('install-safe (3)+(4): SUCCESS => INSTALLED (own -Isolated task; owner task
     const r = runSafe(ctx, { extra });
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /RESULT: INSTALLED/);
+    // Keys asked ONCE: both children got exactly the same 3 keys on stdin; none of them on a command line, in calls or output.
+    assert.match(r.calls, /preflight-keys stdin=True match=True/);
+    assert.match(r.calls, /installer-keys stdin=True match=True resultfile=True/);
+    for (const k of TEST_KEYS.split(',')) { assert.ok(!r.out.includes(k), 'a key was printed'); assert.ok(!r.calls.replace(/^preflight-keys.*$|^installer-keys.*$/gm, '').includes(k), 'a key was passed as an argument'); }
+    assert.doesNotMatch(r.out, /asks for the 3 keys again/);
     assert.equal(readFileSync(join(ctx.d, 'base', 'repos-deny.json'), 'utf8'), '["secret"]');
     assert.match(r.calls, /preflight PC2 \S+\\install-stage-[0-9a-f]{32}\\repos\.json \S+\\install-stage-[0-9a-f]{32}\\repos-deny\.json/, 'the preflight checks the checked SNAPSHOT of the staged lists');
     assert.ok(!readFileSync(join(ctx.d, 'calls.txt'), 'utf8').includes(staged), 'never the staged originals');
@@ -265,7 +279,7 @@ test('install-safe: the new worker is running but HUNG (no log) => automatic rem
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /FAILED: task .+ is running but its log shows no CHECK or RUN_START since the install/);
-    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\n(?:installer-flags .*\r?\n)?installer PC2 RestoreOld=False Remove=True/, 'install, then the automatic -Remove');
+    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\n(?:installer-flags .*\r?\n)?(?:installer-keys .*\r?\n)?installer PC2 RestoreOld=False Remove=True/, 'install, then the automatic -Remove');
     assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
     assert.doesNotMatch(r.out, /ROLLBACK INCOMPLETE/);
     ownerIs(ctx, /^(Ready|Running)\|/);
@@ -337,6 +351,22 @@ test('install-safe: the new worker ends 0 but logs nothing => not healthy, autom
     assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
     ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
+});
+
+test('installer key prompts: no second prompt in the wrapper path; typed-ahead keys are cleared before every hidden prompt (static)', () => {
+  const dir = dirname(installSafe);
+  const w = readFileSync(join(dir, 'worker-identity.ps1'), 'utf8');
+  const p = readFileSync(join(dir, 'preflight.ps1'), 'utf8');
+  const s = readFileSync(installSafe, 'utf8');
+  for (const [name, src] of [['worker-identity', w], ['preflight', p], ['install-safe', s]]) {
+    const lines = src.split(/\r?\n/);
+    lines.forEach((l, i) => { if (/Read-Host -AsSecureString/.test(l)) assert.match(lines[i - 1], /Clear-TypeAhead|FlushInputBuffer/, `${name}:${i + 1} prompts without clearing typed-ahead keys`); });
+  }
+  assert.match(s, /Invoke-WithKeys \$installer .*'-KeysFromStdin'/);
+  assert.match(s, /Invoke-WithKeys \$preflight .*'-KeysFromStdin'/);
+  assert.doesNotMatch(s, /& \$ps [^\n]*-File \$(installer|preflight)/, 'a child that inherits the console would prompt again');
+  assert.match(s, /RedirectStandardInput = \$true/);
+  assert.doesNotMatch(s, /RedirectStandardOutput = \$true[^\n]*\n[^\n]*Invoke-WithKeys/);
 });
 
 test('install-safe.ps1 never registers or unregisters any task; worker-identity.ps1 never registers/unregisters the owner task (static)', () => {
@@ -513,7 +543,7 @@ test('install-safe: a deny list that appears after the preflight stops the insta
   try {
     rmSync(join(ctx.d, 'seed', 'repos-deny.json')); // no deny list at the preflight (as with -NoDenyList)
     // The fake preflight creates the seed deny list while it runs (a list the preflight never saw).
-    writeFileSync(join(ctx.d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny)
+    writeFileSync(join(ctx.d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny, [switch]$KeysFromStdin)
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine"
 Set-Content -LiteralPath (Join-Path $env:ZZ_DIR 'seed\\repos-deny.json') -Value '["late"]'
 exit 0
@@ -565,7 +595,7 @@ test('install-safe F5: -NoDenyList reaches the preflight and the installer; defa
     const ctx2 = setup();
     try {
       rmSync(join(ctx2.d, 'seed', 'repos-deny.json'));
-      writeFileSync(join(ctx2.d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny, [switch]$NoDenyList)
+      writeFileSync(join(ctx2.d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny, [switch]$KeysFromStdin, [switch]$NoDenyList)
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight NoDenyList=$NoDenyList"
 exit 0
 `);

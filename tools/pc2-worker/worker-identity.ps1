@@ -28,8 +28,18 @@
 # Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
 # -NoDenyList: install even without repos-deny.json (excluded private repositories are then NOT checked). Without it, a missing
 # deny list stops the install before anything changes.
-param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld, [switch]$NoDenyList)
+# -KeysFromStdin (install-safe.ps1): the 3 keys arrive as 3 lines on stdin (a private pipe from the wrapper, which asked for them
+# once), never on the command line, in a file or in a log. -ResultFile: on failure the reason (no key material) is written there,
+# so the wrapper can show the real cause next to its rollback.
+param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld,
+  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList)
 $ErrorActionPreference = 'Stop'
+function Save-FailureReason([string]$Why) { if ($ResultFile) { try { [IO.File]::WriteAllText($ResultFile, $Why) } catch { } } }
+# Any error outside the install's own try/catch (checks before anything changes) still reports its reason, then stops (exit 1).
+trap { Save-FailureReason $_.Exception.Message; break }
+# Keys typed ahead (an Enter pressed while a slow step ran, or the line end of a paste) wait in the console's input buffer and
+# would answer the next hidden prompt at once with an empty value. Clear them before every prompt. No console: nothing to clear.
+function Clear-TypeAhead { try { $Host.UI.RawUI.FlushInputBuffer() } catch { } }
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
 $user = "museops-$($Machine.ToLower())"
 $task = "MuseOps-${Machine}Worker-Isolated"   # = (Get-WorkerTaskNames $Machine).Worker in proof-lib.ps1
@@ -224,11 +234,24 @@ if ($Update) {
 Step 'The worker''s own keys (hidden prompts; never shown or saved in plain text)'
 $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine] # must equal lib.js WORKER_VIA (peer-review trust)
 Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin."
+if ($KeysFromStdin) {
+  Write-Host '  (the keys you entered once at the start are used; nothing to type here)'
+  $k1, $k2, $k3 = foreach ($i in 1..3) {
+    $line = [Console]::In.ReadLine()
+    if ($null -eq $line) { throw 'The wrapper handed over fewer than 3 keys. Nothing changed.' }
+    ConvertTo-SecureString $line.Trim() -AsPlainText -Force
+    $line = $null
+  }
+} else {
+Clear-TypeAhead
 $k1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
 Write-Host '  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.'
+Clear-TypeAhead
 $k2 = Read-Host -AsSecureString '  Paste the Claude token'
 Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only."
+Clear-TypeAhead
 $k3 = Read-Host -AsSecureString '  Paste the GitHub token'
+}
 foreach ($k in $k1, $k2, $k3) { if ($k.Length -lt 20) { throw 'A key looks too short. Nothing changed.' } }
 $ghShape = Test-GitHubTokenShape (& $plain $k3)
 if (-not $ghShape) { throw 'The GitHub token must be a fine-grained token (starts with github_pat_). Nothing changed.' }
@@ -521,6 +544,7 @@ try {
     Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
     Write-Host "FAILED: $failure" -ForegroundColor Red
     Write-Host 'The worker is switched off; its keys are kept. Fix the cause and run the same command again.'
+    Save-FailureReason $failure
     exit 1
   }
   if ($registered) { Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue }
@@ -541,6 +565,7 @@ try {
   }
   Write-Host "FAILED: $failure" -ForegroundColor Red
   Write-Host "The worker user is disabled and $task is removed or switched off. Fix the cause and run this again (it reuses the user)."
+  Save-FailureReason $failure
   exit 1
 } finally {
   $pwPlain = $null; $pw = $null; $k1 = $null; $k2 = $null; $k3 = $null

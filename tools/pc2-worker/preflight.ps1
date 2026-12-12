@@ -19,6 +19,8 @@ param(
   [string]$Repos,
   [string]$Deny,
   [switch]$NoDenyList,
+  # install-safe.ps1: the 3 keys arrive as 3 lines on stdin (a private pipe; the owner types them once), never as arguments.
+  [switch]$KeysFromStdin,
   # Test only (rejected unless -TestMode): fake claude, gh and board script. Fake keys come from the environment variable
   # MUSEOPS_PREFLIGHT_TEST_KEYS (3 comma-separated values; TestMode only, removed at once), never from the command line.
   [switch]$TestMode,
@@ -56,17 +58,23 @@ try {
   else { Fail "no repos-deny.json at $Deny (pass -NoDenyList only if you accept that excluded private repositories are not checked)" }
 
   # Keys: same wording and order as worker-identity.ps1.
-  if ($TestMode -and $env:MUSEOPS_PREFLIGHT_TEST_KEYS) {
+  if ($KeysFromStdin) {
+    $k1, $k2, $k3 = foreach ($i in 1..3) { $line = [Console]::In.ReadLine(); if ($null -eq $line) { throw 'The wrapper handed over fewer than 3 keys.' }; $line.Trim() }
+    $line = $null
+  } elseif ($TestMode -and $env:MUSEOPS_PREFLIGHT_TEST_KEYS) {
     $tk = @($env:MUSEOPS_PREFLIGHT_TEST_KEYS.Split(',')); Remove-Item Env:MUSEOPS_PREFLIGHT_TEST_KEYS
     if ($tk.Count -ne 3) { throw 'MUSEOPS_PREFLIGHT_TEST_KEYS needs exactly 3 comma-separated values.' }
     $k1, $k2, $k3 = $tk; $tk = $null
   } else {
     $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine]
     Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin."
+    try { $Host.UI.RawUI.FlushInputBuffer() } catch { }
     $s1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
     Write-Host '  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.'
+    try { $Host.UI.RawUI.FlushInputBuffer() } catch { }
     $s2 = Read-Host -AsSecureString '  Paste the Claude token'
     Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only."
+    try { $Host.UI.RawUI.FlushInputBuffer() } catch { }
     $s3 = Read-Host -AsSecureString '  Paste the GitHub token'
     $plain = { param($s) $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
     $k1 = & $plain $s1; $k2 = & $plain $s2; $k3 = & $plain $s3
