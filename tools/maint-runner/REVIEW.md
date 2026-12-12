@@ -84,7 +84,21 @@ that happens only when the owner runs `setup-maint.ps1` as admin.
 | R2-09 | Medium | FIXED: full RESULT line matched; only fixed labels are reported. |
 | R2-10 | Medium | FIXED: per-call staging removed in `finally` for every function. |
 
+## Codex round 3 (50be718, diff-only, last round under the 3-round cap): REQUEST CHANGES, 5 findings. Disposition
+| id | sev | disposition |
+|---|---|---|
+| R3-01 | High | FIXED: Stop waits up to 60 s for a host that already wrote its result to exit before it classifies the run. |
+| R3-02 | High | FIXED: the outcome Task Scheduler recorded is persisted in the endpoint record BEFORE the task is stopped/unregistered; Start reconciles any finished task nobody stopped before it decides. |
+| R3-03 | High | FIXED: the host beats during the recovery rollback; the broker deadline counts the rollback twice. |
+| R3-04 | High | FIXED: containment matches the job account's SID (GetOwnerSid), not a user name. |
+| R3-05 | High | FIXED: a host failure exits 20 (not a job verdict); the endpoint keeps that run pending recovery. |
+| concern | - | Host and job children share the job principal, so the exit code is a strong signal but not an independent trust boundary (R2-02 residual). A per-run supervisor principal would close it. |
+| concern | - | Production ACLs, Task Scheduler and process cleanup are exercised only by the owner's acceptance run (tests use fakes). The forged-status test now writes the forged file through the Start adapter. |
+
+**The round-3 fixes (after 50be718) have had no independent review: the 3-round cap is reached.** They need PC1 and the
+Security Engineer before the owner approves the commit.
+
 ## Evidence
-Tests: `node --test tools/maint-runner/test/*.test.js` (Windows: 70, all run; WSL as root: 41 pass, 22 skip (PowerShell and
+Tests: `node --test tools/maint-runner/test/*.test.js` (Windows: 70 maint-runner tests, all run, plus the 2 repo-wide ps1 parse tests; WSL as root: 45 pass, 25 skip (PowerShell and
 root-refused maint-op); WSL as a normal user: linux.test.js 5 pass). Whole repo `npm test` locally: the 5 pre-existing temp-ACL
 failures in isolation-remediate.test.js / review-findings.test.js (same on main 6d9a68a; they pass in CI).

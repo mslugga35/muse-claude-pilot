@@ -18,6 +18,8 @@ import { redactWith } from './journal.js';
 import { runScriptJob, rollbackOnly } from './runner.js';
 
 export const EXIT = Object.freeze({ succeeded: 0, failed: 10, 'rolled-back': 11, 'rollback-failed': 12 });
+/** The host itself broke (not a job verdict): the endpoint keeps the run pending recovery instead of recording a result. */
+export const HOST_ERROR_EXIT = 20;
 
 function writeStatus(work, s) {
   const f = path.join(work, 'status.json');
@@ -39,7 +41,7 @@ export async function hostRun(runDir, { tickMs } = {}) {
   if (spec.recover === true) {
     // The endpoint saw the previous start of this hash never finish (crash, reboot, stopped): roll back first.
     writeStatus(work, { ...base, state: 'running', reason: 'recovering an interrupted run: rollback first' });
-    const rb = await rollbackOnly({ manifest, hash, workDir: work, files, secrets, redact, interp });
+    const rb = await rollbackOnly({ manifest, hash, workDir: work, files, secrets, redact, interp, tickMs, onTick: () => writeStatus(work, { ...base, state: 'running', reason: 'recovery rollback' }) });
     const retry = rb.state === 'rolled-back' && manifest.retry_on_interrupt === true && attempt <= (manifest.max_attempts || 2);
     if (!retry) { const s = { ...base, state: rb.state, reason: rb.reason, finished_at: new Date().toISOString() }; writeStatus(work, s); return s; }
   }
@@ -51,5 +53,5 @@ export async function hostRun(runDir, { tickMs } = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  hostRun(process.argv[2]).then((r) => { process.exitCode = EXIT[r.state] ?? EXIT.failed; }, (e) => { console.error(`job-host: ${String(e.message).slice(0, 200)}`); process.exitCode = EXIT.failed; });
+  hostRun(process.argv[2]).then((r) => { process.exitCode = EXIT[r.state] ?? EXIT.failed; }, (e) => { console.error(`job-host: ${String(e.message).slice(0, 200)}`); process.exitCode = HOST_ERROR_EXIT; });
 }

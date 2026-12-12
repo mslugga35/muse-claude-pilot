@@ -148,7 +148,12 @@ test('broker endpoint executor: the result is the endpoint exit-code verdict, no
   const m = scriptManifest({ id: 'ep-forged', steps: { run: node('1') } });
   fs.writeFileSync(path.join(e.jobs, 'ep-forged.json'), JSON.stringify(m));
   fs.writeFileSync(path.join(e.jobs, 'ep-forged.approval.json'), JSON.stringify(approveRoutine(e.board, e.vdir, m)));
-  await e.run({ privileged: async (op) => (op === 'Stop-ApprovedJob' ? { state: 'stopped', result: 'interrupted', reason: 'host still running (exit 267009)' } : { state: 'started', attempt: 1 }) });
+  await e.run({ privileged: async (op, hash) => {
+    if (op === 'Stop-ApprovedJob') return { state: 'stopped', result: 'interrupted', reason: 'host still running (exit 267009)' };
+    const w = path.join(e.runs, hash, 'work'); fs.mkdirSync(w, { recursive: true }); // the job forges a finished status
+    fs.writeFileSync(path.join(w, 'status.json'), JSON.stringify({ hash, state: 'succeeded', attempt: 1, finished_at: 'x', heartbeat_at: new Date().toISOString() }));
+    return { state: 'started', attempt: 1 };
+  } });
   assert.equal(e.j().read(manifestHash(m)).state, 'queued', 'a forged "succeeded" file does not count');
 });
 
@@ -165,4 +170,11 @@ test('strict UTF-8 scripts: UTF-16 or NUL-bearing sources are refused before any
   assert.throws(() => strictText(Buffer.from('a\u0000b')), /NUL/);
   assert.throws(() => strictText(Buffer.from([0xc3, 0x28])));
   assert.equal(strictText(Buffer.from('\uFEFFok')), 'ok');
+});
+
+test('job host: a host failure exits 20 (not a job verdict), so the endpoint keeps the run pending recovery', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('../job-host.js', import.meta.url)), path.join(tmpDir('nohost'), 'missing')], { encoding: 'utf8' });
+  assert.equal(r.status, 20);
 });

@@ -239,7 +239,9 @@ async function runViaEndpoint({ hash, manifest, record, deps, beat }) {
   if (res.state !== 'started') return res;
   const attempt = Number(res.attempt) || 1;
   const steps = Object.values(manifest.steps);
-  const deadline = Date.now() + (steps.reduce((a, st) => a + (st.timeout_sec || manifest.timeout_sec || 3600), 0) + 300) * 1000;
+  const stepSec = (st) => st.timeout_sec || manifest.timeout_sec || 3600;
+  // a recovery start can run the rollback twice (rollback first, then again after a failed retry)
+  const deadline = Date.now() + (steps.reduce((a, st) => a + stepSec(st), 0) + (manifest.steps.rollback ? stepSec(manifest.steps.rollback) : 0) + 300) * 1000;
   const graceMs = deps.hostGraceMs ?? 180000; // no host heartbeat for this long = the host itself is hung
   const t0 = Date.now();
   let why = null;

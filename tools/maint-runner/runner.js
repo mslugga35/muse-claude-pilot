@@ -160,8 +160,8 @@ export async function runScriptJob({ manifest, hash, workDir, files, secrets = {
 }
 
 /** Rollback only, after an interrupted run (crash, reboot). */
-export async function rollbackOnly({ manifest, hash, workDir, files, secrets, redact, interp }) {
+export async function rollbackOnly({ manifest, hash, workDir, files, secrets, redact, interp, onTick, tickMs }) {
   if (!manifest.steps.rollback) return { state: 'failed', reason: 'interrupted; no rollback step' };
-  const r = await runStep({ name: 'rollback', step: manifest.steps.rollback, file: files.rollback, env: { ...baseEnv(), ...secrets, MAINT_JOB_ID: manifest.id, MAINT_JOB_HASH: hash, MAINT_STEP: 'rollback', MAINT_WORK_DIR: workDir }, workDir, timeoutSec: manifest.steps.rollback.timeout_sec || manifest.timeout_sec || 3600, redact, interp });
+  const r = await runStep({ name: 'rollback', step: manifest.steps.rollback, file: files.rollback, env: { ...baseEnv(), ...secrets, MAINT_JOB_ID: manifest.id, MAINT_JOB_HASH: hash, MAINT_STEP: 'rollback', MAINT_WORK_DIR: workDir }, workDir, timeoutSec: manifest.steps.rollback.timeout_sec || manifest.timeout_sec || 3600, redact, interp, onTick, tickMs });
   return r.exit === 0 && !r.timedOut ? { state: 'rolled-back', reason: 'interrupted; rolled back' } : { state: 'rollback-failed', reason: 'interrupted; ROLLBACK FAILED' };
 }

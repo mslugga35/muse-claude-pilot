@@ -322,3 +322,17 @@ test('JEA Install-WorkerRelease: "NOT INSTALLED (nothing was changed)" maps to f
   const x = release(fakeInstaller('INSTALLED but here is a token placeholder crosswalk value', 0));
   assert.equal(x.call('Install-WorkerRelease').reason, 'installer: INSTALLED');
 });
+
+test('JEA: a finished task nobody stopped is reconciled on the next Start (outcome recorded first); host error exit 20 stays pending', { skip }, () => {
+  const m = { schema: 'museops.job/1', id: 'jea-recon', description: 'demo', author: 'PC2', machines: ['PC2'], risk_class: 'routine', privilege: 'user', kind: 'script', expires: '2026-12-31T00:00:00Z', steps: { run: { interpreter: 'node', source: { inline: '1' } } } };
+  const e = endpoint(m);
+  assert.equal(e.call('Start-ApprovedJob').state, 'started');
+  const tk = e.fakeTasks(); tk['MuseOps-Job-Run'].state = 'Ready'; tk['MuseOps-Job-Run'].last_result = 0; fs.writeFileSync(path.join(e.root, 'fake-tasks.json'), JSON.stringify(tk)); // broker crashed before Stop
+  const r = e.call('Start-ApprovedJob');
+  assert.equal(r.state, 'succeeded', r.raw); assert.equal(r.replay, true); assert.equal(e.fakeTasks()['MuseOps-Job-Run'], undefined);
+  const f = endpoint({ ...m, id: 'jea-hosterr' });
+  assert.equal(f.call('Start-ApprovedJob').state, 'started');
+  const t2 = f.fakeTasks(); t2['MuseOps-Job-Run'].state = 'Ready'; t2['MuseOps-Job-Run'].last_result = 20; fs.writeFileSync(path.join(f.root, 'fake-tasks.json'), JSON.stringify(t2));
+  const s = f.call('Stop-ApprovedJob');
+  assert.equal(s.result, 'interrupted'); assert.equal(f.call('Start-ApprovedJob').attempt, 2, 'restarted in recovery mode');
+});
