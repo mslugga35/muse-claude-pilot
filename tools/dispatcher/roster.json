@@ -1,0 +1,9 @@
+{
+  "about": "Dispatcher roster (stage 3 shadow run). Who can own routed tasks. 'agent' is the routing id (PC1, PC2, Muse); several entries may share one agent (an agent is available if any of its entries is). 'wakeable': it wakes on its own when a task is addressed to it. 'lastSeen': 'worker-state' = the PC2 worker's state.json modification time. No secrets here. Change by PR.",
+  "agents": [
+    { "label": "Muse", "agent": "Muse", "class": "muse", "machine": null, "wakeable": true },
+    { "label": "Claude Code PC1", "agent": "PC1", "class": "claude", "machine": "PC1", "wakeable": false },
+    { "label": "Claude Code PC2", "agent": "PC2", "class": "claude", "machine": "PC2", "wakeable": false },
+    { "label": "Pilot Harness (Claude Code PC2)", "agent": "PC2", "class": "claude", "machine": "PC2", "wakeable": false, "lastSeen": "worker-state" }
+  ]
+}
