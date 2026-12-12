@@ -16,6 +16,8 @@ import { mentionsEmployer } from '../pc2-worker/isolation.js';
 export const REQUEST_SCHEMA = 'museops.request/2';
 const REQ_KEYS = ['schema', 'request_id', 'statement', 'owner_signature', 'author', 'reviews'];
 const MAX_STATEMENT = 65536;
+/** Environment names that change what an interpreter loads or where it looks: never usable as secret names. */
+export const LOADER_ENV = /^(PATH|PATHEXT|COMSPEC|SYSTEMROOT|WINDIR|TEMP|TMP|PSMODULEPATH|NODE_[A-Z0-9_]*|PYTHON[A-Z0-9_]*|PERL[A-Z0-9_]*|RUBY[A-Z0-9_]*|BASH_ENV|ENV|LD_[A-Z0-9_]*|DYLD_[A-Z0-9_]*|GIT_[A-Z0-9_]*)$/;
 
 const exactKeys = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
 const sigEntry = (e) => exactKeys(e, ['principal', 'signature']) && typeof e.principal === 'string' && typeof e.signature === 'string';
@@ -57,10 +59,12 @@ export async function verifyRequest({ bytes, requestId, policy, journal, now, sc
   let st;
   try { st = parseJson(statementBytes); } catch { return fail('BAD_STATEMENT', 'statement is not strict JSON'); }
   if (!st || st.kind !== 'job' || typeof st.id !== 'string' || !Number.isSafeInteger(st.seq)) return fail('BAD_STATEMENT', 'only job statements run here');
+  // case-SENSITIVE here (the PowerShell match is not): one canonical id per job for the seq, run and disable ledgers
+  if (!/^[a-z][a-z0-9-]{2,63}$/.test(st.id)) return fail('BAD_STATEMENT', 'job id must be lowercase [a-z][a-z0-9-]{2,63}');
   if (strings(st).some(mentionsEmployer)) return fail('EMPLOYER_ISOLATED', 'the statement names employer / job-search resources');
   if (!(policy.allowed_repos || []).includes(st.repo)) return fail('REPO_NOT_ALLOWED', `repo ${st.repo} is not in the policy's allowed_repos`);
   for (const s of Array.isArray(st.secrets) ? st.secrets : []) {
-    if (typeof s !== 'string' || s.startsWith('MAINT_') || !Object.hasOwn(policy.secrets || {}, s)) return fail('SECRET_NOT_DECLARED', `secret ${s} is not declared in the policy`);
+    if (typeof s !== 'string' || s.startsWith('MAINT_') || LOADER_ENV.test(s) || !Object.hasOwn(policy.secrets || {}, s)) return fail('SECRET_NOT_DECLARED', `secret ${s} is not declared in the policy (or names a loader variable)`);
   }
   if (journal.disabledSeq(st.id) >= st.seq) return fail('JOB_DISABLED', `job ${st.id} is disabled after a failed rollback; a newer signed seq is needed`);
 

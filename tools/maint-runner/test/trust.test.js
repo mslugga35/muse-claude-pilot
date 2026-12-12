@@ -62,10 +62,11 @@ test('M2: per-run ACL plan: the job account gets this run only (steps read, work
   const plan = runAclPlan({ runDir, runAs: 'job', jobSid: JOB_SID });
   assert.ok(plan.every((e) => e.path.startsWith(runDir)));
   const g = Object.fromEntries(plan.map((e) => [path.basename(e.path), e.grants.filter((x) => x.includes(JOB_SID))]));
-  assert.deepEqual(g, { 'req-1-a1': [`*${JOB_SID}:(RX)`], steps: [`*${JOB_SID}:(OI)(CI)RX`], work: [`*${JOB_SID}:(OI)(CI)M`], secret: [`*${JOB_SID}:(OI)(CI)M`] });
+  const folder = `*${JOB_SID}:(RD,RA,REA,X,RC,S,WD,AD)`; const kids = `*${JOB_SID}:(OI)(CI)(IO)M`;
+  assert.deepEqual(g, { 'req-1-a1': [`*${JOB_SID}:(RX)`], steps: [`*${JOB_SID}:(OI)(CI)RX`], work: [folder, kids], secret: [folder, kids] }, 'C8: the job can never delete or relink work/ itself');
   assert.ok(plan.every((e) => e.grants.some((x) => x.startsWith(`*${SID.ADMINS}`)) && icaclsArgs(e).includes('/inheritance:r')));
   assert.ok(runAclPlan({ runDir, runAs: 'system', jobSid: JOB_SID }).every((e) => !e.grants.some((x) => x.includes(JOB_SID))));
-  assert.deepEqual(icaclsArgs(runRevokePlan({ runDir, jobSid: JOB_SID })[0]), [runDir, '/remove:g', `*${JOB_SID}`, '/T', '/Q']);
+  assert.deepEqual(runRevokePlan({ runDir, jobSid: JOB_SID }).map(icaclsArgs), [[runDir, '/remove:g', `*${JOB_SID}`, '/Q'], [path.join(runDir, 'steps'), '/remove:g', `*${JOB_SID}`, '/Q']], 'no /T: nothing below is followed');
 });
 
 test('M4: a task principal matches only by exact SID (steptask.ps1 Test-ExactPrincipal)', { skip: !IS_WIN && 'Windows' }, () => {

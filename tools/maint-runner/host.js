@@ -25,6 +25,7 @@ const IS_WIN = process.platform === 'win32';
 export const PHASES = Object.freeze(['preflight', 'entry', 'verify', 'rollback']);
 const MAX_REQUEST = 256 * 1024;
 const MAX_INGEST = 50;
+const MAX_DEFER = 5;
 export const SETTLE_MS = 2000; // an inbox file younger than this may still be being written
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -39,12 +40,15 @@ export function strictText(buf) {
 export function defaultInterpreters() {
   const sys = process.env.SystemRoot || 'C:\\Windows';
   return IS_WIN
-    ? { powershell: path.join(sys, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), node: process.execPath, python: 'python.exe', bash: 'C:\\Program Files\\Git\\bin\\bash.exe' }
+    ? { powershell: path.join(sys, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), node: process.execPath, python: null, bash: 'C:\\Program Files\\Git\\bin\\bash.exe' }
     : { powershell: 'pwsh', node: process.execPath, python: '/usr/bin/python3', bash: '/bin/bash' };
 }
 /** argv for one step file, by extension (the set PC1's verifier allows). */
 export function commandFor(file, args, interp) {
   const ext = path.extname(file).toLowerCase();
+  const key = { '.ps1': 'powershell', '.py': 'python', '.js': 'node', '.mjs': 'node', '.cjs': 'node', '.sh': 'bash' }[ext];
+  // Interpreters are absolute, pinned paths (never a PATH lookup that a writable folder could hijack).
+  if (!key || typeof interp[key] !== 'string' || !path.isAbsolute(interp[key])) throw new Error(`no pinned absolute interpreter for ${ext}`);
   if (ext === '.ps1') return [interp.powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file, ...args];
   if (ext === '.py') return [interp.python, '-I', '-X', 'utf8', file, ...args];
   if (['.js', '.mjs', '.cjs'].includes(ext)) return [interp.node, file, ...args];
@@ -133,6 +137,7 @@ function settle(j, d, req, f) {
 }
 
 // ---------- start ----------
+const PROTECTED_CONFIG = /\.claude[\\/]|permissions-approved|bypassPermissions/i;
 async function start(j, d, req) {
   const id = req.request_id; const attempt = (req.attempts || 0) + 1;
   const scratch = path.join(d.dirs.secure, 'staging', `${id}-${attempt}-${process.pid}`);
@@ -148,6 +153,7 @@ async function start(j, d, req) {
   for (const phase of PHASES) {
     const rel = st[phase];
     if (rel === null || rel === undefined) continue;
+    try { commandFor(rel, [], d.interp); } catch (e) { return settle(j, d, req, fail('NO_INTERPRETER', `${rel}: ${e.message} (the policy must pin an absolute interpreter path)`)); }
     let buf;
     try { buf = Buffer.from(await d.fetchRepo(st.repo, st.commit, rel)); } catch (e) { return settle(j, d, req, fail('SOURCE_UNAVAILABLE', `fetch ${rel}@${st.commit.slice(0, 7)}: ${String(e.message).slice(0, 120)}`)); }
     const want = st.files[fileKey(rel)];
@@ -155,138 +161,216 @@ async function start(j, d, req) {
     let text;
     try { text = strictText(buf); } catch (e) { return settle(j, d, req, fail('BAD_SCRIPT_TEXT', `${rel}: ${e.message}`)); }
     if (mentionsEmployer(text)) return settle(j, d, req, fail('EMPLOYER_ISOLATED', `${rel} names employer / job-search resources`));
+    if (PROTECTED_CONFIG.test(text)) return settle(j, d, req, fail('PROTECTED_CONFIG', `${rel} names the Claude Code configuration, which the runner never touches`));
     steps[phase] = { rel, sha: want, buf };
   }
   if ((st.secrets || []).length) {
     try { await d.secrets(st.secrets); } catch (e) { return settle(j, d, req, fail('SECRET_STORE_UNAVAILABLE', String(e.message).slice(0, 120))); }
   }
-  // Create the run: everything recovery needs is written here, before anything runs.
+  // The signed window is checked again at the commitment point (fetching may have taken a while).
+  const t = j.now().getTime();
+  if (t >= Date.parse(st.expires)) return settle(j, d, req, fail('EXPIRED', 'the statement expired before the run could start'));
+  if (t < Date.parse(st.not_before)) return settle(j, d, req, { ...fail('NOT_YET_VALID', 'not yet valid'), next_at: st.not_before });
+  // Create the run in state "preparing": everything recovery needs is written before anything else changes.
   const runId = `${id}-a${attempt}`;
   const runDir = path.join(d.dirs.runs, runId);
   const run = {
     run_id: runId, request_id: id, job_id: st.id, seq: st.seq, statement_sha256: v.statementSha, statement: st, run_as: st.run_as,
-    secrets: st.secrets || [], args: st.args || [], author: v.author, reviewers: v.reviewers, attempt, state: 'running', phase: null, launch: null,
-    launches: 0, rollback_tries: 0, cause: null, run_dir: runDir, started_at: j.iso(), deadline: new Date(j.now().getTime() + st.timeout_min * 60000).toISOString(), steps: {},
+    secrets: st.secrets || [], args: st.args || [], author: v.author, reviewers: v.reviewers, attempt, state: 'preparing', phase: null, launch: null,
+    launches: 0, rollback_tries: 0, cause: null, run_dir: runDir, started_at: j.iso(), deadline: new Date(t + st.timeout_min * 60000).toISOString(), steps: {},
   };
   fs.mkdirSync(path.join(j.runDir(runId), 'pristine'), { recursive: true });
   for (const [phase, s] of Object.entries(steps)) {
     const name = `${phase}${path.extname(s.rel).toLowerCase()}`;
-    fs.writeFileSync(j.pristinePath(runId, name), s.buf);
+    writeAtomic(j.pristinePath(runId, name), s.buf);
     run.steps[phase] = { rel: s.rel, sha256: s.sha, name, file: path.join(runDir, 'steps', name) };
   }
   j.saveRun(run);
-  j.recordSeq(st.id, st.seq);
-  j.updateRequest(id, { state: 'running', code: null, reason: null, run_id: runId, attempts: attempt }, { event: 'start', run_id: runId });
-  for (const sub of ['steps', 'work', path.join('work', 'tmp'), 'secret']) fs.mkdirSync(path.join(runDir, sub), { recursive: true });
-  try { d.applyAcl(runAclPlan({ runDir, runAs: run.run_as, jobSid: d.jobSid })); } catch (e) { return finish(j, d, run, 'interrupted', `could not set the run folder ACLs (${e.message}); nothing ran`, { requeue: true, retryCode: 'HOST_ERROR' }); }
-  j.audit('job-start', { request_id: id, run_id: runId, job_id: st.id, seq: st.seq, run_as: st.run_as, author: v.author, reviewers: v.reviewers, attempt });
-  return launchPhase(j, d, run, run.steps.preflight ? 'preflight' : 'entry');
+  return prepare(j, d, run);
+}
+
+/** Idempotent: counters, request state, folders and ACLs; only then is the run launchable. */
+async function prepare(j, d, run) {
+  j.recordSeq(run.job_id, run.seq);
+  j.updateRequest(run.request_id, { state: 'running', code: null, reason: null, run_id: run.run_id, attempts: run.attempt }, { event: 'start', run_id: run.run_id });
+  for (const sub of ['steps', 'work', path.join('work', 'tmp'), 'secret']) fs.mkdirSync(path.join(run.run_dir, sub), { recursive: true });
+  try { d.applyAcl(runAclPlan({ runDir: run.run_dir, runAs: run.run_as, jobSid: d.jobSid })); } catch (e) {
+    return close(j, d, run, 'interrupted', `could not set the run folder ACLs (${String(e.message).slice(0, 100)}); nothing ran`, { requeue: true, retryCode: 'HOST_ERROR' });
+  }
+  const r = j.updateRun(run.run_id, { state: 'running' });
+  j.audit('job-start', { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, seq: run.seq, run_as: run.run_as, author: run.author, reviewers: run.reviewers, attempt: run.attempt });
+  return launchPhase(j, d, r, r.steps.preflight ? 'preflight' : 'entry');
 }
 
 // ---------- launch one phase ----------
+/** A launch prerequisite is unavailable (secret store, Task Scheduler): wait and retry, never count it as a step result. */
+function defer(j, d, run, phase, code, reason) {
+  const retries = ((run.pending && run.pending.phase === phase) ? run.pending.retries : 0) + 1;
+  j.audit('launch-deferred', { run_id: run.run_id, phase, code, reason, retries });
+  if (phase !== 'rollback' && retries > MAX_DEFER) {
+    if (phase === 'verify') return rollback(j, d, j.updateRun(run.run_id, { pending: null }), 'failed', `verify could not be launched (${code})`);
+    return close(j, d, run, 'interrupted', `${phase} could not be launched (${code}: ${reason}); nothing more ran`, { requeue: true, retryCode: code });
+  }
+  // a rollback is never given up for a missing prerequisite: it keeps retrying (capped backoff) and stays visible
+  j.updateRun(run.run_id, { pending: { phase, code, reason, retries, next_at: new Date(j.now().getTime() + backoffMs(retries, d.policy.retry)).toISOString() } });
+  return 'waiting';
+}
+
 async function launchPhase(j, d, run0, phase) {
   let run = j.run(run0.run_id);
   const s = run.steps[phase];
   const pristine = fs.readFileSync(j.pristinePath(run.run_id, s.name));
-  if (sha256(pristine) !== s.sha256) return finish(j, d, run, 'rollback-failed', `the stored ${phase} script no longer matches its signed hash; needs the owner`);
+  if (sha256(pristine) !== s.sha256) return close(j, d, run, 'rollback-failed', `the stored ${phase} script no longer matches its signed hash; needs the owner`);
   // The staged copy is what the job account can read; if anything changed it, the pristine bytes go back.
   let staged = null;
   try { staged = fs.readFileSync(s.file); } catch { /* first launch */ }
-  if (!staged || sha256(staged) !== s.sha256) { fs.writeFileSync(s.file, pristine); if (staged) j.audit('step-file-restored', { run_id: run.run_id, phase }); }
-  if (phase === 'entry') j.countRun(run.job_id, run.seq); // a run is counted when its entry starts
+  if (!staged || sha256(staged) !== s.sha256) { writeAtomic(s.file, pristine); if (staged) j.audit('step-file-restored', { run_id: run.run_id, phase }); }
+  let vals = null;
+  if (run.secrets.length) {
+    try { vals = await d.secrets(run.secrets); } catch (e) { return defer(j, d, run, phase, 'SECRET_STORE_UNAVAILABLE', String(e.message).slice(0, 120)); }
+  }
   const n = run.launches + 1;
   const handle = d.executor.handleFor(run, phase, n);
   const workDir = path.join(run.run_dir, 'work');
   const spec = { argv: commandFor(s.file, run.args, d.interp), cwd: workDir, env: stepEnv(run, phase, workDir), secret_file: null, log_file: path.join(workDir, `${phase}-${n}.log`) };
-  const patch = { phase, launch: handle, launches: n, phase_started_at: j.iso() };
+  const patch = { phase, launch: handle, launches: n, ended: null, pending: null, phase_started_at: j.iso() };
   if (phase === 'rollback') patch.rollback_deadline = new Date(j.now().getTime() + run.statement.timeout_min * 60000).toISOString();
-  run = j.updateRun(run.run_id, patch); // persisted BEFORE launch: a crash from here on is reconciled by handle
-  if (run.secrets.length) {
-    try {
-      const vals = await d.secrets(run.secrets);
-      spec.secret_file = path.join(run.run_dir, 'secret', `${phase}-${n}.json`);
-      fs.writeFileSync(spec.secret_file, JSON.stringify(vals));
-    } catch { return stepEnded(j, d, run, { ok: false, why: 'the secret store could not be read' }); }
+  run = j.updateRun(run.run_id, patch); // the launch intent is persisted BEFORE anything starts: a crash is reconciled by handle
+  if (phase === 'entry') j.reserveRun(run.job_id, run.seq, handle.name); // a run counts once its entry may have started (idempotent)
+  if (vals) {
+    spec.secret_file = path.join(run.run_dir, 'secret', `${phase}-${n}.json`);
+    fs.writeFileSync(spec.secret_file, JSON.stringify(vals));
+    vals = null;
   }
   const specFile = path.join(run.run_dir, 'steps', `${phase}-${n}.spec.json`);
-  fs.writeFileSync(specFile, JSON.stringify(spec));
+  writeAtomic(specFile, JSON.stringify(spec));
   try {
     const h2 = await d.executor.launch(handle, specFile, run);
     run = j.updateRun(run.run_id, { launch: h2 });
-  } catch (e) { return stepEnded(j, d, run, { ok: false, why: `launch failed: ${String(e.message).slice(0, 120)}` }); }
+  } catch (e) {
+    // Did it start anyway? Ask before deciding; never launch a second copy of a step that may be running.
+    const ev = await d.executor.inspect(handle).catch(() => ({ state: 'lost' }));
+    if (ev.state === 'lost') {
+      await d.executor.cleanup(handle, run).catch(() => null);
+      clearSecrets(run);
+      return defer(j, d, j.updateRun(run.run_id, { phase: run.phase, launch: null }), phase, 'HOST_ERROR', `launch failed: ${String(e.message).slice(0, 100)}`);
+    }
+  }
   j.audit('step-launched', { run_id: run.run_id, phase, launch: n });
   return 'progress';
 }
 
 // ---------- reconcile + advance the active run ----------
 async function advance(j, d, run) {
-  if (!run.phase || !run.launch) return launchPhase(j, d, run, run.steps.preflight ? 'preflight' : 'entry'); // crashed before the first launch
+  if (run.state === 'preparing') return prepare(j, d, run);
+  if (run.state === 'closing') return doClose(j, d, run);
+  if (run.pending) return j.now().getTime() < Date.parse(run.pending.next_at) ? 'waiting' : launchPhase(j, d, run, run.pending.phase);
+  if (!run.phase || !run.launch) return launchPhase(j, d, run, run.phase || (run.steps.preflight ? 'preflight' : 'entry')); // crashed before the launch
+  if (run.phase === 'entry') j.reserveRun(run.job_id, run.seq, run.launch.name);
+  if (run.ended && run.ended.name === run.launch.name) return transition(j, d, run); // the result was recorded before a crash
   const ev = await d.executor.inspect(run.launch);
   if (ev.state === 'running') {
     const deadline = Date.parse(run.phase === 'rollback' ? run.rollback_deadline : run.deadline);
     if (j.now().getTime() < deadline) return 'waiting';
-    await d.executor.kill(run.launch, run);
-    return stepEnded(j, d, run, { ok: false, why: `timeout (${run.statement.timeout_min} min), process tree killed` });
+    const k = await d.executor.kill(run.launch, run);
+    if (!k || !k.ok) { j.audit('containment-failed', { run_id: run.run_id, phase: run.phase, reason: k?.reason || 'kill not confirmed' }); return 'waiting'; }
+    return transition(j, d, recordEnded(j, run, { ok: false, why: `timeout (${run.statement.timeout_min} min), process tree killed` }));
   }
-  if (ev.state === 'exited') return stepEnded(j, d, run, { ok: ev.code === 0, why: `exit ${ev.code}` });
-  return lost(j, d, run);
+  if (ev.state === 'exited') return transition(j, d, recordEnded(j, run, { ok: ev.code === 0, why: `exit ${ev.code}` }));
+  return transition(j, d, recordEnded(j, run, { ok: false, lost: true, why: 'lost (reboot, crash or killed)' }));
+}
+
+/** The observed result is persisted FIRST; cleanup (which removes the scheduler's record) only happens after. */
+function recordEnded(j, run, res) {
+  j.audit('step-ended', { run_id: run.run_id, phase: run.phase, ok: res.ok, why: res.why });
+  return j.updateRun(run.run_id, { ended: { name: run.launch.name, phase: run.phase, ...res } });
 }
 
 function clearSecrets(run) { try { for (const f of fs.readdirSync(path.join(run.run_dir, 'secret'))) fs.rmSync(path.join(run.run_dir, 'secret', f), { force: true }); } catch { /* none */ } }
 const maxAttempts = (p) => (Number.isSafeInteger(p.max_attempts) && p.max_attempts >= 1 && p.max_attempts <= 5 ? p.max_attempts : 2);
+const pastDeadline = (j, run) => j.now().getTime() >= Date.parse(run.deadline);
 
-async function afterStep(j, d, run) {
-  try { await d.executor.cleanup(run.launch, run); } catch { /* the next launch name is new anyway */ }
+async function transition(j, d, run) {
+  // Containment before anything new starts: the launch is removed and no process of the job account survives.
+  const c = await d.executor.cleanup(run.launch, run).catch((e) => ({ ok: false, reason: e.message }));
+  if (!c || !c.ok) { j.audit('containment-failed', { run_id: run.run_id, phase: run.phase, reason: c?.reason || 'cleanup not confirmed' }); return 'waiting'; }
   clearSecrets(run);
-}
-
-async function stepEnded(j, d, run, res) {
-  await afterStep(j, d, run);
-  const phase = run.phase;
-  j.audit('step-ended', { run_id: run.run_id, phase, ok: res.ok, why: res.why });
-  if (phase === 'preflight') return res.ok ? launchPhase(j, d, run, 'entry') : finish(j, d, run, 'failed', `preflight failed (${res.why}); nothing changed`);
-  if (phase === 'entry') return res.ok ? launchPhase(j, d, run, 'verify') : rollback(j, d, run, 'failed', `entry failed (${res.why})`);
-  if (phase === 'verify') return res.ok ? finish(j, d, run, 'succeeded', 'entry and a fresh verify both exited 0') : rollback(j, d, run, 'failed', `verify failed (${res.why})`);
-  // rollback
-  if (!res.ok) return finish(j, d, run, 'rollback-failed', `${run.cause_reason}; ROLLBACK FAILED (${res.why})`);
-  if (run.cause === 'interrupted' && run.attempt < maxAttempts(d.policy)) return finish(j, d, run, 'interrupted', `${run.cause_reason}; rolled back; a fresh run follows`, { requeue: true });
-  return finish(j, d, run, 'rolled-back', `${run.cause_reason}; rolled back`);
+  const e = run.ended; const phase = run.phase;
+  if (e.lost) return lost(j, d, run);
+  if (phase === 'preflight') {
+    if (!e.ok) return close(j, d, run, 'failed', `preflight failed (${e.why}); nothing changed`);
+    return pastDeadline(j, run) ? close(j, d, run, 'failed', 'deadline passed after preflight; entry not started, nothing changed') : launchPhase(j, d, run, 'entry');
+  }
+  if (phase === 'entry') {
+    if (!e.ok) return rollback(j, d, run, 'failed', `entry failed (${e.why})`);
+    return pastDeadline(j, run) ? rollback(j, d, run, 'failed', 'deadline passed before verify') : launchPhase(j, d, run, 'verify');
+  }
+  if (phase === 'verify') return e.ok ? close(j, d, run, 'succeeded', 'entry and a fresh verify both exited 0') : rollback(j, d, run, 'failed', `verify failed (${e.why})`);
+  if (!e.ok) return close(j, d, run, 'rollback-failed', `${run.cause_reason}; ROLLBACK FAILED (${e.why})`);
+  if (run.cause === 'interrupted' && run.attempt < maxAttempts(d.policy)) return close(j, d, run, 'interrupted', `${run.cause_reason}; rolled back; a fresh run follows`, { requeue: true });
+  return close(j, d, run, 'rolled-back', `${run.cause_reason}; rolled back`);
 }
 
 async function rollback(j, d, run, cause, reason) {
   const r = j.updateRun(run.run_id, { cause, cause_reason: reason });
-  if (!r.steps.rollback) return finish(j, d, r, 'rollback-failed', `${reason}; no rollback script: state unknown, needs the owner`);
+  if (!r.steps.rollback) return close(j, d, r, 'rollback-failed', `${reason}; no rollback script: state unknown, needs the owner`);
   return launchPhase(j, d, r, 'rollback');
 }
 
 /** The recorded launch is gone (reboot, crash, killed): never re-run blind. */
 async function lost(j, d, run) {
-  j.audit('step-lost', { run_id: run.run_id, phase: run.phase });
-  await afterStep(j, d, run);
   if (run.phase === 'preflight') {
     return run.attempt < maxAttempts(d.policy)
-      ? finish(j, d, run, 'interrupted', 'interrupted during preflight; nothing changed', { requeue: true })
-      : finish(j, d, run, 'failed', 'interrupted during preflight again; nothing changed');
+      ? close(j, d, run, 'interrupted', 'interrupted during preflight; nothing changed', { requeue: true })
+      : close(j, d, run, 'failed', 'interrupted during preflight again; nothing changed');
   }
   if (run.phase === 'rollback') {
-    if ((run.rollback_tries || 0) < 1) { j.updateRun(run.run_id, { rollback_tries: (run.rollback_tries || 0) + 1 }); return launchPhase(j, d, run, 'rollback'); }
-    return finish(j, d, run, 'rollback-failed', `${run.cause_reason}; the rollback was interrupted twice`);
+    if ((run.rollback_tries || 0) < 1) return launchPhase(j, d, j.updateRun(run.run_id, { rollback_tries: (run.rollback_tries || 0) + 1 }), 'rollback');
+    return close(j, d, run, 'rollback-failed', `${run.cause_reason}; the rollback was interrupted twice`);
   }
   return rollback(j, d, run, 'interrupted', `interrupted during ${run.phase}`);
 }
 
+/** Close = persist the intent, then apply it (resumable: a crash part-way repeats doClose, every effect is idempotent). */
+async function close(j, d, run, state, reason, { requeue = false, retryCode = 'INTERRUPTED' } = {}) {
+  return doClose(j, d, j.updateRun(run.run_id, { state: 'closing', pending: null, closing: { state, reason, requeue, retryCode } }));
+}
+
 /**
- * Close a run. Order matters for crash consistency: every request-side effect (disable, requeue or final state, outbox) is
- * written BEFORE the run is marked final, so a crash in between leaves the run active and the next cycle repeats this
- * (each effect is idempotent) instead of leaving a request stuck in "running".
+ * Seal a run: no job-account access survives it. Logs are copied (capped) into secure\, the job-writable work and secret
+ * trees are deleted (links are removed, never followed), and the job ACEs on the run folder are removed.
  */
-async function finish(j, d, run, state, reason, { requeue = false, retryCode = 'INTERRUPTED' } = {}) {
+export function sealRun(j, d, run) {
   clearSecrets(run);
-  if (run.run_as === 'job') { try { d.applyAcl(runRevokePlan({ runDir: run.run_dir, jobSid: d.jobSid })); } catch (e) { j.audit('acl-revoke-failed', { run_id: run.run_id, error: String(e.message).slice(0, 120) }); } }
+  if (run.run_as !== 'job') return true;
+  try {
+    const work = path.join(run.run_dir, 'work');
+    const logs = path.join(j.runDir(run.run_id), 'logs');
+    let names = [];
+    try { names = fs.readdirSync(work, { withFileTypes: true }); } catch { /* none */ }
+    for (const e of names) {
+      if (!e.isFile() || !/^[a-z]+-\d+\.log$/.test(e.name)) continue;
+      const f = path.join(work, e.name);
+      const st = fs.lstatSync(f);
+      if (!st.isFile() || st.nlink !== 1) continue;
+      const fd = fs.openSync(f, 'r');
+      try { const b = Buffer.alloc(Math.min(st.size, 256 * 1024)); fs.readSync(fd, b, 0, b.length, 0); writeAtomic(path.join(logs, e.name), redactWith({})(b.toString('utf8'))); } finally { fs.closeSync(fd); }
+    }
+    fs.rmSync(work, { recursive: true, force: true });
+    fs.rmSync(path.join(run.run_dir, 'secret'), { recursive: true, force: true });
+    if (fs.existsSync(work)) throw new Error('work folder could not be removed');
+    d.applyAcl(runRevokePlan({ runDir: run.run_dir, jobSid: d.jobSid }));
+    return true;
+  } catch (e) { j.audit('seal-failed', { run_id: run.run_id, error: String(e.message).slice(0, 160) }); return false; }
+}
+
+async function doClose(j, d, run) {
+  const { state, reason, requeue, retryCode } = run.closing;
+  const sealed = sealRun(j, d, run);
   if (state === 'rollback-failed') j.disable(run.job_id, run.seq, reason);
   const id = run.request_id;
   if (requeue) {
-    const req = j.updateRequest(id, { state: 'waiting', code: retryCode, reason, next_at: j.iso() }, { event: 'requeued', run_id: run.run_id });
+    const req = j.updateRequest(id, { state: 'waiting', code: retryCode, reason, next_at: new Date(j.now().getTime() + backoffMs(run.attempt, d.policy.retry)).toISOString() }, { event: 'requeued', run_id: run.run_id });
     if (retryCode !== 'INTERRUPTED') settle(j, d, req, fail(retryCode, reason));
     j.audit('job-requeued', { request_id: id, run_id: run.run_id, reason });
   } else {
@@ -294,7 +378,7 @@ async function finish(j, d, run, state, reason, { requeue = false, retryCode = '
     writeOutbox(d, id, { request_id: id, run_id: run.run_id, job_id: run.job_id, seq: run.seq, state, reason, author: run.author, reviewers: run.reviewers, finished_at: j.iso() });
     j.audit('job-finished', { request_id: id, run_id: run.run_id, job_id: run.job_id, state, reason });
   }
-  j.updateRun(run.run_id, { state, reason, finished_at: j.iso() });
+  j.updateRun(run.run_id, { state, reason, closing: null, seal_pending: !sealed, finished_at: j.iso() });
   return 'progress';
 }
 
@@ -313,7 +397,7 @@ export async function cycle(d) {
   const summary = { skipped: false, ingested: 0, started: 0 };
   try {
     j.touchClock();
-    summary.ingested = ingest(j, deps);
+    try { summary.ingested = ingest(j, deps); } catch (e) { j.audit('ingest-error', { error: String(e.message).slice(0, 200) }); }
     for (let guard = 0; guard < 500; guard += 1) {
       lock.beat();
       const run = j.activeRun();
@@ -325,6 +409,9 @@ export async function cycle(d) {
         await sleep(d.tickMs ?? 2000);
         continue;
       }
+      // No new run while an earlier run still holds job-account access (a failed seal is retried first).
+      const unsealed = j.unsealedRuns().filter((r) => !sealRun(j, deps, r) || !j.updateRun(r.run_id, { seal_pending: false }));
+      if (unsealed.length) { j.audit('isolation-pending', { runs: unsealed.map((r) => r.run_id) }); break; }
       const req = j.nextReady();
       if (!req) break;
       summary.started += 1;

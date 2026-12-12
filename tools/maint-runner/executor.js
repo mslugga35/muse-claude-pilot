@@ -4,8 +4,9 @@
 //   handleFor(run, phase, n) -> handle (persisted by the host before launch)
 //   launch(handle, specFile, run) -> handle (may add fields, e.g. pid)
 //   inspect(handle) -> { state: 'running' } | { state: 'exited', code } | { state: 'lost' }
-//   kill(handle, run)      end the step's process tree now (timeout)
-//   cleanup(handle, run)   after every step: remove the launch, end every leftover process of the job account
+//   kill(handle, run)      end the step's process tree now (timeout)                         -> { ok, reason }
+//   cleanup(handle, run)   after every step: remove the launch, end every leftover process of
+//                          the job account, and CONFIRM it (the host advances only on ok)  -> { ok, reason }
 //
 // scheduledTaskExecutor = PRODUCTION (Windows): one one-shot task per step, principal checked by exact SID; the result is
 //   Task Scheduler's LastTaskResult for that task, written by the Task Scheduler service.
@@ -27,6 +28,10 @@ export function killTree(pid) {
   else { try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } } }
 }
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+async function confirmDead(pid) {
+  for (let i = 0; i < 20; i += 1) { if (!pid || !alive(pid)) return { ok: true }; await new Promise((r) => { setTimeout(r, 100); }); }
+  return { ok: false, reason: `process ${pid} survived the kill` };
+}
 
 export function processExecutor({ node = process.execPath, evidenceDir }) {
   return {
@@ -45,8 +50,8 @@ export function processExecutor({ node = process.execPath, evidenceDir }) {
       try { const c = Number.parseInt(fs.readFileSync(handle.evidence, 'utf8'), 10); if (Number.isInteger(c)) return { state: 'exited', code: c }; } catch { /* lost */ }
       return { state: 'lost' };
     },
-    async kill(handle) { killTree(handle.pid); },
-    async cleanup(handle) { if (handle.pid && alive(handle.pid)) killTree(handle.pid); },
+    async kill(handle) { killTree(handle.pid); return confirmDead(handle.pid); },
+    async cleanup(handle) { if (handle.pid && alive(handle.pid)) killTree(handle.pid); return confirmDead(handle.pid); },
   };
 }
 
@@ -69,12 +74,12 @@ export function scheduledTaskExecutor({ powershell = defaultPowershell(), node, 
     },
     async inspect(handle) {
       const r = call(['-Action', 'Inspect', ...common(handle), '-StartedAt', handle.started_at]);
-      if (r.state === 'running') return { state: 'running' };
       if (r.state === 'exited' && Number.isSafeInteger(r.code)) return { state: 'exited', code: r.code };
       if (r.state === 'lost') return { state: 'lost' };
-      return { state: 'running' }; // Task Scheduler did not answer: never guess an outcome, ask again next tick
+      // running, queued, or Task Scheduler unavailable: never guess an outcome; ask again (the run deadline still applies)
+      return { state: 'running' };
     },
-    async kill(handle) { call(['-Action', 'Kill', ...common(handle)]); },
-    async cleanup(handle) { call(['-Action', 'Remove', ...common(handle)]); },
+    async kill(handle) { const r = call(['-Action', 'Kill', ...common(handle)]); return { ok: r.ok === true, reason: r.reason }; },
+    async cleanup(handle) { const r = call(['-Action', 'Remove', ...common(handle)]); return { ok: r.ok === true, reason: r.reason }; },
   };
 }

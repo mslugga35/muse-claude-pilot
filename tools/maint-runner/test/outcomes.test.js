@@ -25,7 +25,7 @@ test('verify-statement.ps1 reasons map to codes; anything unrecognised is BAD_ST
   const m = {
     'not yet valid (not_before)': 'NOT_YET_VALID', expired: 'EXPIRED', 'clock moved backwards': 'CLOCK_ROLLBACK', 'max_runs reached': 'MAX_RUNS_REACHED',
     'seq not newer than the last one seen': 'REPLAYED_SEQ', 'stale seq for this job id': 'REPLAYED_SEQ', 'not for PC2': 'NOT_FOR_THIS_PC',
-    'signature not valid for museops-job': 'BAD_SIGNATURE', 'ssh-keygen not found': 'VERIFIER_UNAVAILABLE', 'unknown field: cmd': 'BAD_STATEMENT', 'run_as must be "job" or "system"': 'BAD_STATEMENT',
+    'signature not valid for museops-job': 'BAD_SIGNATURE', 'ssh-keygen not found': 'VERIFIER_UNAVAILABLE', 'refused: TimeoutException': 'VERIFIER_UNAVAILABLE', 'refused: Win32Exception': 'VERIFIER_UNAVAILABLE', 'refused: FormatException': 'BAD_STATEMENT', 'unknown field: cmd': 'BAD_STATEMENT', 'run_as must be "job" or "system"': 'BAD_STATEMENT',
   };
   for (const [reason, code] of Object.entries(m)) assert.equal(codeForStatementReason(reason), code, reason);
 });

@@ -137,24 +137,29 @@ export function readAcl(file, powershell = defaultPowershell()) {
 // ---------- per-run folder plans (applied with icacls by the host; tests check the plan) ----------
 const A = `*${SID.ADMINS}:(OI)(CI)F`; const S = `*${SID.SYSTEM}:(OI)(CI)F`;
 /**
- * The ACLs for one run. steps/ = admin write + job read; work/ = job modify; secret/ = only the step's principal. The
- * runs root grants the job nothing, so no run can reach another. For run_as system the job account gets nothing at all.
+ * The ACLs for one run. steps/ = admin write + job read; work/ and secret/ = the job may add and change CHILDREN but may not
+ * delete, rename or relink the folder itself (so later steps always find their working folder and log). The runs root grants
+ * the job nothing, so no run can reach another. For run_as system the job account gets nothing at all.
  */
+const JOB_FOLDER = '(RD,RA,REA,X,RC,S,WD,AD)'; // list, traverse, read attributes, add file, add subfolder: no DELETE, no WRITE_DAC
 export function runAclPlan({ runDir, runAs, jobSid }) {
   const job = runAs === 'job';
   return [
     { path: runDir, grants: [A, S, ...(job ? [`*${jobSid}:(RX)`] : [])] },
     { path: path.join(runDir, 'steps'), grants: [A, S, ...(job ? [`*${jobSid}:(OI)(CI)RX`] : [])] },
-    { path: path.join(runDir, 'work'), grants: [A, S, ...(job ? [`*${jobSid}:(OI)(CI)M`] : [])] },
-    { path: path.join(runDir, 'secret'), grants: [A, S, ...(job ? [`*${jobSid}:(OI)(CI)M`] : [])] },
+    { path: path.join(runDir, 'work'), grants: [A, S, ...(job ? [`*${jobSid}:${JOB_FOLDER}`, `*${jobSid}:(OI)(CI)(IO)M`] : [])] },
+    { path: path.join(runDir, 'secret'), grants: [A, S, ...(job ? [`*${jobSid}:${JOB_FOLDER}`, `*${jobSid}:(OI)(CI)(IO)M`] : [])] },
   ];
 }
-/** At the end of a run every job ACE on it is removed. */
-export function runRevokePlan({ runDir, jobSid }) { return [{ path: runDir, remove: jobSid }]; }
+/**
+ * After a run (the host has already deleted work/ and secret/, so nothing the job created or owns is left), every job ACE on
+ * what remains is removed. No /T: nothing below is followed.
+ */
+export function runRevokePlan({ runDir, jobSid }) { return [{ path: runDir, remove: jobSid }, { path: path.join(runDir, 'steps'), remove: jobSid }]; }
 
 /** icacls argv for one plan entry. */
 export function icaclsArgs(entry) {
-  if (entry.remove) return [entry.path, '/remove:g', `*${entry.remove}`, '/T', '/Q'];
+  if (entry.remove) return [entry.path, '/remove:g', `*${entry.remove}`, '/Q'];
   return [entry.path, '/inheritance:r', '/grant:r', ...entry.grants, '/Q'];
 }
 export function icaclsApplier() {

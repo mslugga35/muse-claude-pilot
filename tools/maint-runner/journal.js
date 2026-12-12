@@ -27,13 +27,20 @@ export function redactWith(secrets) {
   return (text) => { let s = String(text); for (const v of vals) s = s.split(v).join('[SECRET]'); return redactBase(s); };
 }
 
+/** temp + fsync + rename: after a power cut the record is either the old or the new version, never half of one. */
 export function writeAtomic(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, data);
+  const fd = fs.openSync(tmp, 'w');
+  try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, file);
 }
-const readJson = (f) => { try { return parseJson(fs.readFileSync(f)); } catch { return null; } };
+/** Missing = null. Present but unreadable = an error: a security record is never silently treated as absent (fail closed). */
+function readJson(f) {
+  let raw;
+  try { raw = fs.readFileSync(f); } catch (e) { if (e.code === 'ENOENT') return null; throw new Error(`record unreadable: ${path.basename(f)} (${e.code})`); }
+  try { return parseJson(raw); } catch { throw new Error(`record corrupt: ${path.basename(path.dirname(f))}/${path.basename(f)}; the host stops until it is repaired`); }
+}
 
 export class Journal {
   constructor(secureDir, { now = () => new Date() } = {}) {
@@ -50,8 +57,9 @@ export class Journal {
   reqFile(id) { if (!REQUEST_ID.test(id)) throw new Error('bad request id'); return path.join(this.dir, 'requests', `${id}.json`); }
   request(id) { return readJson(this.reqFile(id)); }
   requestBytes(id) { return fs.readFileSync(path.join(this.dir, 'requests', `${id}.bytes`)); }
+  /** The record is the commit point: bytes left by a crash before it are simply overwritten on the next ingest. */
   addRequest(id, bytes, sha) {
-    fs.writeFileSync(path.join(this.dir, 'requests', `${id}.bytes`), bytes, { flag: 'wx' });
+    writeAtomic(path.join(this.dir, 'requests', `${id}.bytes`), bytes);
     return this.saveRequest({ request_id: id, sha256: sha, state: 'received', retries: 0, attempts: 0, received_at: this.iso(), history: [] });
   }
   saveRequest(rec) { writeAtomic(this.reqFile(rec.request_id), JSON.stringify(rec, null, 1)); return rec; }
@@ -63,7 +71,7 @@ export class Journal {
   requests() {
     let names = [];
     try { names = fs.readdirSync(path.join(this.dir, 'requests')); } catch { /* none */ }
-    return names.filter((n) => n.endsWith('.json')).map((n) => readJson(path.join(this.dir, 'requests', n))).filter(Boolean);
+    return names.filter((n) => n.endsWith('.json') && !n.endsWith('.tmp')).map((n) => readJson(path.join(this.dir, 'requests', n))).filter(Boolean);
   }
   /** Oldest request that may start now: received, or waiting whose next_at has passed. */
   nextReady() {
@@ -86,6 +94,12 @@ export class Journal {
     const open = names.map((n) => readJson(path.join(this.dir, 'runs', n, 'run.json'))).filter((r) => r && !FINAL.includes(r.state));
     return open.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))[0] || null;
   }
+  /** Finished runs whose seal (job-account access removal) has not been confirmed. */
+  unsealedRuns() {
+    let names = [];
+    try { names = fs.readdirSync(path.join(this.dir, 'runs')); } catch { /* none */ }
+    return names.map((n) => readJson(path.join(this.dir, 'runs', n, 'run.json'))).filter((r) => r && FINAL.includes(r.state) && r.seal_pending === true);
+  }
 
   // ----- grant counters (input to verify-statement.ps1, kept by the host) -----
   grants() { return readJson(path.join(this.dir, 'grants.json')) || { seq: {}, runs: {}, disabled: {}, last_seen: null }; }
@@ -106,12 +120,18 @@ export class Journal {
     const known = Number.isSafeInteger(g.seq[jobId]) ? g.seq[jobId] : null;
     const st = { max_seq: { job: known || 0 }, job_seq: {}, job_runs: {}, failed: [] };
     if (g.last_seen) st.last_seen = g.last_seen;
-    if (known !== null) { st.job_seq[jobId] = known; st.job_runs[jobId] = g.runs[`${jobId}@${seq}`] || 0; }
+    if (known !== null) { st.job_seq[jobId] = known; st.job_runs[jobId] = this.runsOf(jobId, seq); }
     return st;
   }
   recordSeq(jobId, seq) { const g = this.grants(); if (!(g.seq[jobId] >= seq)) g.seq[jobId] = seq; return this.saveGrants(g); }
-  countRun(jobId, seq) { const g = this.grants(); const k = `${jobId}@${seq}`; g.runs[k] = (g.runs[k] || 0) + 1; this.saveGrants(g); return g.runs[k]; }
-  runsOf(jobId, seq) { return this.grants().runs[`${jobId}@${seq}`] || 0; }
+  /** Reserve one run for an entry launch, keyed by the launch name: calling it again for the same launch changes nothing. */
+  reserveRun(jobId, seq, launchName) {
+    const g = this.grants(); const k = `${jobId}@${seq}`;
+    const list = Array.isArray(g.runs[k]) ? g.runs[k] : [];
+    if (!list.includes(launchName)) { g.runs[k] = [...list, launchName]; this.saveGrants(g); }
+    return this.runsOf(jobId, seq);
+  }
+  runsOf(jobId, seq) { const v = this.grants().runs[`${jobId}@${seq}`]; return Array.isArray(v) ? v.length : 0; }
   disable(jobId, seq, reason) { const g = this.grants(); g.disabled[jobId] = { seq, reason, at: this.iso() }; return this.saveGrants(g); }
   disabledSeq(jobId) { const d = this.grants().disabled[jobId]; return d ? d.seq : 0; }
 }

@@ -9,6 +9,7 @@ import { parseJson } from './canon.js';
 import { readAcl, aclProblems, loadAllowedSigners, sshVerify, verifyOwnerStatement, icaclsApplier, defaultPowershell } from './trust.js';
 import { scheduledTaskExecutor } from './executor.js';
 import { fetchRepoFile, defaultInterpreters } from './host.js';
+import { LOADER_ENV } from './approvals.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const APP_FILES = Object.freeze(['host.js', 'production.js', 'approvals.js', 'trust.js', 'journal.js', 'outcomes.js', 'canon.js', 'executor.js', 'step-shim.js',
@@ -24,7 +25,9 @@ export function policyProblems(p) {
   if (!['PC1', 'PC2'].includes(p.machine)) e.push('machine');
   if (!Number.isSafeInteger(p.reviewers_required) || p.reviewers_required < 1 || p.reviewers_required > 4) e.push('reviewers_required (1-4)');
   if (!Array.isArray(p.allowed_repos) || !p.allowed_repos.every((r) => /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(r))) e.push('allowed_repos');
-  if (!p.secrets || typeof p.secrets !== 'object' || Object.keys(p.secrets).some((n) => !/^[A-Z][A-Z0-9_]{1,63}$/.test(n) || n.startsWith('MAINT_'))) e.push('secrets');
+  if (!p.secrets || typeof p.secrets !== 'object' || Object.keys(p.secrets).some((n) => !/^[A-Z][A-Z0-9_]{1,63}$/.test(n) || n.startsWith('MAINT_') || LOADER_ENV.test(n))) e.push('secrets');
+  if (typeof p.node !== 'string' || !path.isAbsolute(p.node)) e.push('node (absolute path)');
+  if (!p.interpreters || typeof p.interpreters !== 'object' || Object.entries(p.interpreters).some(([k, v]) => !['powershell', 'node', 'python', 'bash'].includes(k) || (v !== null && (typeof v !== 'string' || !path.isAbsolute(v))))) e.push('interpreters (absolute paths only)');
   for (const d of ['secure', 'runs', 'inbox', 'outbox']) if (!p.dirs || typeof p.dirs[d] !== 'string' || !path.isAbsolute(p.dirs[d])) e.push(`dirs.${d}`);
   if (typeof p.allowed_signers !== 'string' || !path.isAbsolute(p.allowed_signers)) e.push('allowed_signers');
   if (!/^[A-Za-z0-9._-]+\\museops-job-pc[12]$/.test(String(p.job_user))) e.push('job_user');
@@ -54,6 +57,13 @@ export function productionDeps(policyFile) {
   check(path.dirname(policyFile), 'trust folder');
   check(policy.allowed_signers, 'allowed_signers');
   for (const f of APP_FILES) check(path.join(HERE, f), f);
+  // Every executable the host or a step launches, and the folder it lives in, must be admin-controlled too.
+  const interp = { ...defaultInterpreters(), ...(policy.interpreters || {}), node: policy.node };
+  for (const [k, exe] of Object.entries(interp)) {
+    if (!exe) continue;
+    if (!fs.existsSync(exe)) { if (k === 'node' || k === 'powershell') problems.push(`${k}: ${exe} not found`); continue; }
+    check(exe, `${k} executable`); check(path.dirname(exe), `${k} folder`);
+  }
   check(policy.dirs.secure, 'secure folder');
   if (problems.length) return { ok: false, reason: problems.join('; ') };
   try { loadAllowedSigners(policy.allowed_signers); } catch (e) { return { ok: false, reason: e.message }; }
@@ -64,7 +74,7 @@ export function productionDeps(policyFile) {
       verify: { ssh: sshVerify, owner: verifyOwnerStatement },
       executor: scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }),
       fetchRepo: (r, c, f) => fetchRepoFile(r, c, f), secrets: dpapiSecrets(policy.secret_store), applyAcl: icaclsApplier(),
-      interp: { ...defaultInterpreters(), ...(policy.interpreters || {}) },
+      interp: { ...defaultInterpreters(), ...(policy.interpreters || {}), node: policy.node },
     },
   };
 }

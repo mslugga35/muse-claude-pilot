@@ -89,6 +89,7 @@ function Undo-Setup($r) {
           Write-Host "  Kept the journal and results in $keep"
         }
         'code' { Remove-Item -LiteralPath $prog -Recurse -Force -ErrorAction SilentlyContinue }
+        'guards' { foreach ($g in @($r.guards)) { if ($g -and -not $TestMode -and -not (Get-ChildItem -LiteralPath $g -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $g -Force } } }
       }
       Write-Host "  undone: $s"
     } catch { $ok = $false; Write-Host "  COULD NOT UNDO $s : $($_.Exception.Message)" -ForegroundColor Red }
@@ -108,7 +109,25 @@ Step '1 Preflight'
 $bad = @()
 if (-not $TestMode -and -not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $bad += 'run as Administrator' }
 if (-not (Test-Path -LiteralPath $NodeExe -PathType Leaf)) { $bad += "node.exe not found at $NodeExe" }
-elseif (-not $TestMode -and -not ([IO.Path]::GetFullPath($NodeExe)).StartsWith($env:ProgramFiles, [StringComparison]::OrdinalIgnoreCase)) { $bad += 'node.exe must be the admin-owned install under Program Files' }
+elseif (-not $TestMode) {
+  # node.exe runs as SYSTEM: it must be a real file (no reparse point anywhere on its path) under Program Files\, owned by
+  # Administrators/SYSTEM/TrustedInstaller, with no write right for anyone else.
+  $full = [IO.Path]::GetFullPath($NodeExe)
+  if (-not $full.StartsWith(($env:ProgramFiles.TrimEnd('\') + '\'), [StringComparison]::OrdinalIgnoreCase)) { $bad += 'node.exe must be the admin-owned install under Program Files' }
+  $item = $full
+  while ($item -and $item.Length -gt 3) {
+    if ((Get-Item -LiteralPath $item -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { $bad += "reparse point on the node.exe path: $item" }
+    $item = Split-Path $item -Parent
+  }
+  $trusted = 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
+  foreach ($x in $full, (Split-Path $full -Parent)) {
+    $acl = Get-Acl -LiteralPath $x
+    if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) { $bad += "$x is not owned by Administrators/SYSTEM" }
+    foreach ($r in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+      if ($r.AccessControlType -eq 'Allow' -and $r.IdentityReference.Value -notin $trusted -and ([int64]$r.FileSystemRights -band 0x500D0156)) { $bad += "$x is writable by $($r.IdentityReference.Value)" }
+    }
+  }
+}
 $keygen = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'
 if (-not (Test-Path -LiteralPath $keygen -PathType Leaf)) { $bad += 'Windows OpenSSH ssh-keygen.exe is missing (Settings > Optional features > OpenSSH Client)' }
 # The owner's phone key is the trust root for every job: no key, no install.
@@ -135,7 +154,7 @@ foreach ($f in $need) { if (-not (Test-Path -LiteralPath (Join-Path $src $f))) {
 if ($bad.Count) { $bad | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; Done $NotInstalled Red 1 }
 Write-Host '  PASS'
 
-$rec = [ordered]@{ machine = $Machine; at = (Get-Date).ToUniversalTime().ToString('o'); test = [bool]$TestMode; steps = @(); hashes = @{}; employer = @() }
+$rec = [ordered]@{ machine = $Machine; at = (Get-Date).ToUniversalTime().ToString('o'); test = [bool]$TestMode; steps = @(); hashes = @{}; employer = @(); guards = @() }
 try {
   # ---- 2 code ----
   Step "2 Code -> $app"
@@ -210,6 +229,14 @@ try {
     Invoke-Icacls @($r, '/deny', "*${jobSid}:(OI)(CI)F", '/Q')
   }
 
+  # Node resolves bare require() names by walking up from the script folder; the two folders above the data root that
+  # standard users could otherwise create (drive root, ProgramData, ProgramData\MuseOps) are pre-created admin-owned (read-only to others), so nothing can be planted there.
+  foreach ($g in (Join-Path (Split-Path $data -Qualifier) 'node_modules'), (Join-Path (Split-Path (Split-Path $data -Parent) -Parent) 'node_modules'), (Join-Path (Split-Path $data -Parent) 'node_modules')) {
+    if ($TestMode) { $plan.Add("guard $g"); continue }
+    if (-not (Test-Path -LiteralPath $g)) { New-Item -ItemType Directory -Path $g | Out-Null; $rec.guards += $g; if ($rec.steps -notcontains 'guards') { $rec.steps += 'guards' }; Save-Record $rec }
+    Invoke-Icacls @($g, '/setowner', '*S-1-5-32-544', '/Q'); Invoke-Icacls @($g, '/inheritance:r', '/grant:r', $A, $S, '*S-1-5-32-545:(OI)(CI)RX')
+  }
+
   # ---- 7 task ----
   Step "7 Task \$taskName as SYSTEM (at startup + every 5 min)"
   $hostJs = Join-Path $app 'tools\maint-runner\host.js'
@@ -229,9 +256,15 @@ try {
   } else {
     $t = Get-ScheduledTask -TaskName $taskName -TaskPath '\'
     if ([string]$t.Principal.UserId -notin 'SYSTEM', 'S-1-5-18', 'NT AUTHORITY\SYSTEM') { throw "task principal is $($t.Principal.UserId), expected SYSTEM" }
+    # The DENY must be in effect on the root AND on every first-level child (a child with protected inheritance would not get
+    # it: such a child gets its own explicit DENY here).
     foreach ($r in $roots) {
-      $deny = @((Get-Acl -LiteralPath $r).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference.Value -eq $jobSid })
-      if (-not $deny.Count) { throw "no DENY for $jobUser on $r" }
+      foreach ($x in @($r) + @(Get-ChildItem -LiteralPath $r -Force -ErrorAction SilentlyContinue | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | ForEach-Object FullName)) {
+        $acl = Get-Acl -LiteralPath $x
+        $deny = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference.Value -eq $jobSid -and ([int64]$_.FileSystemRights -band 1) })
+        if (-not $deny.Count) { Invoke-Icacls @($x, '/deny', "*${jobSid}:(OI)(CI)F", '/Q'); $deny = @((Get-Acl -LiteralPath $x).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference.Value -eq $jobSid }) }
+        if (-not $deny.Count) { throw "no DENY for $jobUser on $x" }
+      }
     }
     Start-ScheduledTask -TaskName $taskName -TaskPath '\'
     $audit = Join-Path $secure 'audit.jsonl'

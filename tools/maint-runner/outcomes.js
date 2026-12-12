@@ -5,7 +5,7 @@
 export const TERMINAL = Object.freeze([
   'BAD_REQUEST', 'BAD_STATEMENT', 'BAD_SIGNATURE', 'EXPIRED', 'REPLAYED_SEQ', 'MAX_RUNS_REACHED', 'NOT_FOR_THIS_PC',
   'INSUFFICIENT_APPROVALS', 'AUTHOR_NOT_VERIFIED', 'REPO_NOT_ALLOWED', 'SECRET_NOT_DECLARED', 'EMPLOYER_ISOLATED',
-  'TAMPERED_SCRIPT', 'BAD_SCRIPT_TEXT', 'JOB_DISABLED', 'REQUEST_ID_CONFLICT', 'GAVE_UP',
+  'TAMPERED_SCRIPT', 'BAD_SCRIPT_TEXT', 'JOB_DISABLED', 'REQUEST_ID_CONFLICT', 'GAVE_UP', 'NO_INTERPRETER', 'PROTECTED_CONFIG',
 ]);
 
 export const RETRYABLE = Object.freeze([
@@ -41,7 +41,7 @@ export function codeForStatementReason(reason) {
   const r = String(reason || '');
   if (/not yet valid/.test(r)) return 'NOT_YET_VALID';
   if (/clock moved backwards/.test(r)) return 'CLOCK_ROLLBACK';
-  if (/ssh-keygen not found|verifier error|verifier unavailable/.test(r)) return 'VERIFIER_UNAVAILABLE';
+  if (/ssh-keygen not found|verifier error|verifier unavailable|refused: (TimeoutException|Win32Exception|InvalidOperationException)/.test(r)) return 'VERIFIER_UNAVAILABLE';
   if (/^expired$/.test(r)) return 'EXPIRED';
   if (/max_runs reached/.test(r)) return 'MAX_RUNS_REACHED';
   if (/seq/.test(r)) return 'REPLAYED_SEQ';

@@ -175,3 +175,39 @@ Revoking a key = re-run setup with `-RepinKeys` (admin). Rotating the owner key 
 - A run is counted when its entry starts (also for a fresh run after an interrupt).
 - The production executor (`steptask.ps1`) cannot be exercised without registering tasks; tests use a process executor and a
   fake Task Scheduler with the same interface. The first live run is setup step 8.
+
+## 11. Codex review round 1 (on 9d21a8a): REQUEST CHANGES, 22 objections -> dispositions
+Fixed in the round-1 commit (tests in brackets):
+- C1 result recorded before cleanup: `recordEnded` persists `run.ended` first; `transition` resumes from it [host "C1/C3"].
+- C2 Task Scheduler inspection: not-found vs unavailable distinguished; Queued = running; a recorded exit survives a reboot;
+  only a termination (0x41306) after a reboot is "lost"; unavailable never becomes an outcome (`steptask.ps1`).
+- C3 containment confirmed: `kill`/`cleanup` return `{ok}`, steptask re-snapshots the job account's processes (3 passes); the
+  host advances only on ok [host "C1/C3"]. Job Objects are not used (see "not changed").
+- C4 run created as `preparing`; `prepare()` (counters, request, folders, ACLs) is idempotent and re-run after a crash.
+- C5 run count = idempotent reservation keyed by the entry launch name, taken after the launch intent is persisted.
+- C6 request record is the commit point (bytes overwritten on re-ingest); ingest errors cannot stop reconciliation [host "C6/C22"].
+- C7 already fixed in 5dfd01f (single handle, no links, settle time) [host "inbox"].
+- C8 work/ and secret/: the job may change children but never delete or relink the folder; a log that cannot be opened no
+  longer stops a step; links left in work/ are removed, never followed, at the seal [trust "M2: per-run ACL plan", host "C8"].
+- C9 the shim redacts every secret value of the step (stream-safe) and caps output; logs are kept in secure\ [host "credential isolation"].
+- C10 a missing launch prerequisite (secret store, Task Scheduler) defers the launch with backoff; a rollback is never given up
+  or counted as failed for it [host "C10"].
+- C11 seal = copy logs, delete work/ and secret/ (so nothing job-owned remains), remove job ACEs without /T; a failed seal is
+  retried and blocks new runs [host "C11"].
+- C12 setup checks node.exe: under Program Files\, no reparse point on its path, admin-owned, not writable by others;
+  `production.js` ACL-checks node and every interpreter and its folder.
+- C14 setup verifies the DENY on each employer root and every first-level child (adds an explicit DENY where inheritance is
+  protected). An installed-account read test remains an acceptance step on the real machine.
+- C15 validity window re-checked at the commitment point. C16 verifier timeout -> `TimeoutException` -> VERIFIER_UNAVAILABLE
+  (one-line change to PC1's file). C17 the run deadline is checked before every forward launch [host "C17"]. C18 interrupt
+  retries use the persisted backoff. C19 interpreters must be pinned absolute paths [host "C19/C20"]; loader variables can
+  never be secret names; setup pre-creates admin-owned `node_modules` guards above the data root. C21 lowercase job ids
+  enforced case-sensitively. C22 records are fsync'd before rename; a present-but-corrupt record stops the host [host "C6/C22"].
+Not changed (evidence-based, for round 2):
+- C13 (author portable / reviews not bound to author): every accepted request still carries two different pinned principals'
+  signatures over the same bytes plus the owner's. An agent holding one key cannot produce the second signature; "moving" a
+  genuine author signature from another envelope only reuses another principal's real endorsement of the same bytes.
+- C20 (SYSTEM jobs could edit the Claude configuration): P2 is about the runner. A job is owner-signed code; additionally the
+  host now refuses any step script that names that configuration (`PROTECTED_CONFIG`).
+- C3 part 2 (same-account shim exit code): success is never taken from the entry alone; it needs a fresh verify launch after
+  confirmed containment. A per-launch Job Object supervisor is a further hardening, not done here.

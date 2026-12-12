@@ -86,7 +86,8 @@ function Test-RunnerSignature([string]$StatementPath, [string]$SignaturePath, [s
   $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
   $bytes = [IO.File]::ReadAllBytes($StatementPath)
   $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close()
-  if (-not $p.WaitForExit(30000)) { try { $p.Kill() } catch { }; return $false }
+  # runner v2: a verifier that did not finish is NOT a verdict; it surfaces as "refused: TimeoutException" (retryable upstream)
+  if (-not $p.WaitForExit(30000)) { try { $p.Kill() } catch { }; throw (New-Object TimeoutException 'ssh-keygen did not finish') }
   return ($p.ExitCode -eq 0)
 }
 

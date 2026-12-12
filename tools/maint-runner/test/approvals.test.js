@@ -97,6 +97,8 @@ test('local refusals: employer, unlisted repo, undeclared or reserved secret', {
   assert.equal((await decide(request(kr, st({ args: ['C:\\Users\\x\\SharePoint'] })))).code, 'EMPLOYER_ISOLATED');
   assert.equal((await decide(request(kr, st({ repo: 'mslugga35/other' })))).code, 'REPO_NOT_ALLOWED');
   assert.equal((await decide(request(kr, st({ secrets: ['NOT_DECLARED'] })))).code, 'SECRET_NOT_DECLARED');
+  assert.equal((await decide(request(kr, st({ secrets: ['NODE_OPTIONS'] })), { pol: policy({ secrets: { NODE_OPTIONS: {} } }) })).code, 'SECRET_NOT_DECLARED', 'C19: a loader variable is never a secret name');
+  assert.equal((await decide(request(kr, st({ id: 'Rotate-Logs' })))).code, 'BAD_STATEMENT', 'C21: one canonical lowercase id');
 });
 
 test('a verifier that cannot run is RETRYABLE, never a pass', { skip }, async () => {

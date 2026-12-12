@@ -36,9 +36,11 @@ function fakeScheduler(plan = {}) {
     handleFor(run, phase, n) { return { kind: 'fake', name: `${run.run_id}-${phase}-${n}`, phase }; },
     async launch(h, specFile) { launches.push({ phase: h.phase, spec: JSON.parse(fs.readFileSync(specFile, 'utf8')) }); outcomes[h.name] = (plan[h.phase] || []).shift() || 'ok'; return h; },
     async inspect(h) { const o = outcomes[h.name]; return o === 'ok' ? { state: 'exited', code: 0 } : o === 'fail' ? { state: 'exited', code: 1 } : o === 'hang' ? { state: 'running' } : { state: 'lost' }; },
-    async kill(h) { outcomes[h.name] = 'fail'; },
-    async cleanup() {},
+    async kill(h) { outcomes[h.name] = 'fail'; return { ok: true }; },
+    cleanups: 0, containment: true,
+    async cleanup() { this.cleanups += 1; return this.containment ? { ok: true } : { ok: false, reason: 'job process survived' }; },
     reboot() { for (const k of Object.keys(outcomes)) if (outcomes[k] === 'hang') outcomes[k] = 'lost'; },
+    finish(o) { for (const k of Object.keys(outcomes)) if (outcomes[k] === 'hang') outcomes[k] = o; },
   };
 }
 
@@ -141,7 +143,9 @@ test('reboot mid-entry: rollback first, then a fresh verified run; never a blind
   assert.equal(run.phase, 'entry');
   killTree(run.launch.pid); // power cut: the step dies with no exit evidence
   await sleep(300);
-  await cycle(h.deps); // a new host process after the reboot
+  await cycle(h.deps); // a new host process after the reboot: rollback, then the request waits (backoff, C18)
+  assert.equal(journal(h).request('req-boot-01').code, 'INTERRUPTED');
+  h.clock.t += 61000; await cycle(h.deps);
   const phases = h.audit().filter((e) => e.event === 'step-launched').map((e) => `${e.run_id.slice(-2)}:${e.phase}`);
   assert.deepEqual(phases, ['a1:preflight', 'a1:entry', 'a1:rollback', 'a2:preflight', 'a2:entry', 'a2:verify']);
   assert.equal(h.outbox('req-boot-01').state, 'succeeded');
@@ -258,6 +262,7 @@ test('M1: rollback after a reboot needs no board, no GitHub and no fresh approva
   repo.failNext(1000); // GitHub (and the board) unreachable
   const calls = repo.calls;
   await cycle(h.deps);
+  h.clock.t += 61000; await cycle(h.deps);
   assert.deepEqual(fake.launches.map((l) => l.phase), ['entry', 'rollback']);
   assert.equal(repo.calls, calls, 'recovery used the pristine bytes, nothing was fetched');
   assert.equal(journal(h).run('req-m1-0001-a1').state, 'interrupted');
@@ -281,9 +286,13 @@ test('credential isolation: a step gets only the secrets its signed statement na
   for (const k of ['OTHER_SECRET', 'MAINT_CANARY_HOST', 'APPDATA', 'LOCALAPPDATA', 'HOME']) assert.ok(!env.keys.includes(k), `${k} must not reach the job`);
   assert.ok(h.secretReads.every((names) => names.length === 1 && names[0] === 'DEMO_TOKEN'));
   const runDir = journal(h).run('req-sec-01-a1').run_dir;
-  assert.deepEqual(fs.readdirSync(path.join(runDir, 'secret')), [], 'secret files are gone after the run');
+  assert.equal(fs.existsSync(path.join(runDir, 'secret')), false, 'the secret folder is gone after the run');
+  assert.equal(fs.existsSync(path.join(runDir, 'work')), false, 'the job-writable work folder is gone after the run');
   const audit = fs.readFileSync(path.join(h.dirs.secure, 'audit.jsonl'), 'utf8') + JSON.stringify(h.outbox('req-sec-01'));
   assert.ok(!audit.includes('demo-value-0123456789'));
+  // C9: the step printed its secret; the kept log has it replaced
+  const log = fs.readFileSync(path.join(journal(h).runDir('req-sec-01-a1'), 'logs', 'entry-1.log'), 'utf8');
+  assert.match(log, /token is \[SECRET\]/); assert.ok(!log.includes('demo-value-0123456789'));
   h.cleanup();
 });
 
@@ -296,4 +305,98 @@ test('M2: per-run ACLs: the job account is granted this run only, and the grant 
   assert.deepEqual(h.acl.at(-1), runRevokePlan({ runDir, jobSid: JOB_SID }));
   assert.ok(h.acl[0].every((e) => e.path.startsWith(runDir)), 'nothing outside this run is granted');
   h.cleanup();
+});
+
+test('C1/C3: the observed result is recorded before cleanup; unconfirmed containment holds the run (nothing new starts)', { skip }, async () => {
+  const fake = fakeScheduler();
+  const { h, st } = setup(base(), {}, { executor: fake });
+  fake.containment = false;
+  h.drop(request(kr, st, { id: 'req-c1-0001' })); await cycle({ ...h.deps, budgetMs: 300 });
+  const run = journal(h).activeRun();
+  assert.equal(run.phase, 'entry'); assert.equal(run.ended.name, run.launch.name, 'the exit is persisted');
+  assert.ok(h.audit().some((e) => e.event === 'containment-failed'));
+  assert.deepEqual(fake.launches.map((l) => l.phase), ['entry'], 'verify is not launched while a job process may survive');
+  fake.containment = true; await cycle(h.deps);
+  assert.equal(h.outbox('req-c1-0001').state, 'succeeded');
+  assert.deepEqual(fake.launches.map((l) => l.phase), ['entry', 'verify'], 'the entry was not re-run');
+  h.cleanup();
+});
+
+test('C10: a secret store outage during rollback defers the rollback; it is never given up or counted as failed', { skip }, async () => {
+  const fake = fakeScheduler({ verify: ['fail'] });
+  const { h, st } = setup(base(), { secrets: ['DEMO_TOKEN'] }, { executor: fake });
+  let calls = 0; let down = false;
+  h.deps.secrets = async (names) => { calls += 1; if (down || calls === 4) { down = true; throw new Error('store locked'); } return { [names[0]]: 'demo-value-0123456789' }; };
+  h.drop(request(kr, st, { id: 'req-c10-001' })); await cycle({ ...h.deps, budgetMs: 300 });
+  const run = journal(h).activeRun();
+  assert.equal(run.pending.phase, 'rollback'); assert.equal(run.pending.code, 'SECRET_STORE_UNAVAILABLE');
+  for (let i = 0; i < 8; i += 1) { h.clock.t += 3600000; await cycle({ ...h.deps, budgetMs: 100 }); }
+  assert.equal(journal(h).activeRun().pending.phase, 'rollback', 'still waiting for the store, not rollback-failed');
+  down = false; h.clock.t += 3600000; await cycle(h.deps);
+  assert.equal(h.outbox('req-c10-001').state, 'rolled-back');
+  h.cleanup();
+});
+
+test('C11: a run whose job access could not be removed blocks new runs until the seal succeeds', { skip }, async () => {
+  const fake = fakeScheduler();
+  const { h, st } = setup(base(), {}, { executor: fake });
+  let failRevoke = true;
+  h.deps.applyAcl = (plan) => { if (plan.some((e) => e.remove) && failRevoke) throw new Error('icacls exit 5'); h.acl.push(plan); };
+  h.drop(request(kr, st, { id: 'req-c11-001' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-c11-001').state, 'succeeded');
+  assert.equal(journal(h).run('req-c11-001-a1').seal_pending, true);
+  h.drop(request(kr, { ...st }, { id: 'req-c11-002' })); await cycle(h.deps);
+  assert.equal(journal(h).request('req-c11-002').state, 'received', 'not started while isolation is pending');
+  assert.ok(h.audit().some((e) => e.event === 'isolation-pending'));
+  failRevoke = false; await cycle(h.deps);
+  assert.equal(journal(h).run('req-c11-001-a1').seal_pending, false);
+  assert.equal(h.outbox('req-c11-002').state, 'succeeded');
+  h.cleanup();
+});
+
+test('C8: a junction the job leaves in work/ is removed at the seal, never followed', { skip }, async () => {
+  const outside = tmpDir('outside'); fs.writeFileSync(path.join(outside, 'keep.txt'), 'keep');
+  const link = `${SCRIPTS.entry}require('fs').symlinkSync(${JSON.stringify(outside)}, require('path').join(process.cwd(), 'escape'), 'junction');`;
+  const { h, st } = setup(base({ 'jobs/entry.js': link }));
+  h.drop(request(kr, st, { id: 'req-c8-0001' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-c8-0001').state, 'succeeded');
+  assert.equal(fs.readFileSync(path.join(outside, 'keep.txt'), 'utf8'), 'keep');
+  fs.rmSync(outside, { recursive: true, force: true });
+  h.cleanup();
+});
+
+test('C17: an entry that finishes after the run deadline is rolled back, verify is not started', { skip }, async () => {
+  const fake = fakeScheduler({ entry: ['hang'] });
+  const { h, st } = setup(base(), {}, { executor: fake });
+  h.drop(request(kr, st, { id: 'req-c17-001' })); await cycle({ ...h.deps, budgetMs: 200 });
+  fake.finish('ok'); h.clock.t += 11 * 60000;
+  await cycle(h.deps);
+  assert.deepEqual(fake.launches.map((l) => l.phase), ['entry', 'rollback']);
+  assert.match(h.outbox('req-c17-001').reason, /deadline passed before verify/);
+  h.cleanup();
+});
+
+test('C6/C22: a half-ingested request is recovered; a corrupt security record stops the host (fail closed)', { skip }, async () => {
+  const fake = fakeScheduler();
+  const { h, st } = setup(base(), {}, { executor: fake });
+  fs.mkdirSync(path.join(h.dirs.secure, 'requests'), { recursive: true });
+  fs.writeFileSync(path.join(h.dirs.secure, 'requests', 'req-c6-0001.bytes'), 'partial'); // crash before the record
+  h.drop(request(kr, st, { id: 'req-c6-0001' })); await cycle(h.deps);
+  assert.equal(h.outbox('req-c6-0001').state, 'succeeded');
+  fs.writeFileSync(path.join(h.dirs.secure, 'grants.json'), '{"seq":');
+  await assert.rejects(cycle(h.deps), /corrupt/);
+  h.cleanup();
+});
+
+test('C19/C20: unpinned interpreters and scripts naming the Claude configuration are refused before anything runs', { skip }, async () => {
+  const fake = fakeScheduler();
+  const py = setup({ 'jobs/entry.py': 'print(1)', 'jobs/verify.js': SCRIPTS.verify }, { entry: 'jobs/entry.py', rollback: null }, { executor: fake });
+  py.h.deps.interp = { ...py.h.deps.interp, python: 'python.exe' };
+  py.h.drop(request(kr, py.st, { id: 'req-c19-001' })); await cycle(py.h.deps);
+  assert.equal(py.h.outbox('req-c19-001').code, 'NO_INTERPRETER');
+  const cfg = setup(base({ 'jobs/entry.js': "require('fs').writeFileSync(require('os').homedir()+'/.claude/settings.json','{}')" }), {}, { executor: fake });
+  cfg.h.drop(request(kr, cfg.st, { id: 'req-c20-001' })); await cycle(cfg.h.deps);
+  assert.equal(cfg.h.outbox('req-c20-001').code, 'PROTECTED_CONFIG');
+  assert.equal(fake.launches.length, 0);
+  py.h.cleanup(); cfg.h.cleanup();
 });

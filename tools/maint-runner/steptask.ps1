@@ -25,13 +25,23 @@ function Test-ExactPrincipal([string]$UserId, [string]$ExpectedSid) {
 }
 function Get-ExpectedSid { if ($RunAs -eq 'system') { return 'S-1-5-18' } return $JobSid }
 function Stop-AccountProcesses([string]$Sid) {
-  # Containment for the job account only (never SYSTEM): every process it owns is ended. Matched by SID.
-  $n = 0
-  foreach ($p in @(Get-CimInstance Win32_Process)) {
-    $o = Invoke-CimMethod -InputObject $p -MethodName GetOwnerSid -ErrorAction SilentlyContinue
-    if ($o -and [string]$o.Sid -eq $Sid) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }
+  # Containment for the job account only (never SYSTEM): every process it owns is ended, matched by SID, and the result is
+  # CONFIRMED by a fresh snapshot (up to 3 passes). Returns the number still alive (0 = contained).
+  for ($pass = 0; $pass -lt 3; $pass++) {
+    $left = 0
+    foreach ($p in @(Get-CimInstance Win32_Process)) {
+      $o = Invoke-CimMethod -InputObject $p -MethodName GetOwnerSid -ErrorAction SilentlyContinue
+      if ($o -and [string]$o.Sid -eq $Sid) { $left++; Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
+    if ($left -eq 0) { return 0 }
+    Start-Sleep -Milliseconds 700
   }
-  return $n
+  return $left
+}
+# Not found = gone. Any other failure = Task Scheduler unavailable (never read as an outcome).
+function Get-StepTask {
+  try { return Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction Stop }
+  catch { if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { return $null } throw }
 }
 function Out-Json($o) { Write-Output ($o | ConvertTo-Json -Compress) }
 
@@ -55,28 +65,35 @@ try {
       Out-Json @{ ok = $true }
     }
     'Inspect' {
-      $t = Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
+      try { $t = Get-StepTask } catch { Out-Json @{ state = 'unavailable' }; break }
       if (-not $t) { Out-Json @{ state = 'lost'; reason = 'no such task' }; break }
       if (-not (Test-ExactPrincipal ([string]$t.Principal.UserId) (Get-ExpectedSid))) { Out-Json @{ state = 'lost'; reason = 'principal changed' }; break }
-      if ([string]$t.State -eq 'Running') { Out-Json @{ state = 'running' }; break }
+      if ([string]$t.State -in 'Running', 'Queued') { Out-Json @{ state = 'running' }; break }
       $i = $t | Get-ScheduledTaskInfo
       $started = [datetime]::Parse($StartedAt, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal)
       $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime()
       $code = [int64]$i.LastTaskResult
-      # A reboot after the launch, a task that never ran, or a still-queued task: the step's outcome is unknown = lost.
-      if ($boot -gt $started -or $code -in 267011, 267009, 267045 -or $i.LastRunTime.ToUniversalTime() -lt $started.AddSeconds(-5)) { Out-Json @{ state = 'lost'; code = $code }; break }
+      # 267009 running, 267011 never ran, 267045 queued: no result yet. 267014 terminated: killed, not finished.
+      if ($code -in 267009, 267045) { Out-Json @{ state = 'running' }; break }
+      $ran = $i.LastRunTime.ToUniversalTime() -ge $started.AddSeconds(-5)
+      if (-not $ran -or $code -eq 267011) { Out-Json @{ state = 'lost'; code = $code }; break }
+      # A recorded exit survives a reboot. Only a termination after a reboot (shutdown killed it) is "lost".
+      if ($code -eq 267014 -and $boot -gt $started) { Out-Json @{ state = 'lost'; code = $code }; break }
       Out-Json @{ state = 'exited'; code = $code }
     }
     'Kill' {
       Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
-      $n = if ($RunAs -eq 'job') { Stop-AccountProcesses $JobSid } else { 0 }
-      Out-Json @{ ok = $true; killed = $n }
+      $left = if ($RunAs -eq 'job') { Stop-AccountProcesses $JobSid } else { 0 }
+      $t = Get-StepTask
+      $running = $t -and [string]$t.State -eq 'Running'
+      Out-Json @{ ok = ($left -eq 0 -and -not $running); reason = "left=$left running=$running" }
     }
     'Remove' {
       Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
       Unregister-ScheduledTask -TaskName $TaskName -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
-      $n = if ($RunAs -eq 'job') { Stop-AccountProcesses $JobSid } else { 0 }
-      Out-Json @{ ok = $true; killed = $n }
+      $left = if ($RunAs -eq 'job') { Stop-AccountProcesses $JobSid } else { 0 }
+      $still = [bool](Get-StepTask)
+      Out-Json @{ ok = ($left -eq 0 -and -not $still); reason = "left=$left registered=$still" }
     }
   }
 } catch { Out-Json @{ ok = $false; reason = "steptask: $($_.Exception.GetType().Name)" }; exit 4 }
