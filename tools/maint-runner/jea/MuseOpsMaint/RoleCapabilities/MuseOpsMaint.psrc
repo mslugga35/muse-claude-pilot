@@ -6,7 +6,7 @@
   Author                  = 'MuseOps'
   Description             = 'MuseOps maintenance broker: named maintenance functions only.'
   ModulesToImport         = @('MuseOpsMaint')
-  VisibleFunctions        = @('Install-WorkerRelease', 'Restart-WorkerTask', 'Register-ApprovedTask', 'Get-MaintEndpointStatus')
+  VisibleFunctions        = @('Start-ApprovedJob', 'Stop-ApprovedJob', 'Install-WorkerRelease', 'Restart-WorkerTask', 'Register-ApprovedTask', 'Get-MaintEndpointStatus')
   VisibleCmdlets          = @()
   VisibleExternalCommands = @()
   VisibleProviders        = @()

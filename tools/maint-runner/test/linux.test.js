@@ -13,7 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const wsl = (p) => p.replace(/^([A-Za-z]):[\\/]/, (_, d) => `/mnt/${d.toLowerCase()}/`).replace(/\\/g, '/');
 const P = (p) => (IS_WIN ? wsl(p) : p);
 const nodeOk = IS_WIN ? hasWslBash() && spawnSync('wsl.exe', ['-e', 'node', '--version']).status === 0 : has('bash') && has('node');
-const skip = !nodeOk && 'needs bash + node (Linux, or WSL on Windows)';
+const skip = !nodeOk ? 'needs bash + node (Linux, or WSL on Windows)' : (!IS_WIN && process.getuid?.() === 0 ? 'running as root: maint-op refuses test mode as root by design' : false);
 
 function sh(env, args) {
   const pairs = Object.entries(env).map(([k, v]) => `${k}=${v}`);

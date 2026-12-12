@@ -52,9 +52,14 @@ the JEA module itself (re-run setup). A UAC prompt is never answered remotely.
 5. Within 5 minutes the broker verifies every pointer at its source and runs the job: preflight, run, verify, rollback on
    failure. Status: `%ProgramData%\MuseOps\Maint\state\jobs\<sha256>\status.json`; audit: `state\logs\audit.jsonl`.
 
-Identities: the broker runs as the local standard user `museops-maint-<pc>` (Task Scheduler stores its generated password).
-Privileged jobs are named JEA functions (`Install-WorkerRelease`, `Restart-WorkerTask`, `Register-ApprovedTask`) that run
-as a JEA virtual account after re-checking the approval with their own key. Only `museops-maint-<pc>` may connect.
+Identities (three, none of them the owner):
+- broker `museops-maint-<pc>`: standard user, Task Scheduler holds its generated password. Reads the board (read-only key),
+  decides, supervises. Never runs job code.
+- jobs `museops-job-<pc>`: standard user, no stored password. The JEA function `Start-ApprovedJob` re-checks the approval,
+  stages the approved scripts admin-only, hands over only that job's secrets (from the admin-only job store) and starts a
+  one-shot S4U task. It cannot read the broker's key, state or inbox. `Stop-ApprovedJob` ends every process of this user.
+- privileged operations: named JEA functions (`Install-WorkerRelease`, `Restart-WorkerTask`, `Register-ApprovedTask`) run as a
+  JEA virtual account after re-checking the approval with the endpoint's own key. Only `museops-maint-<pc>` may connect.
 
 ## Tests
 `npm test` (all), or `node --test tools/maint-runner/test/*.test.js`. Windows-only tests (PowerShell 5.1, JEA module, setup in

@@ -241,3 +241,19 @@ test('missing secret: nothing runs', async () => {
   assert.equal(e.status(h).state, 'failed'); assert.match(e.status(h).reason, /secret.*nothing ran/);
   assert.ok(!fs.existsSync(path.join(e.out, 'x')));
 });
+
+test('a long privileged operation keeps the broker beating (async child, no blocked event loop); timeouts kill it', async () => {
+  const { spawnAsync } = await import('../broker.js');
+  const e = setup('privbeat');
+  const m = opManifest('Restart-WorkerTask', { task: 'MuseOps-PC2Worker' }, { id: 'restart-slow' });
+  const h = manifestHash(m);
+  fs.writeFileSync(path.join(e.jobs, 'restart-slow.json'), JSON.stringify(m));
+  fs.writeFileSync(path.join(e.jobs, 'restart-slow.approval.json'), JSON.stringify(record(h, [e.board.agentApproval(h), codexVerdict(e.vdir, h), e.board.ownerTap(h)])));
+  await e.cycle({ privileged: async () => JSON.parse((await spawnAsync(process.execPath, ['-e', 'setTimeout(()=>console.log(JSON.stringify({state:"succeeded",reason:"slow op"})),1500)'], 10000)).stdout) });
+  const st = e.status(h);
+  assert.equal(st.state, 'succeeded');
+  assert.ok(Date.parse(st.heartbeat_at) - Date.parse(st.started_at) >= 1000, 'status heartbeat advanced while the operation ran');
+  const t0 = Date.now();
+  const r = await spawnAsync(process.execPath, ['-e', 'setTimeout(()=>{}, 60000)'], 500);
+  assert.equal(r.timedOut, true); assert.ok(Date.now() - t0 < 10000);
+});

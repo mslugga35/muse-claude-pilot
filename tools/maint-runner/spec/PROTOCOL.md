@@ -8,8 +8,9 @@ Any node that implements this document can join: Windows (reference: `broker.js`
 - **Author**: an agent that writes a manifest. Its identity goes in `author`.
 - **Approvers**: agents with trusted board labels or verdict files (policy `approvers`), and the **owner** (one tap on a
   Crosswalk owner task, or an ed25519 signature with a pinned key).
-- **Broker**: one per node, unprivileged identity, started by the OS scheduler at boot and every 5 minutes. Runs script jobs
-  itself; hands privileged jobs to the endpoint.
+- **Broker**: one per node, unprivileged identity, started by the OS scheduler at boot and every 5 minutes. Decides and
+  supervises; on Windows it never runs job code: script jobs go to the endpoint's `Start-ApprovedJob`, which runs them as a
+  separate job identity (the Linux reference runs them as the broker user: `script_executor: local`).
 - **Endpoint**: the only privileged surface. A fixed set of named operations, each taking only the manifest hash, each
   re-checking the approval with its own read-only board key before it changes anything.
 
@@ -61,6 +62,9 @@ Single instance per node (lock with heartbeat; stale after 120 s). Per cycle: re
   redacted (exact values first, then token shapes; 40/64-hex hashes stay readable).
 
 ## 6. Privileged endpoint contract
+Functions: `Start-ApprovedJob` / `Stop-ApprovedJob` (script jobs as the job identity), `Install-WorkerRelease`,
+`Restart-WorkerTask`, `Register-ApprovedTask`, `Get-MaintEndpointStatus`. One operation at a time (endpoint lock); a hash
+that finished is never run again (stored result returned); a run that was interrupted is not re-run blind.
 Input: operation name + hash. The bundle `{manifest, approval}` is read from `<data>/inbox/<hash>.json`, copied once into
 admin/root-only staging, hashed, and re-verified with the endpoint's own key (`gate-cli.js verify`). The manifest must be
 that operation. Output: one JSON line `{state, reason, hash}`. Windows: JEA endpoint `MuseOps.Maint`

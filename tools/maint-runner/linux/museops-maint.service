@@ -14,6 +14,7 @@ TimeoutStartSec=12h
 NoNewPrivileges=false
 # NoNewPrivileges stays off: the broker reaches privileged operations only through `sudo -n maint-op` (sudoers allows that one file).
 ProtectSystem=strict
-ReadWritePaths=/var/lib/museops/maint/state /var/lib/museops/maint/state/inbox
+# secure/ is root-only by permission; it must be writable in this mount namespace for sudo maint-op.
+ReadWritePaths=/var/lib/museops/maint/state /var/lib/museops/maint/state/inbox /var/lib/museops/maint/secure
 ProtectHome=read-only
 PrivateTmp=true

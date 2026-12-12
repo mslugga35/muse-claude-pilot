@@ -34,15 +34,18 @@ install -d -o root -g root -m 0700 /var/lib/museops/maint/secure /var/lib/museop
 install -d -o root -g museops-maint -m 0750 /etc/museops/maint/secrets
 sed -e "s#__MACHINE__#$M#g" -e 's#__DATA__\\\\jobs#/var/lib/museops/maint/jobs#' -e 's#__DATA__\\\\state#/var/lib/museops/maint/state#' \
     -e 's#__DATA__\\\\verdicts#/var/lib/museops/maint/verdicts#' -e 's#__DATA__\\\\store\\\\broker#/etc/museops/maint/secrets#' \
-    -e 's#__DATA__\\\\secure\\\\store-system#/var/lib/museops/maint/secure/secrets#' -e 's#"dpapi"#"files"#' -e 's#"privileged_adapter": "jea"#"privileged_adapter": "sudo"#' \
+    -e 's#__DATA__\\\\secure\\\\store-system#/var/lib/museops/maint/secure/secrets#' -e 's#"dpapi"#"files"#' -e 's#"privileged_adapter": "jea"#"privileged_adapter": "sudo"#' -e 's#"script_executor": "endpoint"#"script_executor": "local"#' -e 's#__DATA__\\\\runs#/var/lib/museops/maint/state/runs#' -e 's#__DATA__\\\\secure\\\\store-jobs#/var/lib/museops/maint/secure/secrets#' \
     "$SRC"/maint-runner/policy.template.json > /etc/museops/maint/policy.json
 chmod 0644 /etc/museops/maint/policy.json
 read -rsp "Read-only board key (crosswalk.to/keys, room museclaudepilot, READ only; hidden): " KEY; echo
 [ "${#KEY}" -ge 16 ] || { echo "no key given"; exit 1; }
 ( umask 077; printf '%s' "$KEY" > /etc/museops/maint/secrets/MAINT_BOARD_READ_KEY; printf '%s' "$KEY" > /var/lib/museops/maint/secure/secrets/MAINT_BOARD_READ_KEY ); unset KEY
 chown museops-maint:museops-maint /etc/museops/maint/secrets/MAINT_BOARD_READ_KEY; chmod 0400 /etc/museops/maint/secrets/MAINT_BOARD_READ_KEY
-cp "$SRC"/maint-runner/linux/sudoers-museops-maint /tmp/museops-maint.sudoers && visudo -cf /tmp/museops-maint.sudoers
-install -o root -g root -m 0440 /tmp/museops-maint.sudoers /etc/sudoers.d/museops-maint && rm -f /tmp/museops-maint.sudoers
+SD="$(mktemp -d /root/.museops-sudoers.XXXXXXXX)"; chmod 0700 "$SD"   # root-private staging, never /tmp
+install -o root -g root -m 0440 "$SRC"/maint-runner/linux/sudoers-museops-maint "$SD/museops-maint"
+visudo -cf "$SD/museops-maint" || { rm -rf "$SD"; echo "sudoers rule failed visudo; nothing installed"; exit 1; }
+mv -f "$SD/museops-maint" /etc/sudoers.d/museops-maint && rm -rf "$SD"
+[ "$(stat -c '%U %a' /etc/sudoers.d/museops-maint)" = "root 440" ] || { rm -f /etc/sudoers.d/museops-maint; echo "sudoers file has wrong owner/mode; removed"; exit 1; }
 install -o root -g root -m 0644 "$SRC"/maint-runner/linux/museops-maint.service "$SRC"/maint-runner/linux/museops-maint.timer /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now museops-maint.timer
 echo "RESULT: INSTALLED (timer: systemctl list-timers museops-maint.timer; log: /var/lib/museops/maint/state/logs/audit.jsonl)"

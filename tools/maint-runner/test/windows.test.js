@@ -48,7 +48,7 @@ test('secret store: set/get/list/remove round trip; values never printed; bad na
 });
 
 /** A test endpoint: root with policy, fake board tasks, inbox bundle, fake Task Scheduler, fake GitHub. */
-function endpoint(m, { owner = true, tasks = {}, github = {}, secrets = {} } = {}) {
+function endpoint(m, { owner = true, tasks = {}, github = {}, secrets = {}, jobSecrets = {} } = {}) {
   const root = tmpDir('jea');
   const vdir = path.join(root, 'verdicts');
   const pol = policy({ verdict_dir: vdir });
@@ -61,8 +61,9 @@ function endpoint(m, { owner = true, tasks = {}, github = {}, secrets = {} } = {
   fs.writeFileSync(path.join(root, 'fake-tasks.json'), JSON.stringify(tasks));
   for (const [k, v] of Object.entries(github)) { const f = path.join(root, 'github', ...k.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, v); }
   for (const [k, v] of Object.entries(secrets)) assert.equal(setSecret(path.join(root, 'store-system'), k, v).status, 0);
+  for (const [k, v] of Object.entries(jobSecrets)) assert.equal(setSecret(path.join(root, 'store-jobs'), k, v).status, 0);
   const call = (fn, hash = h) => {
-    const r = ps(`Import-Module ${q(path.join(mr, 'jea', 'MuseOpsMaint', 'MuseOpsMaint.psd1'))} -Force; Enable-MaintEndpointTestMode -Root ${q(root)} -NodeExe ${q(process.execPath)} -GateCli ${q(path.join(mr, 'testkit', 'fake-gate.mjs'))} -Policy ${q(path.join(root, 'policy.json'))} -SecretsScript ${q(SECRETS)}; ${fn} -ManifestSha256 ${hash}`, { FAKE_TASKS: path.join(root, 'tasks.json') });
+    const r = ps(`Import-Module ${q(path.join(mr, 'jea', 'MuseOpsMaint', 'MuseOpsMaint.psd1'))} -Force; Enable-MaintEndpointTestMode -Root ${q(root)} -NodeExe ${q(process.execPath)} -GateCli ${q(path.join(mr, 'testkit', 'fake-gate.mjs'))} -Policy ${q(path.join(root, 'policy.json'))} -SecretsScript ${q(SECRETS)} -HostJs ${q(path.join(mr, 'job-host.js'))}; ${fn} -ManifestSha256 ${hash}`, { FAKE_TASKS: path.join(root, 'tasks.json'), FAKE_GITHUB: path.join(root, 'github') });
     return { ...(lastJson(r.stdout) || {}), raw: r.stdout + r.stderr };
   };
   return { root, h, call, fakeTasks: () => JSON.parse(fs.readFileSync(path.join(root, 'fake-tasks.json'), 'utf8').replace(/^\uFEFF/, '')), journal: () => fs.readFileSync(path.join(root, 'secure', 'state', 'endpoint.jsonl'), 'utf8') };
@@ -159,7 +160,7 @@ test('JEA Install-WorkerRelease: a file that differs from its pinned hash is ref
 test('JEA static rules: role capability exposes only the named functions; module never evaluates input', () => {
   const psrc = fs.readFileSync(path.join(mr, 'jea', 'MuseOpsMaint', 'RoleCapabilities', 'MuseOpsMaint.psrc'), 'utf8');
   const vis = /VisibleFunctions\s*=\s*@\(([^)]*)\)/.exec(psrc)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
-  assert.deepEqual(vis.sort(), ['Get-MaintEndpointStatus', 'Install-WorkerRelease', 'Register-ApprovedTask', 'Restart-WorkerTask']);
+  assert.deepEqual(vis.sort(), ['Get-MaintEndpointStatus', 'Install-WorkerRelease', 'Register-ApprovedTask', 'Restart-WorkerTask', 'Start-ApprovedJob', 'Stop-ApprovedJob']);
   for (const k of ['VisibleCmdlets', 'VisibleExternalCommands', 'VisibleProviders', 'VisibleAliases']) assert.match(psrc, new RegExp(`${k}\\s*=\\s*@\\(\\)`));
   const psm = fs.readFileSync(path.join(mr, 'jea', 'MuseOpsMaint', 'MuseOpsMaint.psm1'), 'utf8').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
   assert.ok(!/Invoke-Expression|\biex\b|Start-Process|Add-Type|\[scriptblock\]::Create|NewScriptBlock/i.test(psm), 'no dynamic code in role functions');
@@ -231,10 +232,67 @@ test('acceptance Prepare writes valid jobs with hashes; Check reports WAITING/PA
   put('acc-failed-update', { state: 'rolled-back', reason: 'verify failed (exit 7); rolled back' });
   fs.mkdirSync(path.join(data, 'state', 'jobs', plan['acc-failed-update'].sha256, 'work', 'logs'), { recursive: true });
   fs.writeFileSync(path.join(data, 'state', 'jobs', plan['acc-failed-update'].sha256, 'work', 'logs', 'rollback.log'), 'EVIDENCE rolled back to OLD');
-  const t0 = Date.parse('2026-12-11T10:00:00Z');
+  const t0 = Date.now() + 60000; // after Prepare: cycles before it do not count
   fs.writeFileSync(path.join(data, 'state', 'logs', 'audit.jsonl'), [0, 5, 10].map((m) => JSON.stringify({ ts: new Date(t0 + m * 60000).toISOString(), event: 'cycle-end' })).join('\n'));
   const c = acc('Check');
   assert.match(c.stdout, /A3\s+PASS/); assert.match(c.stdout, /A5\s+PASS/); assert.match(c.stdout, /A6\s+PASS/); assert.match(c.stdout, /A1\s+WAITING/);
   assert.match(c.stdout, /RESULT: INCOMPLETE/);
 });
 
+
+test('JEA Start-ApprovedJob: approved script staged for the job identity (steps, spec, its secrets only), then Stop cleans up; no replay', { skip }, async () => {
+  const { hostRun } = await import('../job-host.js');
+  const out = tmpDir('jeajob');
+  const m = { schema: 'museops.job/1', id: 'jea-script', description: 'demo', author: 'PC2', machines: ['PC2'], risk_class: 'routine', privilege: 'user', kind: 'script', expires: '2026-12-31T00:00:00Z', secrets: ['DEMO_TOKEN'],
+    steps: { run: { interpreter: 'node', source: { inline: `require('fs').writeFileSync(${JSON.stringify(path.join(out, 'ran').replace(/\\/g, '/'))}, String(process.env.DEMO_TOKEN.length))` } } } };
+  const e = endpoint(m, { owner: false, jobSecrets: { DEMO_TOKEN: 'placeholder job secret' } });
+  const r = e.call('Start-ApprovedJob');
+  assert.equal(r.state, 'started', r.raw);
+  const runDir = path.join(e.root, 'runs', e.h);
+  assert.ok(fs.existsSync(path.join(runDir, 'spec.json')) && fs.existsSync(path.join(runDir, 'steps', 'run.cjs')));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(runDir, 'secrets.json'), 'utf8')), { DEMO_TOKEN: 'placeholder job secret' });
+  assert.equal(e.fakeTasks()['MuseOps-Job-Run'].user, 'museops-job-test');
+  await hostRun(runDir, { tickMs: 200 }); // what the one-shot task runs as the job identity
+  assert.equal(fs.readFileSync(path.join(out, 'ran'), 'utf8'), String('placeholder job secret'.length));
+  const s2 = e.call('Stop-ApprovedJob');
+  assert.equal(s2.state, 'stopped', s2.raw); assert.equal(e.fakeTasks()['MuseOps-Job-Run'], undefined); assert.ok(!fs.existsSync(path.join(runDir, 'secrets.json')));
+  const again = e.call('Start-ApprovedJob');
+  assert.equal(again.state, 'refused'); assert.match(again.reason, /already finished/);
+});
+
+test('JEA Start-ApprovedJob: unapproved, tampered or employer scripts never start', { skip }, () => {
+  const base = { schema: 'museops.job/1', id: 'jea-bad', description: 'demo', author: 'PC2', machines: ['PC2'], risk_class: 'routine', privilege: 'user', kind: 'script', expires: '2026-12-31T00:00:00Z' };
+  const body = 'console.log(1)';
+  const pinned = { ...base, steps: { run: { interpreter: 'node', source: { repo: 'mslugga35/muse-claude-pilot', commit: 'd'.repeat(40), path: 'ops/x.js', sha256: sha256(Buffer.from(body)) } } } };
+  const t = endpoint(pinned, { github: { [`${'d'.repeat(40)}/ops/x.js`]: `${body} // sharepoint` } });
+  const r = t.call('Start-ApprovedJob');
+  assert.equal(r.state, 'refused'); assert.match(r.reason, /does not match its pinned sha256/);
+  const emp = endpoint(pinned, { github: { [`${'d'.repeat(40)}/ops/x.js`]: body } });
+  assert.equal(emp.call('Start-ApprovedJob').state, 'started', 'the clean pinned file starts');
+  const op = opManifest('Restart-WorkerTask', { task: 'MuseOps-PC2Worker' });
+  const wrong = endpoint(op, { tasks: worker });
+  assert.equal(wrong.call('Start-ApprovedJob').state, 'refused', 'an operation manifest cannot be started as a script');
+  assert.equal(wrong.fakeTasks()['MuseOps-Job-Run'], undefined);
+});
+
+test('JEA replay protection: a finished operation is never run again; an interrupted one is not re-run blind', { skip }, () => {
+  const m = opManifest('Restart-WorkerTask', { task: 'MuseOps-PC2Worker' });
+  const e = endpoint(m, { tasks: worker });
+  assert.equal(e.call('Restart-WorkerTask').state, 'succeeded');
+  const tasks = e.fakeTasks(); tasks['MuseOps-PC2Worker'].state = 'Ready'; fs.writeFileSync(path.join(e.root, 'fake-tasks.json'), JSON.stringify(tasks));
+  const r = e.call('Restart-WorkerTask');
+  assert.match(r.reason, /already executed \(no replay\)/); assert.equal(e.fakeTasks()['MuseOps-PC2Worker'].state, 'Ready');
+  const i = endpoint(m, { tasks: worker });
+  fs.mkdirSync(path.join(i.root, 'secure', 'state', 'claims'), { recursive: true });
+  fs.writeFileSync(path.join(i.root, 'secure', 'state', 'claims', `${i.h}.json`), 'Restart-WorkerTask started 2026-12-11T00:00:00Z');
+  const r2 = i.call('Restart-WorkerTask');
+  assert.equal(r2.state, 'failed'); assert.match(r2.reason, /interrupted/); assert.equal(i.fakeTasks()['MuseOps-PC2Worker'].state, 'Ready');
+});
+
+test('JEA Register-ApprovedTask: a script that names employer resources is refused', { skip }, () => {
+  const body = 'Copy-Item x \\\\server\\SharePoint';
+  const params = { name: 'MuseOps-Job-Emp', user: 'museops-maint-pc2', interpreter: 'powershell', every_minutes: 15, script: { repo: 'mslugga35/muse-claude-pilot', commit: 'a'.repeat(40), path: 'ops/jobs/emp.ps1', sha256: sha256(Buffer.from(body)) } };
+  const e = endpoint(opManifest('Register-ApprovedTask', params, { risk_class: 'security-boundary' }), { github: { [`${'a'.repeat(40)}/ops/jobs/emp.ps1`]: body } });
+  const r = e.call('Register-ApprovedTask');
+  assert.equal(r.state, 'refused', r.raw); assert.match(r.reason, /employer-isolated/); assert.equal(e.fakeTasks()['MuseOps-Job-Emp'], undefined);
+});

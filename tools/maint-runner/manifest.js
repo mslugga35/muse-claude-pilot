@@ -19,8 +19,9 @@ const SECRET = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
 const IDENTITY = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 
-const keysOk = (o, allowed, req = []) => o && typeof o === 'object' && !Array.isArray(o)
+const keysOk = (o, allowed, req = []) => !!o && typeof o === 'object' && !Array.isArray(o)
   && Object.keys(o).every((k) => allowed.includes(k)) && req.every((k) => o[k] !== undefined);
+const re = (r, v) => typeof v === 'string' && r.test(v); // no coercion: an array or number is not a string
 const int = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max;
 const str = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
 
@@ -35,9 +36,9 @@ function stepErrors(name, s) {
   if (keysOk(src, ['inline'], ['inline'])) {
     if (!str(src.inline, 200000)) e.push(`${name}.source.inline`);
   } else if (keysOk(src, ['repo', 'commit', 'path', 'sha256'], ['repo', 'commit', 'path', 'sha256'])) {
-    const m = /^([A-Za-z0-9-]{1,39})\/([A-Za-z0-9][\w.-]{0,99})$/.exec(String(src.repo));
+    const m = typeof src.repo === 'string' ? /^([A-Za-z0-9-]{1,39})\/([A-Za-z0-9][\w.-]{0,99})$/.exec(src.repo) : null;
     if (!m || !repoOk(m[2])) e.push(`${name}.source.repo`);
-    if (!/^[0-9a-f]{40}$/.test(String(src.commit))) e.push(`${name}.source.commit must be a full 40-hex SHA`);
+    if (!re(/^[0-9a-f]{40}$/, src.commit)) e.push(`${name}.source.commit must be a full 40-hex SHA`);
     if (!str(src.path, 300) || src.path.startsWith('/') || src.path.split('/').some((p) => p === '..' || p === '.' || !p) || forbiddenPath(src.path)) e.push(`${name}.source.path`);
     if (!isHash(src.sha256)) e.push(`${name}.source.sha256`);
   } else e.push(`${name}.source must be {inline} or {repo,commit,path,sha256}`);
@@ -58,7 +59,7 @@ export function opParamErrors(name, p, machines) {
     if (!/^museops-[a-z0-9-]{1,30}$/.test(p.user)) e.push('params.user (a museops-* non-admin account)');
     if (!['powershell', 'node'].includes(p.interpreter)) e.push('params.interpreter');
     if (!keysOk(p.script, ['repo', 'commit', 'path', 'sha256'], ['repo', 'commit', 'path', 'sha256']) || !/^mslugga35\/[A-Za-z0-9][\w.-]{0,99}$/.test(p.script.repo) || !repoOk(p.script.repo.split('/')[1])
-      || !/^[0-9a-f]{40}$/.test(p.script.commit) || !isHash(p.script.sha256) || !/^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*\.(ps1|js|mjs)$/.test(p.script.path) || p.script.path.includes('..')) e.push('params.script');
+      || !/^[0-9a-f]{40}$/.test(p.script.commit) || !isHash(p.script.sha256) || !/^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*\.(ps1|js|mjs)$/.test(p.script.path) || p.script.path.includes('..') || forbiddenPath(p.script.path)) e.push('params.script');
     if (!int(p.every_minutes, 5, 1440)) e.push('params.every_minutes');
   } else if (name === 'Install-WorkerRelease') {
     if (!keysOk(p, ['repo', 'commit', 'machine', 'installer', 'lists', 'files', 'reinstall'], ['repo', 'commit', 'machine', 'installer', 'lists', 'files'])) return ['params: repo, commit, machine, installer, lists, files[, reinstall]'];
@@ -83,21 +84,21 @@ export function manifestErrors(m) {
   if (!keysOk(m, top, ['schema', 'id', 'description', 'author', 'machines', 'risk_class', 'privilege', 'kind', 'expires'])) return ['unknown or missing top-level keys'];
   const e = [];
   if (m.schema !== 'museops.job/1') e.push('schema');
-  if (!ID.test(String(m.id))) e.push('id');
-  if (m.run !== undefined && !/^[A-Za-z0-9._-]{1,64}$/.test(String(m.run))) e.push('run');
+  if (!re(ID, m.id)) e.push('id');
+  if (m.run !== undefined && !re(/^[A-Za-z0-9._-]{1,64}$/, m.run)) e.push('run');
   if (!str(m.description, 1000)) e.push('description');
-  if (!IDENTITY.test(String(m.author))) e.push('author');
-  if (!(Array.isArray(m.machines) && m.machines.length >= 1 && m.machines.length <= 16 && m.machines.every((x) => MACHINE.test(String(x))))) e.push('machines');
+  if (!re(IDENTITY, m.author)) e.push('author');
+  if (!(Array.isArray(m.machines) && m.machines.length >= 1 && m.machines.length <= 16 && m.machines.every((x) => re(MACHINE, x)))) e.push('machines');
   if (!RISK_ORDER.includes(m.risk_class)) e.push('risk_class');
   if (!['user', 'worker', 'system'].includes(m.privilege)) e.push('privilege');
   if (!['script', 'operation'].includes(m.kind)) e.push('kind');
   if (typeof m.expires !== 'string' || !ISO.test(m.expires) || Number.isNaN(Date.parse(m.expires))) e.push('expires (UTC ISO, ends in Z)');
-  if (m.secrets !== undefined && !(Array.isArray(m.secrets) && m.secrets.length <= 16 && m.secrets.every((x) => SECRET.test(String(x))) && new Set(m.secrets).size === m.secrets.length)) e.push('secrets');
+  if (m.secrets !== undefined && !(Array.isArray(m.secrets) && m.secrets.length <= 16 && m.secrets.every((x) => re(SECRET, x)) && new Set(m.secrets).size === m.secrets.length)) e.push('secrets');
   if (m.timeout_sec !== undefined && !int(m.timeout_sec, 1, 86400)) e.push('timeout_sec');
   if (m.heartbeat_sec !== undefined && !int(m.heartbeat_sec, 5, 3600)) e.push('heartbeat_sec');
   if (m.retry_on_interrupt !== undefined && typeof m.retry_on_interrupt !== 'boolean') e.push('retry_on_interrupt');
   if (m.max_attempts !== undefined && !int(m.max_attempts, 1, 5)) e.push('max_attempts');
-  if (m.report_task !== undefined && !/^[a-z0-9]{6}$/.test(String(m.report_task))) e.push('report_task');
+  if (m.report_task !== undefined && !re(/^[a-z0-9]{6}$/, m.report_task)) e.push('report_task');
   if (m.kind === 'script') {
     if (m.operation !== undefined) e.push('a script job has no operation');
     if (m.privilege !== 'user') e.push('a script job runs at privilege user only (privileged work is a named operation)');
@@ -107,7 +108,7 @@ export function manifestErrors(m) {
   if (m.kind === 'operation') {
     if (m.steps !== undefined) e.push('an operation has no steps (the endpoint function owns preflight/verify/rollback)');
     if (m.privilege !== 'system') e.push('an operation runs at privilege system');
-    if (!keysOk(m.operation, ['name', 'params'], ['name', 'params']) || !OPERATIONS[m.operation.name] || typeof m.operation.params !== 'object' || Array.isArray(m.operation.params)) e.push('operation (one of the named functions)');
+    if (!keysOk(m.operation, ['name', 'params'], ['name', 'params']) || !Object.hasOwn(OPERATIONS, String(m.operation.name)) || typeof m.operation.params !== 'object' || Array.isArray(m.operation.params)) e.push('operation (one of the named functions)');
     else e.push(...opParamErrors(m.operation.name, m.operation.params, m.machines));
   }
   if (m.privilege === 'worker') e.push('privilege worker is reserved and not implemented (fail closed)');
@@ -134,8 +135,8 @@ export function effectiveClass(m, policy) {
   let c = RISK_ORDER.indexOf(m.risk_class);
   const bump = (name) => { c = Math.max(c, RISK_ORDER.indexOf(name)); };
   if (m.privilege !== 'user') bump('privileged');
-  if (m.kind === 'operation' && OPERATIONS[m.operation?.name]) bump(OPERATIONS[m.operation.name].minClass);
-  for (const s of m.secrets || []) bump(policy?.secrets?.[s]?.min_class || 'credential');
+  if (m.kind === 'operation' && Object.hasOwn(OPERATIONS, String(m.operation?.name))) bump(OPERATIONS[m.operation.name].minClass);
+  for (const s of m.secrets || []) { const c = Object.hasOwn(policy?.secrets || {}, s) ? policy.secrets[s].min_class : null; bump(RISK_ORDER.includes(c) ? c : 'credential'); }
   // Any language is allowed. A binary the owner has not listed in policy.trusted_interpreters is never routine.
   for (const s of Object.values(m.steps || {})) {
     if (s.interpreter_path !== undefined && !(policy?.trusted_interpreters || []).includes(s.interpreter_path)) bump('privileged');

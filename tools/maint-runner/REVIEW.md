@@ -41,8 +41,36 @@ that happens only when the owner runs `setup-maint.ps1` as admin.
 - **R8 Read-only key scope** for `files list/get` on the board is assumed, not verified. The local jobs folder works regardless.
 - **R9 `privilege: worker` is reserved** and refused. Worker-level work stays with the worker.
 - **R10 Owner option = 128-bit hash prefix** (40-char option limit); the task details must carry the full hash.
+- **R11 (fixed in round 1)** Script jobs no longer share the broker's identity: on Windows they run as `museops-job-<pc>`
+  (S4U one-shot task started by the JEA function `Start-ApprovedJob`), with only their own secrets (admin-only job store).
+  The Linux reference still runs them as the broker user (`script_executor: local`).
+- **R12 A privileged operation interrupted by a broker crash** is marked failed by the broker. The endpoint keeps a claim
+  file: the same hash is then refused ("interrupted; owner checks the journal") instead of being re-run blind.
+- **R13 Install-WorkerRelease runs the release's own installer as administrator.** That is what an updater is: the owner
+  approves the exact commit and every file hash (updater class = 2 agents + owner). The endpoint fixes the repo, the
+  installer path, the file set (tools/pc2-worker, tools/wake-poller only) and the lists, but not what the approved installer does.
+
+## Codex round 1 (6011dbb): REQUEST CHANGES, 18 findings. Disposition
+| id | sev | disposition |
+|---|---|---|
+| R1-01, R1-02 | High | Accepted as residual (R1, R2): label/stamp provenance is Crosswalk's; `owner.proof` signature/both mode exists. Owner decision. |
+| R1-03 | Critical | FIXED: separate job identity via `Start-ApprovedJob`/`Stop-ApprovedJob`; the broker never runs job code on Windows. |
+| R1-04 | High | FIXED: steps staged admin-only, read-only to the job user; recovery refuses a stored copy whose hash changed. |
+| R1-05 | Critical | Accepted by design (R13), owner-approved updater class. |
+| R1-06 | High | FIXED: allowed_repos + forbiddenPath for operation repos/paths; Register-ApprovedTask scripts employer-scanned. Runtime filesystem isolation = the job identity's own rights (cannot read the owner's profile). |
+| R1-07 | High | FIXED: bundle read once through one handle (Windows) / O_NOFOLLOW fd (Linux); fresh staging folder per call; endpoint lock. |
+| R1-08 | High | FIXED in part: Stop-ApprovedJob ends every process of the job identity (containment), installer drains both pipes and kills its tree on timeout, broker backstop deadline. Per-step timeouts remain per step. |
+| R1-09 | High | FIXED: async children (no blocked event loop), lock beats during collection/recovery, 10 min stale window, board connected lazily after local recovery. |
+| R1-10 | High | FIXED: stored result per hash (no replay, bound to the operation), claim file for interrupted runs, replaced task definition restored from its export. |
+| R1-11 | High | FIXED in part: reasons redacted before status/audit/report; secrets shorter than 8 chars refused; installer log redacted, only fixed RESULT words reported. |
+| R1-12, R1-13 | High | FIXED: pre-existing folders/module/users refused; root + secure ACL set before anything is written; WinRM start type recorded first and restored with a check. |
+| R1-14 | High | FIXED: sudoers staged in a root-private mktemp dir, visudo-checked, owner/mode verified after install. |
+| R1-15 | High | FIXED: rollback verifies the real active/inactive state; unit allows writes to secure/ (root-only by permission). |
+| R1-16 | Medium | FIXED: strict JSON (duplicate keys, invalid UTF-8), own-property lookups, typed fields, policy floors (2 agents, owner off routine) in code. |
+| R1-17 | High | REJECTED (false positive): `04bb365f8c14e88ada7c57f620e55af4abf78bd7` is 40 hex characters; spec.test.js asserts the manifest validates. |
+| R1-18 | Medium | FIXED: A1 needs zero interactive sessions and the job identity; A4 needs a specific tamper verdict and a positive denial; A6 counts only cycles after Prepare; A7 needs rollback evidence; release stub removed. |
 
 ## Evidence
-Tests: `node --test tools/maint-runner/test/*.test.js` (Windows: all 51; Linux/WSL: gate + broker + linux = 36 run, the PowerShell
-and Windows-only ones skip). Whole repo `npm test`: 535 tests, 530 pass, 5 fail = the pre-existing temp-ACL failures in
-isolation-remediate.test.js / review-findings.test.js (same 5 fail on main 6d9a68a locally; they pass in CI).
+Tests: `node --test tools/maint-runner/test/*.test.js` (Windows: 65, all run; WSL as root: 41 pass, 22 skip (PowerShell and
+root-refused maint-op); WSL as a normal user: linux.test.js 5 pass). Whole repo `npm test` locally: the 5 pre-existing temp-ACL
+failures in isolation-remediate.test.js / review-findings.test.js (same on main 6d9a68a; they pass in CI).

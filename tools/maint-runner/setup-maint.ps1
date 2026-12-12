@@ -40,6 +40,7 @@ function Done([string]$Word, [string]$Color, [int]$Code) { Write-Host "RESULT: $
 if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this with Windows PowerShell 5.1 (powershell.exe).' -ForegroundColor Red; Done 'NOT INSTALLED (nothing was changed)' Red 1 }
 $pc = $Machine.ToLower()
 $user = "museops-maint-$pc"
+$jobUser = "museops-job-$pc" # script jobs run as this separate standard user (S4U one-shot task, no stored password)
 $taskName = "MuseOps-Maint-$Machine"
 $jeaName = 'MuseOps.Maint'
 $src = Split-Path $PSScriptRoot -Parent # tools\
@@ -81,11 +82,12 @@ function Undo-Setup($r) {
       switch ($s) {
         'task' { if (-not $TestMode) { Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue } }
         'jea' { if (-not $TestMode) { Unregister-PSSessionConfiguration -Name $jeaName -Force -ErrorAction SilentlyContinue }; Remove-Item -LiteralPath $modDir -Recurse -Force -ErrorAction SilentlyContinue }
-        'winrm' { if (-not $TestMode) { Disable-PSRemoting -Force -ErrorAction SilentlyContinue; Stop-Service WinRM -ErrorAction SilentlyContinue; Set-Service WinRM -StartupType Manual -ErrorAction SilentlyContinue } }
+        'winrm' { if (-not $TestMode) { Disable-PSRemoting -Force -ErrorAction SilentlyContinue; Stop-Service WinRM -ErrorAction SilentlyContinue; Set-Service WinRM -StartupType ([string]$r.winrm_prior_start) -ErrorAction SilentlyContinue; if ((Get-Service WinRM).StartType -ne [string]$r.winrm_prior_start) { throw 'WinRM start type not restored' } } }
+        'jobuser' { if (-not $TestMode) { $u = Get-LocalUser -Name $jobUser -ErrorAction SilentlyContinue; if ($u) { & (Join-Path $src 'pc2-worker\logon-right.ps1') -Sid $u.SID.Value -Remove; Remove-LocalUser -Name $jobUser } } }
         'user' { if (-not $TestMode) { $u = Get-LocalUser -Name $user -ErrorAction SilentlyContinue; if ($u) { & (Join-Path $src 'pc2-worker\logon-right.ps1') -Sid $u.SID.Value -Remove; Remove-LocalUser -Name $user } } }
         'data' {
           $keep = Join-Path (Split-Path $data -Parent) "Maint-removed-$(Get-Date -Format yyyyMMdd-HHmmss)"
-          foreach ($d in 'state', 'jobs', 'verdicts') { $p = Join-Path $data $d; if (Test-Path $p) { New-Item -ItemType Directory -Force -Path $keep | Out-Null; Move-Item -LiteralPath $p -Destination (Join-Path $keep $d) } }
+          foreach ($d in 'state', 'jobs', 'verdicts', 'runs') { $p = Join-Path $data $d; if (Test-Path $p) { New-Item -ItemType Directory -Force -Path $keep | Out-Null; Move-Item -LiteralPath $p -Destination (Join-Path $keep $d) } }
           Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
           if (Test-Path $keep) { Write-Host "  Kept the job state and audit log in $keep" }
         }
@@ -114,8 +116,11 @@ elseif (-not $TestMode -and -not ([IO.Path]::GetFullPath($NodeExe)).StartsWith($
 if (-not (Get-Command Register-PSSessionConfiguration -ErrorAction SilentlyContinue)) { $bad += 'JEA cmdlets missing' }
 if (-not $TestMode -and -not (Get-Service WinRM -ErrorAction SilentlyContinue)) { $bad += 'WinRM service missing (JEA needs it)' }
 if (-not $TestMode -and (Test-Path $recordFile)) { $bad += "already installed ($recordFile); run -Uninstall first" }
+# Nothing pre-existing is trusted: a folder, module or account that is already there was not made by this setup.
+foreach ($p in $prog, $data, $modDir) { if (Test-Path -LiteralPath $p) { $bad += "$p already exists (not made by this setup); remove it or run -Uninstall" } }
+if (-not $TestMode) { foreach ($u in $user, $jobUser) { if (Get-LocalUser -Name $u -ErrorAction SilentlyContinue) { $bad += "local user $u already exists" } } }
 if (-not $TestMode -and (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) { $bad += "task $taskName already exists" }
-$need = @('maint-runner\broker.js', 'maint-runner\gate.js', 'maint-runner\gate-cli.js', 'maint-runner\canon.js', 'maint-runner\manifest.js', 'maint-runner\journal.js', 'maint-runner\runner.js', 'maint-runner\board.js', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'maint-runner\jea\MuseOpsMaint\MuseOpsMaint.psm1', 'maint-runner\jea\MuseOpsMaint\MuseOpsMaint.psd1', 'maint-runner\jea\MuseOpsMaint\RoleCapabilities\MuseOpsMaint.psrc', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1', 'wake-poller\poller.js', 'wake-poller\lib.js')
+$need = @('maint-runner\broker.js', 'maint-runner\job-host.js', 'maint-runner\gate.js', 'maint-runner\gate-cli.js', 'maint-runner\canon.js', 'maint-runner\manifest.js', 'maint-runner\journal.js', 'maint-runner\runner.js', 'maint-runner\board.js', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'maint-runner\jea\MuseOpsMaint\MuseOpsMaint.psm1', 'maint-runner\jea\MuseOpsMaint\MuseOpsMaint.psd1', 'maint-runner\jea\MuseOpsMaint\RoleCapabilities\MuseOpsMaint.psrc', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1', 'wake-poller\poller.js', 'wake-poller\lib.js')
 foreach ($f in $need) { if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { $bad += "missing source file tools\$f" } }
 if ($OwnerPublicKeyFile -and -not ((Get-Content -LiteralPath $OwnerPublicKeyFile -Raw) -match 'BEGIN PUBLIC KEY')) { $bad += 'owner public key must be a PEM (BEGIN PUBLIC KEY)' }
 if ($bad.Count) { $bad | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; Done 'NOT INSTALLED (nothing was changed)' Red 1 }
@@ -145,19 +150,31 @@ try {
     $admins = Get-LocalGroupMember -SID 'S-1-5-32-544' | ForEach-Object { [string]$_.SID }
     if ($admins -contains $brokerSid) { throw "$user is an administrator; refusing" }
     & (Join-Path $src 'pc2-worker\logon-right.ps1') -Sid $brokerSid
+    $pwPlain2 = [Convert]::ToBase64String($bytes[0..11]) + [guid]::NewGuid().ToString('N') + 'b2#' # never stored: the job task uses S4U
+    New-LocalUser -Name $jobUser -Password (ConvertTo-SecureString $pwPlain2 -AsPlainText -Force) -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'MuseOps maintenance jobs (standard user; runs approved scripts only)' | Out-Null
+    $pwPlain2 = $null
+    $rec.steps += 'jobuser'; Save-Record $rec
+    $jobSid = (Get-LocalUser -Name $jobUser).SID.Value
+    if ($admins -contains $jobSid) { throw "$jobUser is an administrator; refusing" }
+    & (Join-Path $src 'pc2-worker\logon-right.ps1') -Sid $jobSid
   }
 
   # ---- 4 data + ACLs ----
   Step "4 Data folders $data"
-  foreach ($d in 'state', 'state\inbox', 'jobs', 'verdicts', 'store\broker', 'secure\state', 'secure\staging', 'secure\store-system', 'secure\transcripts') { New-Item -ItemType Directory -Force -Path (Join-Path $data $d) | Out-Null }
-  if (-not ($rec.steps -contains 'data')) { $rec.steps += 'data'; Save-Record $rec }
   $A = '*S-1-5-32-544:(OI)(CI)F'; $S = '*S-1-5-18:(OI)(CI)F'
+  # The root and secure\ get their ACL before anything is written inside them.
+  New-Item -ItemType Directory -Force -Path $data | Out-Null
+  if (-not ($rec.steps -contains 'data')) { $rec.steps += 'data' }
   Set-Acl2 $data @($A, $S, "*${brokerSid}:(RX)", "*${ownerSid}:(RX)")
+  New-Item -ItemType Directory -Force -Path $secure | Out-Null
+  Set-Acl2 $secure @($A, $S)
+  Save-Record $rec
+  foreach ($d in 'state', 'state\inbox', 'jobs', 'verdicts', 'runs', 'store\broker', 'secure\state', 'secure\staging', 'secure\store-system', 'secure\store-jobs', 'secure\transcripts') { New-Item -ItemType Directory -Force -Path (Join-Path $data $d) | Out-Null }
   Set-Acl2 (Join-Path $data 'state') @($A, $S, "*${brokerSid}:(OI)(CI)M", "*${ownerSid}:(OI)(CI)RX")
   Set-Acl2 (Join-Path $data 'jobs') @($A, $S, "*${ownerSid}:(OI)(CI)M", "*${brokerSid}:(OI)(CI)RX")
   Set-Acl2 (Join-Path $data 'verdicts') @($A, $S, "*${ownerSid}:(OI)(CI)M", "*${brokerSid}:(OI)(CI)RX")
   Set-Acl2 (Join-Path $data 'store') @($A, $S, "*${brokerSid}:(OI)(CI)RX")
-  Set-Acl2 $secure @($A, $S)
+  Set-Acl2 (Join-Path $data 'runs') @($A, $S, "*${brokerSid}:(OI)(CI)RX") # the endpoint grants the job user access per run
   $policy = (Get-Content -LiteralPath (Join-Path $src 'maint-runner\policy.template.json') -Raw).Replace('__MACHINE__', $Machine).Replace('__DATA__', $data.Replace('\', '\\')) | ConvertFrom-Json
   if ($OwnerPublicKeyFile) { $policy.owner.keys | Add-Member -NotePropertyName 'owner-1' -NotePropertyValue (Get-Content -LiteralPath $OwnerPublicKeyFile -Raw) }
   $policyFile = Join-Path $data 'policy.json'
@@ -192,7 +209,7 @@ try {
   New-Item -ItemType Directory -Force -Path $modDir | Out-Null
   Copy-Item -Path (Join-Path $src 'maint-runner\jea\MuseOpsMaint\*') -Destination $modDir -Recurse -Force
   $rec.steps += 'jea'; Save-Record $rec
-  @{ machine = $Machine; node = $NodeExe; gate_cli = (Join-Path $app 'tools\maint-runner\gate-cli.js'); policy = $policyFile; data_dir = (Join-Path $data 'state'); secure_dir = $secure; jobs_dir = (Join-Path $prog 'jobs'); worker_base = (Join-Path $env:ProgramData "MuseOps\$Machine"); system_store = (Join-Path $secure 'store-system'); secrets_ps1 = (Join-Path $app 'tools\maint-runner\secrets.ps1'); powershell = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') } |
+  @{ machine = $Machine; node = $NodeExe; gate_cli = (Join-Path $app 'tools\maint-runner\gate-cli.js'); policy = $policyFile; data_dir = (Join-Path $data 'state'); secure_dir = $secure; jobs_dir = (Join-Path $prog 'jobs'); worker_base = (Join-Path $env:ProgramData "MuseOps\$Machine"); system_store = (Join-Path $secure 'store-system'); job_store = (Join-Path $secure 'store-jobs'); runs_dir = (Join-Path $data 'runs'); broker_user = "$env:COMPUTERNAME\$user"; job_user = "$env:COMPUTERNAME\$jobUser"; host_js = (Join-Path $app 'tools\maint-runner\job-host.js'); secrets_ps1 = (Join-Path $app 'tools\maint-runner\secrets.ps1'); powershell = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') } |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $modDir 'endpoint.json') -Encoding UTF8
   $pssc = Join-Path $secure 'MuseOps.Maint.pssc'
   $roleUser = if ($TestMode) { "$env:USERDOMAIN\$env:USERNAME" } else { "$env:COMPUTERNAME\$user" }
@@ -203,6 +220,7 @@ try {
   if (-not $TestMode) {
     $winrm = Get-Service WinRM
     if ($winrm.Status -ne 'Running' -or -not (Get-ChildItem WSMan:\localhost\Listener -ErrorAction SilentlyContinue)) {
+      $rec.winrm_prior_start = [string]$winrm.StartType; Save-Record $rec # recorded BEFORE the change, so undo restores it
       Enable-PSRemoting -Force -SkipNetworkProfileCheck | Out-Null
       $rec.steps += 'winrm'; Save-Record $rec
     }
@@ -228,7 +246,7 @@ try {
     $sid = (New-Object Security.Principal.NTAccount($t.Principal.UserId)).Translate([Security.Principal.SecurityIdentifier]).Value
     if ($sid -ne $brokerSid) { throw "task principal is $sid, expected $brokerSid" }
     $visible = @(Get-PSSessionCapability -ConfigurationName $jeaName -Username "$env:COMPUTERNAME\$user" | ForEach-Object { $_.Name })
-    $named = 'Install-WorkerRelease', 'Restart-WorkerTask', 'Register-ApprovedTask', 'Get-MaintEndpointStatus'
+    $named = 'Start-ApprovedJob', 'Stop-ApprovedJob', 'Install-WorkerRelease', 'Restart-WorkerTask', 'Register-ApprovedTask', 'Get-MaintEndpointStatus'
     $defaults = 'Clear-Host', 'Exit-PSSession', 'Get-Command', 'Get-FormatData', 'Get-Help', 'Measure-Object', 'Out-Default', 'Select-Object'
     $extra = @($visible | Where-Object { $_ -notin ($named + $defaults) })
     foreach ($n in $named) { if ($visible -notcontains $n) { throw "JEA endpoint does not expose $n" } }

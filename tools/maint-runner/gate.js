@@ -17,7 +17,7 @@ const lc = (s) => String(s || '').trim().toLowerCase();
 
 function approverFor(policy, via) {
   for (const a of policy.approvers || []) {
-    if (a.via && new RegExp(a.via).test(String(via || ''))) return a.identity;
+    if (typeof a.via === 'string' && typeof via === 'string' && new RegExp(a.via).test(via) && typeof a.identity === 'string') return a.identity;
   }
   return null;
 }
@@ -31,7 +31,7 @@ function fresh(policy, at, now) {
 export async function verifyApproval(a, { hash, policy, now, getTask, readVerdictFile }) {
   if (!a || typeof a !== 'object') return { error: 'approval entry is not an object' };
   if (a.type === 'board-task' || a.type === 'owner-tap') {
-    if (!TASK_ID.test(String(a.task))) return { error: `${a.type}: bad task id` };
+    if (typeof a.task !== 'string' || !TASK_ID.test(a.task)) return { error: `${a.type}: bad task id` };
     let t;
     try { t = await getTask(a.task); } catch { return { error: `${a.type} ${a.task}: board read failed` }; }
     if (!t || t.id !== a.task) return { error: `${a.type} ${a.task}: not found` };
@@ -68,7 +68,7 @@ export async function verifyApproval(a, { hash, policy, now, getTask, readVerdic
     return { kind: 'agent', identity: who.identity, via: `verdict:${v.agent}` };
   }
   if (a.type === 'owner-signature') {
-    const pem = policy.owner?.keys?.[a.key_id];
+    const pem = typeof a.key_id === 'string' && Object.hasOwn(policy.owner?.keys || {}, a.key_id) ? policy.owner.keys[a.key_id] : null;
     if (!pem) return { error: `owner-signature: key ${a.key_id} is not pinned` };
     let ok = false;
     try { ok = crypto.verify(null, signedStatement(hash), crypto.createPublicKey(pem), Buffer.from(String(a.signature), 'base64')); } catch { ok = false; }
@@ -79,8 +79,12 @@ export async function verifyApproval(a, { hash, policy, now, getTask, readVerdic
 
 /** Do the verified approvals satisfy the class? Pure. */
 export function sufficient(verified, { author, cls, policy }) {
-  const need = policy.required?.[cls];
-  if (!need) return { ok: false, reason: `no approval rule for class ${cls} (fail closed)` };
+  const need = Object.hasOwn(policy.required || {}, cls) ? policy.required[cls] : null;
+  if (!need || typeof need !== 'object') return { ok: false, reason: `no approval rule for class ${cls} (fail closed)` };
+  // Floors in code: a weakened or malformed policy can raise the bar, never lower it below 2 agents (+ the owner off routine).
+  const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+  const needAgents = Math.max(2, n(need.agents));
+  const needOwner = cls === 'routine' ? n(need.owner) : Math.max(1, n(need.owner));
   const agents = [...new Set(verified.filter((v) => v.kind === 'agent').map((v) => v.identity))];
   if (agents.some((id) => lc(id) === lc(author))) return { ok: false, reason: `the author (${author}) cannot approve its own job` };
   const owner = verified.filter((v) => v.kind === 'owner');
@@ -88,8 +92,8 @@ export function sufficient(verified, { author, cls, policy }) {
   const tap = owner.some((v) => !v.via.startsWith('signature:'));
   const sig = owner.some((v) => v.via.startsWith('signature:'));
   const ownerOk = proof === 'tap' ? (tap || sig) : proof === 'signature' ? sig : proof === 'both' ? tap && sig : false;
-  if (agents.length < need.agents) return { ok: false, reason: `needs ${need.agents} independent agent approvals, has ${agents.length}` };
-  if (need.owner > 0 && !ownerOk) return { ok: false, reason: `class ${cls} needs the owner's approval (${proof})` };
+  if (agents.length < needAgents) return { ok: false, reason: `needs ${needAgents} independent agent approvals, has ${agents.length}` };
+  if (needOwner > 0 && !ownerOk) return { ok: false, reason: `class ${cls} needs the owner's approval (${proof})` };
   return { ok: true, agents, owner: owner.length > 0 };
 }
 
@@ -109,7 +113,9 @@ export async function checkJob({ manifest, record, policy, now = new Date(), get
   for (const s of Object.values(manifest.steps || {})) {
     if (s.source.repo && !(policy.allowed_repos || []).includes(s.source.repo)) return { ...base, ok: false, state: 'refused', reason: `repo ${s.source.repo} is not in the policy's allowed_repos` };
   }
-  for (const s of manifest.secrets || []) if (/^MAINT_/.test(s) || !policy.secrets?.[s]) return { ...base, ok: false, state: 'refused', reason: `secret ${s} is not declared in the policy` };
+  const opRepo = manifest.kind === 'operation' ? (manifest.operation.params.repo || manifest.operation.params.script?.repo) : null;
+  if (opRepo && !(policy.allowed_repos || []).includes(opRepo)) return { ...base, ok: false, state: 'refused', reason: `repo ${opRepo} is not in the policy's allowed_repos` };
+  for (const s of manifest.secrets || []) if (/^MAINT_/.test(s) || !Object.hasOwn(policy.secrets || {}, s)) return { ...base, ok: false, state: 'refused', reason: `secret ${s} is not declared in the policy` };
   const cls = effectiveClass(manifest, policy);
   if (!record) return { ...base, cls, ok: false, state: 'pending-approval', reason: 'no approval record' };
   if (record.schema !== 'museops.approval/1' || record.manifest_sha256 !== hash || !Array.isArray(record.approvals)) {

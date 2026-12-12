@@ -1,21 +1,28 @@
 # MuseOps maintenance endpoint: the ONLY privileged surface of the maintenance runner. Exposed through the JEA endpoint
 # "MuseOps.Maint" (RoleCapabilities\MuseOpsMaint.psrc). The broker identity may call exactly these functions, each with one
 # parameter, the manifest SHA-256:
-#   Install-WorkerRelease   Restart-WorkerTask   Register-ApprovedTask   Get-MaintEndpointStatus (read-only)
-# Every privileged function, before it changes anything:
-#   1. copies the bundle the broker left in inbox\<hash>.json into admin-only staging (size cap, no reparse points),
-#   2. runs gate-cli.js from the admin-only install with the ENDPOINT's own read-only board key: the hash, the operation name
-#      and the approvals (2 independent agents + the owner's tap) are checked again here; the broker's word counts for nothing,
-#   3. validates every operation parameter against a fixed pattern.
+#   Start-ApprovedJob  Stop-ApprovedJob  Install-WorkerRelease  Restart-WorkerTask  Register-ApprovedTask  Get-MaintEndpointStatus
+# Every function that starts or changes something, before it does:
+#   1. takes the endpoint-wide lock (one operation at a time),
+#   2. returns the stored result if this hash already ran (no replay); refuses if a previous run of it was interrupted,
+#   3. reads the bundle the broker left in inbox\<hash>.json ONCE through one handle (size cap, no reparse points) into a
+#      fresh admin-only staging folder for this call,
+#   4. runs gate-cli.js from the admin-only install with the ENDPOINT's own read-only board key: the hash, the operation and
+#      the approvals (2 independent agents, + the owner's tap for every non-routine class) are checked again here,
+#   5. validates every parameter against a fixed pattern.
 # Then preflight -> run -> verify -> rollback on failure, journaled to admin-only state\endpoint.jsonl.
-# JEA security considerations followed: no Invoke-Expression, no Add-Type of input, no Start-Process of caller text: every
-# program path is fixed or built from a validated name, and every argument is validated. The session is NoLanguage and
-# transcribed (see setup-maint.ps1).
+# Script jobs (Start-ApprovedJob) never run here: they run as the dedicated standard user museops-job-<pc> through a one-shot
+# task (S4U, no stored password), with only their own scripts and secrets. Stop-ApprovedJob ends every process of that user.
+# JEA security considerations followed: no Invoke-Expression, no Add-Type, no Start-Process, no script block built from
+# input: every program path is fixed or built from a validated name, and every argument is validated. The session is
+# NoLanguage and transcribed (see setup-maint.ps1).
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
 $script:Test = $false
 $script:Cfg = $null
+$script:JobTask = 'MuseOps-Job-Run'
+$script:CurrentOp = ''
 function Get-EndpointConfig {
   if ($script:Cfg) { return $script:Cfg }
   $f = Join-Path $PSScriptRoot 'endpoint.json' # written by setup-maint.ps1; the module folder is admin-only
@@ -23,14 +30,14 @@ function Get-EndpointConfig {
   return $script:Cfg
 }
 
-# Tests only. Not visible through JEA (the role capability lists the four functions above), and refused in any remote session.
+# Tests only. Not visible through JEA (the role capability does not list it), and refused in any remote session.
 function Enable-MaintEndpointTestMode {
-  param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$NodeExe, [Parameter(Mandatory)][string]$GateCli, [Parameter(Mandatory)][string]$Policy, [Parameter(Mandatory)][string]$SecretsScript, [string]$Machine = 'PC2')
+  param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$NodeExe, [Parameter(Mandatory)][string]$GateCli, [Parameter(Mandatory)][string]$Policy, [Parameter(Mandatory)][string]$SecretsScript, [string]$Machine = 'PC2', [string]$HostJs = '')
   if (Get-Variable -Name PSSenderInfo -ValueOnly -ErrorAction SilentlyContinue) { throw 'test mode is not available in a remote session' }
   $tmp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
   if (-not ([IO.Path]::GetFullPath($Root)).StartsWith($tmp, [StringComparison]::OrdinalIgnoreCase)) { throw 'test root must be under %TEMP%' }
   $script:Test = $true
-  $script:Cfg = [pscustomobject]@{ machine = $Machine; node = $NodeExe; gate_cli = $GateCli; policy = $Policy; data_dir = (Join-Path $Root 'data'); secure_dir = (Join-Path $Root 'secure'); jobs_dir = (Join-Path $Root 'jobs'); worker_base = (Join-Path $Root 'worker'); fake_github = (Join-Path $Root 'github'); fake_tasks = (Join-Path $Root 'fake-tasks.json'); system_store = (Join-Path $Root 'store-system'); secrets_ps1 = $SecretsScript; powershell = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') }
+  $script:Cfg = [pscustomobject]@{ machine = $Machine; node = $NodeExe; gate_cli = $GateCli; host_js = $HostJs; policy = $Policy; data_dir = (Join-Path $Root 'data'); secure_dir = (Join-Path $Root 'secure'); jobs_dir = (Join-Path $Root 'jobs'); runs_dir = (Join-Path $Root 'runs'); worker_base = (Join-Path $Root 'worker'); fake_github = (Join-Path $Root 'github'); fake_tasks = (Join-Path $Root 'fake-tasks.json'); system_store = (Join-Path $Root 'store-system'); job_store = (Join-Path $Root 'store-jobs'); secrets_ps1 = $SecretsScript; broker_user = 'museops-maint-test'; job_user = 'museops-job-test'; powershell = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') }
 }
 
 # ---------- helpers (private) ----------
@@ -42,25 +49,55 @@ function Write-EndpointJournal([string]$Event, [hashtable]$Fields) {
   foreach ($k in $Fields.Keys) { $o[$k] = $Fields[$k] }
   Add-Content -LiteralPath (Join-Path $dir 'endpoint.jsonl') -Value ($o | ConvertTo-Json -Compress -Depth 6) -Encoding UTF8
 }
+function Get-StateFile([string]$Kind, [string]$Hash) { $c = Get-EndpointConfig; $d = Join-Path $c.secure_dir "state\$Kind"; if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }; return (Join-Path $d "$Hash.json") }
 function Out-Result([string]$Hash, [string]$State, [string]$Reason) {
   Write-EndpointJournal 'result' @{ hash = $Hash; state = $State; reason = $Reason }
-  return (@{ state = $State; reason = $Reason; hash = $Hash } | ConvertTo-Json -Compress)
+  $json = (@{ state = $State; reason = $Reason; hash = $Hash } | ConvertTo-Json -Compress)
+  $stored = (@{ state = $State; reason = $Reason; hash = $Hash; op = $script:CurrentOp } | ConvertTo-Json -Compress)
+  # Every outcome except "refused" (nothing was done; an approval may still come) is final for this hash: no replay.
+  if ($State -ne 'refused' -and $State -ne 'started' -and $State -ne 'stopped') { [IO.File]::WriteAllText((Get-StateFile 'results' $Hash), $stored) }
+  Remove-Item -LiteralPath (Get-StateFile 'claims' $Hash) -Force -ErrorAction SilentlyContinue
+  return $json
 }
+# One operation at a time; a stored result is returned instead of running again; an interrupted run is never re-run blind.
+function Invoke-Serialized([string]$Hash, [string]$Op, [scriptblock]$Body) {
+  $m = New-Object Threading.Mutex($false, 'Global\MuseOpsMaintEndpoint')
+  $held = $false
+  try {
+    try { $held = $m.WaitOne(600000) } catch [Threading.AbandonedMutexException] { $held = $true }
+    if (-not $held) { return Out-Result $Hash 'refused' 'endpoint busy with another operation; try again' }
+    $script:CurrentOp = $Op
+    $done = Get-StateFile 'results' $Hash
+    if (Test-Path -LiteralPath $done) {
+      $r = Get-Content -LiteralPath $done -Raw | ConvertFrom-Json
+      if ($r.PSObject.Properties['op'] -and $r.op -ne $Op) { return (@{ state = 'refused'; reason = "this hash was a $($r.op) job, not $Op"; hash = $Hash } | ConvertTo-Json -Compress) }
+      return (@{ state = $r.state; reason = "already executed (no replay): $($r.reason)"; hash = $Hash } | ConvertTo-Json -Compress) }
+    $claim = Get-StateFile 'claims' $Hash
+    if (Test-Path -LiteralPath $claim) { return Out-Result $Hash 'failed' "a previous $Op run of this hash was interrupted ($((Get-Content -LiteralPath $claim -Raw).Trim())); not re-run: the owner checks the endpoint journal" }
+    return (& $Body)
+  } finally { if ($held) { $m.ReleaseMutex() }; $m.Dispose() }
+}
+function Set-Claim([string]$Hash, [string]$Op) { [IO.File]::WriteAllText((Get-StateFile 'claims' $Hash), "$Op started $((Get-Date).ToUniversalTime().ToString('o'))") }
 function Test-NoReparse([string]$Path) {
   $i = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
   return -not ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)
 }
 function Copy-BundleToStaging([string]$Hash) {
   $c = Get-EndpointConfig
-  $src = Join-Path (Join-Path $c.data_dir 'inbox') "$Hash.json"
-  if (-not (Test-Path -LiteralPath $src -PathType Leaf) -or -not (Test-NoReparse $src)) { throw 'no bundle for this hash in the inbox' }
-  if ((Get-Item -LiteralPath $src).Length -gt 1MB) { throw 'bundle too large' }
-  $bytes = [IO.File]::ReadAllBytes($src) # read once; only this copy is used from here on
-  $stage = Join-Path $c.secure_dir "staging\$Hash"
-  if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+  $inbox = Join-Path $c.data_dir 'inbox'
+  $src = Join-Path $inbox "$Hash.json"
+  if (-not (Test-Path -LiteralPath $src -PathType Leaf) -or -not (Test-NoReparse $inbox) -or -not (Test-NoReparse $src)) { throw 'no plain bundle file for this hash in the inbox' }
+  # One handle: the size check and the read are on the same open file.
+  $fs = [IO.File]::Open($src, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+  try {
+    if ($fs.Length -gt 1MB) { throw 'bundle too large' }
+    $bytes = New-Object byte[] ([int]$fs.Length); $n = 0
+    while ($n -lt $bytes.Length) { $r = $fs.Read($bytes, $n, $bytes.Length - $n); if ($r -le 0) { break }; $n += $r }
+    if ($n -ne $bytes.Length) { throw 'bundle changed while it was read' }
+  } finally { $fs.Dispose() }
+  $stage = Join-Path $c.secure_dir "staging\$Hash-$([guid]::NewGuid().ToString('N'))" # fresh folder per call
   New-Item -ItemType Directory -Path $stage -Force | Out-Null
-  $dst = Join-Path $stage 'bundle.json'
-  [IO.File]::WriteAllBytes($dst, $bytes)
+  [IO.File]::WriteAllBytes((Join-Path $stage 'bundle.json'), $bytes)
   return $stage
 }
 function Invoke-Gate([string]$Stage, [string]$Op, [string]$Hash) {
@@ -72,6 +109,11 @@ function Invoke-Gate([string]$Stage, [string]$Op, [string]$Hash) {
   $g = $line | ConvertFrom-Json
   if ($code -ne 0 -or -not $g.ok -or $g.hash -ne $Hash) { return [pscustomobject]@{ ok = $false; reason = [string]$g.reason } }
   return $g
+}
+function Test-EmployerClean([string]$File) {
+  $c = Get-EndpointConfig
+  $out = & $c.node $c.gate_cli scan --file $File 2>$null
+  return ($LASTEXITCODE -eq 0)
 }
 function Get-RepoFileBytes([string]$Repo, [string]$Commit, [string]$Path) {
   $c = Get-EndpointConfig
@@ -86,11 +128,16 @@ function Get-Sha256Hex([byte[]]$Bytes) {
   $h = [Security.Cryptography.SHA256]::Create()
   try { return -join ($h.ComputeHash($Bytes) | ForEach-Object { $_.ToString('x2') }) } finally { $h.Dispose() }
 }
-function Get-SystemSecrets([string[]]$Names) {
+function Get-StoreSecrets([string]$Store, [string[]]$Names) {
   $c = Get-EndpointConfig
-  $json = & $c.powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $c.secrets_ps1 -Action Get -Store $c.system_store -Names ($Names -join ',')
-  if ($LASTEXITCODE -ne 0) { throw 'a named secret is missing from the system store' }
+  $json = & $c.powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $c.secrets_ps1 -Action Get -Store $Store -Names ($Names -join ',')
+  if ($LASTEXITCODE -ne 0) { throw 'a named secret is missing from the store' }
   return ($json | ConvertFrom-Json)
+}
+function Set-PathAcl([string]$Path, [string[]]$Grants) {
+  if ($script:Test) { return }
+  & (Join-Path $env:SystemRoot 'System32\icacls.exe') $Path /inheritance:r /grant:r @Grants /Q | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "icacls exit $LASTEXITCODE on $Path" }
 }
 # Scheduled-task operations. Test mode keeps a fake registry in a JSON file instead of touching Task Scheduler.
 function Read-FakeTasks { $c = Get-EndpointConfig; if (Test-Path -LiteralPath $c.fake_tasks) { return (Get-Content -LiteralPath $c.fake_tasks -Raw | ConvertFrom-Json) } return [pscustomobject]@{} }
@@ -120,171 +167,280 @@ function Test-LocalNonAdminUser([string]$User) {
   $admins = Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop | ForEach-Object { [string]$_.SID }
   return -not ($admins -contains [string]$u.SID)
 }
+function Stop-JobIdentityProcesses {
+  # Containment: the job identity runs nothing but approved jobs, so after a job EVERY process it owns is ended.
+  $c = Get-EndpointConfig
+  if ($script:Test) { return 0 }
+  $n = 0
+  foreach ($p in @(Get-CimInstance Win32_Process)) {
+    $o = Invoke-CimMethod -InputObject $p -MethodName GetOwner -ErrorAction SilentlyContinue
+    if ($o -and $o.User -eq $c.job_user) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }
+  }
+  return $n
+}
 
 # ---------- public functions (the JEA surface) ----------
+function Start-ApprovedJob {
+  [CmdletBinding()]
+  param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string]$ManifestSha256)
+  $h = $ManifestSha256
+  $c = Get-EndpointConfig
+  $m = New-Object Threading.Mutex($false, 'Global\MuseOpsMaintEndpoint')
+  $held = $false
+  try {
+    try { $held = $m.WaitOne(600000) } catch [Threading.AbandonedMutexException] { $held = $true }
+    if (-not $held) { return Out-Result $h 'refused' 'endpoint busy with another operation; try again' }
+    $runDir = Join-Path $c.runs_dir $h
+    $statusFile = Join-Path $runDir 'work\status.json'
+    if (Test-Path -LiteralPath $statusFile) {
+      $st = Get-Content -LiteralPath $statusFile -Raw | ConvertFrom-Json
+      if ($st.state -in 'succeeded', 'failed', 'rolled-back', 'rollback-failed') { return Out-Result $h 'refused' "this job already finished ($($st.state)); no replay" }
+    }
+    $t = Get-TaskInfo $script:JobTask
+    if ($t -and $t.state -eq 'Running') { return Out-Result $h 'refused' 'another job is running as the job identity' }
+    $stage = Copy-BundleToStaging $h
+    New-Item -ItemType Directory -Path $runDir -Force | Out-Null
+    # gate (op Start-ApprovedJob = a script job) + fetch, hash-check and employer-scan the approved scripts into runDir\steps
+    $out = & $c.node $c.gate_cli prepare --bundle (Join-Path $stage 'bundle.json') --policy $c.policy --hash $h --out $runDir 2>$null
+    $code = $LASTEXITCODE
+    $line = @($out | Where-Object { $_ -like '{*' })[-1]
+    $p = if ($line) { $line | ConvertFrom-Json } else { $null }
+    if ($code -ne 0 -or -not $p -or -not $p.ok -or $p.hash -ne $h) { return Out-Result $h 'refused' "endpoint gate: $(if ($p) { $p.reason } else { "no answer (exit $code)" })" }
+    $work = Join-Path $runDir 'work'; New-Item -ItemType Directory -Path $work -Force | Out-Null
+    Set-PathAcl $runDir @('*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', "$($c.broker_user):(OI)(CI)RX", "$($c.job_user):(OI)(CI)RX")
+    Set-PathAcl $work @('*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', "$($c.broker_user):(OI)(CI)RX", "$($c.job_user):(OI)(CI)M")
+    $names = @($p.secrets | Where-Object { $_ })
+    if ($names.Count) {
+      $vals = Get-StoreSecrets $c.job_store $names
+      $sf = Join-Path $runDir 'secrets.json'
+      [IO.File]::WriteAllText($sf, ($vals | ConvertTo-Json -Compress))
+      Set-PathAcl $sf @('*S-1-5-32-544:F', '*S-1-5-18:F', "$($c.job_user):M")
+    }
+    $hostJs = if ($c.PSObject.Properties['host_js'] -and $c.host_js) { $c.host_js } else { Join-Path (Split-Path $c.gate_cli -Parent) 'job-host.js' }
+    if ($script:Test) {
+      $tk = Read-FakeTasks
+      $tk | Add-Member -NotePropertyName $script:JobTask -NotePropertyValue ([pscustomobject]@{ user = $c.job_user; enabled = $true; state = 'Running'; last_run = (Get-Date).ToString('o'); last_result = 0; action = $c.node; args = "`"$hostJs`" `"$runDir`"" }) -Force
+      Save-FakeTasks $tk
+    } else {
+      $action = New-ScheduledTaskAction -Execute $c.node -Argument "`"$hostJs`" `"$runDir`""
+      $principal = New-ScheduledTaskPrincipal -UserId $c.job_user -LogonType S4U -RunLevel Limited
+      $set = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 24) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+      Register-ScheduledTask -TaskName $script:JobTask -TaskPath '\' -Action $action -Principal $principal -Settings $set -Force | Out-Null
+      Start-ScheduledTask -TaskName $script:JobTask -TaskPath '\'
+    }
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    Write-EndpointJournal 'job-started' @{ hash = $h; run = $runDir; user = $c.job_user }
+    return (@{ state = 'started'; reason = "running as $($c.job_user)"; hash = $h; run = $runDir } | ConvertTo-Json -Compress)
+  } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
+  finally { if ($held) { $m.ReleaseMutex() }; $m.Dispose() }
+}
+
+function Stop-ApprovedJob {
+  [CmdletBinding()]
+  param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string]$ManifestSha256)
+  # Always safe: ends the one-shot job task and every process of the job identity, removes any unread secrets file.
+  $h = $ManifestSha256
+  $c = Get-EndpointConfig
+  try {
+    if ($script:Test) { $tk = Read-FakeTasks; $tk.PSObject.Properties.Remove($script:JobTask); Save-FakeTasks $tk }
+    else {
+      Stop-ScheduledTask -TaskName $script:JobTask -TaskPath '\' -ErrorAction SilentlyContinue
+      Unregister-ScheduledTask -TaskName $script:JobTask -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    $n = Stop-JobIdentityProcesses
+    Remove-Item -LiteralPath (Join-Path (Join-Path $c.runs_dir $h) 'secrets.json') -Force -ErrorAction SilentlyContinue
+    if (-not $script:Test) { Start-Sleep -Seconds 1; if ((Stop-JobIdentityProcesses) -gt 0) { throw 'job identity processes survived the stop' } }
+    Write-EndpointJournal 'job-stopped' @{ hash = $h; killed = $n }
+    return (@{ state = 'stopped'; reason = "$n process(es) of the job identity ended"; hash = $h } | ConvertTo-Json -Compress)
+  } catch { return (@{ state = 'failed'; reason = "stop: $($_.Exception.Message)"; hash = $h } | ConvertTo-Json -Compress) }
+}
+
 function Restart-WorkerTask {
   [CmdletBinding()]
   param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string]$ManifestSha256)
   $h = $ManifestSha256
-  try {
-    $stage = Copy-BundleToStaging $h
-    $g = Invoke-Gate $stage 'Restart-WorkerTask' $h
-    if (-not $g.ok) { return Out-Result $h 'refused' "endpoint gate: $($g.reason)" }
-    $name = [string]$g.params.task
-    if ($name -notmatch '^MuseOps-PC[12]Worker$') { return Out-Result $h 'refused' 'params.task must be MuseOps-PC1Worker or MuseOps-PC2Worker' }
-    # preflight
-    $t = Get-TaskInfo $name
-    if (-not $t) { return Out-Result $h 'failed' "preflight: task $name not found; nothing changed" }
-    if (($t.user -replace '^.*\\', '') -notmatch '^museops-pc[12]$') { return Out-Result $h 'refused' "preflight: $name does not run as a museops worker account; not touched" }
-    $prior = [bool]$t.enabled
-    Write-EndpointJournal 'start' @{ hash = $h; op = 'Restart-WorkerTask'; task = $name; prior_enabled = $prior }
+  Invoke-Serialized $h 'Restart-WorkerTask' {
     try {
-      $before = Get-Date
-      Set-TaskRunning $name $true $true
-      Start-Sleep -Seconds $(if ($script:Test) { 0 } else { 5 })
-      $after = Get-TaskInfo $name
-      $ran = $after.state -eq 'Running' -or ([datetime]$after.last_run -ge $before.AddSeconds(-5))
-      if (-not $ran) { throw 'verify: task did not start' }
-      if (-not $prior) { Set-TaskRunning $name $false $false } # it was disabled: one run, then back as it was
-      return Out-Result $h 'succeeded' "restarted $name"
-    } catch {
-      try { Set-TaskRunning $name $prior $false; return Out-Result $h 'rolled-back' "$($_.Exception.Message); task state restored (enabled=$prior)" }
-      catch { return Out-Result $h 'rollback-failed' "$($_.Exception.Message); could not restore the task state" }
-    }
-  } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
+      $stage = Copy-BundleToStaging $h
+      $g = Invoke-Gate $stage 'Restart-WorkerTask' $h
+      if (-not $g.ok) { return Out-Result $h 'refused' "endpoint gate: $($g.reason)" }
+      $name = [string]$g.params.task
+      if ($name -notmatch '^MuseOps-PC[12]Worker$') { return Out-Result $h 'refused' 'params.task must be MuseOps-PC1Worker or MuseOps-PC2Worker' }
+      $t = Get-TaskInfo $name
+      if (-not $t) { return Out-Result $h 'failed' "preflight: task $name not found; nothing changed" }
+      if (($t.user -replace '^.*\\', '') -notmatch '^museops-pc[12]$') { return Out-Result $h 'refused' "preflight: $name does not run as a museops worker account; not touched" }
+      $prior = [bool]$t.enabled
+      Set-Claim $h 'Restart-WorkerTask'
+      Write-EndpointJournal 'start' @{ hash = $h; op = 'Restart-WorkerTask'; task = $name; prior_enabled = $prior }
+      try {
+        $before = Get-Date
+        Set-TaskRunning $name $true $true
+        Start-Sleep -Seconds $(if ($script:Test) { 0 } else { 5 })
+        $after = Get-TaskInfo $name
+        $ran = $after.state -eq 'Running' -or ([datetime]$after.last_run -ge $before.AddSeconds(-5))
+        if (-not $ran) { throw 'verify: task did not start' }
+        if (-not $prior) { Set-TaskRunning $name $false $false } # it was disabled: one run, then back as it was
+        return Out-Result $h 'succeeded' "restarted $name"
+      } catch {
+        $msg = $_.Exception.Message
+        try {
+          Set-TaskRunning $name $prior $false
+          if ([bool](Get-TaskInfo $name).enabled -ne $prior) { throw 'enabled state not restored' }
+          return Out-Result $h 'rolled-back' "$msg; task state restored (enabled=$prior)"
+        } catch { return Out-Result $h 'rollback-failed' "$msg; could not restore the task state: $($_.Exception.Message)" }
+      }
+    } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
+  }
 }
 
 function Register-ApprovedTask {
   [CmdletBinding()]
   param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string]$ManifestSha256)
   $h = $ManifestSha256
-  try {
-    $stage = Copy-BundleToStaging $h
-    $g = Invoke-Gate $stage 'Register-ApprovedTask' $h
-    if (-not $g.ok) { return Out-Result $h 'refused' "endpoint gate: $($g.reason)" }
-    $p = $g.params
-    $bad = @()
-    if ([string]$p.name -notmatch '^MuseOps-Job-[A-Za-z0-9-]{1,40}$') { $bad += 'name' }
-    if ([string]$p.user -notmatch '^museops-[a-z0-9-]{1,30}$') { $bad += 'user' }
-    if ([string]$p.interpreter -notin @('powershell', 'node')) { $bad += 'interpreter' }
-    if ([string]$p.script.repo -notmatch '^mslugga35/[A-Za-z0-9][\w.-]{0,99}$' -or [string]$p.script.commit -notmatch '^[0-9a-f]{40}$' -or [string]$p.script.sha256 -notmatch '^[0-9a-f]{64}$' -or [string]$p.script.path -notmatch '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.(ps1|js|mjs)$' -or [string]$p.script.path -match '\.\.') { $bad += 'script' }
-    $every = 0; if (-not [int]::TryParse([string]$p.every_minutes, [ref]$every) -or $every -lt 5 -or $every -gt 1440) { $bad += 'every_minutes' }
-    if ($bad.Count) { return Out-Result $h 'refused' "bad params: $($bad -join ', ')" }
-    # preflight
-    if (-not (Test-LocalNonAdminUser $p.user)) { return Out-Result $h 'refused' "preflight: $($p.user) is not a local non-admin account; nothing changed" }
-    $bytes = Get-RepoFileBytes $p.script.repo $p.script.commit $p.script.path
-    if ((Get-Sha256Hex $bytes) -ne $p.script.sha256) { return Out-Result $h 'refused' 'preflight: script content does not match its pinned sha256 (tampered release)' }
-    $c = Get-EndpointConfig
-    $dir = Join-Path $c.jobs_dir $p.name
-    $old = Get-TaskInfo $p.name
-    $backup = $null
-    if (Test-Path -LiteralPath $dir) { $backup = "$dir.bak-$h"; Copy-Item -LiteralPath $dir -Destination $backup -Recurse -Force }
-    Write-EndpointJournal 'start' @{ hash = $h; op = 'Register-ApprovedTask'; task = $p.name; replaced = [bool]$old }
+  Invoke-Serialized $h 'Register-ApprovedTask' {
     try {
-      New-Item -ItemType Directory -Path $dir -Force | Out-Null
-      $file = Join-Path $dir ([IO.Path]::GetFileName($p.script.path))
-      [IO.File]::WriteAllBytes($file, $bytes)
-      $exe = if ($p.interpreter -eq 'node') { $c.node } else { $c.powershell }
-      $arg = if ($p.interpreter -eq 'node') { "`"$file`"" } else { "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$file`"" }
-      if ($script:Test) {
-        $t = Read-FakeTasks
-        $t | Add-Member -NotePropertyName $p.name -NotePropertyValue ([pscustomobject]@{ user = $p.user; enabled = $true; state = 'Ready'; last_run = ''; last_result = 0; action = $exe; args = $arg }) -Force
-        Save-FakeTasks $t
-      } else {
-        $action = New-ScheduledTaskAction -Execute $exe -Argument $arg
-        $trig = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $every)
-        $principal = New-ScheduledTaskPrincipal -UserId $p.user -LogonType S4U -RunLevel Limited
-        $set = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 4)
-        Register-ScheduledTask -TaskName $p.name -TaskPath '\' -Action $action -Trigger $trig -Principal $principal -Settings $set -Force | Out-Null
-      }
-      $v = Get-TaskInfo $p.name
-      if (-not $v -or $v.user -notlike "*$($p.user)" -or $v.action -ne $exe) { throw 'verify: registered task does not match the manifest' }
-      if ((Get-Sha256Hex ([IO.File]::ReadAllBytes($file))) -ne $p.script.sha256) { throw 'verify: installed script hash differs' }
-      return Out-Result $h 'succeeded' "registered $($p.name) as $($p.user)"
-    } catch {
-      $msg = $_.Exception.Message
+      $stage = Copy-BundleToStaging $h
+      $g = Invoke-Gate $stage 'Register-ApprovedTask' $h
+      if (-not $g.ok) { return Out-Result $h 'refused' "endpoint gate: $($g.reason)" }
+      $p = $g.params
+      $bad = @()
+      if ([string]$p.name -notmatch '^MuseOps-Job-[A-Za-z0-9-]{1,40}$' -or [string]$p.name -eq $script:JobTask) { $bad += 'name' }
+      if ([string]$p.user -notmatch '^museops-[a-z0-9-]{1,30}$') { $bad += 'user' }
+      if ([string]$p.interpreter -notin @('powershell', 'node')) { $bad += 'interpreter' }
+      if ([string]$p.script.repo -notmatch '^mslugga35/[A-Za-z0-9][\w.-]{0,99}$' -or [string]$p.script.commit -notmatch '^[0-9a-f]{40}$' -or [string]$p.script.sha256 -notmatch '^[0-9a-f]{64}$' -or [string]$p.script.path -notmatch '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.(ps1|js|mjs)$' -or [string]$p.script.path -match '\.\.') { $bad += 'script' }
+      $every = 0; if (-not [int]::TryParse([string]$p.every_minutes, [ref]$every) -or $every -lt 5 -or $every -gt 1440) { $bad += 'every_minutes' }
+      if ($bad.Count) { return Out-Result $h 'refused' "bad params: $($bad -join ', ')" }
+      # preflight
+      if (-not (Test-LocalNonAdminUser $p.user)) { return Out-Result $h 'refused' "preflight: $($p.user) is not a local non-admin account; nothing changed" }
+      $bytes = Get-RepoFileBytes $p.script.repo $p.script.commit $p.script.path
+      if ((Get-Sha256Hex $bytes) -ne $p.script.sha256) { return Out-Result $h 'refused' 'preflight: script content does not match its pinned sha256 (tampered release)' }
+      $probe = Join-Path $stage 'script.txt'; [IO.File]::WriteAllBytes($probe, $bytes)
+      if (-not (Test-EmployerClean $probe)) { return Out-Result $h 'refused' 'preflight: employer-isolated: the script names employer / job-search resources' }
+      $c = Get-EndpointConfig
+      $dir = Join-Path $c.jobs_dir $p.name
+      $old = Get-TaskInfo $p.name
+      $oldXml = if ($old -and -not $script:Test) { Export-ScheduledTask -TaskName $p.name -TaskPath '\' } else { $null }
+      $backup = $null
+      if (Test-Path -LiteralPath $dir) { $backup = "$dir.bak-$h"; Copy-Item -LiteralPath $dir -Destination $backup -Recurse -Force }
+      Set-Claim $h 'Register-ApprovedTask'
+      Write-EndpointJournal 'start' @{ hash = $h; op = 'Register-ApprovedTask'; task = $p.name; replaced = [bool]$old }
       try {
-        if ($script:Test) { $t = Read-FakeTasks; $t.PSObject.Properties.Remove($p.name); if ($old) { $t | Add-Member -NotePropertyName $p.name -NotePropertyValue $old -Force }; Save-FakeTasks $t }
-        elseif (-not $old) { Unregister-ScheduledTask -TaskName $p.name -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue }
-        Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
-        if ($backup) { Move-Item -LiteralPath $backup -Destination $dir -Force }
-        return Out-Result $h 'rolled-back' "$msg; previous state restored"
-      } catch { return Out-Result $h 'rollback-failed' "$msg; rollback failed: $($_.Exception.Message)" }
-    }
-  } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        $file = Join-Path $dir ([IO.Path]::GetFileName($p.script.path))
+        [IO.File]::WriteAllBytes($file, $bytes)
+        $exe = if ($p.interpreter -eq 'node') { $c.node } else { $c.powershell }
+        $arg = if ($p.interpreter -eq 'node') { "`"$file`"" } else { "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$file`"" }
+        if ($script:Test) {
+          $t = Read-FakeTasks
+          $t | Add-Member -NotePropertyName $p.name -NotePropertyValue ([pscustomobject]@{ user = $p.user; enabled = $true; state = 'Ready'; last_run = ''; last_result = 0; action = $exe; args = $arg }) -Force
+          Save-FakeTasks $t
+        } else {
+          $action = New-ScheduledTaskAction -Execute $exe -Argument $arg
+          $trig = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $every)
+          $principal = New-ScheduledTaskPrincipal -UserId $p.user -LogonType S4U -RunLevel Limited
+          $set = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 4)
+          Register-ScheduledTask -TaskName $p.name -TaskPath '\' -Action $action -Trigger $trig -Principal $principal -Settings $set -Force | Out-Null
+        }
+        $v = Get-TaskInfo $p.name
+        if (-not $v -or $v.user -notlike "*$($p.user)" -or $v.action -ne $exe) { throw 'verify: registered task does not match the manifest' }
+        if ((Get-Sha256Hex ([IO.File]::ReadAllBytes($file))) -ne $p.script.sha256) { throw 'verify: installed script hash differs' }
+        return Out-Result $h 'succeeded' "registered $($p.name) as $($p.user)"
+      } catch {
+        $msg = $_.Exception.Message
+        try {
+          if ($script:Test) { $t = Read-FakeTasks; $t.PSObject.Properties.Remove($p.name); if ($old) { $t | Add-Member -NotePropertyName $p.name -NotePropertyValue $old -Force }; Save-FakeTasks $t }
+          else {
+            Unregister-ScheduledTask -TaskName $p.name -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+            if ($oldXml) { Register-ScheduledTask -TaskName $p.name -TaskPath '\' -Xml $oldXml -Force | Out-Null } # the replaced definition comes back
+          }
+          Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+          if ($backup) { Move-Item -LiteralPath $backup -Destination $dir -Force }
+          $now = Get-TaskInfo $p.name
+          if ([bool]$old -ne [bool]$now) { throw 'task presence not restored' }
+          return Out-Result $h 'rolled-back' "$msg; previous state restored"
+        } catch { return Out-Result $h 'rollback-failed' "$msg; rollback failed: $($_.Exception.Message)" }
+      }
+    } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
+  }
 }
 
 function Install-WorkerRelease {
   [CmdletBinding()]
   param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string]$ManifestSha256)
   $h = $ManifestSha256
-  try {
-    $stage = Copy-BundleToStaging $h
-    $g = Invoke-Gate $stage 'Install-WorkerRelease' $h
-    if (-not $g.ok) { return Out-Result $h 'refused' "endpoint gate: $($g.reason)" }
-    $p = $g.params; $c = Get-EndpointConfig
-    $bad = @()
-    if ([string]$p.repo -ne 'mslugga35/muse-claude-pilot') { $bad += 'repo' }
-    if ([string]$p.commit -notmatch '^[0-9a-f]{40}$') { $bad += 'commit' }
-    if ([string]$p.machine -ne $c.machine) { $bad += "machine (this is $($c.machine))" }
-    if ([string]$p.installer -ne 'tools/pc2-worker/install-safe.ps1') { $bad += 'installer' }
-    if ([string]$p.lists -ne 'installed') { $bad += 'lists (only "installed": the approved lists already in place are re-used)' }
-    $files = @{}
-    foreach ($prop in $p.files.PSObject.Properties) {
-      if ($prop.Name -notmatch '^tools/(pc2-worker|wake-poller)/[A-Za-z0-9_.-]+$' -or [string]$prop.Value -notmatch '^[0-9a-f]{64}$') { $bad += "files[$($prop.Name)]" } else { $files[$prop.Name] = [string]$prop.Value }
-    }
-    if (-not $files.ContainsKey('tools/pc2-worker/install-safe.ps1')) { $bad += 'files must include the installer' }
-    if ($bad.Count) { return Out-Result $h 'refused' "bad params: $($bad -join '; ')" }
-    # preflight 1: every file from GitHub at the exact commit, hash-checked, written from the same bytes into admin-only staging
-    $tree = Join-Path $stage 'tree'
-    foreach ($k in $files.Keys) {
-      $bytes = Get-RepoFileBytes $p.repo $p.commit $k
-      if ((Get-Sha256Hex $bytes) -ne $files[$k]) { return Out-Result $h 'refused' "preflight: $k does not match its pinned sha256 (tampered release); nothing changed" }
-      $dst = Join-Path $tree ($k -replace '/', '\')
-      New-Item -ItemType Directory -Path (Split-Path $dst -Parent) -Force | Out-Null
-      [IO.File]::WriteAllBytes($dst, $bytes)
-    }
-    $installer = Join-Path $tree 'tools\pc2-worker\install-safe.ps1'
-    # preflight 2: the installer must accept its keys without a person at the keyboard
-    $ast = [Management.Automation.Language.Parser]::ParseFile($installer, [ref]$null, [ref]$null)
-    $params = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
-    if ($params -notcontains 'KeysFromEnv') { return Out-Result $h 'refused' 'preflight: this installer version prompts for its keys (no -KeysFromEnv); it cannot run unattended. Nothing changed.' }
-    # preflight 3: the project lists already installed (admin-only) are snapshotted and pinned for the installer
-    $lists = Join-Path $stage 'lists'; New-Item -ItemType Directory -Path $lists -Force | Out-Null
-    $argv = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $installer, '-Machine', $c.machine, '-NoRePin', '-KeysFromEnv')
-    foreach ($pair in @(@('repos.json', '-StagedRepos', '-ExpectRepoHash'), @('repos-deny.json', '-StagedDeny', '-ExpectDenyHash'))) {
-      $src = Join-Path $c.worker_base $pair[0]
-      if (-not (Test-Path -LiteralPath $src -PathType Leaf) -or -not (Test-NoReparse $src)) { return Out-Result $h 'failed' "preflight: installed $($pair[0]) not found; nothing changed" }
-      $b = [IO.File]::ReadAllBytes($src); $dst = Join-Path $lists $pair[0]; [IO.File]::WriteAllBytes($dst, $b)
-      $argv += @($pair[1], $dst, $pair[2], (Get-Sha256Hex $b))
-    }
-    if ($p.PSObject.Properties["reinstall"] -and $p.reinstall -eq $true) { $argv += "-Reinstall" }
-    $keys = Get-SystemSecrets @('WORKER_CROSSWALK_KEY', 'WORKER_CLAUDE_TOKEN', 'WORKER_GITHUB_TOKEN')
-    Write-EndpointJournal 'start' @{ hash = $h; op = 'Install-WorkerRelease'; commit = $p.commit; files = $files.Count }
-    # run: the staged installer, with its own verify + automatic rollback (install-safe.ps1 steps 5-6)
-    $psi = New-Object Diagnostics.ProcessStartInfo
-    $psi.FileName = $c.powershell
-    $psi.Arguments = ($argv | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
-    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
-    $psi.EnvironmentVariables['MUSEOPS_CROSSWALK_KEY'] = [string]$keys.WORKER_CROSSWALK_KEY
-    $psi.EnvironmentVariables['MUSEOPS_CLAUDE_TOKEN'] = [string]$keys.WORKER_CLAUDE_TOKEN
-    $psi.EnvironmentVariables['MUSEOPS_GITHUB_TOKEN'] = [string]$keys.WORKER_GITHUB_TOKEN
-    $proc = [Diagnostics.Process]::Start($psi)
-    $errTask = $proc.StandardError.ReadToEndAsync()
-    $out = $proc.StandardOutput.ReadToEnd()
-    if (-not $proc.WaitForExit(3 * 3600 * 1000)) { $proc.Kill(); return Out-Result $h 'failed' 'installer timed out after 3 h and was killed; see the installer log' }
-    $all = "$out`n$($errTask.Result)"
-    foreach ($v in @($keys.WORKER_CROSSWALK_KEY, $keys.WORKER_CLAUDE_TOKEN, $keys.WORKER_GITHUB_TOKEN)) { if ($v) { $all = $all.Replace([string]$v, '[SECRET]') } }
-    $logDir = Join-Path $c.secure_dir 'state\installs'; New-Item -ItemType Directory -Path $logDir -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $logDir "$h.log") -Value $all -Encoding UTF8
-    $result = ([regex]::Matches($all, 'RESULT: ([^\r\n]+)') | Select-Object -Last 1)
-    $word = if ($result) { $result.Groups[1].Value } else { 'no RESULT line' }
-    # verify: the installer's own verdict (task principal by SID, enabled, health) + exit code
-    if ($proc.ExitCode -eq 0 -and $word -match '^(INSTALLED|ALREADY INSTALLED)') { return Out-Result $h 'succeeded' "installer: $word" }
-    if ($word -match 'ROLLED BACK') { return Out-Result $h 'rolled-back' "installer: $word" }
-    if ($word -match 'NOT INSTALLED \(nothing was changed\)') { return Out-Result $h 'failed' "installer: $word" }
-    return Out-Result $h 'rollback-failed' "installer: $word (exit $($proc.ExitCode)); needs the owner"
-  } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
+  Invoke-Serialized $h 'Install-WorkerRelease' {
+    try {
+      $stage = Copy-BundleToStaging $h
+      $g = Invoke-Gate $stage 'Install-WorkerRelease' $h
+      if (-not $g.ok) { return Out-Result $h 'refused' "endpoint gate: $($g.reason)" }
+      $p = $g.params; $c = Get-EndpointConfig
+      $bad = @()
+      if ([string]$p.repo -ne 'mslugga35/muse-claude-pilot') { $bad += 'repo' }
+      if ([string]$p.commit -notmatch '^[0-9a-f]{40}$') { $bad += 'commit' }
+      if ([string]$p.machine -ne $c.machine) { $bad += "machine (this is $($c.machine))" }
+      if ([string]$p.installer -ne 'tools/pc2-worker/install-safe.ps1') { $bad += 'installer' }
+      if ([string]$p.lists -ne 'installed') { $bad += 'lists (only "installed": the approved lists already in place are re-used)' }
+      $files = @{}
+      foreach ($prop in $p.files.PSObject.Properties) {
+        if ($prop.Name -notmatch '^tools/(pc2-worker|wake-poller)/[A-Za-z0-9_.-]+$' -or [string]$prop.Value -notmatch '^[0-9a-f]{64}$') { $bad += "files[$($prop.Name)]" } else { $files[$prop.Name] = [string]$prop.Value }
+      }
+      if (-not $files.ContainsKey('tools/pc2-worker/install-safe.ps1')) { $bad += 'files must include the installer' }
+      if ($bad.Count) { return Out-Result $h 'refused' "bad params: $($bad -join '; ')" }
+      # preflight 1: every file from GitHub at the exact commit, hash-checked, written from the same bytes into admin-only staging.
+      # (No employer text scan here: the worker's own guard legitimately names the employer systems it blocks.)
+      $tree = Join-Path $stage 'tree'
+      foreach ($k in $files.Keys) {
+        $bytes = Get-RepoFileBytes $p.repo $p.commit $k
+        if ((Get-Sha256Hex $bytes) -ne $files[$k]) { return Out-Result $h 'refused' "preflight: $k does not match its pinned sha256 (tampered release); nothing changed" }
+        $dst = Join-Path $tree ($k -replace '/', '\')
+        New-Item -ItemType Directory -Path (Split-Path $dst -Parent) -Force | Out-Null
+        [IO.File]::WriteAllBytes($dst, $bytes)
+      }
+      $installer = Join-Path $tree 'tools\pc2-worker\install-safe.ps1'
+      # preflight 2: the installer must accept its keys without a person at the keyboard
+      $ast = [Management.Automation.Language.Parser]::ParseFile($installer, [ref]$null, [ref]$null)
+      $params = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+      if ($params -notcontains 'KeysFromEnv') { return Out-Result $h 'refused' 'preflight: this installer version prompts for its keys (no -KeysFromEnv); it cannot run unattended. Nothing changed.' }
+      # preflight 3: the project lists already installed (admin-only) are snapshotted and pinned for the installer
+      $lists = Join-Path $stage 'lists'; New-Item -ItemType Directory -Path $lists -Force | Out-Null
+      $argv = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $installer, '-Machine', $c.machine, '-NoRePin', '-KeysFromEnv')
+      foreach ($pair in @(@('repos.json', '-StagedRepos', '-ExpectRepoHash'), @('repos-deny.json', '-StagedDeny', '-ExpectDenyHash'))) {
+        $src = Join-Path $c.worker_base $pair[0]
+        if (-not (Test-Path -LiteralPath $src -PathType Leaf) -or -not (Test-NoReparse $src)) { return Out-Result $h 'failed' "preflight: installed $($pair[0]) not found; nothing changed" }
+        $b = [IO.File]::ReadAllBytes($src); $dst = Join-Path $lists $pair[0]; [IO.File]::WriteAllBytes($dst, $b)
+        $argv += @($pair[1], $dst, $pair[2], (Get-Sha256Hex $b))
+      }
+      if ($p.PSObject.Properties['reinstall'] -and $p.reinstall -eq $true) { $argv += '-Reinstall' }
+      $keys = Get-StoreSecrets $c.system_store @('WORKER_CROSSWALK_KEY', 'WORKER_CLAUDE_TOKEN', 'WORKER_GITHUB_TOKEN')
+      Set-Claim $h 'Install-WorkerRelease'
+      Write-EndpointJournal 'start' @{ hash = $h; op = 'Install-WorkerRelease'; commit = $p.commit; files = $files.Count }
+      # run: the staged installer, with its own verify + automatic rollback (install-safe.ps1 steps 5-6)
+      $psi = New-Object Diagnostics.ProcessStartInfo
+      $psi.FileName = $c.powershell
+      $psi.Arguments = ($argv | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+      $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
+      $psi.EnvironmentVariables['MUSEOPS_CROSSWALK_KEY'] = [string]$keys.WORKER_CROSSWALK_KEY
+      $psi.EnvironmentVariables['MUSEOPS_CLAUDE_TOKEN'] = [string]$keys.WORKER_CLAUDE_TOKEN
+      $psi.EnvironmentVariables['MUSEOPS_GITHUB_TOKEN'] = [string]$keys.WORKER_GITHUB_TOKEN
+      $proc = [Diagnostics.Process]::Start($psi)
+      $outTask = $proc.StandardOutput.ReadToEndAsync(); $errTask = $proc.StandardError.ReadToEndAsync() # both drained, no pipe deadlock
+      if (-not $proc.WaitForExit(3 * 3600 * 1000)) {
+        & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $proc.Id /T /F | Out-Null
+        return Out-Result $h 'rollback-failed' 'installer timed out after 3 h; its process tree was killed mid-install; needs the owner'
+      }
+      $all = "$($outTask.Result)`n$($errTask.Result)"
+      foreach ($v in @($keys.WORKER_CROSSWALK_KEY, $keys.WORKER_CLAUDE_TOKEN, $keys.WORKER_GITHUB_TOKEN)) { if ($v) { $all = $all.Replace([string]$v, '[SECRET]') } }
+      $logDir = Join-Path $c.secure_dir 'state\installs'; New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+      Set-Content -LiteralPath (Join-Path $logDir "$h.log") -Value $all -Encoding UTF8
+      $result = ([regex]::Matches($all, 'RESULT: ([A-Z][A-Z ()]{2,60})') | Select-Object -Last 1)
+      $word = if ($result) { $result.Groups[1].Value.Trim() } else { 'no RESULT line' }
+      # verify: the installer's own verdict (task principal by SID, enabled, health) + exit code. Only fixed words are reported.
+      if ($proc.ExitCode -eq 0 -and $word -match '^(INSTALLED|ALREADY INSTALLED)') { return Out-Result $h 'succeeded' "installer: $word" }
+      if ($word -match 'ROLLED BACK') { return Out-Result $h 'rolled-back' "installer: $word" }
+      if ($word -match 'NOT INSTALLED \(nothing was changed\)') { return Out-Result $h 'failed' "installer: $word" }
+      return Out-Result $h 'rollback-failed' "installer: $word (exit $($proc.ExitCode)); needs the owner"
+    } catch { return Out-Result $h 'failed' "endpoint: $($_.Exception.Message)" }
+  }
 }
 
 function Get-MaintEndpointStatus {
@@ -297,4 +453,4 @@ function Get-MaintEndpointStatus {
   return '[' + ($lines -join ',') + ']'
 }
 
-Export-ModuleMember -Function Install-WorkerRelease, Restart-WorkerTask, Register-ApprovedTask, Get-MaintEndpointStatus, Enable-MaintEndpointTestMode
+Export-ModuleMember -Function Start-ApprovedJob, Stop-ApprovedJob, Install-WorkerRelease, Restart-WorkerTask, Register-ApprovedTask, Get-MaintEndpointStatus, Enable-MaintEndpointTestMode

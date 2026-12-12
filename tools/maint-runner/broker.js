@@ -7,12 +7,12 @@
 //   node broker.js --hash <manifest.json>              print the manifest hash and the owner's one-tap option text
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { manifestHash, parseJson, ownerOption, agentApprovalLine, isHash } from './canon.js';
 import { checkJob } from './gate.js';
 import { Journal, acquireLock, redactWith, TERMINAL } from './journal.js';
-import { materialize, runScriptJob, rollbackOnly, defaultInterpreters } from './runner.js';
+import { materialize, runScriptJob, rollbackOnly, defaultInterpreters, killTree } from './runner.js';
 import { OPERATIONS } from './manifest.js';
 
 const MAX_FILE = 1024 * 1024;
@@ -71,17 +71,29 @@ export function jeaAdapter({ powershell = defaultInterpreters().powershell, conf
     // The script block text is built only from the fixed function name and a validated hash: nothing else reaches it.
     const cmd = `$ErrorActionPreference='Stop'; $sb=[scriptblock]::Create('${op} -ManifestSha256 ${hash}'); `
       + `Invoke-Command -ComputerName localhost -ConfigurationName ${configurationName} -ScriptBlock $sb`;
-    const r = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8', timeout: timeoutMs, windowsHide: true });
-    return lastJson(r.stdout) || { state: 'failed', reason: `JEA call failed (exit ${r.status}${r.error ? `, ${r.error.code}` : ''})` };
+    const r = await spawnAsync(powershell, ['-NoProfile', '-NonInteractive', '-Command', cmd], timeoutMs);
+    return lastJson(r.stdout) || { state: 'failed', reason: `JEA call failed (exit ${r.status}${r.timedOut ? ', timed out' : ''})` };
   };
 }
 /** Linux reference: sudoers allows exactly one root-owned dispatcher; it accepts only the named operations. */
-export function sudoAdapter({ maintOp = '/opt/museops/maint/bin/maint-op', timeoutMs = 4 * 3600000 } = {}) {
+export function sudoAdapter({ maintOp = '/opt/museops/maint/bin/maint-op', timeoutMs = 4 * 3600000, sudo = 'sudo' } = {}) {
   return async (op, hash) => {
     if (!FN.includes(op) || !isHash(hash)) return { state: 'refused', reason: 'bad operation or hash' };
-    const r = spawnSync('sudo', ['-n', maintOp, kebab(op), hash], { encoding: 'utf8', timeout: timeoutMs });
-    return lastJson(r.stdout) || { state: 'failed', reason: `maint-op failed (exit ${r.status})` };
+    const r = await spawnAsync(sudo, ['-n', maintOp, kebab(op), hash], timeoutMs);
+    return lastJson(r.stdout) || { state: 'failed', reason: `maint-op failed (exit ${r.status}${r.timedOut ? ', timed out' : ''})` };
   };
+}
+/** Async child (never spawnSync here: the broker must keep beating its lock and job status while an operation runs). */
+export function spawnAsync(cmd, args, timeoutMs) {
+  return new Promise((resolve) => {
+    let stdout = ''; let timedOut = false;
+    let child;
+    try { child = spawn(cmd, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { resolve({ status: -1, stdout: '' }); return; }
+    const t = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs);
+    child.stdout.on('data', (d) => { if (stdout.length < 1024 * 1024) stdout += d.toString('utf8'); });
+    child.on('error', () => { clearTimeout(t); resolve({ status: -1, stdout, timedOut }); });
+    child.on('close', (code) => { clearTimeout(t); resolve({ status: code, stdout, timedOut }); });
+  });
 }
 
 // ---------- secrets ----------
@@ -126,15 +138,24 @@ function storedFiles(journal, hash) {
 export async function cycle(deps) {
   const { policy, dataDir, now = () => new Date() } = deps;
   const journal = new Journal(dataDir, { now });
-  const lock = acquireLock(dataDir, { now, staleMs: deps.lockStaleMs ?? 120000 });
+  const lock = acquireLock(dataDir, { now, staleMs: deps.lockStaleMs ?? 600000 });
   if (!lock) { journal.audit('cycle-skipped', { reason: 'another broker cycle holds the lock' }); return { skipped: true }; }
   const summary = { ran: 0, refused: 0, pending: 0, recovered: 0, skipped: false, jobs: [] };
   try {
     journal.audit('cycle-start', { machine: policy.machine, pid: process.pid });
     // 1. Recovery: we hold the lock, so any job still marked running belongs to a broker that died (crash, reboot, kill).
     for (const st of journal.all().filter((s) => s.state === 'running')) {
-      const stored = readStored(journal, st.hash);
-      let res = { state: 'failed', reason: 'interrupted; job files missing' };
+      lock.beat();
+      let stored = readStored(journal, st.hash);
+      if (stored) { try { if (manifestHash(stored.manifest) !== st.hash) stored = null; } catch { stored = null; } } // never trust a changed stored copy
+      let res = { state: 'failed', reason: 'interrupted; job files missing or changed' };
+      if (stored && stored.manifest.kind === 'script' && deps.scriptExecutor === 'endpoint') {
+        // The job identity's host rolls back (and retries if allowed) when it is started again for this hash.
+        journal.update(st.hash, { state: 'queued', reason: 'interrupted; the job host rolls back on restart', interrupted_at: now().toISOString() });
+        journal.audit('job-interrupted', { hash: st.hash, id: st.id, result: 'queued-for-host-recovery', retry: true });
+        summary.recovered += 1;
+        continue;
+      }
       if (stored && stored.manifest.kind === 'script') {
         let secrets = {};
         try { secrets = await deps.secrets(stored.manifest.secrets || []); } catch { /* rollback without secrets */ }
@@ -157,6 +178,7 @@ export async function cycle(deps) {
     const seen = new Set();
     for (const c of cands) {
       if (summary.ran >= MAX_JOBS_PER_CYCLE) break;
+      lock.beat();
       let manifest; let record = null;
       try { manifest = typeof c.manifest === 'string' ? parseJson(c.manifest) : c.manifest; } catch { journal.audit('manifest-unreadable', { origin: c.origin }); continue; }
       try { record = c.record ? (typeof c.record === 'string' ? parseJson(c.record) : c.record) : null; } catch { record = null; }
@@ -187,6 +209,48 @@ export async function cycle(deps) {
   } finally { lock.release(); }
 }
 
+const HOST_TERMINAL = ['succeeded', 'failed', 'rolled-back', 'rollback-failed'];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function writeBundle(dataDir, hash, manifest, record) {
+  const inbox = path.join(dataDir, 'inbox');
+  fs.mkdirSync(inbox, { recursive: true });
+  fs.writeFileSync(path.join(inbox, `${hash}.json`), JSON.stringify({ manifest, approval: record }));
+}
+/**
+ * Windows production path for script jobs: the endpoint (Start-ApprovedJob) re-checks the approval, stages the scripts
+ * and starts them as the dedicated job identity. The broker only watches <runs_dir>\<hash>\work\status.json, beats, and
+ * enforces a backstop deadline; Stop-ApprovedJob always runs afterwards (kills every process of the job identity,
+ * removes the one-shot task and any unread secrets file).
+ */
+async function runViaEndpoint({ hash, manifest, record, deps, beat }) {
+  const statusFile = path.join(deps.policy.runs_dir, hash, 'work', 'status.json');
+  const readHost = () => { try { const s = JSON.parse(fs.readFileSync(statusFile, 'utf8')); return s.hash === hash ? s : null; } catch { return null; } };
+  const before = readHost();
+  if (before && HOST_TERMINAL.includes(before.state)) return { state: before.state, reason: before.reason, steps: before.steps };
+  writeBundle(deps.dataDir, hash, manifest, record);
+  let res;
+  try { res = await deps.privileged('Start-ApprovedJob', hash); } catch (e) { res = { state: 'failed', reason: `endpoint: ${e.message}` }; }
+  if (res.state !== 'started') return res;
+  const steps = Object.values(manifest.steps);
+  const deadline = Date.now() + (steps.reduce((a, st) => a + (st.timeout_sec || manifest.timeout_sec || 3600), 0) + 300) * 1000;
+  const graceMs = deps.hostGraceMs ?? 180000; // no host heartbeat for this long = the host itself is hung
+  const t0 = Date.now();
+  let out = null;
+  while (!out) {
+    await sleep(deps.tickMs || 5000);
+    beat();
+    const st = readHost();
+    if (st && HOST_TERMINAL.includes(st.state) && (st.attempt || 0) > (before?.attempt || 0)) { out = { state: st.state, reason: st.reason, steps: st.steps }; break; }
+    const hb = st && st.attempt > (before?.attempt || 0) ? Date.parse(st.heartbeat_at) : t0;
+    if (Date.now() > deadline) out = { state: 'failed', reason: 'job host over its deadline; stopped by the broker (the host rolls back on the next start)' };
+    else if (Date.now() - hb > graceMs) out = { state: 'failed', reason: 'job host stopped beating (hung or killed); stopped by the broker (the host rolls back on the next start)' };
+  }
+  let stop;
+  try { stop = await deps.privileged('Stop-ApprovedJob', hash); } catch (e) { stop = { state: 'failed', reason: e.message }; }
+  if (stop.state !== 'stopped') out.reason += `; CLEANUP FAILED: ${stop.reason}`;
+  return out;
+}
+
 async function execute({ journal, lock, manifest, record, hash, gate, prev, origin, now = () => new Date(), ...deps }) {
   const dir = journal.jobDir(hash);
   const work = path.join(dir, 'work');
@@ -198,21 +262,23 @@ async function execute({ journal, lock, manifest, record, hash, gate, prev, orig
   journal.write(hash, { hash, id: manifest.id, state: 'running', class: gate.cls, approvals: { agents: gate.agents, owner: gate.owner }, attempts, origin, pid: process.pid, started_at: now().toISOString(), heartbeat_at: now().toISOString() });
   journal.audit('job-start', { hash, id: manifest.id, class: gate.cls, agents: gate.agents, owner: gate.owner, attempt: attempts });
   let secrets = {}; let res;
+  const viaEndpoint = manifest.kind === 'script' && deps.scriptExecutor === 'endpoint';
   try {
-    secrets = await deps.secrets(manifest.secrets || []);
+    if (!viaEndpoint) secrets = await deps.secrets(manifest.secrets || []); // endpoint jobs: the endpoint injects them
   } catch (e) { res = { state: 'failed', reason: `secrets: ${e.message}; nothing ran` }; }
   const redact = redactWith(secrets);
-  if (!res && manifest.kind === 'script') {
+  if (!res && viaEndpoint) {
+    res = await runViaEndpoint({ hash, manifest, record, deps, beat });
+  } else if (!res && manifest.kind === 'script') {
     let files;
     try { ({ files } = await materialize(manifest, work, deps.fetchRepo)); } catch (e) { res = { state: 'failed', reason: `${String(e.message).slice(0, 300)}; nothing ran` }; }
     if (files) res = await runScriptJob({ manifest, hash, workDir: work, files, secrets, redact, interp: deps.interp, onTick: beat, tickMs: deps.tickMs, attempt: attempts });
   } else if (!res) {
-    const inbox = path.join(deps.dataDir, 'inbox');
-    fs.mkdirSync(inbox, { recursive: true });
-    fs.writeFileSync(path.join(inbox, `${hash}.json`), JSON.stringify({ manifest, approval: record }));
+    writeBundle(deps.dataDir, hash, manifest, record);
     const t = setInterval(beat, deps.tickMs || 10000);
     try { res = await deps.privileged(manifest.operation.name, hash); } catch (e) { res = { state: 'failed', reason: `endpoint: ${e.message}` }; } finally { clearInterval(t); }
   }
+  res = { ...res, reason: redact(String(res.reason ?? '')) };
   const final = journal.update(hash, { state: res.state, reason: res.reason, steps: res.steps, finished_at: now().toISOString() });
   journal.audit('job-finished', { hash, id: manifest.id, state: res.state, reason: res.reason, steps: res.steps }, redact);
   if (manifest.report_task && deps.reporter) {
@@ -234,8 +300,11 @@ async function main(argv) {
   const secrets = policy.secret_store_type === 'files' ? fileSecrets(policy.secret_store) : dpapiSecrets({ store: policy.secret_store });
   const keys = await secrets(['MAINT_BOARD_READ_KEY']);
   const board = new MaintBoard({ key: keys.MAINT_BOARD_READ_KEY, agent: `Maintenance Runner (${policy.machine})`, crosswalk: policy.crosswalk });
-  await board.connect();
-  const sources = (policy.sources || []).map((s) => (s.type === 'dir' ? dirSource(s.path) : boardSource(board, s.prefix)));
+  // Connected on first use: local crash recovery never waits on the board.
+  let connected = null;
+  const ready = () => { connected ??= board.connect(); return connected; };
+  const lazy = { listJobFiles: async (p) => { await ready(); return board.listJobFiles(p); }, getJobFile: async (p) => { await ready(); return board.getJobFile(p); } };
+  const sources = (policy.sources || []).map((s) => (s.type === 'dir' ? dirSource(s.path) : boardSource(lazy, s.prefix)));
   let reporter = null;
   if (policy.report_results) {
     try {
@@ -246,9 +315,16 @@ async function main(argv) {
     } catch { reporter = null; }
   }
   // Job secrets never include the runner's own keys.
-  const jobSecrets = async (names) => { if (names.some((n) => /^MAINT_/.test(n))) throw new Error('reserved secret name'); return secrets(names); };
+  // Script jobs on Windows get their secrets from the endpoint (job store), never from the broker's store.
+  const jobSecrets = async (names) => {
+    if (names.some((n) => /^MAINT_/.test(n))) throw new Error('reserved secret name');
+    if (policy.script_executor === 'endpoint') return {};
+    const v = await secrets(names);
+    if (Object.values(v).some((x) => String(x).length < 8)) throw new Error('a secret value is shorter than 8 characters (refused: too short to redact safely)');
+    return v;
+  };
   const summary = await cycle({
-    policy, dataDir: policy.data_dir, sources, getTask: (id) => board.getTask(id),
+    policy, dataDir: policy.data_dir, sources, getTask: async (id) => { await ready(); return board.getTask(id); }, scriptExecutor: policy.script_executor || 'local',
     readVerdictFile: async (name) => fs.readFileSync(path.join(policy.verdict_dir, path.basename(name))),
     fetchRepo: (r, c, f) => fetchRepoFile(r, c, f), secrets: jobSecrets, reporter, interp: { ...defaultInterpreters(), ...(policy.interpreters || {}) },
     privileged: policy.privileged_adapter === 'jea' ? jeaAdapter() : policy.privileged_adapter === 'sudo' ? sudoAdapter({ maintOp: policy.maint_op }) : async () => ({ state: 'refused', reason: 'no privileged endpoint on this machine' }),

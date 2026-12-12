@@ -26,9 +26,12 @@
     { "type": "board", "prefix": "maint/__MACHINE__/" }
   ],
   "data_dir": "__DATA__\\state",
+  "runs_dir": "__DATA__\\runs",
+  "script_executor": "endpoint",
   "verdict_dir": "__DATA__\\verdicts",
   "secret_store": "__DATA__\\store\\broker",
   "system_secret_store": "__DATA__\\secure\\store-system",
+  "job_secret_store": "__DATA__\\secure\\store-jobs",
   "secret_store_type": "dpapi",
   "privileged_adapter": "jea",
   "report_results": false

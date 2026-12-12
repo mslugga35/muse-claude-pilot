@@ -5,7 +5,7 @@
   Author            = 'MuseOps'
   Description       = 'MuseOps maintenance endpoint: named, approval-checked maintenance functions for the JEA endpoint MuseOps.Maint.'
   PowerShellVersion = '5.1'
-  FunctionsToExport = @('Install-WorkerRelease', 'Restart-WorkerTask', 'Register-ApprovedTask', 'Get-MaintEndpointStatus', 'Enable-MaintEndpointTestMode')
+  FunctionsToExport = @('Start-ApprovedJob', 'Stop-ApprovedJob', 'Install-WorkerRelease', 'Restart-WorkerTask', 'Register-ApprovedTask', 'Get-MaintEndpointStatus', 'Enable-MaintEndpointTestMode')
   CmdletsToExport   = @()
   VariablesToExport = @()
   AliasesToExport   = @()
