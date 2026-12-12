@@ -142,11 +142,36 @@ export async function hideUnreachable(rows, cfg, canSee = ghCanSee) {
   return { rows: rows.filter((t) => !hidden.includes(t?.id)), hidden };
 }
 
+/**
+ * The rest of a capped board (2026-12-12: 218 open tasks, so PC1's worker never saw most of its own). Adds every open task the
+ * first read missed to `open` and clears `truncated` ONLY when the last page was reached. Any error, a repeated cursor or the
+ * page limit keeps what was read and leaves `truncated` set, so a partial board is still logged as partial. Adds rows only:
+ * the trust, name and repo filters in harnessTasks still decide what is worked.
+ */
+export const MAX_TASK_PAGES = 10;
+export async function readMoreTasks(cw, open) {
+  const seen = new Set(open.map((t) => t.id));
+  const cursors = new Set();
+  let cursor;
+  for (let page = 0; page < MAX_TASK_PAGES; page += 1) {
+    let out;
+    try { out = await cw.taskPage(POLLER.crosswalk, cursor); } catch { return open; }
+    if (!out || !Array.isArray(out.open)) return open;
+    for (const t of boardOpenRows(out)) if (!seen.has(t.id)) { seen.add(t.id); open.push(t); }
+    if (out.next_cursor === undefined || out.next_cursor === null) { delete open.truncated; return open; }
+    cursor = String(out.next_cursor);
+    if (cursors.has(cursor)) return open;
+    cursors.add(cursor);
+  }
+  return open;
+}
+
 export async function readOpenTasks({ key, fetchImpl = fetch }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
   await cw.connect();
   const out = JSON.parse(await cw.call('read', { action: 'all', crosswalk: `${POLLER.crosswalk}/tasks`, peek: true, scope: 'agent', budget_tokens: 12000 }));
   const open = boardOpenRows(out);
+  if (open.truncated) await readMoreTasks(cw, open);
   // Posts are read only when a harness task is open, so an empty queue costs one small read and no LLM call.
   const rows = open.length || open.truncated ? await cw.boardRows(POLLER.crosswalk, 3) : [];
   for (const id of taskPointers(rows, open)) {

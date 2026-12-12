@@ -152,6 +152,16 @@ export class Crosswalk {
     return t && t.id === id ? t : null;
   }
 
+  /** One page of a board's OPEN tasks (read-only: action and status are fixed here). The plain read of <board>/tasks ignores cursor (checked 2026-12-12), so only this call can page. */
+  async taskPage(crosswalk, cursor) {
+    const args = { agent: this.agent, action: 'list', crosswalk, status: 'open', limit: 100 };
+    if (cursor !== undefined) args.cursor = cursor;
+    const r = await this.rpc('tools/call', { name: 'tasks', arguments: args });
+    const text = (r?.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+    if (r?.isError) throw new Error('crosswalk tasks list error');
+    return JSON.parse(text);
+  }
+
   /** The only write: one daily numbers post. Board, marker and one-per-day key are fixed here; it is addressed to nobody. */
   async postDaily({ machine, date, brief, body }) {
     if (!/^PC[12]$/.test(machine) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !String(brief).startsWith(`[DAILY ${machine} ${date}]`)) return false;
