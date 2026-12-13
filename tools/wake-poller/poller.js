@@ -60,7 +60,15 @@ export function makeLogger(home, now = () => new Date()) {
  * is never mistaken for stale. A stale lock is taken over by atomic rename to a unique name (only one racer wins),
  * and release removes the lock only if it is still ours.
  */
-export function acquireLock(home, now = new Date(), staleMs = 10 * 60 * 1000) {
+/** True only when the process that wrote this lock token is certainly gone. EPERM (another user's process) counts as alive. */
+export function ownerDead(token) {
+  const pid = Number(/^(\d+)-/.exec(token || '')?.[1]);
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
+}
+
+/** takeOverDead: a lock whose owner process no longer exists is taken over at once instead of after staleMs. */
+export function acquireLock(home, now = new Date(), staleMs = 10 * 60 * 1000, { takeOverDead = false, isDead = ownerDead } = {}) {
   const dir = path.join(home, 'poller.lock');
   const token = `${process.pid}-${Math.random().toString(36).slice(2)}`;
   for (let i = 0; i < 2; i += 1) {
@@ -75,16 +83,17 @@ export function acquireLock(home, now = new Date(), staleMs = 10 * 60 * 1000) {
       };
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      let at = null;
-      try { at = new Date(JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8')).at); } catch { /* being written */ }
+      let at = null; let seen = null;
+      try { const o = JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8')); at = new Date(o.at); seen = o.token; } catch { /* being written */ }
       if (!at || Number.isNaN(at.getTime())) { try { at = fs.statSync(dir).mtime; } catch { continue; } }
-      if (now - at < staleMs) return null; // live (or just created): back off
+      const dead = takeOverDead && isDead(seen);
+      if (now - at < staleMs && !dead) return null; // live (or just created): back off
       const grave = `${dir}.stale-${token}`;
       try { fs.renameSync(dir, grave); } catch { return null; } // another poll won the takeover
       // Raced with another taker that already re-created a fresh lock? Then we just moved ITS lock: put it back, back off.
-      let graveAt = null;
-      try { graveAt = new Date(JSON.parse(fs.readFileSync(path.join(grave, 'owner.json'), 'utf8')).at); } catch { /* old */ }
-      if (graveAt && now - graveAt < staleMs) { try { fs.renameSync(grave, dir); } catch { /* ours now; still back off */ } return null; }
+      let graveAt = null; let graveToken = null;
+      try { const o = JSON.parse(fs.readFileSync(path.join(grave, 'owner.json'), 'utf8')); graveAt = new Date(o.at); graveToken = o.token; } catch { /* old */ }
+      if (graveAt && now - graveAt < staleMs && !(dead && graveToken === seen)) { try { fs.renameSync(grave, dir); } catch { /* ours now; still back off */ } return null; }
       fs.rmSync(grave, { recursive: true, force: true });
     }
   }

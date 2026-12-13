@@ -227,7 +227,11 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
   // Lock held for the whole run, so two runs can never overlap. Stale only after the longer of the run timeout and the
   // scheduled task's own time limit, plus 10 min: a live run is never taken over.
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000);
+  // A check that died (crash, power, Task Scheduler) leaves its lock behind. If its process is gone AND no task run was open, take
+  // over at once (12-12: one dead check silenced PC1). A run recorded as started but not ended may still have a live Claude
+  // child, so that case keeps waiting for the full limit.
+  const lastRun = (loadState(home).runs || []).at(-1);
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: !lastRun || Boolean(lastRun.endedAt) });
   const running = !lock;
   let openRows = []; let boardRows = null;
   try {

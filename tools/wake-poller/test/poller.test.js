@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { runOnce, acquireLock, loadState } from '../poller.js';
 
 const MUSE = '1111-0507-5348-4228';
@@ -247,4 +248,19 @@ test('setup check: reads the board with the key, ignores the window, writes no s
   assert.equal((await checkCrosswalk({ home: h, env: { CROSSWALK_POLLER_KEY: 'wrong' }, fetchImpl: w.fetch })).outcome, 'CHECK_FAILED');
   assert.equal(w.fires.length, 0);
   assert.equal(fs.existsSync(path.join(h, 'state.json')), false);
+});
+
+test('lock: a dead owner is taken over at once only when asked; live, foreign and unreadable owners never are', () => {
+  const at = T('2026-12-13T01:32:11Z'); const soon = T('2026-12-13T01:35:00Z'); const hour = 55 * 60 * 1000;
+  const put = (token) => { const h = home(); fs.mkdirSync(path.join(h, 'poller.lock')); fs.writeFileSync(path.join(h, 'poller.lock', 'owner.json'), JSON.stringify({ token, at: at.toISOString() })); return h; };
+  const gone = spawnSync(process.execPath, ['-e', '']).pid; // a real process that has already exited
+  assert.equal(acquireLock(put(`${gone}-x`), soon, hour), null, 'default: unchanged');
+  const h = put(`${gone}-x`); const release = acquireLock(h, soon, hour, { takeOverDead: true });
+  assert.ok(release, 'dead owner taken over'); assert.equal(acquireLock(h, soon, hour, { takeOverDead: true }), null, 'the new lock is live');
+  release(); assert.ok(!fs.existsSync(path.join(h, 'poller.lock')));
+  assert.equal(acquireLock(put(`${process.pid}-x`), soon, hour, { takeOverDead: true }), null, 'live owner kept');
+  assert.equal(acquireLock(put('not-a-pid'), soon, hour, { takeOverDead: true }), null, 'unknown owner kept');
+  const r = put('1-x'); const swap = () => { fs.writeFileSync(path.join(r, 'poller.lock', 'owner.json'), JSON.stringify({ token: `${process.pid}-new`, at: soon.toISOString() })); return true; };
+  assert.equal(acquireLock(r, soon, hour, { takeOverDead: true, isDead: swap }), null, 'lock re-created by another check meanwhile: put back');
+  assert.match(fs.readFileSync(path.join(r, 'poller.lock', 'owner.json'), 'utf8'), /-new/);
 });
