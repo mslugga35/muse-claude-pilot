@@ -357,7 +357,7 @@ foreach ($bad in '{}',
   '{"entries":[{"ports":[1],"process":["x"],"why":"y","authProbe":true,"dataRoutes":["no-slash"],"bodyMarkers":"m"}]}',
   '{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"wslExpected":"yes"}',
   '{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"portProxy":[{"type":"v4tov4","listenPort":1,"connectAddress":"a","connectPort":2}]}') {
-  $g = Join-Path $env:TEMP ("lb-allow-" + [guid]::NewGuid().ToString('N') + '.json'); [IO.File]::WriteAllText($g, $bad)
+  $g = Join-Path ([IO.Path]::GetTempPath()) ("lb-allow-" + [guid]::NewGuid().ToString('N') + '.json'); [IO.File]::WriteAllText($g, $bad)
   try { $null = Read-LoopbackConfig $g; "ACCEPTED $bad" } catch { 'REJECTED' } finally { Remove-Item -LiteralPath $g }
 }
 `, { F: f });
