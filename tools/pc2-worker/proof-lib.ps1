@@ -616,3 +616,29 @@ function Get-SelfTestVerdict($Events) {
 # Is a task principal (UserId) the worker account? Task Scheduler stores a local account as "user" or "MACHINE\user"; a suffix
 # match like "*user" would also accept "other-museops-pc2".
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
+
+# ACL scan: which ACLERROR lines are FILES deleted between the listing and the ACL read (PC1 review of dc6b89f). Only a line
+# whose path was listed as a FILE ($FilePaths, from Get-TreeItems IsDir = false) qualifies, and only when its parent folder
+# lists without error AND the name is not in that listing (absence proven, not assumed). A vanished directory, an existing
+# file whose ACL could not be read, a listing that throws, and scan-level lines ("ACLERROR scan ...") all stay findings.
+# Returns the qualifying ACLERROR lines unchanged.
+function Get-AclDeletedDuringScan {
+  param([string[]]$AclErrs, [string[]]$FilePaths,
+        [scriptblock]$ListNames = { param($d) @([IO.Directory]::EnumerateFileSystemEntries($d) | ForEach-Object { [IO.Path]::GetFileName($_) }) })
+  $files = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  foreach ($f in @($FilePaths)) { if ($f) { [void]$files.Add($f) } }
+  foreach ($e in @($AclErrs)) {
+    if ($e -notlike 'ACLERROR *') { continue }
+    $p = $e.Substring(9)
+    if (-not $files.Contains($p)) { continue }
+    $parent = [IO.Path]::GetDirectoryName($p); $leaf = [IO.Path]::GetFileName($p)
+    if (-not $parent -or -not $leaf) { continue }
+    $names = $null
+    try { $names = @(& $ListNames $parent) } catch { continue }
+    if (@($names | Where-Object { $_ -ieq $leaf }).Count) { continue }
+    $e
+  }
+}
+
+# More set-asides than this in one scan fails the proof (the rotation that motivated it deletes a handful at a time).
+$AclSetAsideLimit = 20

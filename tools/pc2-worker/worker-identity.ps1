@@ -446,14 +446,25 @@ try {
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
+  $aclRootItems = @(foreach ($sd in $aclRoots) { Get-TreeItems $sd 3 $walkErrs })
   $aclTargets = @(@($ownerProfile) + @($profileTree | ForEach-Object Path) +
     @(foreach ($sd in $sensitiveDirs) { $sd; $sensitiveTrees[$sd] | ForEach-Object Path }) +
-    @(foreach ($sd in $aclRoots) { $sd; Get-TreeItems $sd 3 $walkErrs | ForEach-Object Path }) +
+    @($aclRoots) + @($aclRootItems | ForEach-Object Path) +
     @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_) }))
   $aclTargets = @(Get-UniquePaths $aclTargets)
   Write-Host ('  checking the ACL of {0} items (progress every 5000, hard stop and FAIL after 32 minutes)...' -f $aclTargets.Count)
   $aclOut = @(Invoke-BoundedAclScan $aclTargets 30 120)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
+  # A FILE deleted between listing and the ACL read (Claude Code rotates ~/.claude/backups/.claude.json.backup.* every few
+  # seconds) cannot be read by anyone, so it is not a finding. Rules (Get-AclDeletedDuringScan, PC1 review of dc6b89f): files
+  # only (IsDir from the listing; a vanished directory stays a finding), and absence is proven: the parent lists without
+  # error and the name is not in it. An existing file whose ACL could not be read, and scan-level lines, still fail.
+  # Every set-aside path goes into the evidence file; more than $AclSetAsideLimit fails the proof.
+  $aclFiles = @(@($profileTree) + @(foreach ($sd in $sensitiveDirs) { $sensitiveTrees[$sd] }) + @($aclRootItems) | Where-Object { -not $_.IsDir } | ForEach-Object Path) +
+    @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+  $aclGone = @(Get-AclDeletedDuringScan -AclErrs $aclErrs -FilePaths $aclFiles)
+  if ($aclGone.Count) { Write-Host "  files deleted during the scan (not a finding, listed in the evidence file): $($aclGone.Count)" }
+  $aclErrs = @($aclErrs | Where-Object { $aclGone -notcontains $_ })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
   # A shader cache finding is set aside ONLY when that exact path carries the worker DENY and the worker's own full-path
   # read and write probes of real cache files are in the probe list (they must come back DENIED like every probe). Any cache
@@ -511,7 +522,9 @@ try {
   Write-Host "  DENIED: $(@($lines | Where-Object { $_ -like 'DENIED *' }).Count) of $($probe.Count) paths (owner profile, other profiles, drive-root folders, secret files)"
   foreach ($need in 'OWN-OK', 'CODE-WRITE-DENIED', 'CODE-RENAME-DENIED', 'CODE-DELETE-DENIED', 'PROMPT-WRITE-DENIED', 'REPOS-WRITE-DENIED', 'CONFIG-WRITE-DENIED', 'CLAUDE-MCP-ONLY-BOARD', 'GUARD-BLOCKED') { if ($lines -notcontains $need) { $bad += "required PASS line missing: $need" } }
   $evidence = Join-Path $bakDir "identity-proof-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
-  New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; $lines | Set-Content -Encoding utf8 $evidence
+  New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
+  @($lines) + @($aclGone | ForEach-Object { "ACL-SET-ASIDE deleted during the scan: $($_.Substring(9))" }) | Set-Content -Encoding utf8 $evidence
+  if ($aclGone.Count -gt $AclSetAsideLimit) { $bad += "$($aclGone.Count) files were set aside as deleted during the ACL scan (more than $AclSetAsideLimit; see the evidence file)" }
   if (@($lines | Where-Object { $_ -like 'DENIED *' }).Count -ne $probe.Count) { $bad += 'not every owner path was tried' }
   if ($bad.Count) { throw "Isolation proof FAILED: $($bad -join '; '). Nothing was scheduled. Evidence: $evidence" }
   Write-Host "  PASS. Evidence: $evidence" -ForegroundColor Green
