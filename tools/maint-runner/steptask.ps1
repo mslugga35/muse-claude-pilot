@@ -85,6 +85,14 @@ try {
       Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
       Unregister-ScheduledTask -TaskName $TaskName -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
       $left = if ($RunAs -eq 'job') { Stop-AccountProcesses $JobSid } else { 0 }
+      # a job may have registered its own scheduled task (persistence): every task whose principal is the job account goes
+      if ($RunAs -eq 'job') {
+        $short = ($JobUser -split '\\')[-1]
+        foreach ($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { ([string]$_.Principal.UserId -split '\\')[-1] -eq $short -or [string]$_.Principal.UserId -eq $JobSid })) {
+          Unregister-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
+          if (Get-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -ErrorAction SilentlyContinue) { $left += 1 }
+        }
+      }
       $still = [bool](Get-StepTask)
       Out-Json @{ ok = ($left -eq 0 -and -not $still); reason = "left=$left registered=$still" }
     }

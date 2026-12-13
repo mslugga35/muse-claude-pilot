@@ -15,14 +15,15 @@ const BYPASS = 'bypassPermissions'; // protected-config-pattern
 
 /** Shape of policy.post_check. Returns [] when valid. */
 export function postCheckProblems(pc) {
-  if (!pc || typeof pc !== 'object' || Array.isArray(pc)) return ['post_check is required: { drift_script, drift_sha256, settings_files, profile }'];
+  if (!pc || typeof pc !== 'object' || Array.isArray(pc)) return ['post_check is required: { drift_script, drift_sha256, settings_files, protected_files, profile }'];
   const e = [];
   const abs = (v) => typeof v === 'string' && path.isAbsolute(v);
   if (!abs(pc.drift_script)) e.push('post_check.drift_script (absolute path of the admin-owned copy)');
   if (!/^[0-9a-f]{64}$/.test(String(pc.drift_sha256))) e.push('post_check.drift_sha256');
   if (!Array.isArray(pc.settings_files) || !pc.settings_files.length || !pc.settings_files.every(abs)) e.push('post_check.settings_files (absolute paths, at least one)');
+  if (!Array.isArray(pc.protected_files) || !pc.protected_files.length || !pc.protected_files.every(abs)) e.push('post_check.protected_files (absolute paths the job account must never reach, e.g. the approval pin)');
   if (!abs(pc.profile)) e.push('post_check.profile (absolute path of the owner profile the drift checker reads)');
-  if (Object.keys(pc).some((k) => !['drift_script', 'drift_sha256', 'settings_files', 'profile'].includes(k))) e.push('post_check has unknown keys');
+  if (Object.keys(pc).some((k) => !['drift_script', 'drift_sha256', 'settings_files', 'protected_files', 'profile'].includes(k))) e.push('post_check has unknown keys');
   return e;
 }
 

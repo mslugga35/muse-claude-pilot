@@ -22,7 +22,7 @@ function fakeProfile(code = 0) {
   fs.writeFileSync(cfg, JSON.stringify({ permissions: { defaultMode: MODE } }));
   const drift = path.join(d, 'drift.mjs');
   fs.writeFileSync(drift, `process.exit(${code});\n`);
-  return { d, cfg, pc: { drift_script: drift, drift_sha256: sha256(fs.readFileSync(drift)), settings_files: [cfg], profile: d } };
+  return { d, cfg, pc: { drift_script: drift, drift_sha256: sha256(fs.readFileSync(drift)), settings_files: [cfg], protected_files: [path.join(d, 'pin.json')], profile: d } };
 }
 
 test('makePostCheck: passes on drift exit 0/1 + bypass mode; fails on drift exit 2, a changed mode, a swapped checker, bad config', () => {
@@ -126,6 +126,12 @@ test('K3: a failing alert/outbox write never blocks the final state (written AFT
   const run = JSON.parse(fs.readFileSync(path.join(h.dirs.secure, 'runs', runs[0], 'run.json'), 'utf8'));
   assert.equal(run.state, 'rolled-back'); assert.equal(run.close.done, true, 'the close completed although no alert could be written');
   assert.ok(h.audit().some((e) => e.event === 'outbox-write-failed'), 'the failed notification is logged');
-  assert.ok(real);
+  assert.ok(fs.readdirSync(path.join(h.dirs.secure, 'outbox-pending')).includes('req-pc-k301.alert.json'), 'B1: kept as pending in the journal');
+  // B1: the next cycle (outbox writable again) delivers the pending notifications and clears them
+  h.deps.dirs = { ...h.deps.dirs, outbox: real };
+  await cycle(h.deps);
+  assert.ok(fs.existsSync(path.join(real, 'req-pc-k301.alert.json')), 'the alert is delivered on retry');
+  assert.equal(h.outbox('req-pc-k301').state, 'rolled-back');
+  assert.deepEqual(fs.readdirSync(path.join(h.dirs.secure, 'outbox-pending')), [], 'nothing left pending');
   h.cleanup();
 });

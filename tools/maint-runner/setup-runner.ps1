@@ -34,6 +34,9 @@ param(
   # by sha256; never run from the profile) and the Claude settings files whose defaultMode must stay the bypass mode.
   [string]$DriftScript,
   [string[]]$ClaudeSettingsFiles = @(),
+  # Files the job account must never read or write besides the settings (N2), e.g. the approval pin. The real-token probe
+  # attempts read and write on each of them, the owner profile and the runner's own files, at setup and every host start.
+  [string[]]$ProtectedFiles = @(),
   [switch]$Uninstall,
   [string]$NodeExe = (Join-Path $env:ProgramFiles 'nodejs\node.exe'),
   # Tests only: everything under -TestRoot (must be under %TEMP%); no account, no ACL change, no task. -TestProfile stands
@@ -186,32 +189,48 @@ foreach ($kf in $SigningKeys.Keys) {
   if (-not $pm -or -not $pm.Success) { $bad += "signing key $kf : no ssh-ed25519 $pub next to it"; continue }
   if (-not $pinned.ContainsKey($pm.Groups[1].Value)) { $bad += "signing key $kf : its public key is not one of the pinned keys"; continue }
   $principal = $pinned[$pm.Groups[1].Value]
-  # Challenge: sign a fresh nonce with the PRIVATE key; it must verify under the pinned key of that principal.
+  try { $acct = (New-Object Security.Principal.NTAccount([string]$SigningKeys[$kf])).Translate([Security.Principal.SecurityIdentifier]).Value } catch { $bad += "signing key $kf : account $($SigningKeys[$kf]) not found"; continue }
+  # K5: ONE file object. The key is opened once with an exclusive lock (no other open, no swap while held); its ACL is read
+  # from that handle; its bytes are copied into a private temp folder (this setup account + SYSTEM + Administrators only)
+  # and ssh-keygen signs from that copy, with the agent unreachable; the copy is overwritten and deleted at the end.
   $cdir = Join-Path ([IO.Path]::GetTempPath()) ("museops-keyproof-" + [guid]::NewGuid().ToString('N'))
-  New-Item -ItemType Directory -Path $cdir | Out-Null
+  $proved = $false; $aclBad = @(); $fsKey = $null; $copy = $null
   try {
-    $nonce = Join-Path $cdir 'nonce'; $nb = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($nb); [IO.File]::WriteAllBytes($nonce, $nb)
-    [IO.File]::WriteAllText((Join-Path $cdir 'signers'), "$principal namespaces=`"museops-keyproof`" ssh-ed25519 $($pm.Groups[1].Value)`n", (New-Object Text.UTF8Encoding $false))
+    $fsKey = [IO.File]::Open([string]$kf, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+    $kacl = $fsKey.GetAccessControl()
+    if ($kacl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $acct) { $aclBad += "owned by $($kacl.GetOwner([Security.Principal.SecurityIdentifier]).Value), not by its identity $acct" }
+    foreach ($r in $kacl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) { if ($r.AccessControlType -eq 'Allow' -and $r.IdentityReference.Value -ne $acct) { $aclBad += "$($r.IdentityReference.Value) can access it" } }
+    $bytes = New-Object byte[] $fsKey.Length; $off = 0; while ($off -lt $bytes.Length) { $n = $fsKey.Read($bytes, $off, $bytes.Length - $off); if ($n -le 0) { break }; $off += $n }
+    $text = [Text.Encoding]::ASCII.GetString($bytes)
+    if (-not $text.StartsWith(('-----BEGIN ' + 'OPENSSH PRIV' + 'ATE KEY-----'), [StringComparison]::Ordinal)) { throw 'not an OpenSSH private key file' }
+    $ds = New-Object Security.AccessControl.DirectorySecurity
+    $ds.SetAccessRuleProtection($true, $false)
+    foreach ($who in @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')) { $ds.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier $who), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+    [void][IO.Directory]::CreateDirectory($cdir, $ds)
+    $copy = Join-Path $cdir 'key'; [IO.File]::WriteAllBytes($copy, $bytes); [Array]::Clear($bytes, 0, $bytes.Length)
     $empty = Join-Path $cdir 'empty'; [IO.File]::WriteAllBytes($empty, @())
     # stdin from files: no passphrase prompt can hang setup, and the nonce bytes reach the verifier unchanged.
     # ($p.Handle is read at once: PowerShell 5.1 otherwise reports no ExitCode for a -PassThru process.)
     $run = { param($argv, $in) $p = Start-Process -FilePath $keygen -ArgumentList $argv -RedirectStandardInput $in -RedirectStandardOutput (Join-Path $cdir 'o') -RedirectStandardError (Join-Path $cdir 'e') -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(30000)) { $p.Kill(); return 1 }; $p.ExitCode }
-    # K5: the signature must come from THIS private key FILE: it must be an OpenSSH private key file (a public key would make
-    # ssh-keygen ask the agent), and the agent is unreachable for the child (SSH_AUTH_SOCK points nowhere).
-    $head = [IO.File]::ReadAllLines([string]$kf) | Select-Object -First 1
-    if ($head -cne ('-----BEGIN ' + 'OPENSSH PRIV' + 'ATE KEY-----')) { throw 'not an OpenSSH private key file' }
     $savedSock = $env:SSH_AUTH_SOCK; $env:SSH_AUTH_SOCK = Join-Path $cdir 'no-agent'
-    try { $s1 = & $run @('-Y', 'sign', '-f', "`"$kf`"", '-n', 'museops-keyproof', "`"$nonce`"") $empty } finally { $env:SSH_AUTH_SOCK = $savedSock }
+    # the public key is DERIVED from the private copy and must equal the pinned key exactly (case-sensitive)
+    try { $sy = & $run @('-y', '-f', "`"$copy`"") $empty } finally { $env:SSH_AUTH_SOCK = $savedSock }
+    $derived = if ($sy -eq 0) { [regex]::Match(([IO.File]::ReadAllText((Join-Path $cdir 'o'))).Trim(), $keyLine) } else { $null }
+    if (-not $derived -or -not $derived.Success -or $derived.Groups[1].Value -cne $pm.Groups[1].Value) { throw 'the private key does not derive the pinned public key' }
+    $nonce = Join-Path $cdir 'nonce'; $nb = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($nb); [IO.File]::WriteAllBytes($nonce, $nb)
+    [IO.File]::WriteAllText((Join-Path $cdir 'signers'), "$principal namespaces=`"museops-keyproof`" ssh-ed25519 $($pm.Groups[1].Value)`n", (New-Object Text.UTF8Encoding $false))
+    $savedSock = $env:SSH_AUTH_SOCK; $env:SSH_AUTH_SOCK = Join-Path $cdir 'no-agent'
+    try { $s1 = & $run @('-Y', 'sign', '-f', "`"$copy`"", '-n', 'museops-keyproof', "`"$nonce`"") $empty } finally { $env:SSH_AUTH_SOCK = $savedSock }
     $s2 = if ($s1 -eq 0) { & $run @('-Y', 'verify', '-f', "`"$(Join-Path $cdir 'signers')`"", '-I', $principal, '-n', 'museops-keyproof', '-s', "`"$nonce.sig`"") $nonce } else { 1 }
     $proved = ($s1 -eq 0) -and ($s2 -eq 0)
-  } catch { $proved = $false } finally { Remove-Item -LiteralPath $cdir -Recurse -Force -ErrorAction SilentlyContinue }
+  } catch { $proved = $false } finally {
+    if ($fsKey) { $fsKey.Dispose() }
+    if ($copy -and (Test-Path -LiteralPath $copy)) { try { $len = (Get-Item -LiteralPath $copy).Length; [IO.File]::WriteAllBytes($copy, (New-Object byte[] $len)) } catch { } }
+    Remove-Item -LiteralPath $cdir -Recurse -Force -ErrorAction SilentlyContinue
+  }
   if (-not $proved) { $bad += "signing key $kf : the private key does not prove possession of the pinned key for $principal (challenge failed)"; continue }
   $bound += $principal
-  try {
-    $acct = (New-Object Security.Principal.NTAccount([string]$SigningKeys[$kf])).Translate([Security.Principal.SecurityIdentifier]).Value
-    $out = & $NodeExe (Join-Path $PSScriptRoot 'trust.js') --check-key ([string]$kf) --owner-sid $acct
-    if ($LASTEXITCODE -ne 0) { $bad += "signing key $kf : $out" }
-  } catch { $bad += "signing key $kf : account $($SigningKeys[$kf]) not found" }
+  if ($aclBad.Count) { $bad += "signing key $kf : UNSAFE: $($aclBad -join '; ')" }
 }
 if ($StandingPolicyFile -and (Test-Path -LiteralPath $StandingPolicyFile -PathType Leaf)) {
   try {
@@ -226,10 +245,11 @@ if (-not $TestMode) {
   if (Get-LocalUser -Name $jobUser -ErrorAction SilentlyContinue) { $bad += "local user $jobUser already exists" }
   if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { $bad += "task $taskName already exists" }
 }
-$need = @('maint-runner\host.js', 'maint-runner\production.js', 'maint-runner\approvals.js', 'maint-runner\policy.js', 'maint-runner\postcheck.js', 'maint-runner\trust.js', 'maint-runner\journal.js', 'maint-runner\outcomes.js', 'maint-runner\canon.js', 'maint-runner\executor.js', 'maint-runner\step-shim.js', 'maint-runner\employer-roots.js', 'maint-runner\verify-statement.ps1', 'maint-runner\verify-statement-cli.ps1', 'maint-runner\steptask.ps1', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1')
+$need = @('maint-runner\host.js', 'maint-runner\production.js', 'maint-runner\approvals.js', 'maint-runner\policy.js', 'maint-runner\postcheck.js', 'maint-runner\boundary.js', 'maint-runner\probe.js', 'maint-runner\trust.js', 'maint-runner\journal.js', 'maint-runner\outcomes.js', 'maint-runner\canon.js', 'maint-runner\executor.js', 'maint-runner\step-shim.js', 'maint-runner\employer-roots.js', 'maint-runner\verify-statement.ps1', 'maint-runner\verify-statement-cli.ps1', 'maint-runner\steptask.ps1', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1')
 foreach ($f in $need) { if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { $bad += "missing source file tools\$f" } }
 if (-not $DriftScript -or -not (Test-Path -LiteralPath $DriftScript -PathType Leaf)) { $bad += '-DriftScript is required: the permission drift checker the post-check runs after every job' }
 if (-not $ClaudeSettingsFiles.Count -or @($ClaudeSettingsFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }).Count) { $bad += '-ClaudeSettingsFiles is required: every settings file whose defaultMode the post-check holds' }
+if (-not $ProtectedFiles.Count -or @($ProtectedFiles | Where-Object { -not [IO.Path]::IsPathRooted($_) }).Count) { $bad += '-ProtectedFiles is required: absolute paths the job account must never reach (e.g. the approval pin)' }
 if ($bad.Count) { $bad | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; Done $NotInstalled Red 1 }
 Write-Host '  PASS'
 
@@ -297,7 +317,7 @@ try {
   $policy = $policyText | ConvertFrom-Json
   $policy.reviewers_required = $ReviewersRequired
   $policy.employer_roots = @($roots)
-  $policy | Add-Member -NotePropertyName post_check -NotePropertyValue ([ordered]@{ drift_script = $drift; drift_sha256 = $rec.hashes['postcheck\drift.mjs']; settings_files = @($ClaudeSettingsFiles | ForEach-Object { [IO.Path]::GetFullPath($_) }); profile = $profileDir })
+  $policy | Add-Member -NotePropertyName post_check -NotePropertyValue ([ordered]@{ drift_script = $drift; drift_sha256 = $rec.hashes['postcheck\drift.mjs']; settings_files = @($ClaudeSettingsFiles | ForEach-Object { [IO.Path]::GetFullPath($_) }); protected_files = @($ProtectedFiles | ForEach-Object { [IO.Path]::GetFullPath($_) }); profile = $profileDir })
   if ($StandingPolicyFile) {
     Copy-Item -LiteralPath $StandingPolicyFile -Destination (Join-Path $trust 'standing-policy.json')
     Copy-Item -LiteralPath "$StandingPolicyFile.sig" -Destination (Join-Path $trust 'standing-policy.json.sig')
@@ -347,8 +367,9 @@ try {
         if (-not $deny.Count) { throw "no DENY for $jobUser on $x" }
       }
     }
-    # N2: PROVE the OS boundary (effective access, fail closed): the job account cannot read or write the owner profile, the
-    # trust store, the policy or the journal, and cannot write the runner code. Otherwise the install fails.
+    # N2: PROVE the OS boundary with the job account's REAL token (a one-shot probe step, fail closed): it cannot read or
+    # write the owner profile, the settings, the protected files, the trust store, the policy or the journal, and cannot
+    # write the runner code. Otherwise the install fails.
     $proof = & $NodeExe (Join-Path $app 'tools\maint-runner\production.js') --check-boundary $policyFile
     if ($LASTEXITCODE -ne 0) { throw "OS boundary not proven: $proof" }
     Write-Host "  $proof"

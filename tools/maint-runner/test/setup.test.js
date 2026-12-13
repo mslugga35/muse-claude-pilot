@@ -23,7 +23,7 @@ function postCheckArgs() {
   const d = tmpDir('pcin');
   fs.writeFileSync(path.join(d, 'drift.mjs'), 'process.exit(0);\n');
   fs.writeFileSync(path.join(d, 'cfg.json'), JSON.stringify({ permissions: { defaultMode: ['bypass', 'Permissions'].join('') } }));
-  return `-DriftScript '${path.join(d, 'drift.mjs')}' -ClaudeSettingsFiles @('${path.join(d, 'cfg.json')}')`;
+  return `-DriftScript '${path.join(d, 'drift.mjs')}' -ClaudeSettingsFiles @('${path.join(d, 'cfg.json')}') -ProtectedFiles @('${path.join(d, 'pin.json')}')`;
 }
 function setup(root, args, { machine = 'PC2', postCheck = true } = {}) {
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',

@@ -6,14 +6,15 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseJson } from './canon.js';
-import { readAcl, aclProblems, jobAccessProblems, loadAllowedSigners, sshVerify, verifyOwnerStatement, icaclsApplier, defaultPowershell } from './trust.js';
+import { readAcl, aclProblems, employerDenyProblems, loadAllowedSigners, sshVerify, verifyOwnerStatement, icaclsApplier, defaultPowershell } from './trust.js';
 import { scheduledTaskExecutor } from './executor.js';
 import { fetchRepoFile, defaultInterpreters } from './host.js';
 import { LOADER_ENV } from './approvals.js';
 import { postCheckProblems, makePostCheck } from './postcheck.js';
+import { probeBoundary } from './boundary.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const APP_FILES = Object.freeze(['host.js', 'production.js', 'approvals.js', 'policy.js', 'postcheck.js', 'trust.js', 'journal.js', 'outcomes.js', 'canon.js', 'executor.js', 'step-shim.js',
+export const APP_FILES = Object.freeze(['host.js', 'production.js', 'approvals.js', 'policy.js', 'postcheck.js', 'boundary.js', 'probe.js', 'trust.js', 'journal.js', 'outcomes.js', 'canon.js', 'executor.js', 'step-shim.js',
   'verify-statement.ps1', 'verify-statement-cli.ps1', 'steptask.ps1', 'secrets.ps1', path.join('..', 'pc2-worker', 'isolation.js')]);
 
 /** Required policy fields and their shapes (strict: a typo never silently weakens anything). */
@@ -56,22 +57,36 @@ function dpapiSecrets(store) {
 }
 
 /**
- * The ROUTINE boundary is the OS (N2, DESIGN 4.5): the job account may neither read nor write the owner's profile (which
- * holds the Claude settings and the approval pin), the trust store, the policy, the standing policy or the journal, and
- * may not write the runner's code (it must read the step shim to run a step; that code is public). Fail closed.
+ * The OS boundary for this install (DESIGN 4.5), proven by the real-token probe AS THE JOB ACCOUNT (B4) plus the
+ * employer DENY ACEs (B3). Returns async () => problems ([] = proven). Run at setup and at every host start.
  */
-export function boundaryTargets(policy, policyFile) {
-  const t = [
-    { path: policy.post_check.profile, deny: 'rw', label: 'owner profile' },
-    { path: path.dirname(policyFile), deny: 'rw', label: 'trust folder' },
-    { path: policyFile, deny: 'rw', label: 'runner policy' },
-    { path: policy.allowed_signers, deny: 'rw', label: 'allowed_signers' },
-    { path: policy.dirs.secure, deny: 'rw', label: 'secure journal' },
-    { path: HERE, deny: 'w', label: 'runner code folder' },
-    ...APP_FILES.map((f) => ({ path: path.join(HERE, f), deny: 'w', label: f })),
-  ];
-  if (policy.standing_policy) t.push({ path: policy.standing_policy, deny: 'rw', label: 'standing policy' }, { path: `${policy.standing_policy}.sig`, deny: 'rw', label: 'standing policy signature' });
-  return t;
+function boundaryProbeFor(policy, policyFile, executor) {
+  const pc = policy.post_check;
+  const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+  const interp = Object.values({ ...defaultInterpreters(), ...(policy.interpreters || {}), node: policy.node }).filter((x) => typeof x === 'string' && path.isAbsolute(x));
+  const stepPath = String(process.env.PATH || process.env.Path || '').split(';').filter((x) => x && path.isAbsolute(x));
+  const spec = {
+    // CANNOT READ OR WRITE: the owner profile root, the runner policy and its signatures
+    noAccess: [pc.profile, policyFile, policy.allowed_signers, ...(policy.standing_policy ? [policy.standing_policy, `${policy.standing_policy}.sig`] : [])],
+    // CANNOT WRITE: the owner settings, hooks and pin (protected_files; folders are walked), the trust store, the runner
+    // code, the interpreters and their folders, every folder on the step PATH
+    noWrite: [...pc.settings_files, ...pc.protected_files.filter((f) => !isDir(f)), ...interp, ...interp.map((x) => path.dirname(x)), ...stepPath],
+    noWriteTrees: [path.dirname(policyFile), path.resolve(HERE, '..', '..'), ...pc.protected_files.filter(isDir)],
+    // CANNOT READ: the secure folder, the owner's secrets folder, every employer root (all walked: deep files by name)
+    noReadTrees: [policy.dirs.secure, path.join(pc.profile, '.secrets'), ...policy.employer_roots],
+  };
+  return () => boundaryCheck({
+    employerRoots: policy.employer_roots, jobSid: policy.job_sid,
+    probe: () => probeBoundary({ executor, node: policy.node, runsDir: policy.dirs.runs, jobSid: policy.job_sid, applyAcl: icaclsApplier(), spec, canaryDir: policy.dirs.secure }),
+  });
+}
+
+/** B3 + B4: every employer root must carry the inherited DENY for the job account, and the real-token probe must pass. */
+export async function boundaryCheck({ employerRoots, jobSid, probe, readAclFn = readAcl }) {
+  const employer = employerRoots.flatMap((r) => employerDenyProblems(readAclFn(r), jobSid, `employer root ${r}`));
+  let p;
+  try { p = await probe(); } catch (e) { p = [`boundary probe crashed (${String(e.message).slice(0, 80)})`]; }
+  return [...employer, ...(Array.isArray(p) ? p : ['boundary probe gave no result'])];
 }
 
 export function productionDeps(policyFile) {
@@ -103,27 +118,31 @@ export function productionDeps(policyFile) {
     if (problems.length) return { ok: false, reason: problems.join('; ') };
     standing = { bytes: fs.readFileSync(policy.standing_policy), signature: fs.readFileSync(`${policy.standing_policy}.sig`, 'utf8') };
   }
+  const executor = scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid });
   return {
     ok: true,
     deps: {
       policy, dirs: policy.dirs, allowedSigners: policy.allowed_signers, jobSid: policy.job_sid, standing,
       verify: { ssh: sshVerify, owner: verifyOwnerStatement },
-      executor: scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }),
+      executor,
       fetchRepo: (r, c, f) => fetchRepoFile(r, c, f), secrets: dpapiSecrets(policy.secret_store), applyAcl: icaclsApplier(),
       interp: { ...defaultInterpreters(), ...(policy.interpreters || {}), node: policy.node },
       // An unsafe or missing checker never stops recovery: it fails every post-check, which holds NEW jobs (quarantine).
-      // re-proven at every host start; a failure holds NEW jobs (quarantine), never recovery
-      boundaryProblems: jobAccessProblems(boundaryTargets(policy, policyFile), policy.job_sid),
+      // the real-token probe, re-run at every host start before a NEW job; a failure holds new jobs, never recovery
+      boundaryProbe: boundaryProbeFor(policy, policyFile, executor),
       postCheck: checkerProblems.length ? () => ({ ok: false, reason: checkerProblems.join('; ') }) : makePostCheck(policy.post_check, { node: policy.node }),
     },
   };
 }
 
-// CLI (setup step 8): node production.js --check-boundary <policy.json>   exit 0 = the job account is outside the boundary.
+// CLI (setup step 8): node production.js --check-boundary <policy.json>   runs the real-token probe; exit 0 = proven.
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv[2] === '--check-boundary') {
   let policy;
   try { policy = parseJson(fs.readFileSync(process.argv[3])); } catch (e) { console.log(`UNPROVEN: policy unreadable (${e.message})`); process.exit(3); }
-  const p = policyProblems(policy).length ? ['policy invalid'] : jobAccessProblems(boundaryTargets(policy, process.argv[3]), policy.job_sid);
-  console.log(p.length ? `UNPROVEN: ${p.join('; ')}` : 'ok: the job account cannot read or write the protected locations');
-  process.exitCode = p.length ? 3 : 0;
+  const run = policyProblems(policy).length ? Promise.resolve(['policy invalid'])
+    : boundaryProbeFor(policy, process.argv[3], scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }))();
+  run.then((p) => {
+    console.log(p.length ? `UNPROVEN: ${p.join('; ')}` : 'ok: the job account (real token) could not read or write any protected location');
+    process.exitCode = p.length ? 3 : 0;
+  });
 }

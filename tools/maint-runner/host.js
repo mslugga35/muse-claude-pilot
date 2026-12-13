@@ -71,6 +71,11 @@ function stepEnv(run, phase, workDir) {
   const keep = IS_WIN ? ['SystemRoot', 'windir', 'ComSpec', 'PATHEXT', 'PATH', 'Path', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'CommonProgramFiles', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'OS', 'COMPUTERNAME', 'PSModulePath'] : ['PATH', 'LANG'];
   const env = {};
   for (const k of keep) if (process.env[k] !== undefined) env[k] = process.env[k];
+  // a SYSTEM step gets a fixed System32-only PATH (no folder a standard user could write is ever searched)
+  if (IS_WIN && run.run_as === 'system') {
+    const sys = process.env.SystemRoot || 'C:\\Windows';
+    delete env.Path; env.PATH = [path.join(sys, 'System32'), sys, path.join(sys, 'System32', 'WindowsPowerShell', 'v1.0')].join(';');
+  }
   return { ...env, TEMP: path.join(workDir, 'tmp'), TMP: path.join(workDir, 'tmp'), MAINT_JOB_ID: run.job_id, MAINT_RUN_ID: run.run_id, MAINT_STEP: phase, MAINT_WORK_DIR: workDir, MAINT_ATTEMPT: String(run.attempt), MAINT_CAUSE: run.cause || '' };
 }
 
@@ -114,7 +119,7 @@ function ingest(j, d) {
     const prev = j.request(id);
     if (prev) {
       if (prev.sha256 === sha) j.audit('request-duplicate', { request_id: id, state: prev.state });
-      else { j.audit('request-conflict', { request_id: id, code: 'REQUEST_ID_CONFLICT', kept: prev.sha256, dropped: sha }); writeOutbox(d, `${id}.conflict-${sha.slice(0, 12)}`, { request_id: id, state: 'refused', code: 'REQUEST_ID_CONFLICT', reason: 'a different request already used this id; the original is unchanged' }); }
+      else { j.audit('request-conflict', { request_id: id, code: 'REQUEST_ID_CONFLICT', kept: prev.sha256, dropped: sha }); writeOutbox(d, `${id}.conflict-${sha.slice(0, 12)}`, { request_id: id, state: 'refused', code: 'REQUEST_ID_CONFLICT', reason: 'a different request already used this id; the original is unchanged' }, j); }
     } else { j.addRequest(id, bytes, sha); j.audit('request-received', { request_id: id, sha256: sha }); n += 1; }
     try { fs.rmSync(f, { force: true }); } catch { /* the next cycle sees a duplicate */ }
   }
@@ -122,10 +127,27 @@ function ingest(j, d) {
 }
 
 /** Notifications are best-effort (K3): the journal is the record; a failed outbox write is logged and never blocks. */
+/**
+ * Notifications never stop the journal (B1/K3): an outbox write that fails is audited and kept as PENDING in the secure
+ * journal (secure\outbox-pending\), and every cycle retries the pending ones first. The caller always continues.
+ */
 function writeOutbox(d, name, data, j = null) {
   if (!d.dirs.outbox) return;
-  try { writeAtomic(path.join(d.dirs.outbox, `${name}.json`), redactWith({})(JSON.stringify({ machine: d.policy.machine, ...data }, null, 1))); } catch (e) {
-    try { j?.audit('outbox-write-failed', { name, error: String(e.message).slice(0, 120) }); } catch { /* the journal itself decides */ }
+  const text = redactWith({})(JSON.stringify({ machine: d.policy.machine, ...data }, null, 1));
+  try { writeAtomic(path.join(d.dirs.outbox, `${name}.json`), text); } catch (e) {
+    try {
+      j?.audit('outbox-write-failed', { name, error: String(e.message).slice(0, 120) });
+      if (j) writeAtomic(path.join(j.dir, 'outbox-pending', `${name}.json`), text);
+    } catch { /* still never blocks: the journal record is the truth */ }
+  }
+}
+/** Retry every pending notification; each one is removed only after it reached the outbox. */
+function flushPending(j, d) {
+  const dir = path.join(j.dir, 'outbox-pending');
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.json')); } catch { return; }
+  for (const n of names) {
+    try { writeAtomic(path.join(d.dirs.outbox, n), fs.readFileSync(path.join(dir, n))); fs.rmSync(path.join(dir, n), { force: true }); j.audit('outbox-delivered', { name: n }); } catch { /* next cycle */ }
   }
 }
 
@@ -196,12 +218,12 @@ async function start(j, d, req) {
   if ((st.secrets || []).length) {
     try { await d.secrets(st.secrets); } catch (e) { return settle(j, d, req, fail('SECRET_STORE_UNAVAILABLE', String(e.message).slice(0, 120))); }
   }
-  // The signed window is checked again at the commitment point (fetching may have taken a while).
+  // S1: the gate again at the commitment point (verification and fetching may have taken a while).
+  if (!(await gate(j, d)).ok) return settle(j, d, req, fail('BUSY', 'quarantined: the boundary proof or the post-check fails; held until it passes'));
+  // T1: the signed window is checked AFTER the gate (the last thing that can take time) and before the run is created.
   const t = j.now().getTime();
   if (t >= Date.parse(st.expires)) return settle(j, d, req, fail('EXPIRED', 'the statement expired before the run could start'));
   if (t < Date.parse(st.not_before)) return settle(j, d, req, { ...fail('NOT_YET_VALID', 'not yet valid'), next_at: st.not_before });
-  // S1: the gate again at the commitment point (verification and fetching may have taken a while).
-  if (!gate(j, d).ok) return settle(j, d, req, fail('BUSY', 'quarantined: the boundary proof or the post-check fails; held until it passes'));
   // Create the run in state "preparing": everything recovery needs is written before anything else changes.
   const runId = `${id}-a${attempt}`;
   const runDir = path.join(d.dirs.runs, runId);
@@ -382,11 +404,18 @@ function postCheck(j, d, run) {
   return r; // a run's alert is written by its close, AFTER the final state is saved (K3)
 }
 /**
- * The gate before a NEW job (quarantine): the OS boundary proof (production: deps.boundaryProblems, computed at host
- * start) and the post-check must both pass. Failure holds new jobs only; recovery never waits on it.
+ * The gate before a NEW job (quarantine): the OS boundary proof (deps.boundaryProbe: the real-token probe as the job
+ * account, run once per host start, i.e. per cycle; missing = not proven) and the post-check must both pass. Failure
+ * holds new jobs only; recovery never waits on it.
  */
-function gate(j, d) {
-  const b = Array.isArray(d.boundaryProblems) ? d.boundaryProblems : [];
+async function gate(j, d) {
+  if (!d.boundaryResult) {
+    let p;
+    try { p = typeof d.boundaryProbe === 'function' ? await d.boundaryProbe() : ['no boundary probe is configured']; } catch (e) { p = [`boundary probe crashed (${String(e.message).slice(0, 80)})`]; }
+    d.boundaryResult = Array.isArray(p) ? p : ['boundary probe gave no result'];
+    j.audit('boundary-probe', { proven: !d.boundaryResult.length, problems: d.boundaryResult.slice(0, 10) });
+  }
+  const b = d.boundaryResult;
   const r = b.length ? { ok: false, reason: `OS boundary not proven: ${b.join('; ').slice(0, 300)}` } : postCheck(j, d, null);
   if (!r.ok) writeOutbox(d, 'quarantine.alert', { alert: 'new jobs held (quarantine) until the boundary proof and the post-check pass', reason: r.reason }, j);
   return r;
@@ -469,6 +498,7 @@ export async function cycle(d) {
   const summary = { skipped: false, ingested: 0, started: 0 };
   try {
     j.touchClock();
+    flushPending(j, deps);
     try { summary.ingested = ingest(j, deps); } catch (e) { j.audit('ingest-error', { error: String(e.message).slice(0, 200) }); }
     for (let guard = 0; guard < 500; guard += 1) {
       lock.beat();
@@ -487,7 +517,7 @@ export async function cycle(d) {
       const req = j.nextReady();
       if (!req) break;
       // Quarantine gate: a NEW job starts only while the post-check passes (a missing checker holds new jobs too).
-      if (!gate(j, deps).ok) { j.audit('quarantined', { held: req.request_id }); summary.quarantined = true; break; }
+      if (!(await gate(j, deps)).ok) { j.audit('quarantined', { held: req.request_id }); summary.quarantined = true; break; }
       summary.started += 1;
       try { await start(j, deps, req); } catch (e) {
         // an unexpected error before any run exists: typed and retried with the budget, never a stuck queue

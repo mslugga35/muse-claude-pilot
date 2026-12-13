@@ -61,12 +61,12 @@ export function scheduledTaskExecutor({ powershell = defaultPowershell(), node, 
     const line = String(r.stdout || '').trim().split(/\r?\n/).reverse().find((l) => l.startsWith('{'));
     try { return line ? JSON.parse(line) : { ok: false, reason: `steptask exit ${r.status}` }; } catch { return { ok: false, reason: 'steptask: bad output' }; }
   };
-  const common = (h) => ['-TaskName', h.name, '-RunAs', h.run_as, '-JobSid', jobSid];
+  const common = (h) => ['-TaskName', h.name, '-RunAs', h.run_as, '-JobSid', jobSid, '-JobUser', jobUser];
   return {
     kind: 'task',
     handleFor(run, phase, n) { return { kind: 'task', name: `MuseOps-Step-${run.run_id}-${phase}-${n}`, run_as: run.run_as, started_at: new Date().toISOString() }; },
     async launch(handle, specFile, run) {
-      const r = call(['-Action', 'Launch', ...common(handle), '-JobUser', jobUser, '-Node', node, '-Shim', SHIM, '-Spec', specFile, '-TimeoutMin', String(handle.timeout_min)]);
+      const r = call(['-Action', 'Launch', ...common(handle), '-Node', node, '-Shim', SHIM, '-Spec', specFile, '-TimeoutMin', String(handle.timeout_min)]);
       if (!r.ok) throw new Error(`launch refused: ${r.reason}`);
       return handle;
     },

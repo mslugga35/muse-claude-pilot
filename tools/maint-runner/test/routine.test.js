@@ -7,7 +7,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cycle } from '../host.js';
 import { routineCheck, standingPolicyProblems } from '../policy.js';
-import { jobAccessProblems } from '../trust.js';
 import { canSign, keyring, fakeRepo, routineStatement, standingPolicy, signedStanding, request, harness, tmpDir, SCRIPTS, count } from '../testkit/helpers.js';
 
 const skip = canSign ? false : 'needs Windows OpenSSH ssh-keygen + PowerShell 5.1';
@@ -69,6 +68,7 @@ test('anything that is not exactly a policy operation is PRIVILEGED (settings, A
     { name: 'arg differs only in case', stOver: (m) => ({ args: [m.toUpperCase()] }) },
     { name: 'extra arg', stOver: (m) => ({ args: [m, m] }) },
     { name: 'preflight the operation does not have', stOver: { preflight: 'jobs/entry.js' } },
+    { name: 'B2: a fresh job id (would reset the run limit and disable ledgers)', stOver: { id: 'rotate-logs-2' } },
   ];
   for (const [i, c] of cases.entries()) {
     const { h, st, m } = routineSetup({ scripts: c.scripts });
@@ -153,30 +153,15 @@ test('standing policy rules: per-step hashes, exact literal args, any host names
   assert.equal(routineCheck({ ...st, expires: 'x' }, sp, { machine: 'PC2', now }).ok, false, 'N4');
 });
 
-test('N2: the ROUTINE boundary is the OS: the job account may not read/write the owner profile, trust store, policy, journal, nor write the code', () => {
-  const JOB = 'S-1-5-21-1-2-3-1999'; const ME = 'S-1-5-21-1-2-3-1001';
-  const safe = { owner: 'S-1-5-32-544', rules: [{ sid: 'S-1-5-18', type: 'Allow', rights: 2032127 }, { sid: 'S-1-5-32-544', type: 'Allow', rights: 2032127 }, { sid: ME, type: 'Allow', rights: 2032127 }] };
-  const code = { ...safe, rules: [...safe.rules, { sid: 'S-1-5-32-545', type: 'Allow', rights: 1179817 }] }; // Users: read + execute
-  const targets = [{ path: 'P', deny: 'rw', label: 'owner profile' }, { path: 'T', deny: 'rw', label: 'trust folder' }, { path: 'C', deny: 'w', label: 'host.js' }];
-  const fake = (m) => (f) => m[f];
-  assert.deepEqual(jobAccessProblems(targets, JOB, fake({ P: safe, T: safe, C: code })), [], 'proven: code readable, nothing else');
-  assert.match(jobAccessProblems(targets, JOB, fake({ P: { ...safe, rules: [...safe.rules, { sid: 'S-1-5-11', type: 'Allow', rights: 1179817 }] }, T: safe, C: code })).join(), /owner profile: the job account can READ it/, 'via Authenticated Users');
-  assert.match(jobAccessProblems(targets, JOB, fake({ P: safe, T: { ...safe, rules: [...safe.rules, { sid: JOB, type: 'Allow', rights: 0x2 }] }, C: code })).join(), /trust folder: the job account can WRITE it/);
-  assert.match(jobAccessProblems(targets, JOB, fake({ P: safe, T: safe, C: { ...code, rules: [...code.rules, { sid: 'S-1-1-0', type: 'Allow', rights: 0x10000000 }] } })).join(), /host\.js: the job account can WRITE it/, 'GENERIC_ALL via Everyone');
-  assert.match(jobAccessProblems(targets, JOB, fake({ P: safe, T: safe, C: { ...code, owner: JOB } })).join(), /implicit WRITE_DAC/);
-  assert.deepEqual(jobAccessProblems(targets, JOB, fake({ P: { ...safe, rules: [...safe.rules, { sid: 'S-1-5-11', type: 'Allow', rights: 1179817 }, { sid: JOB, type: 'Deny', rights: 2032127 }] }, T: safe, C: code })), [], 'an explicit DENY for the job cancels the group grant');
-  assert.match(jobAccessProblems(targets, JOB, fake({ P: null, T: safe, C: code })).join(), /owner profile: ACL unreadable \(fail closed\)/);
-});
-
 test('N2: an unproven boundary holds NEW jobs (quarantine); recovery is never blocked by it', { skip }, async () => {
   const repo = fakeRepo(base());
   const h = harness(kr, repo); const m = tmpDir('bnd');
-  h.deps.boundaryProblems = ['owner profile: the job account can READ it'];
+  h.deps.boundaryProbe = async () => ['the job account can READ C:\\Users\\owner'];
   const st = routineStatement(repo.files(), { args: [m] }); delete st.operation; // an owner-signed job
   h.drop(request(kr, st, { id: 'req-bnd-0001' }));
   assert.equal((await cycle(h.deps)).quarantined, true); assert.equal(count(m, 'entry'), 0);
   assert.match(JSON.parse(fs.readFileSync(path.join(h.dirs.outbox, 'quarantine.alert.json'), 'utf8')).reason, /OS boundary not proven/);
-  h.deps.boundaryProblems = [];
+  h.deps.boundaryProbe = async () => [];
   await cycle(h.deps);
   assert.equal(h.outbox('req-bnd-0001').state, 'succeeded');
   h.cleanup();

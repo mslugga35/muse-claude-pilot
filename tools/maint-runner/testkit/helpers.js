@@ -138,6 +138,7 @@ export function harness(kr, repo, { policyOver = {}, executor = null, standing =
     secrets: async (names) => { secretReads.push(names); return Object.fromEntries(names.map((n) => { if (!(n in secretValues)) throw new Error('missing'); return [n, secretValues[n]]; })); },
     applyAcl: (plan) => { acl.push(plan); },
     // the mandatory post-check (N8), faked: tests set h.postCheck.result to make it fail
+    boundaryProbe: async () => [], // the real-token probe, faked as proven (boundary tests replace it)
     postCheck: (run) => { postCheck.calls.push(run ? run.run_id : 'gate'); return typeof postCheck.result === 'function' ? postCheck.result(run) : postCheck.result; },
     now: () => new Date(clock.t), budgetMs: 15000, tickMs: 40,
   };

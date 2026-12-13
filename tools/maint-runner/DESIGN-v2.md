@@ -87,17 +87,26 @@ hard maximum 732; `allow_unlimited_runs` default true; `period_days` 0-366; `max
 per run id with a timestamp (`grants.json` `runs: [{id, at}]`); the verifier gets the count inside the current window.
 ROUTINE statements additionally stay inside the standing policy's own `max_runs` and `max_validity_days`.
 
-### 4.5 The ROUTINE boundary is the OS (N2, PC2 decision under the owner directive 12-12)
+### 4.5 The ROUTINE boundary is the OS (N2; accepted by PC1; B3/B4)
 A ROUTINE job runs ONLY as the job account. Pinned bytes and exact arguments say WHAT runs; the OS says what it can reach.
-Setup step 8 PROVES, by an effective-access check that fails closed (`production.js --check-boundary`; `trust.js
-jobAccessProblems`: every Allow ACE for the job SID or any group in its token, minus its Deny ACEs; an unreadable ACL or a
-job-owned object is a failure), that the job account has:
-- NO read and NO write on the owner profile `C:\Users\<owner>` (which holds `.claude\settings*.json` and the approval pin),
-  the trust store, the runner policy, `allowed_signers`, the standing policy and the secure journal;
-- NO write on the runner code (it must READ the step shim to run a step; the code is public, so reading it reveals nothing).
-The proof is re-run at every host start; if it fails, the host is quarantined: no NEW jobs, recovery continues. SYSTEM jobs
-exist only under an owner-signed statement; for those the boundary is the owner's signature plus the mandatory post-check
-and rollback (6). The trust folder now grants the owner (not Authenticated Users) read.
+This is PROVEN, fail closed, by a **real-token probe**: `probe.js` runs AS the job account through the same executor and
+step shim as a job step (the worker isolation-proof pattern) and ATTEMPTS each forbidden access (`boundary.js`):
+- CANNOT READ OR WRITE: the owner profile root, the runner policy, `allowed_signers`, the standing policy and its signature.
+- CANNOT WRITE: the owner's settings files, hooks and approval pin (`-ClaudeSettingsFiles`, `-ProtectedFiles`; folders are
+  walked), the trust store, the runner code (the whole installed app tree), every interpreter and its folder, every folder
+  on the step PATH.
+- CANNOT READ: the secure folder, the owner's `.secrets` folder, every employer root.
+- The host (SYSTEM) walks each tree and hands the probe every entry BY NAME, so a planted Allow on a deep file is found
+  (the job cannot list a folder it is denied). A tree over 100,000 entries is "too large to prove" (fail closed).
+- Controls: POSITIVE, the probe must be able to write its own work folder (else its refusals prove nothing: exit 5);
+  NEGATIVE, a fresh admin-only canary in the secure folder must be refused.
+- B3: every employer root must also carry the inherited DENY for the job account (`employerDenyProblems`).
+Any reach, a failed control, a probe that cannot launch, is lost, times out or exits non-zero = NOT proven. It runs at
+setup (step 8, `production.js --check-boundary`; the install fails) and at every host start before a NEW job; failure =
+quarantine (no new jobs, owner alerted), recovery continues. SYSTEM jobs exist only under an owner-signed statement; for
+those the boundary is the owner's signature plus the mandatory post-check and rollback (6). The trust folder grants the
+owner (not Authenticated Users) read. SYSTEM steps get a fixed System32-only PATH; step cleanup also removes any
+scheduled task the job account registered.
 
 ### 4.4 What this design does NOT protect against (stated plainly)
 - An **elevated agent on a PC** (Administrator or SYSTEM) can rewrite that PC's trust store, policy, standing policy and
@@ -315,3 +324,10 @@ Round 6 (after Codex round 5): K3 alerts are best-effort and written only after 
 logged as `outbox-write-failed`); K5 the challenge requires an OpenSSH private key FILE and runs ssh-keygen with the agent
 unreachable, and the pinned-key lookup is exact and case-sensitive; S1 the quarantine gate is re-checked at the commitment
 point before a run is created.
+
+Round 7 (PC1 nkvix4 B1-B4 + Codex round 6): B1 a failed outbox write is kept PENDING in `secure\outbox-pending\` and
+retried first every cycle (the close always reaches applied/done); B2 a ROUTINE job's id must equal its operation, so its
+seq/run/disable ledgers cannot be reset by a fresh id; B3/B4 as 4.5 (the ACL-arithmetic check is deleted); K5 the key is
+opened ONCE with an exclusive lock, its ACL read from that handle, its bytes copied into a private temp folder, the public
+key DERIVED from that copy must equal the pinned key exactly, the copy signs with the agent unreachable, then is
+overwritten and deleted; T1 the signed window is re-checked after the gate.

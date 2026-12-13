@@ -99,6 +99,8 @@ export function routineCheck(st, sp, { machine, now }) {
   const priv = (reason) => ({ ok: false, privileged: true, reason: `PRIVILEGED: ${reason}; needs the owner's signature` });
   const op = Object.hasOwn(sp.operations, String(st.operation)) ? sp.operations[st.operation] : null;
   if (!op) return priv(`operation ${st.operation} is not named in the standing policy`);
+  // B2: the job id IS the operation, so its seq, run limit and disable ledgers can never be reset by a fresh free-text id
+  if (st.id !== st.operation) return priv(`a routine job's id must be its operation (${st.operation})`);
   // Each step: exactly the bytes the policy pins for that step (a hash may not move to another step).
   for (const n of STEPS) {
     const want = op.steps[n];
