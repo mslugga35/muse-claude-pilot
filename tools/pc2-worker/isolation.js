@@ -115,7 +115,7 @@ export function reviewRepo(title) {
 // Read from its fixed position in the two command forms, never searched for: a quoted path may contain spaces and "-R".
 const READER_REPO = new RegExp(`^node ${escapeRe(reviewReaderPath())} ([\\w.-]+) `);
 const commandRepo = (c) => (/^gh pr [a-z]+ \d+ -R mslugga35\/([\w.-]+)(?: |$)/.exec(c) || READER_REPO.exec(c) || [])[1];
-function reviewBlock(tool, input, taskId, devRoot, repo, replyTo = '') {
+function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [] } = {}) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
     if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
@@ -130,7 +130,9 @@ function reviewBlock(tool, input, taskId, devRoot, repo, replyTo = '') {
     const plain = (s) => String(s ?? '').normalize('NFKC').replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ');
     if (/^[^\p{L}\p{N}]*(ACK|PROGRESS|ENDED)\b/iu.test(plain(input.brief)) || /Posted by the worker itself/i.test(plain(input.body))) return 'only the worker itself posts pickup, progress and end notices';
     if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
-    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent))) return 'a post may only carry the worker\'s own name';
+    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent) && (!self || input.agent.toLowerCase() === self.toLowerCase()))) return 'a post may only carry the worker\'s own name';
+    // The worker reads its own posts as the state of the tasks their first line names, so a run may name no other open task there.
+    if (otherIds.some((id) => new RegExp(`(^|[^a-z0-9])${id}($|[^a-z0-9])`, 'i').test(plain(input.brief)))) return 'the first line may name no other open task: put other task ids in the body';
     if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
     if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
     if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && (POST_FOR.test(n) || (replyTo && n.trim().toLowerCase() === replyTo.toLowerCase())))) return 'posts may only be addressed to Muse, Pilot Harness or whoever assigned this task';
@@ -144,7 +146,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo, replyTo = '') {
 /** Hook decision for one PreToolUse payload: { block: bool, reason }. */
 // legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
 // taskId = the run's own board task (dedicated identity); without it no task can be claimed or changed.
-export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '', replyTo = '' } = {}) {
+export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '', replyTo = '', self = '', otherIds = [] } = {}) {
   let p;
   try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
   if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
@@ -154,7 +156,7 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', 
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   if (!legacy) {
-    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo, replyTarget(replyTo));
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo, { replyTo: replyTarget(replyTo), self, otherIds: otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId) });
     if (why) return { block: true, reason: `isolation-guard: ${why}` };
     // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
     if (/^(bash|read|glob|grep)$/i.test(tool) && /changes-key|~\d+[\\/]|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };

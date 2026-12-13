@@ -46,7 +46,7 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   assert.ok(!args.includes('auto'));
   for (const f of ['--allowedTools', '--tools', '--settings', '--strict-mcp-config']) assert.ok(args.includes(f), f);
   assert.equal(opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
-  assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1 --repo x"/);
+  assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1 --repo x --self \\"claude code pc1\\""/);
   assert.equal(opts.env.CROSSWALK_WORKER_KEY, undefined);
 });
 
