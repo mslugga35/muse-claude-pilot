@@ -25,9 +25,10 @@ param(
   # Optional: the owner-signed standing policy (ROUTINE class) and its signature (<file>.sig). Without it, every job needs
   # the owner's signature. Changing it later = re-running setup (admin): a policy change is always PRIVILEGED.
   [string]$StandingPolicyFile,
-  # Every private signing key kept on THIS host: path=account (N5). Each must sit next to its <path>.pub, which must be one
-  # of the pinned keys (owner or a reviewer); the private file must be owned by that account and readable by NOBODY else.
-  # Every standing-policy reviewer whose host is this machine must be listed. Fails closed.
+  # Every private signing key kept on THIS host: path=account (N5). Setup proves each one by CHALLENGE: it signs a fresh
+  # random nonce with the private key and verifies the signature against the pinned public key of the principal named by
+  # <path>.pub. The private file must be owned by that account and readable by NOBODY else. Every standing-policy reviewer
+  # whose host is this machine must be proven. Fails closed. (Run setup as the account that owns the keys.)
   [hashtable]$SigningKeys = @{},
   # The mandatory post-check (N8): the owner's permission drift checker (copied into the admin-owned app folder and pinned
   # by sha256; never run from the profile) and the Claude settings files whose defaultMode must stay the bypass mode.
@@ -46,8 +47,9 @@ $NotInstalled = 'NOT INSTALLED (nothing was changed)'
 
 if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this with Windows PowerShell 5.1 (powershell.exe).' -ForegroundColor Red; Done $NotInstalled Red 1 }
 $pc = $Machine.ToLower()
-$jobUser = "museops-job-$pc"
-if ($jobUser.Length -gt 20) { Write-Host "-Machine is too long for the job account name $jobUser (20 characters max)" -ForegroundColor Red; Done $NotInstalled Red 1 }
+# Windows local account names are at most 20 characters: the job account takes the first 8 characters of the host name
+# (any host name the policy allows works; accounts are local, so two hosts sharing a prefix do not collide).
+$jobUser = "museops-job-$($pc.Substring(0, [Math]::Min(8, $pc.Length)).TrimEnd('-'))"
 $taskName = "MuseOps-Runner-$Machine"
 $src = Split-Path $PSScriptRoot -Parent # tools\
 $profileDir = $env:USERPROFILE
@@ -181,7 +183,23 @@ foreach ($kf in $SigningKeys.Keys) {
   $pm = if (Test-Path -LiteralPath $pub -PathType Leaf) { [regex]::Match((Get-Content -LiteralPath $pub -Raw).Trim(), $keyLine) } else { $null }
   if (-not $pm -or -not $pm.Success) { $bad += "signing key $kf : no ssh-ed25519 $pub next to it"; continue }
   if (-not $pinned.ContainsKey($pm.Groups[1].Value)) { $bad += "signing key $kf : its public key is not one of the pinned keys"; continue }
-  $bound += $pinned[$pm.Groups[1].Value]
+  $principal = $pinned[$pm.Groups[1].Value]
+  # Challenge: sign a fresh nonce with the PRIVATE key; it must verify under the pinned key of that principal.
+  $cdir = Join-Path ([IO.Path]::GetTempPath()) ("museops-keyproof-" + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $cdir | Out-Null
+  try {
+    $nonce = Join-Path $cdir 'nonce'; $nb = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($nb); [IO.File]::WriteAllBytes($nonce, $nb)
+    [IO.File]::WriteAllText((Join-Path $cdir 'signers'), "$principal namespaces=`"museops-keyproof`" ssh-ed25519 $($pm.Groups[1].Value)`n", (New-Object Text.UTF8Encoding $false))
+    $empty = Join-Path $cdir 'empty'; [IO.File]::WriteAllBytes($empty, @())
+    # stdin from files: no passphrase prompt can hang setup, and the nonce bytes reach the verifier unchanged.
+    # ($p.Handle is read at once: PowerShell 5.1 otherwise reports no ExitCode for a -PassThru process.)
+    $run = { param($argv, $in) $p = Start-Process -FilePath $keygen -ArgumentList $argv -RedirectStandardInput $in -RedirectStandardOutput (Join-Path $cdir 'o') -RedirectStandardError (Join-Path $cdir 'e') -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(30000)) { $p.Kill(); return 1 }; $p.ExitCode }
+    $s1 = & $run @('-Y', 'sign', '-f', "`"$kf`"", '-n', 'museops-keyproof', "`"$nonce`"") $empty
+    $s2 = if ($s1 -eq 0) { & $run @('-Y', 'verify', '-f', "`"$(Join-Path $cdir 'signers')`"", '-I', $principal, '-n', 'museops-keyproof', '-s', "`"$nonce.sig`"") $nonce } else { 1 }
+    $proved = ($s1 -eq 0) -and ($s2 -eq 0)
+  } catch { $proved = $false } finally { Remove-Item -LiteralPath $cdir -Recurse -Force -ErrorAction SilentlyContinue }
+  if (-not $proved) { $bad += "signing key $kf : the private key does not prove possession of the pinned key for $principal (challenge failed)"; continue }
+  $bound += $principal
   try {
     $acct = (New-Object Security.Principal.NTAccount([string]$SigningKeys[$kf])).Translate([Security.Principal.SecurityIdentifier]).Value
     $out = & $NodeExe (Join-Path $PSScriptRoot 'trust.js') --check-key ([string]$kf) --owner-sid $acct

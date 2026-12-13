@@ -45,7 +45,7 @@ from the request. There is no path list and no script-text scanning: a ROUTINE j
 
 | Class | What it is | Who signs (all over the exact statement bytes) | Runs as |
 |---|---|---|---|
-| **ROUTINE** | EXACTLY an operation named in the standing policy: each step's bytes equal the sha256 the policy pins **for that step** (`preflight`/`entry`/`verify`/`rollback`, each its own hash, `null` = the step must be absent; a hash moved to another step is refused); the **interpreter is the operation's** (`node`/`powershell`/`python`/`bash`), never inferred from the file name; `args` match the operation's per-position schema (anchored, narrow patterns; no `.*`, `\S*`, `[^..]`, no `~`) and never name the protected configuration; `run_as` is the operation's; no secrets; repo, timeout, `max_runs` and validity inside the policy | author key + `reviewers_required` review keys, each a **different identity on a different host** (identities and hosts are policy data; any number); NO owner signature | the operation's `run_as` |
+| **ROUTINE** | EXACTLY an operation named in the standing policy: each step's bytes equal the sha256 the policy pins **for that step** (`preflight`/`entry`/`verify`/`rollback`, each its own hash, `null` = the step must be absent; a hash moved to another step is refused); the **interpreter is the operation's** (`node`/`powershell`/`python`/`bash`) and each step is staged under ONE fixed name per interpreter (`<phase>.cjs` / `.ps1` / `.py` / `.sh`), so the request never chooses the extension or the loader; `args` are EXACTLY the literal strings the policy pins, byte for byte (no patterns); always the job account; no secrets; repo, timeout, `max_runs` and validity inside the policy | author key + `reviewers_required` review keys, each a **different identity on a different host** (identities and hosts are policy data; any number); NO owner signature | the operation's `run_as` |
 | **PRIVILEGED** | everything else: any ad-hoc job, **anything as SYSTEM**, credentials/secrets, Claude configuration, identity/ACL/task changes, any change to the standing policy or allowed_signers | owner phone signature (verify-statement.ps1) + author + reviewer | job account or SYSTEM |
 | **PRIVILEGED standing statement** (pre-authorized admin maintenance) | one owner-signed job statement used again and again: it pins each step's bytes (`files` sha256 per step), the exact `args`, `run_as`, an expiry and a run limit (section 4.3); every run is still verified against it and still needs author + independent reviewer | owner signs ONCE; author + reviewer per run | as signed (usually SYSTEM) |
 
@@ -54,10 +54,9 @@ maintenance is owner-signed, but signed once per operation, not once per run.
 
 Standing policy (`museops-policy` namespace, owner-signed once, admin-only `trust\standing-policy.json` + `.sig`): hosts
 (`pcs`), identities (`reviewers`: key principal -> `{identity, host}`), `reviewers_required`, repos, `max_runs`,
-`max_validity_days`, and `operations`: `{ run_as, interpreter, steps: {preflight|null, entry, verify, rollback|null},
-args: [{pattern}], max_timeout_min }`. No operation may name the protected configuration (Claude settings files, the
-approval pin, the bypass mode, the drift checker), in its name or its argument patterns; ROUTINE arguments naming it are
-refused at run time too. A policy window or job window that does not parse is refused (no NaN comparisons).
+`max_validity_days`, and `operations`: `{ interpreter, steps: {preflight|null, entry, verify, rollback|null},
+args: [literal strings], max_timeout_min }`. No operation may name the protected configuration (Claude settings files, the
+approval pin, the bypass mode, the drift checker, or an 8.3 `~` short name), in its name or its literal arguments. A policy window or job window that does not parse is refused (no NaN comparisons).
 
 Rules in code: author verified (`museops-author`); reviews verified (`museops-review`), distinct keys, never the author, and
 for ROUTINE a different identity AND a different host than the author, each identity counted once; floor of one review.
@@ -67,11 +66,12 @@ standing policy every job is PRIVILEGED.
 ### 4.1 Key protection (threat: a compromised agent on host A must not sign as B)
 Each identity's private key lives only in that identity's own account on its own host, is owned by that account and is
 readable by NOBODY else: not Administrators, not another agent account, not SYSTEM (`node trust.js --check-key`). Setup
-makes this mandatory and binds it: every `-SigningKeys` entry (`path=account`) must have a `<path>.pub` equal to a pinned
-key, and every standing-policy reviewer whose host is this machine must be listed; anything else stops the install.
-**SYSTEM**: refused for identity keys, because SYSTEM is the runner and an identity key the runner can read is a key any
-SYSTEM-level compromise can use as that reviewer. It is accepted only for a key the runner itself owns (`--runner-key`):
-there SYSTEM is the identity, so it adds no reader. (The runner holds no signing key today.) An agent on A holds at most
+makes this mandatory and proves it by CHALLENGE: for every `-SigningKeys` entry (`path=account`) setup signs a fresh random
+nonce with the private key (namespace `museops-keyproof`, stdin from a file so no prompt can hang it) and verifies the
+signature against the pinned public key of the principal its `<path>.pub` names; a swapped `.pub` fails. Every
+standing-policy reviewer whose host is this machine must be proven; anything else stops the install. Setup runs as the
+account that owns the keys. **SYSTEM** may never read an identity key, with no exception: the runner signs nothing, so it
+needs no key (if it ever does, that key is its own, SYSTEM-owned). An agent on A holds at most
 A's key, so it can author OR review, never both. The owner key never leaves the phone.
 
 ### 4.3 Owner-configurable expiry and run limit (owner 12-12)
@@ -156,15 +156,18 @@ Typed results (`outcomes.js`): TERMINAL `BAD_REQUEST`, `BAD_STATEMENT`, `BAD_SIG
   `.err.log`). Redaction is by position: every occurrence of every secret value in the pending text is masked, text is
   emitted only up to a cut that keeps the last (longest secret - 1) characters pending, and the cut never splits a masked
   range. A secret split across chunks, even inside a multi-byte character, never reaches a log.
-- **Mandatory post-check** (N8, `postcheck.js`): after EVERY job, ROUTINE or PRIVILEGED, once verify passes and again after
-  any rollback, the host (1) runs the owner's permission drift checker, installed by setup as an admin-owned copy pinned by
+- **Mandatory post-check** (N8, `postcheck.js`): on EVERY terminal path where any step ran (success, failure, preflight
+  failure, rollback, rollback failure, lost rollback), and as the gate before every NEW job, the host (1) runs the owner's permission drift checker, installed by setup as an admin-owned copy pinned by
   sha256 (never run from the profile, because it runs as SYSTEM), and requires exit 0 or 1 (warnings), and (2) requires
   `permissions.defaultMode` = the bypass mode in every settings file named at setup. Fail after verify = automatic rollback +
-  owner alert; still failing after the rollback = `rollback-failed`, job disabled, alert. A PRIVILEGED owner-signed job MAY
-  change Claude configuration; it cannot leave the bypass mode or the drift check broken. The host refuses to cycle
-  without a post-check. Updating the drift checker = re-running setup (it is pinned).
+  owner alert. Failing on any other terminal path = owner alert + **quarantine**: no NEW job starts while the gate fails
+  (re-checked each cycle; it lifts when the check passes again). A missing, unsafe or crashing checker fails the check, so
+  it holds new jobs, but it NEVER blocks recovery or rollback of a run already in progress. A PRIVILEGED owner-signed job
+  MAY change Claude configuration; it cannot leave the bypass mode or the drift check broken unnoticed. Updating the
+  drift checker = re-running setup (it is pinned).
 - **Journal format** (N6): `secure\format.json` = `museops.journal/2`. A journal without it (or with another format) is
-  refused with a message saying what to do; nothing is migrated. Counter records of any other shape stop the run.
+  refused with a message saying what to do; nothing is migrated. A journal folder that cannot be enumerated (any error but
+  "does not exist") is fatal: it is never treated as fresh and no marker is written. Counter records of any other shape stop the run.
 
 ## 7. Invariants that are tested
 | Lifecycle (owner tvvqw7 / v6 D) | Test (file: title starts with) |
@@ -284,3 +287,14 @@ Not changed (evidence-based, for round 2):
 Not done (non-blocking): a launch that definitely never started is still charged as a run (the executor cannot yet
 prove "never started" apart from "started and lost"; over-charging only refuses early, it never runs extra). `board.js`
 deleted (unused); `employer-roots.js` kept (setup uses it); `reviewers_required` kept (the owner asked for N identities).
+
+## 14. Minimal-design cut (after Codex round 4; owner pre-authorized "simplify if serious problems persist")
+
+| Finding | Cut | Test |
+|---|---|---|
+| N2 | arguments are exact literals pinned in the policy; all pattern/blacklist code deleted | routine: "anything that is not exactly...", "standing policy rules" |
+| R2 | one fixed staged name per interpreter (`<phase>.cjs/.ps1/.py/.sh`) | routine: "R2: interpreter AND loader..." |
+| N8 | post-check on every terminal path; failure = alert + quarantine; missing checker holds new jobs, never recovery | postcheck: "missing checker...", "N8: ... every terminal path", "still failing after the rollback" |
+| N6 | unreadable journal folder is fatal | host: "N6: a journal folder that cannot be enumerated..." |
+| N5 | key proven by nonce challenge against the pinned key; SYSTEM-read exception deleted | setup: "N5 + N9"; trust: "key protection" |
+| N9 | job account = `museops-job-` + first 8 characters of the host name (fits the 20-character limit for any policy host name) | setup: "N5 + N9" (host BUILD-07) |

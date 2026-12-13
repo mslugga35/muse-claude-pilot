@@ -134,7 +134,12 @@ test('N5 + N9: a host named BUILD-07; a signing key must bind to a pinned key, b
   assert.doesNotMatch(r.out, /-Machine|ValidatePattern|Cannot validate/);
   const r2 = setup(tmpDir('s8'), `-OwnerPublicKey '${o}' -ReviewerKeys @{ 'reviewer-pc1' = '${a}'; 'reviewer-b07' = '${b}' } -StandingPolicyFile '${sp}' -SigningKeys @{ '${path.join(k, 'reviewer-b07')}' = '${me}' }`, { machine: 'BUILD-07' });
   assert.match(r2.out, /signing key .*reviewer-b07 : UNSAFE: .*can access it/, 'a default temp-file ACL lets others read it: refused');
-  assert.doesNotMatch(r2.out, /signs on BUILD-07/, 'bound');
+  assert.doesNotMatch(r2.out, /signs on BUILD-07/, 'bound: the challenge (sign a nonce, verify against the pinned key) passed');
+  // a private key whose .pub was swapped for a pinned key: the challenge fails, it is never bound
+  const fake = path.join(k, 'impostor'); pub(k, 'impostor'); fs.writeFileSync(`${fake}.pub`, `${b}\n`);
+  const r3 = setup(tmpDir('s9'), `-OwnerPublicKey '${o}' -ReviewerKeys @{ 'reviewer-pc1' = '${a}'; 'reviewer-b07' = '${b}' } -StandingPolicyFile '${sp}' -SigningKeys @{ '${fake}' = '${me}' }`, { machine: 'BUILD-07' });
+  assert.equal(r3.code, 1); assert.match(r3.out, /impostor : the private key does not prove possession of the pinned key for reviewer-b07/);
+  assert.match(r3.out, /reviewer reviewer-b07 signs on BUILD-07/, 'not bound');
   fs.rmSync(k, { recursive: true, force: true });
 });
 

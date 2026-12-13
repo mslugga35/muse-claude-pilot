@@ -74,8 +74,8 @@ export function productionDeps(policyFile) {
     check(exe, `${k} executable`); check(path.dirname(exe), `${k} folder`);
   }
   check(policy.dirs.secure, 'secure folder');
-  check(policy.post_check.drift_script, 'drift checker'); check(path.dirname(policy.post_check.drift_script), 'drift checker folder');
   if (problems.length) return { ok: false, reason: problems.join('; ') };
+  const checkerProblems = [policy.post_check.drift_script, path.dirname(policy.post_check.drift_script)].flatMap((f) => aclProblems(readAcl(f), 'drift checker'));
   try { loadAllowedSigners(policy.allowed_signers); } catch (e) { return { ok: false, reason: e.message }; }
   // The standing policy (optional: without it every job needs the owner) is a trust root too.
   let standing = null;
@@ -92,7 +92,8 @@ export function productionDeps(policyFile) {
       executor: scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }),
       fetchRepo: (r, c, f) => fetchRepoFile(r, c, f), secrets: dpapiSecrets(policy.secret_store), applyAcl: icaclsApplier(),
       interp: { ...defaultInterpreters(), ...(policy.interpreters || {}), node: policy.node },
-      postCheck: makePostCheck(policy.post_check, { node: policy.node }),
+      // An unsafe or missing checker never stops recovery: it fails every post-check, which holds NEW jobs (quarantine).
+      postCheck: checkerProblems.length ? () => ({ ok: false, reason: checkerProblems.join('; ') }) : makePostCheck(policy.post_check, { node: policy.node }),
     },
   };
 }

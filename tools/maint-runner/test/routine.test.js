@@ -4,9 +4,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { cycle } from '../host.js';
 import { routineCheck, standingPolicyProblems } from '../policy.js';
-import { canSign, keyring, fakeRepo, routineStatement, standingPolicy, signedStanding, request, harness, tmpDir, SCRIPTS, count, DIR_ARG } from '../testkit/helpers.js';
+import { canSign, keyring, fakeRepo, routineStatement, standingPolicy, signedStanding, request, harness, tmpDir, SCRIPTS, count } from '../testkit/helpers.js';
 
 const skip = canSign ? false : 'needs Windows OpenSSH ssh-keygen + PowerShell 5.1';
 let kr;
@@ -14,9 +15,11 @@ before(() => { if (!skip) kr = keyring(); });
 after(() => { if (!skip) kr.cleanup(); });
 
 const base = () => ({ 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback });
-function routineSetup({ scripts = base(), stOver = {}, sp = standingPolicy(), standingSigner = 'owner' } = {}) {
+/** The policy pins the job's folder as an EXACT literal argument (sp: a function of that folder, or a policy). */
+function routineSetup({ scripts = base(), stOver = {}, sp: spIn = null, standingSigner = 'owner' } = {}) {
   const repo = fakeRepo(scripts);
   const m = tmpDir('machine');
+  const sp = typeof spIn === 'function' ? spIn(m) : spIn || standingPolicy({}, { args: [m] });
   const h = harness(kr, repo, { standing: signedStanding(kr, sp, standingSigner) });
   const st = routineStatement(repo.files(), { args: [m], ...stOver });
   return { repo, h, m, st, sp };
@@ -61,7 +64,8 @@ test('anything that is not exactly a policy operation is PRIVILEGED (settings, A
     { name: 'run_as system', stOver: { run_as: 'system' } },
     { name: 'operation not in the policy', stOver: { operation: 'not-in-policy' } },
     { name: 'pinned hash moved to another step', stOver: { entry: 'jobs/verify.js', verify: 'jobs/entry.js' } },
-    { name: 'arg outside the schema', stOver: { args: ['relative\\path'] } },
+    { name: 'arg differs from the pinned literal', stOver: (m) => ({ args: [`${m}\\sub`] }) },
+    { name: 'arg differs only in case', stOver: (m) => ({ args: [m.toUpperCase()] }) },
     { name: 'extra arg', stOver: (m) => ({ args: [m, m] }) },
     { name: 'preflight the operation does not have', stOver: { preflight: 'jobs/entry.js' } },
   ];
@@ -76,13 +80,17 @@ test('anything that is not exactly a policy operation is PRIVILEGED (settings, A
   }
 });
 
-test('the interpreter comes from the policy, never from the file name', { skip }, async () => {
-  // node code under a .ps1 name: the operation says node, so node runs it (staged as entry.js)
-  const scripts = { 'jobs/entry.ps1': SCRIPTS.entry, 'jobs/verify.ps1': SCRIPTS.verify, 'jobs/rollback.ps1': SCRIPTS.rollback };
-  const { h, st } = routineSetup({ scripts, stOver: { entry: 'jobs/entry.ps1', verify: 'jobs/verify.ps1', rollback: 'jobs/rollback.ps1' } });
-  h.drop(routineReq(st, 'req-rt-int1')); await cycle(h.deps);
-  assert.equal(h.outbox('req-rt-int1').state, 'succeeded', JSON.stringify(h.outbox('req-rt-int1')));
-  h.cleanup();
+test('R2: interpreter AND loader come from the policy: one fixed staged name per interpreter whatever the request names', { skip }, async () => {
+  // the same pinned node bytes under .ps1, .mjs and .js names: always staged as <phase>.cjs and run by node
+  for (const [i, ext] of ['.ps1', '.mjs', '.js'].entries()) {
+    const scripts = { [`jobs/entry${ext}`]: SCRIPTS.entry, [`jobs/verify${ext}`]: SCRIPTS.verify, [`jobs/rollback${ext}`]: SCRIPTS.rollback };
+    const { h, st } = routineSetup({ scripts, stOver: { entry: `jobs/entry${ext}`, verify: `jobs/verify${ext}`, rollback: `jobs/rollback${ext}` } });
+    h.drop(routineReq(st, `req-rt-int${i}`)); await cycle(h.deps);
+    assert.equal(h.outbox(`req-rt-int${i}`).state, 'succeeded', `${ext}: ${JSON.stringify(h.outbox(`req-rt-int${i}`))}`);
+    const run = JSON.parse(fs.readFileSync(path.join(h.dirs.secure, 'runs', `req-rt-int${i}-a1`, 'run.json'), 'utf8'));
+    assert.deepEqual(Object.values(run.steps).map((s) => s.name).sort(), ['entry.cjs', 'rollback.cjs', 'verify.cjs'], ext);
+    h.cleanup();
+  }
 });
 
 test('SYSTEM is always PRIVILEGED: no policy operation can run as SYSTEM, no routine statement may ask for it', () => {
@@ -125,14 +133,14 @@ test('no valid standing policy (missing, or not signed by the owner) = every job
   h.cleanup();
 });
 
-test('standing policy rules: per-step hashes, narrow arg patterns, no protected config, any host names, NaN windows', () => {
+test('standing policy rules: per-step hashes, exact literal args, no protected config, any host names, NaN windows', () => {
   const sp = standingPolicy();
   assert.deepEqual(standingPolicyProblems(sp), []);
   assert.deepEqual(standingPolicyProblems({ ...sp, pcs: ['PC3', 'BUILD-07'], reviewers: { ...sp.reviewers, 'reviewer-pc3': { identity: 'pc3', host: 'PC3' } } }), [], 'adding a host is a policy change, nothing hardcoded');
   const op = sp.operations['rotate-logs'];
   const withOp = (o, name = 'x-op') => ({ ...sp, operations: { [name]: { ...op, ...o } } });
-  assert.match(standingPolicyProblems(withOp({ args: [{ pattern: 'C:\\\\Users\\\\me\\\\\\.claude\\\\settings\\.json' }] })).join(), /protected configuration/);
-  assert.match(standingPolicyProblems(withOp({ args: [{ pattern: '.*' }] })).join(), /narrow pattern/);
+  assert.match(standingPolicyProblems(withOp({ args: ['C:\\Users\\me\\.claude\\settings.json'] })).join(), /protected configuration/);
+  assert.match(standingPolicyProblems(withOp({ args: [{ pattern: '.*' }] })).join(), /literal strings/, 'N2: no patterns at all');
   assert.match(standingPolicyProblems(withOp({}, 'edit-settings.json')).join(), /operations\.edit-settings\.json/);
   assert.match(standingPolicyProblems(withOp({ steps: { entry: op.steps.entry, verify: op.steps.verify } })).join(), /steps =/);
   assert.match(standingPolicyProblems(withOp({ interpreter: 'cmd' })).join(), /interpreter/);
@@ -143,18 +151,17 @@ test('standing policy rules: per-step hashes, narrow arg patterns, no protected 
   assert.equal(routineCheck(st, sp, { machine: 'PC2', now }).ok, true);
   assert.equal(routineCheck({ ...st, touches: [] }, sp, { machine: 'PC2', now }).ok, false, 'the old touches field is not part of a routine statement');
   assert.equal(routineCheck({ ...st, expires: 'x' }, sp, { machine: 'PC2', now }).ok, false, 'N4');
-  assert.ok(new RegExp(`^(?:${DIR_ARG})$`).test('C:\\MuseOpsTest\\logs'));
 });
 
 test('ROUTINE can never touch the protected Claude configuration: no operation can list it, no argument can name it', () => {
   const sp = standingPolicy();
   const op = sp.operations['rotate-logs'];
-  for (const pat of ['C:\\\\Users\\\\me\\\\\\.claude\\\\[a-z]{1,9}', '[A-Za-z]{1,9}settings\\.json', 'permissions-approved[a-z.]{0,9}']) {
-    assert.match(standingPolicyProblems({ ...sp, operations: { 'x-op': { ...op, args: [{ pattern: pat }] } } }).join(), /protected configuration/, pat);
+  for (const lit of ['C:\\Users\\me\\.claude\\x', 'D:\\cfg\\settings.local.json', 'C:\\p\\permissions-approved.json', 'C:\\Users\\ME~1\\x']) {
+    assert.match(standingPolicyProblems({ ...sp, operations: { 'x-op': { ...op, args: [lit] } } }).join(), /protected configuration/, lit);
   }
   const st = routineStatement({ 'jobs/entry.js': op.steps.entry, 'jobs/verify.js': op.steps.verify, 'jobs/rollback.js': op.steps.rollback }, { args: ['C:\\Users\\me\\.claude\\settings.local.json'] });
   const r = routineCheck(st, sp, { machine: 'PC2', now: Date.parse('2026-12-12T12:00:00Z') });
-  assert.equal(r.privileged, true); assert.match(r.reason, /args do not match/);
+  assert.equal(r.privileged, true); assert.match(r.reason, /args are not exactly/);
   assert.ok(fs.existsSync(new URL('../policy.js', import.meta.url)));
 });
 

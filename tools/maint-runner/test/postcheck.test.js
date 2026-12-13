@@ -38,10 +38,30 @@ test('makePostCheck: passes on drift exit 0/1 + bypass mode; fails on drift exit
   assert.match(postCheckProblems({ ...p.pc, drift_script: 'relative.mjs' }).join(), /drift_script/);
 });
 
-test('the host refuses to cycle without a post-check', { skip }, async () => {
-  const h = harness(kr, fakeRepo(SCRIPTS));
+test('a missing checker holds NEW jobs (quarantine) but never blocks recovery; jobs resume once the check passes', { skip }, async () => {
+  const repo = fakeRepo({ 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback });
+  const h = harness(kr, repo); const m = tmpDir('m');
   delete h.deps.postCheck;
-  await assert.rejects(cycle(h.deps), /postCheck is required/);
+  h.drop(request(kr, statement(repo.files(), { args: [m] }), { id: 'req-pc-q001' }));
+  const s = await cycle(h.deps);
+  assert.equal(s.quarantined, true); assert.equal(count(m, 'entry'), 0, 'no new job while the checker is missing');
+  assert.ok(fs.existsSync(path.join(h.dirs.outbox, 'quarantine.alert.json')), 'the owner is alerted');
+  h.deps.postCheck = () => ({ ok: true });
+  await cycle(h.deps);
+  assert.equal(h.outbox('req-pc-q001').state, 'succeeded', 'released when the check passes again');
+  h.cleanup();
+});
+
+test('N8: the post-check runs on every terminal path (preflight failure, lost rollback) and a failure quarantines', { skip }, async () => {
+  const repo = fakeRepo({ 'jobs/pre.js': 'process.exit(3);', 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback });
+  const h = harness(kr, repo); const m = tmpDir('m');
+  h.postCheck.result = (run) => (run ? { ok: false, reason: 'drift check failed (exit 2)' } : { ok: true });
+  h.drop(request(kr, statement(repo.files(), { args: [m], preflight: 'jobs/pre.js' }), { id: 'req-pc-pf01' }));
+  await cycle(h.deps);
+  const o = h.outbox('req-pc-pf01');
+  assert.equal(o.state, 'failed'); assert.match(o.reason, /preflight failed .*post-check FAILS .*quarantined/);
+  assert.ok(h.postCheck.calls.includes('req-pc-pf01-a1'), 'checked after the preflight failure');
+  assert.ok(fs.existsSync(path.join(h.dirs.outbox, 'req-pc-pf01.alert.json')));
   h.cleanup();
 });
 
@@ -76,15 +96,19 @@ test('a PRIVILEGED job may change other Claude config: it succeeds while the pos
   h.cleanup();
 });
 
-test('post-check still failing after the rollback = rollback-failed, job disabled, owner alerted', { skip }, async () => {
+test('post-check still failing after the rollback: rolled back, owner alerted, new jobs quarantined', { skip }, async () => {
   const repo = fakeRepo({ 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback });
   const h = harness(kr, repo); const m = tmpDir('m');
-  h.postCheck.result = { ok: false, reason: 'drift check failed (exit 2)' };
+  h.postCheck.result = (run) => (run ? { ok: false, reason: 'drift check failed (exit 2)' } : { ok: true });
   h.drop(request(kr, statement(repo.files(), { args: [m] }), { id: 'req-pc-0003' }));
   await cycle(h.deps);
   const o = h.outbox('req-pc-0003');
-  assert.equal(o.state, 'rollback-failed', JSON.stringify(o)); assert.match(o.reason, /post-check still fails/);
+  assert.equal(o.state, 'rolled-back', JSON.stringify(o)); assert.match(o.reason, /post-check FAILS .*quarantined/);
+  assert.ok(fs.existsSync(path.join(h.dirs.outbox, 'req-pc-0003.alert.json')));
   assert.equal(count(m, 'rollback'), 1);
-  assert.equal(h.postCheck.calls.length, 2, 'once after verify, once after the rollback');
+  assert.equal(h.postCheck.calls.filter((c) => c !== 'gate').length, 2, 'once after verify, once after the rollback');
+  h.postCheck.result = { ok: false, reason: 'still broken' };
+  h.drop(request(kr, { ...statement(repo.files(), { args: [m] }), seq: 6 }, { id: 'req-pc-0004' }));
+  assert.equal((await cycle(h.deps)).quarantined, true, 'no new job while the check fails');
   h.cleanup();
 });

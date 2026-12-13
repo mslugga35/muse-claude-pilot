@@ -52,7 +52,10 @@ export class Journal {
     const fmt = readJson(marker);
     if (fmt === null) {
       let existing = [];
-      try { existing = fs.readdirSync(secureDir).filter((n) => ['requests', 'runs', 'grants.json', 'audit.jsonl'].includes(n)); } catch { /* new */ }
+      // only a folder that does not exist yet is new; any other enumeration failure is fatal (never treated as fresh)
+      try { existing = fs.readdirSync(secureDir).filter((n) => ['requests', 'runs', 'grants.json', 'audit.jsonl'].includes(n)); } catch (e) {
+        if (e.code !== 'ENOENT') throw new Error(`journal: ${secureDir} cannot be read (${e.code}); the host stops (fail closed)`);
+      }
       if (existing.length) throw new Error(`journal format: ${secureDir} holds a journal from an older runner (no format marker; found ${existing.join(', ')}). This runner does not migrate it: finish or abandon the old runs, archive that folder and start with an empty one.`);
       fs.mkdirSync(secureDir, { recursive: true });
       writeAtomic(marker, JSON.stringify({ format: JOURNAL_FORMAT }));

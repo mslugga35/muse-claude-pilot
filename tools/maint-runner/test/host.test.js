@@ -480,6 +480,16 @@ test('C32: a secret handoff that cannot be removed holds the run: nothing later 
   h.cleanup();
 });
 
+test('N6: a journal folder that cannot be enumerated is fatal, never treated as fresh (no marker written)', () => {
+  const dir = tmpDir('jfail');
+  fs.mkdirSync(path.join(dir, 'runs'));
+  const orig = fs.readdirSync;
+  fs.readdirSync = (p, ...rest) => { if (path.resolve(String(p)) === path.resolve(dir)) { const e = new Error('denied'); e.code = 'EACCES'; throw e; } return orig(p, ...rest); };
+  try { assert.throws(() => new Journal(dir), /cannot be read \(EACCES\); the host stops \(fail closed\)/); } finally { fs.readdirSync = orig; }
+  assert.equal(fs.existsSync(path.join(dir, 'format.json')), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('N6: an older-format journal is refused with a clear message, never migrated (nothing runs)', { skip }, async () => {
   const fake = fakeScheduler();
   // (a) a v1 journal: records but no format marker

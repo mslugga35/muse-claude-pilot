@@ -1,7 +1,7 @@
 // Approval classes (owner, 2026-12-12; simplified in round 4, DESIGN-v2.md section 4):
 //   ROUTINE     no owner signature per job. The job is EXACTLY an operation named in the owner-signed standing policy:
-//               each step's bytes pinned by its own sha256, the interpreter fixed by the policy, the arguments matching the
-//               policy's per-position schema, always the job account (never SYSTEM), no secrets. It needs an author
+//               each step's bytes pinned by its own sha256, the interpreter fixed by the policy, the arguments exactly the
+//               literal values the policy pins, always the job account (never SYSTEM), no secrets. It needs an author
 //               signature and a review from another identity on another host (identities come from the policy).
 //   PRIVILEGED  everything else (any ad-hoc job, anything as SYSTEM): needs the owner's signature (verify-statement.ps1).
 //               Pre-authorized admin maintenance is a PRIVILEGED standing statement: owner-signed once, pinning each step's
@@ -26,16 +26,10 @@ export const STEPS = Object.freeze(['preflight', 'entry', 'verify', 'rollback'])
 const POLICY_KEYS = ['kind', 'seq', 'pcs', 'not_before', 'expires', 'reviewers', 'reviewers_required', 'allowed_repos', 'max_runs', 'max_validity_days', 'operations'];
 const OP_KEYS = ['interpreter', 'steps', 'args', 'max_timeout_min'];
 
-/** An argument schema entry: an anchored pattern, short, and never able to express the protected configuration by name. */
-function argSchemaProblems(k, args) {
-  if (!Array.isArray(args) || args.length > 16) return [`operations.${k}.args must be a list (max 16) of { pattern }`];
-  const e = [];
-  args.forEach((a, i) => {
-    if (!exactKeys(a, ['pattern']) || typeof a.pattern !== 'string' || a.pattern.length > 200) { e.push(`operations.${k}.args[${i}]`); return; }
-    try { new RegExp(`^(?:${a.pattern})$`); } catch { e.push(`operations.${k}.args[${i}] is not a valid pattern`); return; }
-    if (PROTECTED_CONFIG.test(a.pattern) || PROTECTED_CONFIG.test(a.pattern.replace(/\\(.)/g, '$1')) || a.pattern.includes('~') || /[.][*+]|\\S[*+]|\[\^/.test(a.pattern)) e.push(`operations.${k}.args[${i}] must be a narrow pattern (no .*, \\S*, [^...]) and may not name the protected configuration`);
-  });
-  return e;
+/** The operation's arguments: EXACT literal strings pinned by the owner (no patterns), never naming the protected config. */
+function argProblems(k, args) {
+  if (!Array.isArray(args) || args.length > 16 || args.some((a) => typeof a !== 'string' || !a.length || a.length > 1024 || /[\x00-\x1f]/.test(a))) return [`operations.${k}.args must be a list (max 16) of literal strings`];
+  return args.some((a) => PROTECTED_CONFIG.test(a) || a.includes('~')) ? [`operations.${k}.args may not name the protected configuration`] : [];
 }
 
 /** Shape of the standing policy. Returns [] when valid. */
@@ -60,7 +54,7 @@ export function standingPolicyProblems(p) {
     if (!int(o.max_timeout_min, 1, 240)) e.push(`operations.${k}.max_timeout_min`);
     const s = o.steps;
     if (!exactKeys(s, STEPS) || !HASH.test(String(s.entry)) || !HASH.test(String(s.verify)) || [s.preflight, s.rollback].some((h) => h !== null && !HASH.test(String(h)))) e.push(`operations.${k}.steps = { preflight|null, entry, verify, rollback|null } sha256 each`);
-    e.push(...argSchemaProblems(k, o.args));
+    e.push(...argProblems(k, o.args));
   }
   return e;
 }
@@ -114,8 +108,8 @@ export function routineCheck(st, sp, { machine, now }) {
     const key = Object.keys(st.files).find((k) => k.toLowerCase() === st[n].toLowerCase());
     if (!key || st.files[key] !== want) return priv(`${n} is not the script the policy pins for ${n} of ${st.operation}`);
   }
-  // An argument must match its schema AND may never name the protected configuration (nor use an 8.3 short name, ~).
-  if (st.args.length !== op.args.length || st.args.some((a, i) => !new RegExp(`^(?:${op.args[i].pattern})$`).test(a) || PROTECTED_CONFIG.test(a) || a.includes('~'))) return priv(`args do not match the schema of ${st.operation}`);
+  // The arguments are exactly the owner's literal values, byte for byte.
+  if (st.args.length !== op.args.length || st.args.some((a, i) => a !== op.args[i])) return priv(`args are not exactly the ones the policy pins for ${st.operation}`);
   if (st.run_as !== 'job') return priv('SYSTEM is always PRIVILEGED (a routine job runs as the job account)');
   if (st.secrets.length) return priv('credentials and secrets');
   if (!sp.allowed_repos.includes(st.repo)) return priv(`repo ${st.repo} is outside the standing policy`);

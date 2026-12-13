@@ -43,7 +43,8 @@ export function defaultInterpreters() {
     : { powershell: 'pwsh', node: process.execPath, python: '/usr/bin/python3', bash: '/bin/bash' };
 }
 const BY_EXT = { '.ps1': 'powershell', '.py': 'python', '.js': 'node', '.mjs': 'node', '.cjs': 'node', '.sh': 'bash' };
-const EXT_FOR = { powershell: '.ps1', python: '.py', node: '.js', bash: '.sh' };
+/** ROUTINE: one fixed staged extension (and so one loader) per interpreter; the request never chooses it. */
+const EXT_FOR = Object.freeze({ powershell: '.ps1', python: '.py', node: '.cjs', bash: '.sh' });
 /**
  * argv for one step file. The interpreter is `key` when given (a ROUTINE operation: fixed by the owner-signed policy, never
  * by the file name); otherwise by extension (a PRIVILEGED job: the set PC1's verifier allows).
@@ -59,9 +60,7 @@ export function commandFor(file, args, interp, key = null) {
 }
 /** The staged file name: its extension always matches the interpreter that runs it. */
 function stagedName(phase, rel, key) {
-  const ext = path.extname(rel).toLowerCase();
-  if (!key) return `${phase}${ext}`;
-  return `${phase}${BY_EXT[ext] === key ? ext : EXT_FOR[key]}`;
+  return key ? `${phase}${EXT_FOR[key]}` : `${phase}${path.extname(rel).toLowerCase()}`;
 }
 /**
  * The step environment: a fixed allowlist from the host plus the runner's own values; no profile paths are passed on.
@@ -345,8 +344,6 @@ async function resolve(j, d, run) {
   if (phase === 'rollback') {
     if (e.lost) return finalize(j, d, run, 'rollback-failed', `${run.cause_reason}; the rollback's outcome is unknown (never dispatched twice)`, { alert: true });
     if (!e.ok) return finalize(j, d, run, 'rollback-failed', `${run.cause_reason}; ROLLBACK FAILED (${e.why})`, { alert: true });
-    const pcr = postCheck(j, d, run);
-    if (!pcr.ok) return finalize(j, d, run, 'rollback-failed', `${run.cause_reason}; rolled back, but the post-check still fails (${pcr.reason}); needs the owner`, { alert: true });
     if (run.cause === 'interrupted' && run.attempt < maxAttempts(d.policy)) return finalize(j, d, run, 'interrupted', `${run.cause_reason}; rolled back; a fresh run follows`, { requeue: true });
     return finalize(j, d, run, 'rolled-back', `${run.cause_reason}; rolled back`, { alert: !!run.alert });
   }
@@ -365,21 +362,30 @@ async function resolve(j, d, run) {
   // Mandatory post-check after every job (N8): Bypass Permissions and the drift check must survive it, or it is rolled back.
   const pc = postCheck(j, d, run);
   if (!pc.ok) return planRollback(j, d, j.updateRun(run.run_id, { alert: true }), 'failed', `post-check failed after the job (${pc.reason})`);
-  return finalize(j, d, run, 'succeeded', run.probe ? 'entry was interrupted; a fresh verify confirmed the change is in place (complete); post-check passed' : 'entry and a fresh verify both exited 0; post-check passed');
+  return finalize(j, d, run, 'succeeded', run.probe ? 'entry was interrupted; a fresh verify confirmed the change is in place (complete); post-check passed' : 'entry and a fresh verify both exited 0; post-check passed', { checked: true });
 }
 
-/** The mandatory post-check (postcheck.js). Anything but a clean pass fails (fail closed). */
+/**
+ * The mandatory post-check (postcheck.js). Anything but a clean pass fails (fail closed), including a missing checker.
+ * run = null is the gate before a NEW job: while it fails, the host is quarantined (no new jobs; recovery continues).
+ */
 function postCheck(j, d, run) {
   let r;
-  try { r = d.postCheck(run); } catch (e) { r = { ok: false, reason: `post-check crashed (${String(e.message).slice(0, 80)})` }; }
+  try { r = typeof d.postCheck === 'function' ? d.postCheck(run) : { ok: false, reason: 'no post-check is configured' }; } catch (e) { r = { ok: false, reason: `post-check crashed (${String(e.message).slice(0, 80)})` }; }
   if (!r || r.ok !== true) r = { ok: false, reason: r?.reason || 'post-check did not pass' };
-  j.audit('post-check', { run_id: run.run_id, ok: r.ok, reason: r.reason });
-  if (!r.ok) writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'post-check failed: Bypass Permissions or the permission drift check; rolling back', reason: r.reason });
+  j.audit('post-check', { run_id: run ? run.run_id : null, ok: r.ok, reason: r.reason });
+  if (!r.ok) writeOutbox(d, run ? `${run.request_id}.alert` : 'quarantine.alert', { request_id: run?.request_id ?? null, run_id: run?.run_id ?? null, job_id: run?.job_id ?? null, alert: 'post-check failed (Bypass Permissions or the permission drift check): no new jobs until it passes', reason: r.reason });
   return r;
 }
 
 /** The finished run: final state + its close record in ONE write, then applied (idempotently). */
-function finalize(j, d, run, state, reason, { requeue = false, retryCode = 'INTERRUPTED', alert = false } = {}) {
+function finalize(j, d, run, state, reason0, { requeue = false, retryCode = 'INTERRUPTED', alert: alert0 = false, checked = false } = {}) {
+  // N8: the post-check runs on EVERY terminal path where any step ran (success already checked it before finalize).
+  let reason = reason0; let alert = alert0;
+  if (!checked && run.launches > 0) {
+    const pc = postCheck(j, d, run);
+    if (!pc.ok) { alert = true; reason = `${reason0}; post-check FAILS (${pc.reason}): quarantined, no new jobs until it passes`; }
+  }
   const nowMs = j.now().getTime();
   const disp = requeue
     ? disposition(j.request(run.request_id), fail(retryCode, reason), d.policy, nowMs)
@@ -444,7 +450,6 @@ export async function cycle(d) {
   const j = new Journal(d.dirs.secure, { now });
   const lock = acquireLock(d.dirs.secure, { now, staleMs: d.lockStaleMs ?? 600000 });
   if (!lock) { j.audit('cycle-skipped', { reason: 'another host cycle holds the lock' }); return { skipped: true }; }
-  if (typeof d.postCheck !== 'function') throw new Error('deps.postCheck is required (the mandatory post-check, postcheck.js)');
   const deps = { interp: defaultInterpreters(), ...d };
   const until = Date.now() + (d.budgetMs ?? 240000);
   const summary = { skipped: false, ingested: 0, started: 0 };
@@ -467,6 +472,8 @@ export async function cycle(d) {
       if (open.length) { j.audit('isolation-pending', { runs: open.map((r) => r.run_id) }); break; }
       const req = j.nextReady();
       if (!req) break;
+      // Quarantine gate: a NEW job starts only while the post-check passes (a missing checker holds new jobs too).
+      if (!postCheck(j, deps, null).ok) { j.audit('quarantined', { held: req.request_id }); summary.quarantined = true; break; }
       summary.started += 1;
       try { await start(j, deps, req); } catch (e) {
         // an unexpected error before any run exists: typed and retried with the budget, never a stuck queue

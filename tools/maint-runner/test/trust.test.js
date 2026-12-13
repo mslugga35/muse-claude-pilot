@@ -114,8 +114,8 @@ test('key protection: a signing key must be owned by its identity and readable b
   const me = spawnSync('powershell.exe', ['-NoProfile', '-Command', '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'], { encoding: 'utf8' }).stdout.trim();
   const own = { sid: me, type: 'Allow', rights: 2032127 };
   assert.deepEqual(keyFileProblems({ owner: me, rules: [own] }, me), [], 'owner-only');
-  assert.match(keyFileProblems({ owner: me, rules: [own, { sid: SID.SYSTEM, type: 'Allow', rights: 2032127 }] }, me).join(), /S-1-5-18 can access it/, 'N5: SYSTEM refused for an identity key');
-  assert.deepEqual(keyFileProblems({ owner: me, rules: [own, { sid: SID.SYSTEM, type: 'Allow', rights: 2032127 }] }, me, 'runner key', { runnerKey: true }), [], 'SYSTEM is the runner itself: its own key only');
+  assert.match(keyFileProblems({ owner: me, rules: [own, { sid: SID.SYSTEM, type: 'Allow', rights: 2032127 }] }, me).join(), /S-1-5-18 can access it/, 'N5: SYSTEM refused, no exception (the runner signs nothing)');
+  assert.match(keyFileProblems({ owner: me, rules: [own, { sid: SID.SYSTEM, type: 'Allow', rights: 2032127 }] }, me, 'runner key', { runnerKey: true }).join(), /S-1-5-18/, 'the old runner-key exception is gone');
   assert.match(keyFileProblems({ owner: me, rules: [own, { sid: 'S-1-5-21-1-2-3-1001', type: 'Allow', rights: 1179817 }] }, me).join(), /can access it/, 'another agent account');
   assert.match(keyFileProblems({ owner: me, rules: [{ sid: me, type: 'Allow', rights: 2032127 }, { sid: SID.ADMINS, type: 'Allow', rights: 1179817 }] }, me).join(), /S-1-5-32-544 can access it/);
   assert.match(keyFileProblems({ owner: SID.ADMINS, rules: [] }, me).join(), /not by its identity/);

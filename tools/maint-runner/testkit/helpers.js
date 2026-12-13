@@ -79,20 +79,18 @@ export function statement(files, over = {}) {
 }
 
 const h = (t) => sha256(Buffer.from(t));
-/** The narrow argument schema of rotate-logs: one absolute Windows folder path (no wildcards in the pattern). */
-export const DIR_ARG = '[A-Za-z]:(\\\\[A-Za-z0-9 ._-]{1,64}){1,16}';
 /**
  * The owner-signed standing policy (round 4 schema). Identities: pc1 on host PC1, pc2 (two keys: reviewer-pc2 and
  * reviewer-pc2b) on host PC2, codex on host CODEX1. One operation, each step pinned by its own sha256:
- *   rotate-logs  node, the SCRIPTS entry/verify/rollback, one folder argument (always the job account)
+ *   rotate-logs  node, the SCRIPTS entry/verify/rollback, the EXACT literal `args` (always the job account)
  */
-export function standingPolicy(over = {}, { scripts = SCRIPTS } = {}) {
+export function standingPolicy(over = {}, { scripts = SCRIPTS, args = ['C:\\MuseOpsTest\\logs'] } = {}) {
   return {
     kind: 'standing-policy', seq: 1, pcs: ['PC2'], not_before: '2026-12-01T00:00:00Z', expires: '2027-06-01T00:00:00Z',
     reviewers: { 'reviewer-pc1': { identity: 'pc1', host: 'PC1' }, 'reviewer-pc2': { identity: 'pc2', host: 'PC2' }, 'reviewer-pc2b': { identity: 'pc2', host: 'PC2' }, 'reviewer-codex': { identity: 'codex', host: 'CODEX1' } },
     reviewers_required: 1, allowed_repos: [REPO], max_runs: 1000, max_validity_days: 90,
     operations: {
-      'rotate-logs': { interpreter: 'node', steps: { preflight: null, entry: h(scripts.entry), verify: h(scripts.verify), rollback: h(scripts.rollback) }, args: [{ pattern: DIR_ARG }], max_timeout_min: 30 },
+      'rotate-logs': { interpreter: 'node', steps: { preflight: null, entry: h(scripts.entry), verify: h(scripts.verify), rollback: h(scripts.rollback) }, args, max_timeout_min: 30 },
     },
     ...over,
   };
@@ -140,7 +138,7 @@ export function harness(kr, repo, { policyOver = {}, executor = null, standing =
     secrets: async (names) => { secretReads.push(names); return Object.fromEntries(names.map((n) => { if (!(n in secretValues)) throw new Error('missing'); return [n, secretValues[n]]; })); },
     applyAcl: (plan) => { acl.push(plan); },
     // the mandatory post-check (N8), faked: tests set h.postCheck.result to make it fail
-    postCheck: (run) => { postCheck.calls.push(run.run_id); return typeof postCheck.result === 'function' ? postCheck.result(run) : postCheck.result; },
+    postCheck: (run) => { postCheck.calls.push(run ? run.run_id : 'gate'); return typeof postCheck.result === 'function' ? postCheck.result(run) : postCheck.result; },
     now: () => new Date(clock.t), budgetMs: 15000, tickMs: 40,
   };
   /** Put a finished request in the inbox (aged past the host's settle time, as a file written earlier would be). */
