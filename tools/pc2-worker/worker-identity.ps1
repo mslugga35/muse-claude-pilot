@@ -454,6 +454,13 @@ try {
   Write-Host ('  checking the ACL of {0} items (progress every 5000, hard stop and FAIL after 32 minutes)...' -f $aclTargets.Count)
   $aclOut = @(Invoke-BoundedAclScan $aclTargets 30 120)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
+  # A file deleted between listing and the ACL read (Claude Code rotates ~/.claude/backups/.claude.json.backup.* every few
+  # seconds) cannot be read by anyone, so it is not a finding. Only a path that STILL does not exist is set aside; one that
+  # exists but whose ACL could not be read still fails the proof.
+  # Only an item that was in the scan list ($aclTargets) qualifies: scan-level lines ("ACLERROR scan stopped/failed/...") never do.
+  $aclGone = @($aclErrs | Where-Object { $p = $_.Substring(9); ($aclTargets -contains $p) -and -not (Test-Path -LiteralPath $p) })
+  if ($aclGone.Count) { Write-Host "  deleted during the scan (not a finding): $($aclGone.Count) items" }
+  $aclErrs = @($aclErrs | Where-Object { $aclGone -notcontains $_ })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
   # A shader cache finding is set aside ONLY when that exact path carries the worker DENY and the worker's own full-path
   # read and write probes of real cache files are in the probe list (they must come back DENIED like every probe). Any cache
