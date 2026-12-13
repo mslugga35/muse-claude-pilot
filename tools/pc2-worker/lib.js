@@ -69,6 +69,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   minGapAfterOkMinutes: 2,
   claimLostMinutes: 30, // a task another agent holds is passed over this long, then asked for again
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
+  crashResumeMinutes: 120, // a run that died with no outcome (PC crash, reboot) is resumed after this, once, instead
   maxAttemptsPerTask: 3, // then it is left for Muse/owner with the evidence already on the board
   progressMinutes: 10, // a progress notice this often while a run is going
   runTimeoutMinutes: 45, // the claude process is killed after this (was 60: one run held the only lane for an hour)
@@ -708,6 +709,10 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
     if (fails === 0 && dueCheckpoint(t, at, now)) return true;
     if (a.count >= cfg.maxAttemptsPerTask) return false;
+    // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
+    // can outlive a dead worker, and nothing here can prove it stopped. A second crash in a row gets the G3 backoff.
+    const [last1, last2] = (state.runs || []).filter((r) => r.taskId === t.id).slice(-2).reverse();
+    if (fails > 0 && !last1.outcome && (!last2 || last2.outcome)) return now - at >= cfg.crashResumeMinutes * MIN;
     // G3: exponential backoff (6 h, 12 h, 24 h ...). The exponent is the larger of the failure streak and the number of
     // earlier attempts without new feedback, so a task that keeps coming back unchanged (OK runs, no board progress) waits
     // longer each time instead of a flat retryAfterHours.

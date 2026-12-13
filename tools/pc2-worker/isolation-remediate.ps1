@@ -194,8 +194,11 @@ if ($TestRoot) {
   if (-not $admin) { $problems.Add('not running as Administrator') }
 }
 # Always, test mode included: the worker must stay off while permissions change.
-$t = Get-ScheduledTask -TaskName "MuseOps-${Machine}Worker" -ErrorAction SilentlyContinue
-if ($t -and "$($t.State)" -ne 'Disabled') { $problems.Add("the worker task is $($t.State); it must stay Disabled during this change") }
+# Both the isolated worker's task and the owner's own MuseOps-<PC>Worker (2026-12-11 naming).
+foreach ($tn in "MuseOps-${Machine}Worker-Isolated", "MuseOps-${Machine}Worker") {
+  $t = Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue
+  if ($t -and "$($t.State)" -ne 'Disabled') { $problems.Add("the worker task $tn is $($t.State); it must stay Disabled during this change") }
+}
 try { $workerSid = Resolve-Sid $cfg.worker } catch { $problems.Add("worker account $($cfg.worker) not found") }
 try { $codexSid = Resolve-Sid $cfg.codexGroup } catch { $problems.Add("group $($cfg.codexGroup) not found") }
 $everyone = 'S-1-1-0'
