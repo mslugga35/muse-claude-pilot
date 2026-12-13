@@ -10,12 +10,12 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
-import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer } from './isolation.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -250,7 +250,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // child, so that case keeps waiting for the full limit.
   const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home) });
   const running = !lock;
-  let openRows = []; let boardRows = null;
+  let openRows = []; let boardRows = null; let boardIds = [];
   try {
     if (!paused && !running) {
       if (!env.CROSSWALK_POLLER_KEY) { log(home, 'CHECK', { outcome: 'CONFIG_ERROR', reason: 'key missing from environment' }); return { outcome: 'CONFIG_ERROR' }; }
@@ -277,6 +277,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       }
     }
     if (cfg.reviewOnly && openRows.length) {
+      boardIds = openRows.map((t) => String(t?.id || '')); // all of them, also the reviews hidden below
       const r = await hideUnreachable(openRows, cfg, canSee);
       openRows = r.rows;
       if (r.hidden.length) log(home, 'REVIEW_UNREACHABLE', { tasks: r.hidden, note: 'GitHub does not show this worker the pull request; checked again next time' });
@@ -301,7 +302,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     if (cfg.maxCpuPercent) { // measured only when a run is about to start
       const cpu = await cpuImpl();
-      if (cpu > cfg.maxCpuPercent) {
+      // A busy processor may delay work, not cancel it: after maxCpuWaitMinutes the run starts anyway. It mostly waits for the network;
+      // the memory limits, which protect the owner's programs, still apply to the second.
+      if (cpu > cfg.maxCpuPercent && cfg.maxCpuWaitMinutes && cpuWaitMinutes(state, now) >= cfg.maxCpuWaitMinutes) log(home, 'CPU_WAIT_OVER', { cpu, waited: Math.round(cpuWaitMinutes(state, now)) });
+      else if (cpu > cfg.maxCpuPercent) {
         log(home, 'CHECK', { outcome: 'CPU_BUSY', cpu, max: cfg.maxCpuPercent, open: d.open });
         try { saveState(home, recordSkip(loadState(home), 'CPU_BUSY', now)); } catch { /* reporting only */ }
         return { outcome: 'CPU_BUSY' };
@@ -312,7 +316,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
     const row = openRows.find((t) => t?.id === d.taskId);
-    if (dev || (cfg.reviewOnly && row && isUnassigned(row))) {
+    const scope = cfg.reviewOnly && row ? taskScope(row, cfg.repos) : null;
+    if (cfg.reviewOnly && row) {
       try {
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
@@ -324,15 +329,22 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         }
       } catch (e) {
         const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: e.message === LOST ? 'CLAIM_LOST' : 'SPAWN_FAILED' });
+        // Someone else has it: not a try of ours, so it costs no attempt.
+        if (e.message === LOST) { if (state.attempts?.[d.taskId]) s.attempts[d.taskId] = state.attempts[d.taskId]; else delete s.attempts[d.taskId]; }
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
         if (e.message !== LOST) try { // a refused task is blocked; any other trouble gives the task back to the shared queue
           const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-          if ([ALREADY, ISOLATED].includes(e.message)) await cw.blockTask(d.taskId, e.message); else await cw.releaseTask(d.taskId);
+          if ([ALREADY, ISOLATED].includes(e.message)) await cw.blockTask(d.taskId, e.message);
+          else if (isUnassigned(row)) await cw.releaseTask(d.taskId); // never for an assigned task: release drops its assignee
         } catch { /* the lease runs out by itself */ }
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, repo: reviewRepo(d.title) });
+    const notices = cfg.reviewOnly && row ? runNotices({ board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
+    // Posted first, but a slow board may hold the work up by 5 seconds at most.
+    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds });
+    notices?.stop();
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -358,6 +370,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
+    await notices?.ended(res);
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
@@ -435,10 +448,11 @@ export function writeBoardMcpConfig(home) {
 }
 
 /** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
-export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '') {
+export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '', replyTo = '', self = '', otherIds = []) {
+  const ids = otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId).slice(-700); // oldest first on the board: past the limit the newest stay
   const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
   if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
-  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') + (replyTarget(replyTo) ? ` --reply-to "${replyTarget(replyTo)}"` : '') + (/^[\w ()]{1,40}$/.test(self) ? ` --self "${self}"` : '') + (ids.length ? ` --other-tasks ${ids.join(',')}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   return file;
@@ -469,13 +483,39 @@ export function devToolArgs() {
   return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write', '--allowedTools', 'Edit(./**)'];
 }
 
-function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, repo = '' }) {
+const waitedMinutes = (t, now) => Math.max(0, Math.round((now - (Date.parse(t.updated_at || t.created_at || '') || now)) / 60000));
+/**
+ * Pickup, progress and end notices (owner 2026-12-12: automatic acknowledgment, progress and completion reporting). Written by fixed
+ * code, so they arrive even when the AI run fails, and the end notice states what the BOARD says, not what the run claims.
+ * Best effort: a notice that cannot be posted is logged and never stops the work.
+ */
+export function runNotices({ board, home, machine, taskId, startedAt, everyMs }) {
+  const run = String(startedAt);
+  const say = async (kind, text, key = run) => {
+    try { if (!(await (await board()).postNotice({ kind, machine, taskId, run: key, text }))) throw new Error('refused'); } catch (e) { log(home, 'NOTICE_FAILED', { taskId, kind, error: String(e.message).slice(0, 80) }); }
+  };
+  const minutes = () => Math.round((Date.now() - startedAt) / 60000);
+  let n = 0;
+  const timer = everyMs > 0 ? setInterval(() => { n += 1; say('PROGRESS', `still running after ${minutes()} min`, `${run}-${n}`); }, everyMs) : null;
+  timer?.unref?.();
+  return {
+    ack: (text) => say('ACK', text),
+    stop: () => clearInterval(timer),
+    ended: async (res) => {
+      let state = 'task state could not be read';
+      try { const t = await (await board()).getTask(taskId); if (t) state = t.status === 'done' ? 'task closed' : t.blocked ? 'task blocked, see its note' : 'task still OPEN, not finished'; } catch { /* said so */ }
+      await say('ENDED', `run ${String(res.outcome).toLowerCase().replace(/_/g, ' ')} after ${res.seconds ?? 0} s; ${state}`);
+    },
+  };
+}
+
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [] }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
-  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName } : { unknownName }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general } : { unknownName }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
