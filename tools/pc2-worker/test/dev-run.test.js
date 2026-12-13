@@ -206,7 +206,8 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
     reset(); details = 'Update the WJG form'; await go({}, 'abc130');
     assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim', 'block'], 0], 'employer text in the details'); details = 'More';
     reset(); yours = false; await go({}, 'abc125');
-    assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')).runs.at(-1).outcome, 'CLAIM_LOST');
+    const lost = JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8'));
+    assert.deepEqual([lost.runs, Object.keys(lost.claimLost)], [[], ['abc125']], 'remembered, not counted as a run');
     assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim'], 0], 'taken by the other PC: no copy, no AI run');
     reset(); await go({}, 'abc126', '[REVIEW] mslugga35/thehiddenbag#3 @abcdef1', { for: '' });
     assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim'], 0], 'an unassigned review is claimed by code too');

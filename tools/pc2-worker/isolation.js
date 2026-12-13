@@ -64,14 +64,15 @@ export function parseDevTask(title, repos) {
  *   review   [REVIEW] <listed repo>#n: reads that repo, posts a verdict
  *   dev      [DEV] <listed repo>: edits a throwaway copy, no shell, no board
  *   general  everything else: the board, plus read-only GitHub for the ONE listed repo the task names (none or several = no repo)
- * null = refused: it asks for a review or development in a repo this worker does not have.
+ * null = refused: it asks for a review or development, but names no repo this worker has. A general run has no shell, no file edits and no
+ * board files, so it could only end blocked (2026-12-13: PC2 blocked such tasks that way, e.g. "[DEV] pickleballcourts-app#8: ...").
  */
 export function taskScope(task, repos) {
   const title = String(task?.title || '');
   const dev = parseDevTask(title, repos);
   if (dev) return { kind: 'dev', repo: dev.repo };
   if (reviewAllowed(title, repos)) return { kind: 'review', repo: reviewRepo(title) };
-  if (/^\s*\[(DEV|REVIEW)\]\s+mslugga35\//i.test(title)) return null;
+  if (/^\s*\[(DEV|REVIEW)\b/i.test(title)) return null;
   const named = new Set([...`${title}\n${task?.details || ''}`.matchAll(/mslugga35\/([A-Za-z0-9][\w.-]*)/g)].map((m) => m[1].replace(/\.+$/, '').replace(/\.git$/, '').toLowerCase()));
   const listed = (repos || []).filter((r) => repoOk(r) && named.has(r.toLowerCase()));
   return { kind: 'general', repo: named.size === 1 && listed.length === 1 ? listed[0] : '' };

@@ -526,5 +526,5 @@ test('trust: tasks from the owner account labelled lilSlug (Muse) or Claude are 
   const st = { runs: [{ taskId: 'zz', startedAt: new Date(+NOON - 60000).toISOString() }], attempts: {} };
   fs.writeFileSync(path.join(h, 'state.json'), JSON.stringify(st));
   await checkOnce({ home: h, now: NOON, env, spawnImpl: fakeSpawn(0).impl, readTasks: async () => [task('g1', { via: 'Grok Bot' })] });
-  assert.match(fs.readFileSync(path.join(h, 'worker.log'), 'utf8'), /"refused":\[\{"id":"g1","by":"you","via":"Grok Bot"\}\]/);
+  assert.match(fs.readFileSync(path.join(h, 'worker.log'), 'utf8'), /"refused":\[\{"id":"g1","by":"you","via":"Grok Bot","why":"SENDER"\}\]/);
 });

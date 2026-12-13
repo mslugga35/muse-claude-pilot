@@ -67,6 +67,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   // After a clean run (EXITED_OK, ended) the next one may start this soon after it ENDED: 12-03 accounting showed the flat
   // 10-min gap idled PC2 ~3.3 h/day with ~3-min runs and tasks waiting. Budget is still guarded by usageCeiling + fuse.
   minGapAfterOkMinutes: 2,
+  claimLostMinutes: 30, // a task another agent holds is passed over this long, then asked for again
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
   maxAttemptsPerTask: 3, // then it is left for Muse/owner with the evidence already on the board
   progressMinutes: 10, // a progress notice this often while a run is going
@@ -110,13 +111,25 @@ export function circuitState(state, now, cfg = WORKER_DEFAULTS) {
   return now < until ? { open: true, until: new Date(until).toISOString() } : { open: false };
 }
 
-/** Open tasks addressed to the harness, oldest first. */
-/** Open tasks addressed to the harness that the trust filter refuses, so a refusal is logged, never silent (L-017). */
+/**
+ * Why an open task addressed to this worker is not taken. SENDER = the trust filter (account or label). The others are not about
+ * trust: EMPLOYER = isolation, SCOPE = its kind or repository is outside this worker's tools, OLD = a general task last changed
+ * before the worker could take any title (changing it hands it over).
+ */
+function refusalReason(t, cfg) {
+  if (isEmployerTask(t)) return 'EMPLOYER';
+  const by = cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase());
+  const via = cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t);
+  if (!by || !via) return 'SENDER';
+  return cfg.reviewOnly && taskScope(t, cfg.repos)?.kind === 'general' && !isCurrent(t, cfg) ? 'OLD' : 'SCOPE';
+}
+
+/** Open tasks addressed to the harness that it does not take, each with the reason, so a refusal is logged, never silent (L-017). */
 export function refusedTasks(openRows, cfg = WORKER_DEFAULTS) {
   const kept = new Set(harnessTasks(openRows, cfg).map((t) => t.id));
   return (openRows || [])
     .filter((t) => t && t.status === 'open' && isOurs(t.for, cfg) && !kept.has(t.id))
-    .map((t) => ({ id: String(t.id).slice(0, 20), by: String(t.by || '').slice(0, 40), via: String(t.via || '').slice(0, 40) }));
+    .map((t) => ({ id: String(t.id).slice(0, 20), by: String(t.by || '').slice(0, 40), via: String(t.via || '').slice(0, 40), why: refusalReason(t, cfg) }));
 }
 
 /** Open tasks that name this machine but another agent on it (a session, Codex): not ours to claim, logged so they never stall silently. */
@@ -614,7 +627,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   if (circuit.open) return { action: 'SKIP', reason: 'CIRCUIT_OPEN', until: circuit.until };
   // Parked (board-blocked) rows come out BEFORE title de-dupe, so a parked old copy never hides a workable newer one.
   const trusted = harnessTasks(openRows, cfg);
-  const parked = trusted.map((t) => [t.id, notBeforeSkip(t, now) || boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
+  const parked = trusted.map((t) => [t.id, claimLostSkip(state, t.id, now, cfg) || notBeforeSkip(t, now) || boardBlockedSkip(t, boardRows, now, state, cfg)]).filter(([, r]) => r);
   const all = dropDuplicateTitles(trusted.filter((t) => !parked.some(([id]) => id === t.id)));
   const skipped = [...parked, ...all.map((t) => [t.id, boardRows ? boardSkip(t, boardRows, now) : null]).filter(([, r]) => r)];
   const ready = all.filter((t) => !skipped.some(([id]) => id === t.id));
@@ -712,6 +725,26 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   const match = isUnassigned(pick) ? 'exact' : matchName(pick.for, cfg);
   const named = match === 'exact' ? undefined : { match, for: String(pick.for).slice(0, 80) };
   return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, blocked: blockedAll, named };
+}
+
+/** HELD_BY_ANOTHER while a lost claim on this task is recent, else null. An unreadable or future time never hides a task. */
+export function claimLostSkip(state, taskId, now, cfg = WORKER_DEFAULTS) {
+  const at = Object.hasOwn(state.claimLost || {}, taskId) ? Date.parse(state.claimLost[taskId]) : NaN;
+  return now - at >= 0 && now - at < cfg.claimLostMinutes * MIN ? 'HELD_BY_ANOTHER' : null;
+}
+
+/**
+ * Another agent holds the task, so nothing ran: take back what recordStart wrote (the run and the attempt) and remember the task.
+ * Left in runs, it looked like an unfinished run: the long gap applied, then the same oldest task was asked for again, and one held
+ * task kept every other task waiting (PC2, 2026-12-13). before = the state from before recordStart. Pure.
+ */
+export function recordClaimLost(state, before, taskId, now, cfg = WORKER_DEFAULTS) {
+  const runs = [...(state.runs || [])];
+  if (runs.length && runs[runs.length - 1].taskId === taskId && !runs[runs.length - 1].outcome) runs.pop();
+  const attempts = { ...(state.attempts || {}) };
+  if (before.attempts?.[taskId]) attempts[taskId] = before.attempts[taskId]; else delete attempts[taskId];
+  const recent = Object.entries(state.claimLost || {}).filter(([id]) => claimLostSkip(state, id, now, cfg));
+  return { ...state, runs, attempts, claimLost: { ...Object.fromEntries(recent), [taskId]: now.toISOString() } };
 }
 
 /** Record a run start in state (pure: returns a new state). */
