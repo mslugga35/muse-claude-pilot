@@ -27,6 +27,13 @@ function log(home, event, data = {}) {
   try { if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`); } catch { /* no log yet */ }
   fs.appendFileSync(file, `${line}\n`);
 }
+/** Certain that no run is open: no state file yet, or a readable one whose last run has ended. Anything unreadable = not certain. */
+export function noOpenRun(home) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(home, 'state.json'), 'utf8'); } catch (e) { return e.code === 'ENOENT'; }
+  try { const { runs } = JSON.parse(raw); return Array.isArray(runs) && (!runs.length || Boolean(runs.at(-1)?.endedAt)); } catch { return false; }
+}
+
 function loadState(home) {
   try { return JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')); } catch { return { runs: [], attempts: {} }; }
 }
@@ -121,12 +128,17 @@ async function devBoard({ key, fetchImpl }) {
   await cw.connect();
   return cw;
 }
-/** Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment. */
+/**
+ * Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment.
+ * true / false, or 'timeout' when the PC was too slow to find out: that says nothing about access.
+ */
+export const GH_LOOKUP_MS = 45000;
+export const ghVerdict = (e) => (e ? (e.killed ? 'timeout' : false) : true);
 function ghCanSee(repo, n) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/CROSSWALK_|OAUTH_TOKEN/i.test(k)) delete env[k];
   return new Promise((resolve) => {
-    execFile('gh', ['api', '--method', 'GET', '--silent', `repos/mslugga35/${repo}/pulls/${n}`], { env, timeout: 15000, windowsHide: true, shell: false }, (e) => resolve(!e));
+    execFile('gh', ['api', '--method', 'GET', '--silent', `repos/mslugga35/${repo}/pulls/${n}`], { env, timeout: GH_LOOKUP_MS, windowsHide: true, shell: false }, (e) => resolve(ghVerdict(e)));
   });
 }
 /**
@@ -134,12 +146,42 @@ function ghCanSee(repo, n) {
  * 6 h wait). No attempt is recorded, so the review starts by itself on the first check after access is fixed. Max 5 looked up.
  */
 export async function hideUnreachable(rows, cfg, canSee = ghCanSee) {
-  const hidden = [];
-  for (const t of harnessTasks(rows, cfg).slice(0, 5)) {
+  const hidden = []; const slow = []; let lookups = 0;
+  for (const t of harnessTasks(rows, cfg)) {
     const m = /^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#(\d{1,6})\b/i.exec(t.title);
-    if (m && !(await canSee(m[1], m[2]))) hidden.push(t.id);
+    if (!m) continue;
+    // After one timeout the others would only wait as long, so ALL remaining reviews count as unknown: none starts unchecked.
+    if (slow.length) { slow.push(t.id); continue; }
+    if (lookups >= 5) break;
+    lookups += 1;
+    const seen = await canSee(m[1], m[2]);
+    if (seen === 'timeout') slow.push(t.id); else if (!seen) hidden.push(t.id);
   }
-  return { rows: rows.filter((t) => !hidden.includes(t?.id)), hidden };
+  return { rows: rows.filter((t) => !hidden.includes(t?.id) && !slow.includes(t?.id)), hidden, slow };
+}
+
+/**
+ * The rest of a capped board (2026-12-12: 218 open tasks, so PC1's worker never saw most of its own). Adds every open task the
+ * first read missed to `open` and clears `truncated` ONLY when the last page was reached. Any error, a repeated cursor or the
+ * page limit keeps what was read and leaves `truncated` set, so a partial board is still logged as partial. Adds rows only:
+ * the trust, name and repo filters in harnessTasks still decide what is worked.
+ */
+export const MAX_TASK_PAGES = 10;
+export async function readMoreTasks(cw, open) {
+  const seen = new Set(open.map((t) => t.id));
+  const cursors = new Set();
+  let cursor;
+  for (let page = 0; page < MAX_TASK_PAGES; page += 1) {
+    let out;
+    try { out = await cw.taskPage(POLLER.crosswalk, cursor); } catch { return open; }
+    if (!out || !Array.isArray(out.open)) return open;
+    for (const t of boardOpenRows(out)) if (!seen.has(t.id)) { seen.add(t.id); open.push(t); }
+    if (out.next_cursor === undefined || out.next_cursor === null) { delete open.truncated; return open; }
+    cursor = String(out.next_cursor);
+    if (cursors.has(cursor)) return open;
+    cursors.add(cursor);
+  }
+  return open;
 }
 
 export async function readOpenTasks({ key, fetchImpl = fetch }) {
@@ -147,6 +189,7 @@ export async function readOpenTasks({ key, fetchImpl = fetch }) {
   await cw.connect();
   const out = JSON.parse(await cw.call('read', { action: 'all', crosswalk: `${POLLER.crosswalk}/tasks`, peek: true, scope: 'agent', budget_tokens: 12000 }));
   const open = boardOpenRows(out);
+  if (open.truncated) await readMoreTasks(cw, open);
   // Posts are read only when a harness task is open, so an empty queue costs one small read and no LLM call.
   const rows = open.length || open.truncated ? await cw.boardRows(POLLER.crosswalk, 3) : [];
   for (const id of taskPointers(rows, open)) {
@@ -202,7 +245,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
   // Lock held for the whole run, so two runs can never overlap. Stale only after the longer of the run timeout and the
   // scheduled task's own time limit, plus 10 min: a live run is never taken over.
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000);
+  // A check that died (crash, power, Task Scheduler) leaves its lock behind. If its process is gone AND no task run was open, take
+  // over at once (12-12: one dead check silenced PC1). A run recorded as started but not ended may still have a live Claude
+  // child, so that case keeps waiting for the full limit.
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home) });
   const running = !lock;
   let openRows = []; let boardRows = null;
   try {
@@ -234,6 +280,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       const r = await hideUnreachable(openRows, cfg, canSee);
       openRows = r.rows;
       if (r.hidden.length) log(home, 'REVIEW_UNREACHABLE', { tasks: r.hidden, note: 'GitHub does not show this worker the pull request; checked again next time' });
+      if (r.slow.length) log(home, 'REVIEW_CHECK_TIMEOUT', { tasks: r.slow, note: 'GitHub lookup did not finish in time (PC busy); access unknown, checked again next time' });
     }
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
