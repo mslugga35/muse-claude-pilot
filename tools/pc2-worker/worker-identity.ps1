@@ -491,8 +491,15 @@ try {
   }
   $lines = @($r.out -split "`r?`n" | Where-Object { $_ })
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
-  # LOOPBACK-AUTH (a local service port that refuses data without sign-in) is a pass and is shown below; LOOPBACK-OPEN fails.
-  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  # Local service ports: LOOPBACK-OPEN and LOOPBACK-UNPROBED fail; LOOPBACK-HEALTH/CHECKED are shown below. Every address
+  # bound to the ports (listed here, as admin) must have its LOOPBACK-CHECKED line from the worker, or the proof fails.
+  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  try {
+    $lbV4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
+    $lbV6 = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
+    $lbTargets = Get-LoopbackTargets -Listeners (Get-LoopbackListeners) -LocalIPv4 $lbV4 -LocalIPv6 $lbV6 -ServeHost ${function:Get-TailscaleServeHost}
+    foreach ($m in @(Get-LoopbackMissing $lines $lbTargets)) { $bad += "local service address not probed by the worker: $m" }
+  } catch { $bad += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
   if ($sharedCache.Count -and @($cacheProbes | Where-Object { $_ -like 'write|*' }).Count -lt 1) { $bad += 'shader cache set aside without a full-path write probe' }
   if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }

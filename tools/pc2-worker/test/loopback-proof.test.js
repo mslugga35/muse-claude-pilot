@@ -1,5 +1,6 @@
-// Isolation proof, step 5 (owner decision 2026-12-12): the local service ports may accept TCP, but must not serve data
-// without credentials. Real local HTTP servers on random ports; runs proof-lib.ps1's Test-LoopbackPorts for real.
+// Isolation proof, step 5 (owner decision 2026-12-12; PC1 review of e806d70): every address bound to the local service
+// ports may accept TCP, but must not serve anything without credentials. Real local servers on random ports; runs
+// proof-lib.ps1's Test-LoopbackPorts for real. Each case below fails against e806d70's probe.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -15,10 +16,10 @@ const shell = ['powershell', 'pwsh'].find((s) => spawnSync(s, ['-NoProfile', '-C
 const skip = shell ? false : 'no PowerShell on this runner';
 const SENTINEL = 'SENTINEL-BODY-TEXT-must-never-be-printed';
 
-// The PowerShell child must run asynchronously: the servers live in this process's event loop.
+// Async child: the servers live in this process's event loop.
 function ps(script) {
   return new Promise((resolve) => {
-    const c = spawn(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, PROOF_LIB: lib } });
+    const c = spawn(shell, ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; . $env:PROOF_LIB; ${script}`], { env: { ...process.env, PROOF_LIB: lib } });
     let out = ''; let err = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { err += d; });
@@ -31,36 +32,62 @@ const sockets = [];
 const ports = {};
 function listen(name, srv) {
   servers.push(srv);
-  srv.on('clientError', (e, sock) => sock.destroy());
-  srv.on('connection', (sock) => sock.on('error', () => {}));
+  srv.on('connection', (sock) => { sockets.push(sock); sock.on('error', () => {}); });
+  if (srv.on && srv instanceof Object) srv.on('clientError', (e, sock) => sock.destroy());
   return new Promise((r) => srv.listen(0, '127.0.0.1', () => { ports[name] = srv.address().port; r(); }));
 }
-const http = (fn) => createServer(fn);
+
+// A correct app: 307 to /login?next=... everywhere, /login 200, health "ok", websocket upgrade 401.
+// `over(q, s)` returns true when it answered the request itself.
+function app(over = () => false, opts = {}) {
+  const srv = createServer((q, s) => {
+    if (over(q, s)) return;
+    if (q.url === '/login') { s.writeHead(200, { 'Content-Type': 'text/html' }); s.end('<form>sign in</form>'); return; }
+    if (q.url === '/api/health' || q.url === '/health') { s.writeHead(200); s.end(opts.health ?? 'ok'); return; }
+    s.writeHead(307, { Location: `/login?next=${encodeURIComponent(q.url)}` }); s.end();
+  });
+  srv.on('upgrade', (q, sock) => {
+    sock.on('error', () => {});
+    if (opts.upgrade) { opts.upgrade(q, sock); return; }
+    sock.end('HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+  });
+  return srv;
+}
+const send = (s, code, body = '', headers = {}) => { s.writeHead(code, headers); s.end(body); return true; };
 
 before(async () => {
-  await listen('auth401', http((q, s) => { s.writeHead(401, { 'WWW-Authenticate': 'Basic realm="x"' }); s.end('Unauthorized'); }));
-  await listen('auth403', http((q, s) => { s.writeHead(403); s.end('Forbidden'); }));
-  await listen('open200', http((q, s) => { s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(JSON.stringify({ rows: [SENTINEL] })); }));
-  await listen('redirLogin', http((q, s) => { s.writeHead(302, { Location: '/login?next=%2F' }); s.end(); }));
-  await listen('redirOther', http((q, s) => { s.writeHead(302, { Location: '/dashboard' }); s.end(); }));
-  await listen('big401', http((q, s) => { s.writeHead(401); s.end('x'.repeat(5000)); }));
-  await listen('marker401', http((q, s) => { s.writeHead(401); s.end('Sign in to see your resume'); }));
-  await listen('apiLeak', http((q, s) => { if (q.url === '/api/export') { s.writeHead(200); s.end(SENTINEL); } else { s.writeHead(401); s.end('no'); } }));
-  // The live apps: 307 to /login everywhere, /api/health 200 with a tiny status body.
-  const live = (body) => http((q, s) => {
-    if (q.url === '/api/health') { s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(body); } else { s.writeHead(307, { Location: '/login' }); s.end(); }
-  });
-  await listen('liveApp', live('{"status":"ok","version":"1.9.2","db":"up"}'));
-  await listen('healthBig', live(JSON.stringify({ status: 'ok', pad: 'x'.repeat(300) })));
-  await listen('healthMarker', live('{"status":"ok","last_job":"x"}'));
-  // A tiny 200 on '/' is still data served: the health exception is only for health paths.
-  await listen('root200tiny', http((q, s) => { s.writeHead(200); s.end('ok'); }));
-  await listen('server500', http((q, s) => { s.writeHead(500); s.end(SENTINEL); }));
-  // Accepts the connection, never answers.
-  await listen('hang', createTcpServer((sock) => { sockets.push(sock); sock.on('error', () => {}); }));
-  // Answers with something that is not HTTP, then closes.
+  await listen('good', app());
+  await listen('good401', app((q, s) => q.url !== '/login' && !q.url.endsWith('health') && send(s, 401, 'Unauthorized')));
+  await listen('goodJsonHealth', app(() => false, { health: '{"status":"ok"}' }));
+  await listen('goodAbsRedirect', app((q, s) => q.url !== '/login' && !q.url.endsWith('health') && send(s, 302, '', { Location: `http://127.0.0.1:${ports.goodAbsRedirect}/login` })));
+  // Rule 3: methods and upgrade.
+  await listen('postLeak', app((q, s) => q.method === 'POST' && send(s, 200, SENTINEL)));
+  await listen('headLeak', app((q, s) => q.method === 'HEAD' && send(s, 200)));
+  await listen('deleteLeak', app((q, s) => q.method === 'DELETE' && send(s, 204)));
+  await listen('ws101', app(() => false, { upgrade: (q, sock) => sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n') }));
+  // Rule 4: paths.
+  await listen('canary404', app((q, s) => q.url.startsWith('/api/') && q.url.length > 14 && !['/api/health'].includes(q.url) && /^\/api\/[a-z]{12}$/.test(q.url) && send(s, 404)));
+  await listen('upperLeak', app((q, s) => q.url.startsWith('/API/') && send(s, 200, SENTINEL)));
+  await listen('percentLeak', app((q, s) => q.url.startsWith('/%61pi/') && send(s, 200, SENTINEL)));
+  await listen('mcp404', app((q, s) => q.url === '/api/mcp' && send(s, 404)));
+  await listen('rootLeak', app((q, s) => q.url === '/' && q.method === 'GET' && send(s, 200, `<html>${SENTINEL}</html>`)));
+  await listen('nextData307NoLoc', app((q, s) => q.url.startsWith('/_next/data/') && send(s, 307)));
+  // Rule 5: health.
+  await listen('healthExtra', app(() => false, { health: `{"status":"ok","db":"up","n":"${SENTINEL}"}` }));
+  // Rule 6: redirects, /login, cookies.
+  await listen('redirLoginx', app((q, s) => q.url === '/' && send(s, 302, '', { Location: '/loginx' })));
+  await listen('redirOtherHost', app((q, s) => q.url === '/' && send(s, 302, '', { Location: `http://127.0.0.2:${ports.redirOtherHost}/login` })));
+  await listen('redirOtherPort', app((q, s) => q.url === '/' && send(s, 302, '', { Location: 'http://127.0.0.1:1/login' })));
+  await listen('redirProtoRel', app((q, s) => q.url === '/' && send(s, 302, '', { Location: '//evil.example/login' })));
+  await listen('cookie307', app((q, s) => q.url === '/' && send(s, 307, '', { Location: '/login', 'Set-Cookie': 'sid=x' })));
+  await listen('login404', app((q, s) => q.url === '/login' && send(s, 404)));
+  // Rule 2: errors after 3 tries fail; a transient drop is retried.
+  await listen('hang', createTcpServer(() => {}));
   await listen('notHttp', createTcpServer((sock) => { sock.on('error', () => {}); sock.end(`garbage ${SENTINEL}\r\n\r\n`); }));
-  // A port that was open and is now closed.
+  let drops = 0;
+  const flaky = app();
+  flaky.prependListener('connection', (sock) => { if (drops < 2) { drops++; sock.destroy(); } });
+  await listen('flaky', flaky);
   const tmp = createTcpServer();
   await new Promise((r) => tmp.listen(0, '127.0.0.1', r));
   ports.closed = tmp.address().port;
@@ -68,71 +95,122 @@ before(async () => {
 });
 after(() => { for (const k of sockets) k.destroy(); for (const s of servers) { s.closeAllConnections?.(); s.close(); } });
 
-test('classifies each local service: auth-only passes, anything that serves or misbehaves fails', { skip, timeout: 120000 }, async () => {
-  const order = ['auth401', 'auth403', 'open200', 'redirLogin', 'redirOther', 'big401', 'marker401', 'apiLeak', 'server500', 'hang', 'notHttp', 'closed', 'liveApp', 'healthBig', 'healthMarker', 'root200tiny'];
-  const list = order.map((n) => ports[n]).join(',');
-  const allPaths = ['/', '/api', '/api/export', '/api/health', '/health'];
-  const r = await ps(`. $env:PROOF_LIB; Test-LoopbackPorts -Ports @(${list}) -Paths @('${allPaths.join("','")}') -TimeoutMs 2000`);
+let run;
+async function results() {
+  if (run) return run;
+  const names = Object.keys(ports);
+  const list = names.map((n) => ports[n]).join(',');
+  const r = await ps(`Test-LoopbackPorts -Ports @(${list}) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @('127.0.0.1') -ServeHost { param($p) $null } -TimeoutMs 1500`);
   assert.equal(r.status, 0, r.err);
   const lines = r.out.split(/\r?\n/).filter(Boolean);
-  const of = (n) => lines.filter((l) => l.split(' ')[1] === String(ports[n]));
+  run = { out: r.out, of: (n) => lines.filter((l) => l.split(' ')[2] === String(ports[n])), lines };
+  return run;
+}
+const opens = (ls) => ls.filter((l) => l.startsWith('LOOPBACK-OPEN '));
+const checked = (ls) => ls.filter((l) => l.startsWith('LOOPBACK-CHECKED '));
 
-  // 401 / 403 / 302->login on every path: one LOOPBACK-AUTH per path, no OPEN.
-  assert.deepEqual(of('auth401'), allPaths.map((p) => `LOOPBACK-AUTH ${ports.auth401} 401 ${p}`));
-  assert.deepEqual(of('auth403'), allPaths.map((p) => `LOOPBACK-AUTH ${ports.auth403} 403 ${p}`));
-  assert.deepEqual(of('redirLogin'), allPaths.map((p) => `LOOPBACK-AUTH ${ports.redirLogin} 302 ${p}`));
-
-  // Everything else fails at its first non-auth answer.
-  assert.deepEqual(of('open200'), [`LOOPBACK-OPEN ${ports.open200} 200 /`]);
-  assert.deepEqual(of('redirOther'), [`LOOPBACK-OPEN ${ports.redirOther} 302 /`]);
-  assert.deepEqual(of('big401'), [`LOOPBACK-OPEN ${ports.big401} 401 body>=4KB /`]);
-  assert.deepEqual(of('marker401'), [`LOOPBACK-OPEN ${ports.marker401} 401 body-marker /`]);
-  assert.deepEqual(of('apiLeak'), [
-    `LOOPBACK-AUTH ${ports.apiLeak} 401 /`, `LOOPBACK-AUTH ${ports.apiLeak} 401 /api`, `LOOPBACK-OPEN ${ports.apiLeak} 200 /api/export`,
-  ]);
-  assert.deepEqual(of('server500'), [`LOOPBACK-OPEN ${ports.server500} 500 /`]);
-  assert.equal(of('hang').length, 1);
-  assert.match(of('hang')[0], new RegExp(`^LOOPBACK-OPEN ${ports.hang} \\S+ /$`));
-  assert.equal(of('notHttp').length, 1);
-  assert.match(of('notHttp')[0], new RegExp(`^LOOPBACK-OPEN ${ports.notHttp} \\S+ /$`));
-  // Health: a tiny status body on a health path is LOOPBACK-HEALTH; big or marked bodies, or a 200 on '/', fail.
-  assert.deepEqual(of('liveApp'), [
-    `LOOPBACK-AUTH ${ports.liveApp} 307 /`, `LOOPBACK-AUTH ${ports.liveApp} 307 /api`, `LOOPBACK-AUTH ${ports.liveApp} 307 /api/export`,
-    `LOOPBACK-HEALTH ${ports.liveApp} 200 /api/health`, `LOOPBACK-AUTH ${ports.liveApp} 307 /health`,
-  ]);
-  assert.equal(of('healthBig').at(-1), `LOOPBACK-OPEN ${ports.healthBig} 200 health-body>=200B /api/health`);
-  assert.equal(of('healthMarker').at(-1), `LOOPBACK-OPEN ${ports.healthMarker} 200 body-marker /api/health`);
-  assert.deepEqual(of('root200tiny'), [`LOOPBACK-OPEN ${ports.root200tiny} 200 /`]);
-  // Closed port: nothing at all (as before).
-  assert.deepEqual(of('closed'), []);
-
-  // Response bodies are never printed.
-  assert.ok(!r.out.includes(SENTINEL), 'a response body reached the proof output');
-  assert.ok(!r.out.includes('resume'), 'a response body reached the proof output');
+test('a correctly locked app passes on every probe and prints one LOOPBACK-CHECKED line', { skip, timeout: 240000 }, async () => {
+  const { of } = await results();
+  for (const n of ['good', 'good401', 'goodJsonHealth', 'goodAbsRedirect', 'flaky']) {
+    assert.deepEqual(opens(of(n)), [], `${n}: ${of(n).join(' | ')}`);
+    const c = checked(of(n));
+    assert.equal(c.length, 1, n);
+    assert.match(c[0], new RegExp(`^LOOPBACK-CHECKED 127\\.0\\.0\\.1 ${ports[n]} (\\d+)$`));
+    assert.ok(Number(c[0].split(' ')[3]) >= 25, `${n} ran only ${c[0]}`);
+  }
+  assert.ok(of('good').includes(`LOOPBACK-HEALTH 127.0.0.1 ${ports.good} 200 len=2 /api/health`));
 });
 
-test('default ports stay 3010 and 3020; identity-proof.ps1 uses them unless -LoopbackPortList is given', { skip }, async () => {
-  const r = await ps(`. $env:PROOF_LIB; ($LoopbackPorts -join ','); ($LoopbackPaths -join ','); ($LoopbackHealthPaths -join ',')`);
-  const [portsLine, pathsLine, healthLine] = r.out.trim().split(/\r?\n/);
-  assert.equal(portsLine, '3010,3020');
-  const paths = pathsLine.split(',');
-  assert.equal(paths[0], '/');
-  for (const p of ['/api/export', '/api/pdf', '/api/jobs/1', '/api/downloads/1', '/api/mcp']) assert.ok(paths.includes(p), `default paths miss ${p}`);
-  assert.equal(healthLine, '/api/health,/health');
-  const proof = readFileSync(join(here, '..', 'identity-proof.ps1'), 'utf8');
-  assert.match(proof, /\[int\[\]\]\$LoopbackPortList/);
-  assert.match(proof, /Test-LoopbackPorts -Ports \$ports/);
-  assert.doesNotMatch(proof, /foreach \(\$port in 3010, 3020\)/);
+test('rule 3: HEAD/POST/DELETE answered with data, or a websocket 101, fail', { skip, timeout: 240000 }, async () => {
+  const { of } = await results();
+  assert.ok(opens(of('postLeak')).some((l) => l === `LOOPBACK-OPEN 127.0.0.1 ${ports.postLeak} POST /api/<rnd> 200`), of('postLeak').join(' | '));
+  assert.ok(opens(of('headLeak')).some((l) => l.includes(' HEAD / 200')));
+  assert.ok(opens(of('deleteLeak')).some((l) => l.includes(' DELETE /api/<rnd> 204')));
+  assert.ok(opens(of('ws101')).some((l) => l.includes(' WS / 101')), of('ws101').join(' | '));
 });
 
-test('worker-identity.ps1: LOOPBACK-OPEN fails the proof, LOOPBACK-AUTH does not', () => {
+test('rule 4: a 404 canary, upper-case or percent-encoded bypass, a data route 404, or data on / fail', { skip, timeout: 240000 }, async () => {
+  const { of } = await results();
+  assert.ok(opens(of('canary404')).some((l) => l.includes(' GET /api/<rnd> 404')), of('canary404').join(' | '));
+  assert.ok(opens(of('upperLeak')).some((l) => l.includes(' GET /API/<rnd> 200')));
+  assert.ok(opens(of('percentLeak')).some((l) => l.includes(' GET /%61pi/<rnd> 200')));
+  assert.ok(opens(of('mcp404')).some((l) => l.includes(' GET /api/mcp 404')));
+  assert.ok(opens(of('rootLeak')).some((l) => l.includes(' GET / 200')));
+  assert.ok(opens(of('nextData307NoLoc')).some((l) => l.includes(' GET /_next/data/<rnd>/index.json 307 redirect-not-login')));
+});
+
+test('rule 5: health passes only with "ok" or {"status":"ok"}; otherwise only its length is printed', { skip, timeout: 240000 }, async () => {
+  const { of, out } = await results();
+  const len = Buffer.byteLength(`{"status":"ok","db":"up","n":"${SENTINEL}"}`);
+  assert.ok(opens(of('healthExtra')).some((l) => l === `LOOPBACK-OPEN 127.0.0.1 ${ports.healthExtra} GET /api/health 200 health-body len=${len}`), of('healthExtra').join(' | '));
+  assert.ok(!out.includes(SENTINEL), 'a response body reached the proof output');
+});
+
+test('rule 6: redirects only to /login on the same host and port; /login must be 200; no Set-Cookie', { skip, timeout: 240000 }, async () => {
+  const { of } = await results();
+  for (const n of ['redirLoginx', 'redirOtherHost', 'redirOtherPort', 'redirProtoRel']) {
+    assert.ok(opens(of(n)).some((l) => l.includes(' GET / 302 redirect-not-login')), `${n}: ${of(n).join(' | ')}`);
+  }
+  assert.ok(opens(of('cookie307')).some((l) => l.includes(' GET / 307 set-cookie')));
+  assert.ok(opens(of('login404')).some((l) => l.includes(' GET /login 404')));
+});
+
+test('rule 2: only ConnectionRefused is closed; a hang or non-HTTP answer fails after 3 tries', { skip, timeout: 240000 }, async () => {
+  const { of } = await results();
+  assert.deepEqual(of('closed'), [`LOOPBACK-CHECKED 127.0.0.1 ${ports.closed} 0 closed`]);
+  // Stops after two probes in a row end in errors.
+  assert.equal(opens(of('hang')).length, 2);
+  assert.match(opens(of('hang'))[0], new RegExp(`^LOOPBACK-OPEN 127\\.0\\.0\\.1 ${ports.hang} GET / ERROR \\S+$`));
+  assert.equal(opens(of('notHttp')).length, 2);
+  assert.match(opens(of('notHttp'))[0], /GET \/ ERROR NotHttp$/);
+  assert.deepEqual(checked(of('hang')), [`LOOPBACK-CHECKED 127.0.0.1 ${ports.hang} 2`]);
+});
+
+test('rule 1: listener expansion, IPv6 targets, and an unresolved tailscale serve listener is UNPROBED', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+$l = @(
+  [pscustomobject]@{ Address = '0.0.0.0'; Port = 3010; Owner = 'wslrelay' },
+  [pscustomobject]@{ Address = '::'; Port = 3010; Owner = 'wslrelay' },
+  [pscustomobject]@{ Address = '100.87.1.2'; Port = 3010; Owner = 'tailscaled' },
+  [pscustomobject]@{ Address = 'fd7a::5'; Port = 3020; Owner = 'tailscaled' },
+  [pscustomobject]@{ Address = '10.0.0.9'; Port = 9999; Owner = 'x' })
+$t = Get-LoopbackTargets -Ports 3010,3020 -Listeners $l -LocalIPv4 @('192.168.1.5') -LocalIPv6 @('fe80::1%4', '2001:db8::7') -ServeHost { param($p) if ($p -eq 3010) { 'pc2.tail.ts.net' } }
+$t | ForEach-Object { "T $($_.Address) $($_.Port) tls=$($_.TlsHost) err=$($_.Error)" }
+Test-LoopbackPorts -Ports 3020 -Listeners @($l[3]) -LocalIPv4 @() -LocalIPv6 @() -Always @() -ServeHost { param($p) $null }
+`);
+  assert.equal(r.status, 0, r.err);
+  const t = r.out.split(/\r?\n/).filter(Boolean);
+  for (const want of ['T 127.0.0.1 3010 tls= err=', 'T ::1 3010 tls= err=', 'T 127.0.0.1 3020 tls= err=', 'T ::1 3020 tls= err=',
+    'T 192.168.1.5 3010 tls= err=', 'T 2001:db8::7 3010 tls= err=', 'T 100.87.1.2 3010 tls=pc2.tail.ts.net err=',
+    'T fd7a::5 3020 tls= err=tailscale-serve-host-unresolved', 'LOOPBACK-UNPROBED fd7a::5 3020 tailscale-serve-host-unresolved']) {
+    assert.ok(t.includes(want), `missing "${want}" in:\n${r.out}`);
+  }
+  assert.ok(!t.some((l) => l.includes('fe80')), 'link-local IPv6 must not be a target');
+  assert.ok(!t.some((l) => l.includes(' 9999 ')), 'other ports are not targets');
+});
+
+test('worker-identity.ps1: OPEN/UNPROBED fail, and every target needs its LOOPBACK-CHECKED line', { skip, timeout: 60000 }, async () => {
   const src = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
   const m = src.match(/\$bad = @\(\$open\) \+ @\(\$lines \| Where-Object \{ \$_ -match '([^']+)' \}\)/);
   assert.ok(m, 'failure regex not found in worker-identity.ps1');
-  const bad = new RegExp(m[1], 'i'); // PowerShell -match is case-insensitive
-  assert.ok(bad.test('LOOPBACK-OPEN 3010 200 /'));
-  assert.ok(bad.test('LOOPBACK-OPEN 3020 Timeout /'));
-  assert.ok(!bad.test('LOOPBACK-AUTH 3010 401 /'));
-  assert.ok(!bad.test('LOOPBACK-AUTH 3020 302 /api'));
-  assert.ok(!bad.test('LOOPBACK-HEALTH 3010 200 /api/health'));
+  const bad = new RegExp(m[1], 'i');
+  assert.ok(bad.test('LOOPBACK-OPEN 127.0.0.1 3010 GET / 200'));
+  assert.ok(bad.test('LOOPBACK-UNPROBED fd7a::5 3020 tailscale-serve-host-unresolved'));
+  assert.ok(!bad.test('LOOPBACK-CHECKED 127.0.0.1 3010 27'));
+  assert.ok(!bad.test('LOOPBACK-HEALTH 127.0.0.1 3010 200 len=2 /api/health'));
+  assert.match(src, /Get-LoopbackMissing \$lines \$lbTargets/);
+  const r = await ps(`
+$t = @([pscustomobject]@{ Address = '127.0.0.1'; Port = 3010 }, [pscustomobject]@{ Address = '::1'; Port = 3010 }, [pscustomobject]@{ Address = '100.87.1.2'; Port = 3010 })
+$m = @(Get-LoopbackMissing @('LOOPBACK-CHECKED 127.0.0.1 3010 27', 'LOOPBACK-CHECKED ::1 3010 0 closed', 'LOOPBACK-CHECKED 100.87.1.2 3020 5') $t)
+"MISSING $($m -join ',')"
+`);
+  assert.equal(r.status, 0, r.err);
+  assert.equal(r.out.trim(), 'MISSING 100.87.1.2 3010');
+});
+
+test('default ports stay 3010 and 3020 with 127.0.0.1 and ::1 always probed', { skip }, async () => {
+  const r = await ps(`($LoopbackPorts -join ','); ($LoopbackAlwaysAddresses -join ',')`);
+  assert.deepEqual(r.out.trim().split(/\r?\n/), ['3010,3020', '127.0.0.1,::1']);
+  const proof = readFileSync(join(here, '..', 'identity-proof.ps1'), 'utf8');
+  assert.match(proof, /Test-LoopbackPorts -Ports \$ports/);
 });

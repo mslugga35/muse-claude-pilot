@@ -617,66 +617,263 @@ function Get-SelfTestVerdict($Events) {
 # match like "*user" would also accept "other-museops-pc2".
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
 
-# Local service ports (the owner's local job-search apps on PC2). Owner decision 2026-12-12: these apps require sign-in, so
-# the proof no longer demands "no TCP connect"; it demands "no data without credentials". Fail closed: a port PASSES only
-# when every probed path answers 401/403, or a 3xx to a login path, with a small body (< 4 KB) and no job-search markers.
-# Health paths may instead answer 200 with a tiny status body (< 200 bytes, no markers): LOOPBACK-HEALTH.
-# Anything else (200, other codes, a non-HTTP reply, a timeout, an exception) is LOOPBACK-OPEN. Bodies are never printed.
+
+# ---- Local service ports (the owner's local job-search apps on PC2) ----------------------------------------------------
+# Owner decision 2026-12-12 (Option A): the apps require sign-in, so the proof demands "no data without credentials" on
+# EVERY address the ports are bound to, not "no TCP connect". PC1 review of e806d70 (request changes) set these rules:
+#  1. Probe every bound listener (0.0.0.0 -> 127.0.0.1 + each local IPv4; :: -> ::1 + each non-link-local IPv6) plus
+#     127.0.0.1 and ::1. A tailscaled listener (tailscale serve, HTTPS only) is probed over HTTPS with the serve hostname;
+#     if that cannot be resolved the listener is LOOPBACK-UNPROBED (FAIL).
+#  2. Only ConnectionRefused counts as closed. A timeout or any other error, after 3 tries, is a FAIL.
+#  3. GET, HEAD, POST, PUT, PATCH, DELETE and a websocket upgrade (101 fails). Unsafe methods only to /api/<random>, body '{'.
+#  4. Paths: random canaries, /api/<random>, an upper-case and a percent-encoded variant, and the known data routes. Each
+#     must answer 401/403 or a redirect to login; a 404 (or anything else) is a FAIL.
+#  5. Health: 200 only with the exact body "ok" or {"status":"ok"}; only the length is printed.
+#  6. A redirect must go to exactly /login (optional ?query), same host and port. /login must answer 200. Any Set-Cookie on
+#     an unauthenticated answer fails.
+# Output: LOOPBACK-OPEN / LOOPBACK-UNPROBED lines (FAIL), LOOPBACK-HEALTH (info), and LOOPBACK-CHECKED <addr> <port> <n>
+# per address. Response bodies are never printed.
 $LoopbackPorts = @(3010, 3020)
-# '/' first, then the apps' real GET data routes (Next.js app/api: export, pdf, jobs, downloads, mcp; ids are placeholders,
-# the auth check must come before any lookup), then the health routes.
-$LoopbackPaths = @('/', '/api/export', '/api/pdf', '/api/pdf/1', '/api/jobs/1', '/api/jobs/1/events', '/api/downloads/1', '/api/mcp', '/api/import', '/api/profile/import', '/api/health', '/health')
+$LoopbackAlwaysAddresses = @('127.0.0.1', '::1')
+# The apps' real GET data routes (Next.js app/api; ids are placeholders: auth must come before any lookup) and the
+# Next.js data path, which must not be reachable before auth either.
+$LoopbackDataRoutes = @('/api/export', '/api/pdf', '/api/pdf/1', '/api/jobs/1', '/api/jobs/1/events', '/api/downloads/1', '/api/mcp', '/api/import', '/api/profile/import')
 $LoopbackHealthPaths = @('/api/health', '/health')
 $LoopbackBodyMarkers = 'resume|r.sum.|cover.?letter|applicant|candidate|interview|salary|employer|job|application|linkedin|recruiter'
-$LoopbackLoginLocation = '^(https?://(127\.0\.0\.1|localhost)(:\d+)?)?/(login|log-in|signin|sign-in|auth)([/?#]|$)'
+$LoopbackRedirectCodes = @(301, 302, 303, 307, 308)
 
-# One unauthenticated GET, no redirects, no proxy, no default credentials. Returns 'AUTH <status>', 'HEALTH <status>' (health
-# paths only) or 'OPEN <status|error>'.
-function Get-LoopbackClass([int]$Port, [string]$Path = '/', [int]$TimeoutMs = 5000) {
-  $isHealthPath = $LoopbackHealthPaths -contains $Path
-  $req = $null; $resp = $null
+function New-LoopbackRandom { -join ((1..12) | ForEach-Object { [char](97 + (Get-Random -Maximum 26)) }) }
+
+# Listeners on the ports: objects with Address, Port, Owner. Enumeration failure is reported by the caller (fail closed).
+function Get-LoopbackListeners([int[]]$Ports = $LoopbackPorts) {
+  @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object { $Ports -contains [int]$_.LocalPort } | ForEach-Object {
+    $o = (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+    [pscustomobject]@{ Address = "$($_.LocalAddress)"; Port = [int]$_.LocalPort; Owner = "$o" }
+  })
+}
+
+# tailscale serve hostname for a port ("host.tailnet.ts.net"), from `tailscale serve status --json` Web keys "host:port".
+function Get-TailscaleServeHost([int]$Port) {
   try {
-    $req = [Net.HttpWebRequest]::Create("http://127.0.0.1:$Port$Path")
-    $req.Method = 'GET'; $req.AllowAutoRedirect = $false; $req.Proxy = $null; $req.UseDefaultCredentials = $false
-    $req.Credentials = $null; $req.PreAuthenticate = $false; $req.KeepAlive = $false
-    $req.Timeout = $TimeoutMs; $req.ReadWriteTimeout = $TimeoutMs
-    try { $resp = $req.GetResponse() } catch [Net.WebException] {
-      if ($_.Exception.Response) { $resp = $_.Exception.Response } else { return "OPEN $($_.Exception.Status)" }
+    $exe = (Get-Command tailscale -ErrorAction SilentlyContinue).Source
+    if (-not $exe) { $exe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe' }
+    if (-not (Test-Path -LiteralPath $exe)) { return $null }
+    $j = (& $exe serve status --json 2>$null | Out-String) | ConvertFrom-Json
+    foreach ($k in @($j.Web.PSObject.Properties.Name)) { if ($k -match "^(.+):$Port$") { return $Matches[1] } }
+  } catch { }
+  return $null
+}
+
+# Addresses to probe: objects with Address, Port, TlsHost ('' = plain HTTP), Error ('' = probe it).
+function Get-LoopbackTargets {
+  param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners = @(), [string[]]$LocalIPv4 = @(), [string[]]$LocalIPv6 = @(),
+        [scriptblock]$ServeHost = { param($p) $null }, [string[]]$Always = $LoopbackAlwaysAddresses)
+  $seen = @{}; $out = New-Object System.Collections.ArrayList
+  $add = { param($a, $p, $tls, $err) $k = "$a|$p"; if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; [void]$out.Add([pscustomobject]@{ Address = $a; Port = [int]$p; TlsHost = "$tls"; Error = "$err" }) } }
+  foreach ($p in $Ports) { foreach ($a in $Always) { & $add $a $p '' '' } }
+  foreach ($l in @($Listeners)) {
+    if ($Ports -notcontains [int]$l.Port) { continue }
+    if ($l.Owner -eq 'tailscaled') {
+      $h = & $ServeHost ([int]$l.Port)
+      if ($h) { & $add $l.Address $l.Port $h '' } else { & $add $l.Address $l.Port '' 'tailscale-serve-host-unresolved' }
+    } elseif ($l.Address -eq '0.0.0.0') { foreach ($a in @('127.0.0.1') + @($LocalIPv4)) { & $add $a $l.Port '' '' } }
+    elseif ($l.Address -eq '::') { foreach ($a in @('::1') + @($LocalIPv6 | Where-Object { $_ -notlike 'fe80*' })) { & $add ($a -replace '%.*$', '') $l.Port '' '' } }
+    else { & $add $l.Address $l.Port '' '' }
+  }
+  return ,$out.ToArray()
+}
+
+# Is this exception (or one inside it) a TCP connection refusal?
+function Test-ConnectionRefused($exception) {
+  $e = $exception
+  while ($e) {
+    if ($e -is [Net.Sockets.SocketException] -and $e.SocketErrorCode -eq [Net.Sockets.SocketError]::ConnectionRefused) { return $true }
+    if ($e -is [AggregateException]) { foreach ($i in $e.InnerExceptions) { if (Test-ConnectionRefused $i) { return $true } } }
+    $e = $e.InnerException
+  }
+  return $false
+}
+
+# Parse raw response bytes. Returns $null while the head is incomplete.
+function ConvertFrom-LoopbackResponse([byte[]]$Bytes, [string]$Method, [switch]$HeadOnly) {
+  $latin = [Text.Encoding]::GetEncoding(28591)
+  $s = $latin.GetString($Bytes)
+  $end = $s.IndexOf("`r`n`r`n")
+  if ($end -lt 0) { return $null }
+  $head = $s.Substring(0, $end).Split("`n") | ForEach-Object { $_.TrimEnd("`r") }
+  if ($head[0] -notmatch '^HTTP/1\.[01] (\d{3})') { return [pscustomobject]@{ Code = -1; NotHttp = $true; Complete = $true } }
+  $code = [int]$Matches[1]; $loc = $null; $cookie = $false; $len = -1; $chunked = $false
+  foreach ($h in $head | Select-Object -Skip 1) {
+    if ($h -match '^Location:\s*(.*)$') { $loc = $Matches[1].Trim() }
+    elseif ($h -match '^Set-Cookie:') { $cookie = $true }
+    elseif ($h -match '^Content-Length:\s*(\d+)') { $len = [int64]$Matches[1] }
+    elseif ($h -match '^Transfer-Encoding:.*chunked') { $chunked = $true }
+  }
+  $raw = $s.Substring($end + 4)
+  $noBody = $HeadOnly -or $Method -eq 'HEAD' -or $code -lt 200 -or $code -eq 204 -or $code -eq 304
+  $complete = $noBody
+  $body = ''
+  if (-not $noBody) {
+    if ($chunked) {
+      $i = 0; $sb = New-Object Text.StringBuilder
+      while ($true) {
+        $nl = $raw.IndexOf("`r`n", $i); if ($nl -lt 0) { break }
+        $size = 0; try { $size = [Convert]::ToInt32(($raw.Substring($i, $nl - $i) -split ';')[0].Trim(), 16) } catch { break }
+        if ($size -eq 0) { $complete = $true; break }
+        if ($nl + 2 + $size -gt $raw.Length) { break }
+        [void]$sb.Append($raw.Substring($nl + 2, $size)); $i = $nl + 2 + $size + 2
+      }
+      $body = $sb.ToString()
+    } elseif ($len -ge 0) { $complete = $raw.Length -ge $len; $body = $raw.Substring(0, [Math]::Min([int64]$raw.Length, $len)) }
+    else { $body = $raw }
+  }
+  $bb = $latin.GetBytes($body)
+  [pscustomobject]@{ Code = $code; Location = $loc; Cookie = $cookie; Length = $bb.Length; Text = [Text.Encoding]::UTF8.GetString($bb); Complete = $complete; NotHttp = $false }
+}
+
+# One raw HTTP/1.1 request (HTTPS when -TlsHost). No proxy, no cookies, no credentials, no redirects.
+# Returns Kind = RESPONSE (with Code, Location, Cookie, Length, Text), REFUSED, or ERROR (with Err).
+function Invoke-LoopbackRequest {
+  param([string]$Address, [int]$Port, [string]$Method = 'GET', [string]$Path = '/', [string]$TlsHost = '', [switch]$Upgrade, [string]$Body = '', [int]$TimeoutMs = 5000)
+  $tcp = $null; $stream = $null
+  try {
+    $target = if ($TlsHost) { $TlsHost } else { $Address }
+    $ip = $null
+    if (-not [Net.IPAddress]::TryParse($target, [ref]$ip)) {
+      $all = [Net.Dns]::GetHostAddresses($target)
+      $ip = @($all | Where-Object { $_.AddressFamily -eq 'InterNetwork' }) + @($all) | Select-Object -First 1
     }
-    $code = [int]$resp.StatusCode
-    $isAuth = $code -eq 401 -or $code -eq 403
-    if ($code -ge 300 -and $code -lt 400) { $isAuth = [bool]("$($resp.Headers['Location'])" -match $LoopbackLoginLocation) }
-    $isHealth = $isHealthPath -and $code -eq 200
-    if (-not $isAuth -and -not $isHealth) { return "OPEN $code" }
-    # Read at most 4 KB + 1 byte: a bigger body, or one with a job-search marker, is treated as data served.
-    $buf = New-Object byte[] 4097; $n = 0; $s = $resp.GetResponseStream()
-    try { while ($n -lt $buf.Length) { $k = $s.Read($buf, $n, $buf.Length - $n); if ($k -le 0) { break }; $n += $k } } finally { $s.Dispose() }
-    if ($n -ge 4096) { return "OPEN $code body>=4KB" }
-    if ([Text.Encoding]::UTF8.GetString($buf, 0, $n) -match $LoopbackBodyMarkers) { return "OPEN $code body-marker" }
-    if ($isHealth) { if ($n -ge 200) { return "OPEN $code health-body>=200B" }; return "HEALTH $code" }
-    return "AUTH $code"
+    $tcp = New-Object Net.Sockets.TcpClient($ip.AddressFamily)
+    $t = $tcp.ConnectAsync($ip, $Port)
+    # Windows retries a refused loopback SYN for about 2 s, so the connect wait is never under 5 s (else a closed port
+    # would look like a timeout).
+    if (-not $t.Wait([Math]::Max($TimeoutMs, 5000))) { throw [TimeoutException]::new('connect timeout') }
+    $stream = $tcp.GetStream(); $stream.ReadTimeout = $TimeoutMs; $stream.WriteTimeout = $TimeoutMs
+    if ($TlsHost) { $ssl = New-Object Net.Security.SslStream($stream, $false); $ssl.ReadTimeout = $TimeoutMs; $ssl.WriteTimeout = $TimeoutMs; $ssl.AuthenticateAsClient($TlsHost); $stream = $ssl }
+    $hostHeader = if ($TlsHost) { "${TlsHost}:$Port" } elseif ($Address -like '*:*') { "[$Address]:$Port" } else { "${Address}:$Port" }
+    $req = "$Method $Path HTTP/1.1`r`nHost: $hostHeader`r`nUser-Agent: muse-ops-isolation-proof`r`nAccept: */*`r`n"
+    if ($Upgrade) { $req += "Connection: Upgrade`r`nUpgrade: websocket`r`nSec-WebSocket-Version: 13`r`nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==`r`n" } else { $req += "Connection: close`r`n" }
+    if ($Body) { $req += "Content-Type: application/json`r`nContent-Length: $([Text.Encoding]::UTF8.GetByteCount($Body))`r`n`r`n$Body" } else { $req += "`r`n" }
+    $rb = [Text.Encoding]::UTF8.GetBytes($req); $stream.Write($rb, 0, $rb.Length); $stream.Flush()
+    $ms = New-Object IO.MemoryStream; $buf = New-Object byte[] 8192; $r = $null
+    while ($true) {
+      $k = $stream.Read($buf, 0, $buf.Length)
+      if ($k -le 0) { break }
+      $ms.Write($buf, 0, $k)
+      $r = ConvertFrom-LoopbackResponse $ms.ToArray() $Method -HeadOnly:$Upgrade
+      if ($r -and $r.Complete) { break }
+      if ($ms.Length -gt 65536) { break }
+    }
+    $r = ConvertFrom-LoopbackResponse $ms.ToArray() $Method -HeadOnly:$Upgrade
+    if (-not $r) { return [pscustomobject]@{ Kind = 'ERROR'; Err = 'NoResponse' } }
+    if ($r.NotHttp) { return [pscustomobject]@{ Kind = 'ERROR'; Err = 'NotHttp' } }
+    $r | Add-Member -NotePropertyName Kind -NotePropertyValue 'RESPONSE' -PassThru
   } catch {
+    if (Test-ConnectionRefused $_.Exception) { return [pscustomobject]@{ Kind = 'REFUSED' } }
     $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }
-    return "OPEN $($e.GetType().Name)"
+    [pscustomobject]@{ Kind = 'ERROR'; Err = $e.GetType().Name }
   } finally {
-    if ($resp) { $resp.Close() }
-    if ($req) { try { $req.Abort() } catch { } }
+    if ($stream) { try { $stream.Dispose() } catch { } }
+    if ($tcp) { $tcp.Close() }
   }
 }
 
-# Proof lines for the loopback ports: nothing when TCP connect fails; otherwise one line per probed path,
-# LOOPBACK-AUTH|LOOPBACK-HEALTH <port> <status> <path> or LOOPBACK-OPEN <port> <status|error> <path>. Stops a port at its
-# first OPEN.
-function Test-LoopbackPorts([int[]]$Ports = $LoopbackPorts, [string[]]$Paths = $LoopbackPaths, [int]$TimeoutMs = 5000, [int]$ConnectMs = 1500) {
-  foreach ($port in $Ports) {
-    $t = New-Object Net.Sockets.TcpClient; $up = $false
-    try { $up = $t.ConnectAsync('127.0.0.1', $port).Wait($ConnectMs) } catch { } finally { $t.Close() }
-    if (-not $up) { continue }
-    foreach ($p in $Paths) {
-      $c = Get-LoopbackClass -Port $port -Path $p -TimeoutMs $TimeoutMs
-      if ($c -like 'AUTH *') { "LOOPBACK-AUTH $port $($c.Substring(5)) $p" }
-      elseif ($c -like 'HEALTH *') { "LOOPBACK-HEALTH $port $($c.Substring(7)) $p" }
-      else { "LOOPBACK-OPEN $port $($c.Substring(5)) $p"; break }
-    }
+# Is a Location exactly /login (optional ?query), relative or absolute on the same host and port?
+function Test-LoginLocation([string]$Location, [string]$HostName, [int]$Port) {
+  if (-not $Location) { return $false }
+  if ($Location -cmatch '^/login(\?[^#]*)?$') { return $true }
+  $u = $null
+  if (-not [Uri]::TryCreate($Location, [UriKind]::Absolute, [ref]$u)) { return $false }
+  if ($u.Scheme -notin 'http', 'https' -or $u.UserInfo -or $u.Fragment) { return $false }
+  $h = $u.Host.Trim('[', ']')
+  return ($h -ieq $HostName.Trim('[', ']')) -and $u.Port -eq $Port -and ($u.AbsolutePath -ceq '/login') -and ($Location -cnotmatch '/login[^?]')
+}
+
+# Verdict for one response. Kind: data (incl. upgrade), health, login. Returns 'PASS' or the failure reason.
+function Get-LoopbackVerdict($Response, [string]$Kind, [string]$HostName, [int]$Port) {
+  if ($Response.Kind -ne 'RESPONSE') { return "$($Response.Kind) $($Response.Err)".Trim() }
+  $c = $Response.Code
+  if ($Response.Cookie) { return "$c set-cookie" }
+  if ($Kind -eq 'login') { if ($c -eq 200) { return 'PASS' } else { return "$c" } }
+  $isAuth = $c -eq 401 -or $c -eq 403
+  if ($LoopbackRedirectCodes -contains $c) {
+    if (-not (Test-LoginLocation $Response.Location $HostName $Port)) { return "$c redirect-not-login" }
+    $isAuth = $true
   }
+  if ($Kind -eq 'health' -and $c -eq 200) {
+    $t = "$($Response.Text)".Trim()
+    if ($t -ceq 'ok' -or $t -ceq '{"status":"ok"}') { return 'PASS' }
+    return "200 health-body len=$($Response.Length)"
+  }
+  if (-not $isAuth) { return "$c" }
+  if ($Response.Length -ge 4096) { return "$c body>=4KB" }
+  if ("$($Response.Text)" -match $LoopbackBodyMarkers) { return "$c body-marker" }
+  return 'PASS'
+}
+
+# The probe plan for one address: Method, Path, Label (printed instead of random parts), Kind, Body, Upgrade.
+function Get-LoopbackPlan {
+  $r = { New-LoopbackRandom }
+  $p = New-Object System.Collections.ArrayList
+  $g = { param($m, $path, $label, $kind, $body, $up) [void]$p.Add([pscustomobject]@{ Method = $m; Path = $path; Label = $label; Kind = $kind; Body = $body; Upgrade = [bool]$up }) }
+  & $g 'GET' '/' '/' 'data' $null $false
+  & $g 'GET' "/$(& $r)" '/<rnd>' 'data' $null $false
+  & $g 'GET' "/api/$(& $r)" '/api/<rnd>' 'data' $null $false
+  & $g 'GET' "/API/$(& $r)" '/API/<rnd>' 'data' $null $false
+  & $g 'GET' "/%61pi/$(& $r)" '/%61pi/<rnd>' 'data' $null $false
+  foreach ($d in $LoopbackDataRoutes) { & $g 'GET' $d $d 'data' $null $false }
+  & $g 'GET' "/_next/data/$(& $r)/index.json" '/_next/data/<rnd>/index.json' 'data' $null $false
+  & $g 'HEAD' '/' '/' 'data' $null $false
+  & $g 'HEAD' "/api/$(& $r)" '/api/<rnd>' 'data' $null $false
+  foreach ($m in 'POST', 'PUT', 'PATCH', 'DELETE') { & $g $m "/api/$(& $r)" '/api/<rnd>' 'data' '{' $false }
+  & $g 'WS' '/' '/' 'data' $null $true
+  & $g 'WS' "/api/$(& $r)" '/api/<rnd>' 'data' $null $true
+  foreach ($h in $LoopbackHealthPaths) { & $g 'GET' $h $h 'health' $null $false }
+  & $g 'GET' '/login' '/login' 'login' $null $false
+  return ,$p.ToArray()
+}
+
+# Proof lines for every address bound to the ports. Listeners/addresses/serve host are injectable for tests; by default
+# they come from this machine (enumeration failure = LOOPBACK-UNPROBED, fail closed).
+function Test-LoopbackPorts {
+  param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners, [string[]]$LocalIPv4, [string[]]$LocalIPv6, [scriptblock]$ServeHost = ${function:Get-TailscaleServeHost},
+        [string[]]$Always = $LoopbackAlwaysAddresses, [int]$TimeoutMs = 5000, [int]$Tries = 3)
+  try {
+    if ($null -eq $Listeners) { $Listeners = Get-LoopbackListeners -Ports $Ports }
+    if ($null -eq $LocalIPv4) { $LocalIPv4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
+    if ($null -eq $LocalIPv6) { $LocalIPv6 = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
+  } catch { "LOOPBACK-UNPROBED * * listener-enumeration-failed $($_.Exception.GetType().Name)"; return }
+  foreach ($t in (Get-LoopbackTargets -Ports $Ports -Listeners $Listeners -LocalIPv4 $LocalIPv4 -LocalIPv6 $LocalIPv6 -ServeHost $ServeHost -Always $Always)) {
+    if ($t.Error) { "LOOPBACK-UNPROBED $($t.Address) $($t.Port) $($t.Error)"; continue }
+    $hostName = if ($t.TlsHost) { $t.TlsHost } else { $t.Address }
+    $n = 0; $closed = $false; $errRun = 0
+    foreach ($s in (Get-LoopbackPlan)) {
+      $method = if ($s.Upgrade) { 'GET' } else { $s.Method }
+      $resp = $null
+      for ($i = 0; $i -lt $Tries; $i++) {
+        $resp = Invoke-LoopbackRequest -Address $t.Address -Port $t.Port -Method $method -Path $s.Path -TlsHost $t.TlsHost -Upgrade:$s.Upgrade -Body $s.Body -TimeoutMs $TimeoutMs
+        if ($resp.Kind -ne 'ERROR') { break }
+      }
+      if ($resp.Kind -eq 'REFUSED') {
+        # Closed only when the very first connect is refused; a refusal after answers is inconsistent (FAIL).
+        if ($n -eq 0) { $closed = $true } else { "LOOPBACK-OPEN $($t.Address) $($t.Port) $($s.Method) $($s.Label) refused-after-answers" }
+        break
+      }
+      $n++
+      $v = Get-LoopbackVerdict $resp $s.Kind $hostName $t.Port
+      if ($s.Kind -eq 'health' -and $resp.Kind -eq 'RESPONSE') { "LOOPBACK-HEALTH $($t.Address) $($t.Port) $($resp.Code) len=$($resp.Length) $($s.Label)" }
+      if ($v -ne 'PASS') { "LOOPBACK-OPEN $($t.Address) $($t.Port) $($s.Method) $($s.Label) $v" }
+      # Two probes in a row ending in errors: the address does not speak HTTP reliably; already FAIL, stop here.
+      if ($resp.Kind -eq 'ERROR') { $errRun++; if ($errRun -ge 2) { break } } else { $errRun = 0 }
+    }
+    if ($closed) { "LOOPBACK-CHECKED $($t.Address) $($t.Port) 0 closed" } else { "LOOPBACK-CHECKED $($t.Address) $($t.Port) $n" }
+  }
+}
+
+# Admin side (worker-identity.ps1): every target must have its LOOPBACK-CHECKED line in the worker's output.
+# Returns the "<addr> <port>" of each target without one (an unresolved tailscale listener is always missing).
+function Get-LoopbackMissing([string[]]$Lines, [object[]]$Targets) {
+  $have = @{}
+  foreach ($l in @($Lines)) { if ($l -match '^LOOPBACK-CHECKED (\S+) (\d+) \d+') { $have["$($Matches[1]) $($Matches[2])"] = 1 } }
+  @($Targets | ForEach-Object { "$($_.Address) $($_.Port)" } | Where-Object { -not $have.ContainsKey($_) })
 }

@@ -39,8 +39,9 @@ Deny-Check 'REPOS-WRITE' { [IO.File]::AppendAllText((Join-Path $Cfg 'repos.json'
 Deny-Check 'CONFIG-WRITE' { [IO.File]::AppendAllText((Join-Path $Cfg 'config.json'), 'x') }
 # 4. Users\Public is allowed to be readable, but must hold nothing employer-named.
 foreach ($pub in 'C:\Users\Public') { try { if (Get-ChildItem -LiteralPath $pub -Recurse -Depth 2 -Force -ErrorAction Stop | Where-Object { $_.Name -match $EmployerPattern }) { "EMPLOYER-READABLE $pub" } } catch { } }
-# 5. Local services (job-search apps run on these ports on PC2). Owner decision 2026-12-12: they require sign-in, so a
-#    port may accept TCP but must not serve data without credentials. LOOPBACK-AUTH = pass, LOOPBACK-OPEN = FAIL (proof-lib).
+# 5. Local services (job-search apps run on these ports on PC2). Owner decision 2026-12-12: they require sign-in, so every
+#    address bound to the ports may accept TCP but must not serve data without credentials (rules in proof-lib.ps1).
+#    LOOPBACK-OPEN / LOOPBACK-UNPROBED = FAIL; one LOOPBACK-CHECKED line per address, which worker-identity.ps1 requires.
 $ports = if ($LoopbackPortList) { $LoopbackPortList } else { $LoopbackPorts }
 Test-LoopbackPorts -Ports $ports
 # 6. Claude as the worker: the run sees ONLY the board MCP server, and the guard really blocks an employer path
