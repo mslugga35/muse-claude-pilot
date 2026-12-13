@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Path $R, "$R\pc2-worker", "$R\base", "$R\seed", "$
 Copy-Item -Recurse -Force "$src\*" "$R\pc2-worker"
 Copy-Item "$PSScriptRoot\preflight-stub.ps1" $R
 Set-Content "$R\seed\repos.json" '["a"]'; Set-Content "$R\seed\repos-deny.json" '["denied"]'
-& node "$PSScriptRoot\patch.mjs" "$R\pc2-worker\worker-identity.ps1"
+& node "$src\testkit\patch-identity.mjs" "$R\pc2-worker\worker-identity.ps1"
 if ($LASTEXITCODE -ne 0) { throw 'patch failed' }
 if ($NoFlushControl) {
   $isf = "$R\pc2-worker\install-safe.ps1"; $line = 'function Clear-TypeAhead { try { $Host.UI.RawUI.FlushInputBuffer() } catch { } }'

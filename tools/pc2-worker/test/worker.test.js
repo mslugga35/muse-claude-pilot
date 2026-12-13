@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
 // Tests must not depend on how much memory the machine running them has free (PC2 is often low): pin it.
 os.freemem = () => 8 * 1024 ** 3;
 import { WORKER_DEFAULTS as D, harnessTasks, decideRun, recordStart, runsToday, runPrompt, readingFromStream, usageGate, recordSkip, inactivitySummary, consecutiveFailures, circuitState, dropDuplicateTitles, usageSummary, alertsFor } from '../lib.js';
-import { checkOnce } from '../worker.js';
+import { checkOnce, noOpenRun } from '../worker.js';
 import { wallClock } from '../../wake-poller/lib.js';
 
 const T = (s) => new Date(s);
@@ -157,6 +158,20 @@ const post = (brief, via, when = 'Today, Wed, Nov 25, 11:50am EST', extra = {}) 
 test('task keys: id plus the TASK_ID from the title or details', () => {
   assert.deepEqual(taskKeys(task('pya3ps', { title: 'T-20261125-01 PRIORITY: remove expirations' })), ['pya3ps', 'T-20261125-01']);
   assert.deepEqual(taskKeys(task('vc8a2c', { title: 'PeptideFacts preview' })), ['vc8a2c']);
+});
+
+test('checkOnce: a check that died without a run no longer silences the worker; an open run still holds the lock', async () => {
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  const held = (runs) => { const h = home(); fs.writeFileSync(path.join(h, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(h, 'state.json'), JSON.stringify({ runs, attempts: {} }));
+    fs.mkdirSync(path.join(h, 'poller.lock')); fs.writeFileSync(path.join(h, 'poller.lock', 'owner.json'), JSON.stringify({ token: `${dead}-x`, at: new Date(+NOON - 3 * 60000).toISOString() })); return h; };
+  const sp = fakeSpawn(0); const go = (h) => checkOnce({ home: h, now: NOON, env, spawnImpl: sp.impl, readTasks: async () => [] });
+  const start = '2026-11-25T10:00:00Z';
+  assert.notEqual((await go(held([]))).outcome, 'RUN_IN_PROGRESS');
+  assert.notEqual((await go(held([{ taskId: 'a1', startedAt: start, endedAt: '2026-11-25T10:05:00Z', outcome: 'EXITED_OK' }]))).outcome, 'RUN_IN_PROGRESS');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start }]))).outcome, 'RUN_IN_PROGRESS');
+  for (const bad of ['{"runs":[', '', '{"runs":"x"}', 'null']) { const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), bad); assert.equal(noOpenRun(h), false, bad); }
+  const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), '{"runs":['); assert.equal((await go(h)).outcome, 'RUN_IN_PROGRESS', 'unreadable state never frees the lock early');
+  assert.equal(noOpenRun(home()), true, 'no state file yet: nothing ever ran');
 });
 
 test('awaiting review: our READY FOR REVIEW / BLOCKED is the latest word, so no run', () => {
@@ -471,7 +486,7 @@ test('G5 duplicate open tasks with the same title: only the oldest is worked; TA
   const c = task('c3', { title: 'T-20261125-06 other', details: 'T-20261125-06', created_at: '2026-11-25T11:00:00Z' });
   const d = task('d4', { title: 'T-20261125-06 another', details: 'T-20261125-06', created_at: '2026-11-25T12:00:00Z' });
   assert.deepEqual(dropDuplicateTitles(harnessTasks([a, b, c, d])).map((t) => t.id), ['a1', 'c3', 'd4']);
-  const st = { runs: [{ taskId: 'a1', startedAt: new Date(+NOON - 3 * H).toISOString() }], attempts: { a1: { count: 1, lastAt: new Date(+NOON - 3 * H).toISOString() } } };
+  const st = { runs: [{ taskId: 'a1', startedAt: new Date(+NOON - 3 * H).toISOString(), outcome: 'EXITED_OK' }], attempts: { a1: { count: 1, lastAt: new Date(+NOON - 3 * H).toISOString() } } };
   assert.equal(decideRun({ now: NOON, openRows: [a, b], state: st }).reason, 'ALL_ATTEMPTED_RECENTLY', 'b2 is a duplicate of a1: not started');
   assert.equal(decideRun({ now: NOON, openRows: [a, task('b2', { title: 'something else' })], state: st }).taskId, 'b2', 'falsifier: different title runs');
 });
@@ -511,5 +526,5 @@ test('trust: tasks from the owner account labelled lilSlug (Muse) or Claude are 
   const st = { runs: [{ taskId: 'zz', startedAt: new Date(+NOON - 60000).toISOString() }], attempts: {} };
   fs.writeFileSync(path.join(h, 'state.json'), JSON.stringify(st));
   await checkOnce({ home: h, now: NOON, env, spawnImpl: fakeSpawn(0).impl, readTasks: async () => [task('g1', { via: 'Grok Bot' })] });
-  assert.match(fs.readFileSync(path.join(h, 'worker.log'), 'utf8'), /"refused":\[\{"id":"g1","by":"you","via":"Grok Bot"\}\]/);
+  assert.match(fs.readFileSync(path.join(h, 'worker.log'), 'utf8'), /"refused":\[\{"id":"g1","by":"you","via":"Grok Bot","why":"SENDER"\}\]/);
 });
