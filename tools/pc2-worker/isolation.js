@@ -127,7 +127,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo, replyTo = '') {
   if (tool === 'mcp__crosswalk__post') {
     // The daily numbers are posted by fixed code only; a run may not imitate them or take their one-per-day key.
     if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*(daily|worker)-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
-    const plain = (s) => String(s ?? '').normalize('NFKC').replace(/[\p{Cf}\s]+/gu, ' ');
+    const plain = (s) => String(s ?? '').normalize('NFKC').replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ');
     if (/^[^\p{L}\p{N}]*(ACK|PROGRESS|ENDED)\b/iu.test(plain(input.brief)) || /Posted by the worker itself/i.test(plain(input.body))) return 'only the worker itself posts pickup, progress and end notices';
     if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
     if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent))) return 'a post may only carry the worker\'s own name';

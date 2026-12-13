@@ -189,7 +189,10 @@ export function taskKeys(task) {
 // open task and contained "RESULT" parked that task as AWAITING_REVIEW for 76 min). A post is the harness's own only when
 // the number is a harness number AND its label is a worker label. The label check only NARROWS the set (a label never
 // makes a post count on its own), so it cannot be used to gain trust; at worst a copied label parks a task, as before.
-export const HARNESS_NUMBERS = ['1111-8527-2703-8497'];
+// Since the workers have keys of their own they post from their own numbers (seen on the board 12-12: PC1 1111-6179-2148-1664, PC2
+// 1111-0139-1590-9565). Missing here, a worker would read its own posts as new feedback and run the same task again and again.
+// A new machine adds its number here (and its names in harness-names.json).
+export const HARNESS_NUMBERS = ['1111-8527-2703-8497', '1111-6179-2148-1664', '1111-0139-1590-9565'];
 const fromOwnerAccount = (r) => String(r.author || '').toLowerCase() === 'you';
 export const isHarness = (r) => HARNESS_NUMBERS.includes(String(r.via_number || ''))
   && Object.values(WORKER_VIA).includes(String(r.via || '').trim().toLowerCase());
