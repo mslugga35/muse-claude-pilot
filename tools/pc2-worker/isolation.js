@@ -116,6 +116,25 @@ export function reviewRepo(title) {
 // Read from its fixed position in the two command forms, never searched for: a quoted path may contain spaces and "-R".
 const READER_REPO = new RegExp(`^node ${escapeRe(reviewReaderPath())} ([\\w.-]+) `);
 const commandRepo = (c) => (/^gh pr [a-z]+ \d+ -R mslugga35\/([\w.-]+)(?: |$)/.exec(c) || READER_REPO.exec(c) || [])[1];
+/** Why this post is refused, or null. */
+function postBlock(input, taskId, { replyTo, self, otherIds }) {
+  // The daily numbers are posted by fixed code only; a run may not imitate them or take their one-per-day key.
+  if (/\[\s*DAILY(?![a-z0-9])|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*(daily|worker)-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
+  const plain = (s) => String(s ?? '').normalize('NFKC').replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ');
+  if (/^[^\p{L}\p{N}]*(ACK|PROGRESS|ENDED)\b/iu.test(plain(input.brief)) || /Posted by the worker itself/i.test(plain(input.body))) return 'only the worker itself posts pickup, progress and end notices';
+  // Names the field: without it a run that only added a stray "action" could not correct itself and gave its finished work up (2026-12-13).
+  const extra = Object.keys(input).filter((k) => !POST_KEYS.includes(k));
+  if (extra.length) return `plain posts to museclaudepilot only. Post again without ${extra.slice(0, 5).map((k) => `"${k.replace(/[^\w-]/g, '').slice(0, 30)}"`).join(', ')}; allowed fields: ${POST_KEYS.join(', ')}`;
+  if (input.crosswalk !== 'museclaudepilot') return 'plain posts to museclaudepilot only: set crosswalk to "museclaudepilot"';
+  if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent) && (!self || input.agent.toLowerCase() === self.toLowerCase()))) return 'a post may only carry the worker\'s own name';
+  // The worker reads its own posts as the state of the tasks their first line names, so a run may name no other open task there.
+  if (/T-\d{8}-\d{2}/i.test(plain(input.brief))) return 'the first line may name no T-... task alias: put it in the body';
+  if (otherIds.some((id) => new RegExp(`(^|[^a-z0-9])${id}($|[^a-z0-9])`, 'i').test(plain(input.brief)))) return 'the first line may name no other open task: put other task ids in the body';
+  if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
+  if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
+  if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && (POST_FOR.test(n) || (replyTo && n.trim().toLowerCase() === replyTo.toLowerCase())))) return 'posts may only be addressed to Muse, Pilot Harness or whoever assigned this task';
+  return null;
+}
 function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [] } = {}) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
@@ -126,21 +145,9 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
   if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, block or finish its own task';
   if (tool === 'mcp__crosswalk__post') {
-    // The daily numbers are posted by fixed code only; a run may not imitate them or take their one-per-day key.
-    if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*(daily|worker)-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
-    const plain = (s) => String(s ?? '').normalize('NFKC').replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ');
-    if (/^[^\p{L}\p{N}]*(ACK|PROGRESS|ENDED)\b/iu.test(plain(input.brief)) || /Posted by the worker itself/i.test(plain(input.body))) return 'only the worker itself posts pickup, progress and end notices';
-    // Names the field: without it a run that only added a stray "action" could not correct itself and gave its finished work up (2026-12-13).
-    const extra = Object.keys(input).filter((k) => !POST_KEYS.includes(k));
-    if (extra.length) return `plain posts to museclaudepilot only. Post again without ${extra.slice(0, 5).map((k) => `"${k.replace(/[^\w-]/g, '').slice(0, 30)}"`).join(', ')}; allowed fields: ${POST_KEYS.join(', ')}`;
-    if (input.crosswalk !== 'museclaudepilot') return 'plain posts to museclaudepilot only: set crosswalk to "museclaudepilot"';
-    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent) && (!self || input.agent.toLowerCase() === self.toLowerCase()))) return 'a post may only carry the worker\'s own name';
-    // The worker reads its own posts as the state of the tasks their first line names, so a run may name no other open task there.
-    if (/T-\d{8}-\d{2}/i.test(plain(input.brief))) return 'the first line may name no T-... task alias: put it in the body';
-    if (otherIds.some((id) => new RegExp(`(^|[^a-z0-9])${id}($|[^a-z0-9])`, 'i').test(plain(input.brief)))) return 'the first line may name no other open task: put other task ids in the body';
-    if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
-    if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
-    if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && (POST_FOR.test(n) || (replyTo && n.trim().toLowerCase() === replyTo.toLowerCase())))) return 'posts may only be addressed to Muse, Pilot Harness or whoever assigned this task';
+    const why = postBlock(input, taskId, { replyTo, self, otherIds });
+    // These rules are about the form of a post, so a corrected one is welcome: runs gave finished results up after one refusal (2026-12-13).
+    if (why) return `${why}. This refusal is not final: correct the post and send it again`;
   }
   if (tool === 'mcp__crosswalk__read' && (!['all', 'new', 'search'].includes(input.action) || !['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
   if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
