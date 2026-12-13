@@ -60,35 +60,65 @@ export function makeLogger(home, now = () => new Date()) {
  * is never mistaken for stale. A stale lock is taken over by atomic rename to a unique name (only one racer wins),
  * and release removes the lock only if it is still ours.
  */
-export function acquireLock(home, now = new Date(), staleMs = 10 * 60 * 1000) {
+/** True only when the process that wrote this lock token is certainly gone. EPERM (another user's process) counts as alive. */
+export function ownerDead(token) {
+  const pid = Number(/^(\d+)-/.exec(token || '')?.[1]);
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
+}
+
+/** Rename that reports "someone was faster" as false. Both names are folders with content, so it never replaces one. */
+function moved(from, to) {
+  try { fs.renameSync(from, to); return true; } catch (e) {
+    if (['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES', 'ENOENT', 'EBUSY'].includes(e.code)) return false;
+    throw e;
+  }
+}
+
+/**
+ * takeOverDead: () => boolean, asked only after the owner was read. A lock whose owner process no longer exists is then taken over
+ * at once instead of after staleMs.
+ *  - The lock folder is prepared under a private name and renamed into place, so it never exists without its owner file.
+ *  - A taken-over lock is moved to a name made from ITS token, and that folder stays for a day. A second taker that read the same
+ *    token cannot move anything onto it, so it can never remove the lock the first taker has just put in place.
+ */
+export function acquireLock(home, now = new Date(), staleMs = 10 * 60 * 1000, { takeOverDead = () => false, isDead = ownerDead } = {}) {
   const dir = path.join(home, 'poller.lock');
   const token = `${process.pid}-${Math.random().toString(36).slice(2)}`;
-  for (let i = 0; i < 2; i += 1) {
-    try {
-      fs.mkdirSync(dir);
-      fs.writeFileSync(path.join(dir, 'owner.json'), JSON.stringify({ token, at: now.toISOString() }));
-      return () => {
-        try {
-          const o = JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8'));
-          if (o.token === token) fs.rmSync(dir, { recursive: true, force: true });
-        } catch { /* gone or taken over: not ours to remove */ }
-      };
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      let at = null;
-      try { at = new Date(JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8')).at); } catch { /* being written */ }
-      if (!at || Number.isNaN(at.getTime())) { try { at = fs.statSync(dir).mtime; } catch { continue; } }
-      if (now - at < staleMs) return null; // live (or just created): back off
-      const grave = `${dir}.stale-${token}`;
-      try { fs.renameSync(dir, grave); } catch { return null; } // another poll won the takeover
-      // Raced with another taker that already re-created a fresh lock? Then we just moved ITS lock: put it back, back off.
-      let graveAt = null;
-      try { graveAt = new Date(JSON.parse(fs.readFileSync(path.join(grave, 'owner.json'), 'utf8')).at); } catch { /* old */ }
-      if (graveAt && now - graveAt < staleMs) { try { fs.renameSync(grave, dir); } catch { /* ours now; still back off */ } return null; }
-      fs.rmSync(grave, { recursive: true, force: true });
+  const ownerOf = (d) => { try { return JSON.parse(fs.readFileSync(path.join(d, 'owner.json'), 'utf8')) || {}; } catch { return {}; } };
+  const mine = `${dir}.new-${token}`;
+  const drop = (d) => { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* cleaned up another time */ } };
+  try {
+    fs.mkdirSync(mine);
+    fs.writeFileSync(path.join(mine, 'owner.json'), JSON.stringify({ token, at: now.toISOString() }));
+    for (let i = 0; i < 2; i += 1) {
+      if (!fs.existsSync(dir) && moved(mine, dir)) {
+        dropOldGraves(home, drop);
+        return () => { if (ownerOf(dir).token === token) drop(dir); };
+      }
+      const seen = ownerOf(dir);
+      let at = new Date(seen.at);
+      if (!seen.at || Number.isNaN(at.getTime())) { try { at = fs.statSync(dir).mtime; } catch { continue; } }
+      const stale = now - at >= staleMs;
+      if (!stale && !(isDead(seen.token) && takeOverDead())) return null; // live (or just created): back off
+      const grave = `${dir}.stale-${/^[\w-]{1,60}$/.test(seen.token || '') ? seen.token : `unknown-${Math.trunc(at.getTime())}`}`;
+      if (fs.existsSync(grave) || !moved(dir, grave)) return null; // another check won the takeover
+      // The owner let go and a new check took the lock between our read and our move: put the new one back, back off.
+      if (ownerOf(grave).token !== seen.token) { moved(grave, dir); return null; }
     }
-  }
-  return null;
+    return null;
+  } finally { drop(mine); }
+}
+
+/** Taken-over locks are kept for a day (they block a late second taker), then removed. */
+function dropOldGraves(home, drop) {
+  try {
+    for (const n of fs.readdirSync(home)) {
+      if (!/^poller\.lock\.(stale|new)-/.test(n)) continue;
+      const d = path.join(home, n);
+      try { if (Date.now() - fs.statSync(d).ctimeMs > 24 * 3600 * 1000) drop(d); } catch { /* gone */ }
+    }
+  } catch { /* housekeeping only */ }
 }
 
 // ---------- Crosswalk (MCP over Streamable HTTP, read-only calls) ----------
@@ -152,11 +182,29 @@ export class Crosswalk {
     return t && t.id === id ? t : null;
   }
 
+  /** One page of a board's OPEN tasks (read-only: action and status are fixed here). The plain read of <board>/tasks ignores cursor (checked 2026-12-12), so only this call can page. */
+  async taskPage(crosswalk, cursor) {
+    const args = { agent: this.agent, action: 'list', crosswalk, status: 'open', limit: 100 };
+    if (cursor !== undefined) args.cursor = cursor;
+    const r = await this.rpc('tools/call', { name: 'tasks', arguments: args });
+    const text = (r?.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+    if (r?.isError) throw new Error('crosswalk tasks list error');
+    return JSON.parse(text);
+  }
+
   /** The only write: one daily numbers post. Board, marker and one-per-day key are fixed here; it is addressed to nobody. */
   async postDaily({ machine, date, brief, body }) {
     if (!/^PC[12]$/.test(machine) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !String(brief).startsWith(`[DAILY ${machine} ${date}]`)) return false;
     const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), fyi: true, idempotency_key: `daily-${machine}-${date}` } });
     return !r?.isError && /Published post/i.test((r?.content || []).map((c) => c.text || '').join(' '));
+  }
+
+  /** Pickup, progress and end notices of a run. Board, marker, link and key are fixed here; addressed to nobody, so they wake nobody. */
+  async postNotice({ kind, machine, taskId, run, text }) {
+    if (!['ACK', 'PROGRESS', 'ENDED'].includes(kind) || !/^PC\d{1,2}$/.test(machine) || !/^[a-z0-9]{6}$/.test(taskId) || !/^[\w-]{1,40}$/.test(run)) return false;
+    const brief = `[${kind} ${machine}] ${taskId}: ${String(text).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300)}`;
+    const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief, body: 'Posted by the worker itself, not by the AI run.', fyi: true, task: taskId, idempotency_key: `worker-${machine}-${taskId}-${run}-${kind.toLowerCase()}` } });
+    return !r?.isError;
   }
 
   async fixedWrite(name, args) {
@@ -167,7 +215,7 @@ export class Crosswalk {
   /** Takes the task for this worker's own key. false = another worker has it. */
   async claimTask(taskId, minutes) {
     if (!/^[a-z0-9]{6}$/.test(taskId) || !Number.isInteger(minutes)) return false;
-    return (await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes })).startsWith(`Task #${taskId} is yours, lease until `);
+    return new RegExp(`^Task #${taskId} is (already )?yours, lease until `).test(await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes }));
   }
   async releaseTask(taskId) { if (/^[a-z0-9]{6}$/.test(taskId)) await this.fixedWrite('tasks', { action: 'release', id: taskId }); }
   /**

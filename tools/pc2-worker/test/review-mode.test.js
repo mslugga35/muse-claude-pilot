@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, runPrompt, resolveProfile } from '../lib.js';
-import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks, hideUnreachable } from '../worker.js';
+import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks, hideUnreachable, ghVerdict } from '../worker.js';
 import { guardDecision, reviewRepo, reviewReaderPath } from '../isolation.js';
 import { ghArgs } from '../gh-file.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
@@ -37,7 +37,7 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   const spawnImpl = (exe, args, opts) => { const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; calls.push({ args, opts }); setImmediate(() => c.emit('exit', 0, null)); return c; };
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try {
-    await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10, canSee: async () => true, profile: resolveProfile('PC1') });
+    await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10, devImpl: { board: async () => ({ claimTask: async () => true, postNotice: async () => true, getTask: async () => null }) }, canSee: async () => true, profile: resolveProfile('PC1') });
   } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
   assert.equal(calls.length, 1);
   const { args, opts } = calls[0];
@@ -46,7 +46,7 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   assert.ok(!args.includes('auto'));
   for (const f of ['--allowedTools', '--tools', '--settings', '--strict-mcp-config']) assert.ok(args.includes(f), f);
   assert.equal(opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
-  assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1 --repo x"/);
+  assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1 --repo x --self \\"claude code pc1\\""/);
   assert.equal(opts.env.CROSSWALK_WORKER_KEY, undefined);
 });
 
@@ -66,7 +66,7 @@ test('a review run reads only the repo its own task names', () => {
 
 test('the guard lets a run change only its own task, whatever a pull request says', () => {
   for (const action of ['get', 'list', 'status']) assert.equal(g('mcp__crosswalk__tasks', { action, id: 'other' }), false, action);
-  for (const action of ['claim', 'release', 'done', 'block']) {
+  for (const action of ['claim', 'done', 'block']) {
     assert.equal(g('mcp__crosswalk__tasks', { action, id: 'r1' }), false, action);
     for (const id of ['other', undefined, ['r1'], 'R1', '']) assert.equal(g('mcp__crosswalk__tasks', { action, id }), true, `${action} ${id}`);
     assert.equal(g('mcp__crosswalk__tasks', { action, id: '' }, {}), true, 'no task id given to the guard: nothing can be changed');
@@ -142,6 +142,24 @@ test('a task past the 100-row cap is found through a [TASK id] post, and only it
   for (const id of ['x', 'ABCDEF', 'abc-ef', ['yz2ltu'], undefined]) assert.equal(await new Crosswalk({ url: 'x', key: 'k', agent: 'a', fetchImpl: () => { throw new Error('must not call'); } }).getTask(id), null);
 });
 
+test('a GitHub lookup that timed out is not reported as missing access, and later lookups are not waited for', async () => {
+  const cfg = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: ['x', 'y', 'peteypete-hoodies', 'muse-claude-pilot'] };
+  const seen = [];
+  const r = await hideUnreachable([DEPLOY, REVIEW, row('r2', '[REVIEW] mslugga35/y#2 @abcdef1')], cfg, async (repo) => { seen.push(repo); return 'timeout'; });
+  assert.deepEqual([r.hidden, r.slow, seen], [[], ['r1', 'r2'], ['x']]);
+  assert.ok(!r.rows.some((t) => ['r1', 'r2'].includes(t.id)), 'not started while access is unknown');
+  const many = Array.from({ length: 8 }, (_, i) => row(`m${i}`, `[REVIEW] mslugga35/y#${i + 1} @abcdef1`));
+  const all = await hideUnreachable(many, cfg, async () => 'timeout');
+  assert.equal(all.slow.length, 8, 'also the ones past the five lookups'); assert.equal(all.rows.length, 0);
+  assert.deepEqual([ghVerdict(null), ghVerdict({ killed: true }), ghVerdict({ killed: false, code: 1 })], [true, 'timeout', false]);
+});
+
+test('run-worker.ps1 raises itself to normal priority before any other work', () => {
+  const s = fs.readFileSync(new URL('../run-worker.ps1', import.meta.url), 'utf8');
+  const at = s.search(/^try \{ \[Diagnostics\.Process\]::GetCurrentProcess\(\)\.PriorityClass = 'Normal' \} catch/m);
+  assert.ok(at > 0 && at < s.indexOf('identity-proof.ps1') && at < s.indexOf('Get-WorkerGateVerdict'));
+});
+
 test('a review whose pull request GitHub does not show is skipped without a run or an attempt, and resumes by itself', async () => {
   const cfg = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: ['x', 'y', 'peteypete-hoodies', 'muse-claude-pilot'] };
   const seen = [];
@@ -154,7 +172,7 @@ test('a review whose pull request GitHub does not show is skipped without a run 
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x","peteypete-hoodies"]');
   let runs = 0; let access = false;
   const check = (min) => checkOnce({ home, now: new Date(Date.parse('2026-12-04T17:00:00Z') + min * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10,
-    canSee: async () => access, profile: resolveProfile('PC1'), spawnImpl: () => { runs += 1; const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setImmediate(() => c.emit('exit', 0, null)); return c; } });
+    devImpl: { board: async () => ({ claimTask: async () => true, postNotice: async () => true, getTask: async () => null }) }, canSee: async () => access, profile: resolveProfile('PC1'), spawnImpl: () => { runs += 1; const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setImmediate(() => c.emit('exit', 0, null)); return c; } });
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try {
     await check(0); await check(3);

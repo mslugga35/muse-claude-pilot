@@ -31,9 +31,12 @@ export function isEmployerTask(task) {
 // Reviews-only rules for a dedicated identity (owner v52). Second layer behind the run's own tool list: exact command forms and
 // exact board actions, so text planted in a pull request cannot steer the run to another task, repo, room or person.
 const TASK_READ = ['list', 'get', 'status'];
-const TASK_OWN = ['claim', 'release', 'done', 'block'];
+const TASK_OWN = ['claim', 'done', 'block']; // never release: it drops the task's assignee
 const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
 const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?)$/i;
+// A result may also go back to the one agent that assigned this task (passed to the guard by the worker, never by the run).
+const REPLY_TO = /^claude code pc\d{1,2}( session [0-9a-f]{8} \(interactive\))?$/i;
+export const replyTarget = (via) => (REPLY_TO.test(String(via || '').trim()) ? String(via).trim() : '');
 // The owner's project list (repos.json next to config.json; the worker can read it, not change it): ["repo", ...]. Anything not listed,
 // and anything with an employer name whatever the list says, is refused. No list = no work. The GitHub key's own repository list is the
 // second, separate lock.
@@ -54,6 +57,24 @@ export function reviewAllowed(title, repos) {
 export function parseDevTask(title, repos) {
   const m = /^\s*\[DEV\]\s+mslugga35\/([A-Za-z0-9][\w.-]*):\s+(\S.*)$/.exec(String(title || ''));
   return m && (repos || []).includes(m[1]) && repoOk(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
+}
+/**
+ * What kind of run a task needs (owner 2026-12-12: "Remove the unnecessary restriction based on task titles. Use actual task
+ * authorization, capabilities and assignment metadata instead"). WHO may assign is decided in harnessTasks; this only picks tools:
+ *   review   [REVIEW] <listed repo>#n: reads that repo, posts a verdict
+ *   dev      [DEV] <listed repo>: edits a throwaway copy, no shell, no board
+ *   general  everything else: the board, plus read-only GitHub for the ONE listed repo the task names (none or several = no repo)
+ * null = refused: it asks for a review or development in a repo this worker does not have.
+ */
+export function taskScope(task, repos) {
+  const title = String(task?.title || '');
+  const dev = parseDevTask(title, repos);
+  if (dev) return { kind: 'dev', repo: dev.repo };
+  if (reviewAllowed(title, repos)) return { kind: 'review', repo: reviewRepo(title) };
+  if (/^\s*\[(DEV|REVIEW)\]\s+mslugga35\//i.test(title)) return null;
+  const named = new Set([...`${title}\n${task?.details || ''}`.matchAll(/mslugga35\/([A-Za-z0-9][\w.-]*)/g)].map((m) => m[1].replace(/\.+$/, '').replace(/\.git$/, '').toLowerCase()));
+  const listed = (repos || []).filter((r) => repoOk(r) && named.has(r.toLowerCase()));
+  return { kind: 'general', repo: named.size === 1 && listed.length === 1 ? listed[0] : '' };
 }
 export function forbiddenPath(rel) {
   const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces
@@ -94,7 +115,7 @@ export function reviewRepo(title) {
 // Read from its fixed position in the two command forms, never searched for: a quoted path may contain spaces and "-R".
 const READER_REPO = new RegExp(`^node ${escapeRe(reviewReaderPath())} ([\\w.-]+) `);
 const commandRepo = (c) => (/^gh pr [a-z]+ \d+ -R mslugga35\/([\w.-]+)(?: |$)/.exec(c) || READER_REPO.exec(c) || [])[1];
-function reviewBlock(tool, input, taskId, devRoot, repo) {
+function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [] } = {}) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
     if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
@@ -102,15 +123,20 @@ function reviewBlock(tool, input, taskId, devRoot, repo) {
   }
   if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed';
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
-  if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, release, block or finish its own task';
+  if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, block or finish its own task';
   if (tool === 'mcp__crosswalk__post') {
     // The daily numbers are posted by fixed code only; a run may not imitate them or take their one-per-day key.
-    if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*daily-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
+    if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*(daily|worker)-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
+    const plain = (s) => String(s ?? '').normalize('NFKC').replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ');
+    if (/^[^\p{L}\p{N}]*(ACK|PROGRESS|ENDED)\b/iu.test(plain(input.brief)) || /Posted by the worker itself/i.test(plain(input.body))) return 'only the worker itself posts pickup, progress and end notices';
     if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
-    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^claude code pc[12]$/i.test(input.agent))) return 'a post may only carry the worker\'s own name';
+    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent) && (!self || input.agent.toLowerCase() === self.toLowerCase()))) return 'a post may only carry the worker\'s own name';
+    // The worker reads its own posts as the state of the tasks their first line names, so a run may name no other open task there.
+    if (/T-\d{8}-\d{2}/i.test(plain(input.brief))) return 'the first line may name no T-... task alias: put it in the body';
+    if (otherIds.some((id) => new RegExp(`(^|[^a-z0-9])${id}($|[^a-z0-9])`, 'i').test(plain(input.brief)))) return 'the first line may name no other open task: put other task ids in the body';
     if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
     if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
-    if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && POST_FOR.test(n))) return 'posts may only be addressed to Muse or Pilot Harness';
+    if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && (POST_FOR.test(n) || (replyTo && n.trim().toLowerCase() === replyTo.toLowerCase())))) return 'posts may only be addressed to Muse, Pilot Harness or whoever assigned this task';
   }
   if (tool === 'mcp__crosswalk__read' && (!['all', 'new', 'search'].includes(input.action) || !['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
   if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
@@ -121,7 +147,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo) {
 /** Hook decision for one PreToolUse payload: { block: bool, reason }. */
 // legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
 // taskId = the run's own board task (dedicated identity); without it no task can be claimed or changed.
-export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '' } = {}) {
+export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '', replyTo = '', self = '', otherIds = [] } = {}) {
   let p;
   try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
   if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
@@ -131,7 +157,7 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', 
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   if (!legacy) {
-    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo);
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo, { replyTo: replyTarget(replyTo), self, otherIds: otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId) });
     if (why) return { block: true, reason: `isolation-guard: ${why}` };
     // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
     if (/^(bash|read|glob|grep)$/i.test(tool) && /changes-key|~\d+[\\/]|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
