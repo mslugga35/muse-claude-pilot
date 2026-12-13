@@ -586,14 +586,14 @@ function Test-HostsPlaintext([string]$Text) { return [bool]($Text -match '(?m)^\
 
 # The worker task's action, triggers and settings (registered by worker-identity.ps1; unit-tested). Every 3 minutes, and 2 minutes
 # after every restart; never two at once (IgnoreNew); 75-minute limit = lib.js taskTimeLimitMinutes.
-function New-WorkerTaskDefinition([string]$App, [datetime]$Start = (Get-Date).AddMinutes(3)) {
+function New-WorkerTaskDefinition([string]$App, [datetime]$Start = (Get-Date).AddMinutes(3), [switch]$Disabled) {
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
   $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$App\run-worker.ps1`"" -WorkingDirectory $App
   $every = New-ScheduledTaskTrigger -Once -At $Start -RepetitionInterval (New-TimeSpan -Minutes 3)
   $boot = New-ScheduledTaskTrigger -AtStartup; $boot.Delay = 'PT2M'; $boot.Repetition = $every.Repetition
   $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit (New-TimeSpan -Minutes 75) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10) -Hidden
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 75) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10) -Hidden -Disable:$Disabled
   return @{ Action = $action; Triggers = @($every, $boot); Settings = $settings }
 }
 
@@ -616,3 +616,66 @@ function Get-SelfTestVerdict($Events) {
 # Is a task principal (UserId) the worker account? Task Scheduler stores a local account as "user" or "MACHINE\user"; a suffix
 # match like "*user" would also accept "other-museops-pc2".
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
+
+# --- Worker key lifecycle (owner 2026-12-12: a failed install must not burn stored keys) ----------------------------------------
+# The worker's three keys, in the order they are always asked and handed over.
+$WorkerKeyNames = @('crosswalk', 'claude', 'github')
+# File in <worker profile>\AppData\Local\muse-ops-worker\creds that says a key is stored. crosswalk/claude: the DPAPI blobs.
+# github: a marker the worker writes after `gh auth login` succeeds (the token itself is in the worker's own credential store)
+# and deletes whenever it signs the token out. No file holds a key in plain text.
+$WorkerKeyFiles = @{ crosswalk = 'crosswalk-key.bin'; claude = 'claude-token.bin'; github = 'github-token.ok' }
+# "crosswalk,github" -> @('crosswalk', 'github') in canonical order. '' or 'none' -> @(). Unknown or repeated names throw.
+function ConvertTo-KeyNameList([string]$Text) {
+  $parts = @("$Text" -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ -and $_ -ne 'none' })
+  foreach ($p in $parts) { if ($WorkerKeyNames -notcontains $p) { throw "unknown key name '$p' (known: $($WorkerKeyNames -join ', '))" } }
+  if (@($parts | Select-Object -Unique).Count -ne $parts.Count) { throw "a key name is repeated in '$Text'" }
+  return ,@($WorkerKeyNames | Where-Object { $parts -contains $_ })
+}
+# What a new install may reuse. The password exists only inside Task Scheduler (the worker's own task, Password logon), so
+# stored keys are reusable only while that task exists; resetting the password makes every DPAPI key unreadable.
+#   fresh      no user, no profile or no stored key: a full install (new password) loses nothing; all 3 keys are asked.
+#   resumable  stored keys AND the task holds the password: no password reset; ask ONLY for the missing keys.
+#   orphaned   stored keys but no task holds the password (an older installer removed it): they cannot be reused; all 3 asked.
+function Get-KeyResumePlan([bool]$UserExists, [bool]$TaskHoldsPassword, [bool]$HasProfile, [string[]]$Stored) {
+  $kept = @($WorkerKeyNames | Where-Object { @($Stored) -contains $_ })
+  if (-not $UserExists -or -not $HasProfile -or -not $kept.Count) { return @{ State = 'fresh'; Kept = @(); Needed = @($WorkerKeyNames) } }
+  if (-not $TaskHoldsPassword) { return @{ State = 'orphaned'; Kept = @(); Needed = @($WorkerKeyNames); Unusable = $kept } }
+  return @{ State = 'resumable'; Kept = $kept; Needed = @($WorkerKeyNames | Where-Object { $kept -notcontains $_ }) }
+}
+# The scope problems that mean the GitHub token reaches MORE than allowed (a denied/excluded repository, or anything not on
+# repos.json). Such a token is signed out at once (least privilege beats convenience). Every other problem (a repos.json entry
+# it cannot read, a check that could not run, a bad list) keeps the token: fix the list or the token's selection, then retry.
+function Select-OverBroadScope([string[]]$Problems) { return ,@(@($Problems) | Where-Object { $_ -like 'token can read excluded repo:*' -or $_ -like 'visible but not in repos.json:*' }) }
+
+# Key hand-over to the worker WITHOUT its password (resume): the installer (admin) opens a one-instance named pipe that only
+# the worker's SID (and Administrators/SYSTEM) may open, starts the worker's own task, and writes the key lines once the worker
+# has connected. Keys never touch a file, a command line or the environment. maxNumberOfServerInstances 1: if anyone already
+# holds the (random) name, creating the server fails instead of sharing it.
+function New-KeyPipeServer([string]$Name, [string]$ClientSid) {
+  $sec = New-Object IO.Pipes.PipeSecurity
+  $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule ([Security.Principal.SecurityIdentifier]$ClientSid), ([IO.Pipes.PipeAccessRights]::ReadWrite), ([Security.AccessControl.AccessControlType]::Allow)))
+  foreach ($s in 'S-1-5-32-544', 'S-1-5-18') { $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule ([Security.Principal.SecurityIdentifier]$s), ([IO.Pipes.PipeAccessRights]::FullControl), ([Security.AccessControl.AccessControlType]::Allow))) }
+  New-Object IO.Pipes.NamedPipeServerStream($Name, [IO.Pipes.PipeDirection]::Out, 1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous, 4096, 4096, $sec)
+}
+# Waits (bounded) for the one client, then writes one line per item (string or SecureString; a SecureString is unwrapped one line
+# at a time and the copy freed at once). Throws when nobody connects in time.
+function Send-KeyLines($Server, [object[]]$Items, [int]$TimeoutMs) {
+  $ar = $Server.BeginWaitForConnection($null, $null)
+  if (-not $ar.AsyncWaitHandle.WaitOne($TimeoutMs)) { throw "the worker did not collect its keys within $([int]($TimeoutMs / 1000)) s" }
+  $Server.EndWaitForConnection($ar)
+  $w = New-Object IO.StreamWriter($Server, (New-Object Text.UTF8Encoding $false))
+  try {
+    foreach ($i in $Items) {
+      if ($i -is [Security.SecureString]) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($i); try { $w.WriteLine([Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
+      else { $w.WriteLine([string]$i) }
+    }
+    $w.Flush(); $Server.WaitForPipeDrain()
+  } finally { $w.Dispose() }
+}
+# Worker side: exactly $Count lines from the pipe (fewer when it closes early).
+function Receive-KeyLines([string]$Name, [int]$Count, [int]$TimeoutMs = 60000) {
+  $c = New-Object IO.Pipes.NamedPipeClientStream('.', $Name, [IO.Pipes.PipeDirection]::In)
+  $c.Connect($TimeoutMs)
+  $r = New-Object IO.StreamReader($c, (New-Object Text.UTF8Encoding $false))
+  try { return ,@(for ($i = 0; $i -lt $Count; $i++) { $l = $r.ReadLine(); if ($null -eq $l) { break }; $l }) } finally { $r.Dispose() }
+}

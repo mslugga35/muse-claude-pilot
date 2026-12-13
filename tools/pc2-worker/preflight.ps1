@@ -21,6 +21,9 @@ param(
   [switch]$NoDenyList,
   # install-safe.ps1: the 3 keys arrive as 3 lines on stdin (a private pipe; the owner types them once), never as arguments.
   [switch]$KeysFromStdin,
+  # Only these keys are given and checked (install-safe.ps1 on a resume: the stored keys are kept and re-checked as the worker by
+  # worker-identity.ps1). Order crosswalk,claude,github; 'none' = no key.
+  [string]$KeyNames = 'crosswalk,claude,github',
   # Test only (rejected unless -TestMode): fake claude, gh and board script. Fake keys come from the environment variable
   # MUSEOPS_PREFLIGHT_TEST_KEYS (3 comma-separated values; TestMode only, removed at once), never from the command line.
   [switch]$TestMode,
@@ -34,7 +37,8 @@ function Fail([string]$Why) { $failed.Add($Why); Write-Host "  FAIL $Why" -Foreg
 function Pass([string]$What) { Write-Host "  PASS $What" -ForegroundColor Green }
 $secrets = @()
 # -KeysFromStdin: read the 3 keys before anything else runs, so no native program inherits the pipe with keys still in it.
-$stdinKeys = if ($KeysFromStdin) { @(foreach ($i in 1..3) { $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; $line.Trim() }) } else { $null }
+$given = @(@('crosswalk', 'claude', 'github') | Where-Object { @("$KeyNames" -split ',' | ForEach-Object { $_.Trim().ToLower() }) -contains $_ })
+$stdinKeys = if ($KeysFromStdin) { @(foreach ($i in 1..3) { if ($i -gt $given.Count) { break }; $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; $line.Trim() }) } else { $null }
 $line = $null
 try {
   if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' }
@@ -61,30 +65,32 @@ try {
   else { Fail "no repos-deny.json at $Deny (pass -NoDenyList only if you accept that excluded private repositories are not checked)" }
 
   # Keys: same wording and order as worker-identity.ps1.
+  $got = @{}
   if ($KeysFromStdin) {
-    if ($stdinKeys.Count -ne 3) { throw 'The wrapper handed over fewer than 3 keys.' }
-    $k1, $k2, $k3 = $stdinKeys; $stdinKeys = $null
+    if ($stdinKeys.Count -ne $given.Count) { throw "The wrapper handed over $($stdinKeys.Count) of $($given.Count) keys." }
+    for ($i = 0; $i -lt $given.Count; $i++) { $got[$given[$i]] = $stdinKeys[$i] }; $stdinKeys = $null
   } elseif ($TestMode -and $env:MUSEOPS_PREFLIGHT_TEST_KEYS) {
     $tk = @($env:MUSEOPS_PREFLIGHT_TEST_KEYS.Split(',')); Remove-Item Env:MUSEOPS_PREFLIGHT_TEST_KEYS
-    if ($tk.Count -ne 3) { throw 'MUSEOPS_PREFLIGHT_TEST_KEYS needs exactly 3 comma-separated values.' }
-    $k1, $k2, $k3 = $tk; $tk = $null
+    if ($tk.Count -ne $given.Count) { throw "MUSEOPS_PREFLIGHT_TEST_KEYS needs exactly $($given.Count) comma-separated values." }
+    for ($i = 0; $i -lt $given.Count; $i++) { $got[$given[$i]] = $tk[$i] }; $tk = $null
   } else {
     $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine]
-    Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin."
-    try { $Host.UI.RawUI.FlushInputBuffer() } catch { }
-    $s1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
-    Write-Host '  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.'
-    try { $Host.UI.RawUI.FlushInputBuffer() } catch { }
-    $s2 = Read-Host -AsSecureString '  Paste the Claude token'
-    Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only."
-    try { $Host.UI.RawUI.FlushInputBuffer() } catch { }
-    $s3 = Read-Host -AsSecureString '  Paste the GitHub token'
+    $help = @{
+      crosswalk = @("  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin.", '  Paste the Crosswalk key')
+      claude = @('  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.', '  Paste the Claude token')
+      github = @("  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only.", '  Paste the GitHub token') }
     $plain = { param($s) $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
-    $k1 = & $plain $s1; $k2 = & $plain $s2; $k3 = & $plain $s3
-    foreach ($s in $s1, $s2, $s3) { $s.Dispose() }
+    foreach ($n in $given) {
+      Write-Host $help[$n][0]
+      try { $Host.UI.RawUI.FlushInputBuffer() } catch { }
+      $ss = Read-Host -AsSecureString $help[$n][1]
+      $got[$n] = & $plain $ss; $ss.Dispose()
+    }
   }
-  $secrets = @($k1, $k2, $k3)
+  $k1 = $got['crosswalk']; $k2 = $got['claude']; $k3 = $got['github']; $got = $null
+  $secrets = @(@($k1, $k2, $k3) | Where-Object { $null -ne $_ })
   foreach ($k in $secrets) { if ("$k".Length -lt 20) { throw 'A key looks too short.' } }
+  foreach ($n in @('crosswalk', 'claude', 'github') | Where-Object { $given -notcontains $_ }) { Write-Host "== $n key: not given (stored key kept; the installer re-checks it as the worker)" -ForegroundColor Cyan }
   # Child output is printed only after every key value in it is replaced.
   $hide = { param([string]$t) foreach ($k in $secrets) { if ($k) { $t = $t.Replace($k, '[redacted]') } }; $t }
   # One child process with ONE extra environment variable (the key it needs). Every known credential variable inherited
@@ -104,6 +110,7 @@ try {
   }
 
   # (a) GitHub. GH_TOKEN only in the environment of each gh child process (Invoke-Gh in proof-lib.ps1), github.com pinned.
+  if ($given -contains 'github') {
   Write-Host '== (a) GitHub token' -ForegroundColor Cyan
   if (-not (Test-GitHubTokenShape $k3)) { Fail 'the GitHub token must be a fine-grained token (starts with github_pat_)' }
   elseif (-not $script:GhExeOverride -and -not (Get-TrustedTool 'gh')) { Fail "gh (GitHub CLI) is not installed at $(Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe')" }
@@ -121,8 +128,10 @@ try {
       }
     } catch { Fail "GitHub check failed: $(& $hide $_.Exception.Message)" }
   }
+  }
 
   # (b) Crosswalk: the worker's own read path, key only in the child's environment.
+  if ($given -contains 'crosswalk') {
   Write-Host '== (b) Crosswalk key' -ForegroundColor Cyan
   if (-not $BoardScript) { $BoardScript = Join-Path $PSScriptRoot 'preflight-board.js' }
   $node = Get-TrustedTool 'node'
@@ -134,8 +143,10 @@ try {
     if ($r.Code -eq 0 -and $line -match '^BOARD-OK \d+$') { Pass "board read from museclaudepilot ($($line.Substring(9)) open tasks)" }
     else { Fail "board read failed: $(if ($line) { $line } else { "exit $($r.Code), no BOARD line" })" }
   }
+  }
 
   # (c) Claude: an empty temp folder (no project settings), user settings and hooks off, no MCP servers, the token only in env.
+  if ($given -contains 'claude') {
   Write-Host '== (c) Claude token' -ForegroundColor Cyan
   if (-not $ClaudeExe) {
     $npmExe = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe'
@@ -179,6 +190,7 @@ try {
       Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
       if ($binDir) { Remove-Item -LiteralPath $binDir -Recurse -Force -ErrorAction SilentlyContinue }
     }
+  }
   }
 } catch {
   $msg = $_.Exception.Message

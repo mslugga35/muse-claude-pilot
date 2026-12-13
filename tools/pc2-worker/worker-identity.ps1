@@ -12,12 +12,12 @@
 #      instructions read-only (write, rename, delete denied); no drive-root folder with employer content readable; Claude
 #      runs as the worker with ONLY the board MCP server; the in-run guard blocks an employer path. Any failure stops here.
 #   5. Registers its OWN task MuseOps-<PC>Worker-Isolated as that user (every 3 min, and 2 min after every restart), starts it
-#      once, and checks that it ran (LastTaskResult 0 and a board CHECK in its log). If that fails, the new task is removed.
+#      once, and checks that it ran (LastTaskResult 0 and a board CHECK in its log). If that fails, the task is switched OFF (kept: it holds the password).
 #      The owner's existing task MuseOps-<PC>Worker is NEVER unregistered or replaced (it may hold a stored password that cannot
 #      be re-created): it is only DISABLED before the install. On failure, -RestoreOld switches it back on (Enable-ScheduledTask,
 #      no password needed). After a successful install it stays disabled, as a zero-password way back.
 # Usage (ADMIN Windows PowerShell, from the muse-claude-pilot checkout that has this file):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove] [-RestoreOld]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -Resume | -ReplaceKeys | -KeyStatus | -DryRun | -Remove] [-RestoreOld]
 # -Remove: full undo. Deletes the worker task (and its stored logon), the worker user, its profile, C:\ProgramData\MuseOps\<PC>,
 # its batch-logon right and its ACL grants (by SID). -RestoreOld also switches the owner's own task MuseOps-<PC>Worker back on
 # (it runs as the OWNER); only if that task no longer exists is the oldest-known XML backup offered.
@@ -28,26 +28,39 @@
 # Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
 # -NoDenyList: install even without repos-deny.json (excluded private repositories are then NOT checked). Without it, a missing
 # deny list stops the install before anything changes.
+# KEY LIFECYCLE (owner 2026-12-12: a failed install must never burn the stored keys). The worker's random password exists only
+# inside Task Scheduler: the isolated task is registered (DISABLED) right after the password is set, BEFORE any key is stored.
+# A failed install keeps the user (disabled), its stored keys and that task (disabled), so Task Scheduler keeps the password.
+# Only -Remove deletes them. The password of a user with stored keys is never reset unless every key is replaced.
+# -Resume: reuse a kept worker (stored keys + the task that holds its password): no password reset, ONLY the missing keys are
+# asked (e.g. just the GitHub token after it was signed out), handed to the worker through its own task over a one-instance
+# named pipe; then the same scope check, isolation proof and self-test as a full install. A full install that finds such a
+# worker resumes by itself; -ReplaceKeys replaces all 3 instead (new password). -KeyStatus prints which keys are kept and
+# which a run would ask for (read-only; install-safe.ps1 asks only for those). -KeyNames (with -Resume -KeysFromStdin): the
+# names of the keys on stdin, in the order crosswalk,claude,github ('none' for no key).
 # -KeysFromStdin (install-safe.ps1): the 3 keys arrive as 3 lines on stdin (a private pipe from the wrapper, which asked for them
 # once), never on the command line, in a file or in a log. -ResultFile: on failure the reason (no key material) is written there,
 # so the wrapper can show the real cause next to its rollback.
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld,
-  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList)
+  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList, [switch]$Resume, [string]$KeyNames = '', [switch]$KeyStatus, [switch]$ReplaceKeys)
 $ErrorActionPreference = 'Stop'
 # Text to SecureString without binding the text to a cmdlet parameter (ConvertTo-SecureString -AsPlainText would put it in
 # PowerShell module logging / the event log where that is enabled).
 function New-SecureText([string]$Text) { $ss = New-Object Security.SecureString; foreach ($c in $Text.ToCharArray()) { $ss.AppendChar($c) }; $ss.MakeReadOnly(); return $ss }
 $stdinKeys = $null
+# Names of the keys on stdin: all 3 for a full install, the -KeyNames list for -Resume (validated later against what is needed).
+$stdinNames = @(if ($Resume) { "$KeyNames" -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ -and $_ -ne 'none' } } else { 'crosswalk', 'claude', 'github' })
 if ($KeysFromStdin) {
-  # Read the 3 keys before ANYTHING else runs (git, gh, icacls...), so no native program inherits the pipe with keys still in it.
-  # The wrapper closes the pipe after the 3 lines; later programs see an empty stdin.
-  $stdinKeys = @(foreach ($i in 1..3) { $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; New-SecureText $line.Trim() })
+  # Read the keys before ANYTHING else runs (git, gh, icacls...), so no native program inherits the pipe with keys still in it.
+  # The wrapper closes the pipe after the lines; later programs see an empty stdin.
+  $stdinKeys = @(foreach ($i in 1..$stdinNames.Count) { if (-not $stdinNames.Count) { break }; $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; New-SecureText $line.Trim() })
   $line = $null
 }
+$newKeys = [ordered]@{}   # name -> SecureString: the keys THIS run stores (all 3, or only the missing ones on -Resume)
 # Failure text never carries key material: the known keys and anything shaped like a token are masked before it is shown or saved.
 function Hide-Secrets([string]$Text) {
   if (-not $Text) { return $Text }
-  foreach ($k in @($stdinKeys) + @($k1, $k2, $k3)) {
+  foreach ($k in @($stdinKeys) + @($newKeys.Values)) {
     if ($k -is [Security.SecureString] -and $k.Length -ge 8) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($k); try { $p = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }; if ($p) { $Text = $Text.Replace($p, '[redacted]') }; $p = $null }
   }
   return ($Text -replace 'github_pat_[A-Za-z0-9_]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{8,}', '[redacted]')
@@ -107,6 +120,35 @@ function Stop-ExistingWorker {
       if (Test-Path -LiteralPath $lock) { Remove-Item -LiteralPath $lock -Recurse -Force; Write-Host '  removed the stopped run''s lock.' }
     }
   }
+}
+
+# Which keys a kept worker still has, read-only (no key is read or decrypted). The task holds the password only if it is the
+# worker's own Password-logon task; without it, stored keys cannot be reused (proof-lib.ps1 Get-KeyResumePlan).
+function Get-WorkerKeyState {
+  $wu = Get-LocalUser $user -ErrorAction SilentlyContinue
+  $wt = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
+  $holds = [bool]($wu -and $wt -and "$($wt.Principal.LogonType)" -eq 'Password' -and ((Test-WorkerPrincipal $wt.Principal.UserId $user) -or $wt.Principal.UserId -eq $wu.SID.Value))
+  $wp = if ($wu) { (Get-CimInstance Win32_UserProfile -Filter "SID='$($wu.SID.Value)'").LocalPath } else { $null }
+  $stored = @(if ($wp) { foreach ($n in $WorkerKeyNames) { if (Test-Path -LiteralPath (Join-Path $wp "AppData\Local\muse-ops-worker\creds\$($WorkerKeyFiles[$n])")) { $n } } })
+  $plan = Get-KeyResumePlan ([bool]$wu) $holds ([bool]$wp) $stored
+  $plan.Profile = $wp; $plan.Stored = $stored
+  return $plan
+}
+# One line for the owner: what is kept and what the next run asks for.
+function Show-KeyState($Ks) {
+  if ($Ks.State -eq 'resumable') {
+    Write-Host "  Stored keys KEPT (still valid: the password was not changed and $task still holds it): $($Ks.Kept -join ', ')." -ForegroundColor Yellow
+    Write-Host "  The next run asks ONLY for: $(if ($Ks.Needed.Count) { $Ks.Needed -join ', ' } else { 'nothing (no key is asked)' })." -ForegroundColor Yellow
+  } elseif ($Ks.State -eq 'orphaned') { Write-Host "  Stored keys found ($($Ks.Unusable -join ', ')) but no task holds the worker's password any more: they cannot be reused; the next run asks for all 3." -ForegroundColor Yellow }
+  else { Write-Host '  No stored keys: the next run asks for all 3.' -ForegroundColor Yellow }
+}
+
+if (@($Remove, $Update, $Resume, $KeyStatus, $ReplaceKeys | Where-Object { $_ }).Count -gt 1) { throw 'Use only one of -Remove, -Update, -Resume, -KeyStatus, -ReplaceKeys.' }
+if ($KeyStatus) {
+  if (-not $admin) { throw 'Run as Administrator.' }
+  $ks = Get-WorkerKeyState
+  Write-Output "KEYSTATE=$($ks.State)"; Write-Output "KEPT=$($ks.Kept -join ',')"; Write-Output "NEEDED=$($ks.Needed -join ',')"
+  return
 }
 
 if ($Remove) {
@@ -236,11 +278,19 @@ if ($Update) {
   if ($was -ne $denyHash) { throw 'repos-deny.json changed since it was last checked against the worker''s GitHub token. Run a full install (without -Update) so the token is checked against it.' }
 }
 
+# Key lifecycle: what is stored and who holds the password decides between a full install, -Resume and -ReplaceKeys.
+$keyState = Get-WorkerKeyState
+if (-not $Update -and -not $Resume -and -not $ReplaceKeys -and $keyState.State -eq 'resumable') {
+  if ($KeysFromStdin) { throw "A kept worker with stored keys ($($keyState.Kept -join ', ')) exists, but 3 new keys were handed over. Run the wrapper again (it asks only for the missing keys). Nothing changed." }
+  Write-Host "  A kept worker exists: stored keys $($keyState.Kept -join ', ') and $task still holds its password. RESUMING: no password reset, only missing keys are asked. (-ReplaceKeys replaces all 3 instead.)" -ForegroundColor Yellow
+  $Resume = $true
+}
+if ($Resume -and $keyState.State -ne 'resumable') { throw "Nothing to resume ($($keyState.State): $(if ($keyState.State -eq 'orphaned') { 'stored keys exist but no task holds the worker''s password' } else { 'no stored keys' })). Run again without -Resume (all 3 keys are asked). Nothing changed." }
 if ($Update) {
   Step 'Update: keep the worker user and its stored keys'
   $u = Get-LocalUser $user -ErrorAction SilentlyContinue
   $t = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-  if (-not $u -or -not $u.Enabled -or -not $t -or -not (Test-WorkerPrincipal $t.Principal.UserId $user)) { throw 'The worker is not installed here. Run again without -Update.' }
+  if (-not $u -or -not $u.Enabled -or -not $t -or -not (Test-WorkerPrincipal $t.Principal.UserId $user)) { throw 'The worker is not installed here. Run again without -Update (a kept, switched-off worker resumes by itself).' }
   $sid = $u.SID.Value
   $wProfile = (Get-CimInstance Win32_UserProfile -Filter "SID='$sid'").LocalPath
   if (-not $wProfile) { throw 'The worker has no profile. Run again without -Update.' }
@@ -249,26 +299,30 @@ if ($Update) {
   # Nothing of the old worker may still run: it could write the proof result itself.
   Stop-ExistingWorker
 } else {
-Step 'The worker''s own keys (hidden prompts; never shown or saved in plain text)'
-$keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine] # must equal lib.js WORKER_VIA (peer-review trust)
-Write-Host "  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin."
-if ($KeysFromStdin) {
-  Write-Host '  (the keys you entered once at the start are used; nothing to type here)'
-  if ($stdinKeys.Count -ne 3) { throw 'The wrapper handed over fewer than 3 keys. Nothing changed.' }
-  $k1, $k2, $k3 = $stdinKeys
-} else {
-Clear-TypeAhead
-$k1 = Read-Host -AsSecureString '  Paste the Crosswalk key'
-Write-Host '  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.'
-Clear-TypeAhead
-$k2 = Read-Host -AsSecureString '  Paste the Claude token'
-Write-Host "  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only."
-Clear-TypeAhead
-$k3 = Read-Host -AsSecureString '  Paste the GitHub token'
-}
-foreach ($k in $k1, $k2, $k3) { if ($k.Length -lt 20) { throw 'A key looks too short. Nothing changed.' } }
-$ghShape = Test-GitHubTokenShape (& $plain $k3)
-if (-not $ghShape) { throw 'The GitHub token must be a fine-grained token (starts with github_pat_). Nothing changed.' }
+  # Full install: all 3 keys. Resume: ONLY the missing ones (the stored ones are kept and never asked again).
+  $askNames = if ($Resume) { @($keyState.Needed) } else { @($WorkerKeyNames) }
+  if ($Resume) { Step "Resume: keep the worker user, its password (held by $task) and its stored keys ($($keyState.Kept -join ', '))" }
+  Step "The worker's own keys: $(if ($askNames.Count) { $askNames -join ', ' } else { 'none needed (every key is stored)' }) (hidden prompts; never shown or saved in plain text)"
+  $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine] # must equal lib.js WORKER_VIA (peer-review trust)
+  $keyHelp = @{
+    crosswalk = @("  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin.", '  Paste the Crosswalk key')
+    claude = @('  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.', '  Paste the Claude token')
+    github = @("  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only.", '  Paste the GitHub token')
+  }
+  if ($KeysFromStdin) {
+    Write-Host '  (the keys you entered once at the start are used; nothing to type here)'
+    if (($stdinNames -join ',') -ne ($askNames -join ',')) { throw "The wrapper handed over keys for '$($stdinNames -join ',')', but this run needs '$($askNames -join ',')'. Nothing changed." }
+    if ($stdinKeys.Count -ne $askNames.Count) { throw "The wrapper handed over $($stdinKeys.Count) of $($askNames.Count) keys. Nothing changed." }
+    for ($i = 0; $i -lt $askNames.Count; $i++) { $newKeys[$askNames[$i]] = $stdinKeys[$i] }
+  } else {
+    foreach ($n in $askNames) {
+      Write-Host $keyHelp[$n][0]
+      Clear-TypeAhead
+      $newKeys[$n] = Read-Host -AsSecureString $keyHelp[$n][1]
+    }
+  }
+  foreach ($n in @($newKeys.Keys)) { if ($newKeys[$n].Length -lt 20) { throw "The $n key looks too short. Nothing changed." } }
+  if ($newKeys.Contains('github') -and -not (Test-GitHubTokenShape (& $plain $newKeys['github']))) { throw 'The GitHub token must be a fine-grained token (starts with github_pat_). Nothing changed.' }
 }
 
 $registered = $false
@@ -287,18 +341,49 @@ try {
   }
   Step "Switch off $ownerTask (disabled, never removed) and any existing $task"
   Stop-ExistingWorker
+  }
+  if ($Resume) {
+    Step "User $user (switched on again; its password is NOT reset, so its stored keys stay readable)"
+    $sid = (Get-LocalUser $user).SID.Value
+    $wProfile = $keyState.Profile
+    $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
+    Enable-LocalUser $user
+  } elseif (-not $Update) {
   Step "User $user"
+  # Every key is replaced in this run, so a password reset loses nothing. Old key files would become unreadable: delete them
+  # now so nothing ever looks "kept" that cannot be read.
+  if (@($keyState.Stored).Count -and $keyState.Profile) {
+    Write-Host "  replacing every key: the old stored keys ($($keyState.Stored -join ', ')) are deleted first (a new password makes them unreadable)." -ForegroundColor Yellow
+    foreach ($n in $WorkerKeyNames) { Remove-Item -LiteralPath (Join-Path $keyState.Profile "AppData\Local\muse-ops-worker\creds\$($WorkerKeyFiles[$n])") -Force -ErrorAction SilentlyContinue }
+  }
   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
   $pwPlain = [Convert]::ToBase64String($bytes) + 'aZ9!'
   $pw = New-SecureText $pwPlain
   if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Set-LocalUser -Name $user -Password $pw; Enable-LocalUser $user }
   else { New-LocalUser -Name $user -Password $pw -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Muse ops worker (standard automation user)' | Out-Null }
+  $sid = (Get-LocalUser $user).SID.Value
+  }
+  if (-not $Update) {
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user -ErrorAction SilentlyContinue
   if (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.Name -like "*\$user" }) { throw "$user is an Administrator; the worker must be a standard user." }
-  $sid = (Get-LocalUser $user).SID.Value
   # Never New-Item -Force on an existing key: it would wipe the other hidden accounts listed there.
   if (-not (Test-Path $hideKey)) { New-Item -Force -Path $hideKey | Out-Null }; New-ItemProperty -Force -Path $hideKey -Name $user -Value 0 -PropertyType DWord | Out-Null
   if (-not $native) { icacls $claudeDir /grant "*${sid}:(OI)(CI)RX" /T /Q | Out-Null }
+  # Task Scheduler cannot start a task as a standard user without this one right (it is not granted automatically; a failed
+  # run takes it away again).
+  & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid
+  }
+  if (-not $Update -and -not $Resume) {
+  # The password goes to Task Scheduler NOW, before any key is stored: the task is registered DISABLED, so from here on a
+  # failure never loses the password (tested 12-12 with a throwaway account: a disabled Password-logon task runs again after
+  # the account was disabled and re-enabled, with no password; its action cannot be changed without it, so it is final).
+  Step "Task $task (registered now, DISABLED; Task Scheduler holds the worker's password before any key is stored)"
+  $def = New-WorkerTaskDefinition $app -Disabled
+  Register-ScheduledTask -TaskName $task -Action $def.Action -Trigger $def.Triggers -Settings $def.Settings -User "$env:COMPUTERNAME\$user" -Password $pwPlain -RunLevel Limited `
+    -Description "Muse ops ($Machine) as dedicated standard user $user. Pause: create PAUSE in the worker's %LOCALAPPDATA%\muse-ops-worker." -Force | Out-Null
+  Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null
+  $registered = $true
+  $pwPlain = $null
   }
 
   Step "Read-only code, config and instructions in $base"
@@ -344,9 +429,41 @@ try {
     return @{ code = $p.ExitCode; out = $oTask.Result; err = $eTask.Result }
   }
 
-  if (-not $Update) {
+  # -Resume: the worker's own task (it holds the password) runs identity-child.ps1 -Resume as the worker. The keys it needs go
+  # over a one-instance named pipe only the worker's SID may open (proof-lib.ps1 New-KeyPipeServer); handover.json names the
+  # keys and the pipe, never a key. Returns @{ out } with the PROFILE= and DENYHASH= lines, like As-Worker.
+  function Invoke-TaskHandover([string[]]$Names) {
+    $result = Join-Path $wHome 'handover-result.txt'; $hFile = Join-Path $base 'setup\handover.json'
+    Remove-Item -Force $result -ErrorAction SilentlyContinue
+    if (Test-Path $result) { throw 'An old key hand-over result could not be removed.' }
+    $pipeName = if ($Names.Count) { 'museops-keys-' + [guid]::NewGuid().ToString('N') } else { $null }
+    $server = if ($pipeName) { New-KeyPipeServer $pipeName $sid } else { $null }
+    try {
+      [IO.File]::WriteAllText($hFile, (@{ keys = @($Names); pipe = $pipeName; noDenyList = [bool]$NoDenyList } | ConvertTo-Json -Compress))
+      Enable-ScheduledTask -TaskName $task | Out-Null
+      Start-ScheduledTask -TaskName $task
+      if ($server) { Write-Host "  handing $($Names -join ', ') to the worker (pipe, not a file)..."; Send-KeyLines $server @(foreach ($n in $Names) { $newKeys[$n] }) 300000 }
+      $end = (Get-Date).AddMinutes(10)
+      while (-not (Test-Path $result) -and (Get-Date) -lt $end) { Start-Sleep -Seconds 3 }
+    } finally {
+      Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null
+      if ($server) { $server.Dispose() }
+      Remove-Item -Force $hFile -ErrorAction SilentlyContinue
+    }
+    if (-not (Test-Path $result)) { throw 'The worker did not finish its key check within 10 minutes.' }
+    $text = [IO.File]::ReadAllText($result)
+    if ($text -notmatch 'HANDOVER-END') { throw 'The worker''s key check is incomplete.' }
+    $code = if ($text -match '(?m)^EXIT=(-?\d+)') { [int]$Matches[1] } else { 1 }
+    if ($code -ne 0) { throw "Worker key check failed: $((@($text -split "`r?`n" | Where-Object { $_ -like 'ERROR *' } | ForEach-Object { $_.Substring(6) })) -join ' ')" }
+    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+    return @{ out = $text }
+  }
+  if ($Resume) {
+  Step "Worker keys and GitHub scope check (as the worker, through its own task: no password)"
+  $r = Invoke-TaskHandover @($newKeys.Keys)
+  } elseif (-not $Update) {
   Step 'Worker profile and keys (as the worker)'
-  $r = As-Worker (Join-Path $base 'setup\identity-child.ps1') @(if ($NoDenyList) { '-NoDenyList' }) @((& $plain $k1), (& $plain $k2), (& $plain $k3))
+  $r = As-Worker (Join-Path $base 'setup\identity-child.ps1') @(if ($NoDenyList) { '-NoDenyList' }) @(foreach ($n in $WorkerKeyNames) { & $plain $newKeys[$n] })
   if ($r.code -ne 0) { throw "Worker key setup failed: $($r.err.Trim())" }
   $wProfile = (($r.out -split "`r?`n") | Where-Object { $_ -like 'PROFILE=*' } | Select-Object -Last 1) -replace '^PROFILE=', ''
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
@@ -466,7 +583,7 @@ try {
   $permissive = @($permissive | Where-Object { $sharedCache -notcontains $_ })
   if ($sharedCache.Count) { Write-Host "  Intel shader cache set aside (worker denied per file, verified by its own read/write probes): $($sharedCache.Count) items" }
   Write-Host "  owner-profile ACL scan: $($aclTargets.Count) items, $($permissive.Count) readable by all users, $($aclErrs.Count + $walkErrs.Count) not readable by the scan"
-  if ($Update) {
+  if ($Update -or $Resume) {
     # No password here, so the existing task runs the proof as the worker (run-worker.ps1 does only that while probe.txt exists).
     $result = Join-Path $wHome 'proof-result.txt'; $probeFile = Join-Path $base 'setup\probe.txt'
     Remove-Item -Force $result -ErrorAction SilentlyContinue
@@ -516,15 +633,9 @@ try {
   if ($bad.Count) { throw "Isolation proof FAILED: $($bad -join '; '). Nothing was scheduled. Evidence: $evidence" }
   Write-Host "  PASS. Evidence: $evidence" -ForegroundColor Green
 
-  if ($Update) { Enable-ScheduledTask -TaskName $task | Out-Null } else {
-  Step "Task $task (as $user)"
-  $def = New-WorkerTaskDefinition $app
-  # Task Scheduler cannot start a task as a standard user without this one right (it is not granted automatically).
-  & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid
-  Register-ScheduledTask -TaskName $task -Action $def.Action -Trigger $def.Triggers -Settings $def.Settings -User "$env:COMPUTERNAME\$user" -Password $pwPlain -RunLevel Limited `
-    -Description "Muse ops ($Machine) as dedicated standard user $user. Pause: create PAUSE in $wHome." -Force | Out-Null
-  $registered = $true
-  }
+  # The task was registered (disabled) before any key was stored, or kept from an earlier run: switching it on needs no password.
+  Step "Switch on $task (as $user)"
+  Enable-ScheduledTask -TaskName $task | Out-Null
 
   Step 'Self-test: start the task once, as the worker'
   $logFile = Join-Path $wHome 'worker.log'
@@ -552,18 +663,24 @@ try {
   Write-Host "DONE. $task runs as $user every 3 minutes and 2 minutes after every restart. Tell Claude: `"$Machine worker installed`"." -ForegroundColor Green
   if (Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue) { Write-Host "  Your own $ownerTask stays DISABLED (not deleted): the way back is Enable-ScheduledTask -TaskName '$ownerTask' after disabling $task." }
 } catch {
-  if ($Update) {
+  if ($Update -or $Resume) {
     $failure = $_.Exception.Message
     Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null
     Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
     Write-Host "FAILED: $(Hide-Secrets $failure)" -ForegroundColor Red
     Write-Host 'The worker is switched off; its keys are kept. Fix the cause and run the same command again.'
+    if ($Resume) {
+      if (Get-LocalUser $user -ErrorAction SilentlyContinue) { Disable-LocalUser $user -ErrorAction SilentlyContinue; try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid (Get-LocalUser $user).SID.Value -Remove } catch { } }
+      try { Show-KeyState (Get-WorkerKeyState) } catch { }
+      if ($ownerWasEnabled -and $RestoreOld) { try { Enable-ScheduledTask -TaskName $ownerTask -TaskPath '\' | Out-Null; Start-ScheduledTask -TaskName $ownerTask -TaskPath '\'; Write-Host "Switched your own $ownerTask back on." } catch { Write-Host "Could not switch $ownerTask back on. Run: Enable-ScheduledTask -TaskName '$ownerTask'" -ForegroundColor Red } }
+    }
     Save-FailureReason $failure
     exit 1
   }
-  if ($registered) { Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue }
-  elseif (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
-    # Not replaced yet: the existing task stays switched off (its code or password may already have changed).
+  $failure = $_.Exception.Message
+  # The worker's task is NEVER unregistered here: it holds the worker's password, the only thing that keeps the stored keys
+  # usable. It is switched off (disabled, stopped); only an explicit -Remove deletes it.
+  if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
     Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null; Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
   }
   if ($ownerWasEnabled -and $RestoreOld) {
@@ -572,15 +689,16 @@ try {
     try { Enable-ScheduledTask -TaskName $ownerTask -TaskPath '\' | Out-Null; Start-ScheduledTask -TaskName $ownerTask -TaskPath '\'; Write-Host "Switched your own $ownerTask back on." }
     catch { Write-Host "Could not switch $ownerTask back on: $($_.Exception.Message). Run: Enable-ScheduledTask -TaskName '$ownerTask'" -ForegroundColor Red }
   } elseif ($ownerWasEnabled) { Write-Host "Your own $ownerTask stays DISABLED (re-run with -RestoreOld, or: Enable-ScheduledTask -TaskName '$ownerTask')." }
-  $failure = $_.Exception.Message
   if ($u = Get-LocalUser $user -ErrorAction SilentlyContinue) {
     Disable-LocalUser $user -ErrorAction SilentlyContinue
     try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $u.SID.Value -Remove } catch { } # throws when it was never granted
   }
   Write-Host "FAILED: $(Hide-Secrets $failure)" -ForegroundColor Red
-  Write-Host "The worker user is disabled and $task is removed or switched off. Fix the cause and run this again (it reuses the user)."
+  Write-Host "The worker user is disabled and $task is switched off (kept, NOT removed: it holds the worker's password). Fix the cause and run this again."
+  try { Show-KeyState (Get-WorkerKeyState) } catch { Write-Host "  (could not read which keys are kept: $($_.Exception.Message))" }
+  Write-Host "  To delete the worker and its stored keys instead (then all 3 keys must be made again): -Remove"
   Save-FailureReason $failure
   exit 1
 } finally {
-  $pwPlain = $null; $pw = $null; $k1 = $null; $k2 = $null; $k3 = $null
+  $pwPlain = $null; $pw = $null; foreach ($k in @($newKeys.Values)) { if ($k) { $k.Dispose() } }; $newKeys = $null
 }

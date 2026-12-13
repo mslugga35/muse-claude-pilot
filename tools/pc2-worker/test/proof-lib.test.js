@@ -285,3 +285,54 @@ $quietExit = @(Invoke-BoundedAclScan @($env:TEMP) 5 30 'return')
 Check "scan that exits early without results fails closed ($($quietExit -join '|'))" (($quietExit -join '|') -like '*ACLERROR scan*')
 `);
 });
+
+test('key lifecycle: resume plan, key-name lists and over-broad scope', { skip }, () => {
+  run(`
+$p = Get-KeyResumePlan $true $true $true @('crosswalk', 'claude')
+Check 'resumable' ($p.State -eq 'resumable' -and ($p.Kept -join ',') -eq 'crosswalk,claude' -and ($p.Needed -join ',') -eq 'github')
+$p = Get-KeyResumePlan $true $true $true @('github', 'crosswalk', 'claude')
+Check 'all kept, nothing needed' ($p.State -eq 'resumable' -and $p.Needed.Count -eq 0)
+$p = Get-KeyResumePlan $true $false $true @('crosswalk')
+Check 'orphaned without the task' ($p.State -eq 'orphaned' -and ($p.Needed -join ',') -eq 'crosswalk,claude,github' -and ($p.Unusable -join ',') -eq 'crosswalk')
+$p = Get-KeyResumePlan $true $true $true @()
+Check 'no keys = fresh' ($p.State -eq 'fresh' -and $p.Needed.Count -eq 3)
+$p = Get-KeyResumePlan $false $false $false @()
+Check 'no user = fresh' ($p.State -eq 'fresh')
+Check 'names canonical order' ((ConvertTo-KeyNameList 'github, crosswalk') -join ',' -eq 'crosswalk,github')
+Check 'none' ((ConvertTo-KeyNameList 'none').Count -eq 0)
+Check 'empty' ((ConvertTo-KeyNameList '').Count -eq 0)
+$bad = $false; try { ConvertTo-KeyNameList 'github,evil' } catch { $bad = $true }; Check 'unknown refused' $bad
+$bad = $false; try { ConvertTo-KeyNameList 'github,github' } catch { $bad = $true }; Check 'repeat refused' $bad
+$o = Select-OverBroadScope @('token can read excluded repo: mslugga35/x', 'repos.json entry not readable by the token: mslugga35/a', 'visible but not in repos.json: mslugga35/y', 'could not check excluded repo mslugga35/z: timeout')
+Check 'over-broad only' ($o.Count -eq 2 -and $o[0] -like 'token can read*' -and $o[1] -like 'visible but*')
+Check 'under-scoped keeps' ((Select-OverBroadScope @('repos.json entry not readable by the token: mslugga35/a')).Count -eq 0)
+`);
+});
+
+test('key hand-over pipe: only the named SID may open it, the lines arrive in order, a second server on the name is refused', { skip: process.platform === 'win32' ? skip : 'Windows named pipes' }, () => {
+  const name = `museops-keys-test-${process.pid}-${Date.now()}`;
+  run(`
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$srv = New-KeyPipeServer '${name}' $me
+$dup = $false; try { $x = New-KeyPipeServer '${name}' $me; $x.Dispose() } catch { $dup = $true }
+Check 'second server refused' $dup
+$acl = $srv.GetAccessControl().GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value }
+Check 'acl only me, admins, system' ((@($acl | Sort-Object -Unique) -join ',') -eq (@($me, 'S-1-5-18', 'S-1-5-32-544') | Sort-Object -Unique) -join ',')
+# The client runs in another process (a background job), like the worker's run-worker.ps1.
+$job = Start-Job -ScriptBlock { param($lib, $n) . $lib; 'GOT=' + ((Receive-KeyLines $n 2 20000) -join '|') } -ArgumentList $env:PROOF_LIB, '${name}'
+$ss = New-Object Security.SecureString; foreach ($ch in 'second-line'.ToCharArray()) { $ss.AppendChar($ch) }
+Send-KeyLines $srv @('first-line', $ss) 30000
+$out = Receive-Job $job -Wait -AutoRemoveJob
+$srv.Dispose()
+Check "lines arrive in order: $out" ("$out" -match 'GOT=first-line\\|second-line')
+$t = $false; $s2 = New-KeyPipeServer '${name}-b' $me; try { Send-KeyLines $s2 @('x') 1500 } catch { $t = $_.Exception.Message -like '*did not collect*' } finally { $s2.Dispose() }
+Check 'nobody connects => bounded failure' $t
+`);
+});
+
+test('worker task definition can be registered DISABLED (the password holder before any key is stored)', { skip: process.platform === 'win32' ? skip : 'ScheduledTasks module is Windows-only' }, () => {
+  run(`
+Check 'disabled' ((New-WorkerTaskDefinition 'C:/x/app' -Disabled).Settings.Enabled -eq $false)
+Check 'default enabled' ((New-WorkerTaskDefinition 'C:/x/app').Settings.Enabled -eq $true)
+`);
+});

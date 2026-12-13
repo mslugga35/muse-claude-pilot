@@ -7,6 +7,28 @@ $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 try {
   # worker-identity.ps1 -Update left a list of paths to try: run the isolation proof as this user and nothing else.
   $setup = Join-Path (Split-Path $PSScriptRoot -Parent) 'setup'
+  # worker-identity.ps1 -Resume left a hand-over request (no key in it): store the keys it names (read from its one-instance
+  # pipe, only this account may open it) and re-run the GitHub scope check as this user, then nothing else.
+  $handover = Join-Path $setup 'handover.json'
+  if (Test-Path $handover) {
+    $h = Get-Content $handover -Raw | ConvertFrom-Json
+    $out = Join-Path $home_ 'handover-result.txt'
+    New-Item -ItemType Directory -Force -Path $home_ | Out-Null
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $hArgs = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $setup 'identity-child.ps1')`"", '-Resume', '-Only', "`"$(@($h.keys) -join ',')`"")
+    if ($h.pipe) { $hArgs += @('-Pipe', "`"$($h.pipe)`"") }
+    if ($h.noDenyList) { $hArgs += '-NoDenyList' }
+    $psi.Arguments = $hArgs -join ' '
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync(); $p.StandardInput.Close()
+    if (-not $p.WaitForExit(540000)) { try { $p.Kill() } catch { }; $code = -1 } else { $p.WaitForExit(); $code = $p.ExitCode }
+    $lines = @("$($o.Result)" -split "`r?`n" | Where-Object { $_ }) + @("$($e.Result)" -split "`r?`n" | Where-Object { $_ } | ForEach-Object { "ERROR $_" }) + "EXIT=$code" + 'HANDOVER-END'
+    [IO.File]::WriteAllLines("$out.tmp", [string[]]$lines)
+    Move-Item -Force "$out.tmp" $out
+    exit 0
+  }
   $probe = Join-Path $setup 'probe.txt'
   if (Test-Path $probe) {
     $base = Split-Path $PSScriptRoot -Parent

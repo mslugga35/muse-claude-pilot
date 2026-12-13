@@ -17,8 +17,13 @@
 #   5. Verifies HEALTH, not job length: task \MuseOps-<PC>Worker-Isolated exists, its principal is the LOCAL museops-<pc> account (by
 #      SID), it is enabled, and either its last run ended with 0 or it is running a job it started after this install (a fresh
 #      CHECK or RUN_START in the worker's own log). A real job may take up to 45 minutes; that is not a failure.
-#   6. On ANY failure rolls back AUTOMATICALLY to the state at the start of this run: a new worker task is removed
-#      (worker-identity.ps1 -Remove, non-interactive, time limit), the previous project lists are put back, and the owner's task,
+#   KEYS ARE KEPT (owner 2026-12-12): before asking, it reads which keys a kept worker still has (worker-identity.ps1 -KeyStatus,
+#   read-only). If the worker user, its stored keys and its own task (which holds the worker's password) exist, the install
+#   RESUMES (-Resume): no password reset, and ONLY the missing keys are asked (none, or e.g. only the GitHub token after an
+#   over-broad one was signed out); the preflight checks only those. -ReplaceKeys asks for all 3 and replaces them.
+#   6. On ANY failure rolls back AUTOMATICALLY to the state at the start of this run: a new worker is switched OFF (task and user
+#      disabled) but NOT removed, so its stored keys stay usable and a re-run asks only for missing ones (the report says which
+#      keys were kept); only an explicit worker-identity.ps1 -Remove deletes it. The previous project lists are put back, and the owner's task,
 #      if it was enabled at the start, is ENABLED again and started; its log must then show a fresh CHECK from that start
 #      => ROLLED BACK. No fresh CHECK => ROLLBACK UNCONFIRMED. A failed
 #      -Reinstall over an already isolated worker only disables it (never hands its jobs to the owner account). Only what it
@@ -43,6 +48,8 @@ param(
   [string]$StagedDrift, [string]$ExpectDriftHash,
   [string]$StagedCanonical, [string]$ExpectCanonicalHash,
   [switch]$Reinstall,
+  # Ask for all 3 keys and replace the stored ones (new worker password). Default: keep stored keys, ask only for missing ones.
+  [switch]$ReplaceKeys,
   # Required with -StagedDrift: the fingerprint the pin must carry (permissions-drift.mjs --print-pin). A different one stops
   # the re-pin before the pin is written.
   [string]$ExpectFingerprint,
@@ -123,17 +130,19 @@ function Clear-TypeAhead { try { $Host.UI.RawUI.FlushInputBuffer() } catch { } }
 function New-SecureText([string]$Text) { $ss = New-Object Security.SecureString; foreach ($c in $Text.ToCharArray()) { $ss.AppendChar($c) }; $ss.MakeReadOnly(); return $ss }
 function ConvertFrom-Secure([Security.SecureString]$S) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($S); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
 # The 3 keys, asked once. A too-short or wrongly shaped entry is asked again (3 tries) instead of failing the whole run.
-function Read-InstallKeys {
+# Only the keys named in $Names (canonical order crosswalk, claude, github); the stored ones are never asked again.
+function Read-InstallKeys([string[]]$Names = @('crosswalk', 'claude', 'github')) {
+  $all = @('crosswalk', 'claude', 'github')
   if ($TestMode -and $env:MUSEOPS_INSTALL_TEST_KEYS) {
     $tk = @($env:MUSEOPS_INSTALL_TEST_KEYS.Split(',')); Remove-Item Env:MUSEOPS_INSTALL_TEST_KEYS
-    return @($tk | ForEach-Object { New-SecureText $_ })
+    return @(for ($i = 0; $i -lt 3; $i++) { if ($Names -contains $all[$i]) { New-SecureText $tk[$i] } })
   }
   $keyName = @{ PC1 = 'Claude Code PC1'; PC2 = 'Pilot Harness (Claude Code PC2)' }[$Machine]
   $ask = @(
-    @("  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin.", '  Paste the Crosswalk key', $false),
-    @('  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.', '  Paste the Claude token', $false),
-    @("  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only.", '  Paste the GitHub token', $true))
-  foreach ($a in $ask) {
+    @("  1) Crosswalk: crosswalk.to/keys -> New key named EXACTLY `"$keyName`" (the peer worker trusts only this name), room museclaudepilot ONLY, posts + tasks allowed, no admin.", '  Paste the Crosswalk key', $false, 'crosswalk'),
+    @('  2) Claude: in a second (normal) PowerShell window run  claude setup-token  , sign in, copy the token it prints.', '  Paste the Claude token', $false, 'claude'),
+    @("  3) GitHub: github.com/settings/personal-access-tokens/new -> name museops-$($Machine.ToLower()), Only select repositories = the ones in repos.json (never employer ones), Contents + Pull requests: Read-only.", '  Paste the GitHub token', $true, 'github'))
+  foreach ($a in @($ask | Where-Object { $Names -contains $_[3] })) {
     Write-Host $a[0]
     $ok = $null
     for ($try = 1; $try -le 3 -and -not $ok; $try++) {
@@ -283,13 +292,28 @@ function Test-WorkerHealth([datetime]$SinceUtc) {
     Start-Sleep -Seconds 5
   }
 }
-# worker-identity.ps1 -Remove (NO -RestoreOld: its backup folder may hold an older task), non-interactive, with a time limit.
-# Returns the exit code, or -1 on timeout (the process is then killed).
-function Invoke-WorkerRemove {
-  $p = Start-Process -FilePath $ps -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$installer`"", '-Machine', $Machine, '-Remove') -NoNewWindow -PassThru
-  $null = $p.Handle # PS 5.1: without touching Handle, ExitCode can stay empty after the process ends
-  if (-not $p.WaitForExit([int]($RemoveMinutes * 60000))) { try { $p.Kill() } catch { }; return -1 }
-  $p.ExitCode
+# Which keys a kept worker still has (worker-identity.ps1 -KeyStatus: read-only, no key is read). Returns
+# @{ State = fresh|resumable|orphaned; Kept; Needed }. Throws when it cannot be read: guessing "fresh" would reset the password
+# of a worker that has stored keys.
+function Get-KeyStatus {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $ps
+  $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$installer`" -Machine $Machine -KeyStatus"
+  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+  $p = [Diagnostics.Process]::Start($psi)
+  $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync(); $p.StandardInput.Close()
+  if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch { }; throw 'the key status check did not finish within 2 minutes' }
+  $p.WaitForExit()
+  $kv = @{}; foreach ($l in @("$($o.Result)" -split "`r?`n")) { if ($l -match '^(KEYSTATE|KEPT|NEEDED)=(.*)$') { $kv[$Matches[1]] = $Matches[2].Trim() } }
+  if ($p.ExitCode -ne 0 -or $kv['KEYSTATE'] -notin 'fresh', 'resumable', 'orphaned') { throw "the key status check failed (exit $($p.ExitCode)): $("$($e.Result)".Trim())" }
+  $split = { param($t) @("$t" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -in 'crosswalk', 'claude', 'github' }) }
+  @{ State = $kv['KEYSTATE']; Kept = @(& $split $kv['KEPT']); Needed = @(& $split $kv['NEEDED']) }
+}
+function Show-KeyReport($Ks) {
+  if ($Ks.State -eq 'resumable') {
+    Write-Host "  Stored keys KEPT and still valid (the worker's password was not changed; its task still holds it): $(if ($Ks.Kept.Count) { $Ks.Kept -join ', ' } else { 'none' })." -ForegroundColor Yellow
+    Write-Host "  A re-run asks ONLY for: $(if ($Ks.Needed.Count) { $Ks.Needed -join ', ' } else { 'nothing (no key is asked)' })." -ForegroundColor Yellow
+  } else { Write-Host "  No reusable stored keys ($($Ks.State)): a re-run asks for all 3." -ForegroundColor Yellow }
 }
 
 # --- 1. Snapshot and check the staged files --------------------------------------------------------------------------------
@@ -356,12 +380,23 @@ if (-not $outcome) {
   $pfRepos = $snap['repos.json'].Path
   $pfDeny = if ($snap['repos-deny.json']) { $snap['repos-deny.json'].Path } else { Join-Path $stage 'no-repos-deny.json' }
   $noDeny = @(if ($NoDenyList) { '-NoDenyList' })
-  Step 'Keys (asked ONCE; used by the preflight and the installer, never saved or shown)'
+  Step 'Stored keys (read-only: which keys a kept worker still has)'
+  try { $ks0 = Get-KeyStatus } catch { Write-Host "  FAILED: $($_.Exception.Message)" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
+  $allKeys = @('crosswalk', 'claude', 'github')
+  $resume = (-not $ReplaceKeys) -and $ks0.State -eq 'resumable'
+  $askNames = if ($resume) { @($ks0.Needed) } else { $allKeys }
+  if ($resume) { Write-Host "  kept from an earlier run, NOT asked again: $(if ($ks0.Kept.Count) { $ks0.Kept -join ', ' } else { 'none' }) (the worker's password is not reset)" }
+  elseif ($ReplaceKeys) { Write-Host '  -ReplaceKeys: all 3 keys are asked and the stored ones replaced (new worker password).' }
+  elseif ($ks0.State -eq 'orphaned') { Write-Host '  stored keys exist, but no task holds the worker''s password any more (an older installer removed it): they cannot be reused; all 3 are asked.' -ForegroundColor Yellow }
+  $instMode = if ($resume) { @('-Resume', '-KeyNames', $(if ($askNames.Count) { $askNames -join ',' } else { 'none' })) } elseif ($ReplaceKeys) { @('-ReplaceKeys') } else { @() }
+  Step "Keys (asked ONCE: $(if ($askNames.Count) { $askNames -join ', ' } else { 'none needed' }); used by the preflight and the installer, never saved or shown)"
   $pfCode = $null; $pfWhy = $null
   try {
-    $keys = @(Read-InstallKeys)
-    $pf = Invoke-WithKeys $preflight (@('-Machine', $Machine, '-Repos', $pfRepos, '-Deny', $pfDeny, '-KeysFromStdin') + $noDeny) $keys $PreflightMinutes
-    $pfCode = $pf.Code; $pfWhy = $pf.Why
+    $keys = @(if ($askNames.Count) { Read-InstallKeys $askNames })
+    if ($askNames.Count) {
+      $pf = Invoke-WithKeys $preflight (@('-Machine', $Machine, '-Repos', $pfRepos, '-Deny', $pfDeny, '-KeysFromStdin', '-KeyNames', ($askNames -join ',')) + $noDeny) $keys $PreflightMinutes
+      $pfCode = $pf.Code; $pfWhy = $pf.Why
+    } else { Write-Host '  preflight skipped: no new key to check (the stored keys are re-checked as the worker: GitHub scope, isolation proof, self-test).'; $pfCode = 0 }
   } catch { $pfCode = 1; $pfWhy = "the preflight could not be started: $($_.Exception.Message)" }
   if ($pfCode -ne 0) {
     if ($keys) { foreach ($k in $keys) { $k.Dispose() } }; $keys = $null
@@ -403,11 +438,11 @@ if (-not $outcome) {
     if (-not $snap['repos-deny.json']) {
       foreach ($p in (Join-Path $base 'repos-deny.json'), (Join-Path $seedDir 'repos-deny.json')) { if (Test-Path -LiteralPath $p) { throw "$p appeared after the preflight; run this again so it is checked" } }
     }
-    Step "Install: $installer -Machine $Machine -RestoreOld (uses the keys from the start; nothing to type)"
+    Step "Install: $installer -Machine $Machine -RestoreOld $($instMode -join ' ') (uses the keys from the start; nothing to type)"
     # Second-level precision is enough: worker log lines carry ISO timestamps; 2 s of slack for clock rounding.
     $installStartUtc = (Get-Date).ToUniversalTime().AddSeconds(-2)
     $instResult = Join-Path $stage 'installer-failure.txt'
-    try { $inst = Invoke-WithKeys $installer (@('-Machine', $Machine, '-RestoreOld', '-KeysFromStdin', '-ResultFile', $instResult) + $noDeny) $keys $InstallerMinutes }
+    try { $inst = Invoke-WithKeys $installer (@('-Machine', $Machine, '-RestoreOld', '-KeysFromStdin', '-ResultFile', $instResult) + $instMode + $noDeny) $keys $InstallerMinutes }
     catch { $inst = @{ Code = 1; Why = "the installer could not be started: $($_.Exception.Message)" } }
     finally { foreach ($k in $keys) { $k.Dispose() }; $keys = $null }
     if ($inst.Code -ne 0) {
@@ -428,42 +463,30 @@ if (-not $outcome) {
   if ($failure) {
     Write-Host "  FAILED: $failure" -ForegroundColor Red
     Step 'Roll back (automatic)'
-    # (a) The worker task first, back to what it was at the start of this run:
-    #   - a NEW isolated worker task: removed (worker-identity.ps1 -Remove, non-interactive, time limit; it stops the worker and
-    #     its processes and deletes its task, user, profile and $base). The owner's task is never touched by -Remove.
-    #   - an isolated worker that existed before (a failed -Reinstall): disabled only, never removed or handed to the owner.
+    # (a) The worker task first. It is NEVER removed automatically: it holds the worker's password, the only thing that keeps the
+    # stored keys usable (owner 2026-12-12). A new or kept worker is switched OFF (task disabled and stopped, user disabled);
+    # an isolated worker that was installed and ON before (a failed -Reinstall) is disabled too, never handed to the owner.
     # The owner's task is only ever re-ENABLED in (c): it was never unregistered or replaced, so its stored logon is intact.
-    # The project lists are put back AFTER this, because -Remove deletes $base.
-    $s2 = $null; $removed = $false; $note = ''; $verdict = 'ROLLBACK INCOMPLETE'; $leftWorker = $false
+    $s2 = $null; $verdict = 'ROLLBACK INCOMPLETE'; $workerFail = $false; $parked = $false
     try {
       $s2 = Get-TaskState $task
       Show-State 'found' $s2
-      if ($s2.Exists -and $s2.IsWorker -and -not ($s0.Exists -and $s0.IsWorker)) {
-        Write-Host '  The new worker did not verify: removing it automatically ...'
-        Disable-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-        $rmCode = Invoke-WorkerRemove; $removed = $true
-        # A partial -Remove (e.g. a profile still in use until a restart) can still have removed the task: the state decides.
-        if ($rmCode -eq -1) { Write-Host "  the removal did not finish within $RemoveMinutes min (stopped)" -ForegroundColor Yellow }
-        elseif ($rmCode -ne 0) { Write-Host "  the removal reported exit $rmCode; checking the task itself" -ForegroundColor Yellow }
-        $s2 = Get-TaskState $task
-        Show-State 'after removal' $s2
-      }
       if ($s2.Exists -and $s2.IsWorker) {
         Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-        if ($s0.Exists -and $s0.IsWorker) {
+        if (-not $TestMode -and (Get-LocalUser -Name $user -ErrorAction SilentlyContinue)) { Disable-LocalUser -Name $user }
+        if ((Get-TaskState $task).Enabled) { throw "task $task is still enabled after disabling it" }
+        if ($s0.Exists -and $s0.IsWorker -and $s0.Enabled) {
           Write-Host '  The worker was already installed before this run and the re-install did not verify; it is now DISABLED (not removed).' -ForegroundColor Red
           Write-Host "  Fix the cause, then run this command again with -Reinstall. To switch it back on as it is: Enable-ScheduledTask -TaskName '$task'"
         } else {
-          $leftWorker = $true
-          Write-Host "  The new worker task could not be removed automatically; it is DISABLED. Remove it later with: powershell -NoProfile -ExecutionPolicy Bypass -File `"$installer`" -Machine $Machine -Remove" -ForegroundColor Red
+          $parked = $true
+          Write-Host '  The new worker did not verify: it is switched OFF (task and user disabled), NOT removed, so its stored keys stay usable.'
         }
       }
-    } catch { Write-Host "  Rollback step failed: $($_.Exception.Message)" -ForegroundColor Red }
-    # What a rollback without -Remove leaves on purpose (F9): say it, with the command that removes it.
-    if (-not $removed) {
-      $note = "  Left in place (switched off, not running): the disabled worker user $user if it was created, its profile with the stored (encrypted) keys and gh login, $base with the project lists and repos-deny.verified. To remove all of it: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove"
-      Write-Host $note
-    }
+    } catch { $workerFail = $true; Write-Host "  Rollback step failed: $($_.Exception.Message). Switch it off with: Disable-ScheduledTask -TaskName '$task'" -ForegroundColor Red }
+    # What is left on purpose (F9): say it, with the command that removes it.
+    Write-Host "  Left in place on purpose (switched off, not running): the disabled worker user $user if it was created, its profile with the stored (encrypted) keys and gh login, its disabled task $task (it holds the worker's password), $base with the project lists and repos-deny.verified. To delete all of it (then all 3 keys must be made again): powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove"
+    try { Show-KeyReport (Get-KeyStatus) } catch { Write-Host "  (could not read which keys are kept: $($_.Exception.Message))" -ForegroundColor Yellow }
     # (b) Project lists: put back exactly what was there before this run, verified. After -Remove the base folder is gone on
     # purpose: the previous lists then stay in the durable copy (and -Remove's own backup). A list that cannot be put back makes
     # the result ROLLBACK INCOMPLETE whatever happens to the task.
@@ -471,10 +494,6 @@ if (-not $outcome) {
     foreach ($dst in @($listBackup.Keys)) {
       $b = $listBackup[$dst]
       try {
-        if ($removed -and -not (Test-Path -LiteralPath (Split-Path $dst -Parent))) {
-          if ($b.Existed) { Write-Host "  $(Split-Path $dst -Leaf) was removed with the worker (-Remove); the previous copy is kept at $($b.Copy)" }
-          continue
-        }
         if ($b.Existed) {
           New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
           [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy))
@@ -497,21 +516,24 @@ if (-not $outcome) {
     }
     # (c) The owner's task: exactly as at the start. Enabled then => Enable (no password: it was never removed) + start + a fresh
     # CHECK. Disabled then (or a -Reinstall over an isolated worker) => stays disabled. It never existed => nothing to do.
+    # A worker that was installed and ON at the start (a failed -Reinstall) is left disabled: that is INCOMPLETE. A kept,
+    # switched-off worker from an earlier failed run is not.
+    $wasOn = [bool]($s0.Exists -and $s0.IsWorker -and $s0.Enabled)
     try {
       $o2 = Get-TaskState $ownerTask
       Show-State 'found' $o2
       if (-not $o0.Exists) {
-        if (-not $o2.Exists -and -not ($s0.Exists -and $s0.IsWorker)) {
+        if (-not $o2.Exists -and -not $wasOn) {
           Write-Host "  There was no task $ownerTask before this run and there is none now: no owner task to restore."
           if (-not $listFails.Count -and -not ((Get-TaskState $task).Enabled)) { $verdict = 'ROLLED BACK (no owner task existed before; none exists now)' }
-        } elseif ($s0.Exists -and $s0.IsWorker) { $verdict = 'ROLLBACK INCOMPLETE (the isolated worker is disabled; see above)' }
+        } elseif ($wasOn) { $verdict = 'ROLLBACK INCOMPLETE (the isolated worker is disabled; see above)' }
       } elseif (-not $o2.Exists) {
         # Should be impossible (nothing here unregisters it). Say so plainly; never re-register it (that would need the password).
         Write-Host "  Your task $ownerTask existed at the start and is gone now. It was NOT removed by this script. Look in Task Scheduler." -ForegroundColor Red
       } elseif (-not $o0.Enabled) {
         Write-Host "  Your task $ownerTask was already disabled at the start of this run; it stays disabled."
-        if (-not $listFails.Count -and -not ($s0.Exists -and $s0.IsWorker)) { $verdict = 'ROLLED BACK (your task was disabled before and stays disabled)' }
-        elseif ($s0.Exists -and $s0.IsWorker) { $verdict = 'ROLLBACK INCOMPLETE (the isolated worker is disabled; see above)' }
+        if (-not $listFails.Count -and -not $wasOn) { $verdict = 'ROLLED BACK (your task was disabled before and stays disabled)' }
+        elseif ($wasOn) { $verdict = 'ROLLBACK INCOMPLETE (the isolated worker is disabled; see above)' }
       } else {
         if (-not $o2.Enabled) { Enable-ScheduledTask -TaskName $ownerTask -TaskPath '\' | Out-Null; Write-Host "  re-enabled your own task $ownerTask (its stored logon was never touched)" }
         $before = Get-LogLineCount
@@ -523,7 +545,7 @@ if (-not $outcome) {
         # The CHECK must come from THIS start of your task (its LastRunTime), not from an older process still writing the log.
         if ((Wait-FreshCheck $before) -and (Get-ScheduledTaskInfo -TaskName $ownerTask -TaskPath '\').LastRunTime -ge $rbStart) {
           Write-Host '  your own worker logged a fresh CHECK.' -ForegroundColor Green
-          $verdict = if ($removed) { 'ROLLED BACK (new worker removed; your own task re-enabled and running)' } else { 'ROLLED BACK (your own worker is running again)' }
+          $verdict = if ($parked) { 'ROLLED BACK (new worker switched off, its keys kept; your own task re-enabled and running)' } else { 'ROLLED BACK (your own worker is running again)' }
         } else {
           Write-Host "  No fresh CHECK in $ownerLog within $WaitMinutes min, although your task is enabled and was started. Look at the log." -ForegroundColor Red
           $verdict = 'ROLLBACK UNCONFIRMED (task enabled and started, no fresh CHECK seen)'
@@ -534,7 +556,7 @@ if (-not $outcome) {
       Write-Host "  Restore your own task in this admin window with: $restoreCmd" -ForegroundColor Red
       $verdict = 'ROLLBACK INCOMPLETE'
     }
-    if ($leftWorker -and $verdict -like 'ROLLED BACK*') { $verdict = 'ROLLBACK INCOMPLETE (your own worker is running again, but the disabled new worker task still needs removal: command above)' }
+    if ($workerFail -and $verdict -like 'ROLLED BACK*') { $verdict = "ROLLBACK INCOMPLETE (your own worker is running again, but the new worker task $task could not be switched off: command above)" }
     if ($listFails.Count -and $verdict -notlike 'ROLLBACK INCOMPLETE*') { $verdict = "ROLLBACK INCOMPLETE (project lists not all put back, commands above; also: $verdict)" }
     Show-StateSafe 'now'
     Result $verdict $(if ($verdict -like 'ROLLED BACK*') { 'Yellow' } else { 'Red' }) 1

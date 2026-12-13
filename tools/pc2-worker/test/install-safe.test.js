@@ -45,10 +45,12 @@ function setup({ owner = true } = {}) {
   mkdirSync(join(d, 'seed')); writeFileSync(join(d, 'seed', 'repos.json'), '["a"]'); // the owner's seed project list
   writeFileSync(join(d, 'seed', 'repos-deny.json'), '["denied"]');
   // Fake preflight: records the call and its arguments; ZZ_PREFLIGHT=fail makes it fail.
-  writeFileSync(join(d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny, [switch]$KeysFromStdin)
+  writeFileSync(join(d, 'fake-preflight.ps1'), `param($Machine, $Repos, $Deny, [switch]$KeysFromStdin, [string]$KeyNames = 'crosswalk,claude,github')
+. (Join-Path $env:ZZ_DIR 'expected.ps1')
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight $Machine $Repos $Deny"
-$got = if ($KeysFromStdin) { @(1..3 | ForEach-Object { [Console]::In.ReadLine() }) } else { @() }
-Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight-keys stdin=$KeysFromStdin match=$(($got -join ',') -eq $env:ZZ_KEYS)"
+$names = @("$KeyNames" -split ',' | Where-Object { $_ -and $_ -ne 'none' })
+$got = if ($KeysFromStdin) { @($names | ForEach-Object { [Console]::In.ReadLine() }) } else { @() }
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "preflight-keys names=$($names -join ',') stdin=$KeysFromStdin match=$(($got -join ',') -eq (Get-Expected $names))"
 if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
 'PREFLIGHT PASS'; exit 0
 `);
@@ -60,10 +62,23 @@ if ($env:ZZ_PREFLIGHT -eq 'fail') { 'PREFLIGHT FAIL'; exit 1 }
   writeFileSync(join(d, 'worker-hung.ps1'), 'Start-Sleep -Seconds 120\r\n');
   writeFileSync(join(d, 'worker-silent-ok.ps1'), 'exit 0\r\n');
   writeFileSync(join(d, 'worker-ok.ps1'), `Add-Content -LiteralPath '${wlog}' -Value ('{"ts":"' + (Get-Date).ToUniversalTime().ToString('o') + '","event":"CHECK","outcome":"NO_HARNESS_TASKS"}')\r\n`);
-  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld, [switch]$Remove, [switch]$NoDenyList, [switch]$KeysFromStdin, [string]$ResultFile)
+  // The fake keys for exactly the named keys (canonical order), as the wrapper must hand them over.
+  writeFileSync(join(d, 'expected.ps1'), `function Get-Expected([string[]]$Names) { $all = 'crosswalk', 'claude', 'github'; $zk = $env:ZZ_KEYS.Split(','); (@(for ($i = 0; $i -lt 3; $i++) { if ($Names -contains $all[$i]) { $zk[$i] } }) -join ',') }
+`);
+  writeFileSync(join(d, 'fake-installer.ps1'), `param($Machine, [switch]$RestoreOld, [switch]$Remove, [switch]$NoDenyList, [switch]$KeysFromStdin, [string]$ResultFile,
+  [switch]$KeyStatus, [switch]$Resume, [string]$KeyNames, [switch]$ReplaceKeys)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $env:ZZ_DIR 'register.ps1')
+. (Join-Path $env:ZZ_DIR 'expected.ps1')
+# Stands in for worker-identity.ps1 -KeyStatus (read-only): keystate.txt, written by the modes below, else nothing stored.
+if ($KeyStatus) {
+  Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value 'keystatus'
+  $f = Join-Path $env:ZZ_DIR 'keystate.txt'
+  if (Test-Path $f) { Get-Content $f } else { 'KEYSTATE=fresh'; 'KEPT='; 'NEEDED=crosswalk,claude,github' }
+  exit 0
+}
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer $Machine RestoreOld=$RestoreOld Remove=$Remove"
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-mode Resume=$Resume KeyNames=$KeyNames ReplaceKeys=$ReplaceKeys"
 if ($Remove) {
   # Stands in for worker-identity.ps1 -Remove: only the ISOLATED worker task goes (never the owner's task).
   if ($env:ZZ_REMOVE -eq 'fail') { 'NOT fully removed (simulated)'; exit 1 }
@@ -73,15 +88,25 @@ if ($Remove) {
   'Fully removed (simulated).'; exit 0
 }
 Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-flags NoDenyList=$NoDenyList"
-$got = if ($KeysFromStdin) { @(1..3 | ForEach-Object { [Console]::In.ReadLine() }) } else { @() }
-Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-keys stdin=$KeysFromStdin match=$(($got -join ',') -eq $env:ZZ_KEYS) resultfile=$([bool]$ResultFile)"
+$names = if ($Resume) { @("$KeyNames" -split ',' | Where-Object { $_ -and $_ -ne 'none' }) } else { @('crosswalk', 'claude', 'github') }
+$got = if ($KeysFromStdin) { @($names | ForEach-Object { [Console]::In.ReadLine() }) } else { @() }
+Add-Content -LiteralPath (Join-Path $env:ZZ_DIR 'calls.txt') -Value "installer-keys count=$($got.Count) stdin=$KeysFromStdin match=$(($got -join ',') -eq (Get-Expected $names)) resultfile=$([bool]$ResultFile)"
 # Like worker-identity.ps1: the owner's task is DISABLED (never removed) before anything else.
 if (Get-ScheduledTask -TaskName $env:ZZ_OWNER -ErrorAction SilentlyContinue) { Disable-ScheduledTask -TaskName $env:ZZ_OWNER | Out-Null }
 function Register-Worker([string]$Action) { Register-Dummy $env:ZZ_TASK $Action $env:ZZ_MARK; Start-ScheduledTask -TaskName $env:ZZ_TASK }
+# Like the real installer after a failure: the worker task (it holds the password) stays registered but DISABLED; the keys
+# that were stored are reported by -KeyStatus.
+function Keep-Worker([string]$Kept, [string]$Needed, [string]$Why) {
+  Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK; Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null
+  Set-Content -LiteralPath (Join-Path $env:ZZ_DIR 'keystate.txt') -Value @('KEYSTATE=resumable', "KEPT=$Kept", "NEEDED=$Needed")
+  if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, $Why) }; "FAILED: $Why"; exit 1
+}
 switch ($env:ZZ_INSTALL) {
   'success-long-job' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-long-job.ps1'); 'DONE (simulated; a real job started)'; exit 0 }
   'worker-hung' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-hung.ps1'); 'DONE (simulated; the worker hangs)'; exit 0 }
   'worker-silent-ok' { Register-Worker (Join-Path $env:ZZ_DIR 'worker-silent-ok.ps1'); 'DONE (simulated; ends 0, logs nothing)'; exit 0 }
+  'keys-stored-fail' { Keep-Worker 'crosswalk,claude,github' '' 'isolation proof (simulated, after the keys were stored)' }
+  'scope-fail' { Keep-Worker 'crosswalk,claude' 'github' 'the GitHub token reaches more than allowed: token can read excluded repo: mslugga35/denied (simulated). The GitHub token was SIGNED OUT and DELETED from the worker (least privilege)' }
   'fail-after-disable' { if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, 'isolation proof (simulated)') }; 'FAILED: isolation proof (simulated)'; exit 1 }
   'owner-deleted' { Unregister-ScheduledTask -TaskName $env:ZZ_OWNER -Confirm:$false; 'FAILED (simulated; something else removed the owner task)'; exit 1 }
   'worker-disabled' { Register-Dummy $env:ZZ_TASK $env:ZZ_ACTION $env:ZZ_MARK; Disable-ScheduledTask -TaskName $env:ZZ_TASK | Out-Null; exit 0 }
@@ -190,8 +215,8 @@ test('install-safe (3)+(4): SUCCESS => INSTALLED (own -Isolated task; owner task
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /RESULT: INSTALLED/);
     // Keys asked ONCE: both children got exactly the same 3 keys on stdin; none of them on a command line, in calls or output.
-    assert.match(r.calls, /preflight-keys stdin=True match=True/);
-    assert.match(r.calls, /installer-keys stdin=True match=True resultfile=True/);
+    assert.match(r.calls, /preflight-keys names=crosswalk,claude,github stdin=True match=True/);
+    assert.match(r.calls, /installer-keys count=3 stdin=True match=True resultfile=True/);
     for (const k of TEST_KEYS.split(',')) { assert.ok(!r.out.includes(k), 'a key was printed'); assert.ok(!r.calls.replace(/^preflight-keys.*$|^installer-keys.*$/gm, '').includes(k), 'a key was passed as an argument'); }
     assert.doesNotMatch(r.out, /asks for the 3 keys again/);
     assert.equal(readFileSync(join(ctx.d, 'base', 'repos-deny.json'), 'utf8'), '["secret"]');
@@ -217,8 +242,8 @@ test('install-safe: an owner task that is ENABLED next to a healthy isolated wor
     const r = runSafe(ctx, { install: 'success', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /your own task .+ is still enabled \(two workers would work the board\)/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
-    assert.equal(state(ctx.task), 'MISSING');
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker switched off, its keys kept; your own task re-enabled and running\)/);
+    assert.match(state(ctx.task), /^Disabled\|/, 'switched off, never removed');
     ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
 });
@@ -236,19 +261,19 @@ test('install-safe: a hash mismatch stops before anything (no preflight, no inst
   } finally { cleanup(ctx); }
 });
 
-test('install-safe: the new worker task does not verify (disabled) => removed (owner task untouched by -Remove), owner RE-ENABLED, fresh CHECK, ROLLED BACK', { skip }, () => {
+test('install-safe: the new worker task does not verify (disabled) => switched OFF, never -Remove (it holds the password), owner RE-ENABLED, fresh CHECK, ROLLED BACK', { skip }, () => {
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'worker-disabled' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /is disabled/);
-    assert.match(r.out, /removing it automatically/);
-    assert.match(r.calls, /installer PC2 RestoreOld=False Remove=True/, 'the rollback runs -Remove WITHOUT -RestoreOld');
+    assert.match(r.out, /switched OFF \(task and user disabled\), NOT removed, so its stored keys stay usable/);
+    assert.doesNotMatch(r.calls, /Remove=True/, 'the rollback never runs -Remove');
     assert.match(r.out, /re-enabled your own task/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
-    assert.equal(state(ctx.task), 'MISSING');
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker switched off, its keys kept; your own task re-enabled and running\)/);
+    assert.match(state(ctx.task), /^Disabled\|/);
     ownerIs(ctx, /^(Ready|Running)\|/);
-    assert.doesNotMatch(r.out, /Left in place/, 'after an automatic -Remove nothing is left behind');
+    assert.match(r.out, /Left in place on purpose/);
   } finally { cleanup(ctx); }
 });
 
@@ -293,25 +318,27 @@ test('install-safe: the new worker is running but HUNG (no log) => automatic rem
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /FAILED: task .+ is running but its log shows no CHECK or RUN_START since the install/);
-    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False\r?\n(?:installer-flags .*\r?\n)?(?:installer-keys .*\r?\n)?installer PC2 RestoreOld=False Remove=True/, 'install, then the automatic -Remove');
-    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
+    assert.match(r.calls, /installer PC2 RestoreOld=True Remove=False/);
+    assert.doesNotMatch(r.calls, /Remove=True/, 'no automatic -Remove');
+    assert.match(state(ctx.task), /^Disabled\|/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker switched off, its keys kept; your own task re-enabled and running\)/);
     assert.doesNotMatch(r.out, /ROLLBACK INCOMPLETE/);
     ownerIs(ctx, /^(Ready|Running)\|/);
     assert.ok(readFileSync(ctx.log, 'utf8').includes('"event":"CHECK"'), 'the restored owner worker actually ran');
   } finally { cleanup(ctx); }
 });
 
-test('install-safe: automatic removal fails => the new worker is DISABLED, owner re-enabled, ROLLBACK INCOMPLETE with the exact removal command', { skip }, () => {
+test('install-safe: the rollback never runs -Remove, even when -Remove would fail (static + run)', { skip }, () => {
+  const src = readFileSync(installSafe, 'utf8');
+  assert.doesNotMatch(src, /'-Remove'/, 'install-safe never starts worker-identity.ps1 -Remove');
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2', remove: 'fail' });
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, /the removal reported exit 1/);
-    assert.match(r.out, /could not be removed automatically; it is DISABLED/);
-    assert.match(r.out, /fake-installer\.ps1" -Machine PC2 -Remove/, 'the exact removal command (without -RestoreOld)');
-    assert.match(r.out, /RESULT: ROLLBACK INCOMPLETE \(your own worker is running again, but the disabled new worker task still needs removal/);
+    assert.doesNotMatch(r.calls, /Remove=True/);
+    assert.match(r.out, /fake-installer\.ps1|worker-identity\.ps1" -Machine PC2 -Remove/, 'the exact removal command is shown');
+    assert.match(r.out, /RESULT: ROLLED BACK/);
     assert.match(state(ctx.task), /^Disabled\|/);
-    ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
 });
 
@@ -348,9 +375,9 @@ test('install-safe: NO owner task before the run => worker removed, nothing regi
   try {
     const r = runSafe(ctx, { install: 'worker-hung', verify: '0.2' });
     assert.equal(r.code, 1, r.out);
-    assert.match(r.calls, /installer PC2 RestoreOld=False Remove=True/);
+    assert.doesNotMatch(r.calls, /Remove=True/);
     assert.match(r.out, /RESULT: ROLLED BACK \(no owner task existed before; none exists now\)/);
-    assert.equal(state(ctx.task), 'MISSING');
+    assert.match(state(ctx.task), /^Disabled\|/);
     assert.equal(state(ctx.ownerTask), 'MISSING');
   } finally { cleanup(ctx); }
 });
@@ -362,7 +389,7 @@ test('install-safe: the new worker ends 0 but logs nothing => not healthy, autom
     const r = runSafe(ctx, { install: 'worker-silent-ok', verify: '0.5' });
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /(ended with 0|is running) but its log shows no CHECK or RUN_START since the install/);
-    assert.match(r.out, /RESULT: ROLLED BACK \(new worker removed; your own task re-enabled and running\)/);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker switched off, its keys kept; your own task re-enabled and running\)/);
     ownerIs(ctx, /^(Ready|Running)\|/);
   } finally { cleanup(ctx); }
 });
@@ -631,16 +658,149 @@ test('install-safe F9: a rollback without -Remove says what was left in place an
   const ctx = setup();
   try {
     const r = runSafe(ctx, { install: 'fail-after-disable' });
-    assert.match(r.out, /Left in place \(switched off, not running\): the disabled worker user zztest-nobody .*stored \(encrypted\) keys.*repos-deny\.verified.*-Remove/);
+    assert.match(r.out, /Left in place on purpose \(switched off, not running\): the disabled worker user zztest-nobody .*stored \(encrypted\) keys.*holds the worker's password.*repos-deny\.verified.*-Remove/);
   } finally { cleanup(ctx); }
 });
 
 test('identity-child.ps1 / worker-identity.ps1: a missing deny list fails unless -NoDenyList (static)', () => {
   const c = readFileSync(join(here, '..', 'identity-child.ps1'), 'utf8');
-  assert.match(c, /param\(\[switch\]\$NoDenyList\)/);
+  assert.match(c, /param\(\[switch\]\$NoDenyList, /);
   assert.match(c, /else \{ throw 'no repos-deny\.json next to repos\.json/);
   const w = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
-  assert.match(w, /\[switch\]\$NoDenyList\)/);
+  assert.match(w, /\[switch\]\$NoDenyList[,)]/);
   assert.match(w, /else \{ throw "No repos-deny\.json/);
   assert.match(w, /As-Worker \(Join-Path \$base 'setup\\identity-child\.ps1'\) @\(if \(\$NoDenyList\) \{ '-NoDenyList' \}\)/);
+});
+
+// Owner 12-12: a failed install must not burn stored keys or force new ones.
+test('install-safe KEYS (a): failure AFTER the keys were stored => worker kept (disabled), kept keys reported; the re-run asks for NOTHING and resumes', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'keys-stored-fail' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /the installer failed \(exit 1\): isolation proof \(simulated, after the keys were stored\)/);
+    assert.match(r.out, /Stored keys KEPT and still valid .*: crosswalk, claude, github\./);
+    assert.match(r.out, /A re-run asks ONLY for: nothing \(no key is asked\)\./);
+    assert.match(r.out, /RESULT: ROLLED BACK \(new worker switched off, its keys kept; your own task re-enabled and running\)/, r.out);
+    assert.match(state(ctx.task), /^Disabled\|/, 'the worker task (it holds the password) is kept, switched off');
+    assert.doesNotMatch(r.calls, /Remove=True/);
+    ownerIs(ctx, /^(Ready|Running)\|/);
+    // Re-run: no key prompt, no preflight, the installer resumes with no keys on stdin.
+    rmSync(join(ctx.d, 'calls.txt'));
+    const again = runSafe(ctx, { install: 'success' });
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /kept from an earlier run, NOT asked again: crosswalk, claude, github/);
+    assert.match(again.out, /Keys \(asked ONCE: none needed/);
+    assert.match(again.out, /preflight skipped: no new key to check/);
+    assert.doesNotMatch(again.calls, /^preflight/m, 'no preflight without a new key');
+    assert.match(again.calls, /installer-mode Resume=True KeyNames=none ReplaceKeys=False/);
+    assert.match(again.calls, /installer-keys count=0 stdin=True match=True/);
+    assert.match(again.out, /RESULT: INSTALLED/);
+    ownerIs(ctx, /^Disabled\|/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe KEYS (b): an over-broad GitHub token is signed out => ONLY the GitHub token is asked again (preflight checks only it)', { skip }, () => {
+  const ctx = setup();
+  try {
+    const r = runSafe(ctx, { install: 'scope-fail' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /token can read excluded repo: mslugga35\/denied .*SIGNED OUT and DELETED from the worker \(least privilege\)/);
+    assert.match(r.out, /Stored keys KEPT and still valid .*: crosswalk, claude\./);
+    assert.match(r.out, /A re-run asks ONLY for: github\./);
+    rmSync(join(ctx.d, 'calls.txt'));
+    const again = runSafe(ctx, { install: 'success' });
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /Keys \(asked ONCE: github;/);
+    assert.match(again.calls, /preflight-keys names=github stdin=True match=True/, 'the preflight gets exactly the GitHub key');
+    assert.match(again.calls, /installer-mode Resume=True KeyNames=github ReplaceKeys=False/);
+    assert.match(again.calls, /installer-keys count=1 stdin=True match=True/, 'the installer gets exactly the GitHub key');
+    assert.match(again.out, /RESULT: INSTALLED/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe KEYS: -ReplaceKeys asks for all 3 and passes -ReplaceKeys, even when keys are kept', { skip }, () => {
+  const ctx = setup();
+  try {
+    writeFileSync(join(ctx.d, 'keystate.txt'), 'KEYSTATE=resumable\nKEPT=crosswalk,claude,github\nNEEDED=\n');
+    const r = runSafe(ctx, { install: 'success', extra: ['-ReplaceKeys'] });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.calls, /preflight-keys names=crosswalk,claude,github stdin=True match=True/);
+    assert.match(r.calls, /installer-mode Resume=False KeyNames= ReplaceKeys=True/);
+    assert.match(r.calls, /installer-keys count=3 stdin=True match=True/);
+  } finally { cleanup(ctx); }
+});
+
+test('install-safe KEYS: stored keys whose password holder is gone (orphaned) => all 3 asked, full install; an unreadable key status changes nothing', { skip }, () => {
+  const ctx = setup();
+  try {
+    writeFileSync(join(ctx.d, 'keystate.txt'), 'KEYSTATE=orphaned\nKEPT=\nNEEDED=crosswalk,claude,github\n');
+    let r = runSafe(ctx, { install: 'success' });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /no task holds the worker's password any more/);
+    assert.match(r.calls, /installer-mode Resume=False KeyNames= ReplaceKeys=False/);
+    writeFileSync(join(ctx.d, 'keystate.txt'), 'garbage\n');
+    ps(`Unregister-ScheduledTask -TaskName '${ctx.task}' -Confirm:$false -ErrorAction SilentlyContinue`);
+    r = runSafe(ctx, { install: 'success' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /the key status check failed/);
+    assert.match(r.out, /RESULT: NOT INSTALLED \(nothing was changed\)/);
+  } finally { cleanup(ctx); }
+});
+
+test('worker-identity.ps1 key lifecycle (static): task registered DISABLED before any key is stored; never unregistered on failure; no password reset on resume; -Remove still removes everything', () => {
+  const w = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8').replace(/\r\n/g, '\n');
+  const reg = w.indexOf('Register-ScheduledTask -TaskName $task');
+  const child = w.indexOf("As-Worker (Join-Path $base 'setup\\identity-child.ps1')");
+  assert.ok(reg > 0 && child > 0 && reg < child, 'the task (password holder) is registered before identity-child stores keys');
+  assert.match(w, /\$def = New-WorkerTaskDefinition \$app -Disabled/);
+  // The only Unregister is inside -Remove.
+  const removeBlock = w.slice(w.indexOf('if ($Remove) {'), w.indexOf("Write-Host 'Fully removed.'"));
+  assert.equal((w.match(/Unregister-ScheduledTask/g) || []).length, 1);
+  assert.ok(removeBlock.includes('Unregister-ScheduledTask'), '-Remove deletes the task and its stored logon');
+  assert.ok(removeBlock.includes('Remove-LocalUser'), '-Remove deletes the user');
+  assert.ok(removeBlock.includes('Remove-CimInstance'), '-Remove deletes the profile (and the keys in it)');
+  // Password reset only in the full-install branch (every key replaced), never under -Resume / -Update.
+  const resets = w.split('\n').filter((l) => /Set-LocalUser -Name \$user -Password/.test(l));
+  assert.equal(resets.length, 1);
+  const before = w.slice(0, w.indexOf(resets[0]));
+  assert.ok(before.lastIndexOf('} elseif (-not $Update) {') > before.lastIndexOf('if ($Resume) {'), 'the reset is in the non-resume, non-update branch');
+  assert.match(w, /A kept worker exists: .*RESUMING: no password reset/);
+  assert.match(w, /Show-KeyState \(Get-WorkerKeyState\)/);
+  const c = readFileSync(join(here, '..', 'identity-child.ps1'), 'utf8');
+  assert.match(c, /\$over = Select-OverBroadScope \$scope\.Problems/);
+  assert.match(c, /if \(\$signOut\) \{\s*& gh auth logout/);
+  assert.match(c, /SIGNED OUT and DELETED from the worker \(least privilege/);
+  assert.match(c, /The GitHub token is KEPT/);
+});
+
+test('run-worker.ps1 hand-over: with handover.json it runs identity-child -Resume -Only <keys> -Pipe <name> as this user, the keys come over the pipe, and only the result is written', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'handover-'));
+  try {
+    mkdirSync(join(d, 'app')); mkdirSync(join(d, 'setup')); mkdirSync(join(d, 'la'));
+    writeFileSync(join(d, 'app', 'run-worker.ps1'), readFileSync(join(here, '..', 'run-worker.ps1')));
+    writeFileSync(join(d, 'setup', 'proof-lib.ps1'), readFileSync(join(here, '..', 'proof-lib.ps1')));
+    // Fake identity-child: reports what it was given (fake keys only) and the DENYHASH/PROFILE lines the installer parses.
+    writeFileSync(join(d, 'setup', 'identity-child.ps1'), `param([switch]$NoDenyList, [switch]$Resume, [string]$Only, [string]$Pipe)
+. (Join-Path $PSScriptRoot 'proof-lib.ps1')
+$n = ConvertTo-KeyNameList $Only
+$l = Receive-KeyLines $Pipe $n.Count 20000
+"RESUME=$Resume ONLY=$($n -join ',') GOT=$($l -join '|') NODENY=$NoDenyList"; 'DENYHASH=abc'; "PROFILE=$env:USERPROFILE"
+[Console]::Error.WriteLine('a warning line'); exit 0
+`);
+    const pipe = `museops-keys-test-${process.pid}-${Date.now()}`;
+    writeFileSync(join(d, 'setup', 'handover.json'), JSON.stringify({ keys: ['github'], pipe, noDenyList: true }));
+    const r = ps(`$ErrorActionPreference = 'Stop'; . '${join(here, '..', 'proof-lib.ps1')}'
+$srv = New-KeyPipeServer '${pipe}' ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+$env:LOCALAPPDATA = '${join(d, 'la')}'
+$p = Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '"${join(d, 'app', 'run-worker.ps1')}"') -PassThru -WindowStyle Hidden
+Send-KeyLines $srv @('zzfake-github-token') 60000; $srv.Dispose()
+if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'run-worker did not finish' }
+Get-Content -Raw '${join(d, 'la', 'muse-ops-worker', 'handover-result.txt')}'`);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /RESUME=True ONLY=github GOT=zzfake-github-token NODENY=True/);
+    assert.match(r.stdout, /DENYHASH=abc/);
+    assert.match(r.stdout, /ERROR a warning line/);
+    assert.match(r.stdout, /EXIT=0\r?\nHANDOVER-END/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
