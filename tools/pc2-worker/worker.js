@@ -15,7 +15,7 @@ import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -328,11 +328,11 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
         }
       } catch (e) {
-        const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: e.message === LOST ? 'CLAIM_LOST' : 'SPAWN_FAILED' });
-        // Someone else has it: not a try of ours, so it costs no attempt.
-        if (e.message === LOST) { if (state.attempts?.[d.taskId]) s.attempts[d.taskId] = state.attempts[d.taskId]; else delete s.attempts[d.taskId]; }
+        // Someone else has it: not a run of ours. It costs no attempt and no waiting time, and the next check takes another task.
+        if (e.message === LOST) { saveState(home, recordClaimLost(loadState(home), state, d.taskId, now, cfg)); log(home, 'CLAIM_LOST', { taskId: d.taskId, passedOverMinutes: cfg.claimLostMinutes }); return { outcome: 'CLAIM_LOST', taskId: d.taskId }; }
+        const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
-        if (e.message !== LOST) try { // a refused task is blocked; any other trouble gives the task back to the shared queue
+        try { // a refused task is blocked; any other trouble gives the task back to the shared queue
           const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
           if ([ALREADY, ISOLATED].includes(e.message)) await cw.blockTask(d.taskId, e.message);
           else if (isUnassigned(row)) await cw.releaseTask(d.taskId); // never for an assigned task: release drops its assignee

@@ -41,6 +41,8 @@ test('taskScope: tools follow the task; one listed repo at most; a review or cha
   assert.deepEqual(k('[REVIEW] mslugga35/x#4 @abc'), { kind: 'review', repo: 'x' });
   assert.deepEqual(k('[DEV] mslugga35/x: fix it'), { kind: 'dev', repo: 'x' });
   assert.equal(k('[REVIEW] mslugga35/secret-repo#4'), null); assert.equal(k('[DEV] mslugga35/secret-repo: x'), null);
+  for (const t of ['[DEV] x#8: remove a claim', '[REVIEW] Design v5', '[REVIEW NOW, owner waiting] PR #48 in mslugga35/x', ' [dev] anything']) assert.equal(k(t), null, `${t}: needs tools a general run does not have`);
+  assert.deepEqual(k('Developer notes: post the time'), { kind: 'general', repo: '' });
   assert.deepEqual(k('Check PR mslugga35/x#4', 'see https://github.com/mslugga35/x/pull/4.'), { kind: 'general', repo: 'x' });
   for (const [t, d] of [['post the time'], ['compare', 'mslugga35/x and mslugga35/muse-claude-pilot'], ['look', 'mslugga35/secret-repo'], ['look', 'mslugga35/x and mslugga35/secret-repo'],
     ['look', 'mslugga35/oracle-hcm-suite']]) assert.deepEqual(k(t, d), { kind: 'general', repo: '' }, `${t} ${d}`);
