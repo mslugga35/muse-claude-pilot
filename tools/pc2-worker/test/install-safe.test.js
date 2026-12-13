@@ -754,6 +754,13 @@ test('worker-identity.ps1 key lifecycle (static): task registered DISABLED befor
   const child = w.indexOf("As-Worker (Join-Path $base 'setup\\identity-child.ps1')");
   assert.ok(reg > 0 && child > 0 && reg < child, 'the task (password holder) is registered before identity-child stores keys');
   assert.match(w, /\$def = New-WorkerTaskDefinition \$app -Disabled/);
+  // Codex R1: a task query error aborts (never read as "no task" => orphaned => password reset); the holder is checked by SID
+  // (not by name) and by its exact action; the key pipe checks the connecting process's account.
+  assert.match(w, /throw "could not query task \$\{task\}: .*Nothing changed\."/);
+  assert.match(w, /\$pSid -eq \$wu\.SID\.Value -and \$actionOk/);
+  assert.match(w, /Send-KeyLines \$server .* 300000 \$sid \}/);
+  const r = readFileSync(join(here, '..', 'install-safe.ps1'), 'utf8');
+  assert.match(r, /if \(\$wu\.Enabled\) \{ Disable-LocalUser -SID \$wu\.SID \}/, 'the rollback disables the worker account even without a task');
   // The only Unregister is inside -Remove.
   const removeBlock = w.slice(w.indexOf('if ($Remove) {'), w.indexOf("Write-Host 'Fully removed.'"));
   assert.equal((w.match(/Unregister-ScheduledTask/g) || []).length, 1);
@@ -769,7 +776,7 @@ test('worker-identity.ps1 key lifecycle (static): task registered DISABLED befor
   assert.match(w, /Show-KeyState \(Get-WorkerKeyState\)/);
   const c = readFileSync(join(here, '..', 'identity-child.ps1'), 'utf8');
   assert.match(c, /\$over = Select-OverBroadScope \$scope\.Problems/);
-  assert.match(c, /if \(\$signOut\) \{\s*& gh auth logout/);
+  assert.match(c, /if \(\$signOut\) \{\s*\$lo = Invoke-Gh @\('auth', 'logout'/);
   assert.match(c, /SIGNED OUT and DELETED from the worker \(least privilege/);
   assert.match(c, /The GitHub token is KEPT/);
 });
@@ -785,8 +792,10 @@ test('run-worker.ps1 hand-over: with handover.json it runs identity-child -Resum
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 $n = ConvertTo-KeyNameList $Only
 $l = Receive-KeyLines $Pipe $n.Count 20000
-"RESUME=$Resume ONLY=$($n -join ',') GOT=$($l -join '|') NODENY=$NoDenyList"; 'DENYHASH=abc'; "PROFILE=$env:USERPROFILE"
-[Console]::Error.WriteLine('a warning line'); exit 0
+# Only allowlisted lines may reach the result file: RESUME/GOT are dropped, a token-shaped error is masked.
+"RESUME=$Resume ONLY=$($n -join ',') GOT=$($l -join '|') NODENY=$NoDenyList"; ('WARNING: got ' + $l.Count + ' key(s) for ' + ($n -join ',') + ', nodeny=' + $NoDenyList)
+('DENYHASH=' + ('a' * 64)); "PROFILE=$env:USERPROFILE"
+[Console]::Error.WriteLine('a warning line with ' + $l[0]); exit 0
 `);
     const pipe = `museops-keys-test-${process.pid}-${Date.now()}`;
     writeFileSync(join(d, 'setup', 'handover.json'), JSON.stringify({ keys: ['github'], pipe, noDenyList: true }));
@@ -794,13 +803,14 @@ $l = Receive-KeyLines $Pipe $n.Count 20000
 $srv = New-KeyPipeServer '${pipe}' ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
 $env:LOCALAPPDATA = '${join(d, 'la')}'
 $p = Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '"${join(d, 'app', 'run-worker.ps1')}"') -PassThru -WindowStyle Hidden
-Send-KeyLines $srv @('zzfake-github-token') 60000; $srv.Dispose()
+Send-KeyLines $srv @('zzfake-github-token') 60000 ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value); $srv.Dispose()
 if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'run-worker did not finish' }
 Get-Content -Raw '${join(d, 'la', 'muse-ops-worker', 'handover-result.txt')}'`);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /RESUME=True ONLY=github GOT=zzfake-github-token NODENY=True/);
-    assert.match(r.stdout, /DENYHASH=abc/);
-    assert.match(r.stdout, /ERROR a warning line/);
+    assert.match(r.stdout, /WARNING: got 1 key\(s\) for github, nodeny=True/);
+    assert.match(r.stdout, /DENYHASH=a{64}/);
+    assert.doesNotMatch(r.stdout, /RESUME=|GOT=/, 'raw child output is not saved');
+    assert.match(r.stdout, /ERROR a warning line with zzfake-github-token/);
     assert.match(r.stdout, /EXIT=0\r?\nHANDOVER-END/);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });

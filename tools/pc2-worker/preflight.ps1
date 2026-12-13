@@ -38,7 +38,7 @@ function Pass([string]$What) { Write-Host "  PASS $What" -ForegroundColor Green 
 $secrets = @()
 # -KeysFromStdin: read the 3 keys before anything else runs, so no native program inherits the pipe with keys still in it.
 $given = @(@('crosswalk', 'claude', 'github') | Where-Object { @("$KeyNames" -split ',' | ForEach-Object { $_.Trim().ToLower() }) -contains $_ })
-$stdinKeys = if ($KeysFromStdin) { @(foreach ($i in 1..3) { if ($i -gt $given.Count) { break }; $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; $line.Trim() }) } else { $null }
+$stdinKeys = @(if ($KeysFromStdin) { @(foreach ($i in 1..3) { if ($i -gt $given.Count) { break }; $line = [Console]::In.ReadLine(); if ($null -eq $line) { break }; $line.Trim() }) })
 $line = $null
 try {
   if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell 5.1 (powershell.exe), not pwsh.' }

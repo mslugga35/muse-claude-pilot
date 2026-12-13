@@ -657,20 +657,40 @@ function New-KeyPipeServer([string]$Name, [string]$ClientSid) {
   foreach ($s in 'S-1-5-32-544', 'S-1-5-18') { $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule ([Security.Principal.SecurityIdentifier]$s), ([IO.Pipes.PipeAccessRights]::FullControl), ([Security.AccessControl.AccessControlType]::Allow))) }
   New-Object IO.Pipes.NamedPipeServerStream($Name, [IO.Pipes.PipeDirection]::Out, 1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous, 4096, 4096, $sec)
 }
-# Waits (bounded) for the one client, then writes one line per item (string or SecureString; a SecureString is unwrapped one line
-# at a time and the copy freed at once). Throws when nobody connects in time.
-function Send-KeyLines($Server, [object[]]$Items, [int]$TimeoutMs) {
+# The account (SID) that owns the process at the other end of a connected server pipe; $null when it cannot be established.
+function Get-PipeClientSid($Server) {
+  if (-not ('MusePipePeer' -as [type])) {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class MusePipePeer { [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint pid); }'
+  }
+  $clientPid = [uint32]0
+  if (-not [MusePipePeer]::GetNamedPipeClientProcessId($Server.SafePipeHandle, [ref]$clientPid) -or -not $clientPid) { return $null }
+  $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$clientPid" -ErrorAction SilentlyContinue
+  if (-not $proc) { return $null }
+  $o = Invoke-CimMethod -InputObject $proc -MethodName GetOwnerSid -ErrorAction SilentlyContinue
+  if ($o -and $o.ReturnValue -eq 0) { return "$($o.Sid)" } else { return $null }
+}
+# Waits (bounded) for the one client, checks that the process that connected runs as $ClientSid (the pipe ACL also admits
+# Administrators and SYSTEM), then writes one line per item (string or SecureString; a SecureString is unwrapped one line at a
+# time and the copy freed at once). The write itself is asynchronous and bounded too: a client that connects and never reads
+# cannot stall the installer. Throws on any of these; nothing is sent to a client that is not the worker.
+function Send-KeyLines($Server, [object[]]$Items, [int]$TimeoutMs, [string]$ClientSid) {
   $ar = $Server.BeginWaitForConnection($null, $null)
   if (-not $ar.AsyncWaitHandle.WaitOne($TimeoutMs)) { throw "the worker did not collect its keys within $([int]($TimeoutMs / 1000)) s" }
   $Server.EndWaitForConnection($ar)
-  $w = New-Object IO.StreamWriter($Server, (New-Object Text.UTF8Encoding $false))
-  try {
-    foreach ($i in $Items) {
-      if ($i -is [Security.SecureString]) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($i); try { $w.WriteLine([Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
-      else { $w.WriteLine([string]$i) }
-    }
-    $w.Flush(); $Server.WaitForPipeDrain()
-  } finally { $w.Dispose() }
+  $peer = Get-PipeClientSid $Server
+  if (-not $ClientSid -or $peer -ne $ClientSid) { throw "the process that opened the key pipe is not the worker (account $(if ($peer) { $peer } else { 'unknown' })); no key was sent" }
+  $enc = New-Object Text.UTF8Encoding $false
+  foreach ($i in $Items) {
+    $bytes = $null
+    if ($i -is [Security.SecureString]) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($i); try { $bytes = $enc.GetBytes([Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) + "`n") } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
+    else { $bytes = $enc.GetBytes([string]$i + "`n") }
+    try {
+      $wr = $Server.BeginWrite($bytes, 0, $bytes.Length, $null, $null)
+      if (-not $wr.AsyncWaitHandle.WaitOne($TimeoutMs)) { throw 'the worker stopped reading its keys (time limit)' }
+      $Server.EndWrite($wr)
+    } finally { [Array]::Clear($bytes, 0, $bytes.Length) }
+  }
+  $Server.Flush()
 }
 # Worker side: exactly $Count lines from the pipe (fewer when it closes early).
 function Receive-KeyLines([string]$Name, [int]$Count, [int]$TimeoutMs = 60000) {

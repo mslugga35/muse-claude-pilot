@@ -126,8 +126,14 @@ function Stop-ExistingWorker {
 # worker's own Password-logon task; without it, stored keys cannot be reused (proof-lib.ps1 Get-KeyResumePlan).
 function Get-WorkerKeyState {
   $wu = Get-LocalUser $user -ErrorAction SilentlyContinue
-  $wt = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-  $holds = [bool]($wu -and $wt -and "$($wt.Principal.LogonType)" -eq 'Password' -and ((Test-WorkerPrincipal $wt.Principal.UserId $user) -or $wt.Principal.UserId -eq $wu.SID.Value))
+  # A query error is NOT "no task": reading it as missing would mark usable keys orphaned and reset the password. Abort instead.
+  $wt = try { Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction Stop } catch { if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { $null } else { throw "could not query task ${task}: $($_.Exception.Message). Nothing changed." } }
+  # The holder must be the LOCAL worker account (by SID, never by name: OTHERDOMAIN\museops-pc2 would match a name) with a
+  # Password logon, and its action must be this machine's run-worker.ps1 (resume starts it to hand keys over).
+  $pSid = $null
+  if ($wt) { try { $pSid = if ("$($wt.Principal.UserId)" -match '^S-1-[0-9-]+$') { "$($wt.Principal.UserId)" } else { ([Security.Principal.NTAccount]"$($wt.Principal.UserId)").Translate([Security.Principal.SecurityIdentifier]).Value } } catch { $pSid = $null } }
+  $actionOk = [bool]($wt -and @($wt.Actions).Count -eq 1 -and "$(@($wt.Actions)[0].Arguments)" -like "*-File `"$app\run-worker.ps1`"")
+  $holds = [bool]($wu -and $wt -and "$($wt.Principal.LogonType)" -eq 'Password' -and $pSid -eq $wu.SID.Value -and $actionOk)
   $wp = if ($wu) { (Get-CimInstance Win32_UserProfile -Filter "SID='$($wu.SID.Value)'").LocalPath } else { $null }
   $stored = @(if ($wp) { foreach ($n in $WorkerKeyNames) { if (Test-Path -LiteralPath (Join-Path $wp "AppData\Local\muse-ops-worker\creds\$($WorkerKeyFiles[$n])")) { $n } } })
   $plan = Get-KeyResumePlan ([bool]$wu) $holds ([bool]$wp) $stored
@@ -442,7 +448,7 @@ try {
       [IO.File]::WriteAllText($hFile, (@{ keys = @($Names); pipe = $pipeName; noDenyList = [bool]$NoDenyList } | ConvertTo-Json -Compress))
       Enable-ScheduledTask -TaskName $task | Out-Null
       Start-ScheduledTask -TaskName $task
-      if ($server) { Write-Host "  handing $($Names -join ', ') to the worker (pipe, not a file)..."; Send-KeyLines $server @(foreach ($n in $Names) { $newKeys[$n] }) 300000 }
+      if ($server) { Write-Host "  handing $($Names -join ', ') to the worker (pipe, not a file)..."; Send-KeyLines $server @(foreach ($n in $Names) { $newKeys[$n] }) 300000 $sid }
       $end = (Get-Date).AddMinutes(10)
       while (-not (Test-Path $result) -and (Get-Date) -lt $end) { Start-Sleep -Seconds 3 }
     } finally {

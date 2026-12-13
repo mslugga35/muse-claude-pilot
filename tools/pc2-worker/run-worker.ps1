@@ -24,7 +24,12 @@ try {
     $p = [System.Diagnostics.Process]::Start($psi)
     $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync(); $p.StandardInput.Close()
     if (-not $p.WaitForExit(540000)) { try { $p.Kill() } catch { }; $code = -1 } else { $p.WaitForExit(); $code = $p.ExitCode }
-    $lines = @("$($o.Result)" -split "`r?`n" | Where-Object { $_ }) + @("$($e.Result)" -split "`r?`n" | Where-Object { $_ } | ForEach-Object { "ERROR $_" }) + "EXIT=$code" + 'HANDOVER-END'
+    # Only fixed, expected fields are saved (no raw tool output): DENYHASH (hex), PROFILE (a path), WARNING lines, and the
+    # child's own error text with anything token-shaped masked.
+    $mask = { param($t) "$t" -replace 'github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9]+|sk-ant-[A-Za-z0-9_-]+', '[redacted]' }
+    $keep = @("$($o.Result)" -split "`r?`n" | Where-Object { $_ -match '^DENYHASH=([0-9A-Fa-f]{64}|none)$' -or $_ -match '^PROFILE=[A-Za-z]:\\[^\r\n]*$' -or $_ -like 'WARNING: *' } | ForEach-Object { & $mask $_ })
+    $errs = @("$($e.Result)" -split "`r?`n" | Where-Object { $_ } | Select-Object -First 5 | ForEach-Object { 'ERROR ' + (& $mask $_) })
+    $lines = $keep + $errs + "EXIT=$code" + 'HANDOVER-END'
     [IO.File]::WriteAllLines("$out.tmp", [string[]]$lines)
     Move-Item -Force "$out.tmp" $out
     exit 0

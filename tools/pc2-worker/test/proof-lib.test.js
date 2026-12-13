@@ -321,12 +321,18 @@ Check 'acl only me, admins, system' ((@($acl | Sort-Object -Unique) -join ',') -
 # The client runs in another process (a background job), like the worker's run-worker.ps1.
 $job = Start-Job -ScriptBlock { param($lib, $n) . $lib; 'GOT=' + ((Receive-KeyLines $n 2 20000) -join '|') } -ArgumentList $env:PROOF_LIB, '${name}'
 $ss = New-Object Security.SecureString; foreach ($ch in 'second-line'.ToCharArray()) { $ss.AppendChar($ch) }
-Send-KeyLines $srv @('first-line', $ss) 30000
+Send-KeyLines $srv @('first-line', $ss) 30000 $me
 $out = Receive-Job $job -Wait -AutoRemoveJob
 $srv.Dispose()
 Check "lines arrive in order: $out" ("$out" -match 'GOT=first-line\\|second-line')
-$t = $false; $s2 = New-KeyPipeServer '${name}-b' $me; try { Send-KeyLines $s2 @('x') 1500 } catch { $t = $_.Exception.Message -like '*did not collect*' } finally { $s2.Dispose() }
+$t = $false; $s2 = New-KeyPipeServer '${name}-b' $me; try { Send-KeyLines $s2 @('x') 1500 $me } catch { $t = $_.Exception.Message -like '*did not collect*' } finally { $s2.Dispose() }
 Check 'nobody connects => bounded failure' $t
+# A client that is not the expected account gets nothing (here: the expected SID is SYSTEM, the client runs as this user).
+$s3 = New-KeyPipeServer '${name}-c' $me
+$j3 = Start-Job -ScriptBlock { param($lib, $n) . $lib; 'GOT=' + ((Receive-KeyLines $n 1 20000) -join '|') } -ArgumentList $env:PROOF_LIB, '${name}-c'
+$refused = $false; try { Send-KeyLines $s3 @('must-not-arrive') 30000 'S-1-5-18' } catch { $refused = $_.Exception.Message -like '*not the worker*' } finally { $s3.Dispose() }
+$o3 = Receive-Job $j3 -Wait -AutoRemoveJob
+Check "wrong peer refused, nothing sent: $o3" ($refused -and "$o3" -notmatch 'must-not-arrive')
 `);
 });
 

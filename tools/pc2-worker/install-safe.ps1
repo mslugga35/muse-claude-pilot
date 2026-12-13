@@ -473,7 +473,6 @@ if (-not $outcome) {
       Show-State 'found' $s2
       if ($s2.Exists -and $s2.IsWorker) {
         Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null; Stop-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
-        if (-not $TestMode -and (Get-LocalUser -Name $user -ErrorAction SilentlyContinue)) { Disable-LocalUser -Name $user }
         if ((Get-TaskState $task).Enabled) { throw "task $task is still enabled after disabling it" }
         if ($s0.Exists -and $s0.IsWorker -and $s0.Enabled) {
           Write-Host '  The worker was already installed before this run and the re-install did not verify; it is now DISABLED (not removed).' -ForegroundColor Red
@@ -484,6 +483,18 @@ if (-not $outcome) {
         }
       }
     } catch { $workerFail = $true; Write-Host "  Rollback step failed: $($_.Exception.Message). Switch it off with: Disable-ScheduledTask -TaskName '$task'" -ForegroundColor Red }
+    # The worker ACCOUNT is switched off by itself too (by name -> SID, whether or not its task exists: an installer stopped at its
+    # time limit can leave the user enabled before any task was registered). A worker that was ON before this run is left as is.
+    if (-not $TestMode -and -not ($s0.Exists -and $s0.IsWorker -and $s0.Enabled)) {
+      try {
+        $wu = Get-LocalUser -Name $user -ErrorAction SilentlyContinue
+        if ($wu) {
+          if ($wu.Enabled) { Disable-LocalUser -SID $wu.SID }
+          if ((Get-LocalUser -SID $wu.SID).Enabled) { throw "the worker account $user is still enabled" }
+          Write-Host "  worker account $user is disabled."
+        }
+      } catch { $workerFail = $true; Write-Host "  Rollback step failed: $($_.Exception.Message). Switch it off with: Disable-LocalUser -Name '$user'" -ForegroundColor Red }
+    }
     # What is left on purpose (F9): say it, with the command that removes it.
     Write-Host "  Left in place on purpose (switched off, not running): the disabled worker user $user if it was created, its profile with the stored (encrypted) keys and gh login, its disabled task $task (it holds the worker's password), $base with the project lists and repos-deny.verified. To delete all of it (then all 3 keys must be made again): powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'worker-identity.ps1')`" -Machine $Machine -Remove"
     try { Show-KeyReport (Get-KeyStatus) } catch { Write-Host "  (could not read which keys are kept: $($_.Exception.Message))" -ForegroundColor Yellow }

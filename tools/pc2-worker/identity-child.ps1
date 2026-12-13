@@ -32,19 +32,26 @@ try {
   $lines = $null
   # Continue: under Stop, PowerShell 5.1 turns any stderr line of a 2>$null command into an error. The exit code decides.
   $ErrorActionPreference = 'Continue'
+  # gh only from its admin-owned install folder, and never with an inherited token or host override (login, status and
+  # logout must act on the stored credential, exactly like the scope probes in proof-lib.ps1 Invoke-Gh).
+  foreach ($v in @('GH_HOST') + $CredentialEnvVars) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  $env:GH_PROMPT_DISABLED = '1'
+  $ghExe = Get-TrustedTool 'gh'
+  if (-not $ghExe) { throw "gh (GitHub CLI) is not installed at $(Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe')" }
   if ($g) {
     # Only a fine-grained token (scoped to selected repositories). A classic ghp_ token reaches every repository of the account.
     if (-not (Test-GitHubTokenShape $g)) { throw 'The GitHub token must be a fine-grained token (starts with github_pat_).' }
     # gh keeps it in this user's own credential store; git uses it through gh. No environment variable.
     Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
-    $g | & gh auth login --hostname github.com --git-protocol https --with-token 2>$null
+    $g | & $ghExe auth login --hostname github.com --git-protocol https --with-token 2>$null | Out-Null
     $g = $null
     if ($LASTEXITCODE -ne 0) { throw 'gh auth login failed (check the GitHub token)' }
     [IO.File]::WriteAllText($marker, 'gh login stored (no key in this file)')
   } else {
-    # Resume without a new GitHub token: the stored login must still be there.
-    & gh auth status --hostname github.com 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue; throw 'no stored GitHub login for the worker. The next run asks for a new GitHub token only.' }
+    # Resume without a new GitHub token: the stored login must still be there. `gh auth status` also fails on a network error,
+    # so a failure here is INCONCLUSIVE: the marker (and the token) stay; the scope check below cannot pass without a login.
+    $st = Invoke-Gh @('auth', 'status', '--hostname', 'github.com')
+    if ($st.Code -ne 0) { throw 'the stored GitHub login could not be confirmed (gh auth status failed; a network problem looks the same). The token is KEPT; run again. If it keeps failing, run with -ReplaceKeys or -Remove.' }
   }
   $signOut = $null; $keep = $null
   # The token must be in this user's Windows credential store, never in plain text.
@@ -75,12 +82,15 @@ try {
     } catch { $keep = "the repository scope check failed: $($_.Exception.Message)" }
   }
   if ($signOut) {
-    & gh auth logout --hostname github.com 2>$null | Out-Null
+    $lo = Invoke-Gh @('auth', 'logout', '--hostname', 'github.com')
+    $left = Invoke-Gh @('auth', 'status', '--hostname', 'github.com')
+    $plainLeft = (Test-Path -LiteralPath $hosts) -and (Test-HostsPlaintext ([IO.File]::ReadAllText($hosts)))
+    if ($lo.Code -ne 0 -or $left.Code -eq 0 -or $plainLeft) { throw "$signOut. The GitHub token could NOT be removed from the worker (logout exit $($lo.Code)). The worker stays switched off; remove everything with worker-identity.ps1 -Remove and revoke the token on github.com." }
     Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
     throw "$signOut. The GitHub token was SIGNED OUT and DELETED from the worker (least privilege: a token that reaches more than allowed is never kept, even though a new one must be made). The other stored keys are KEPT; the next run asks ONLY for a new GitHub token, for exactly the repos.json list."
   }
   if ($keep) { throw "$keep. The GitHub token is KEPT (it reaches nothing it should not); fix repos.json or the token's repository selection on github.com, then run again (no key is asked)." }
-  & gh auth setup-git --hostname github.com 2>$null | Out-Null
+  & $ghExe auth setup-git --hostname github.com 2>$null | Out-Null
   & git config --global user.name 'mslugga35'
   & git config --global user.email '200022958+mslugga35@users.noreply.github.com'
   [Console]::Out.WriteLine("DENYHASH=$denyHash")

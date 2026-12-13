@@ -315,6 +315,6 @@ test('identity-child.ps1 uses the probe-based scope check and the deny list (sta
   const s = readFileSync(join(here, '..', 'identity-child.ps1'), 'utf8');
   assert.match(s, /Test-RepoScope \$listed\.Repos \$allowed \$deny \{ param\(\$n\) Invoke-GhRepoProbe \$n \}/);
   assert.match(s, /repos-deny\.json/);
-  assert.match(s, /gh auth logout/);
+  assert.match(s, /Invoke-Gh @\('auth', 'logout', '--hostname', 'github\.com'\)/);
   assert.doesNotMatch(s, /Get-RepoScopeProblems/);
 });
