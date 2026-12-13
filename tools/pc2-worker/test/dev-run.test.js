@@ -227,6 +227,8 @@ test('board reports have a fixed shape', async () => {
   assert.deepEqual(sent.map(([n, a]) => [n, a.action, a.for]), [['tasks', 'add', 'Muse'], ['tasks', 'done', undefined]]);
   await assert.rejects(cw.reportChange({ taskId: 'abc123', repo: 'a/b', sha: 'a'.repeat(40) }));
   assert.equal(await cw.claimTask('abc123', 75), false);
-  text = 'Task #abc123 is yours, lease until x'; assert.equal(await cw.claimTask('abc123', 75), true);
+  // Every wording the board gives the holder (read live 2026-12-13): first claim, claim of an assigned task, and a second claim. The last
+  // one was missed, so a worker that came back to its own task took it for someone else's.
+  for (text of ['Task #abc123 is yours, lease until x', 'Task #abc123 is already yours, lease until x', 'Task #abc123 is already yours, lease renewed until x']) assert.equal(await cw.claimTask('abc123', 75), true, text);
   text = 'Task #abc123 is held by Claude Code PC2'; assert.equal(await cw.claimTask('abc123', 75), false);
 });
