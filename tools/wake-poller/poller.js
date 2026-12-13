@@ -199,6 +199,14 @@ export class Crosswalk {
     return !r?.isError && /Published post/i.test((r?.content || []).map((c) => c.text || '').join(' '));
   }
 
+  /** Pickup, progress and end notices of a run. Board, marker, link and key are fixed here; addressed to nobody, so they wake nobody. */
+  async postNotice({ kind, machine, taskId, run, text }) {
+    if (!['ACK', 'PROGRESS', 'ENDED'].includes(kind) || !/^PC\d{1,2}$/.test(machine) || !/^[a-z0-9]{6}$/.test(taskId) || !/^[\w-]{1,40}$/.test(run)) return false;
+    const brief = `[${kind} ${machine}] ${taskId}: ${String(text).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300)}`;
+    const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief, body: 'Posted by the worker itself, not by the AI run.', fyi: true, task: taskId, idempotency_key: `worker-${machine}-${taskId}-${run}-${kind.toLowerCase()}` } });
+    return !r?.isError;
+  }
+
   async fixedWrite(name, args) {
     const r = await this.rpc('tools/call', { name, arguments: args });
     if (r?.isError) throw new Error(`crosswalk ${name} refused`);
@@ -207,7 +215,7 @@ export class Crosswalk {
   /** Takes the task for this worker's own key. false = another worker has it. */
   async claimTask(taskId, minutes) {
     if (!/^[a-z0-9]{6}$/.test(taskId) || !Number.isInteger(minutes)) return false;
-    return (await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes })).startsWith(`Task #${taskId} is yours, lease until `);
+    return new RegExp(`^Task #${taskId} is (already )?yours, lease until `).test(await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes }));
   }
   async releaseTask(taskId) { if (/^[a-z0-9]{6}$/.test(taskId)) await this.fixedWrite('tasks', { action: 'release', id: taskId }); }
   /**

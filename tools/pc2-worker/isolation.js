@@ -33,7 +33,8 @@ export function isEmployerTask(task) {
 const TASK_READ = ['list', 'get', 'status'];
 const TASK_OWN = ['claim', 'release', 'done', 'block'];
 const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
-const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?)$/i;
+// Results go back to whoever may assign work: Muse, another worker, or an interactive session of the owner's account.
+const POST_FOR = /^(muse|lilslug \(muse\)|pilot harness( \(claude code pc2\))?|claude code pc\d{1,2}( session [0-9a-f]{8} \(interactive\))?)$/i;
 // The owner's project list (repos.json next to config.json; the worker can read it, not change it): ["repo", ...]. Anything not listed,
 // and anything with an employer name whatever the list says, is refused. No list = no work. The GitHub key's own repository list is the
 // second, separate lock.
@@ -54,6 +55,24 @@ export function reviewAllowed(title, repos) {
 export function parseDevTask(title, repos) {
   const m = /^\s*\[DEV\]\s+mslugga35\/([A-Za-z0-9][\w.-]*):\s+(\S.*)$/.exec(String(title || ''));
   return m && (repos || []).includes(m[1]) && repoOk(m[1]) ? { repo: m[1], title: m[2].trim() } : null;
+}
+/**
+ * What kind of run a task needs (owner 2026-12-12: "Remove the unnecessary restriction based on task titles. Use actual task
+ * authorization, capabilities and assignment metadata instead"). WHO may assign is decided in harnessTasks; this only picks tools:
+ *   review   [REVIEW] <listed repo>#n: reads that repo, posts a verdict
+ *   dev      [DEV] <listed repo>: edits a throwaway copy, no shell, no board
+ *   general  everything else: the board, plus read-only GitHub for the ONE listed repo the task names (none or several = no repo)
+ * null = refused: it asks for a review or development in a repo this worker does not have.
+ */
+export function taskScope(task, repos) {
+  const title = String(task?.title || '');
+  const dev = parseDevTask(title, repos);
+  if (dev) return { kind: 'dev', repo: dev.repo };
+  if (reviewAllowed(title, repos)) return { kind: 'review', repo: reviewRepo(title) };
+  if (/^\s*\[(DEV|REVIEW)\]\s+mslugga35\//i.test(title)) return null;
+  const named = new Set([...`${title}\n${task?.details || ''}`.matchAll(/mslugga35\/([A-Za-z0-9][\w.-]*)/g)].map((m) => m[1].replace(/\.+$/, '').replace(/\.git$/, '').toLowerCase()));
+  const listed = (repos || []).filter((r) => repoOk(r) && named.has(r.toLowerCase()));
+  return { kind: 'general', repo: named.size === 1 && listed.length === 1 ? listed[0] : '' };
 }
 export function forbiddenPath(rel) {
   const parts = String(rel).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // Windows drops trailing dots and spaces
@@ -105,9 +124,10 @@ function reviewBlock(tool, input, taskId, devRoot, repo) {
   if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, release, block or finish its own task';
   if (tool === 'mcp__crosswalk__post') {
     // The daily numbers are posted by fixed code only; a run may not imitate them or take their one-per-day key.
-    if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*daily-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
+    if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*(daily|worker)-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
+    if (/^\s*\[(ACK|PROGRESS|ENDED) PC\d/i.test(String(input.brief ?? ''))) return 'only the worker itself posts pickup, progress and end notices';
     if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
-    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^claude code pc[12]$/i.test(input.agent))) return 'a post may only carry the worker\'s own name';
+    if (input.agent !== undefined && !(typeof input.agent === 'string' && /^claude code pc\d{1,2}$/i.test(input.agent))) return 'a post may only carry the worker\'s own name';
     if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
     if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
     if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && POST_FOR.test(n))) return 'posts may only be addressed to Muse or Pilot Harness';
