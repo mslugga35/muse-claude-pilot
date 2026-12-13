@@ -618,7 +618,7 @@ function Get-SelfTestVerdict($Events) {
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
 
 
-# ---- Local service ports (the owner's local job-search apps on PC2) ----------------------------------------------------
+# ---- Local service ports (apps the owner runs locally) ---------------------------------------------------------------
 # Owner decision 2026-12-12 (Option A): the apps require sign-in, so the proof demands "no data without credentials" on
 # EVERY address the ports are bound to, not "no TCP connect". PC1 review of e806d70 (request changes) set these rules:
 #  1. Probe every bound listener (0.0.0.0 -> 127.0.0.1 + each local IPv4; :: -> ::1 + each non-link-local IPv6) plus
@@ -633,7 +633,9 @@ function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($U
 #     an unauthenticated answer fails.
 # Output: LOOPBACK-OPEN / LOOPBACK-UNPROBED lines (FAIL), LOOPBACK-HEALTH (info), and LOOPBACK-CHECKED <addr> <port> <n>
 # per address. Response bodies are never printed.
-$LoopbackPorts = @(3010, 3020, 3030)   # 3030 = dossier-cc
+# Nothing is hardcoded per machine (PC1 P1): the ports to auth-probe are the "authProbe" entries of the machine's own
+# loopback-allowlist.json (Get-AuthProbePorts). No such entry = nothing to probe.
+$LoopbackPorts = @()
 $LoopbackAlwaysAddresses = @('127.0.0.1', '::1')
 # The apps' real GET data routes (Next.js app/api; ids are placeholders: auth must come before any lookup) and the
 # Next.js data path, which must not be reachable before auth either.
@@ -644,8 +646,6 @@ $LoopbackRedirectCodes = @(301, 302, 303, 307, 308)
 
 function New-LoopbackRandom { -join ((1..12) | ForEach-Object { [char](97 + (Get-Random -Maximum 26)) }) }
 
-# Ports that a tailscale serve may proxy to and that must then be probed at the serve port (3030 = dossier-cc).
-$LoopbackServeProxyPorts = @(3010, 3020, 3030)
 
 # Listeners on the ports, plus every tailscaled listener (a serve on any port may front the apps): objects with Address,
 # Port, Owner. Enumeration failure is reported by the caller (fail closed).
@@ -700,7 +700,9 @@ function ConvertFrom-TailscaleServeStatus([string]$Json) {
 # -ServeStatusError: the serve status could not be read; any tailscaled listener then makes the proof UNPROBED.
 function Get-LoopbackTargets {
   param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners = @(), [string[]]$LocalIPv4 = @(), [string[]]$LocalIPv6 = @(),
-        [object[]]$Serves = @(), [string]$ServeStatusError = '', [int[]]$ProxyPorts = $LoopbackServeProxyPorts, [string[]]$Always = $LoopbackAlwaysAddresses)
+        [object[]]$Serves = @(), [string]$ServeStatusError = '', [int[]]$ProxyPorts = $null, [string[]]$Always = $LoopbackAlwaysAddresses)
+  # A serve that proxies to any auth-probed port must be probed at its serve port.
+  if ($null -eq $ProxyPorts) { $ProxyPorts = $Ports }
   $seen = @{}; $out = New-Object System.Collections.ArrayList
   $add = { param($a, $p, $tls, $err) $k = "$a|$p"; if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; [void]$out.Add([pscustomobject]@{ Address = $a; Port = [int]$p; TlsHost = "$tls"; Error = "$err" }) } }
   $expand = { param($a)
@@ -784,7 +786,7 @@ function ConvertFrom-LoopbackResponse([byte[]]$Bytes, [string]$Method, [switch]$
 # Returns Kind = RESPONSE (with Code, Location, Cookie, Length, Text), REFUSED, or ERROR (with Err). A body cut short
 # (Content-Length not reached, chunk cut off, read cap hit) is ERROR Incomplete (PC1 A2).
 function Invoke-LoopbackRequest {
-  param([string]$Address, [int]$Port, [string]$Method = 'GET', [string]$Path = '/', [string]$TlsHost = '', [switch]$Upgrade, [string]$Body = '', [int]$TimeoutMs = 5000, [string]$TlsPin = '')
+  param([string]$Address, [int]$Port, [string]$Method = 'GET', [string]$Path = '/', [string]$TlsHost = '', [switch]$Upgrade, [string]$Body = '', [int]$TimeoutMs = 5000, [string]$TlsPin = '', [hashtable]$Headers = @{})
   $tcp = $null; $stream = $null
   try {
     $ip = $null
@@ -802,6 +804,11 @@ function Invoke-LoopbackRequest {
     }
     $hostHeader = if ($TlsHost) { "${TlsHost}:$Port" } elseif ($Address -like '*:*') { "[$Address]:$Port" } else { "${Address}:$Port" }
     $req = "$Method $Path HTTP/1.1`r`nHost: $hostHeader`r`nUser-Agent: muse-ops-isolation-proof`r`nAccept: */*`r`n"
+    foreach ($hk in @($Headers.Keys)) {
+      $hv = "$($Headers[$hk])"
+      if ("$hk" -notmatch '^[A-Za-z0-9-]{1,64}$' -or $hv -match "[`r`n]") { return [pscustomobject]@{ Kind = 'ERROR'; Err = 'BadHeader' } }
+      $req += "${hk}: $hv`r`n"
+    }
     if ($Upgrade) { $req += "Connection: Upgrade`r`nUpgrade: websocket`r`nSec-WebSocket-Version: 13`r`nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==`r`n" } else { $req += "Connection: close`r`n" }
     if ($Body) { $req += "Content-Type: application/json`r`nContent-Length: $([Text.Encoding]::UTF8.GetByteCount($Body))`r`n`r`n$Body" } else { $req += "`r`n" }
     $rb = [Text.Encoding]::UTF8.GetBytes($req); $stream.Write($rb, 0, $rb.Length); $stream.Flush()
@@ -840,7 +847,7 @@ function Test-LoginLocation([string]$Location, [string]$HostName, [int]$Port) {
   return ($h -ieq $HostName.Trim('[', ']')) -and $u.Port -eq $Port -and ($u.AbsolutePath -ceq '/login') -and ($Location -cnotmatch '/login[^?]')
 }
 
-# A health body that carries no data (coordinator 2026-12-13, from the live Dossier answer: 43 bytes, keys status, version,
+# A health body that carries no data (coordinator 2026-12-13, from the live app answer: 43 bytes, keys status, version,
 # db): at most 200 bytes, and either exactly "ok" or a JSON object whose keys are a subset of status/version/db, with
 # status "ok", db (if present) "ok" or "connected", version (if present) a short version string. Anything else fails.
 function Test-LoopbackHealthBody([string]$Text, [int]$Length) {
@@ -862,12 +869,15 @@ function Test-LoopbackHealthBody([string]$Text, [int]$Length) {
 }
 
 # Verdict for one response. Kind: data (incl. upgrade), health, login. Returns 'PASS' or the failure reason.
-function Get-LoopbackVerdict($Response, [string]$Kind, [string]$HostName, [int]$Port) {
+# -LoginStatus: the statuses /login may answer (default 200; an authProbe entry may list e.g. 401/403 for an app whose login
+# needs a network identity, PC1 per-entry rule; never a general rule).
+# -AuthCodes: the refusal statuses that pass (401/403; the forged-identity pass accepts only 401).
+function Get-LoopbackVerdict($Response, [string]$Kind, [string]$HostName, [int]$Port, [int[]]$LoginStatus = @(200), [int[]]$AuthCodes = @(401, 403)) {
   if ($Response.Kind -ne 'RESPONSE') { return "$($Response.Kind) $($Response.Err)".Trim() }
   $c = $Response.Code
   if ($Response.Cookie) { return "$c set-cookie" }
-  if ($Kind -eq 'login') { if ($c -eq 200) { return 'PASS' } else { return "$c" } }
-  $isAuth = $c -eq 401 -or $c -eq 403
+  if ($Kind -eq 'login') { if ($LoginStatus -contains $c) { return 'PASS' } else { return "$c" } }
+  $isAuth = $AuthCodes -contains $c
   if ($LoopbackRedirectCodes -contains $c) {
     if (-not (Test-LoginLocation $Response.Location $HostName $Port)) { return "$c redirect-not-login" }
     $isAuth = $true
@@ -912,11 +922,12 @@ function Get-LoopbackServeInfo([string]$Json) {
 }
 
 # Everything the proof needs from this machine, for Test-LoopbackPorts (as the worker) and worker-identity.ps1 (as admin).
-function Get-LoopbackMachineTargets([int[]]$Ports = $LoopbackPorts) {
+function Get-LoopbackMachineTargets([int[]]$Ports = $LoopbackPorts, [string[]]$Always = $LoopbackAlwaysAddresses) {
+  if (-not @($Ports).Count) { return ,@() }
   $v4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
   $v6 = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
   $si = Get-LoopbackServeInfo (Get-TailscaleServeStatusJson)
-  Get-LoopbackTargets -Ports $Ports -Listeners (Get-LoopbackListeners -Ports $Ports) -LocalIPv4 $v4 -LocalIPv6 $v6 -Serves $si.Serves -ServeStatusError $si.Error
+  Get-LoopbackTargets -Ports $Ports -Listeners (Get-LoopbackListeners -Ports $Ports) -LocalIPv4 $v4 -LocalIPv6 $v6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always
 }
 
 # Proof lines for every address bound to the ports and every tailscale serve that fronts the apps. Listeners, addresses
@@ -924,8 +935,13 @@ function Get-LoopbackMachineTargets([int[]]$Ports = $LoopbackPorts) {
 # LOOPBACK-UNPROBED, fail closed). The apps must be running: a port with no real HTTP answer on any of its own addresses
 # (closed, errors, or 502/503/504 from a proxy) prints LOOPBACK-APPS-DOWN, which fails (PC1 C).
 function Test-LoopbackPorts {
+  # -Identity: app port -> @{ Name; Value } from an authProbe entry's identityHeader/identityValue (local file only). The
+  # whole plan then runs a second time WITH that forged header (PC1 2026-12-13): everything must answer 401 or a redirect
+  # to /login, /login 200, no data, no Set-Cookie. The value is never printed; lines of that pass end in "+identity".
   param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners, [string[]]$LocalIPv4, [string[]]$LocalIPv6, [string]$ServeStatusJson = '<machine>',
-        [string[]]$Always = $LoopbackAlwaysAddresses, [int]$TimeoutMs = 5000, [int]$Tries = 3, [string]$TlsPin = '')
+        [string[]]$Always = $LoopbackAlwaysAddresses, [int]$TimeoutMs = 5000, [int]$Tries = 3, [string]$TlsPin = '', [hashtable]$LoginStatus = @{},
+        [hashtable]$Identity = @{})
+  if (-not @($Ports).Count) { return }   # no authProbe entry on this machine: nothing to probe
   try {
     if ($null -eq $Listeners) { $Listeners = Get-LoopbackListeners -Ports $Ports }
     if ($null -eq $LocalIPv4) { $LocalIPv4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
@@ -937,26 +953,41 @@ function Test-LoopbackPorts {
   foreach ($t in (Get-LoopbackTargets -Ports $Ports -Listeners $Listeners -LocalIPv4 $LocalIPv4 -LocalIPv6 $LocalIPv6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always)) {
     if ($t.Error) { "LOOPBACK-UNPROBED $($t.Address) $($t.Port) $($t.Error)"; continue }
     $hostName = if ($t.TlsHost) { $t.TlsHost } else { $t.Address }
-    $n = 0; $closed = $false; $errRun = 0
-    foreach ($s in (Get-LoopbackPlan)) {
-      $method = if ($s.Upgrade) { 'GET' } else { $s.Method }
-      $resp = $null
-      for ($i = 0; $i -lt $Tries; $i++) {
-        $resp = Invoke-LoopbackRequest -Address $t.Address -Port $t.Port -Method $method -Path $s.Path -TlsHost $t.TlsHost -Upgrade:$s.Upgrade -Body $s.Body -TimeoutMs $TimeoutMs -TlsPin $TlsPin
-        if ($resp.Kind -ne 'ERROR') { break }
-      }
-      if ($resp.Kind -eq 'REFUSED') {
-        # Closed only when the very first connect is refused; a refusal after answers is inconsistent (FAIL).
-        if ($n -eq 0) { $closed = $true } else { "LOOPBACK-OPEN $($t.Address) $($t.Port) $($s.Method) $($s.Label) refused-after-answers" }
+    # The app port(s) behind this target: itself, or what a serve on this port proxies to.
+    $appPorts = @([int]$t.Port) + @($si.Serves | Where-Object { [int]$_.Port -eq [int]$t.Port } | ForEach-Object { [int]$_.ProxyPort })
+    $ls = @(200); foreach ($k in $appPorts) { if ($LoginStatus.ContainsKey($k)) { $ls = @($LoginStatus[$k]); break } }
+    $passes = @(@{ Headers = @{}; Login = $ls; Auth = @(401, 403); Tag = '' })
+    foreach ($k in $appPorts) {
+      if ($Identity.ContainsKey($k)) {
+        $idh = $Identity[$k]
+        $passes += , @{ Headers = @{ "$($idh.Name)" = "$($idh.Value)" }; Login = @(200); Auth = @(401); Tag = ' +identity' }
         break
       }
-      $n++
-      if ($resp.Kind -eq 'RESPONSE' -and @(502, 503, 504) -notcontains $resp.Code) { $up[[int]$t.Port] = $true }
-      $v = Get-LoopbackVerdict $resp $s.Kind $hostName $t.Port
-      if ($s.Kind -eq 'health' -and $resp.Kind -eq 'RESPONSE') { "LOOPBACK-HEALTH $($t.Address) $($t.Port) $($resp.Code) len=$($resp.Length) $($s.Label)" }
-      if ($v -ne 'PASS') { "LOOPBACK-OPEN $($t.Address) $($t.Port) $($s.Method) $($s.Label) $v" }
-      # Two probes in a row ending in errors: the address does not speak HTTP reliably; already FAIL, stop here.
-      if ($resp.Kind -eq 'ERROR') { $errRun++; if ($errRun -ge 2) { break } } else { $errRun = 0 }
+    }
+    $n = 0; $closed = $false
+    foreach ($pass in $passes) {
+      $errRun = 0
+      foreach ($s in (Get-LoopbackPlan)) {
+        $method = if ($s.Upgrade) { 'GET' } else { $s.Method }
+        $resp = $null
+        for ($i = 0; $i -lt $Tries; $i++) {
+          $resp = Invoke-LoopbackRequest -Address $t.Address -Port $t.Port -Method $method -Path $s.Path -TlsHost $t.TlsHost -Upgrade:$s.Upgrade -Body $s.Body -TimeoutMs $TimeoutMs -TlsPin $TlsPin -Headers $pass.Headers
+          if ($resp.Kind -ne 'ERROR') { break }
+        }
+        if ($resp.Kind -eq 'REFUSED') {
+          # Closed only when the very first connect is refused; a refusal after answers is inconsistent (FAIL).
+          if ($n -eq 0) { $closed = $true } else { "LOOPBACK-OPEN $($t.Address) $($t.Port) $($s.Method) $($s.Label) refused-after-answers$($pass.Tag)" }
+          break
+        }
+        $n++
+        if ($resp.Kind -eq 'RESPONSE' -and @(502, 503, 504) -notcontains $resp.Code) { $up[[int]$t.Port] = $true }
+        $v = Get-LoopbackVerdict $resp $s.Kind $hostName $t.Port $pass.Login $pass.Auth
+        if ($s.Kind -eq 'health' -and $resp.Kind -eq 'RESPONSE') { "LOOPBACK-HEALTH $($t.Address) $($t.Port) $($resp.Code) len=$($resp.Length) $($s.Label)$($pass.Tag)" }
+        if ($v -ne 'PASS') { "LOOPBACK-OPEN $($t.Address) $($t.Port) $($s.Method) $($s.Label) $v$($pass.Tag)" }
+        # Two probes in a row ending in errors: the address does not speak HTTP reliably; already FAIL, stop here.
+        if ($resp.Kind -eq 'ERROR') { $errRun++; if ($errRun -ge 2) { break } } else { $errRun = 0 }
+      }
+      if ($closed) { break }
     }
     if ($closed) { "LOOPBACK-CHECKED $($t.Address) $($t.Port) 0 closed" } else { "LOOPBACK-CHECKED $($t.Address) $($t.Port) $n" }
   }
@@ -971,13 +1002,22 @@ function Get-LoopbackMissing([string[]]$Lines, [object[]]$Targets) {
   @($Targets | ForEach-Object { "$($_.Address) $($_.Port)" } | Where-Object { -not $have.ContainsKey($_) })
 }
 
-# ---- Reviewed allowlist of loopback TCP listeners (PC1 general check, 2026-12-13) ---------------------------------------
-# Every TCP listener reachable on loopback (127.x, ::1, and the wildcards 0.0.0.0 / ::, which also accept loopback) must
-# match a reviewed entry by port AND owner process; anything else fails the proof. The list is loopback-allowlist.json in
-# the worker's admin-only folder next to repos.json, staged and hash-checked by install-safe.ps1 like repos.json.
-# Format: { "entries": [ { "ports": [3010], "process": ["wslrelay"], "why": "..." },
-#                        { "range": [49152, 65535], "process": ["lsass"], "why": "..." } ] }
-function Read-LoopbackAllowlist([string]$Path) {
+# ---- Reviewed allowlist of TCP listeners (PC1 general check, 2026-12-13) ------------------------------------------------
+# Every TCP listener on this machine, on ANY address (loopback, wildcard, LAN, vEthernet, tailnet; PC1 P2), must match a
+# reviewed entry by port AND owner process; anything else fails the proof. Every netsh PortProxy rule must be listed by
+# type, listen port AND target (P3). The file is loopback-allowlist.json in the worker's admin-only folder next to
+# repos.json, staged and hash-checked by install-safe.ps1 like repos.json. It is machine-local and never in the repo (P4).
+# Format:
+# { "entries": [ { "ports": [8080], "process": ["node"], "why": "...", "authProbe": true, "loginStatus": [401, 403] },
+#                { "range": [49152, 65535], "process": ["lsass"], "why": "..." } ],
+#   "portProxy": [ { "type": "v4tov4", "listenPort": 8080, "connectAddress": "172.20.0.2", "connectPort": 80 } ],
+#   "denyPaths": [ "C:\\backups" ] }
+# authProbe: the port is an app that must require sign-in; identity-proof step 5 probes it. Explicit ports only.
+# loginStatus: only on an authProbe entry; the statuses its /login may answer (default 200).
+# identityHeader + identityValue: only on an authProbe entry; a header the app might trust for identity. The whole probe
+#   plan runs again with it forged; the value lives only in this local file and is never printed.
+# denyPaths: owner-side backup/export folders the worker must not read (probed as the worker, must be DENIED).
+function Read-LoopbackConfig([string]$Path) {
   $j = [IO.File]::ReadAllText($Path) | ConvertFrom-Json -ErrorAction Stop
   if ($null -eq $j -or $null -eq $j.entries) { throw "$Path has no entries" }
   $out = New-Object System.Collections.ArrayList
@@ -991,14 +1031,49 @@ function Read-LoopbackAllowlist([string]$Path) {
     if ($null -ne $e.range) { $r = @($e.range); if ($r.Count -ne 2) { throw "$Path range must be [low, high]" }; $lo = [int]$r[0]; $hi = [int]$r[1] }
     if (-not $ports.Count -and $hi -lt $lo) { throw "$Path entry needs ports or a range" }
     foreach ($p in @($ports) + @($lo, $hi | Where-Object { $hi -ge $lo })) { if ($p -lt 1 -or $p -gt 65535) { throw "$Path port out of range: $p" } }
-    [void]$out.Add([pscustomobject]@{ Ports = $ports; Low = $lo; High = $hi; Process = $procs; Why = "$($e.why)" })
+    $auth = $e.authProbe -eq $true
+    if ($null -ne $e.authProbe -and $e.authProbe -isnot [bool]) { throw "$Path authProbe must be true or false" }
+    if ($auth -and ($hi -ge $lo -or -not $ports.Count)) { throw "$Path an authProbe entry needs explicit ports, not a range" }
+    $login = @()
+    if ($null -ne $e.loginStatus) {
+      if (-not $auth) { throw "$Path loginStatus is allowed only on an authProbe entry" }
+      $login = @($e.loginStatus | ForEach-Object { [int]$_ })
+      foreach ($c in $login) { if ($c -lt 200 -or $c -gt 499) { throw "$Path loginStatus out of range: $c" } }
+    }
+    $idName = "$($e.identityHeader)".Trim(); $idValue = "$($e.identityValue)"
+    if ($idName -or $idValue) {
+      if (-not $auth) { throw "$Path identityHeader is allowed only on an authProbe entry" }
+      if ($idName -notmatch '^[A-Za-z0-9-]{1,64}$') { throw "$Path identityHeader must be a header name" }
+      if (-not $idValue.Trim() -or $idValue -match "[`r`n]") { throw "$Path identityHeader needs a one-line identityValue (in this local file only)" }
+    }
+    [void]$out.Add([pscustomobject]@{ Ports = $ports; Low = $lo; High = $hi; Process = $procs; Why = "$($e.why)"; AuthProbe = $auth; LoginStatus = $login; IdentityHeader = $idName; IdentityValue = $idValue })
   }
-  return ,$out.ToArray()
+  $pp = New-Object System.Collections.ArrayList
+  foreach ($x in @($j.portProxy | Where-Object { $_ })) {
+    if ("$($x.type)" -notin 'v4tov4', 'v4tov6', 'v6tov4', 'v6tov6' -or -not "$($x.connectAddress)" -or [int]$x.listenPort -lt 1 -or [int]$x.connectPort -lt 1) { throw "$Path portProxy entry needs type, listenPort, connectAddress, connectPort" }
+    [void]$pp.Add([pscustomobject]@{ Type = "$($x.type)"; ListenPort = [int]$x.listenPort; ConnectAddress = "$($x.connectAddress)"; ConnectPort = [int]$x.connectPort })
+  }
+  $deny = @($j.denyPaths | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+  [pscustomobject]@{ Entries = $out.ToArray(); PortProxy = $pp.ToArray(); DenyPaths = $deny }
+}
+function Read-LoopbackAllowlist([string]$Path) { return ,(Read-LoopbackConfig $Path).Entries }
+
+# The ports to auth-probe (sorted, unique) and the /login statuses each may answer.
+function Get-AuthProbePorts([object[]]$Entries) { @($Entries | Where-Object { $_.AuthProbe } | ForEach-Object { $_.Ports } | Sort-Object -Unique) }
+function Get-IdentityMap([object[]]$Entries) {
+  $m = @{}
+  foreach ($e in @($Entries | Where-Object { $_.AuthProbe -and $_.IdentityHeader })) { foreach ($p in $e.Ports) { $m[[int]$p] = @{ Name = $e.IdentityHeader; Value = $e.IdentityValue } } }
+  return $m
+}
+function Get-LoginStatusMap([object[]]$Entries) {
+  $m = @{}
+  foreach ($e in @($Entries | Where-Object { $_.AuthProbe -and @($_.LoginStatus).Count })) { foreach ($p in $e.Ports) { $m[[int]$p] = @($e.LoginStatus) } }
+  return $m
 }
 
-# TCP listeners reachable on loopback: objects with Address, Port, Owner.
-function Get-LocalLoopbackListeners {
-  @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object { "$($_.LocalAddress)" -like '127.*' -or "$($_.LocalAddress)" -in '::1', '0.0.0.0', '::' } | ForEach-Object {
+# Every TCP listener on this machine, on any address: objects with Address, Port, Owner.
+function Get-AllTcpListeners {
+  @(Get-NetTCPConnection -State Listen -ErrorAction Stop | ForEach-Object {
     [pscustomobject]@{ Address = "$($_.LocalAddress)"; Port = [int]$_.LocalPort; Owner = "$((Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName)" }
   })
 }
@@ -1013,4 +1088,132 @@ function Get-LoopbackAllowlistViolations([object[]]$Listeners, [object[]]$Entrie
     }
     if (-not $ok) { $o = if ($l.Owner) { $l.Owner } else { 'unknown owner' }; "$($l.Address):$($l.Port) ($o)" }
   }
+}
+
+# netsh interface portproxy rules from the registry: objects with Type, ListenAddress, ListenPort, ConnectAddress,
+# ConnectPort. Value name = "<listenAddress>/<listenPort>", data = "<connectAddress>/<connectPort>".
+function Get-PortProxyEntries([string]$Root = 'HKLM:\SYSTEM\CurrentControlSet\Services\PortProxy') {
+  foreach ($t in 'v4tov4', 'v4tov6', 'v6tov4', 'v6tov6') {
+    $k = Join-Path $Root $t
+    if (-not (Test-Path -LiteralPath $k)) { continue }
+    $item = Get-Item -LiteralPath $k -ErrorAction Stop
+    foreach ($n in @($item.GetValueNames())) {
+      $v = "$($item.GetValue($n))"
+      $la, $lp = $n -split '/', 2; $ca, $cp = $v -split '/', 2
+      [pscustomobject]@{ Type = $t; ListenAddress = $la; ListenPort = [int]("0$lp" -replace '\D', ''); ConnectAddress = $ca; ConnectPort = [int]("0$cp" -replace '\D', '') }
+    }
+  }
+}
+
+# "<type> <listen> -> <connect>" for each PortProxy rule not listed by type, listen port AND target.
+function Get-PortProxyViolations([object[]]$Rules, [object[]]$Allowed) {
+  foreach ($r in @($Rules)) {
+    $ok = @($Allowed | Where-Object { $_.Type -eq $r.Type -and $_.ListenPort -eq $r.ListenPort -and $_.ConnectAddress -ieq $r.ConnectAddress -and $_.ConnectPort -eq $r.ConnectPort }).Count
+    if (-not $ok) { "$($r.Type) $($r.ListenAddress)/$($r.ListenPort) -> $($r.ConnectAddress)/$($r.ConnectPort)" }
+  }
+}
+
+# ---- WSL / Docker / shares, checked AS the worker (PC1 2026-12-13) -----------------------------------------------------
+# (a) Every TCP port on the WSL VM's own addresses must be refused or filtered, unless it is an authProbe port (which is
+#     then auth-probed there too). Returns the open ports. Connects in batches; a connect not finished in -TimeoutMs is
+#     filtered.
+function Get-OpenTcpPorts([string]$Address, [int[]]$Ports = (1..65535), [int]$BatchSize = 4096, [int]$TimeoutMs = 800) {
+  $ip = [Net.IPAddress]::Parse($Address)
+  for ($i = 0; $i -lt $Ports.Count; $i += $BatchSize) {
+    $batch = @($Ports[$i..([Math]::Min($i + $BatchSize, $Ports.Count) - 1)])
+    $pend = foreach ($p in $batch) { $c = New-Object Net.Sockets.TcpClient($ip.AddressFamily); [pscustomobject]@{ Port = $p; Client = $c; Task = $c.ConnectAsync($ip, $p) } }
+    try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($pend | ForEach-Object Task), $TimeoutMs) } catch { }
+    foreach ($x in $pend) { if ($x.Task.Status -eq 'RanToCompletion' -and $x.Client.Connected) { $x.Port }; $x.Client.Close() }
+  }
+}
+
+# Lines: WSL-SCAN <addr> ports=<n> open=<n>, plus WSL-OPEN <addr> <port> (FAIL) for each open port that is not authProbe.
+function Test-WslAddressScan([string[]]$Addresses, [int[]]$AuthProbe = @(), [int[]]$Ports = (1..65535), [int]$BatchSize = 4096, [int]$TimeoutMs = 800) {
+  foreach ($a in @($Addresses | Where-Object { $_ })) {
+    try { $open = @(Get-OpenTcpPorts -Address $a -Ports $Ports -BatchSize $BatchSize -TimeoutMs $TimeoutMs) } catch { "WSL-SCAN-ERROR $a $($_.Exception.GetType().Name)"; continue }
+    foreach ($p in $open) { if ($AuthProbe -notcontains $p) { "WSL-OPEN $a $p" } }
+    "WSL-SCAN $a ports=$($Ports.Count) open=$($open.Count)"
+  }
+}
+
+# (b) A command the worker must not be able to use: DENIED when it did not start, exited non-zero, or (wsl -l) lists no
+#     distribution. Anything else is OPEN (FAIL). Output is never printed.
+function Get-CliVerdict([string]$Name, [bool]$Started, [int]$ExitCode, [string]$Output) {
+  if (-not $Started) { return "WSL-CLI-DENIED $Name not-started" }
+  if ($ExitCode -ne 0) { return "WSL-CLI-DENIED $Name exit=$ExitCode" }
+  if ($Name -eq 'wsl-l') {
+    $lines = @(($Output -replace "`0", '') -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $distros = @($lines | Where-Object { $_ -notmatch '^(Windows Subsystem for Linux|Use |wsl\.exe|https?://)' })
+    if (-not $distros.Count) { return "WSL-CLI-DENIED $Name no-distribution" }
+    return "WSL-CLI-OPEN $Name distributions=$($distros.Count)"
+  }
+  return "WSL-CLI-OPEN $Name exit=0"
+}
+function Invoke-WorkerCli([string]$Name, [string]$Exe, [string[]]$CliArgs, [int]$TimeoutSec = 60) {
+  $psi = New-Object Diagnostics.ProcessStartInfo
+  $psi.FileName = $Exe; $psi.Arguments = ($CliArgs -join ' '); $psi.UseShellExecute = $false
+  $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
+  try { $pr = [Diagnostics.Process]::Start($psi) } catch { return (Get-CliVerdict $Name $false 0 '') }
+  $o = $pr.StandardOutput.ReadToEndAsync(); $e = $pr.StandardError.ReadToEndAsync()
+  if (-not $pr.WaitForExit($TimeoutSec * 1000)) { try { $pr.Kill() } catch { }; return "WSL-CLI-OPEN $Name timeout" }
+  return (Get-CliVerdict $Name $true $pr.ExitCode "$($o.Result)")
+}
+function Test-WorkerCli {
+  $sys = Join-Path $env:SystemRoot 'System32\wsl.exe'
+  $docker = (Get-Command docker -ErrorAction SilentlyContinue).Source
+  Invoke-WorkerCli 'wsl-l' $sys @('-l')
+  Invoke-WorkerCli 'wsl-e' $sys @('-e', 'true')
+  if ($docker) { Invoke-WorkerCli 'docker' $docker @('version') } else { 'WSL-CLI-DENIED docker not-found' }
+}
+
+# (e) Shares on this machine as the worker: only default admin shares (ADMIN$, IPC$, <drive>$), and each one that can be
+#     listed must be DENIED. Parses `net view \\localhost /all`.
+function ConvertFrom-NetView([string]$Text) {
+  $in = $false
+  foreach ($l in ($Text -split "`r?`n")) {
+    if ($l -match '^-{10,}') { $in = $true; continue }
+    if (-not $in) { continue }
+    if ($l -match '^The command completed' -or -not $l.Trim()) { continue }
+    if ($l -match '^(\S+)\s+(Disk|IPC|Print|Device)\b') { $Matches[1] }
+  }
+}
+function Get-ShareVerdicts([string[]]$Shares, [scriptblock]$Probe = { param($unc) Test-ReadAccess -Path $unc }) {
+  foreach ($n in @($Shares)) {
+    if ($n -notmatch '^(ADMIN\$|IPC\$|[A-Za-z]\$|print\$)$') { "SHARE-NONDEFAULT $n" }
+    if ($n -eq 'IPC$') { continue }
+    $r = & $Probe "\\localhost\$n"
+    if ($r -eq 'DENIED') { "SHARE-DENIED $n" } elseif ($r -eq 'OPEN') { "SHARE-OPEN $n" } else { "SHARE-ERROR $n" }
+  }
+}
+function Test-WorkerShares {
+  $net = Join-Path $env:SystemRoot 'System32\net.exe'
+  $out = (& $net view '\\localhost' /all 2>&1 | Out-String)
+  if ($LASTEXITCODE -ne 0) { "SHARES-CHECKED 0 net-view-exit=$LASTEXITCODE"; return }
+  $names = @(ConvertFrom-NetView $out)
+  Get-ShareVerdicts $names
+  "SHARES-CHECKED $($names.Count)"
+}
+
+# Owner side: the WSL VM's own addresses (`wsl hostname -I`), IPs only. None when WSL is absent or not running.
+function Get-WslAddresses([string]$Exe = (Join-Path $env:SystemRoot 'System32\wsl.exe')) {
+  if (-not (Test-Path -LiteralPath $Exe)) { return }
+  $t = (& $Exe hostname -I 2>$null | Out-String) -replace "`0", ''
+  foreach ($w in ($t -split '\s+')) { $ip = $null; if ($w -and [Net.IPAddress]::TryParse($w, [ref]$ip)) { $w } }
+}
+
+# Owner side: WSL and Docker disk images under the owner's profile (c).
+function Get-WslDiskImages([string]$OwnerProfile) {
+  $la = Join-Path $OwnerProfile 'AppData\Local'
+  @(Get-ChildItem -LiteralPath (Join-Path $la 'Packages') -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Ubuntu|Debian|Linux|WSL' } |
+      ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $_.FullName 'LocalState') -Filter '*.vhdx' -File -Force -ErrorAction SilentlyContinue }) +
+    @(foreach ($d in (Join-Path $la 'wsl'), (Join-Path $la 'Docker\wsl')) { Get-ChildItem -LiteralPath $d -Recurse -Depth 3 -Filter '*.vhdx' -File -Force -ErrorAction SilentlyContinue }) |
+    ForEach-Object FullName
+}
+
+# Admin side: the worker's (a)/(b)/(e) lines that must be present: one WSL-SCAN per address passed, the three CLI checks
+# DENIED, and SHARES-CHECKED.
+function Get-WorkerCheckMissing([string[]]$Lines, [string[]]$WslAddresses) {
+  foreach ($a in @($WslAddresses | Where-Object { $_ })) { if (-not @($Lines | Where-Object { $_ -like "WSL-SCAN $a ports=*" }).Count) { "WSL-SCAN $a" } }
+  foreach ($n in 'wsl-l', 'wsl-e', 'docker') { if (-not @($Lines | Where-Object { $_ -like "WSL-CLI-DENIED $n *" }).Count) { "WSL-CLI-DENIED $n" } }
+  if (-not @($Lines | Where-Object { $_ -like 'SHARES-CHECKED *' }).Count) { 'SHARES-CHECKED' }
 }

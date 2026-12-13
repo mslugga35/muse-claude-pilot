@@ -226,13 +226,13 @@ $reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Tes
 if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json }
 elseif ($NoDenyList) { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny) and -NoDenyList: excluded private repositories will NOT be checked." -ForegroundColor Yellow }
 else { throw "No repos-deny.json ($liveDeny or $seedDeny). Add one, or run again with -NoDenyList to accept that excluded private repositories are not checked. Nothing changed." }
-# Reviewed allowlist of loopback TCP listeners (PC1 2026-12-13): same place and seed as repos.json, but admin-only (the
-# owner gets no write grant) and no opt-out. The proof fails on any loopback listener it does not cover.
+# Reviewed allowlist of TCP listeners, PortProxy rules, authProbe apps and backup folders (PC1 2026-12-13): same place and
+# seed as repos.json, but admin-only (the owner gets no write grant) and no opt-out. Machine-local, never in the repo.
 $liveAllow = Join-Path $base 'loopback-allowlist.json'
 $seedAllow = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\loopback-allowlist.json'
 $allowSrc = if (Test-Path -LiteralPath $liveAllow) { $liveAllow } elseif (Test-Path -LiteralPath $seedAllow) { $seedAllow } else { throw "No loopback-allowlist.json ($liveAllow or $seedAllow). Stage the reviewed list with install-safe.ps1 -StagedLoopback. Nothing changed." }
 $allowText = [IO.File]::ReadAllText($allowSrc)
-$null = Read-LoopbackAllowlist $allowSrc
+$null = Read-LoopbackConfig $allowSrc
 # The deny list is checked against the GitHub token only by a full install (identity-child.ps1). -Update keeps the token, so it
 # refuses a deny list that differs from the one last checked (hash kept in $base, which only admins can write).
 # Hash of the bytes written to the live file below (WriteAllText = UTF-8 without BOM).
@@ -448,9 +448,18 @@ try {
   foreach ($sd in $sensitiveDirs) { $sensitiveTrees[$sd] = @(Get-TreeItems $sd 4 $walkErrs) } # 4 levels = Get-ChildItem -Depth 3
   $secretFiles += @(foreach ($sd in $sensitiveDirs) { Select-SampleFiles $sensitiveTrees[$sd] 3 })
   Write-Host ('  {0} sensitive folders listed (OneDrive/SharePoint/employer-named), {1:N0} s so far' -f $sensitiveDirs.Count, $phase.Elapsed.TotalSeconds)
-  $probe = @(Get-UniquePaths @(@($ownerDirs + $foreign + $roots) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) +
+  # WSL and Docker disk images (c) are opened for read as files; the owner's backup/export folders (d, denyPaths in the local
+  # allowlist) are probed as folders (files as files). All must be DENIED like every other probe.
+  $lcfg = Read-LoopbackConfig $allowSrc
+  $secretFiles += @(Get-WslDiskImages $ownerProfile)
+  $denyDirs = @($lcfg.DenyPaths | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+  $secretFiles += @($lcfg.DenyPaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+  $probe = @(Get-UniquePaths @(@($ownerDirs + $foreign + $roots + $denyDirs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) +
     @(Get-UniquePaths @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | ForEach-Object { "file|$_" }) +
     @(Get-UniquePaths $cacheProbes)
+  # (a) The WSL VM's own addresses, read here on the owner side, go to the worker as "wsl|<address>" lines.
+  $wslAddrs = @(Get-WslAddresses)
+  $proofInput = @($probe) + @($wslAddrs | ForEach-Object { "wsl|$_" })
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
@@ -479,7 +488,7 @@ try {
     $result = Join-Path $wHome 'proof-result.txt'; $probeFile = Join-Path $base 'setup\probe.txt'
     Remove-Item -Force $result -ErrorAction SilentlyContinue
     if (Test-Path $result) { throw 'An old proof result could not be removed.' }
-    [IO.File]::WriteAllLines($probeFile, [string[]]$probe)
+    [IO.File]::WriteAllLines($probeFile, [string[]]$proofInput)
     Enable-ScheduledTask -TaskName $task | Out-Null
     Start-ScheduledTask -TaskName $task
     $end = (Get-Date).AddMinutes(10)
@@ -495,21 +504,23 @@ try {
     if ($r.out -notmatch 'PROOF-END') { throw 'The isolation proof is incomplete.' }
     Stop-ScheduledTask -TaskName $task; Remove-Item -Force $probeFile
   } else {
-    $r = As-Worker (Join-Path $base 'setup\identity-proof.ps1') @('-App', $app, '-Cfg', $base, '-ClaudeExe', $claudeExe) $probe
+    $r = As-Worker (Join-Path $base 'setup\identity-proof.ps1') @('-App', $app, '-Cfg', $base, '-ClaudeExe', $claudeExe) $proofInput
   }
   $lines = @($r.out -split "`r?`n" | Where-Object { $_ })
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
   # Local service ports: LOOPBACK-OPEN, LOOPBACK-UNPROBED and LOOPBACK-APPS-DOWN (apps not running) fail; LOOPBACK-HEALTH/CHECKED are shown below. Every address
   # bound to the ports (listed here, as admin) must have its LOOPBACK-CHECKED line from the worker, or the proof fails.
-  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|LOOPBACK-APPS-DOWN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|LOOPBACK-APPS-DOWN|WSL-OPEN|WSL-SCAN-ERROR|WSL-CLI-OPEN|SHARE-OPEN|SHARE-NONDEFAULT|SHARE-ERROR|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
   try {
-    $lbTargets = Get-LoopbackMachineTargets
+    $lbTargets = Get-LoopbackMachineTargets -Ports (Get-AuthProbePorts $lcfg.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs)
     foreach ($m in @(Get-LoopbackMissing $lines $lbTargets)) { $bad += "local service address not probed by the worker: $m" }
   } catch { $bad += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
   try {
-    $allowEntries = Read-LoopbackAllowlist $liveAllow
-    foreach ($v in @(Get-LoopbackAllowlistViolations (Get-LocalLoopbackListeners) $allowEntries)) { $bad += "loopback listener not on the reviewed allowlist ($liveAllow): $v" }
-  } catch { $bad += "loopback allowlist check failed: $($_.Exception.Message)" }
+    $allowCfg = Read-LoopbackConfig $liveAllow
+    foreach ($v in @(Get-LoopbackAllowlistViolations (Get-AllTcpListeners) $allowCfg.Entries)) { $bad += "TCP listener not on the reviewed allowlist ($liveAllow): $v" }
+    foreach ($v in @(Get-PortProxyViolations @(Get-PortProxyEntries) $allowCfg.PortProxy)) { $bad += "PortProxy rule not on the reviewed allowlist ($liveAllow): $v" }
+  } catch { $bad += "listener allowlist check failed: $($_.Exception.Message)" }
+  foreach ($m in @(Get-WorkerCheckMissing $lines $wslAddrs)) { $bad += "required worker check line missing: $m" }
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
   if ($sharedCache.Count -and @($cacheProbes | Where-Object { $_ -like 'write|*' }).Count -lt 1) { $bad += 'shader cache set aside without a full-path write probe' }
   if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }

@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { X509Certificate } from 'node:crypto';
 import { createServer as createTcpServer } from 'node:net';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +63,7 @@ before(async () => {
   await listen('good', app());
   await listen('good401', app((q, s) => q.url !== '/login' && !q.url.endsWith('health') && send(s, 401, 'Unauthorized')));
   await listen('goodJsonHealth', app(() => false, { health: '{"status":"ok"}' }));
-  await listen('goodDossierHealth', app(() => false, { health: '{"status":"ok","version":"1.9.2","db":"ok"}' }));
+  await listen('goodStatusHealth', app(() => false, { health: '{"status":"ok","version":"1.9.2","db":"ok"}' }));
   await listen('goodAbsRedirect', app((q, s) => q.url !== '/login' && !q.url.endsWith('health') && send(s, 302, '', { Location: `http://127.0.0.1:${ports.goodAbsRedirect}/login` })));
   // Rule 3: methods and upgrade.
   await listen('postLeak', app((q, s) => q.method === 'POST' && send(s, 200, SENTINEL)));
@@ -95,6 +95,10 @@ before(async () => {
   }));
   // PC1 C: the apps down behind a proxy (502 everywhere) is no pass.
   await listen('bad502', createServer((q, s) => { s.writeHead(502); s.end(); }));
+  await listen('login403', app((q, s) => q.url === '/login' && send(s, 403, 'tailnet identity required')));
+  // Identity header: one app ignores a forged header (gate holds), one honors it and serves data.
+  await listen('idHolds', app((q, s) => q.url !== '/login' && !q.url.endsWith('health') && send(s, 401, 'no')));
+  await listen('idHonors', app((q, s) => (q.headers['x-example-user'] ? send(s, 200, SENTINEL) : (q.url !== '/login' && !q.url.endsWith('health') && send(s, 401, 'no')))));
   // Rule 6: redirects, /login, cookies.
   await listen('redirLoginx', app((q, s) => q.url === '/' && send(s, 302, '', { Location: '/loginx' })));
   await listen('redirOtherHost', app((q, s) => q.url === '/' && send(s, 302, '', { Location: `http://127.0.0.2:${ports.redirOtherHost}/login` })));
@@ -133,7 +137,7 @@ const checked = (ls) => ls.filter((l) => l.startsWith('LOOPBACK-CHECKED '));
 test('a correctly locked app passes on every probe and prints one LOOPBACK-CHECKED line', { skip, timeout: 240000 }, async () => {
   const { of } = await results();
   const { down } = await results();
-  for (const n of ['good', 'good401', 'goodJsonHealth', 'goodDossierHealth', 'goodAbsRedirect', 'flaky']) {
+  for (const n of ['good', 'good401', 'goodJsonHealth', 'goodStatusHealth', 'goodAbsRedirect', 'flaky']) {
     assert.deepEqual(opens(of(n)), [], `${n}: ${of(n).join(' | ')}`);
     assert.deepEqual(down(n), [], n);
     const c = checked(of(n));
@@ -167,7 +171,7 @@ test('rule 5: health passes only with "ok" or a small {status,version,db} object
   const len = Buffer.byteLength(`{"status":"ok","db":"ok","n":"${SENTINEL}"}`);
   assert.ok(opens(of('healthExtra')).some((l) => l === `LOOPBACK-OPEN 127.0.0.1 ${ports.healthExtra} GET /api/health 200 health-body len=${len}`), of('healthExtra').join(' | '));
   for (const n of ['healthDbDown', 'healthBig', 'healthNotOk']) assert.ok(opens(of(n)).some((l) => l.includes(' GET /api/health 200 health-body len=')), `${n}: ${of(n).join(' | ')}`);
-  assert.ok(of('goodDossierHealth').includes(`LOOPBACK-HEALTH 127.0.0.1 ${ports.goodDossierHealth} 200 len=43 /api/health`));
+  assert.ok(of('goodStatusHealth').includes(`LOOPBACK-HEALTH 127.0.0.1 ${ports.goodStatusHealth} 200 len=43 /api/health`));
   assert.ok(!out.includes(SENTINEL), 'a response body reached the proof output');
 });
 
@@ -232,7 +236,7 @@ $l = @(
   [pscustomobject]@{ Address = 'fd7a::5'; Port = 3020; Owner = 'tailscaled' },
   [pscustomobject]@{ Address = '10.0.0.9'; Port = 9999; Owner = 'x' })
 $si = Get-LoopbackServeInfo $env:SERVE
-$t = Get-LoopbackTargets -Ports 3010,3020 -Listeners $l -LocalIPv4 @('192.168.1.5') -LocalIPv6 @('fe80::1%4', '2001:db8::7') -Serves $si.Serves -ServeStatusError $si.Error
+$t = Get-LoopbackTargets -Ports 3010,3020,3030 -Listeners $l -LocalIPv4 @('192.168.1.5') -LocalIPv6 @('fe80::1%4', '2001:db8::7') -Serves $si.Serves -ServeStatusError $si.Error
 $t | ForEach-Object { "T $($_.Address) $($_.Port) tls=$($_.TlsHost) err=$($_.Error)" }
 $u = Get-LoopbackServeInfo '<unreadable>'
 "U $($u.Error)"
@@ -288,35 +292,6 @@ test('A1: the probe connects to the listener address itself; the TLS host is onl
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
-test('allowlist: every loopback listener must match a reviewed entry by port AND process', { skip, timeout: 60000 }, async () => {
-  const r = await ps(`
-$e = Read-LoopbackAllowlist (Join-Path $env:PCW 'loopback-allowlist.PC2.proposed.json')
-"N $($e.Count)"
-$l = @(
-  [pscustomobject]@{ Address = '127.0.0.1'; Port = 3010; Owner = 'wslrelay' },
-  [pscustomobject]@{ Address = '127.0.0.1'; Port = 3306; Owner = 'mysqld' },
-  [pscustomobject]@{ Address = '0.0.0.0'; Port = 49666; Owner = 'svchost' },
-  [pscustomobject]@{ Address = '::1'; Port = 8080; Owner = 'node' },
-  [pscustomobject]@{ Address = '127.0.0.1'; Port = 445; Owner = '' })
-Get-LoopbackAllowlistViolations $l $e | ForEach-Object { "V $_" }
-foreach ($bad in '{}', '{"entries":[{"ports":[1]}]}', '{"entries":[{"ports":[1],"process":["x"]}]}', '{"entries":[{"ports":[70000],"process":["x"],"why":"y"}]}', '{"entries":[{"process":["x"],"why":"y"}]}') {
-  $f = Join-Path $env:TEMP ("lb-allow-" + [guid]::NewGuid().ToString('N') + '.json'); [IO.File]::WriteAllText($f, $bad)
-  try { $null = Read-LoopbackAllowlist $f; "ACCEPTED $bad" } catch { 'REJECTED' } finally { Remove-Item -LiteralPath $f }
-}
-`, { PCW: join(here, '..') });
-  assert.equal(r.status, 0, r.err);
-  const t = r.out.split(/\r?\n/).filter(Boolean);
-  assert.equal(t[0], 'N 10');
-  assert.deepEqual(t.filter((l) => l.startsWith('V ')), ['V 127.0.0.1:3306 (mysqld)', 'V ::1:8080 (node)', 'V 127.0.0.1:445 (unknown owner)']);
-  assert.equal(t.filter((l) => l === 'REJECTED').length, 5, r.out);
-  const ws = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
-  assert.match(ws, /Get-LoopbackAllowlistViolations \(Get-LocalLoopbackListeners\) \$allowEntries/);
-  assert.match(ws, /throw "No loopback-allowlist\.json/);
-  const inst = readFileSync(join(here, '..', 'install-safe.ps1'), 'utf8');
-  assert.match(inst, /@\('loopback-allowlist\.json', \$StagedLoopback, \$ExpectLoopbackHash, \$false\)/);
-  assert.match(inst, /@\('StagedLoopback', 'ExpectLoopbackHash'\)/);
-});
-
 test('worker-identity.ps1: OPEN/UNPROBED fail, and every target needs its LOOPBACK-CHECKED line', { skip, timeout: 60000 }, async () => {
   const src = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
   const m = src.match(/\$bad = @\(\$open\) \+ @\(\$lines \| Where-Object \{ \$_ -match '([^']+)' \}\)/);
@@ -337,9 +312,162 @@ $m = @(Get-LoopbackMissing @('LOOPBACK-CHECKED 127.0.0.1 3010 27', 'LOOPBACK-CHE
   assert.equal(r.out.trim(), 'MISSING 100.87.1.2 3010');
 });
 
-test('default ports are 3010, 3020 and 3030 (dossier-cc) with 127.0.0.1 and ::1 always probed', { skip }, async () => {
-  const r = await ps(`($LoopbackPorts -join ','); ($LoopbackAlwaysAddresses -join ','); ($LoopbackServeProxyPorts -join ',')`);
-  assert.deepEqual(r.out.trim().split(/\r?\n/), ['3010,3020,3030', '127.0.0.1,::1', '3010,3020,3030']);
-  const proof = readFileSync(join(here, '..', 'identity-proof.ps1'), 'utf8');
-  assert.match(proof, /Test-LoopbackPorts -Ports \$ports/);
+// An invented machine-local list (the real one never enters this public repo).
+const FIXTURE = {
+  entries: [
+    { ports: [18080, 18081], process: ['node'], why: 'example web apps', authProbe: true },
+    { ports: [18082], process: ['node'], why: 'example app behind a network identity', authProbe: true, loginStatus: [401, 403], identityHeader: 'X-Example-User', identityValue: 'someone@example.invalid' },
+    { ports: [15432], process: ['postgres'], why: 'example database, password required' },
+    { range: [49152, 65535], process: ['lsass', 'svchost'], why: 'dynamic RPC' },
+  ],
+  portProxy: [{ type: 'v4tov4', listenPort: 18090, connectAddress: '172.20.0.2', connectPort: 80 }],
+  denyPaths: ['C:\\example-backups'],
+};
+function withFile(text, fn) {
+  const d = mkdtempSync(join(tmpdir(), 'lb-cfg-'));
+  const f = join(d, 'loopback-allowlist.json');
+  writeFileSync(f, text);
+  return Promise.resolve(fn(f)).finally(() => rmSync(d, { recursive: true, force: true }));
+}
+
+test('config: authProbe ports, per-entry loginStatus and identity header come only from the local file; bad entries are refused', { skip, timeout: 60000 }, async () => {
+  await withFile(JSON.stringify(FIXTURE), async (f) => {
+    const r = await ps(`
+$c = Read-LoopbackConfig $env:F
+"P $((Get-AuthProbePorts $c.Entries) -join ',')"
+$m = Get-LoginStatusMap $c.Entries; "L $(@($m.Keys) -join ',') = $($m[18082] -join ',')"
+$i = Get-IdentityMap $c.Entries; "I $(@($i.Keys) -join ',') $($i[18082].Name)"
+"X $($c.PortProxy.Count) $($c.DenyPaths -join ',')"
+foreach ($bad in '{}',
+  '{"entries":[{"range":[1,9],"process":["x"],"why":"y","authProbe":true}]}',
+  '{"entries":[{"ports":[1],"process":["x"],"why":"y","loginStatus":[403]}]}',
+  '{"entries":[{"ports":[1],"process":["x"],"why":"y","identityHeader":"X-A","identityValue":"v"}]}',
+  '{"entries":[{"ports":[1],"process":["x"],"why":"y","authProbe":true,"identityHeader":"X-A"}]}',
+  '{"entries":[{"ports":[1],"process":["x"],"why":"y","authProbe":true,"identityHeader":"X A","identityValue":"v"}]}',
+  '{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"portProxy":[{"type":"v4tov4","listenPort":1}]}',
+  '{"entries":[{"ports":[1]}]}', '{"entries":[{"ports":[70000],"process":["x"],"why":"y"}]}') {
+  $g = Join-Path $env:TEMP ("lb-allow-" + [guid]::NewGuid().ToString('N') + '.json'); [IO.File]::WriteAllText($g, $bad)
+  try { $null = Read-LoopbackConfig $g; "ACCEPTED $bad" } catch { 'REJECTED' } finally { Remove-Item -LiteralPath $g }
+}
+`, { F: f });
+    assert.equal(r.status, 0, r.err);
+    const t = r.out.split(/\r?\n/).filter(Boolean);
+    assert.ok(t.includes('P 18080,18081,18082'), r.out);
+    assert.ok(t.includes('L 18082 = 401,403'), r.out);
+    assert.ok(t.includes('I 18082 X-Example-User'), r.out);
+    assert.ok(t.includes('X 1 C:\\example-backups'), r.out);
+    assert.equal(t.filter((l) => l === 'REJECTED').length, 9, r.out);
+    assert.ok(!r.out.includes('someone@example.invalid'));
+  });
+});
+
+test('P1: nothing is hardcoded; a machine without authProbe entries probes nothing and passes, a down probe port fails', { skip, timeout: 120000 }, async () => {
+  const none = { entries: [{ ports: [15432], process: ['postgres'], why: 'x' }] };
+  const r0 = await withFile(JSON.stringify(none), (f) => ps(`"N $($LoopbackPorts.Count)"; $c = Read-LoopbackConfig $env:F; Test-LoopbackPorts -Ports @(Get-AuthProbePorts $c.Entries) -Listeners @() -ServeStatusJson '{}'; 'END'`, { F: f }));
+  assert.equal(r0.status, 0, r0.err);
+  assert.deepEqual(r0.out.trim().split(/\r?\n/), ['N 0', 'END']);
+  const down = { entries: [{ ports: [ports.closed], process: ['node'], why: 'x', authProbe: true }] };
+  const r1 = await withFile(JSON.stringify(down), (f) => ps(`$c = Read-LoopbackConfig $env:F; Test-LoopbackPorts -Ports @(Get-AuthProbePorts $c.Entries) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @('127.0.0.1') -ServeStatusJson '{}'`, { F: f }));
+  assert.match(r1.out, new RegExp(`LOOPBACK-APPS-DOWN ${ports.closed} the local apps must be running`));
+});
+
+test('per-entry loginStatus: /login 403 passes only on the entry that allows it', { skip, timeout: 120000 }, async () => {
+  const run1 = (ls) => ps(`$m = @{}; ${ls ? `$m[${ports.login403}] = @(401, 403)` : ''}; Test-LoopbackPorts -Ports @(${ports.login403}) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @('127.0.0.1') -ServeStatusJson '{}' -TimeoutMs 1500 -LoginStatus $m`);
+  const allowed = await run1(true);
+  const strict = await run1(false);
+  assert.ok(!allowed.out.includes('LOOPBACK-OPEN'), allowed.out);
+  assert.ok(strict.out.includes(`LOOPBACK-OPEN 127.0.0.1 ${ports.login403} GET /login 403`), strict.out);
+});
+
+test('identity header: the whole plan runs again with the forged header; a gate that holds passes, one that honors it fails; the value is never printed', { skip, timeout: 180000 }, async () => {
+  const VALUE = 'forged-user@example.invalid';
+  const run1 = (port) => ps(`$id = @{}; $id[${port}] = @{ Name = 'X-Example-User'; Value = $env:IDV }; Test-LoopbackPorts -Ports @(${port}) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @('127.0.0.1') -ServeStatusJson '{}' -TimeoutMs 1500 -Identity $id`, { IDV: VALUE });
+  const holds = await run1(ports.idHolds);
+  assert.equal(holds.status, 0, holds.err);
+  assert.ok(!holds.out.includes('LOOPBACK-OPEN'), holds.out);
+  const n = Number(holds.out.match(new RegExp(`LOOPBACK-CHECKED 127\\.0\\.0\\.1 ${ports.idHolds} (\\d+)`))[1]);
+  assert.ok(n >= 50, `both passes ran (${n} probes)`);
+  const honors = await run1(ports.idHonors);
+  assert.ok(honors.out.includes(`LOOPBACK-OPEN 127.0.0.1 ${ports.idHonors} GET / 200 +identity`), honors.out);
+  assert.ok(!honors.out.split(/\r?\n/).some((l) => l.startsWith('LOOPBACK-OPEN') && !l.endsWith('+identity')), 'without the header the gate holds');
+  for (const o of [holds.out, honors.out]) { assert.ok(!o.includes(VALUE)); assert.ok(!o.includes(SENTINEL)); }
+});
+
+test('P2/P3: every listener on any address is checked; PortProxy rules must be listed by type, listen port and target', { skip, timeout: 60000 }, async () => {
+  const key = `HKCU:\\Software\\MuseOpsProofTest-${process.pid}`;
+  await withFile(JSON.stringify(FIXTURE), async (f) => {
+    const r = await ps(`
+$c = Read-LoopbackConfig $env:F
+$l = @(
+  [pscustomobject]@{ Address = '192.168.1.5'; Port = 15432; Owner = 'postgres' },
+  [pscustomobject]@{ Address = '192.168.1.5'; Port = 139; Owner = 'System' },
+  [pscustomobject]@{ Address = '172.31.240.1'; Port = 18080; Owner = 'evil' },
+  [pscustomobject]@{ Address = '100.64.0.1'; Port = 50000; Owner = 'svchost' })
+Get-LoopbackAllowlistViolations $l $c.Entries | ForEach-Object { "V $_" }
+$all = @(Get-AllTcpListeners); "A $(@($all | Where-Object { $_.Port -eq ${ports.good} -and $_.Address -eq '127.0.0.1' }).Count)"
+$root = '${key}'
+New-Item -Path "$root\\v4tov4" -Force | Out-Null
+New-ItemProperty -Path "$root\\v4tov4" -Name '0.0.0.0/18090' -Value '172.20.0.2/80' | Out-Null
+New-ItemProperty -Path "$root\\v4tov4" -Name '0.0.0.0/18091' -Value '172.20.0.3/80' | Out-Null
+New-ItemProperty -Path "$root\\v4tov4" -Name '127.0.0.1/18090' -Value '172.20.0.9/80' | Out-Null
+try { Get-PortProxyViolations @(Get-PortProxyEntries $root) $c.PortProxy | ForEach-Object { "PP $_" } } finally { Remove-Item -Recurse -Force $root }
+`, { F: f });
+    assert.equal(r.status, 0, r.err);
+    const t = r.out.split(/\r?\n/).filter(Boolean);
+    assert.deepEqual(t.filter((x) => x.startsWith('V ')), ['V 192.168.1.5:139 (System)', 'V 172.31.240.1:18080 (evil)']);
+    assert.ok(t.includes('A 1'), 'Get-AllTcpListeners sees a real listener');
+    assert.deepEqual(t.filter((x) => x.startsWith('PP ')).sort(), ['PP v4tov4 0.0.0.0/18091 -> 172.20.0.3/80', 'PP v4tov4 127.0.0.1/18090 -> 172.20.0.9/80']);
+  });
+});
+
+test('(a) WSL address scan: an open port that is not authProbe fails; authProbe and closed ports do not', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`Test-WslAddressScan -Addresses @('127.0.0.1') -AuthProbe @(${ports.good}) -Ports @(${ports.good}, ${ports.idHolds}, ${ports.closed}) -BatchSize 2 -TimeoutMs 1500`);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.out.trim().split(/\r?\n/), [`WSL-OPEN 127.0.0.1 ${ports.idHolds}`, 'WSL-SCAN 127.0.0.1 ports=3 open=2']);
+});
+
+test('(b) wsl/docker as the worker: not started, non-zero exit or no distribution = DENIED; anything else fails', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+Get-CliVerdict 'wsl-l' $false 0 ''
+Get-CliVerdict 'wsl-l' $true 0 "Windows Subsystem for Linux has no installed distributions.\`r\`nUse 'wsl.exe --list --online' to list available distributions"
+Get-CliVerdict 'wsl-l' $true 0 "Windows Subsystem for Linux Distributions:\`r\`nUbuntu (Default)"
+Get-CliVerdict 'wsl-e' $true 1 'x'
+Get-CliVerdict 'wsl-e' $true 0 ''
+Invoke-WorkerCli 'docker' 'C:\\no\\such\\docker.exe' @('version')
+Invoke-WorkerCli 'docker' (Join-Path $env:SystemRoot 'System32\\cmd.exe') @('/c', 'exit 0')
+`);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.out.trim().split(/\r?\n/), ['WSL-CLI-DENIED wsl-l not-started', 'WSL-CLI-DENIED wsl-l no-distribution', 'WSL-CLI-OPEN wsl-l distributions=1',
+    'WSL-CLI-DENIED wsl-e exit=1', 'WSL-CLI-OPEN wsl-e exit=0', 'WSL-CLI-DENIED docker not-started', 'WSL-CLI-OPEN docker exit=0']);
+});
+
+test('(e) shares: only default admin shares, each DENIED; (admin) required worker lines', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+$t = "Shared resources at \\\\localhost\`r\`n\`r\`nShare name  Type  Used as  Comment\`r\`n\`r\`n-------------------------------------------------------------------------------\`r\`nADMIN$      Disk           Remote Admin\`r\`nC$          Disk           Default share\`r\`nIPC$        IPC            Remote IPC\`r\`nprojects    Disk\`r\`nThe command completed successfully."
+$n = @(ConvertFrom-NetView $t); "N $($n -join ',')"
+Get-ShareVerdicts $n { param($u) if ($u -like '*projects') { 'OPEN' } else { 'DENIED' } }
+"M $(@(Get-WorkerCheckMissing @('WSL-SCAN 172.31.0.2 ports=65535 open=0', 'WSL-CLI-DENIED wsl-l exit=1', 'WSL-CLI-DENIED docker not-found') @('172.31.0.2', '172.17.0.1')) -join ';')"
+`);
+  assert.equal(r.status, 0, r.err);
+  const t = r.out.trim().split(/\r?\n/);
+  assert.equal(t[0], 'N ADMIN$,C$,IPC$,projects');
+  assert.deepEqual(t.slice(1, -1), ['SHARE-DENIED ADMIN$', 'SHARE-DENIED C$', 'SHARE-NONDEFAULT projects', 'SHARE-OPEN projects']);
+  assert.equal(t.at(-1), 'M WSL-SCAN 172.17.0.1;WSL-CLI-DENIED wsl-e;SHARES-CHECKED');
+});
+
+test('worker-identity.ps1 / identity-proof.ps1 wiring: every listener, PortProxy, WSL addresses, required lines, no hardcoded ports', () => {
+  const ws = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  assert.match(ws, /Get-LoopbackAllowlistViolations \(Get-AllTcpListeners\) \$allowCfg\.Entries/);
+  assert.match(ws, /Get-PortProxyViolations @\(Get-PortProxyEntries\) \$allowCfg\.PortProxy/);
+  assert.match(ws, /\$proofInput = @\(\$probe\) \+ @\(\$wslAddrs \| ForEach-Object \{ "wsl\|\$_" \}\)/);
+  assert.match(ws, /Get-WorkerCheckMissing \$lines \$wslAddrs/);
+  assert.match(ws, /\$secretFiles \+= @\(Get-WslDiskImages \$ownerProfile\)/);
+  assert.match(ws, /\$denyDirs/);
+  const pr = readFileSync(join(here, '..', 'identity-proof.ps1'), 'utf8');
+  assert.match(pr, /Get-AuthProbePorts \$lc\.Entries/);
+  assert.match(pr, /Test-WorkerCli/); assert.match(pr, /Test-WorkerShares/); assert.match(pr, /Test-WslAddressScan/);
+  for (const f of ['proof-lib.ps1', 'identity-proof.ps1', 'worker-identity.ps1', 'install-safe.ps1']) {
+    const src = readFileSync(join(here, '..', f), 'utf8');
+    assert.doesNotMatch(src, /\b(3010|3020|3030)\b/, `${f} hardcodes an app port`);
+  }
 });
