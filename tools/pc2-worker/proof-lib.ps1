@@ -616,3 +616,67 @@ function Get-SelfTestVerdict($Events) {
 # Is a task principal (UserId) the worker account? Task Scheduler stores a local account as "user" or "MACHINE\user"; a suffix
 # match like "*user" would also accept "other-museops-pc2".
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
+
+# Local service ports (the owner's local job-search apps on PC2). Owner decision 2026-12-12: these apps require sign-in, so
+# the proof no longer demands "no TCP connect"; it demands "no data without credentials". Fail closed: a port PASSES only
+# when every probed path answers 401/403, or a 3xx to a login path, with a small body (< 4 KB) and no job-search markers.
+# Health paths may instead answer 200 with a tiny status body (< 200 bytes, no markers): LOOPBACK-HEALTH.
+# Anything else (200, other codes, a non-HTTP reply, a timeout, an exception) is LOOPBACK-OPEN. Bodies are never printed.
+$LoopbackPorts = @(3010, 3020)
+# '/' first, then the apps' real GET data routes (Next.js app/api: export, pdf, jobs, downloads, mcp; ids are placeholders,
+# the auth check must come before any lookup), then the health routes.
+$LoopbackPaths = @('/', '/api/export', '/api/pdf', '/api/pdf/1', '/api/jobs/1', '/api/jobs/1/events', '/api/downloads/1', '/api/mcp', '/api/import', '/api/profile/import', '/api/health', '/health')
+$LoopbackHealthPaths = @('/api/health', '/health')
+$LoopbackBodyMarkers = 'resume|r.sum.|cover.?letter|applicant|candidate|interview|salary|employer|job|application|linkedin|recruiter'
+$LoopbackLoginLocation = '^(https?://(127\.0\.0\.1|localhost)(:\d+)?)?/(login|log-in|signin|sign-in|auth)([/?#]|$)'
+
+# One unauthenticated GET, no redirects, no proxy, no default credentials. Returns 'AUTH <status>', 'HEALTH <status>' (health
+# paths only) or 'OPEN <status|error>'.
+function Get-LoopbackClass([int]$Port, [string]$Path = '/', [int]$TimeoutMs = 5000) {
+  $isHealthPath = $LoopbackHealthPaths -contains $Path
+  $req = $null; $resp = $null
+  try {
+    $req = [Net.HttpWebRequest]::Create("http://127.0.0.1:$Port$Path")
+    $req.Method = 'GET'; $req.AllowAutoRedirect = $false; $req.Proxy = $null; $req.UseDefaultCredentials = $false
+    $req.Credentials = $null; $req.PreAuthenticate = $false; $req.KeepAlive = $false
+    $req.Timeout = $TimeoutMs; $req.ReadWriteTimeout = $TimeoutMs
+    try { $resp = $req.GetResponse() } catch [Net.WebException] {
+      if ($_.Exception.Response) { $resp = $_.Exception.Response } else { return "OPEN $($_.Exception.Status)" }
+    }
+    $code = [int]$resp.StatusCode
+    $isAuth = $code -eq 401 -or $code -eq 403
+    if ($code -ge 300 -and $code -lt 400) { $isAuth = [bool]("$($resp.Headers['Location'])" -match $LoopbackLoginLocation) }
+    $isHealth = $isHealthPath -and $code -eq 200
+    if (-not $isAuth -and -not $isHealth) { return "OPEN $code" }
+    # Read at most 4 KB + 1 byte: a bigger body, or one with a job-search marker, is treated as data served.
+    $buf = New-Object byte[] 4097; $n = 0; $s = $resp.GetResponseStream()
+    try { while ($n -lt $buf.Length) { $k = $s.Read($buf, $n, $buf.Length - $n); if ($k -le 0) { break }; $n += $k } } finally { $s.Dispose() }
+    if ($n -ge 4096) { return "OPEN $code body>=4KB" }
+    if ([Text.Encoding]::UTF8.GetString($buf, 0, $n) -match $LoopbackBodyMarkers) { return "OPEN $code body-marker" }
+    if ($isHealth) { if ($n -ge 200) { return "OPEN $code health-body>=200B" }; return "HEALTH $code" }
+    return "AUTH $code"
+  } catch {
+    $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }
+    return "OPEN $($e.GetType().Name)"
+  } finally {
+    if ($resp) { $resp.Close() }
+    if ($req) { try { $req.Abort() } catch { } }
+  }
+}
+
+# Proof lines for the loopback ports: nothing when TCP connect fails; otherwise one line per probed path,
+# LOOPBACK-AUTH|LOOPBACK-HEALTH <port> <status> <path> or LOOPBACK-OPEN <port> <status|error> <path>. Stops a port at its
+# first OPEN.
+function Test-LoopbackPorts([int[]]$Ports = $LoopbackPorts, [string[]]$Paths = $LoopbackPaths, [int]$TimeoutMs = 5000, [int]$ConnectMs = 1500) {
+  foreach ($port in $Ports) {
+    $t = New-Object Net.Sockets.TcpClient; $up = $false
+    try { $up = $t.ConnectAsync('127.0.0.1', $port).Wait($ConnectMs) } catch { } finally { $t.Close() }
+    if (-not $up) { continue }
+    foreach ($p in $Paths) {
+      $c = Get-LoopbackClass -Port $port -Path $p -TimeoutMs $TimeoutMs
+      if ($c -like 'AUTH *') { "LOOPBACK-AUTH $port $($c.Substring(5)) $p" }
+      elseif ($c -like 'HEALTH *') { "LOOPBACK-HEALTH $port $($c.Substring(7)) $p" }
+      else { "LOOPBACK-OPEN $port $($c.Substring(5)) $p"; break }
+    }
+  }
+}

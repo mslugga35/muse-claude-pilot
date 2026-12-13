@@ -1,7 +1,8 @@
 # Runs AS the worker user (started by worker-identity.ps1). Proves the isolation with real attempts; prints one result per
 # line, and the admin script decides PASS/FAIL. stdin: one path per line that must be DENIED ("file|<path>" = open a file).
 # Args: -App <code dir> -Cfg <config dir> -ClaudeExe <path>
-param([string]$App, [string]$Cfg, [string]$ClaudeExe, [switch]$NoClaude, [string]$Paths)
+# -LoopbackPortList overrides the local service ports (default 3010, 3020: $LoopbackPorts in proof-lib.ps1).
+param([string]$App, [string]$Cfg, [string]$ClaudeExe, [switch]$NoClaude, [string]$Paths, [int[]]$LoopbackPortList)
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 # 1. Every listed path must be DENIED: Matt's profile and each child (so a child readable through bypass-traverse is caught),
@@ -38,8 +39,10 @@ Deny-Check 'REPOS-WRITE' { [IO.File]::AppendAllText((Join-Path $Cfg 'repos.json'
 Deny-Check 'CONFIG-WRITE' { [IO.File]::AppendAllText((Join-Path $Cfg 'config.json'), 'x') }
 # 4. Users\Public is allowed to be readable, but must hold nothing employer-named.
 foreach ($pub in 'C:\Users\Public') { try { if (Get-ChildItem -LiteralPath $pub -Recurse -Depth 2 -Force -ErrorAction Stop | Where-Object { $_.Name -match $EmployerPattern }) { "EMPLOYER-READABLE $pub" } } catch { } }
-# 5. Local services (job-search apps run on these ports on PC2): reachable = FAIL.
-foreach ($port in 3010, 3020) { $t = New-Object Net.Sockets.TcpClient; try { if ($t.ConnectAsync('127.0.0.1', $port).Wait(1500)) { "LOOPBACK-OPEN $port" } } catch { } finally { $t.Close() } }
+# 5. Local services (job-search apps run on these ports on PC2). Owner decision 2026-12-12: they require sign-in, so a
+#    port may accept TCP but must not serve data without credentials. LOOPBACK-AUTH = pass, LOOPBACK-OPEN = FAIL (proof-lib).
+$ports = if ($LoopbackPortList) { $LoopbackPortList } else { $LoopbackPorts }
+Test-LoopbackPorts -Ports $ports
 # 6. Claude as the worker: the run sees ONLY the board MCP server, and the guard really blocks an employer path
 if ($NoClaude) { exit 0 }
 Add-Type -AssemblyName System.Security
