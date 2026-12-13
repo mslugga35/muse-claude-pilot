@@ -121,12 +121,17 @@ async function devBoard({ key, fetchImpl }) {
   await cw.connect();
   return cw;
 }
-/** Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment. */
+/**
+ * Can the worker's own GitHub sign-in see this pull request? One GET, no AI, none of the run's keys in its environment.
+ * true / false, or 'timeout' when the PC was too slow to find out: that says nothing about access.
+ */
+export const GH_LOOKUP_MS = 45000;
+export const ghVerdict = (e) => (e ? (e.killed ? 'timeout' : false) : true);
 function ghCanSee(repo, n) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/CROSSWALK_|OAUTH_TOKEN/i.test(k)) delete env[k];
   return new Promise((resolve) => {
-    execFile('gh', ['api', '--method', 'GET', '--silent', `repos/mslugga35/${repo}/pulls/${n}`], { env, timeout: 15000, windowsHide: true, shell: false }, (e) => resolve(!e));
+    execFile('gh', ['api', '--method', 'GET', '--silent', `repos/mslugga35/${repo}/pulls/${n}`], { env, timeout: GH_LOOKUP_MS, windowsHide: true, shell: false }, (e) => resolve(ghVerdict(e)));
   });
 }
 /**
@@ -134,12 +139,16 @@ function ghCanSee(repo, n) {
  * 6 h wait). No attempt is recorded, so the review starts by itself on the first check after access is fixed. Max 5 looked up.
  */
 export async function hideUnreachable(rows, cfg, canSee = ghCanSee) {
-  const hidden = [];
+  const hidden = []; const slow = [];
   for (const t of harnessTasks(rows, cfg).slice(0, 5)) {
     const m = /^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#(\d{1,6})\b/i.exec(t.title);
-    if (m && !(await canSee(m[1], m[2]))) hidden.push(t.id);
+    if (!m) continue;
+    // After one timeout the others would only wait as long, so they count as unknown too: none starts unchecked.
+    const seen = slow.length ? 'timeout' : await canSee(m[1], m[2]);
+    if (seen === 'timeout') { slow.push(t.id); continue; }
+    if (!seen) hidden.push(t.id);
   }
-  return { rows: rows.filter((t) => !hidden.includes(t?.id)), hidden };
+  return { rows: rows.filter((t) => !hidden.includes(t?.id) && !slow.includes(t?.id)), hidden, slow };
 }
 
 /**
@@ -263,6 +272,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       const r = await hideUnreachable(openRows, cfg, canSee);
       openRows = r.rows;
       if (r.hidden.length) log(home, 'REVIEW_UNREACHABLE', { tasks: r.hidden, note: 'GitHub does not show this worker the pull request; checked again next time' });
+      if (r.slow.length) log(home, 'REVIEW_CHECK_TIMEOUT', { tasks: r.slow, note: 'GitHub lookup did not finish in time (PC busy); access unknown, checked again next time' });
     }
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {

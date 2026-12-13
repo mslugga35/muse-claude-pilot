@@ -4,6 +4,9 @@
 param([switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 $home_ = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
+# Task Scheduler starts tasks BELOW normal priority (7). On a busy 4-core PC that starved this check for 15+ minutes and made
+# a 12 s GitHub lookup take over 100 s (measured 2026-12-12). Children started from here get normal priority too.
+try { [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'Normal' } catch { }
 try {
   # worker-identity.ps1 -Update left a list of paths to try: run the isolation proof as this user and nothing else.
   $setup = Join-Path (Split-Path $PSScriptRoot -Parent) 'setup'
