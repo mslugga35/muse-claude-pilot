@@ -215,7 +215,7 @@ export class Crosswalk {
   /** Takes the task for this worker's own key. false = another worker has it. */
   async claimTask(taskId, minutes) {
     if (!/^[a-z0-9]{6}$/.test(taskId) || !Number.isInteger(minutes)) return false;
-    return new RegExp(`^Task #${taskId} is (already )?yours, lease until `).test(await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes }));
+    return new RegExp(`^Task #${taskId} is (already )?yours, lease (renewed )?until `).test(await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes }));
   }
   async releaseTask(taskId) { if (/^[a-z0-9]{6}$/.test(taskId)) await this.fixedWrite('tasks', { action: 'release', id: taskId }); }
   /**
