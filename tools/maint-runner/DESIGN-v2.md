@@ -89,8 +89,13 @@ ROUTINE statements additionally stay inside the standing policy's own `max_runs`
 
 ### 4.5 The ROUTINE boundary is the OS (N2; accepted by PC1; B3/B4)
 A ROUTINE job runs ONLY as the job account. Pinned bytes and exact arguments say WHAT runs; the OS says what it can reach.
-This is PROVEN, fail closed, by a **real-token probe**: `probe.js` runs AS the job account through the same executor and
-step shim as a job step (the worker isolation-proof pattern) and ATTEMPTS each forbidden access (`boundary.js`):
+This is PROVEN, fail closed, by a **real-token probe**: `probe.ps1` runs AS the job account through the same executor and
+step shim as a job step (the worker isolation-proof pattern) and asks Windows for EACH native right separately
+(CreateFileW with exactly that right; nothing is read, written or created): read = READ_DATA; write = each of WRITE_DATA,
+APPEND_DATA, WRITE_EA, DELETE_CHILD, WRITE_ATTRIBUTES, DELETE, WRITE_DAC, WRITE_OWNER; a missing path is judged by its
+nearest existing ancestor (ADD_FILE, ADD_SUBDIR must be denied). Granted = reached; ACCESS_DENIED = denied; ANY other
+result or exception = unknown = FAIL (an error is never a denial). The host's own tree walk fails on any folder it cannot
+list (only an absent root is accepted). Targets (`boundary.js`):
 - CANNOT READ OR WRITE: the owner profile root, the runner policy, `allowed_signers`, the standing policy and its signature.
 - CANNOT WRITE: the owner's settings files, hooks and approval pin (`-ClaudeSettingsFiles`, `-ProtectedFiles`; folders are
   walked), the trust store, the runner code (the whole installed app tree), every interpreter and its folder, every folder
@@ -331,3 +336,10 @@ seq/run/disable ledgers cannot be reset by a fresh id; B3/B4 as 4.5 (the ACL-ari
 opened ONCE with an exclusive lock, its ACL read from that handle, its bytes copied into a private temp folder, the public
 key DERIVED from that copy must equal the pinned key exactly, the copy signs with the agent unreachable, then is
 overwritten and deleted; T1 the signed window is re-checked after the gate.
+
+Round 8 (Codex round 7): N2 native per-right probe (`probe.ps1`, replaces `probe.js`), any non-denied result fails; U1 the
+probe creates every folder its ACL plan names; U2 an unlistable folder fails the proof; B1 the retry record is written
+before (and independently of) the audit line, and a close is applied/done only when every notification is delivered or
+durably queued; B3 the employer DENY check runs at every host start, idle or not, and alerts; K5 a failed wipe or removal
+of the private key copy fails setup; U3 cleanup matches job-owned scheduled tasks by exact SID and treats an unreadable
+task list as not contained.

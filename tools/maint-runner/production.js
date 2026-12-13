@@ -14,7 +14,7 @@ import { postCheckProblems, makePostCheck } from './postcheck.js';
 import { probeBoundary } from './boundary.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const APP_FILES = Object.freeze(['host.js', 'production.js', 'approvals.js', 'policy.js', 'postcheck.js', 'boundary.js', 'probe.js', 'trust.js', 'journal.js', 'outcomes.js', 'canon.js', 'executor.js', 'step-shim.js',
+export const APP_FILES = Object.freeze(['host.js', 'production.js', 'approvals.js', 'policy.js', 'postcheck.js', 'boundary.js', 'probe.ps1', 'trust.js', 'journal.js', 'outcomes.js', 'canon.js', 'executor.js', 'step-shim.js',
   'verify-statement.ps1', 'verify-statement-cli.ps1', 'steptask.ps1', 'secrets.ps1', path.join('..', 'pc2-worker', 'isolation.js')]);
 
 /** Required policy fields and their shapes (strict: a typo never silently weakens anything). */
@@ -75,18 +75,12 @@ function boundaryProbeFor(policy, policyFile, executor) {
     // CANNOT READ: the secure folder, the owner's secrets folder, every employer root (all walked: deep files by name)
     noReadTrees: [policy.dirs.secure, path.join(pc.profile, '.secrets'), ...policy.employer_roots],
   };
-  return () => boundaryCheck({
-    employerRoots: policy.employer_roots, jobSid: policy.job_sid,
-    probe: () => probeBoundary({ executor, node: policy.node, runsDir: policy.dirs.runs, jobSid: policy.job_sid, applyAcl: icaclsApplier(), spec, canaryDir: policy.dirs.secure }),
-  });
+  return () => probeBoundary({ executor, node: policy.node, runsDir: policy.dirs.runs, jobSid: policy.job_sid, applyAcl: icaclsApplier(), spec, canaryDir: policy.dirs.secure });
 }
 
-/** B3 + B4: every employer root must carry the inherited DENY for the job account, and the real-token probe must pass. */
-export async function boundaryCheck({ employerRoots, jobSid, probe, readAclFn = readAcl }) {
-  const employer = employerRoots.flatMap((r) => employerDenyProblems(readAclFn(r), jobSid, `employer root ${r}`));
-  let p;
-  try { p = await probe(); } catch (e) { p = [`boundary probe crashed (${String(e.message).slice(0, 80)})`]; }
-  return [...employer, ...(Array.isArray(p) ? p : ['boundary probe gave no result'])];
+/** B3: every employer root must carry the inherited DENY for the job account. Checked at EVERY host start (cheap). */
+export function employerProblems({ employerRoots, jobSid, readAclFn = readAcl }) {
+  return employerRoots.flatMap((r) => employerDenyProblems(readAclFn(r), jobSid, `employer root ${r}`));
 }
 
 export function productionDeps(policyFile) {
@@ -130,6 +124,7 @@ export function productionDeps(policyFile) {
       // An unsafe or missing checker never stops recovery: it fails every post-check, which holds NEW jobs (quarantine).
       // the real-token probe, re-run at every host start before a NEW job; a failure holds new jobs, never recovery
       boundaryProbe: boundaryProbeFor(policy, policyFile, executor),
+      employerCheck: () => employerProblems({ employerRoots: policy.employer_roots, jobSid: policy.job_sid }),
       postCheck: checkerProblems.length ? () => ({ ok: false, reason: checkerProblems.join('; ') }) : makePostCheck(policy.post_check, { node: policy.node }),
     },
   };
@@ -140,7 +135,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   let policy;
   try { policy = parseJson(fs.readFileSync(process.argv[3])); } catch (e) { console.log(`UNPROVEN: policy unreadable (${e.message})`); process.exit(3); }
   const run = policyProblems(policy).length ? Promise.resolve(['policy invalid'])
-    : boundaryProbeFor(policy, process.argv[3], scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }))();
+    : boundaryProbeFor(policy, process.argv[3], scheduledTaskExecutor({ node: policy.node, jobUser: policy.job_user, jobSid: policy.job_sid }))()
+      .then((probe) => [...employerProblems({ employerRoots: policy.employer_roots, jobSid: policy.job_sid }), ...probe]);
   run.then((p) => {
     console.log(p.length ? `UNPROVEN: ${p.join('; ')}` : 'ok: the job account (real token) could not read or write any protected location');
     process.exitCode = p.length ? 3 : 0;

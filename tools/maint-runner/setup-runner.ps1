@@ -225,9 +225,13 @@ foreach ($kf in $SigningKeys.Keys) {
     $proved = ($s1 -eq 0) -and ($s2 -eq 0)
   } catch { $proved = $false } finally {
     if ($fsKey) { $fsKey.Dispose() }
-    if ($copy -and (Test-Path -LiteralPath $copy)) { try { $len = (Get-Item -LiteralPath $copy).Length; [IO.File]::WriteAllBytes($copy, (New-Object byte[] $len)) } catch { } }
-    Remove-Item -LiteralPath $cdir -Recurse -Force -ErrorAction SilentlyContinue
+    # the private copy is overwritten, then the folder removed; EITHER failing fails setup (a copy must never survive)
+    $wiped = $true
+    if ($copy -and (Test-Path -LiteralPath $copy)) { try { $len = (Get-Item -LiteralPath $copy).Length; [IO.File]::WriteAllBytes($copy, (New-Object byte[] $len)) } catch { $wiped = $false } }
+    try { if (Test-Path -LiteralPath $cdir) { Remove-Item -LiteralPath $cdir -Recurse -Force } } catch { }
+    if (Test-Path -LiteralPath $cdir) { $wiped = $false }
   }
+  if (-not $wiped) { $bad += "signing key $kf : the private temp copy could not be wiped and removed ($cdir); remove it by hand, then run setup again"; continue }
   if (-not $proved) { $bad += "signing key $kf : the private key does not prove possession of the pinned key for $principal (challenge failed)"; continue }
   $bound += $principal
   if ($aclBad.Count) { $bad += "signing key $kf : UNSAFE: $($aclBad -join '; ')" }
@@ -245,7 +249,7 @@ if (-not $TestMode) {
   if (Get-LocalUser -Name $jobUser -ErrorAction SilentlyContinue) { $bad += "local user $jobUser already exists" }
   if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { $bad += "task $taskName already exists" }
 }
-$need = @('maint-runner\host.js', 'maint-runner\production.js', 'maint-runner\approvals.js', 'maint-runner\policy.js', 'maint-runner\postcheck.js', 'maint-runner\boundary.js', 'maint-runner\probe.js', 'maint-runner\trust.js', 'maint-runner\journal.js', 'maint-runner\outcomes.js', 'maint-runner\canon.js', 'maint-runner\executor.js', 'maint-runner\step-shim.js', 'maint-runner\employer-roots.js', 'maint-runner\verify-statement.ps1', 'maint-runner\verify-statement-cli.ps1', 'maint-runner\steptask.ps1', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1')
+$need = @('maint-runner\host.js', 'maint-runner\production.js', 'maint-runner\approvals.js', 'maint-runner\policy.js', 'maint-runner\postcheck.js', 'maint-runner\boundary.js', 'maint-runner\probe.ps1', 'maint-runner\trust.js', 'maint-runner\journal.js', 'maint-runner\outcomes.js', 'maint-runner\canon.js', 'maint-runner\executor.js', 'maint-runner\step-shim.js', 'maint-runner\employer-roots.js', 'maint-runner\verify-statement.ps1', 'maint-runner\verify-statement-cli.ps1', 'maint-runner\steptask.ps1', 'maint-runner\secrets.ps1', 'maint-runner\policy.template.json', 'pc2-worker\isolation.js', 'pc2-worker\logon-right.ps1')
 foreach ($f in $need) { if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { $bad += "missing source file tools\$f" } }
 if (-not $DriftScript -or -not (Test-Path -LiteralPath $DriftScript -PathType Leaf)) { $bad += '-DriftScript is required: the permission drift checker the post-check runs after every job' }
 if (-not $ClaudeSettingsFiles.Count -or @($ClaudeSettingsFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }).Count) { $bad += '-ClaudeSettingsFiles is required: every settings file whose defaultMode the post-check holds' }

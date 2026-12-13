@@ -135,3 +135,37 @@ test('K3: a failing alert/outbox write never blocks the final state (written AFT
   assert.deepEqual(fs.readdirSync(path.join(h.dirs.secure, 'outbox-pending')), [], 'nothing left pending');
   h.cleanup();
 });
+
+test('B1 negative: if neither the outbox nor the pending queue can be written, the close is NOT done; it completes next cycle', { skip }, async () => {
+  const repo = fakeRepo({ 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback });
+  const h = harness(kr, repo); const m = tmpDir('m');
+  h.drop(request(kr, statement(repo.files(), { args: [m] }), { id: 'req-pc-b101' }));
+  const real = h.deps.dirs.outbox; const blocked = path.join(h.root, 'outbox-is-a-file'); fs.writeFileSync(blocked, 'x');
+  h.deps.dirs = { ...h.deps.dirs, outbox: path.join(blocked, 'sub') };
+  fs.writeFileSync(path.join(h.dirs.secure, 'outbox-pending'), 'not a folder'); // the pending queue cannot be written either
+  await cycle(h.deps);
+  const runId = fs.readdirSync(path.join(h.dirs.secure, 'runs'))[0];
+  const run1 = JSON.parse(fs.readFileSync(path.join(h.dirs.secure, 'runs', runId, 'run.json'), 'utf8'));
+  assert.equal(run1.state, 'succeeded'); assert.notEqual(run1.close.done, true, 'no notification is durable: not done');
+  assert.ok(h.audit().some((e) => e.event === 'outbox-write-failed' && e.kept_pending === false));
+  fs.rmSync(path.join(h.dirs.secure, 'outbox-pending')); h.deps.dirs = { ...h.deps.dirs, outbox: real };
+  await cycle(h.deps);
+  const run2 = JSON.parse(fs.readFileSync(path.join(h.dirs.secure, 'runs', runId, 'run.json'), 'utf8'));
+  assert.equal(run2.close.done, true); assert.equal(h.outbox('req-pc-b101').state, 'succeeded');
+  h.cleanup();
+});
+
+test('B3: an IDLE host start still checks the employer DENY and alerts; new jobs are held while it fails', { skip }, async () => {
+  const repo = fakeRepo({ 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback });
+  const h = harness(kr, repo); const m = tmpDir('m');
+  h.deps.employerCheck = () => ['employer root E: no inherited DENY for the job account'];
+  await cycle(h.deps); // nothing queued
+  assert.match(JSON.parse(fs.readFileSync(path.join(h.dirs.outbox, 'quarantine.alert.json'), 'utf8')).reason, /no inherited DENY/);
+  assert.ok(h.audit().some((e) => e.event === 'employer-deny-missing'));
+  h.drop(request(kr, statement(repo.files(), { args: [m] }), { id: 'req-pc-b301' }));
+  assert.equal((await cycle(h.deps)).quarantined, true); assert.equal(count(m, 'entry'), 0);
+  h.deps.employerCheck = () => [];
+  await cycle(h.deps);
+  assert.equal(h.outbox('req-pc-b301').state, 'succeeded');
+  h.cleanup();
+});

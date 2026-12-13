@@ -1,29 +1,39 @@
-// Runs the OS-boundary probe (probe.js) as the job account and turns its result into problems (DESIGN-v2.md 4.5).
+// Runs the OS-boundary probe (probe.ps1) as the job account and turns its result into problems (DESIGN-v2.md 4.5).
 // Fail closed: a probe that is refused, lost, times out or exits non-zero means "boundary NOT proven".
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runAclPlan, runRevokePlan } from './trust.js';
+import { runAclPlan, runRevokePlan, defaultPowershell } from './trust.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const PROBE = path.join(HERE, 'probe.js');
+export const PROBE = path.join(HERE, 'probe.ps1');
+/** argv that runs the probe (Windows PowerShell 5.1, native per-right access checks). */
+export const probeArgv = (powershell, targetsFile) => [powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', PROBE, targetsFile];
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-/** List a folder tree as the host (SYSTEM) sees it: every folder and file, links not followed, bounded. */
+/**
+ * List a folder tree as the host (SYSTEM) sees it: every folder and file, bounded. Returns problems (U2): a folder that
+ * cannot be listed is NOT skipped silently, it fails the proof; only an absent ROOT is fine (the probe then checks that
+ * nothing can be created there). Links/junctions are probed themselves but not followed (their target is not this tree).
+ */
 function walk(root, out, cap) {
-  const stack = [root];
+  const stack = [root]; const problems = [];
   while (stack.length) {
     const d = stack.pop();
-    let ents = [];
-    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; } // missing or unreadable: the root itself is still probed
+    let ents;
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (e) {
+      if (d === root && e.code === 'ENOENT') continue;
+      if (e.code === 'ENOTDIR' && d === root) continue; // a file root: probed by name
+      problems.push(`${d}: cannot be listed (${e.code}); its contents cannot be proven (fail closed)`); continue;
+    }
     for (const e of ents) {
-      if (out.length >= cap) return false;
+      if (out.length >= cap) return [...problems, `${root}: more than ${cap} entries; too large to prove (fail closed)`];
       const f = path.join(d, e.name);
       out.push(f);
       if (e.isDirectory() && !e.isSymbolicLink()) stack.push(f);
     }
   }
-  return true;
+  return problems;
 }
 
 /**
@@ -45,7 +55,7 @@ export function probeTargets({ noWrite = [], noWriteTrees = [], noRead = [], noR
     for (const r of roots) {
       add(r, deny);
       const below = [];
-      if (!walk(r, below, cap)) problems.push(`${r}: more than ${cap} entries; too large to prove (fail closed)`);
+      problems.push(...walk(r, below, cap));
       for (const f of below) add(f, deny);
     }
   }
@@ -56,17 +66,17 @@ export function probeTargets({ noWrite = [], noWriteTrees = [], noRead = [], noR
 
 /**
  * Launch the probe as the job account through the executor, wait for its exit evidence, clean up. Returns problems ([] =
- * proven). deps: { executor, node, runsDir, jobSid, applyAcl, spec: probeTargets arguments, canaryDir, timeoutMs, pollMs }.
+ * proven). deps: { executor, powershell, runsDir, jobSid, applyAcl, spec: probeTargets arguments, canaryDir, timeoutMs, pollMs }.
  * The positive control is the probe's own work folder; the negative control is a fresh canary file in canaryDir
  * (admin-only), created here and removed afterwards.
  */
-export async function probeBoundary({ executor, node, runsDir, jobSid, applyAcl, spec = {}, canaryDir = null, timeoutMs = 300000, pollMs = 500, now = () => new Date() }) {
+export async function probeBoundary({ executor, node, powershell = defaultPowershell(), runsDir, jobSid, applyAcl, spec = {}, canaryDir = null, timeoutMs = 300000, pollMs = 500, now = () => new Date() }) {
   const id = `boundary-probe-${now().getTime()}`;
   const runDir = path.join(runsDir, id);
   const run = { run_id: id, run_as: 'job', run_dir: runDir };
   let handle = null; let canary = null;
   try {
-    for (const sub of ['steps', 'work']) fs.mkdirSync(path.join(runDir, sub), { recursive: true });
+    for (const sub of ['steps', 'work', 'secret']) fs.mkdirSync(path.join(runDir, sub), { recursive: true }); // every folder the ACL plan names (U1)
     applyAcl(runAclPlan({ runDir, runAs: 'job', jobSid }));
     const work = path.join(runDir, 'work');
     if (canaryDir) { canary = path.join(canaryDir, `${id}.canary`); fs.writeFileSync(canary, 'admin-only canary'); }
@@ -76,7 +86,7 @@ export async function probeBoundary({ executor, node, runsDir, jobSid, applyAcl,
     fs.writeFileSync(targetsFile, JSON.stringify(targets));
     const specFile = path.join(runDir, 'steps', 'probe.spec.json');
     const sys = process.env.SystemRoot;
-    fs.writeFileSync(specFile, JSON.stringify({ argv: [node, PROBE, targetsFile], cwd: work, env: { ...(sys ? { SystemRoot: sys } : {}), TEMP: work, TMP: work }, secret_file: null, log_file: path.join(work, 'probe.out.log'), err_file: null, timeout_ms: timeoutMs }));
+    fs.writeFileSync(specFile, JSON.stringify({ argv: probeArgv(powershell, targetsFile), cwd: work, env: { ...(sys ? { SystemRoot: sys, PATH: path.join(sys, 'System32') } : {}), TEMP: work, TMP: work }, secret_file: null, log_file: path.join(work, 'probe.out.log'), err_file: null, timeout_ms: timeoutMs }));
     handle = { ...executor.handleFor(run, 'probe', 1), timeout_min: Math.max(1, Math.ceil(timeoutMs / 60000)) };
     handle = await executor.launch(handle, specFile, run);
     const until = Date.now() + timeoutMs + 30000;
@@ -86,9 +96,12 @@ export async function probeBoundary({ executor, node, runsDir, jobSid, applyAcl,
     if (ev.code === 0) return [];
     let out = '';
     try { out = fs.readFileSync(path.join(work, 'probe.out.log'), 'utf8').slice(0, 2000); } catch { /* none */ }
-    const reached = out.split('\n').filter((l) => l.startsWith('REACHED ')).map((l) => `the job account can ${l.slice(8).trim()}`);
-    if (ev.code === 5) return [`boundary probe positive control failed (it could not write its own work folder): not proven`];
-    return reached.length ? reached.slice(0, 50) : [`boundary probe exited ${ev.code}: not proven`];
+    const lines = out.split(/\r?\n/);
+    const reached = lines.filter((l) => l.startsWith('REACHED ')).map((l) => `the job account can ${l.slice(8).trim()}`);
+    const unknown = lines.filter((l) => l.startsWith('UNKNOWN ')).map((l) => `unknown access result (fail closed): ${l.slice(8).trim()}`);
+    if (ev.code === 5) return ['boundary probe positive control failed (it could not add a file to its own work folder): not proven'];
+    const p = [...reached, ...unknown].slice(0, 50);
+    return p.length ? p : [`boundary probe exited ${ev.code}: not proven`];
   } catch (e) {
     return [`boundary probe could not run (${String(e.message).slice(0, 120)}): not proven`];
   } finally {

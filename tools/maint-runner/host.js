@@ -132,13 +132,14 @@ function ingest(j, d) {
  * journal (secure\outbox-pending\), and every cycle retries the pending ones first. The caller always continues.
  */
 function writeOutbox(d, name, data, j = null) {
-  if (!d.dirs.outbox) return;
+  if (!d.dirs.outbox) return true;
   const text = redactWith({})(JSON.stringify({ machine: d.policy.machine, ...data }, null, 1));
-  try { writeAtomic(path.join(d.dirs.outbox, `${name}.json`), text); } catch (e) {
-    try {
-      j?.audit('outbox-write-failed', { name, error: String(e.message).slice(0, 120) });
-      if (j) writeAtomic(path.join(j.dir, 'outbox-pending', `${name}.json`), text);
-    } catch { /* still never blocks: the journal record is the truth */ }
+  try { writeAtomic(path.join(d.dirs.outbox, `${name}.json`), text); return true; } catch (e) {
+    // B1: the retry record is written FIRST and on its own; the audit line is separate and can never skip it
+    let kept = false;
+    try { if (j) { writeAtomic(path.join(j.dir, 'outbox-pending', `${name}.json`), text); kept = true; } } catch { /* reported below */ }
+    try { j?.audit('outbox-write-failed', { name, kept_pending: kept, error: String(e.message).slice(0, 120) }); } catch { /* the return value decides */ }
+    return kept; // false = neither delivered nor durably queued: the caller must not consider the notification done
   }
 }
 /** Retry every pending notification; each one is removed only after it reached the outbox. */
@@ -172,7 +173,7 @@ function applyDisposition(j, d, id, disp, key, outboxExtra = {}) {
   const patch = { state: disp.state, code: disp.code ?? null, reason: disp.reason };
   for (const k of ['retries', 'next_at', 'finished_at']) if (disp[k] !== undefined) patch[k] = disp[k];
   j.updateRequest(id, patch, { event: disp.state, code: disp.code ?? null, key });
-  if (disp.outbox) writeOutbox(d, id, { request_id: id, state: disp.state, code: disp.code ?? null, reason: disp.reason, finished_at: disp.finished_at, ...outboxExtra }, j);
+  return disp.outbox ? writeOutbox(d, id, { request_id: id, state: disp.state, code: disp.code ?? null, reason: disp.reason, finished_at: disp.finished_at, ...outboxExtra }, j) : true;
 }
 /** Until when an outside outage is retried for free: the (unverified) statement expiry, never more than 30 days. */
 function retryUntil(j, req) {
@@ -415,7 +416,7 @@ async function gate(j, d) {
     d.boundaryResult = Array.isArray(p) ? p : ['boundary probe gave no result'];
     j.audit('boundary-probe', { proven: !d.boundaryResult.length, problems: d.boundaryResult.slice(0, 10) });
   }
-  const b = d.boundaryResult;
+  const b = [...(d.employerResult || []), ...d.boundaryResult];
   const r = b.length ? { ok: false, reason: `OS boundary not proven: ${b.join('; ').slice(0, 300)}` } : postCheck(j, d, null);
   if (!r.ok) writeOutbox(d, 'quarantine.alert', { alert: 'new jobs held (quarantine) until the boundary proof and the post-check pass', reason: r.reason }, j);
   return r;
@@ -470,16 +471,19 @@ export function sealRun(j, d, run) {
 function applyClose(j, d, run) {
   const { disp, key, alert } = run.close;
   const sealed = sealRun(j, d, run);
-  // The effects are applied once (close.applied, written after them); only the seal is retried until it is confirmed.
+  // The effects are applied once (close.applied, written after them). close.applied is set only when every notification is
+  // delivered or durably queued (B1); otherwise the (idempotent) effects are applied again next cycle. The seal is retried
+  // until confirmed. A close is done only when both hold.
   if (!run.close.applied) {
     if (run.state === 'rollback-failed') j.disable(run.job_id, run.seq, run.reason);
-    applyDisposition(j, d, run.request_id, disp, key, { run_id: run.run_id, job_id: run.job_id, seq: run.seq, class: run.cls, author: run.author, reviewers: run.reviewers });
-    if (alert) writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'needs the owner', state: run.state, reason: run.reason }, j);
-    j.audit(disp.state === 'waiting' ? 'job-requeued' : 'job-finished', { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, state: run.state, reason: run.reason, key });
-    run = j.updateRun(run.run_id, { close: { ...run.close, applied: true } });
+    let durable = applyDisposition(j, d, run.request_id, disp, key, { run_id: run.run_id, job_id: run.job_id, seq: run.seq, class: run.cls, author: run.author, reviewers: run.reviewers });
+    if (alert) durable = writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'needs the owner', state: run.state, reason: run.reason }, j) && durable;
+    j.audit(disp.state === 'waiting' ? 'job-requeued' : 'job-finished', { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, state: run.state, reason: run.reason, key, notified: durable });
+    if (durable) run = j.updateRun(run.run_id, { close: { ...run.close, applied: true } });
   }
-  if (sealed) j.updateRun(run.run_id, { close: { ...run.close, done: true } });
-  return sealed;
+  const done = sealed && run.close.applied === true;
+  if (done) j.updateRun(run.run_id, { close: { ...run.close, done: true } });
+  return done;
 }
 
 // ---------- the cycle ----------
@@ -499,6 +503,12 @@ export async function cycle(d) {
   try {
     j.touchClock();
     flushPending(j, deps);
+    // B3: the employer DENY check runs at EVERY host start, idle or not; a problem quarantines new jobs and alerts.
+    try { deps.employerResult = typeof deps.employerCheck === 'function' ? deps.employerCheck() : []; } catch (e) { deps.employerResult = [`employer DENY check crashed (${String(e.message).slice(0, 80)})`]; }
+    if (deps.employerResult.length) {
+      j.audit('employer-deny-missing', { problems: deps.employerResult.slice(0, 10) });
+      writeOutbox(deps, 'quarantine.alert', { alert: 'new jobs held (quarantine): employer isolation DENY missing', reason: deps.employerResult.join('; ').slice(0, 300) }, j);
+    }
     try { summary.ingested = ingest(j, deps); } catch (e) { j.audit('ingest-error', { error: String(e.message).slice(0, 200) }); }
     for (let guard = 0; guard < 500; guard += 1) {
       lock.beat();

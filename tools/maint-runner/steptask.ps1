@@ -87,8 +87,11 @@ try {
       $left = if ($RunAs -eq 'job') { Stop-AccountProcesses $JobSid } else { 0 }
       # a job may have registered its own scheduled task (persistence): every task whose principal is the job account goes
       if ($RunAs -eq 'job') {
-        $short = ($JobUser -split '\\')[-1]
-        foreach ($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { ([string]$_.Principal.UserId -split '\\')[-1] -eq $short -or [string]$_.Principal.UserId -eq $JobSid })) {
+        # U3: matched by EXACT SID (a principal is resolved to its SID; a name that does not resolve never matches); a task
+        # list that cannot be read counts as not contained
+        $sidOf = { param($u) if (-not $u) { return $null }; if ($u -match '^S-1-') { return $u }; try { (New-Object Security.Principal.NTAccount($u)).Translate([Security.Principal.SecurityIdentifier]).Value } catch { $null } }
+        try { $all = @(Get-ScheduledTask -ErrorAction Stop) } catch { $all = $null; $left += 1 }
+        foreach ($t in @($all | Where-Object { $_ -and (& $sidOf ([string]$_.Principal.UserId)) -eq $JobSid })) {
           Unregister-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
           if (Get-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -ErrorAction SilentlyContinue) { $left += 1 }
         }
