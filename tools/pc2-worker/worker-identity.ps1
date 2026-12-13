@@ -11,24 +11,29 @@
 #   4. PROOF before anything is scheduled, run as the worker: Matt's profile and every folder in it DENIED; code, config and
 #      instructions read-only (write, rename, delete denied); no drive-root folder with employer content readable; Claude
 #      runs as the worker with ONLY the board MCP server; the in-run guard blocks an employer path. Any failure stops here.
-#   5. Registers MuseOps-<PC>Worker as that user (every 3 min, and 2 min after every restart), starts it once, and checks that
-#      it ran (LastTaskResult 0 and a board CHECK in its log). If that fails, the new task is removed. The old task (which ran
-#      as the OWNER) is NOT put back unless -RestoreOld is given.
+#   5. Registers its OWN task MuseOps-<PC>Worker-Isolated as that user (every 3 min, and 2 min after every restart), starts it
+#      once, and checks that it ran (LastTaskResult 0 and a board CHECK in its log). If that fails, the new task is removed.
+#      The owner's existing task MuseOps-<PC>Worker is NEVER unregistered or replaced (it may hold a stored password that cannot
+#      be re-created): it is only DISABLED before the install. On failure, -RestoreOld switches it back on (Enable-ScheduledTask,
+#      no password needed). After a successful install it stays disabled, as a zero-password way back.
 # Usage (ADMIN Windows PowerShell, from the muse-claude-pilot checkout that has this file):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove] [-RestoreOld]
 # -Remove: full undo. Deletes the worker task (and its stored logon), the worker user, its profile, C:\ProgramData\MuseOps\<PC>,
-# its batch-logon right and its ACL grants (by SID). -RestoreOld also re-registers the task backed up before the first install,
-# which runs as the OWNER.
+# its batch-logon right and its ACL grants (by SID). -RestoreOld also switches the owner's own task MuseOps-<PC>Worker back on
+# (it runs as the OWNER); only if that task no longer exists is the oldest-known XML backup offered.
 # Accepted risk (owner-approved): the worker's own processes can read the worker's own keys (DPAPI for that user, gh credential
 # store), so anything the worker runs could use them. They are limited keys: one board room, listed repos, a setup-token.
 # -Update: new code on a PC that already has the worker. Keeps the user, its password and its stored keys (no prompts). The old task is
 # stopped first, the same isolation proof must pass, and only then is it switched on again.
 # Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
-param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld)
+# -NoDenyList: install even without repos-deny.json (excluded private repositories are then NOT checked). Without it, a missing
+# deny list stops the install before anything changes.
+param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld, [switch]$NoDenyList)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
 $user = "museops-$($Machine.ToLower())"
-$task = "MuseOps-${Machine}Worker"
+$task = "MuseOps-${Machine}Worker-Isolated"   # = (Get-WorkerTaskNames $Machine).Worker in proof-lib.ps1
+$ownerTask = "MuseOps-${Machine}Worker"       # the owner's own task: only ever disabled / enabled here, never removed
 $tools = Split-Path $PSScriptRoot -Parent
 $ownerProfile = $env:USERPROFILE
 $claudeDir = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code'
@@ -55,9 +60,12 @@ $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 # Switch an existing worker off completely: task disabled and stopped, every process of the worker user ended (it could write
 # results or hold the run lock), then the killed run's lock removed so the next check is not RUN_IN_PROGRESS for up to an hour.
 function Stop-ExistingWorker {
-  if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
-    Disable-ScheduledTask -TaskName $task | Out-Null
-    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+  foreach ($n in $task, $ownerTask) {
+    # The owner's task is DISABLED and stopped only (never unregistered): two workers must never work the board at once.
+    if (Get-ScheduledTask -TaskName $n -TaskPath '\' -ErrorAction SilentlyContinue) {
+      Disable-ScheduledTask -TaskName $n -TaskPath '\' | Out-Null
+      Stop-ScheduledTask -TaskName $n -TaskPath '\' -ErrorAction SilentlyContinue
+    }
   }
   $left = { @(Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\$user" }) }
   & $left | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -86,11 +94,15 @@ if ($Remove) {
   if (-not $sid -and $profs.Count -eq 1) { $sid = $profs[0].SID; Write-Host "  user $user is gone; using SID $sid from its profile $($profs[0].LocalPath)." }
   elseif (-not $sid -and $profs.Count -gt 1) { $errs.Add("several profiles look like $($user): $(@($profs | ForEach-Object LocalPath) -join ', '); remove them by hand") }
   Undo 'remove the task' {
-    $t = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-    if ($t -and ((Test-WorkerPrincipal $t.Principal.UserId $user) -or ($sid -and $t.Principal.UserId -eq $sid))) {
-      Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-      # The registration holds the worker's stored password (batch logon); unregistering deletes it.
-      Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction Stop; Write-Host "Removed task $task and its stored logon."
+    # The isolated task, and (an install made before 2026-12-11) a MuseOps-<PC>Worker that runs as the WORKER. A task that runs
+    # as anyone else (the owner's own) is never removed here.
+    foreach ($n in $task, $ownerTask) {
+      $t = Get-ScheduledTask -TaskName $n -TaskPath '\' -ErrorAction SilentlyContinue
+      if ($t -and ((Test-WorkerPrincipal $t.Principal.UserId $user) -or ($sid -and $t.Principal.UserId -eq $sid))) {
+        Stop-ScheduledTask -TaskName $n -TaskPath '\' -ErrorAction SilentlyContinue
+        # The registration holds the worker's stored password (batch logon); unregistering deletes it.
+        Unregister-ScheduledTask -TaskName $n -TaskPath '\' -Confirm:$false -ErrorAction Stop; Write-Host "Removed task $n and its stored logon."
+      }
     }
   }
   Undo 'stop worker processes' { Get-CimInstance Win32_Process | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq $user } catch { $false } } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
@@ -126,6 +138,8 @@ if ($Remove) {
     if (Test-Path $base) {
       $keep = Join-Path $base 'repos.json'
       if (Test-Path $keep) { New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; Copy-Item -Force $keep (Join-Path $bakDir "repos-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).json") }
+      $keepDeny = Join-Path $base 'repos-deny.json'
+      if (Test-Path $keepDeny) { New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; Copy-Item -Force $keepDeny (Join-Path $bakDir "repos-deny-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).json") }
       Remove-Item -Recurse -Force $base -ErrorAction Stop; Write-Host "Removed $base (project list copied to $bakDir)."
     }
   }
@@ -137,10 +151,18 @@ if ($Remove) {
     }
   }
   if ($RestoreOld) {
-    Undo 'restore the old task' {
-      $old = Get-ChildItem $bakDir -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
-      if ($old) { Write-Host $oldWarning -ForegroundColor Yellow; Register-ScheduledTask -TaskName $task -Xml (Get-Content $old.FullName -Raw) -Force -ErrorAction Stop | Out-Null; Write-Host "Restored the previous $task from $($old.Name)." }
-      else { Write-Host 'No earlier task backup to restore.' }
+    Undo 'switch the owner task back on' {
+      $ot = Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue
+      if ($ot) {
+        # It was only ever disabled: Enable keeps its stored logon (no password needed).
+        Write-Host $oldWarning -ForegroundColor Yellow
+        Enable-ScheduledTask -TaskName $ownerTask -TaskPath '\' | Out-Null; Start-ScheduledTask -TaskName $ownerTask -TaskPath '\'
+        Write-Host "Switched your own $ownerTask back on."
+      } else {
+        $old = Get-ChildItem $bakDir -Filter 'before-identity-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+        if ($old) { Write-Host "$ownerTask does not exist. A copy is in $($old.FullName); re-registering it may ask for your password: Register-ScheduledTask -TaskName '$ownerTask' -Xml (Get-Content -Raw '$($old.FullName)') -User '$env:USERNAME' -Password <yours>" -ForegroundColor Yellow }
+        else { Write-Host "$ownerTask does not exist and there is no backup." }
+      }
     }
   } else { Write-Host 'The old as-owner task was NOT restored (add -RestoreOld to bring it back).' }
   Write-Host 'Also revoke the worker''s keys: crosswalk.to/keys, github.com/settings/personal-access-tokens, claude.ai/settings (the setup-token).'
@@ -152,7 +174,7 @@ if ($Remove) {
 Step 'Plan'
 Write-Host "  user $user (standard, hidden) | task $task | code+config $base (read-only for the worker) | owner profile $ownerProfile (worker: no access)"
 Write-Host "  claude $claudeExe | node $((Get-Command node -ErrorAction SilentlyContinue).Source) | git $((Get-Command git -ErrorAction SilentlyContinue).Source) | gh $((Get-Command gh -ErrorAction SilentlyContinue).Source)"
-Write-Host "  user exists: $([bool](Get-LocalUser $user -ErrorAction SilentlyContinue)) | current task: $(if ($t0 = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { "$($t0.Principal.UserId) / $($t0.Principal.LogonType)" } else { 'none' })"
+Write-Host "  user exists: $([bool](Get-LocalUser $user -ErrorAction SilentlyContinue)) | worker task $($task): $(if ($t0 = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue) { "$($t0.Principal.UserId) / $($t0.Principal.LogonType) / $($t0.State)" } else { 'none' }) | owner task $($ownerTask): $(if ($o0 = Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue) { "$($o0.Principal.UserId) / $($o0.Principal.LogonType) / $($o0.State) (only ever disabled/enabled)" } else { 'none' })"
 if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
 foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
@@ -168,6 +190,23 @@ $live = Join-Path $base 'repos.json'
 $seed = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos.json'
 $repos = if (Test-Path $live) { Get-Content $live -Raw } elseif (Test-Path $seed) { Get-Content $seed -Raw } else { throw "The project list is missing: $seed" }
 $null = $repos | ConvertFrom-Json
+# Repositories the GitHub token must NOT read (identity-child.ps1 probes each: it must answer 404). Same place, seed and ACL as
+# repos.json. Missing: the install still runs, but excluded private repositories are not checked (a warning says so).
+$liveDeny = Join-Path $base 'repos-deny.json'
+$seedDeny = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos-deny.json'
+$reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Test-Path $seedDeny) { Get-Content $seedDeny -Raw } else { $null }
+if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json }
+elseif ($NoDenyList) { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny) and -NoDenyList: excluded private repositories will NOT be checked." -ForegroundColor Yellow }
+else { throw "No repos-deny.json ($liveDeny or $seedDeny). Add one, or run again with -NoDenyList to accept that excluded private repositories are not checked. Nothing changed." }
+# The deny list is checked against the GitHub token only by a full install (identity-child.ps1). -Update keeps the token, so it
+# refuses a deny list that differs from the one last checked (hash kept in $base, which only admins can write).
+# Hash of the bytes written to the live file below (WriteAllText = UTF-8 without BOM).
+$denyHash = if ($null -ne $reposDeny) { Get-BytesSha256 ([Text.Encoding]::UTF8.GetBytes($reposDeny)) } else { 'none' }
+$denyVerified = Join-Path $base 'repos-deny.verified'
+if ($Update) {
+  $was = if (Test-Path -LiteralPath $denyVerified) { ([IO.File]::ReadAllText($denyVerified)).Trim() } else { 'none' }
+  if ($was -ne $denyHash) { throw 'repos-deny.json changed since it was last checked against the worker''s GitHub token. Run a full install (without -Update) so the token is checked against it.' }
+}
 
 if ($Update) {
   Step 'Update: keep the worker user and its stored keys'
@@ -196,20 +235,20 @@ if (-not $ghShape) { throw 'The GitHub token must be a fine-grained token (start
 }
 
 $registered = $false
-$oldBackup = $null
+$ownerWasEnabled = $false
 try {
   if (-not $Update) {
-  # A re-run over an existing install: switch the old task and worker off BEFORE the password changes or $base is replaced,
-  # so a live task never points at half-copied code or a stale password. The catch below keeps it switched off.
-  if ($t0 = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
-    Step "Switch off the existing $task first"
-    if (-not (Test-WorkerPrincipal $t0.Principal.UserId $user)) {
-      # The pre-identity task (runs as the owner): keep a copy for -RestoreOld.
+  # Switch the owner's task and any existing isolated worker off BEFORE the password changes or $base is replaced, so a live task
+  # never points at half-copied code or a stale password. The owner's task is only DISABLED (a copy of its definition is kept
+  # as evidence); it is never unregistered or replaced. The catch below switches it back on with -RestoreOld.
+  if ($o0 = Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue) {
+    if (-not (Test-WorkerPrincipal $o0.Principal.UserId $user)) {
+      $ownerWasEnabled = "$($o0.State)" -ne 'Disabled'
       New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
-      $oldBackup = Join-Path $bakDir "before-identity-$(Get-Date -Format yyyyMMdd-HHmmss).xml"
-      Export-ScheduledTask -TaskName $task | Set-Content -Encoding Unicode $oldBackup
+      Export-ScheduledTask -TaskName $ownerTask -TaskPath '\' | Set-Content -Encoding Unicode (Join-Path $bakDir "before-identity-$(Get-Date -Format yyyyMMdd-HHmmss).xml")
     }
   }
+  Step "Switch off $ownerTask (disabled, never removed) and any existing $task"
   Stop-ExistingWorker
   Step "User $user"
   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
@@ -246,6 +285,10 @@ try {
   # The owner may edit the project list without an admin window; the worker can only read it.
   [IO.File]::WriteAllText($live, $repos)
   icacls $live /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+  if ($null -ne $reposDeny) {
+    [IO.File]::WriteAllText($liveDeny, $reposDeny)
+    icacls $liveDeny /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+  }
 
   # Runs one of the constant setup scripts AS the worker; data lines go to its stdin.
   function As-Worker([string]$file, [string[]]$argv = @(), [string[]]$stdin = @()) {
@@ -266,12 +309,19 @@ try {
 
   if (-not $Update) {
   Step 'Worker profile and keys (as the worker)'
-  $r = As-Worker (Join-Path $base 'setup\identity-child.ps1') @() @((& $plain $k1), (& $plain $k2), (& $plain $k3))
+  $r = As-Worker (Join-Path $base 'setup\identity-child.ps1') @(if ($NoDenyList) { '-NoDenyList' }) @((& $plain $k1), (& $plain $k2), (& $plain $k3))
   if ($r.code -ne 0) { throw "Worker key setup failed: $($r.err.Trim())" }
   $wProfile = (($r.out -split "`r?`n") | Where-Object { $_ -like 'PROFILE=*' } | Select-Object -Last 1) -replace '^PROFILE=', ''
   $wHome = Join-Path $wProfile 'AppData\Local\muse-ops-worker'
   foreach ($n in 'crosswalk-key', 'claude-token') { if (-not (Test-Path (Join-Path $wHome "creds\$n.bin"))) { throw "Key file $n was not written." } }
   }
+  # The deny list that was just checked against the token (fresh install: the hash of the exact bytes identity-child parsed, which
+  # must be the bytes written here) or found unchanged (-Update). Only admins can change the marker.
+  if (-not $Update) {
+    $checked = (($r.out -split "`r?`n") | Where-Object { $_ -like 'DENYHASH=*' } | Select-Object -Last 1) -replace '^DENYHASH=', ''
+    if ($checked -ne $denyHash) { throw 'repos-deny.json changed while the worker was checking it against the token. Nothing was scheduled; run this again.' }
+  }
+  [IO.File]::WriteAllText($denyVerified, $denyHash)
   # Start gate (adr8hk B) wherever the Intel shader cache exists: run-worker.ps1 refuses to start without a fresh OK status
   # from the owner's check AND its own DENIED probes. Status folder: the owner may write (unelevated daily check), the worker
   # may only read, nothing inherited.
@@ -463,6 +513,7 @@ try {
   } else { Write-Host '  A real task run started (it may take up to 45 minutes); its result is in the worker log.' }
   Write-Host "  PASS: $(($new | Select-Object -Last 1))" -ForegroundColor Green
   Write-Host "DONE. $task runs as $user every 3 minutes and 2 minutes after every restart. Tell Claude: `"$Machine worker installed`"." -ForegroundColor Green
+  if (Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue) { Write-Host "  Your own $ownerTask stays DISABLED (not deleted): the way back is Enable-ScheduledTask -TaskName '$ownerTask' after disabling $task." }
 } catch {
   if ($Update) {
     $failure = $_.Exception.Message
@@ -477,8 +528,12 @@ try {
     # Not replaced yet: the existing task stays switched off (its code or password may already have changed).
     Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null; Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
   }
-  if ($oldBackup -and $RestoreOld) { Write-Host $oldWarning -ForegroundColor Yellow; Register-ScheduledTask -TaskName $task -Xml (Get-Content $oldBackup -Raw) -Force | Out-Null; Write-Host "Restored the previous $task." }
-  elseif ($oldBackup) { Write-Host "The old as-owner task was NOT restored (backup: $oldBackup; re-run with -RestoreOld to bring it back)." }
+  if ($ownerWasEnabled -and $RestoreOld) {
+    # Only Enable: the task was never removed, so its stored logon is intact and no password is needed.
+    Write-Host $oldWarning -ForegroundColor Yellow
+    try { Enable-ScheduledTask -TaskName $ownerTask -TaskPath '\' | Out-Null; Start-ScheduledTask -TaskName $ownerTask -TaskPath '\'; Write-Host "Switched your own $ownerTask back on." }
+    catch { Write-Host "Could not switch $ownerTask back on: $($_.Exception.Message). Run: Enable-ScheduledTask -TaskName '$ownerTask'" -ForegroundColor Red }
+  } elseif ($ownerWasEnabled) { Write-Host "Your own $ownerTask stays DISABLED (re-run with -RestoreOld, or: Enable-ScheduledTask -TaskName '$ownerTask')." }
   $failure = $_.Exception.Message
   if ($u = Get-LocalUser $user -ErrorAction SilentlyContinue) {
     Disable-LocalUser $user -ErrorAction SilentlyContinue
