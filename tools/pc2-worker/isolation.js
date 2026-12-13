@@ -132,6 +132,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
     if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
     if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent) && (!self || input.agent.toLowerCase() === self.toLowerCase()))) return 'a post may only carry the worker\'s own name';
     // The worker reads its own posts as the state of the tasks their first line names, so a run may name no other open task there.
+    if (/T-\d{8}-\d{2}/i.test(plain(input.brief))) return 'the first line may name no T-... task alias: put it in the body';
     if (otherIds.some((id) => new RegExp(`(^|[^a-z0-9])${id}($|[^a-z0-9])`, 'i').test(plain(input.brief)))) return 'the first line may name no other open task: put other task ids in the body';
     if (input.follows_write_rules !== undefined && typeof input.follows_write_rules !== 'boolean') return 'plain posts to museclaudepilot only';
     if (input.task !== undefined && input.task !== taskId) return 'a post may only link its own task';
