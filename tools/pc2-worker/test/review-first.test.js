@@ -23,7 +23,7 @@ test('without a verdict, the PR #24 order holds (general feedback, oldest attemp
 });
 
 test('harness-number verdicts, stale verdicts and alias-only mentions do not count', () => {
-  const own = [post('[REVIEW] rv1: CHANGES REQUESTED', Y('11:50am'), { via: 'Claude', via_number: HARNESS })];
+  const own = [post('[REVIEW] rv1: CHANGES REQUESTED', Y('11:50am'), { via: 'Pilot Harness (Claude Code PC2)', via_number: HARNESS })];
   const stale = [post('[REVIEW] rv1: CHANGES REQUESTED', Y('10:30am'))]; // before rv1 lastAt 16:00Z
   const alias = [post('[REVIEW] T-20261125-01: CHANGES REQUESTED', Y('11:50am'))];
   const t = task('rv1', { details: 'TASK_ID T-20261125-01' });

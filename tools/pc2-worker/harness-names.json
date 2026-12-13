@@ -1,0 +1,17 @@
+{
+  "about": "Single source of truth for which board assignee names belong to which machine's worker. The worker reads this file; Muse reads it before addressing a task. Address tasks to the 'preferred' name. Rules: names.js. Change it by PR only.",
+  "machines": {
+    "PC1": {
+      "preferred": "Claude Code PC1",
+      "tags": ["pc1", "mslugga35"],
+      "names": ["claude code pc1"]
+    },
+    "PC2": {
+      "preferred": "Pilot Harness (Claude Code PC2)",
+      "tags": ["pc2", "mslugga247"],
+      "names": ["pilot harness (claude code pc2)", "claude code pc2", "claude", "claude code", "pilot harness"]
+    }
+  },
+  "workerWords": ["claude", "cc", "harness", "worker"],
+  "otherAgentWords": ["owner", "matt", "muse", "lilslug", "codex", "duet", "chatgpt", "gpt", "claudegpt", "relay", "session", "interactive", "launcher", "verifier", "poller"]
+}

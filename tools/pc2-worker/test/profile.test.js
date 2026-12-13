@@ -54,13 +54,13 @@ test('readProfile: missing file = PC2; profile.json picks PC1; garbage or unknow
 test('checkOnce with the PC1 profile ignores PC2 tasks; config.json cannot override the profile', async () => {
   const h = tmp(); const env = { CROSSWALK_POLLER_KEY: 'k' };
   const readTasks = async () => [task('a1', 'Pilot Harness (Claude Code PC2)'), task('b2', 'Claude')];
-  const r = await checkOnce({ home: h, now: NOON, env, readTasks, dryRun: true, profile: MACHINE_PROFILES.PC1 });
+  const r = await checkOnce({ cpuImpl: async () => 10, home: h, now: NOON, env, readTasks, dryRun: true, profile: MACHINE_PROFILES.PC1 });
   assert.notEqual(r.outcome, 'DRY_RUN_WOULD_RUN');
-  const r2 = await checkOnce({ home: tmp(), now: NOON, env, readTasks: async () => [task('z9', 'Claude Code PC1')], dryRun: true, profile: MACHINE_PROFILES.PC1 });
+  const r2 = await checkOnce({ cpuImpl: async () => 10, home: tmp(), now: NOON, env, readTasks: async () => [task('z9', 'Claude Code PC1')], dryRun: true, profile: MACHINE_PROFILES.PC1 });
   assert.equal(r2.outcome, 'DRY_RUN_WOULD_RUN'); assert.equal(r2.taskId, 'z9');
   const h2 = tmp(); fs.writeFileSync(path.join(h2, 'config.json'), JSON.stringify({ harnessNames: ['claude'] }));
-  await assert.rejects(checkOnce({ home: h2, now: NOON, env, readTasks, profile: MACHINE_PROFILES.PC1 }), /may not set harnessNames/);
+  await assert.rejects(checkOnce({ cpuImpl: async () => 10, home: h2, now: NOON, env, readTasks, profile: MACHINE_PROFILES.PC1 }), /may not set harnessNames/);
   const h3 = tmp(); fs.writeFileSync(path.join(h3, 'config.json'), JSON.stringify({ machine: 'PC2', idleCheckPerDay: true }));
-  const r3 = await checkOnce({ home: h3, now: NOON, env, readTasks: async () => [], dryRun: true, profile: MACHINE_PROFILES.PC1 });
+  const r3 = await checkOnce({ cpuImpl: async () => 10, home: h3, now: NOON, env, readTasks: async () => [], dryRun: true, profile: MACHINE_PROFILES.PC1 });
   assert.notEqual(r3.outcome, 'DRY_RUN_WOULD_RUN', 'profile wins over config.json');
 });

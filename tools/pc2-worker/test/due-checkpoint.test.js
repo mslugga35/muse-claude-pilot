@@ -6,7 +6,8 @@ import { decideRun, dueCheckpoint, recordStart, WORKER_DEFAULTS, strictTime, att
 const LATE = new Date('2026-11-26T17:00:00Z');
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`, created_at: '2026-11-25T10:00:00Z', ...extra });
 const review = { author: 'you', via: 'Codex Review Relay (x)', brief: '[REVIEW] rv1: CHANGES REQUESTED', when: 'Yesterday, Wed, Nov 25, 11:50am EST' };
-const state = { runs: [], attempts: { rv1: { count: 1, lastAt: '2026-11-25T16:00:00Z' } } };
+// a fresh on-pace reading keeps these ordering tests clear of the weekly pace governor
+const state = { runs: [], attempts: { rv1: { count: 1, lastAt: '2026-11-25T16:00:00Z' } }, limits: { windows: { seven_day: { utilization: 0, resetsAt: Date.parse('2027-01-01T00:00:00Z') } } } };
 const cp = (when) => task('cp1', { created_at: '2026-11-26T12:00:00Z', details: `NOT-BEFORE: ${when}\ncheck X` });
 
 test('a due checkpoint beats a pending review verdict and never-attempted work in the same lane', () => {

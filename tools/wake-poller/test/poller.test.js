@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 import { runOnce, acquireLock, loadState } from '../poller.js';
 
 const MUSE = '1111-0507-5348-4228';
@@ -247,4 +248,40 @@ test('setup check: reads the board with the key, ignores the window, writes no s
   assert.equal((await checkCrosswalk({ home: h, env: { CROSSWALK_POLLER_KEY: 'wrong' }, fetchImpl: w.fetch })).outcome, 'CHECK_FAILED');
   assert.equal(w.fires.length, 0);
   assert.equal(fs.existsSync(path.join(h, 'state.json')), false);
+});
+
+test('lock: a dead owner is taken over at once only when asked; live, foreign and unreadable owners never are', () => {
+  const at = T('2026-12-13T01:32:11Z'); const soon = T('2026-12-13T01:35:00Z'); const hour = 55 * 60 * 1000; const yes = { takeOverDead: () => true };
+  const put = (token, h = home()) => { fs.mkdirSync(path.join(h, 'poller.lock')); fs.writeFileSync(path.join(h, 'poller.lock', 'owner.json'), JSON.stringify({ token, at: at.toISOString() })); return h; };
+  const owner = (h) => JSON.parse(fs.readFileSync(path.join(h, 'poller.lock', 'owner.json'), 'utf8')).token;
+  const gone = spawnSync(process.execPath, ['-e', '']).pid; // a real process that has already exited
+  assert.equal(acquireLock(put(`${gone}-x`), soon, hour), null, 'default: unchanged');
+  const h = put(`${gone}-x`); const release = acquireLock(h, soon, hour, yes);
+  assert.ok(release, 'dead owner taken over'); assert.equal(acquireLock(h, soon, hour, yes), null, 'the new lock is live');
+  release(); assert.ok(!fs.existsSync(path.join(h, 'poller.lock')));
+  assert.equal(acquireLock(put(`${process.pid}-x`), soon, hour, yes), null, 'live owner kept');
+  assert.equal(acquireLock(put('not-a-pid'), soon, hour, yes), null, 'unknown owner kept');
+  // Owner let go and a new check took the lock between our read and our move: the new lock stays.
+  const r = put('1-x'); const swap = () => { fs.writeFileSync(path.join(r, 'poller.lock', 'owner.json'), JSON.stringify({ token: `${process.pid}-new`, at: soon.toISOString() })); return true; };
+  assert.equal(acquireLock(r, soon, hour, { ...yes, isDead: swap }), null); assert.equal(owner(r), `${process.pid}-new`);
+});
+
+test('lock: two takers of the same dead lock: the late one cannot remove the lock the first one just took', () => {
+  const at = T('2026-12-13T01:32:11Z'); const soon = T('2026-12-13T01:35:00Z'); const hour = 55 * 60 * 1000;
+  const h = home(); fs.mkdirSync(path.join(h, 'poller.lock')); fs.writeFileSync(path.join(h, 'poller.lock', 'owner.json'), JSON.stringify({ token: '1-x', at: at.toISOString() }));
+  let first = null; // the first taker completes after the second has read the owner and before it moves anything
+  const second = acquireLock(h, soon, hour, { isDead: () => true, takeOverDead: () => { first ??= acquireLock(h, soon, hour, { isDead: () => true, takeOverDead: () => true }); return true; } });
+  assert.ok(first, 'first taker holds it'); assert.equal(second, null, 'second backs off');
+  const owner = fs.readFileSync(path.join(h, 'poller.lock', 'owner.json'), 'utf8'); assert.doesNotMatch(owner, /"1-x"/);
+  first(); assert.ok(!fs.existsSync(path.join(h, 'poller.lock')), 'and the first can still release it');
+});
+
+test('lock: several real processes racing for one dead lock: exactly one gets it', async () => {
+  const h = home(); fs.mkdirSync(path.join(h, 'poller.lock')); fs.writeFileSync(path.join(h, 'poller.lock', 'owner.json'), JSON.stringify({ token: `${spawnSync(process.execPath, ['-e', '']).pid}-x`, at: new Date().toISOString() }));
+  const go = Date.now() + 2500;
+  const code = `import { acquireLock } from ${JSON.stringify(new URL('../poller.js', import.meta.url).href)};
+    while (Date.now() < ${go}); const l = acquireLock(${JSON.stringify(h)}, new Date(), 3600000, { takeOverDead: () => true });
+    console.log(l ? 'GOT' : 'no'); setTimeout(() => {}, 4000);`;
+  const out = await Promise.all([1, 2, 3, 4].map(() => new Promise((res) => { const p = spawn(process.execPath, ['--input-type=module', '-e', code]); let s = ''; p.stdout.on('data', (d) => { s += d; }); p.on('close', () => res(s.trim())); })));
+  assert.deepEqual(out.sort(), ['GOT', 'no', 'no', 'no']);
 });
