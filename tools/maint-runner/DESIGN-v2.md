@@ -55,8 +55,8 @@ maintenance is owner-signed, but signed once per operation, not once per run.
 Standing policy (`museops-policy` namespace, owner-signed once, admin-only `trust\standing-policy.json` + `.sig`): hosts
 (`pcs`), identities (`reviewers`: key principal -> `{identity, host}`), `reviewers_required`, repos, `max_runs`,
 `max_validity_days`, and `operations`: `{ interpreter, steps: {preflight|null, entry, verify, rollback|null},
-args: [literal strings], max_timeout_min }`. No operation may name the protected configuration (Claude settings files, the
-approval pin, the bypass mode, the drift checker, or an 8.3 `~` short name), in its name or its literal arguments. A policy window or job window that does not parse is refused (no NaN comparisons).
+args: [literal strings], max_timeout_min }`. There are no name lists: what keeps ROUTINE away from the protected
+configuration is the OS boundary (4.5). A policy window or job window that does not parse is refused (no NaN comparisons).
 
 Rules in code: author verified (`museops-author`); reviews verified (`museops-review`), distinct keys, never the author, and
 for ROUTINE a different identity AND a different host than the author, each identity counted once; floor of one review.
@@ -86,6 +86,18 @@ Defaults and hard maximums (runner `policy.json` `statement_limits`, admin-only)
 hard maximum 732; `allow_unlimited_runs` default true; `period_days` 0-366; `max_runs` 0-100000. Runs are charged once
 per run id with a timestamp (`grants.json` `runs: [{id, at}]`); the verifier gets the count inside the current window.
 ROUTINE statements additionally stay inside the standing policy's own `max_runs` and `max_validity_days`.
+
+### 4.5 The ROUTINE boundary is the OS (N2, PC2 decision under the owner directive 12-12)
+A ROUTINE job runs ONLY as the job account. Pinned bytes and exact arguments say WHAT runs; the OS says what it can reach.
+Setup step 8 PROVES, by an effective-access check that fails closed (`production.js --check-boundary`; `trust.js
+jobAccessProblems`: every Allow ACE for the job SID or any group in its token, minus its Deny ACEs; an unreadable ACL or a
+job-owned object is a failure), that the job account has:
+- NO read and NO write on the owner profile `C:\Users\<owner>` (which holds `.claude\settings*.json` and the approval pin),
+  the trust store, the runner policy, `allowed_signers`, the standing policy and the secure journal;
+- NO write on the runner code (it must READ the step shim to run a step; the code is public, so reading it reveals nothing).
+The proof is re-run at every host start; if it fails, the host is quarantined: no NEW jobs, recovery continues. SYSTEM jobs
+exist only under an owner-signed statement; for those the boundary is the owner's signature plus the mandatory post-check
+and rollback (6). The trust folder now grants the owner (not Authenticated Users) read.
 
 ### 4.4 What this design does NOT protect against (stated plainly)
 - An **elevated agent on a PC** (Administrator or SYSTEM) can rewrite that PC's trust store, policy, standing policy and
@@ -292,9 +304,14 @@ deleted (unused); `employer-roots.js` kept (setup uses it); `reviewers_required`
 
 | Finding | Cut | Test |
 |---|---|---|
-| N2 | arguments are exact literals pinned in the policy; all pattern/blacklist code deleted | routine: "anything that is not exactly...", "standing policy rules" |
+| N2 | arguments are exact literals; pattern AND name-list code deleted (K1); boundary = OS, proven at setup and every host start (4.5) | routine: "anything that is not exactly...", "standing policy rules" |
 | R2 | one fixed staged name per interpreter (`<phase>.cjs/.ps1/.py/.sh`) | routine: "R2: interpreter AND loader..." |
 | N8 | post-check on every terminal path; failure = alert + quarantine; missing checker holds new jobs, never recovery | postcheck: "missing checker...", "N8: ... every terminal path", "still failing after the rollback" |
 | N6 | unreadable journal folder is fatal | host: "N6: a journal folder that cannot be enumerated..." |
 | N5 | key proven by nonce challenge against the pinned key; SYSTEM-read exception deleted | setup: "N5 + N9"; trust: "key protection" |
 | N9 | job account = `museops-job-` + first 8 characters of the host name (fits the 20-character limit for any policy host name) | setup: "N5 + N9" (host BUILD-07) |
+
+Round 6 (after Codex round 5): K3 alerts are best-effort and written only after the final journal state (a failed write is
+logged as `outbox-write-failed`); K5 the challenge requires an OpenSSH private key FILE and runs ssh-keygen with the agent
+unreachable, and the pinned-key lookup is exact and case-sensitive; S1 the quarantine gate is re-checked at the commitment
+point before a run is created.

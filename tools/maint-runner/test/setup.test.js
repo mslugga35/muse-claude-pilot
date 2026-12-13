@@ -140,6 +140,10 @@ test('N5 + N9: a host named BUILD-07; a signing key must bind to a pinned key, b
   const r3 = setup(tmpDir('s9'), `-OwnerPublicKey '${o}' -ReviewerKeys @{ 'reviewer-pc1' = '${a}'; 'reviewer-b07' = '${b}' } -StandingPolicyFile '${sp}' -SigningKeys @{ '${fake}' = '${me}' }`, { machine: 'BUILD-07' });
   assert.equal(r3.code, 1); assert.match(r3.out, /impostor : the private key does not prove possession of the pinned key for reviewer-b07/);
   assert.match(r3.out, /reviewer reviewer-b07 signs on BUILD-07/, 'not bound');
+  // K5: a PUBLIC key handed over as the key file (ssh-keygen would ask the agent) is refused: only a private key file proves
+  const pubOnly = path.join(k, 'pubonly'); fs.writeFileSync(pubOnly, `${b}\n`); fs.writeFileSync(`${pubOnly}.pub`, `${b}\n`);
+  const r4 = setup(tmpDir('s10'), `-OwnerPublicKey '${o}' -ReviewerKeys @{ 'reviewer-pc1' = '${a}'; 'reviewer-b07' = '${b}' } -StandingPolicyFile '${sp}' -SigningKeys @{ '${pubOnly}' = '${me}' }`, { machine: 'BUILD-07' });
+  assert.match(r4.out, /pubonly : the private key does not prove possession/);
   fs.rmSync(k, { recursive: true, force: true });
 });
 

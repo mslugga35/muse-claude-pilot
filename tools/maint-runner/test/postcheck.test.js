@@ -112,3 +112,20 @@ test('post-check still failing after the rollback: rolled back, owner alerted, n
   assert.equal((await cycle(h.deps)).quarantined, true, 'no new job while the check fails');
   h.cleanup();
 });
+
+test('K3: a failing alert/outbox write never blocks the final state (written AFTER the journal; logged)', { skip }, async () => {
+  const repo = fakeRepo({ 'jobs/entry.js': SCRIPTS.entry, 'jobs/verify.js': SCRIPTS.verify, 'jobs/rollback.js': SCRIPTS.rollback });
+  const h = harness(kr, repo); const m = tmpDir('m');
+  h.postCheck.result = (run) => (run ? { ok: false, reason: 'drift check failed (exit 2)' } : { ok: true });
+  h.drop(request(kr, statement(repo.files(), { args: [m] }), { id: 'req-pc-k301' }));
+  // the outbox becomes unwritable once the request is ingested
+  const real = h.deps.dirs.outbox; const blocked = path.join(h.root, 'outbox-is-a-file'); fs.writeFileSync(blocked, 'x');
+  h.deps.dirs = { ...h.deps.dirs, outbox: path.join(blocked, 'sub') };
+  await cycle(h.deps);
+  const runs = fs.readdirSync(path.join(h.dirs.secure, 'runs'));
+  const run = JSON.parse(fs.readFileSync(path.join(h.dirs.secure, 'runs', runs[0], 'run.json'), 'utf8'));
+  assert.equal(run.state, 'rolled-back'); assert.equal(run.close.done, true, 'the close completed although no alert could be written');
+  assert.ok(h.audit().some((e) => e.event === 'outbox-write-failed'), 'the failed notification is logged');
+  assert.ok(real);
+  h.cleanup();
+});

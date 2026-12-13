@@ -9,8 +9,8 @@
 // There is no path list and no script-text scanning: what a ROUTINE job can do is exactly what the owner pinned.
 import { parseJson } from './canon.js';
 
-/** The protected Claude configuration. No operation and no ROUTINE argument may name it (it can only change PRIVILEGED). */
-export const PROTECTED_CONFIG = /\.claude([\\/]|$)|settings(\.local)?\.json|permissions-approved|bypassPermissions|permissions-drift/i; // protected-config-pattern
+// The protected Claude configuration (settings, approval pin) is guarded by the OS, not by name checks (N2, DESIGN 4.5): a
+// ROUTINE job runs only as the job account, which setup and every host start prove can neither read nor write it.
 
 export const HOST = /^[A-Za-z0-9][A-Za-z0-9-]{1,31}$/;
 export const INTERPRETERS = Object.freeze(['node', 'powershell', 'python', 'bash']);
@@ -26,10 +26,9 @@ export const STEPS = Object.freeze(['preflight', 'entry', 'verify', 'rollback'])
 const POLICY_KEYS = ['kind', 'seq', 'pcs', 'not_before', 'expires', 'reviewers', 'reviewers_required', 'allowed_repos', 'max_runs', 'max_validity_days', 'operations'];
 const OP_KEYS = ['interpreter', 'steps', 'args', 'max_timeout_min'];
 
-/** The operation's arguments: EXACT literal strings pinned by the owner (no patterns), never naming the protected config. */
+/** The operation's arguments: EXACT literal strings pinned by the owner (no patterns, no name lists). */
 function argProblems(k, args) {
-  if (!Array.isArray(args) || args.length > 16 || args.some((a) => typeof a !== 'string' || !a.length || a.length > 1024 || /[\x00-\x1f]/.test(a))) return [`operations.${k}.args must be a list (max 16) of literal strings`];
-  return args.some((a) => PROTECTED_CONFIG.test(a) || a.includes('~')) ? [`operations.${k}.args may not name the protected configuration`] : [];
+  return !Array.isArray(args) || args.length > 16 || args.some((a) => typeof a !== 'string' || !a.length || a.length > 1024 || /[\x00-\x1f]/.test(a)) ? [`operations.${k}.args must be a list (max 16) of literal strings`] : [];
 }
 
 /** Shape of the standing policy. Returns [] when valid. */
@@ -49,7 +48,7 @@ export function standingPolicyProblems(p) {
   const ops = p.operations;
   if (!ops || typeof ops !== 'object' || Array.isArray(ops) || !Object.keys(ops).length) { e.push('operations'); return e; }
   for (const [k, o] of Object.entries(ops)) {
-    if (!/^[a-z][a-z0-9-]{2,40}$/.test(k) || PROTECTED_CONFIG.test(k) || !exactKeys(o, OP_KEYS)) { e.push(`operations.${k} must have exactly ${OP_KEYS.join(', ')}`); continue; }
+    if (!/^[a-z][a-z0-9-]{2,40}$/.test(k) || !exactKeys(o, OP_KEYS)) { e.push(`operations.${k} must have exactly ${OP_KEYS.join(', ')}`); continue; }
     if (!INTERPRETERS.includes(o.interpreter)) e.push(`operations.${k}.interpreter`);
     if (!int(o.max_timeout_min, 1, 240)) e.push(`operations.${k}.max_timeout_min`);
     const s = o.steps;

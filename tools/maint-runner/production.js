@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseJson } from './canon.js';
-import { readAcl, aclProblems, loadAllowedSigners, sshVerify, verifyOwnerStatement, icaclsApplier, defaultPowershell } from './trust.js';
+import { readAcl, aclProblems, jobAccessProblems, loadAllowedSigners, sshVerify, verifyOwnerStatement, icaclsApplier, defaultPowershell } from './trust.js';
 import { scheduledTaskExecutor } from './executor.js';
 import { fetchRepoFile, defaultInterpreters } from './host.js';
 import { LOADER_ENV } from './approvals.js';
@@ -55,6 +55,25 @@ function dpapiSecrets(store) {
   };
 }
 
+/**
+ * The ROUTINE boundary is the OS (N2, DESIGN 4.5): the job account may neither read nor write the owner's profile (which
+ * holds the Claude settings and the approval pin), the trust store, the policy, the standing policy or the journal, and
+ * may not write the runner's code (it must read the step shim to run a step; that code is public). Fail closed.
+ */
+export function boundaryTargets(policy, policyFile) {
+  const t = [
+    { path: policy.post_check.profile, deny: 'rw', label: 'owner profile' },
+    { path: path.dirname(policyFile), deny: 'rw', label: 'trust folder' },
+    { path: policyFile, deny: 'rw', label: 'runner policy' },
+    { path: policy.allowed_signers, deny: 'rw', label: 'allowed_signers' },
+    { path: policy.dirs.secure, deny: 'rw', label: 'secure journal' },
+    { path: HERE, deny: 'w', label: 'runner code folder' },
+    ...APP_FILES.map((f) => ({ path: path.join(HERE, f), deny: 'w', label: f })),
+  ];
+  if (policy.standing_policy) t.push({ path: policy.standing_policy, deny: 'rw', label: 'standing policy' }, { path: `${policy.standing_policy}.sig`, deny: 'rw', label: 'standing policy signature' });
+  return t;
+}
+
 export function productionDeps(policyFile) {
   let policy;
   try { policy = parseJson(fs.readFileSync(policyFile)); } catch (e) { return { ok: false, reason: `policy unreadable: ${e.message}` }; }
@@ -93,7 +112,18 @@ export function productionDeps(policyFile) {
       fetchRepo: (r, c, f) => fetchRepoFile(r, c, f), secrets: dpapiSecrets(policy.secret_store), applyAcl: icaclsApplier(),
       interp: { ...defaultInterpreters(), ...(policy.interpreters || {}), node: policy.node },
       // An unsafe or missing checker never stops recovery: it fails every post-check, which holds NEW jobs (quarantine).
+      // re-proven at every host start; a failure holds NEW jobs (quarantine), never recovery
+      boundaryProblems: jobAccessProblems(boundaryTargets(policy, policyFile), policy.job_sid),
       postCheck: checkerProblems.length ? () => ({ ok: false, reason: checkerProblems.join('; ') }) : makePostCheck(policy.post_check, { node: policy.node }),
     },
   };
+}
+
+// CLI (setup step 8): node production.js --check-boundary <policy.json>   exit 0 = the job account is outside the boundary.
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv[2] === '--check-boundary') {
+  let policy;
+  try { policy = parseJson(fs.readFileSync(process.argv[3])); } catch (e) { console.log(`UNPROVEN: policy unreadable (${e.message})`); process.exit(3); }
+  const p = policyProblems(policy).length ? ['policy invalid'] : jobAccessProblems(boundaryTargets(policy, process.argv[3]), policy.job_sid);
+  console.log(p.length ? `UNPROVEN: ${p.join('; ')}` : 'ok: the job account cannot read or write the protected locations');
+  process.exitCode = p.length ? 3 : 0;
 }

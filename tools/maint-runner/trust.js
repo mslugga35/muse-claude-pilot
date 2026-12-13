@@ -134,6 +134,38 @@ export function readAcl(file, powershell = defaultPowershell()) {
   try { const o = JSON.parse(r.stdout); return { owner: o.owner, rules: Array.isArray(o.rules) ? o.rules : o.rules ? [o.rules] : [] }; } catch { return null; }
 }
 
+// ---------- the ROUTINE boundary: the OS (N2) ----------
+/**
+ * Every SID in a job-account token that an ACE could name: the account itself plus the well-known groups a standard user
+ * running as an S4U batch task carries. An ACE for any of them counts as the job's.
+ */
+export const JOB_TOKEN_SIDS = Object.freeze(['S-1-1-0', 'S-1-5-32-545', 'S-1-5-11', 'S-1-5-3', 'S-1-5-4', 'S-1-2-0', 'S-1-2-1', 'S-1-5-15', 'S-1-5-113', 'S-1-5-32-546']);
+const READ_BITS = 0x1 | 0x8 | 0x20 | 0x10000000 | 0x80000000 | 0x20000000; // ReadData/List, ReadEA, Execute/Traverse, GENERIC_ALL/READ/EXECUTE
+/**
+ * Effective-access proof for the job account, fail closed: for each { path, deny: 'rw' | 'w' } the job may not hold the
+ * named rights through any Allow ACE (its own SID or a token group) that a Deny ACE does not fully cancel. An unreadable ACL
+ * is a problem. readAcl is injected (tests use a fake reader).
+ */
+export function jobAccessProblems(targets, jobSid, readAclFn = readAcl) {
+  const mine = new Set([jobSid, ...JOB_TOKEN_SIDS]);
+  const p = [];
+  for (const { path: f, deny, label = path.basename(f) } of targets) {
+    const acl = readAclFn(f);
+    if (!acl || !Array.isArray(acl.rules)) { p.push(`${label}: ACL unreadable (fail closed)`); continue; }
+    let allow = 0n; let denied = 0n;
+    for (const r of acl.rules) {
+      if (!mine.has(r.sid)) continue;
+      const bits = BigInt(Math.trunc(Number(r.rights) || 0)) & 0xFFFFFFFFn;
+      if (r.type === 'Deny') denied |= bits; else if (r.type === 'Allow') allow |= bits;
+    }
+    const eff = allow & ~denied;
+    if (mine.has(acl.owner)) p.push(`${label}: owned by a job-account SID (implicit WRITE_DAC)`);
+    if (deny.includes('w') && (eff & BigInt(WRITE_MASK)) !== 0n) p.push(`${label}: the job account can WRITE it`);
+    if (deny.includes('r') && (eff & BigInt(READ_BITS)) !== 0n) p.push(`${label}: the job account can READ it`);
+  }
+  return p;
+}
+
 // ---------- per-run folder plans (applied with icacls by the host; tests check the plan) ----------
 const A = `*${SID.ADMINS}:(OI)(CI)F`; const S = `*${SID.SYSTEM}:(OI)(CI)F`;
 /**

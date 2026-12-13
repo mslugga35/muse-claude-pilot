@@ -16,7 +16,7 @@ const RUNTIME = fs.readdirSync(path.join(HERE, '..')).filter((f) => /\.(js|ps1|j
 test('no runner file refers to the Claude settings, the bypass setting or the approval pin', () => {
   assert.ok(RUNTIME.includes('host.js') && RUNTIME.includes('setup-runner.ps1'));
   for (const f of RUNTIME) {
-    // the one allowed mention: policy.js's pattern that makes any job naming the protected configuration PRIVILEGED
+    // the one allowed mention: postcheck.js's comparison with the bypass mode (the mandatory post-check)
     const t = fs.readFileSync(path.join(HERE, '..', f), 'utf8').split('\n').filter((l) => !l.includes('// protected-config-pattern')).join('\n');
     for (const re of [/\.claude/i, /settings(\.local)?\.json/i, /permissions-approved/i, /bypassPermissions/i, /permissions-drift/i]) assert.ok(!re.test(t), `${f} mentions ${re}`);
   }

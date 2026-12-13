@@ -121,9 +121,12 @@ function ingest(j, d) {
   return n;
 }
 
-function writeOutbox(d, name, data) {
+/** Notifications are best-effort (K3): the journal is the record; a failed outbox write is logged and never blocks. */
+function writeOutbox(d, name, data, j = null) {
   if (!d.dirs.outbox) return;
-  writeAtomic(path.join(d.dirs.outbox, `${name}.json`), redactWith({})(JSON.stringify({ machine: d.policy.machine, ...data }, null, 1)));
+  try { writeAtomic(path.join(d.dirs.outbox, `${name}.json`), redactWith({})(JSON.stringify({ machine: d.policy.machine, ...data }, null, 1))); } catch (e) {
+    try { j?.audit('outbox-write-failed', { name, error: String(e.message).slice(0, 120) }); } catch { /* the journal itself decides */ }
+  }
 }
 
 // ---------- request outcomes ----------
@@ -147,7 +150,7 @@ function applyDisposition(j, d, id, disp, key, outboxExtra = {}) {
   const patch = { state: disp.state, code: disp.code ?? null, reason: disp.reason };
   for (const k of ['retries', 'next_at', 'finished_at']) if (disp[k] !== undefined) patch[k] = disp[k];
   j.updateRequest(id, patch, { event: disp.state, code: disp.code ?? null, key });
-  if (disp.outbox) writeOutbox(d, id, { request_id: id, state: disp.state, code: disp.code ?? null, reason: disp.reason, finished_at: disp.finished_at, ...outboxExtra });
+  if (disp.outbox) writeOutbox(d, id, { request_id: id, state: disp.state, code: disp.code ?? null, reason: disp.reason, finished_at: disp.finished_at, ...outboxExtra }, j);
 }
 /** Until when an outside outage is retried for free: the (unverified) statement expiry, never more than 30 days. */
 function retryUntil(j, req) {
@@ -197,6 +200,8 @@ async function start(j, d, req) {
   const t = j.now().getTime();
   if (t >= Date.parse(st.expires)) return settle(j, d, req, fail('EXPIRED', 'the statement expired before the run could start'));
   if (t < Date.parse(st.not_before)) return settle(j, d, req, { ...fail('NOT_YET_VALID', 'not yet valid'), next_at: st.not_before });
+  // S1: the gate again at the commitment point (verification and fetching may have taken a while).
+  if (!gate(j, d).ok) return settle(j, d, req, fail('BUSY', 'quarantined: the boundary proof or the post-check fails; held until it passes'));
   // Create the run in state "preparing": everything recovery needs is written before anything else changes.
   const runId = `${id}-a${attempt}`;
   const runDir = path.join(d.dirs.runs, runId);
@@ -374,7 +379,16 @@ function postCheck(j, d, run) {
   try { r = typeof d.postCheck === 'function' ? d.postCheck(run) : { ok: false, reason: 'no post-check is configured' }; } catch (e) { r = { ok: false, reason: `post-check crashed (${String(e.message).slice(0, 80)})` }; }
   if (!r || r.ok !== true) r = { ok: false, reason: r?.reason || 'post-check did not pass' };
   j.audit('post-check', { run_id: run ? run.run_id : null, ok: r.ok, reason: r.reason });
-  if (!r.ok) writeOutbox(d, run ? `${run.request_id}.alert` : 'quarantine.alert', { request_id: run?.request_id ?? null, run_id: run?.run_id ?? null, job_id: run?.job_id ?? null, alert: 'post-check failed (Bypass Permissions or the permission drift check): no new jobs until it passes', reason: r.reason });
+  return r; // a run's alert is written by its close, AFTER the final state is saved (K3)
+}
+/**
+ * The gate before a NEW job (quarantine): the OS boundary proof (production: deps.boundaryProblems, computed at host
+ * start) and the post-check must both pass. Failure holds new jobs only; recovery never waits on it.
+ */
+function gate(j, d) {
+  const b = Array.isArray(d.boundaryProblems) ? d.boundaryProblems : [];
+  const r = b.length ? { ok: false, reason: `OS boundary not proven: ${b.join('; ').slice(0, 300)}` } : postCheck(j, d, null);
+  if (!r.ok) writeOutbox(d, 'quarantine.alert', { alert: 'new jobs held (quarantine) until the boundary proof and the post-check pass', reason: r.reason }, j);
   return r;
 }
 
@@ -431,7 +445,7 @@ function applyClose(j, d, run) {
   if (!run.close.applied) {
     if (run.state === 'rollback-failed') j.disable(run.job_id, run.seq, run.reason);
     applyDisposition(j, d, run.request_id, disp, key, { run_id: run.run_id, job_id: run.job_id, seq: run.seq, class: run.cls, author: run.author, reviewers: run.reviewers });
-    if (alert) writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'needs the owner', state: run.state, reason: run.reason });
+    if (alert) writeOutbox(d, `${run.request_id}.alert`, { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, alert: 'needs the owner', state: run.state, reason: run.reason }, j);
     j.audit(disp.state === 'waiting' ? 'job-requeued' : 'job-finished', { request_id: run.request_id, run_id: run.run_id, job_id: run.job_id, state: run.state, reason: run.reason, key });
     run = j.updateRun(run.run_id, { close: { ...run.close, applied: true } });
   }
@@ -473,7 +487,7 @@ export async function cycle(d) {
       const req = j.nextReady();
       if (!req) break;
       // Quarantine gate: a NEW job starts only while the post-check passes (a missing checker holds new jobs too).
-      if (!postCheck(j, deps, null).ok) { j.audit('quarantined', { held: req.request_id }); summary.quarantined = true; break; }
+      if (!gate(j, deps).ok) { j.audit('quarantined', { held: req.request_id }); summary.quarantined = true; break; }
       summary.started += 1;
       try { await start(j, deps, req); } catch (e) {
         // an unexpected error before any run exists: typed and retried with the budget, never a stuck queue

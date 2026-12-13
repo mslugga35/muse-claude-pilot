@@ -176,7 +176,9 @@ $guards = @((Join-Path $guardBase 'node_modules'), (Join-Path (Split-Path (Split
 foreach ($g in $guards) { if (Test-Path -LiteralPath $g) { $bad += "$g already exists; it is not adopted (remove it, or check where it came from)" } }
 if ($StandingPolicyFile -and -not ((Test-Path -LiteralPath $StandingPolicyFile -PathType Leaf) -and (Test-Path -LiteralPath "$StandingPolicyFile.sig" -PathType Leaf))) { $bad += 'standing policy file and its .sig must both exist' }
 # Key protection (N5): every signing key on this host is bound to a pinned key and readable only by its own account.
-$pinned = @{}; foreach ($k in $keys.Keys) { $pinned[$keys[$k]] = $k }; if ($om -and $om.Success) { $pinned[$om.Groups[1].Value] = 'museops-owner' }
+# exact, case-SENSITIVE key text -> principal (base64 is case-sensitive; a PowerShell hashtable is not)
+$pinned = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+foreach ($k in $keys.Keys) { $pinned[$keys[$k]] = $k }; if ($om -and $om.Success) { $pinned[$om.Groups[1].Value] = 'museops-owner' }
 $bound = @()
 foreach ($kf in $SigningKeys.Keys) {
   $pub = "$kf.pub"
@@ -194,7 +196,12 @@ foreach ($kf in $SigningKeys.Keys) {
     # stdin from files: no passphrase prompt can hang setup, and the nonce bytes reach the verifier unchanged.
     # ($p.Handle is read at once: PowerShell 5.1 otherwise reports no ExitCode for a -PassThru process.)
     $run = { param($argv, $in) $p = Start-Process -FilePath $keygen -ArgumentList $argv -RedirectStandardInput $in -RedirectStandardOutput (Join-Path $cdir 'o') -RedirectStandardError (Join-Path $cdir 'e') -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(30000)) { $p.Kill(); return 1 }; $p.ExitCode }
-    $s1 = & $run @('-Y', 'sign', '-f', "`"$kf`"", '-n', 'museops-keyproof', "`"$nonce`"") $empty
+    # K5: the signature must come from THIS private key FILE: it must be an OpenSSH private key file (a public key would make
+    # ssh-keygen ask the agent), and the agent is unreachable for the child (SSH_AUTH_SOCK points nowhere).
+    $head = [IO.File]::ReadAllLines([string]$kf) | Select-Object -First 1
+    if ($head -cne ('-----BEGIN ' + 'OPENSSH PRIV' + 'ATE KEY-----')) { throw 'not an OpenSSH private key file' }
+    $savedSock = $env:SSH_AUTH_SOCK; $env:SSH_AUTH_SOCK = Join-Path $cdir 'no-agent'
+    try { $s1 = & $run @('-Y', 'sign', '-f', "`"$kf`"", '-n', 'museops-keyproof', "`"$nonce`"") $empty } finally { $env:SSH_AUTH_SOCK = $savedSock }
     $s2 = if ($s1 -eq 0) { & $run @('-Y', 'verify', '-f', "`"$(Join-Path $cdir 'signers')`"", '-I', $principal, '-n', 'museops-keyproof', '-s', "`"$nonce.sig`"") $nonce } else { 1 }
     $proved = ($s1 -eq 0) -and ($s2 -eq 0)
   } catch { $proved = $false } finally { Remove-Item -LiteralPath $cdir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -267,7 +274,8 @@ try {
   Invoke-Icacls @($secure, '/inheritance:r', '/grant:r', $A, $S)
   Save-Record $rec
   foreach ($d in 'trust', 'runs', 'inbox', 'outbox', 'secure\store-system', 'secure\employer-acl-backup') { New-Item -ItemType Directory -Force -Path (Join-Path $data $d) | Out-Null }
-  Invoke-Icacls @($trust, '/inheritance:r', '/grant:r', $A, $S, '*S-1-5-11:(OI)(CI)RX')
+  # the owner may read the trust store; the job account (and every other standard user) gets nothing (OS boundary, N2)
+  Invoke-Icacls @($trust, '/inheritance:r', '/grant:r', $A, $S, "*${ownerSid}:(OI)(CI)RX")
   Invoke-Icacls @((Join-Path $data 'runs'), '/inheritance:r', '/grant:r', $A, $S)
   Invoke-Icacls @((Join-Path $data 'inbox'), '/inheritance:r', '/grant:r', $A, $S, "*${ownerSid}:(OI)(CI)M")
   Invoke-Icacls @((Join-Path $data 'outbox'), '/inheritance:r', '/grant:r', $A, $S, "*${ownerSid}:(OI)(CI)RX")
@@ -339,6 +347,11 @@ try {
         if (-not $deny.Count) { throw "no DENY for $jobUser on $x" }
       }
     }
+    # N2: PROVE the OS boundary (effective access, fail closed): the job account cannot read or write the owner profile, the
+    # trust store, the policy or the journal, and cannot write the runner code. Otherwise the install fails.
+    $proof = & $NodeExe (Join-Path $app 'tools\maint-runner\production.js') --check-boundary $policyFile
+    if ($LASTEXITCODE -ne 0) { throw "OS boundary not proven: $proof" }
+    Write-Host "  $proof"
     Start-ScheduledTask -TaskName $taskName -TaskPath '\'
     $audit = Join-Path $secure 'audit.jsonl'
     $deadline = (Get-Date).AddSeconds(120)
