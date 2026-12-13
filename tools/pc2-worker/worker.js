@@ -10,7 +10,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
-import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope } from './isolation.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
@@ -328,18 +328,21 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         }
       } catch (e) {
         const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: e.message === LOST ? 'CLAIM_LOST' : 'SPAWN_FAILED' });
+        // Someone else has it: not a try of ours, so it costs no attempt.
+        if (e.message === LOST) { if (state.attempts?.[d.taskId]) s.attempts[d.taskId] = state.attempts[d.taskId]; else delete s.attempts[d.taskId]; }
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
         if (e.message !== LOST) try { // a refused task is blocked; any other trouble gives the task back to the shared queue
           const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
           if ([ALREADY, ISOLATED].includes(e.message)) await cw.blockTask(d.taskId, e.message);
-          else if (dev || isUnassigned(row)) await cw.releaseTask(d.taskId); // never for an assigned task: release drops its assignee
+          else if (isUnassigned(row)) await cw.releaseTask(d.taskId); // never for an assigned task: release drops its assignee
         } catch { /* the lease runs out by itself */ }
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
     const notices = cfg.reviewOnly && row ? runNotices({ board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
-    await notices?.ack(`picked up by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`);
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title) });
+    // Posted first, but a slow board may hold the work up by 5 seconds at most.
+    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via) });
     notices?.stop();
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
@@ -444,10 +447,10 @@ export function writeBoardMcpConfig(home) {
 }
 
 /** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
-export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '') {
+export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '', replyTo = '') {
   const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
   if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
-  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') + (replyTarget(replyTo) ? ` --reply-to "${replyTarget(replyTo)}"` : '') : ' --legacy'}`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   return file;
@@ -504,12 +507,12 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs })
   };
 }
 
-function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '' }) {
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '' }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
-  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
+  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
   const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general } : { unknownName }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];

@@ -520,12 +520,20 @@ export function workerWeekUse(state, now, cfg = WORKER_DEFAULTS) {
 
 // ---- Inactivity accounting (for the daily report) ----
 /** Extend the open inactivity period if the reason is unchanged (checks are cfg.checkIntervalMinutes apart), else start a new one. */
-/** Minutes ready work has been held back by a busy processor, without a run in between. */
+/**
+ * Minutes ready work has been held back by a busy processor, without a run in between. A low-memory check in between does not
+ * start the count again (the two alternate on a full PC); any other reason or a quiet gap of 25 minutes does.
+ */
 export function cpuWaitMinutes(state, now) {
-  const p = (state.periods || []).at(-1);
-  if (p?.reason !== 'CPU_BUSY' || now - Date.parse(p.to) > 25 * MIN) return 0;
-  const since = Math.max(Date.parse(p.from) || 0, ...(state.runs || []).slice(-1).map((r) => Date.parse(r.endedAt || r.startedAt) || 0));
-  return Math.max(0, (now - since) / MIN);
+  let from = null; let next = now;
+  for (const p of [...(state.periods || [])].reverse()) {
+    if (!['CPU_BUSY', 'LOW_MEMORY'].includes(p.reason) || next - Date.parse(p.to) > 25 * MIN) break;
+    if (p.reason === 'CPU_BUSY') from = Date.parse(p.from);
+    next = Date.parse(p.from);
+  }
+  if (!from) return 0;
+  const ran = (state.runs || []).slice(-1).map((r) => Date.parse(r.endedAt || r.startedAt) || 0);
+  return Math.max(0, (now - Math.max(from, ...ran)) / MIN);
 }
 
 export function recordSkip(state, reason, now) {

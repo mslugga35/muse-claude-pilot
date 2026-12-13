@@ -66,7 +66,7 @@ test('a review run reads only the repo its own task names', () => {
 
 test('the guard lets a run change only its own task, whatever a pull request says', () => {
   for (const action of ['get', 'list', 'status']) assert.equal(g('mcp__crosswalk__tasks', { action, id: 'other' }), false, action);
-  for (const action of ['claim', 'release', 'done', 'block']) {
+  for (const action of ['claim', 'done', 'block']) {
     assert.equal(g('mcp__crosswalk__tasks', { action, id: 'r1' }), false, action);
     for (const id of ['other', undefined, ['r1'], 'R1', '']) assert.equal(g('mcp__crosswalk__tasks', { action, id }), true, `${action} ${id}`);
     assert.equal(g('mcp__crosswalk__tasks', { action, id: '' }, {}), true, 'no task id given to the guard: nothing can be changed');

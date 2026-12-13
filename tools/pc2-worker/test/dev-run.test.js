@@ -200,7 +200,9 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
     reset(); await go({ refused: 'no changes' }, 'abc124');
     assert.deepEqual(log.at(-1), ['block', 'no changes']);
     reset(); broken = 'git clone failed'; await go({}, 'abc129');
-    assert.deepEqual([log.at(-1), spawned.length], [['release', 'abc129'], 0], 'given back when the copy fails'); broken = '';
+    assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim', 'prepare'], 0], 'an assigned task keeps its assignee when the copy fails: the lease just ends');
+    reset(); broken = 'git clone failed'; await go({}, 'abc131', undefined, { for: '' });
+    assert.deepEqual([log.at(-1), spawned.length], [['release', 'abc131'], 0], 'a shared-queue task is given back'); broken = '';
     reset(); details = 'Update the WJG form'; await go({}, 'abc130');
     assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim', 'block'], 0], 'employer text in the details'); details = 'More';
     reset(); yours = false; await go({}, 'abc125');
@@ -209,7 +211,9 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
     reset(); await go({}, 'abc126', '[REVIEW] mslugga35/thehiddenbag#3 @abcdef1', { for: '' });
     assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim'], 0], 'an unassigned review is claimed by code too');
     reset(); await go({}, 'abc127', '[REVIEW] mslugga35/thehiddenbag#3 @abcdef1');
-    assert.deepEqual([log, spawned.length], [[], 1], 'an assigned review starts as before');
+    assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim'], 0], 'so is an assigned one: somebody else holds it');
+    reset(); yours = true; await go({}, 'abc128', '[REVIEW] mslugga35/thehiddenbag#3 @abcdef1');
+    assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim'], 1], 'and starts when the claim is ours'); yours = false;
     reset(); delete process.env.MUSE_WORKER_CONFIG_DIR; await go({}, 'abc128');
     assert.equal(spawned.length, 0, 'a project list in the worker\'s own folder never counts');
   } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }

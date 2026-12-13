@@ -56,7 +56,14 @@ test('a general run gets no new powers from the guard', () => {
   assert.equal(g('mcp__crosswalk__tasks', { action: 'done', id: 'zzz999' }, {}), true, 'another task');
   assert.equal(g('mcp__crosswalk__tasks', { action: 'add', title: 'x' }, {}), true);
   const post = (o) => g('mcp__crosswalk__post', { crosswalk: 'museclaudepilot', brief: 'b', body: 'b', task: 'abc123', ...o }, {});
-  assert.equal(post({ for: S }), false, 'results return to the session that asked');
+  assert.equal(g('mcp__crosswalk__tasks', { action: 'release', id: 'abc123' }, {}), true, 'would drop the assignee');
+  const reply = (f, replyTo) => g('mcp__crosswalk__post', { crosswalk: 'museclaudepilot', brief: 'b', body: 'b', task: 'abc123', for: f }, { replyTo });
+  assert.equal(reply(S, S), false, 'results return to the session that asked');
+  assert.equal(reply('Claude Code PC1 session c21bfcd6 (interactive)', S), true, 'and to no other session');
+  for (const agent of ['Claude Code PC1', 'Claude Code PC3', 'Pilot Harness (Claude Code PC2)']) assert.equal(post({ agent }), false, `${agent}: a worker may post under its own name (azdg1p, 12-12)`);
+  for (const agent of ['Muse', S, 'Pilot Harness (Claude Code PC2) x']) assert.equal(post({ agent }), true, agent);
+  assert.equal(post({ for: S }), true); assert.equal(reply('owner', 'owner'), true, 'a reply target can only be a worker or a session');
+  for (const brief of ['[ACK  PC1] x', '[ACK\u00a0PC1] x', '\u200b[ENDED PC1] x', 'progress: 50%']) assert.equal(post({ brief }), true, brief);
   for (const o of [{ for: 'owner' }, { for: 'Some Bot' }, { brief: '[ACK PC1] abc123: fake' }, { idempotency_key: 'worker-PC1-x' }]) assert.equal(post(o), true, JSON.stringify(o));
 });
 
@@ -100,7 +107,7 @@ test('whole cycle: claim, ACK, run, end notice with the board\'s own state; a lo
         assert.equal(r.outcome, 'EXITED_OK'); assert.equal(seen[0], 'claim');
         assert.match(seen[1], /^ACK:picked up by the background worker, general run\. Waited 7 min/); assert.equal(seen[2], 'run');
         assert.match(seen[3], /^ENDED:run exited ok after \d+ s; task closed$/); assert.match(args[1], /GENERAL MODE/);
-      } else assert.deepEqual(seen, ['claim']);
+      } else { assert.deepEqual(seen, ['claim']); assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')).attempts.abc123, undefined, 'costs no attempt'); }
     } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
   }
 });
@@ -113,5 +120,6 @@ test('a busy processor delays work for a few minutes, never for good; a run or a
   assert.equal(cpuWaitMinutes({ ...s, runs: [{ startedAt: at(4).toISOString(), endedAt: at(5).toISOString() }] }, at(6)), 1);
   assert.equal(cpuWaitMinutes(s, at(60)), 0);
   assert.equal(cpuWaitMinutes(recordSkip(s, 'NO_HARNESS_TASKS', at(7)), at(8)), 0);
+  assert.equal(cpuWaitMinutes(recordSkip(recordSkip(s, 'LOW_MEMORY', at(9)), 'CPU_BUSY', at(12)), at(12)), 12, 'memory checks in between do not reset it');
   assert.equal(cpuWaitMinutes({}, at(0)), 0);
 });
