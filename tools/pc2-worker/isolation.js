@@ -130,7 +130,10 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
     if (/\[DAILY|daily-worker-summary/i.test(`${input.brief} ${input.body}`) || /^\s*(daily|worker)-/i.test(String(input.idempotency_key ?? ''))) return 'only the worker itself posts the daily numbers';
     const plain = (s) => String(s ?? '').normalize('NFKC').replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ');
     if (/^[^\p{L}\p{N}]*(ACK|PROGRESS|ENDED)\b/iu.test(plain(input.brief)) || /Posted by the worker itself/i.test(plain(input.body))) return 'only the worker itself posts pickup, progress and end notices';
-    if (input.crosswalk !== 'museclaudepilot' || Object.keys(input).some((k) => !POST_KEYS.includes(k))) return 'plain posts to museclaudepilot only';
+    // Names the field: without it a run that only added a stray "action" could not correct itself and gave its finished work up (2026-12-13).
+    const extra = Object.keys(input).filter((k) => !POST_KEYS.includes(k));
+    if (extra.length) return `plain posts to museclaudepilot only. Post again without ${extra.slice(0, 5).map((k) => `"${k.replace(/[^\w-]/g, '').slice(0, 30)}"`).join(', ')}; allowed fields: ${POST_KEYS.join(', ')}`;
+    if (input.crosswalk !== 'museclaudepilot') return 'plain posts to museclaudepilot only: set crosswalk to "museclaudepilot"';
     if (input.agent !== undefined && !(typeof input.agent === 'string' && /^(claude code pc\d{1,2}|pilot harness \(claude code pc2\))$/i.test(input.agent) && (!self || input.agent.toLowerCase() === self.toLowerCase()))) return 'a post may only carry the worker\'s own name';
     // The worker reads its own posts as the state of the tasks their first line names, so a run may name no other open task there.
     if (/T-\d{8}-\d{2}/i.test(plain(input.brief))) return 'the first line may name no T-... task alias: put it in the body';
