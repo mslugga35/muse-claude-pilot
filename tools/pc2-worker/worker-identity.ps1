@@ -226,6 +226,13 @@ $reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Tes
 if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json }
 elseif ($NoDenyList) { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny) and -NoDenyList: excluded private repositories will NOT be checked." -ForegroundColor Yellow }
 else { throw "No repos-deny.json ($liveDeny or $seedDeny). Add one, or run again with -NoDenyList to accept that excluded private repositories are not checked. Nothing changed." }
+# Reviewed allowlist of loopback TCP listeners (PC1 2026-12-13): same place and seed as repos.json, but admin-only (the
+# owner gets no write grant) and no opt-out. The proof fails on any loopback listener it does not cover.
+$liveAllow = Join-Path $base 'loopback-allowlist.json'
+$seedAllow = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\loopback-allowlist.json'
+$allowSrc = if (Test-Path -LiteralPath $liveAllow) { $liveAllow } elseif (Test-Path -LiteralPath $seedAllow) { $seedAllow } else { throw "No loopback-allowlist.json ($liveAllow or $seedAllow). Stage the reviewed list with install-safe.ps1 -StagedLoopback. Nothing changed." }
+$allowText = [IO.File]::ReadAllText($allowSrc)
+$null = Read-LoopbackAllowlist $allowSrc
 # The deny list is checked against the GitHub token only by a full install (identity-child.ps1). -Update keeps the token, so it
 # refuses a deny list that differs from the one last checked (hash kept in $base, which only admins can write).
 # Hash of the bytes written to the live file below (WriteAllText = UTF-8 without BOM).
@@ -326,6 +333,7 @@ try {
     [IO.File]::WriteAllText($liveDeny, $reposDeny)
     icacls $liveDeny /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
   }
+  [IO.File]::WriteAllText($liveAllow, $allowText)
 
   # Runs one of the constant setup scripts AS the worker; data lines go to its stdin.
   function As-Worker([string]$file, [string[]]$argv = @(), [string[]]$stdin = @()) {
@@ -491,15 +499,17 @@ try {
   }
   $lines = @($r.out -split "`r?`n" | Where-Object { $_ })
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
-  # Local service ports: LOOPBACK-OPEN and LOOPBACK-UNPROBED fail; LOOPBACK-HEALTH/CHECKED are shown below. Every address
+  # Local service ports: LOOPBACK-OPEN, LOOPBACK-UNPROBED and LOOPBACK-APPS-DOWN (apps not running) fail; LOOPBACK-HEALTH/CHECKED are shown below. Every address
   # bound to the ports (listed here, as admin) must have its LOOPBACK-CHECKED line from the worker, or the proof fails.
-  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|LOOPBACK-APPS-DOWN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
   try {
-    $lbV4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
-    $lbV6 = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
-    $lbTargets = Get-LoopbackTargets -Listeners (Get-LoopbackListeners) -LocalIPv4 $lbV4 -LocalIPv6 $lbV6 -ServeHost ${function:Get-TailscaleServeHost}
+    $lbTargets = Get-LoopbackMachineTargets
     foreach ($m in @(Get-LoopbackMissing $lines $lbTargets)) { $bad += "local service address not probed by the worker: $m" }
   } catch { $bad += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
+  try {
+    $allowEntries = Read-LoopbackAllowlist $liveAllow
+    foreach ($v in @(Get-LoopbackAllowlistViolations (Get-LocalLoopbackListeners) $allowEntries)) { $bad += "loopback listener not on the reviewed allowlist ($liveAllow): $v" }
+  } catch { $bad += "loopback allowlist check failed: $($_.Exception.Message)" }
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
   if ($sharedCache.Count -and @($cacheProbes | Where-Object { $_ -like 'write|*' }).Count -lt 1) { $bad += 'shader cache set aside without a full-path write probe' }
   if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }

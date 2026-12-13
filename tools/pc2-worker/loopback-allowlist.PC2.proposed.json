@@ -1,0 +1,15 @@
+{
+  "status": "PROPOSED for PC1 review, 2026-12-13. Taken from the live PC2 listeners (127.x, ::1, 0.0.0.0, ::). Stage the reviewed copy with install-safe.ps1 -StagedLoopback ... -ExpectLoopbackHash ...",
+  "entries": [
+    { "ports": [3010, 3020, 3030], "process": ["wslrelay"], "why": "Dossier apps in WSL Docker; auth-probed by identity-proof step 5 (3030 = dossier-cc)" },
+    { "ports": [3306], "process": ["wslrelay"], "why": "MariaDB in WSL, password required" },
+    { "ports": [42581], "process": ["wslrelay"], "why": "containerd in WSL" },
+    { "ports": [135], "process": ["svchost"], "why": "Windows RPC endpoint mapper (RpcSs/RpcEptMapper)" },
+    { "ports": [445], "process": ["System"], "why": "Windows SMB server" },
+    { "ports": [5357], "process": ["System"], "why": "Windows Web Services on Devices (http.sys)" },
+    { "ports": [5040], "process": ["svchost"], "why": "Windows Connected Devices Platform (CDPSvc)" },
+    { "ports": [29678], "process": ["SurfaceBroker"], "why": "Surface experience service (OEM); review" },
+    { "ports": [49154], "process": ["qcdpps"], "why": "Qualcomm platform service (OEM, ARM64); review" },
+    { "range": [49152, 65535], "process": ["lsass", "wininit", "services", "spoolsv", "svchost"], "why": "Windows dynamic RPC ports (seen 49664-49673; they move between boots). svchost here is broad; review" }
+  ]
+}

@@ -1,7 +1,7 @@
 # Runs AS the worker user (started by worker-identity.ps1). Proves the isolation with real attempts; prints one result per
 # line, and the admin script decides PASS/FAIL. stdin: one path per line that must be DENIED ("file|<path>" = open a file).
 # Args: -App <code dir> -Cfg <config dir> -ClaudeExe <path>
-# -LoopbackPortList overrides the local service ports (default 3010, 3020: $LoopbackPorts in proof-lib.ps1).
+# -LoopbackPortList overrides the local service ports (default 3010, 3020, 3030: $LoopbackPorts in proof-lib.ps1).
 param([string]$App, [string]$Cfg, [string]$ClaudeExe, [switch]$NoClaude, [string]$Paths, [int[]]$LoopbackPortList)
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
