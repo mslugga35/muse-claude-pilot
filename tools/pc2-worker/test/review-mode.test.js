@@ -148,6 +148,9 @@ test('a GitHub lookup that timed out is not reported as missing access, and late
   const r = await hideUnreachable([DEPLOY, REVIEW, row('r2', '[REVIEW] mslugga35/y#2 @abcdef1')], cfg, async (repo) => { seen.push(repo); return 'timeout'; });
   assert.deepEqual([r.hidden, r.slow, seen], [[], ['r1', 'r2'], ['x']]);
   assert.ok(!r.rows.some((t) => ['r1', 'r2'].includes(t.id)), 'not started while access is unknown');
+  const many = Array.from({ length: 8 }, (_, i) => row(`m${i}`, `[REVIEW] mslugga35/y#${i + 1} @abcdef1`));
+  const all = await hideUnreachable(many, cfg, async () => 'timeout');
+  assert.equal(all.slow.length, 8, 'also the ones past the five lookups'); assert.equal(all.rows.length, 0);
   assert.deepEqual([ghVerdict(null), ghVerdict({ killed: true }), ghVerdict({ killed: false, code: 1 })], [true, 'timeout', false]);
 });
 

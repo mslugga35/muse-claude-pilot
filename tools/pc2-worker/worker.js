@@ -27,6 +27,13 @@ function log(home, event, data = {}) {
   try { if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`); } catch { /* no log yet */ }
   fs.appendFileSync(file, `${line}\n`);
 }
+/** Certain that no run is open: no state file yet, or a readable one whose last run has ended. Anything unreadable = not certain. */
+export function noOpenRun(home) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(home, 'state.json'), 'utf8'); } catch (e) { return e.code === 'ENOENT'; }
+  try { const { runs } = JSON.parse(raw); return Array.isArray(runs) && (!runs.length || Boolean(runs.at(-1)?.endedAt)); } catch { return false; }
+}
+
 function loadState(home) {
   try { return JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')); } catch { return { runs: [], attempts: {} }; }
 }
@@ -139,14 +146,16 @@ function ghCanSee(repo, n) {
  * 6 h wait). No attempt is recorded, so the review starts by itself on the first check after access is fixed. Max 5 looked up.
  */
 export async function hideUnreachable(rows, cfg, canSee = ghCanSee) {
-  const hidden = []; const slow = [];
-  for (const t of harnessTasks(rows, cfg).slice(0, 5)) {
+  const hidden = []; const slow = []; let lookups = 0;
+  for (const t of harnessTasks(rows, cfg)) {
     const m = /^\s*\[REVIEW\]\s+mslugga35\/([A-Za-z0-9][\w.-]*)#(\d{1,6})\b/i.exec(t.title);
     if (!m) continue;
-    // After one timeout the others would only wait as long, so they count as unknown too: none starts unchecked.
-    const seen = slow.length ? 'timeout' : await canSee(m[1], m[2]);
-    if (seen === 'timeout') { slow.push(t.id); continue; }
-    if (!seen) hidden.push(t.id);
+    // After one timeout the others would only wait as long, so ALL remaining reviews count as unknown: none starts unchecked.
+    if (slow.length) { slow.push(t.id); continue; }
+    if (lookups >= 5) break;
+    lookups += 1;
+    const seen = await canSee(m[1], m[2]);
+    if (seen === 'timeout') slow.push(t.id); else if (!seen) hidden.push(t.id);
   }
   return { rows: rows.filter((t) => !hidden.includes(t?.id) && !slow.includes(t?.id)), hidden, slow };
 }
@@ -239,8 +248,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // A check that died (crash, power, Task Scheduler) leaves its lock behind. If its process is gone AND no task run was open, take
   // over at once (12-12: one dead check silenced PC1). A run recorded as started but not ended may still have a live Claude
   // child, so that case keeps waiting for the full limit.
-  const lastRun = (loadState(home).runs || []).at(-1);
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: !lastRun || Boolean(lastRun.endedAt) });
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home) });
   const running = !lock;
   let openRows = []; let boardRows = null;
   try {

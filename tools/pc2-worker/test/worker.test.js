@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 // Tests must not depend on how much memory the machine running them has free (PC2 is often low): pin it.
 os.freemem = () => 8 * 1024 ** 3;
 import { WORKER_DEFAULTS as D, harnessTasks, decideRun, recordStart, runsToday, runPrompt, readingFromStream, usageGate, recordSkip, inactivitySummary, consecutiveFailures, circuitState, dropDuplicateTitles, usageSummary, alertsFor } from '../lib.js';
-import { checkOnce } from '../worker.js';
+import { checkOnce, noOpenRun } from '../worker.js';
 import { wallClock } from '../../wake-poller/lib.js';
 
 const T = (s) => new Date(s);
@@ -169,6 +169,9 @@ test('checkOnce: a check that died without a run no longer silences the worker; 
   assert.notEqual((await go(held([]))).outcome, 'RUN_IN_PROGRESS');
   assert.notEqual((await go(held([{ taskId: 'a1', startedAt: start, endedAt: '2026-11-25T10:05:00Z', outcome: 'EXITED_OK' }]))).outcome, 'RUN_IN_PROGRESS');
   assert.equal((await go(held([{ taskId: 'a1', startedAt: start }]))).outcome, 'RUN_IN_PROGRESS');
+  for (const bad of ['{"runs":[', '', '{"runs":"x"}', 'null']) { const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), bad); assert.equal(noOpenRun(h), false, bad); }
+  const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), '{"runs":['); assert.equal((await go(h)).outcome, 'RUN_IN_PROGRESS', 'unreadable state never frees the lock early');
+  assert.equal(noOpenRun(home()), true, 'no state file yet: nothing ever ran');
 });
 
 test('awaiting review: our READY FOR REVIEW / BLOCKED is the latest word, so no run', () => {
