@@ -54,6 +54,9 @@ function Set-KnownDeny([string]$Sid, [switch]$Undo) {
   foreach ($p in @($closed + $roots | Select-Object -Unique)) {
     if (-not (Test-Path -LiteralPath $p)) { continue }
     if ($Undo) { Invoke-Acl @($p, '/remove:d', "*$Sid", '/Q') }
+    # No deny on the owner's profile folder itself when it is closed already: the deny would be written onto every file below it.
+    # The proof below still has to find it closed.
+    elseif ($p.TrimEnd('\') -eq $me.TrimEnd('\') -and (Get-EffectiveAccessStrict $p $Sid $trusted 'Read') -eq 'DENIED') { Write-Host '  profile folder: closed already, no deny written' }
     elseif (-not (Test-WorkerDenied $p $Sid)) { Invoke-Acl @($p, '/deny', $(if (Test-Path -LiteralPath $p -PathType Container) { "*${Sid}:(OI)(CI)(F)" } else { "*${Sid}:(F)" }), '/Q') }
   }
 }
