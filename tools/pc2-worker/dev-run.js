@@ -65,7 +65,7 @@ export async function ensureKey({ home, machine = 'PC1', run = tool }) {
 }
 function changesGit(home) {
   const p = (f) => path.join(home, 'creds', f).replace(/\\/g, '/');
-  return [...SAFE, '-c', `core.sshCommand=ssh -F none -i "${p('changes-key')}" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=${p('known_hosts')}"`];
+  return [...SAFE, '-c', `core.sshCommand=ssh -F none -i "${p('changes-key')}" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=${p('known_hosts')}"`];
 }
 
 /** Throws unless GitHub lets this worker's own key WRITE to worker-changes. A dry run: GitHub checks the right to push, nothing is sent. */

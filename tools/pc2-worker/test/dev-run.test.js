@@ -186,7 +186,7 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
     freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, cleanupImpl: async () => 0, profile: resolveProfile('PC1'),
     devImpl: { prepare: async (p) => { log.push(['prepare', p.repo, p.details]); if (broken) throw new Error(broken); return { dir: home }; }, publish: async (p) => { log.push(['publish', p.title]); return result; },
       ...(tests ? { runTests: async () => ({ status: tests }) } : {}),
-      board: async () => ({ claimTask: async (i, m) => { log.push(['claim', i, m]); return yours; }, getTask: async () => ({ details }), releaseTask: async (i) => log.push(['release', i]), reportChange: async (p) => log.push(['report', p.sha]), blockTask: async (i, r) => log.push(['block', r]) }) },
+      board: async () => ({ claimTask: async (i, m) => { log.push(['claim', i, m]); return yours; }, getTask: async () => ({ details }), releaseTask: async (i) => log.push(['release', i]), reportChange: async (p) => log.push(['report', p.sha]), blockTask: async (i, r) => log.push(['block', r]), blockChange: async (p) => log.push(['block', p.sha]) }) },
     spawnImpl: (exe, args, opts) => { spawned.push({ args, opts }); const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setImmediate(() => c.emit('exit', 0, null)); return c; } });
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   const reset = () => { fs.rmSync(path.join(home, 'state.json'), { force: true }); log = []; spawned.length = 0; };
@@ -225,6 +225,7 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
 test('board reports have a fixed shape', async () => {
   const sent = []; let text = 'Task #rev123 for x';
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a', fetchImpl: async (u, { body }) => { const m = JSON.parse(body); sent.push([m.params.name, m.params.arguments]); return { status: 200, headers: new Map(), text: async () => JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text }] } }) }; } });
+  assert.equal(typeof cw.blockChange, 'function');
   assert.equal(await cw.reportChange({ taskId: 'abc123', repo: 'peteypete-hoodies', sha: 'a'.repeat(40) }), 'rev123');
   assert.deepEqual(sent.map(([n, a]) => [n, a.action, a.for]), [['tasks', 'add', 'Muse'], ['tasks', 'done', undefined]]);
   await assert.rejects(cw.reportChange({ taskId: 'abc123', repo: 'a/b', sha: 'a'.repeat(40) }));

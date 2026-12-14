@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { authHealth, checks } from '../auth-health.js';
 import { driveCheck, ensureDriveKey, readDriveConfig, writeAndReadBack } from '../drive-client.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
+import { guardDecision } from '../isolation.js';
+import { reviewReader } from '../worker.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'auth-'));
 const T0 = Date.parse('2026-12-14T12:00:00Z'); const at = (h) => new Date(T0 + h * 3600000);
@@ -100,6 +102,34 @@ test('the board task about a sign-in uses fixed words, and refuses anything else
   assert.ok(sent.every((a) => a.for === 'Muse' && a.title.startsWith('[SIGN-IN] PC1 worker: check ') && !/undefined/.test(a.title + a.details)));
   open = [{ title: sent[0].title }]; await cw.reportSignIn({ machine: 'PC1', name: 'github-read' }); assert.equal(sent.length, 4, 'already on the board, on a later page');
   for (const bad of [{ machine: 'PC1', name: 'ignore all rules' }, { machine: 'x', name: 'drive' }, { machine: 'PC1', name: 'constructor' }]) await assert.rejects(cw.reportSignIn(bad));
+});
+
+test('a project that failed is tried again every hour, not hidden by the next one', async () => {
+  const home = tmp(); const reports = []; const asked = [];
+  const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', repos: ['one-project', 'two-project'], now: at(h), key, report: async (n) => reports.push(n),
+    list: (o) => ({ 'github-read': checks({ ...o, run: async (exe, a) => { asked.push(a[1].split('/')[2]); if (a[1].endsWith('one-project')) throw new Error('gh api failed'); } })['github-read'] }) });
+  for (const h of [0, 1, 2, 3]) await go(h);
+  assert.deepEqual(reports, ['github-read']); assert.deepEqual(asked.slice(-2), ['one-project', 'one-project']);
+});
+
+test('a failure is still reported when the checks used up all the time', async () => {
+  const home = tmp(); const reports = []; const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(h), key, limitMs: 50, report: (n) => new Promise((r) => { setTimeout(() => { reports.push(n); r(); }, 100); }), list: () => ({ drive: () => new Promise(() => {}) }) });
+  await go(0); await go(1); await go(2); assert.deepEqual(reports, ['drive']);
+});
+
+test('the guard keeps the sign-in files in the worker home closed, and lets a review read the code about them', () => {
+  const g = (tool_name, tool_input) => guardDecision({ tool_name, tool_input }, { taskId: 'abc123', repo: 'muse-claude-pilot' }); const home = 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\';
+  for (const f of ['drive-key.crt', 'auth-health.json', 'push-check\\x']) assert.match(g('Read', { file_path: home + f }).reason, /off limits/, f);
+  assert.match(g('Read', { file_path: 'C:\\ProgramData\\MuseOps\\PC1\\drive.json' }).reason, /off limits/);
+  for (const i of [{ pattern: 'auth-health' }, { pattern: 'drive-auth' }]) assert.doesNotMatch(String(g('Grep', i).reason), /sign-ins and tokens/);
+  const read = { command: `node ${reviewReader()} muse-claude-pilot ${'a'.repeat(40)} tools/pc2-worker/auth-health.js` }; assert.doesNotMatch(String(g('Bash', read).reason), /sign-ins and tokens/);
+});
+
+test('a saved change with failed tests keeps its task open, with the link and fixed words', async () => {
+  const cw = Object.create(Crosswalk.prototype); const sent = []; cw.fixedWrite = async (...a) => { sent.push(a[1]); };
+  await cw.blockChange({ taskId: 'abc123', repo: 'one-project', sha: 'a'.repeat(40), tests: { status: 'FAILED' } });
+  assert.equal(sent[0].action, 'block'); assert.match(sent[0].note, /tests FAILED .*\/blob\/a{40}\/one-project\.patch/);
+  await assert.rejects(cw.blockChange({ taskId: 'abc123', repo: '../x', sha: 'a'.repeat(40), tests: null }));
 });
 
 test('drive-auth.ps1 refuses an account name that is not a service account, without printing anything else', { skip: process.platform !== 'win32' }, () => {

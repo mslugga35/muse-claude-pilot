@@ -35,7 +35,9 @@ export async function ensureDriveKey({ home, now = new Date(), auth = driveAuth 
   const expires = await auth(['-Init', '-Out', path.join(home, 'drive-key.crt')]);
   if (!/^\d{4}-\d\d-\d\d$/.test(expires)) throw new Error('no key');
   const next = path.join(home, 'drive-key-next.crt');
-  if (Date.parse(expires) - +now < 45 * 86400000 && !fs.existsSync(next)) await auth(['-Init', '-Next', '-Out', next]);
+  const soon = Date.parse(expires) - +now < 45 * 86400000;
+  if (!soon) fs.rmSync(next, { force: true }); // the second key became the first one
+  else if (!fs.existsSync(next)) try { await auth(['-Init', '-Next', '-Out', next]); } catch { /* tried again next hour; the expiry date still counts */ }
   return expires;
 }
 
