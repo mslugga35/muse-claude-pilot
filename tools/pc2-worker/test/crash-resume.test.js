@@ -23,9 +23,9 @@ test('a crashed run resumes after 2 h, not before', () => {
 
 test('a crashed run whose process is proven gone resumes without the 2 h wait; a second crash in a row still backs off', () => {
   const gone = { ...crashed, runs: [{ ...crashed.runs[0], dead: true }] };
-  assert.equal(pick(gone, after(11)).action, 'RUN');
-  const twice = started(gone, after(11)); twice.runs[1].dead = true;
-  assert.equal(pick(twice, after(11 + 180)).reason, 'ALL_ATTEMPTED_RECENTLY');
+  assert.equal(pick(crashed, after(61)).action, 'SKIP'); assert.equal(pick(gone, after(61)).action, 'RUN'); // past the first hour, where the budget rule holds everything without a usage reading
+  const twice = started(gone, after(61)); twice.runs[1].dead = true;
+  assert.equal(pick(twice, after(61 + 180)).reason, 'ALL_ATTEMPTED_RECENTLY');
 });
 
 test('the process number is stored while Claude runs, and the next run after a crash is told to continue', async () => {
@@ -35,7 +35,7 @@ test('the process number is stored while Claude runs, and the next run after a c
     spawnImpl: (_e, a) => { prompt = a[1]; const c = new EventEmitter(); c.pid = 4242; c.kill = () => {}; setTimeout(() => { stored = JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')).runs.at(-1).pid; c.emit('exit', 0, null); }, 10); return c; } });
   assert.equal((await go(T0)).outcome, 'EXITED_OK'); assert.equal(stored, 4242); assert.doesNotMatch(prompt, /earlier run/);
   fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ ...crashed, runs: [{ ...crashed.runs[0], pid: 1, dead: true }] }));
-  assert.equal((await go(after(11))).outcome, 'EXITED_OK'); assert.match(prompt, /An earlier run of this task stopped.*continue after its last finished step/);
+  assert.equal((await go(after(61))).outcome, 'EXITED_OK'); assert.match(prompt, /An earlier run of this task stopped.*continue after its last finished step/);
 });
 
 test('a run that reported a failure keeps the 6 h delay', () => {
