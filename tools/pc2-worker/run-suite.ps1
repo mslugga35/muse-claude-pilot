@@ -6,5 +6,7 @@ if (Test-Path -LiteralPath (Join-Path $base 'setup\probe.txt')) {
   [IO.File]::WriteAllLines("$out.tmp", [string[]]$lines); Move-Item -Force "$out.tmp" $out
   exit 0
 }
+# No project code without a passed proof (also after a restart in the middle of one).
+if (-not (Test-Path -LiteralPath (Join-Path $base 'setup\passed.txt'))) { exit 3 }
 & (Join-Path $env:ProgramFiles 'nodejs\node.exe') (Join-Path $PSScriptRoot 'suite-runner.js')
 exit $LASTEXITCODE

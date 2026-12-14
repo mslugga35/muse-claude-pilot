@@ -92,7 +92,7 @@ async function testProject({ src, work, npmCli, installSeconds, testSeconds, bus
 }
 
 /** Runs the next waiting job. Returns its result, or null when nothing waits. settle() ends what the project left running; false = could not. */
-export async function runJob({ base, work, npmCli, installSeconds = 420, testSeconds = 600, busy = portsInUse, closed = networkClosed, settle = endLeftovers }) {
+export async function runJob({ base, work, npmCli, installSeconds = 420, testSeconds = 600, busy = portsInUse, closed = networkClosed, settle = () => endLeftovers() }) {
   const job = nextJob(base); if (!job) return null;
   const started = Date.now(); const out = path.join(base, 'out', job.taskId);
   let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy, closed }); } catch { r = { status: 'ERROR' }; }
@@ -102,12 +102,16 @@ export async function runJob({ base, work, npmCli, installSeconds = 420, testSec
   return result;
 }
 
-/** Ends every process and removes every scheduled task a job of this account left behind, except this run. True when nothing is left. */
-function endLeftovers() {
+/**
+ * Ends every process and removes every scheduled task a job of this account left behind, except this run. True when nothing is left.
+ * Only its own task (exact name, top folder) and the cleaner's own console are spared: a job can imitate a looser match.
+ */
+export function endLeftovers(task = `MuseOps-${path.basename(path.dirname(HERE)).replace(/-tests$/, '')}Tests`) {
+  if (!/^MuseOps-PC\d+Tests$/.test(task)) return false;
   const ps = '$all=@(Get-CimInstance Win32_Process); $keep=@{}; $p=$PID; while ($p -and -not $keep[[int]$p]) { $keep[[int]$p]=1; $n=$all | Where-Object { $_.ProcessId -eq $p } | Select-Object -First 1; $p=if ($n) { $n.ParentProcessId } else { 0 } };'
     + '$me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $u=$env:USERNAME;'
-    + 'function Left { @(Get-CimInstance Win32_Process | Where-Object { -not $keep[[int]$_.ProcessId] -and $_.ParentProcessId -ne $PID -and (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid -ErrorAction SilentlyContinue).Sid -eq $me }) };'
-    + 'function Tasks { @(Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -in $u,$me -and $_.TaskName -notlike "MuseOps-*Tests" }) };'
+    + 'function Left { @(Get-CimInstance Win32_Process | Where-Object { -not $keep[[int]$_.ProcessId] -and -not ($_.ParentProcessId -eq $PID -and $_.ExecutablePath -eq "$env:SystemRoot\\System32\\conhost.exe") -and (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid -ErrorAction SilentlyContinue).Sid -eq $me }) };'
+    + 'function Tasks { @(Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -in $u,$me -and -not ($_.TaskPath -eq "\\" -and $_.TaskName -eq "' + task + '") }) };'
     + 'for ($i=0; $i -lt 4; $i++) { Tasks | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue; $l=Left; if (-not $l.Count) { break }; $l | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 500 };'
     + 'if ((Left).Count -or (Tasks).Count) { exit 1 }; exit 0';
   try { execFileSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', timeout: 120000, windowsHide: true }); return true; } catch { return false; }

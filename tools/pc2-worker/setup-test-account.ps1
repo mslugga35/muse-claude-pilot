@@ -32,8 +32,11 @@ function Set-CacheDeny([string]$Sid, [switch]$Undo) {
   }
 }
 $listFile = Join-Path $env:LOCALAPPDATA "muse-ops-worker\remediation-$Machine.json"
-if (-not (Test-Path -LiteralPath $listFile)) { throw "The local folder list is missing: $listFile" }
-$known = Get-Content -LiteralPath $listFile -Raw | ConvertFrom-Json
+$known = $null; try { $known = Get-Content -LiteralPath $listFile -Raw | ConvertFrom-Json } catch { }
+if (-not $known) {
+  if (-not $Remove) { throw "The local folder list is missing or unreadable: $listFile" }
+  Write-Host "  no readable list at ${listFile}: the denies on its folders stay behind (harmless, they name an account that is gone)" -ForegroundColor Yellow
+}
 $closed = @(@($known.denyWorker) + @($known.denyWorkerFull) | Where-Object { $_ -and $_.path } | ForEach-Object path | Select-Object -Unique)
 function Set-KnownDeny([string]$Sid, [switch]$Undo) {
   foreach ($p in $closed) {
@@ -42,15 +45,22 @@ function Set-KnownDeny([string]$Sid, [switch]$Undo) {
     elseif (-not (Test-WorkerDenied $p $Sid)) { Invoke-Acl @($p, '/deny', $(if (Test-Path -LiteralPath $p -PathType Container) { "*${Sid}:(OI)(CI)(F)" } else { "*${Sid}:(F)" }), '/Q') }
   }
 }
-# Nothing of this account may be running, and no task of its own may exist, when the proof starts: its output must come from our code.
+# Nothing of this account may be running, and no task, profile or earlier pass may be left, when the proof starts: its output must come
+# from our code. (An empty profile is made again at the next start.)
 function Stop-Tester {
   if (-not (Get-LocalUser $user -ErrorAction SilentlyContinue)) { return }
   Disable-LocalUser $user
   if (Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue) { Disable-ScheduledTask -TaskName $task | Out-Null; Stop-ScheduledTask -TaskName $task }
-  foreach ($t in Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -ieq $user -and -not ($_.TaskName -eq $task -and $_.TaskPath -eq '\') }) { Unregister-ScheduledTask -InputObject $t -Confirm:$false; Write-Host "  removed a task the test account had made: $($t.TaskName)" }
+  foreach ($t in Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -in $user, $tester.SID.Value -and -not ($_.TaskName -eq $task -and $_.TaskPath -eq '\') }) { Unregister-ScheduledTask -InputObject $t -Confirm:$false; Write-Host "  removed a task the test account had made: $($t.TaskName)" }
   $left = { @(Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\$user" }) }
   for ($i = 0; $i -lt 5 -and (& $left).Count; $i++) { & $left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
   if ((& $left).Count) { throw 'a process of the test account could not be stopped' }
+  $mark = Join-Path $base 'setup\passed.txt'; if (Test-Path -LiteralPath $mark) { [IO.File]::Delete($mark) }
+  for ($i = 0; $i -lt 10; $i++) {
+    $prof = Get-CimInstance Win32_UserProfile -Filter "SID='$($tester.SID.Value)'"; if (-not $prof) { break }
+    if (-not $prof.Loaded) { $prof | Remove-CimInstance } else { Start-Sleep -Seconds 2 }
+  }
+  if (Get-CimInstance Win32_UserProfile -Filter "SID='$($tester.SID.Value)'") { throw 'the old profile of the test account could not be removed' }
 }
 $tester = Get-LocalUser $user -ErrorAction SilentlyContinue
 
@@ -65,7 +75,6 @@ if ($Remove) {
     Undo 'remove the cache denies' { Set-CacheDeny $sid -Undo }
     Undo 'remove the folder denies' { Set-KnownDeny $sid -Undo }
     Undo 'remove the logon right' { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid -Remove }
-    Undo 'remove the profile' { Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" | Remove-CimInstance }
     Undo 'remove the account' { Remove-LocalUser $user }
   }
   Undo 'remove the sign-in setting' { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue }
@@ -152,7 +161,8 @@ try {
   }
   # Closed whether or not anything listens there: routers, the VPN's and cloud machines' service addresses, the public IPv6 internet.
   foreach ($g in @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object NextHop | Where-Object { $_ -ne '0.0.0.0' }) + '10.1.2.3', '172.16.1.1', '192.168.0.1', '100.100.100.100', '169.254.169.254') { $list.Add("port|$g|80") }
-  $list.Add('port|2606:4700:4700::1111|443'); $list.Add('port|127.0.0.1|8899'); $list.Add('port|127.0.0.1|9000')
+  if (Get-NetRoute -DestinationPrefix '::/0' -ErrorAction SilentlyContinue) { $list.Add('port|2606:4700:4700::1111|443') } # without an IPv6 route Windows never gets as far as the filter
+  $list.Add('port|127.0.0.1|8899'); $list.Add('port|127.0.0.1|9000')
   $want = @($list | Select-Object -Unique)
   $out = Join-Path $base 'out\proof.txt'; $probe = Join-Path $base 'setup\probe.txt'
   if (Test-Path -LiteralPath $out) { [IO.File]::Delete($out) }
@@ -172,6 +182,8 @@ try {
   foreach ($ace in $sd.DiscretionaryAcl) { $s = $ace.SecurityIdentifier.Value; if ($s -notin 'S-1-5-32-544', 'S-1-5-18' -and ($ace.AccessMask -band 0x500D0116)) { $bad += "the task can be changed by $s" } }
   Write-Host "  $(@($want -notlike 'port|*').Count) paths and $(@($want -like 'port|*').Count) ports requested, $($bad.Count) problem(s). Evidence: $ev"
   if ($bad.Count) { $bad | Select-Object -First 25 | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; throw 'the proof FAILED' }
+  # The runner starts no project without this file. Only administrators can write it.
+  [IO.File]::WriteAllText((Join-Path $base 'setup\passed.txt'), (Get-Date -Format o))
   $passed = $true
   Write-Host 'PROOF PASSED' -ForegroundColor Green
 } catch {
@@ -179,6 +191,6 @@ try {
 } finally {
   # Also after Ctrl+C. The proof output names private folders: it stays only in the owner's own folder.
   if (-not $passed) { Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null; Disable-LocalUser $user -ErrorAction SilentlyContinue }
-  foreach ($f in 'out\proof.txt', 'out\proof.txt.tmp', 'setup\probe.txt') { [IO.File]::Delete((Join-Path $base $f)) }
+  foreach ($f in 'out\proof.txt', 'out\proof.txt.tmp', 'setup\probe.txt') { $p = Join-Path $base $f; if (Test-Path -LiteralPath $p) { [IO.File]::Delete($p) } }
 }
 if (-not $passed) { exit 1 }
