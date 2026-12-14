@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Handoff sweep CLI: one sweep per invocation; a scheduler runs it every 5 minutes. Not installed anywhere.
 //   node handoff-run.js [--dry-run] [--state-dir <dir>] [--fixture <file>] [--label TEST] [--now <ISO time>]
+//   --heartbeat also runs the worker heartbeat dead-man (heartbeat-run.js) after the sweep, same --dry-run/--state-dir/--label.
 //   --fixture replays a recorded `read missed` reply (opens are stubbed: nothing answered); --fixture and --now require --label,
 //   and a labelled run has its own state file and idempotency keys. --dry-run makes no board write and no state write.
 // Env: CROSSWALK_AUTOFAIL_KEY (not needed with --fixture --dry-run), AUTOFAIL_STATE_DIR.
@@ -40,6 +41,13 @@ try {
   for (const a of r.actions) out(`${dryRun ? 'WOULD ' : ''}${a.type} ${a.id}${a.via ? ` for="${a.via}"` : ''}${a.priority ? ` ${a.priority}` : ''}${a.due ? ` due ${a.due} ET` : ''}${a.reply ? ` reply=${a.reply}` : ''}`);
   for (const e of r.errors) out(`ERROR ${e}`);
   process.exitCode = r.ok ? 0 : 1;
+  if (args.includes('--heartbeat')) { // opt-in: wired into the schedule at DEPLOY, not by default
+    const { runHeartbeatCli } = await import('./heartbeat-run.js');
+    const hbArgs = ['--dry-run', '--state-dir', '--label'].flatMap((n) => (n === '--dry-run' ? (dryRun ? [n] : []) : opt(n) ? [n, opt(n)] : []));
+    const hb = await runHeartbeatCli(hbArgs);
+    for (const l of hb.lines) out(l);
+    if (!hb.ok) process.exitCode = 1;
+  }
 } catch (e) {
   process.stderr.write(`handoff: crashed: ${redactSecrets(e.message)}\n`);
   process.exitCode = 1;
