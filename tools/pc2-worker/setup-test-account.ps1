@@ -202,7 +202,8 @@ try {
   } finally { [IO.File]::Delete($probe) }
   $got = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]][IO.File]::ReadAllLines($out))
   $bad = @(foreach ($w in $want) { if (-not $got.Contains($(if ($w.StartsWith('udp|')) { "SENT $w" } elseif ($w.StartsWith('port|')) { "BLOCKED $w" } elseif ($w -eq $shareOpen) { "OPEN $w" } else { "DENIED $w" }))) { "not closed: $w" } }) +
-    @(foreach ($w in "WHOAMI $env:COMPUTERNAME\$user", 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED setup', 'WRITE-DENIED .', 'OUT-OK', 'OWN-OK', 'NODE-OK', 'REGISTRY-OK', 'TESTPORT-OK', 'TASK-LOCKED', 'BITS-REFUSED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } })
+    @(if (-not @($got | Where-Object { $_ -ieq "WHOAMI $env:COMPUTERNAME\$user" }).Count) { "missing: WHOAMI $env:COMPUTERNAME\$user" }) +  # Windows may spell the PC name in other case than COMPUTERNAME
+    @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED setup', 'WRITE-DENIED .', 'OUT-OK', 'OWN-OK', 'NODE-OK', 'REGISTRY-OK', 'TESTPORT-OK', 'TASK-LOCKED', 'BITS-REFUSED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } })
   if ($udp.Available) { $bad += 'UDP from the test account reached a service on this PC' }; $udp.Close()
   if (-not $udpOwn.Available) { $bad += 'the UDP check proved nothing: its control message did not arrive' }; $udpOwn.Close()
   if ([MuseNet]::Installed() -ne [MuseNet]::Count) { $bad += 'network filters missing' }
