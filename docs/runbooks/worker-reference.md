@@ -43,7 +43,7 @@ Updating: `worker-identity.ps1 -Update`. PC1 has the older task name, so there t
 backup, and compared with that commit afterwards.
 
 ## 5. Acceptance tests, in this order
-PC1 passed all of these on 2026-12-14 except the restart and Google Drive, which were still open.
+PC1, 2026-12-14: passed live, except the restart (not run yet) and "failed tests" (shown by automated tests only, not by a live task). Google Drive (section 4, step 5) was not connected yet.
 | Test | How | Pass |
 |---|---|---|
 | Pickup | file a task, touch nothing | pickup notice within 5 minutes |
