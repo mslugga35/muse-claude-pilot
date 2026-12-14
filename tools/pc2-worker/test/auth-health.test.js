@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { authHealth, checks } from '../auth-health.js';
 import { driveCheck, ensureDriveKey, readDriveConfig, writeAndReadBack } from '../drive-client.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
+import { heartbeat } from '../auth-health.js';
 import { guardDecision } from '../isolation.js';
 import { reviewReader } from '../worker.js';
 
@@ -85,15 +86,49 @@ test('a Google key that is about to expire is announced once, 30 days ahead, als
   await go(0, '2027-03-01'); assert.deepEqual(reports, []); await go(1, '2027-01-05'); await go(2, null); await go(3, '2027-01-05'); assert.deepEqual(reports, ['drive-key-expiry']);
 });
 
-test('the real list of checks runs as the worker: its GitHub read, its own key for saving changes, its Drive files; the heartbeat carries states only', async () => {
-  const home = tmp(); const dir = tmp(); fs.writeFileSync(path.join(dir, 'drive.json'), JSON.stringify(config)); const ran = []; const written = [];
+test('the real list of checks runs as the worker: its GitHub read, its own key for saving changes, its Drive files', async () => {
+  const home = tmp(); const dir = tmp(); fs.writeFileSync(path.join(dir, 'drive.json'), JSON.stringify(config)); const ran = [];
   const list = (o) => checks({ ...o, run: async (exe, args) => { ran.push([exe, args.at(-2), args.at(-1)]); return ''; }, drive: async () => ({ token: 'secret-token', proof: 'p' }) });
-  const r = await authHealth({ home, configDir: dir, machine: 'PC1', repos: ['one-project', 'two-project'], now: at(0), key, list, write: async (w) => written.push(w) });
+  const r = await authHealth({ home, configDir: dir, machine: 'PC1', repos: ['one-project', 'two-project'], now: at(0), key, list });
   assert.deepEqual(Object.values(r.results).map((x) => x.state), ['OK', 'OK', 'OK']);
   assert.equal(ran[0][0], 'gh'); assert.deepEqual(ran.at(-1), ['git', 'git@github.com:mslugga35/worker-changes.git', 'HEAD:refs/heads/push-check'], 'the right to WRITE is tried, not only to read');
   const asked = []; for (const h of [0, 1]) await checks({ home, configDir: dir, machine: 'PC1', repos: ['one-project', 'two-project'], now: at(h), run: async (exe, a) => { asked.push(a[1]); } })['github-read'](); assert.equal(new Set(asked).size, 2, 'every listed project gets its turn');
-  assert.equal(written[0].id, config.heartbeat); assert.match(written[0].text, /^HEARTBEAT PC1 .*\ngithub-read: OK\nchanges-repo: OK\ndrive: OK\n$/);
   assert.ok(!fs.readFileSync(path.join(home, 'auth-health.json'), 'utf8').includes('secret-token'), 'no token on disk');
+});
+
+test('the sign of life in Drive: at most every 9 minutes, fixed words only, no token on disk, off without settings', async () => {
+  const home = tmp(); const dir = tmp(); const written = []; const go = (m, o = {}) => heartbeat({ home, configDir: dir, machine: 'PC1', now: new Date(+at(0) + m * 60000), auth: async () => 'secret-token', write: async (w) => written.push(w), ...o });
+  assert.equal(await go(0), 'OFF'); fs.writeFileSync(path.join(dir, 'drive.json'), JSON.stringify(config));
+  fs.writeFileSync(path.join(home, 'auth-health.json'), JSON.stringify({ results: { 'github-read': { state: 'OK', error: 'private words' }, drive: { state: 'private words' } } }));
+  assert.equal(await go(0), 'OK'); assert.equal(await go(8), 'RECENT'); assert.equal(await go(9, { busy: true }), 'OK');
+  assert.equal(written[0].id, config.heartbeat); assert.match(written[0].text, /^HEARTBEAT PC1 \S+\nchecking for work\ngithub-read: OK\nchanges-repo: not checked yet\ndrive: not checked yet\n$/); assert.match(written[1].text, /\nworking on a task\n/);
+  await assert.rejects(go(20, { auth: async () => { throw new Error('no'); } })); assert.equal(await go(21), 'RECENT', 'a failure is not hammered');
+  await assert.rejects(go(40, { write: () => new Promise(() => {}), limitMs: 20 }), /no answer in time/);
+  for (const f of fs.readdirSync(home)) assert.ok(!fs.readFileSync(path.join(home, f), 'utf8').includes('secret-token'), f);
+});
+
+test('a check sends the sign of life next to its work; a failing or slow one changes nothing, and a second check during a run sends none', async () => {
+  const { checkOnce } = await import('../worker.js'); const { resolveProfile } = await import('../lib.js');
+  const go = async (beat, held) => { const home = tmp(); fs.mkdirSync(path.join(home, 'runs')); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); Object.assign(process.env, { MUSE_WORKER_CONFIG_DIR: home, CROSSWALK_WORKER_KEY: 'dummy' });
+    if (held) { fs.mkdirSync(path.join(home, 'poller.lock')); fs.writeFileSync(path.join(home, 'poller.lock', 'owner.json'), JSON.stringify({ token: `${process.pid}-x`, at: new Date().toISOString() })); }
+    try { return (await checkOnce({ home, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [], postDaily: async () => false, profile: resolveProfile('PC1'), devImpl: { heartbeat: beat } })).outcome; } finally { delete process.env.MUSE_WORKER_CONFIG_DIR; delete process.env.CROSSWALK_WORKER_KEY; } };
+  const seen = []; const ok = await go(async (o) => { seen.push(o.busy); }); assert.deepEqual(seen, [false]);
+  assert.equal(await go(async () => { throw new Error('down'); }), ok); assert.equal(await go(undefined), ok);
+  assert.equal(await go(async () => { seen.push('second'); }, true), 'RUN_IN_PROGRESS'); assert.equal(seen.length, 1);
+});
+
+test('during long work the timer keeps the sign of life going, and stops with the check, also after an error', async (t) => {
+  const { checkOnce } = await import('../worker.js'); const { resolveProfile } = await import('../lib.js'); t.mock.timers.enable({ apis: ['setInterval'] });
+  for (const ending of ['ends', 'fails']) {
+    const home = tmp(); fs.mkdirSync(path.join(home, 'runs')); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); Object.assign(process.env, { MUSE_WORKER_CONFIG_DIR: home, CROSSWALK_WORKER_KEY: 'dummy' });
+    const seen = []; let finish; let started; const working = new Promise((r) => { started = r; });
+    try {
+      const run = checkOnce({ home, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: () => { started(); return new Promise((yes, no) => { finish = () => (ending === 'ends' ? yes([]) : no(new Error('board down'))); }); }, postDaily: async () => false, profile: resolveProfile('PC1'), devImpl: { heartbeat: async (o) => { seen.push(o.busy); } } });
+      await working; for (let i = 0; i < 3; i += 1) { t.mock.timers.tick(10 * 60000); await new Promise((r) => { setImmediate(r); }); }
+      assert.deepEqual(seen, [false, true, true, true], ending);
+      finish(); await run; t.mock.timers.tick(60 * 60000); await new Promise((r) => { setImmediate(r); }); assert.equal(seen.length, 4, `${ending}: nothing after the check`);
+    } finally { delete process.env.MUSE_WORKER_CONFIG_DIR; delete process.env.CROSSWALK_WORKER_KEY; }
+  }
 });
 
 test('the board task about a sign-in uses fixed words, and refuses anything else', async () => {

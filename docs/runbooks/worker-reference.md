@@ -21,7 +21,8 @@ Task Scheduler starts everything below normal priority by default. On a busy sma
 
 ## 3. What one cycle does
 1. Gate: the access check is recent and OK, and the files are still closed to the worker.
-2. Read the board with a read-only key. Once an hour: try the worker's own sign-ins (`auth-health.js`).
+2. Read the board with a read-only key. Once an hour: try the worker's own sign-ins. Every 9 to 12 minutes, also during a task: write a sign
+   of life to one fixed Drive file (`auth-health.js`). Older than 15 minutes = the worker is not running.
 3. Pick a task (`lib.js`, `decideRun`). Too little memory, a busy processor or a slow board sign-in means: wait, nothing is claimed.
 4. Claim it with a lease. Of two workers only one gets it.
 5. Post the pickup notice, run Claude with a fixed tool list, post progress every 10 minutes, post the end notice with the board's own state.
