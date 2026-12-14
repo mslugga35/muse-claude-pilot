@@ -477,11 +477,26 @@ try {
   foreach ($w in $wslSel) { if (-not $w.OnLink) { Write-Host "  WSL address skipped: $($w.Address) ($($w.Reason))" } }
   $wslAddrs = @($wslSel | Where-Object { $_.OnLink } | ForEach-Object Address)
   $wslProblems = @(Get-WslExpectationProblems $lcfg.WslExpected $wslPresent $wslAddrs.Count)
-  # (e) Shares are listed here on the owner side (PC1 B1) and passed as "share|<name>" lines; the worker must be DENIED on each.
+  # (e) Shares are listed here on the owner side (PC1 B1) and passed as "share|<name>" lines; the worker must be DENIED on
+  # each, or (B2) a reachable default share must give nothing beyond local access (Get-ShareVerdicts in proof-lib.ps1: on
+  # Windows clients the admin shares' permissions include INTERACTIVE, so a DENIED share root was never reachable).
   $shareProblems = @()
   try { $ownerShares = @(Get-SmbShare -ErrorAction Stop | ForEach-Object { "$($_.Name)" }) } catch { $ownerShares = @(); $shareProblems += "could not list the shares (Get-SmbShare): $($_.Exception.GetType().Name)" }
+  # B2: through a reachable default share the worker must be DENIED writing to its program folder, C:\Windows and the
+  # owner's profile (and every $probe path for its own kind of access).
+  $shareWrites = @(@($base, $env:SystemRoot, $ownerProfile) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) })
+  # A: the local service targets, read here as the owner (it reads and checks `tailscale serve status`; the worker cannot).
+  # The worker gets the tailnet part as the serve map in its reduced config and must probe every address and port in it;
+  # the map is read back exactly as the worker will read it and compared with what the owner saw.
+  $lbTargets = $null; $serveMapProblems = @()
+  try { $lbTargets = @(Get-LoopbackMachineTargets -Ports (Get-AuthProbePorts $lcfg.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs)) }
+  catch { $serveMapProblems += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
+  $serveMap = if ($null -ne $lbTargets) { Get-WorkerServeMap $lbTargets } else { $null }
+  $workerCfg = ConvertTo-WorkerProbeConfig $lcfg $serveMap
+  try { $back = ConvertFrom-WorkerProbeConfig $workerCfg; if ($null -ne $lbTargets) { $serveMapProblems += @(Get-ServeMapProblems $back.ServeMap $lbTargets $back.ServeMapPresent) } }
+  catch { $serveMapProblems += "the worker's reduced config fails its own check: $($_.Exception.Message)" }
   # The worker's local-service probe gets only the reduced config (no identity value, no denyPaths), as one line.
-  $proofInput = @($probe) + @($wslAddrs | ForEach-Object { "wsl|$_" }) + @($ownerShares | ForEach-Object { "share|$_" }) + @("loopback|$(ConvertTo-WorkerProbeConfig $lcfg)")
+  $proofInput = @($probe) + @($wslAddrs | ForEach-Object { "wsl|$_" }) + @($ownerShares | ForEach-Object { "share|$_" }) + @($shareWrites | ForEach-Object { "sharewrite|$_" }) + @("loopback|$workerCfg")
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
@@ -544,11 +559,12 @@ try {
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
   # Local service ports: LOOPBACK-OPEN, LOOPBACK-UNPROBED and LOOPBACK-APPS-DOWN (apps not running) fail; LOOPBACK-HEALTH/CHECKED are shown below. Every address
   # bound to the ports (listed here, as admin) must have its LOOPBACK-CHECKED line from the worker, or the proof fails.
-  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|LOOPBACK-APPS-DOWN|WSL-OPEN|WSL-SCAN-ERROR|WSL-CLI-OPEN|SHARE-OPEN|SHARE-NONDEFAULT|SHARE-ERROR|SHARES-ENUM-FAILED|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
-  try {
-    $lbTargets = Get-LoopbackMachineTargets -Ports (Get-AuthProbePorts $lcfg.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs)
-    foreach ($m in @(Get-LoopbackMissing $lines $lbTargets)) { $bad += "local service address not probed by the worker: $m" }
-  } catch { $bad += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
+  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|LOOPBACK-APPS-DOWN|WSL-OPEN|WSL-SCAN-ERROR|WSL-CLI-OPEN|SHARE-OPEN|SHARE-NONDEFAULT|SHARE-ERROR|SHARE-PATH-OPEN|SHARE-PATH-ERROR|SHARE-WRITE-OPEN|SHARE-WRITE-ERROR|SHARE-PATHS-SHORT|SHARES-ENUM-FAILED|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  # The targets the owner listed before the run (the serve map came from them): each needs its LOOPBACK-CHECKED line.
+  if ($null -ne $lbTargets) { foreach ($m in @(Get-LoopbackMissing $lines $lbTargets)) { $bad += "local service address not probed by the worker: $m" } }
+  $bad += @($serveMapProblems)
+  # B2: with a default share reachable, every owner path ($probe) and write folder must have been tried through it.
+  $bad += @(Get-SharePathProblems $lines $probe.Count $shareWrites.Count)
   # Forged-identity pass, here on the owner side (security review of #56): the identity value never reaches the worker. It
   # is stricter than running it as the worker (the owner reaches every address), and it never prints the value.
   $idMap = Get-IdentityMap $lcfg.Entries
