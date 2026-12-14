@@ -44,20 +44,22 @@ The job is the AI run that works on one task. The worker is the fixed program ar
 | Board: newest posts and search (first lines only) | yes | yes | no |
 | Board: open the body of a post | no | no | no |
 | Board: post about its own task; claim, block or finish its own task | yes | yes | no, the worker does it |
-| GitHub | no | read one listed repo | its own copy of one listed repo |
+| GitHub | read the one listed repo its task names; none if it names none or several | read the one listed repo in its title | its own copy of one listed repo |
 | Edit files, run tests | no | no | edits only; the worker runs the tests afterwards |
 | Google Drive, email, shell, other repos | no | no | no |
 
+What the board returns (closing notes, first lines) was seen in runs on 2026-12-14; it is the board's behaviour, not this repo's code.
 Google Drive is written by the fixed program only: two files, a sign of life and a connection test. The first line of a post may not name
 another open task.
 
 ### Who owns a task (decision for PC1-17, 2026-12-14)
 The plan of 2026-12-13 wanted a grant file in Drive per shared task. The owner then accepted the board as the channel for assignments, so
-the board's claim decides: the first claim wins, the second is refused and told who holds it, and a lease ends a claim nobody renews.
+the board's claim decides: the first claim wins, the second is refused and told who holds it, and after the lease anyone may claim again
+(board behaviour, seen in the tests below). The worker claims with its time limit plus 45 minutes and passes a lost task over.
 Grant files are not built. Evidence: three shared tasks between PC1 and PC2 with one result each, and three claim tests with two
 claimants sent together, one winner each.
 
-Limits: ownership depends on the board. Is it down, then no new work starts and running work keeps its task. Drive is **not** a second
+Limits: ownership depends on the board. If it is down, no new work can start. Drive is **not** a second
 channel for assignments; nobody has built or tested that. Two tasks with the same request are two tasks; only the same task id protects.
 
 ### When the model changes
