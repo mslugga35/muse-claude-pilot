@@ -9,10 +9,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
+import { Crosswalk, acquireLock, ownerDead } from '../wake-poller/poller.js';
 import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
+import { runTests } from './suite-client.js';
+import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
@@ -27,11 +29,20 @@ function log(home, event, data = {}) {
   try { if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`); } catch { /* no log yet */ }
   fs.appendFileSync(file, `${line}\n`);
 }
-/** Certain that no run is open: no state file yet, or a readable one whose last run has ended. Anything unreadable = not certain. */
-export function noOpenRun(home) {
+/**
+ * Certain that the Claude process of this unfinished run is gone. With a recorded process number only that counts: the process no longer
+ * exists. A reused number only makes this say "not certain", so it can never start a second run beside a live one. Without a number
+ * (the worker died before Claude started) the PC must have restarted since, by a margin wider than an ordinary clock correction.
+ */
+export function runGone(run, now = new Date(), uptime = os.uptime) {
+  if (run?.pid !== undefined) return Number.isSafeInteger(run.pid) && ownerDead(`${run.pid}-`);
+  return Date.parse(run?.startedAt) < +now - uptime() * 1000 - 10 * 60000;
+}
+/** Certain that no run is open: no state file yet, or a readable one whose last run has ended or is gone. Anything unreadable = not certain. */
+export function noOpenRun(home, now = new Date(), uptime = os.uptime) {
   let raw;
   try { raw = fs.readFileSync(path.join(home, 'state.json'), 'utf8'); } catch (e) { return e.code === 'ENOENT'; }
-  try { const { runs } = JSON.parse(raw); return Array.isArray(runs) && (!runs.length || Boolean(runs.at(-1)?.endedAt)); } catch { return false; }
+  try { const { runs } = JSON.parse(raw); return Array.isArray(runs) && (!runs.length || Boolean(runs.at(-1)?.endedAt) || runGone(runs.at(-1), now, uptime)); } catch { return false; }
 }
 
 function loadState(home) {
@@ -238,7 +249,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey }, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -247,9 +258,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // scheduled task's own time limit, plus 10 min: a live run is never taken over.
   // A check that died (crash, power, Task Scheduler) leaves its lock behind. If its process is gone AND no task run was open, take
   // over at once (12-12: one dead check silenced PC1). A run recorded as started but not ended may still have a live Claude
-  // child, so that case keeps waiting for the full limit.
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home) });
+  // child, so that case keeps waiting for the full limit unless runGone proves that child is gone.
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home, now, uptimeImpl) });
   const running = !lock;
+  // Sign of life in Drive, next to the work and never in its way. During a long run the timer keeps it going: no other check runs then.
+  const beat = (busy) => Promise.resolve().then(() => devImpl.heartbeat?.({ home, configDir: configDir(home), machine: profile.machine, busy })).catch(() => log(home, 'HEARTBEAT', { outcome: 'FAILED' }));
+  const beating = cfg.reviewOnly && !running && !dryRun ? { now: beat(false), timer: setInterval(() => { beating.now = beat(true); }, 10 * 60000) } : null;
   let openRows = []; let boardRows = null; let boardIds = [];
   try {
     if (!paused && !running) {
@@ -263,7 +277,14 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         log(home, 'WATCH', { outcome: 'READ_FAILED', error: String(e.message).slice(0, 120) });
       }
     }
+    // Once an hour this worker tries its own sign-ins, so a missing or expired one is known before a task fails on it.
+    if (cfg.reviewOnly && !paused && !running && !dryRun) try {
+      await devImpl.health?.({ home, configDir: configDir(home), machine: profile.machine, repos: cfg.repos, now, log: (e, d) => log(home, e, d),
+        report: async (name) => (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).reportSignIn({ machine: profile.machine, name }) });
+    } catch (e) { log(home, 'AUTH_HEALTH', { outcome: 'CHECK_FAILED', error: String(e.message).slice(0, 80) }); }
     const state = loadState(home);
+    const open = state.runs?.at(-1);
+    if (!running && !dryRun && open && !open.endedAt && !open.dead && runGone(open, now, uptimeImpl)) { open.dead = true; saveState(home, state); log(home, 'RUN_LOST', { taskId: open.taskId, startedAt: open.startedAt }); }
     let usage = null;
     try { usage = writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
     // A dedicated identity posts its own numbers once a day for the owner's report (no AI). A failure is tried again next check.
@@ -311,7 +332,14 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         return { outcome: 'CPU_BUSY' };
       }
     }
+    if (cfg.reviewOnly && !dryRun && !parseDevTask(d.title, cfg.repos) && devImpl.signInFast && !(await devImpl.signInFast())) {
+      log(home, 'CHECK', { outcome: 'BOARD_SIGNIN_SLOW', open: d.open, note: 'the PC is too busy to sign Claude in to the board in time; checked again next time' });
+      try { saveState(home, recordSkip(loadState(home), 'BOARD_SIGNIN_SLOW', now)); } catch { /* reporting only */ }
+      return { outcome: 'BOARD_SIGNIN_SLOW' };
+    }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
+    const lastReal = (state.runs || []).filter((r) => r.taskId === d.taskId && r.outcome !== 'NO_BOARD').at(-1); // a run without the board did nothing
+    const resumed = Boolean(lastReal && !lastReal.outcome); // the last try died: this one continues its work
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
@@ -342,9 +370,11 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     const notices = cfg.reviewOnly && row ? runNotices({ board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
     // Posted first, but a slow board may hold the work up by 5 seconds at most.
-    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds });
+    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed,
+      onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
+    if (cfg.reviewOnly && !dev && res.outcome === 'EXITED_OK' && boardMissing(res.outFile)) res.outcome = 'NO_BOARD';
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -365,9 +395,15 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (dev && res.outcome === 'EXITED_OK') {
       let r; try { r = await devImpl.publish({ clone: dev.clone, taskId: d.taskId, repo: dev.repo, title: dev.title }); } catch (e) { r = { refused: String(e.message).slice(0, 80) }; }
       log(home, 'DEV_PUBLISH', { taskId: d.taskId, repo: dev.repo, ...r });
+      // The saved change is tested by the limited test account (setup-test-account.ps1), never by this one. A failed test is reported, not hidden.
+      let tests = null;
+      if (r.sha && devImpl.runTests) { tests = await devImpl.runTests({ clone: dev.clone, taskId: d.taskId, machine: profile.machine }); log(home, 'DEV_TESTS', { taskId: d.taskId, ...tests }); }
       try {
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-        if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
+        // Saved, but its own tests did not pass: the task is not done (2026-12-13: one was closed as done with failed tests).
+        // A project without tests, or a test step that could not start, still goes to review: the review task says so.
+        if (r.sha && ['FAILED', 'TIMED_OUT', 'INSTALL_FAILED'].includes(tests?.status)) await cw.blockChange({ taskId: d.taskId, repo: dev.repo, sha: r.sha, tests });
+        else if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
     await notices?.ended(res);
@@ -375,6 +411,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
     if (lock) lock(); // acquireLock returns its release function
+    if (beating) { clearInterval(beating.timer); await beating.now; } // it has its own time limits
   }
 }
 
@@ -437,12 +474,35 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
+/**
+ * Claude Code gives the board sign-in helper 10 seconds and then starts WITHOUT the board; such a run can do nothing and still ends "OK"
+ * (twice on 2026-12-14, with the processor at 100%; normally the helper needs 0.6 s). So it is timed first: false = too slow now, wait.
+ * Any other failure is not a matter of waiting: the run starts, and boardMissing turns it into a failed one that is reported.
+ */
+export function signInFast({ run = execFile, limitMs = 5000 } = {}) {
+  const [exe, ...args] = boardHelper();
+  return new Promise((resolve) => {
+    const late = setTimeout(() => resolve(false), limitMs + 1000); // also when something keeps the stopped helper's output open
+    run(exe, args, { timeout: limitMs, windowsHide: true }, (e) => { clearTimeout(late); resolve(!(e && e.killed)); });
+  });
+}
+/** Did this run start without the board? From Claude Code's own first line, never from what the run says. */
+export function boardMissing(outFile) {
+  try {
+    for (const line of fs.readFileSync(outFile, 'utf8').split('\n')) {
+      let o; try { o = JSON.parse(line); } catch { continue; }
+      if (o?.type === 'system' && o.subtype === 'init') return (o.mcp_servers || []).some((m) => m.name === 'crosswalk' && ['needs-auth', 'failed'].includes(m.status));
+    }
+  } catch { /* no output */ }
+  return false;
+}
+
 /** MCP config with only the Crosswalk board; the key comes from board-headers.ps1 (DPAPI), never from this file or the run's environment. */
+const boardHelper = () => [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+  '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('./board-headers.ps1', import.meta.url))];
 export function writeBoardMcpConfig(home) {
   const file = path.join(home, 'board-mcp.json');
-  const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const helper = fileURLToPath(new URL('./board-headers.ps1', import.meta.url));
-  const headersHelper = `"${ps}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${helper}"`;
+  const headersHelper = boardHelper().map((a) => (/[\\/]/.test(a) ? `"${a}"` : a)).join(' ');
   fs.writeFileSync(file, JSON.stringify({ mcpServers: { crosswalk: { type: 'http', url: 'https://mcp.crosswalk.to', headersHelper } } }, null, 2));
   return file;
 }
@@ -509,13 +569,13 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs })
   };
 }
 
-function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [] }) {
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [], resumed = false, onStart = () => {} }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
   try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general } : { unknownName }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
@@ -530,6 +590,7 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
     const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
     for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: dev ? dev.clone.dir : cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
+    try { if (Number.isInteger(child.pid)) onStart(child.pid); } catch { /* without it a crash only waits longer */ }
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
     // Two low readings in a row (15 s apart) stop the run; one short spike does not.
     let low = 0; let lowMemory = false;

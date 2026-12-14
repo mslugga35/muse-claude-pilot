@@ -99,6 +99,14 @@ function readsInside(tool, input, root) {
   if (input.path !== undefined && !inside(input.path)) return false;
   return [/^glob$/i.test(tool) ? input.pattern : undefined, input.glob].every((g) => g === undefined || (typeof g === 'string' && !/\.\.|^[\\/~]|:/.test(g)));
 }
+/**
+ * The folder where Claude Code saves this run's own oversized tool results, from the hook payload (written by Claude Code, not by the
+ * model). It is the only local folder a review or general run needs: repository files come through gh-file.js. '' = none.
+ */
+export function ownResults(payload) {
+  const m = /^(.*[\\/]([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))\.jsonl$/i.exec(String(payload?.transcript_path ?? ''));
+  return m && m[2] === payload.session_id && path.win32.isAbsolute(m[1]) ? `${m[1]}\\tool-results` : '';
+}
 const READ_KEYS = ['action', 'crosswalk', 'peek', 'scope', 'filter', 'cursor', 'budget_tokens', 'limit', 'query', 'agent'];
 const REPO = '-R mslugga35/[A-Za-z0-9][A-Za-z0-9._-]*';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -135,11 +143,15 @@ function postBlock(input, taskId, { replyTo, self, otherIds }) {
   if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && (POST_FOR.test(n) || (replyTo && n.trim().toLowerCase() === replyTo.toLowerCase())))) return 'posts may only be addressed to Muse, Pilot Harness or whoever assigned this task';
   return null;
 }
-function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [] } = {}) {
+function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [], results = '' } = {}) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
     if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
     if (/^mcp__/i.test(tool)) return 'a development run has no board access'; // its edits can end up in a public repo; fixed code claims, reports and closes the task
+  } else if (/^(read|glob|grep)$/i.test(tool)) {
+    // Text planted in a pull request must not make a run read this account's files (its keys are among them) and post them to the board.
+    const target = /^read$/i.test(tool) ? input.file_path : input.path;
+    if (!results || typeof target !== 'string' || !path.win32.isAbsolute(target) || !readsInside(tool, input, results)) return 'this run may only read its own saved tool results; read repository files with the gh-file.js command';
   }
   if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed';
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
@@ -168,10 +180,10 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', 
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   if (!legacy) {
-    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo, { replyTo: replyTarget(replyTo), self, otherIds: otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId) });
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo, { replyTo: replyTarget(replyTo), self, otherIds: otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId), results: ownResults(p) });
     if (why) return { block: true, reason: `isolation-guard: ${why}` };
     // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
-    if (/^(bash|read|glob|grep)$/i.test(tool) && /changes-key|~\d+[\\/]|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
+    if (/^(bash|read|glob|grep)$/i.test(tool) && /changes-key|muse-ops-worker[\\/]+(drive-|auth-health|push-check)|MuseOps[\\/]+PC\d[\\/]+drive\.json|~\d+[\\/]|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
   }
   // No local files through the web tools.
   if (/^web(fetch|search)$/i.test(tool) && /file:/i.test(blob)) return { block: true, reason: 'isolation-guard: file: URLs are not allowed' };

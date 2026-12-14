@@ -1,6 +1,7 @@
 # The owner-side drift-check task definition (separate from proof-lib.ps1, whose time-limit line belongs to the worker task).
-# Scheduled task definition for the owner-side daily drift check (install-drift-check.ps1). Interactive token only (no
-# stored password, no elevation), hourly plus at the owner's sign-in, one instance, 30 min limit, hidden console.
+# Scheduled task definition for the owner-side daily drift check (install-drift-check.ps1). Runs as the owner, only while
+# signed in (no stored password, no elevation). NEVER S4U for a task that runs as the owner: Windows then loses the owner's saved logins at a
+# restart (DPAPI 0x8009000B, measured 2026-12-14). Cost: after an unattended restart the worker's start gate closes after 3 hours. Hourly plus at the owner's sign-in, one instance, 55 min limit (a busy 4-core PC needed more than 30), hidden console.
 function New-DriftTaskDefinition([string]$Dir, [string]$Machine, [string]$List, [string]$User, [string]$Status) {
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $arg = "--headless `"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Dir\isolation-remediate.ps1`" -Machine $Machine -Verify -Config `"$List`""
@@ -12,6 +13,8 @@ function New-DriftTaskDefinition([string]$Dir, [string]$Machine, [string]$List, 
   $hourly = New-ScheduledTaskTrigger -Once -At ([datetime]::Today.AddMinutes(15)) -RepetitionInterval (New-TimeSpan -Hours 1)
   $triggers = @($hourly, (New-ScheduledTaskTrigger -AtLogOn -User $User))
   $principal = New-ScheduledTaskPrincipal -UserId $User -LogonType Interactive -RunLevel Limited
-  $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -Hidden
+  # Priority 5 = normal. The default (7, below normal) starved this check on a busy 4-core PC: 6 minutes became more than 30, and the
+  # time limit would have stopped it without a fresh status (measured 2026-12-14).
+  $settings = New-ScheduledTaskSettingsSet -Priority 5 -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 55) -Hidden
   New-ScheduledTask -Action $action -Trigger $triggers -Principal $principal -Settings $settings -Description 'Hourly isolation access-drift check (exit 1 = drift; Infra Monitor alerts on failing tasks). No AI, no network.'
 }

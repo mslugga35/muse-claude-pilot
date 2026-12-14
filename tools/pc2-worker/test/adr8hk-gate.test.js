@@ -261,7 +261,7 @@ test('adr8hk-B6: the owner daily check refreshes the gate status; the installer 
   assert.doesNotMatch(without, /-StatusFile|-FixCache/);
   const trig = spawnSync('powershell', ['-NoProfile', '-Command', `. '${lib}'; $d = New-DriftTaskDefinition 'C:\\x\\d' 'PC1' 'C:\\x\\l.json' $env:USERNAME 'C:\\s.json'; $d.Triggers[0].Repetition.Interval; '[' + $d.Triggers[0].Repetition.Duration + ']'; $d.Principal.RunLevel; $d.Principal.LogonType`], { encoding: 'utf8' }).stdout.split(/\r?\n/).map((s) => s.trim());
   assert.equal(trig[0], 'PT1H', 'hourly owner check (owner 12-08)'); assert.equal(trig[1], '[]', 'repeats indefinitely');
-  assert.equal(trig[2], 'Limited', 'no elevation'); assert.equal(trig[3], 'Interactive', 'no stored password, no SYSTEM');
+  assert.equal(trig[2], 'Limited', 'no elevation'); assert.equal(trig[3], 'Interactive', 'no stored password, no SYSTEM, and never S4U as the owner');
   const wi = readFileSync(join(dir, 'worker-identity.ps1'), 'utf8');
   assert.match(wi, /Copy-Item -Force \(Join-Path \$PSScriptRoot 'run-worker\.ps1'\), \(Join-Path \$PSScriptRoot 'worker-gate\.ps1'\) \$app/);
   assert.match(wi, /icacls \$statusDir \/inheritance:r \/grant:r '\*S-1-5-32-544:\(OI\)\(CI\)F' '\*S-1-5-18:\(OI\)\(CI\)F' "\*\$\{gateOwner\}:\(OI\)\(CI\)M" "\*\$\{sid\}:\(OI\)\(CI\)RX"/);
