@@ -13,6 +13,8 @@ function New-DriftTaskDefinition([string]$Dir, [string]$Machine, [string]$List, 
   $hourly = New-ScheduledTaskTrigger -Once -At ([datetime]::Today.AddMinutes(15)) -RepetitionInterval (New-TimeSpan -Hours 1)
   $triggers = @($hourly, (New-ScheduledTaskTrigger -AtLogOn -User $User))
   $principal = New-ScheduledTaskPrincipal -UserId $User -LogonType S4U -RunLevel Limited
-  $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -Hidden
+  # Priority 5 = normal. The default (7, below normal) starved this check on a busy 4-core PC: 6 minutes became more than 30, and the
+  # time limit would have stopped it without a fresh status (measured 2026-12-14).
+  $settings = New-ScheduledTaskSettingsSet -Priority 5 -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -Hidden
   New-ScheduledTask -Action $action -Trigger $triggers -Principal $principal -Settings $settings -Description 'Hourly isolation access-drift check (exit 1 = drift; Infra Monitor alerts on failing tasks). No AI, no network.'
 }
