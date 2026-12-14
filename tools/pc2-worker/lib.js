@@ -90,9 +90,9 @@ export const WORKER_DEFAULTS = Object.freeze({
 
 const MIN = 60 * 1000;
 
-// A run that crashed the worker leaves no outcome; after the run timeout (+10 min lock margin) it counts as failed.
+// A run that crashed the worker leaves no outcome; after the run timeout (+10 min lock margin), or once its process is proven gone (dead), it counts as failed.
 const FAILED = new Set(['EXITED_ERROR', 'KILLED_TIMEOUT', 'SPAWN_FAILED', 'NO_PROMPT_FILE']);
-const runFailed = (r, now, cfg) => (r.outcome ? FAILED.has(r.outcome) : now - Date.parse(r.startedAt) > (cfg.runTimeoutMinutes + 10) * MIN);
+const runFailed = (r, now, cfg) => (r.outcome ? FAILED.has(r.outcome) : r.dead === true || now - Date.parse(r.startedAt) > (cfg.runTimeoutMinutes + 10) * MIN);
 const runEnd = (r) => Date.parse(r.endedAt || r.startedAt) || 0;
 
 /** Failed runs in a row for one task (newest first), stopping at the first run that did not fail. */
@@ -710,9 +710,9 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     if (fails === 0 && dueCheckpoint(t, at, now)) return true;
     if (a.count >= cfg.maxAttemptsPerTask) return false;
     // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
-    // can outlive a dead worker, and nothing here can prove it stopped. A second crash in a row gets the G3 backoff.
+    // can outlive a dead worker. No wait when the worker proved that process is gone (dead). A second crash in a row gets the G3 backoff.
     const [last1, last2] = (state.runs || []).filter((r) => r.taskId === t.id).slice(-2).reverse();
-    if (fails > 0 && !last1.outcome && (!last2 || last2.outcome)) return now - at >= cfg.crashResumeMinutes * MIN;
+    if (fails > 0 && !last1.outcome && (!last2 || last2.outcome)) return now - at >= (last1.dead === true ? 0 : cfg.crashResumeMinutes) * MIN;
     // G3: exponential backoff (6 h, 12 h, 24 h ...). The exponent is the larger of the failure streak and the number of
     // earlier attempts without new feedback, so a task that keeps coming back unchanged (OK runs, no board progress) waits
     // longer each time instead of a flat retryAfterHours.
@@ -765,7 +765,7 @@ export function recordStart(state, taskId, now) {
 }
 
 /** The only text the headless run is given about the task: ids only, never board content. */
-export function runPrompt(taskId, { reviewReader = '', dev = null, unknownName = false, general = null } = {}) {
+export function runPrompt(taskId, { reviewReader = '', dev = null, unknownName = false, general = null, resumed = false } = {}) {
   if (taskId === 'IDLE') {
     return 'WORKER IDLE CHECK. No board task is open for you on crosswalk museclaudepilot. Follow the IDLE section of ' +
       'the worker instructions you were given (one short QUEUE EMPTY post at most), then end.';
@@ -773,6 +773,7 @@ export function runPrompt(taskId, { reviewReader = '', dev = null, unknownName =
   if (!/^\w{2,20}$/.test(taskId)) throw new Error('bad task id');
   return `WORKER RUN. Your assigned board task id is ${taskId} on crosswalk museclaudepilot. ` +
     'Follow the worker instructions you were given. Work on this one task only, then end.' +
+    (resumed && !dev ? ` An earlier run of this task stopped before it finished. First read what it already posted (read search for ${taskId}), continue after its last finished step, and do not repeat finished steps or posts.` : '') +
     (unknownName && !dev ? ` Its assignee name is not a known name for this machine (tools/pc2-worker/harness-names.json). Before anything else, post one line for Muse: "[HARNESS] NAME NOTE ${taskId}" plus the assignee name the task used, with idempotency key harness-${taskId}-name.` : '') +
     (dev ? devRules(dev) : general ? generalRules(general, reviewReader) : reviewReader ? reviewRules(reviewReader) : '');
 }
