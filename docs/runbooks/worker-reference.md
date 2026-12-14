@@ -58,8 +58,8 @@ Restarts on PC1, both with nobody signed in at first:
 | Worker's first work or check | 8:01:32, first task done 8:01:56 | 9:46:25 |
 | First sign of life in Drive | 8:01:23 | 9:52 |
 | Owner signed in | 8:10:58 | 9:56:14 |
-| Worker's GitHub, change storage, Drive | OK | OK; one Drive timeout in the first minutes after sign-in, OK on the next try |
-| Owner's saved logins | lost (S4U rule, section 2) | kept, 0 key store errors |
+| Worker's GitHub, change storage, Drive | OK | GitHub and change storage OK. Drive and the worker's own key check failed once at 10:05, 9 minutes after sign-in, with the processor at 100%; all OK at 10:08:59 |
+| Owner's saved logins (`gh auth status`) | lost (S4U rule, section 2) | kept; 0 errors in the owner's Windows key store (93 after restart 1) |
 
 For about 15 minutes after the owner signs in, a small PC is fully busy with its own start-up. Do not judge the worker in that time, and give it
 one thing at a time. Any later check of the running worker (for example after 3 hours) is extra, not part of acceptance.
