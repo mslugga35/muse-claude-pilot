@@ -29,7 +29,7 @@ test('run guard blocks any tool input naming employer paths or systems, incl. Ba
     { tool_name: 'mcp__x__send', tool_input: { text: 'WJG roster' } },
   ];
   for (const p of blocked) assert.equal(guardDecision(JSON.stringify(p), { legacy: true }).block, true, JSON.stringify(p));
-  assert.equal(guardDecision(JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'C:/Users/mpmmo/oracle-hcm-tables/README.md' } })).block, false);
+  assert.equal(guardDecision(JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'C:/Users/mpmmo/oracle-hcm-tables/README.md' } }), { legacy: true }).block, false);
   assert.equal(guardDecision('not json').block, true, 'fail closed');
   assert.equal(guardDecision('').block, true, 'fail closed');
 });
@@ -80,6 +80,8 @@ test('guard round 2: non-board MCP, file: URLs and self-tampering are blocked; t
   const { spawnSync } = await import('node:child_process');
   const r = spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: 'garbage' });
   assert.equal(r.status, 2);
-  const ok = spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: j('Read', { file_path: 'C:/Users/w/src/site/README.md' }) });
+  const id = 'bc43a0a1-1111-4222-8333-444455556666';
+  const ok = spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: JSON.stringify({ session_id: id, transcript_path: `C:\\Users\\w\\.claude\\projects\\p\\${id}.jsonl`, tool_name: 'Read', tool_input: { file_path: `C:\\Users\\w\\.claude\\projects\\p\\${id}\\tool-results\\a.txt` } }) });
   assert.equal(ok.status, 0);
+  assert.equal(spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: j('Read', { file_path: 'C:/Users/w/src/site/README.md' }) }).status, 2, 'any other local file');
 });
