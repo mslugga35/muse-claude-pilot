@@ -1535,7 +1535,7 @@ function Get-ShareUncPath([string]$Path, [string]$Share, [string]$HostName, [str
   $rest = $null
   if ($Share -match '^([A-Za-z])\$$') { $rest = & $under "$($Matches[1]):\" }
   elseif ($Share -eq 'ADMIN$' -and $SystemRoot) { $rest = & $under $SystemRoot }
-  elseif ($Share -eq 'print$' -and $SystemRoot) { $rest = & $under (Join-Path $SystemRoot 'System32\spool\drivers') }
+  elseif ($Share -eq 'print$' -and $SystemRoot) { $rest = & $under "$($SystemRoot.TrimEnd('\'))\System32\spool\drivers" }
   if ($null -eq $rest) { return $null }
   if ($rest) { "\\$HostName\$Share\$rest" } else { "\\$HostName\$Share" }
 }
@@ -1543,7 +1543,8 @@ function Get-ShareUncPath([string]$Path, [string]$Share, [string]$HostName, [str
 # Folder write through a path: create a new, randomly named file that is deleted when closed (nothing stays behind).
 # Returns OPEN, DENIED or ERROR <type>.
 function Test-DirWriteAccess([string]$Path) {
-  $f = Join-Path $Path ".muse-share-probe-$(New-LoopbackRandom).tmp"
+  # Plain string join: Join-Path resolves the drive/provider, which fails for a Windows path on a non-Windows runner.
+  $f = "$($Path.TrimEnd('\'))\.muse-share-probe-$(New-LoopbackRandom).tmp"
   try {
     $s = New-Object IO.FileStream($f, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
     $s.Dispose()
