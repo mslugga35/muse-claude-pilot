@@ -8,7 +8,7 @@
 # The folders this PC leaves open to every account come from the owner's local list (remediation-<PC>.json, never in this repo): the
 # test account is denied each of them, like the worker, and the proof tries them all.
 # Usage: -Machine PC1 [-ProofOnly | -Remove]   -Probes <file>: more paths that must be DENIED, one per line (kept on the machine only).
-# -Remove deletes the task, the account, its profile and the filters. The folder in 2 is left for the owner to delete.
+# -Remove deletes the task, the account and the filters. Folders (2, and the account's old profiles) are left for the owner to delete.
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$ProofOnly, [switch]$Remove, [string]$Probes)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
@@ -56,11 +56,24 @@ function Stop-Tester {
   for ($i = 0; $i -lt 5 -and (& $left).Count; $i++) { & $left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
   if ((& $left).Count) { throw 'a process of the test account could not be stopped' }
   $mark = Join-Path $base 'setup\passed.txt'; if (Test-Path -LiteralPath $mark) { [IO.File]::Delete($mark) }
-  for ($i = 0; $i -lt 10; $i++) {
-    $prof = Get-CimInstance Win32_UserProfile -Filter "SID='$($tester.SID.Value)'"; if (-not $prof) { break }
-    if (-not $prof.Loaded) { $prof | Remove-CimInstance } else { Start-Sleep -Seconds 2 }
+  Move-TesterProfile
+}
+# Sets the account's old profile aside by renaming its folder; Windows makes a new one at the next start. It is never deleted here: project
+# code can plant a link in it, and a delete with administrator rights might follow that link into the owner's files.
+function Move-TesterProfile {
+  $sid = $tester.SID.Value
+  $get = { Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" }
+  for ($i = 0; $i -lt 15 -and (& $get).Loaded; $i++) { Start-Sleep -Seconds 2 }
+  $prof = & $get; if (-not $prof) { return }
+  if ($prof.Loaded) { throw 'the profile of the test account is still in use' }
+  $users = Join-Path $env:SystemDrive 'Users'; $path = "$($prof.LocalPath)"
+  if ($path -notin (Join-Path $users $user), (Join-Path $users "$user.$env:COMPUTERNAME")) { throw "unexpected profile folder of the test account: $path" }
+  if ([IO.Directory]::Exists($path)) {
+    if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'the profile folder of the test account is a link' }
+    $aside = Join-Path $users "$user.old-$(Get-Date -Format yyyyMMdd-HHmmss)"; [IO.Directory]::Move($path, $aside)
+    Write-Host "  old profile set aside, left for the owner to delete: $aside"
   }
-  if (Get-CimInstance Win32_UserProfile -Filter "SID='$($tester.SID.Value)'") { throw 'the old profile of the test account could not be removed' }
+  Remove-Item -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid" -ErrorAction Stop
 }
 $tester = Get-LocalUser $user -ErrorAction SilentlyContinue
 
@@ -80,7 +93,7 @@ if ($Remove) {
   Undo 'remove the sign-in setting' { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue }
   if (-not (Get-LocalUser $user -ErrorAction SilentlyContinue)) { Undo 'remove the network filters' { [MuseNet]::Remove() } }
   if ($errs.Count) { Write-Host "NOT fully removed: $($errs -join '; '). Run -Remove again." -ForegroundColor Red; exit 1 }
-  Write-Host "Removed $user, $task and the network filters. Left for you to delete: $base"
+  Write-Host "Removed $user, $task and the network filters. Left for you to delete: $base and $env:SystemDrive\Users\$user.old-*"
   return
 }
 
