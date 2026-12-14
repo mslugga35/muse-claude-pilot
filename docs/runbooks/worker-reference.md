@@ -35,6 +35,44 @@ Task Scheduler starts everything below normal priority by default. On a busy sma
 
 There are no permission prompts in worker runs: a tool outside the list is refused, never asked. Bypass mode is not used.
 
+### What a job can do (check every test and assignment against this first)
+The job is the AI run that works on one task. The worker is the fixed program around it.
+
+| | General job | `[REVIEW]` job | `[DEV]` job |
+|---|---|---|---|
+| Board: list and read tasks (title, details, closing note) | yes | yes | no |
+| Board: newest posts and search (first lines only) | yes | yes | no |
+| Board: open the body of a post | no | no | no |
+| Board: post about its own task; claim, block or finish its own task | yes | yes | no, the worker does it |
+| GitHub | no | read one listed repo | its own copy of one listed repo |
+| Edit files, run tests | no | no | edits only; the worker runs the tests afterwards |
+| Google Drive, email, shell, other repos | no | no | no |
+
+Google Drive is written by the fixed program only: two files, a sign of life and a connection test. The first line of a post may not name
+another open task.
+
+### Who owns a task (decision for PC1-17, 2026-12-14)
+The plan of 2026-12-13 wanted a grant file in Drive per shared task. The owner then accepted the board as the channel for assignments, so
+the board's claim decides: the first claim wins, the second is refused and told who holds it, and a lease ends a claim nobody renews.
+Grant files are not built. Evidence: three shared tasks between PC1 and PC2 with one result each, and three claim tests with two
+claimants sent together, one winner each.
+
+Limits: ownership depends on the board. Is it down, then no new work starts and running work keeps its task. Drive is **not** a second
+channel for assignments; nobody has built or tested that. Two tasks with the same request are two tasks; only the same task id protects.
+
+### When the model changes
+A job uses the default model of the installed Claude Code version; nothing is pinned. After a Claude Code update or a model change, look up
+the model in a run log (`"model":`) and repeat pickup, refused result, development and review from section 5 before trusting the output.
+
+### Acceptance first
+Before building something new or adding a checklist item, write down:
+1. how good it must be, and how that is checked;
+2. what it must never do;
+3. where a person approves, above all for steps that cannot be undone;
+4. what it may read and what it may write;
+5. how it starts, where its output shows, how the owner steps in;
+6. which business number it should move.
+
 ## 4. Install order on a new machine
 1. `preflight.ps1`, then `worker-identity.ps1 -Machine <PC> -DryRun`, then without `-DryRun` (administrator; the owner types the keys once).
 2. `isolation-remediate.ps1 -Machine <PC> -Config <list>` shows what it would change; the same call with `-Apply` does it. Then
