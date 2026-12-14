@@ -49,7 +49,20 @@ Updating: `worker-identity.ps1 -Update`. PC1 has the older task name, so there t
 backup, and compared with that commit afterwards.
 
 ## 5. Acceptance tests, in this order
-PC1, 2026-12-14: passed live, except "failed tests" (shown by automated tests only). Google Drive connected. Restart: the worker passed (first work 57 seconds after the start, nobody signed in); the owner's saved GitHub login was lost, see the S4U rule in section 2.
+PC1, 2026-12-14: passed live, except "failed tests" (shown by automated tests only).
+
+Restarts on PC1, both with nobody signed in at first:
+
+| | Restart 1 (8:00:35) | Restart 2 (9:44:39) |
+|---|---|---|
+| Worker's first work or check | 8:01:32, first task done 8:01:56 | 9:46:25 |
+| First sign of life in Drive | 8:01:23 | 9:52 |
+| Owner signed in | 8:10:58 | 9:56:14 |
+| Worker's GitHub, change storage, Drive | OK | OK; one Drive timeout in the first minutes after sign-in, OK on the next try |
+| Owner's saved logins | lost (S4U rule, section 2) | kept, 0 key store errors |
+
+For about 15 minutes after the owner signs in, a small PC is fully busy with its own start-up. Do not judge the worker in that time, and give it
+one thing at a time. Any later check of the running worker (for example after 3 hours) is extra, not part of acceptance.
 | Test | How | Pass |
 |---|---|---|
 | Pickup | file a task, touch nothing | pickup notice within 5 minutes |
