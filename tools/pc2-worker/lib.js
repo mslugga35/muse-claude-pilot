@@ -773,7 +773,7 @@ export function runPrompt(taskId, { reviewReader = '', dev = null, unknownName =
   if (!/^\w{2,20}$/.test(taskId)) throw new Error('bad task id');
   return `WORKER RUN. Your assigned board task id is ${taskId} on crosswalk museclaudepilot. ` +
     'Follow the worker instructions you were given. Work on this one task only, then end.' +
-    (resumed && !dev ? ` An earlier run of this task stopped before it finished. First read what it already posted (read search for ${taskId}), continue after its last finished step, and do not repeat finished steps or posts.` : '') +
+    (resumed && !dev ? ` An earlier run of this task stopped before it finished. First find what it already posted: read the newest posts of the board (read with action all) and look for ${taskId} in their first line; a search for the id alone returns only the task, not its posts. Then continue after its last finished step, and do not repeat finished steps or posts.` : '') +
     (unknownName && !dev ? ` Its assignee name is not a known name for this machine (tools/pc2-worker/harness-names.json). Before anything else, post one line for Muse: "[HARNESS] NAME NOTE ${taskId}" plus the assignee name the task used, with idempotency key harness-${taskId}-name.` : '') +
     (dev ? devRules(dev) : general ? generalRules(general, reviewReader) : reviewReader ? reviewRules(reviewReader) : '');
 }
