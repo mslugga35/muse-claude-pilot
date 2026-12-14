@@ -377,7 +377,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       if (r.sha && devImpl.runTests) { tests = await devImpl.runTests({ clone: dev.clone, taskId: d.taskId, machine: profile.machine }); log(home, 'DEV_TESTS', { taskId: d.taskId, ...tests }); }
       try {
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-        if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
+        // Saved, but its own tests did not pass: the task is not done (2026-12-13: one was closed as done with failed tests).
+        const broken = { FAILED: 'the tests of the project failed with this change', TIMED_OUT: 'the tests of the project did not finish with this change', INSTALL_FAILED: 'the packages of the project could not be installed' }[tests?.status];
+        if (r.sha && broken) await cw.blockTask(d.taskId, `${broken}. The change is saved in worker-changes`);
+        else if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
     await notices?.ended(res);

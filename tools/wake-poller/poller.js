@@ -245,7 +245,14 @@ export class Crosswalk {
     const words = { 'github-read': 'reading GitHub projects', 'changes-repo': 'saving changes to the private repo worker-changes', drive: 'its Google Drive files', 'drive-key-expiry': 'its Google key, which expires within 30 days' };
     const what = Object.hasOwn(words, name) ? words[name] : '';
     if (!/^PC\d$/.test(machine) || !what) throw new Error('bad sign-in report');
-    await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: 'Muse', title: `[SIGN-IN] ${machine} worker: check ${what}`,
+    const title = `[SIGN-IN] ${machine} worker: check ${what}`;
+    // An earlier report may have arrived although its answer got lost: one open task is enough.
+    for (let cursor, page = 0; page < 10; page += 1) {
+      const p = await this.taskPage('museclaudepilot', cursor);
+      if ([...(p.for_you || []), ...(p.open || []), ...(p.waiting || [])].some((t) => t?.title === title)) return;
+      cursor = p.next_cursor; if (cursor === undefined || cursor === null) break;
+    }
+    await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: 'Muse', title,
       details: `Written by fixed code in the ${machine} worker, which tries its own sign-ins every hour. This one needs attention: ${what}. Work that does not use it goes on. Please give this to an interactive ${machine} session. Nothing secret is in this task.` });
   }
   async blockTask(taskId, reason) {

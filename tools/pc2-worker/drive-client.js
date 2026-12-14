@@ -14,30 +14,36 @@ const ID = /^[\w-]{20,80}$/;
 /** Runs drive-auth.ps1 and returns its output. The error holds only the kind of failure, never a response. */
 export function driveAuth(args) {
   const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/CROSSWALK_|TOKEN|SECRET|API_KEY/i.test(k))); // it needs none of the worker's other keys
   return new Promise((resolve, reject) => {
-    execFile(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', AUTH, ...args], { timeout: 60000, windowsHide: true }, (e, out, err) => (e ? reject(new Error(`sign-in failed: ${String(err).replace(/[^\w ]/g, '').slice(0, 60)}`)) : resolve(String(out).trim())));
+    execFile(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', AUTH, ...args], { timeout: 40000, windowsHide: true, env }, (e, out, err) => (e ? reject(new Error(`sign-in failed: ${String(err).replace(/[^\w ]/g, '').slice(0, 60)}`)) : resolve(String(out).trim())));
   });
 }
 
 export function readDriveConfig(dir) {
-  let c; try { c = JSON.parse(fs.readFileSync(path.join(dir, 'drive.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return null; }
-  return c && typeof c.account === 'string' && ID.test(c.heartbeat) && ID.test(c.test) ? c : null;
+  const f = path.join(dir, 'drive.json'); if (!fs.existsSync(f)) return null;
+  let c; try { c = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { throw new Error('drive.json not readable'); }
+  if (!c || typeof c.account !== 'string' || !ID.test(c.heartbeat) || !ID.test(c.test)) throw new Error('drive.json incomplete');
+  return c;
 }
 
-/** Makes the key once and keeps its public half where the owner can fetch it. Returns the expiry date (YYYY-MM-DD). */
-export async function ensureDriveKey({ home, auth = driveAuth }) {
-  const pub = path.join(home, 'drive-key.crt'); const meta = path.join(home, 'drive-key.json');
-  try { const m = JSON.parse(fs.readFileSync(meta, 'utf8')); if (fs.existsSync(pub) && /^\d{4}-\d\d-\d\d$/.test(m.expires)) return m.expires; } catch { /* first time */ }
-  const expires = await auth(['-Init', '-Out', pub]);
+/**
+ * Makes the key once and keeps its public half where the owner can fetch it. Returns the expiry date (YYYY-MM-DD) of the certificate itself.
+ * 45 days before it expires a second key is made next to it (drive-key-next.crt), so the owner can upload that one while the old one still works.
+ */
+export async function ensureDriveKey({ home, now = new Date(), auth = driveAuth }) {
+  const expires = await auth(['-Init', '-Out', path.join(home, 'drive-key.crt')]);
   if (!/^\d{4}-\d\d-\d\d$/.test(expires)) throw new Error('no key');
-  fs.writeFileSync(meta, JSON.stringify({ expires }));
+  const next = path.join(home, 'drive-key-next.crt');
+  if (Date.parse(expires) - +now < 45 * 86400000 && !fs.existsSync(next)) await auth(['-Init', '-Next', '-Out', next]);
   return expires;
 }
 
 async function call(fetchImpl, token, method, url, body) {
   const r = await fetchImpl(url, { method, headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'text/plain; charset=utf-8' }) }, body, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(`Drive ${method} HTTP ${r.status}`);
-  return r.text();
+  const text = await r.text(); if (text.length > 100000) throw new Error('Drive answer too long');
+  return text;
 }
 const API = 'https://www.googleapis.com';
 

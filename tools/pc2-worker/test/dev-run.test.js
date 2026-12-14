@@ -182,9 +182,10 @@ test('a run that touches anything protected, adds a secret, commits by itself or
 test('the worker runs a development task end to end: claim, copy, edit run without a board, saved change, report', async () => {
   const home = tmp('dev-e2e-'); fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), LIST);
   let log = []; const spawned = []; let yours = true; let details = 'More'; let broken = '';
-  const go = (result, id, title = '[DEV] mslugga35/peteypete-hoodies: Fix it', extra = {}) => checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [row(id, title, extra)],
+  const go = (result, id, title = '[DEV] mslugga35/peteypete-hoodies: Fix it', extra = {}, tests = null) => checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [row(id, title, extra)],
     freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, cleanupImpl: async () => 0, profile: resolveProfile('PC1'),
     devImpl: { prepare: async (p) => { log.push(['prepare', p.repo, p.details]); if (broken) throw new Error(broken); return { dir: home }; }, publish: async (p) => { log.push(['publish', p.title]); return result; },
+      ...(tests ? { runTests: async () => ({ status: tests }) } : {}),
       board: async () => ({ claimTask: async (i, m) => { log.push(['claim', i, m]); return yours; }, getTask: async () => ({ details }), releaseTask: async (i) => log.push(['release', i]), reportChange: async (p) => log.push(['report', p.sha]), blockTask: async (i, r) => log.push(['block', r]) }) },
     spawnImpl: (exe, args, opts) => { spawned.push({ args, opts }); const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setImmediate(() => c.emit('exit', 0, null)); return c; } });
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
@@ -197,6 +198,7 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
     assert.match(spawned[0].args[1], /DEVELOPMENT MODE/);
     assert.ok(!spawned[0].args.includes('--mcp-config') && spawned[0].args.includes('--strict-mcp-config'), 'no board in a development run');
     assert.match(fs.readFileSync(spawned[0].args[spawned[0].args.indexOf('--settings') + 1], 'utf8'), /--task abc123 --dev/);
+    for (const [status, end] of [['PASSED', 'report'], ['NO_TESTS', 'report'], ['FAILED', 'block'], ['TIMED_OUT', 'block'], ['INSTALL_FAILED', 'block']]) { reset(); await go({ sha: 'abc' }, 'abc132', undefined, {}, status); assert.equal(log.at(-1)[0], end, `${status}: a task is never closed as done with failed tests`); }
     reset(); await go({ refused: 'no changes' }, 'abc124');
     assert.deepEqual(log.at(-1), ['block', 'no changes']);
     reset(); broken = 'git clone failed'; await go({}, 'abc129');
