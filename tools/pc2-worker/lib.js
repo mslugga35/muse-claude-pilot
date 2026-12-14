@@ -91,7 +91,7 @@ export const WORKER_DEFAULTS = Object.freeze({
 const MIN = 60 * 1000;
 
 // A run that crashed the worker leaves no outcome; after the run timeout (+10 min lock margin), or once its process is proven gone (dead), it counts as failed.
-const FAILED = new Set(['EXITED_ERROR', 'KILLED_TIMEOUT', 'SPAWN_FAILED', 'NO_PROMPT_FILE']);
+const FAILED = new Set(['EXITED_ERROR', 'KILLED_TIMEOUT', 'SPAWN_FAILED', 'NO_PROMPT_FILE', 'NO_BOARD']);
 const runFailed = (r, now, cfg) => (r.outcome ? FAILED.has(r.outcome) : r.dead === true || now - Date.parse(r.startedAt) > (cfg.runTimeoutMinutes + 10) * MIN);
 const runEnd = (r) => Date.parse(r.endedAt || r.startedAt) || 0;
 
@@ -544,7 +544,7 @@ export function workerWeekUse(state, now, cfg = WORKER_DEFAULTS) {
 export function cpuWaitMinutes(state, now) {
   let from = null; let next = now;
   for (const p of [...(state.periods || [])].reverse()) {
-    if (!['CPU_BUSY', 'LOW_MEMORY'].includes(p.reason) || next - Date.parse(p.to) > 25 * MIN) break;
+    if (!['CPU_BUSY', 'LOW_MEMORY', 'BOARD_SIGNIN_SLOW'].includes(p.reason) || next - Date.parse(p.to) > 25 * MIN) break;
     if (p.reason === 'CPU_BUSY') from = Date.parse(p.from);
     next = Date.parse(p.from);
   }
@@ -709,6 +709,9 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
     // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
     if (fails === 0 && dueCheckpoint(t, at, now)) return true;
     if (a.count >= cfg.maxAttemptsPerTask) return false;
+    // The run never reached the board, so it did nothing. Claude Code can remember the failed sign-in for 15 minutes: try again after that.
+    // The attempts cap and the daily ceiling (above) still count these runs.
+    if ((state.runs || []).filter((r) => r.taskId === t.id).at(-1)?.outcome === 'NO_BOARD') return now - at >= 16 * MIN;
     // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
     // can outlive a dead worker. No wait when the worker proved that process is gone (dead). A second crash in a row gets the G3 backoff.
     const [last1, last2] = (state.runs || []).filter((r) => r.taskId === t.id).slice(-2).reverse();
