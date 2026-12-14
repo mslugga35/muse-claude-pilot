@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -284,4 +284,40 @@ Check "unloadable lib fails closed ($($badLib -join '|'))" (($badLib -join '|') 
 $quietExit = @(Invoke-BoundedAclScan @($env:TEMP) 5 30 'return')
 Check "scan that exits early without results fails closed ($($quietExit -join '|'))" (($quietExit -join '|') -like '*ACLERROR scan*')
 `);
+});
+
+// PC1 review of dc6b89f: the ACL-scan set-aside for files deleted during the scan.
+test('ACL scan set-aside: only a listed FILE whose parent lists cleanly without it; everything else stays a finding', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'proof-lib-acl-'));
+  mkdirSync(join(d, 'sub'));
+  writeFileSync(join(d, 'sub', 'still-here.txt'), 'x');
+  try {
+    run(`
+$d = $env:T
+$gone = Join-Path $d 'sub\\rotated.backup.1'          # listed as a file, deleted since: set aside
+$here = Join-Path $d 'sub\\still-here.txt'           # exists, ACL unreadable: stays a finding
+$goneDir = Join-Path $d 'sub\\vanished-dir'          # listed as a DIRECTORY, deleted since: stays a finding
+$noParent = Join-Path $d 'missing-parent\\f.txt'     # parent cannot be listed (throws): stays a finding
+$unlisted = Join-Path $d 'sub\\never-listed.txt'     # gone but never listed as a file: stays a finding
+$errs = @("ACLERROR $gone", "ACLERROR $here", "ACLERROR $goneDir", "ACLERROR $noParent", "ACLERROR $unlisted", 'ACLERROR scan stopped after 32 minutes', 'ACLERROR scan failed')
+$files = @($gone, $here, $noParent, 'ACLERROR scan stopped after 32 minutes'.Substring(9))
+$r = @(Get-AclDeletedDuringScan -AclErrs $errs -FilePaths $files)
+Check 'exactly one set aside' ($r.Count -eq 1)
+Check 'the gone file' ($r[0] -eq "ACLERROR $gone")
+Check 'case-insensitive file match' (@(Get-AclDeletedDuringScan -AclErrs @("ACLERROR $gone") -FilePaths @($gone.ToUpper())).Count -eq 1)
+# A listing that throws keeps it, even when the scriptblock is the only thing that fails.
+Check 'listing throws' (@(Get-AclDeletedDuringScan -AclErrs @("ACLERROR $gone") -FilePaths @($gone) -ListNames { param($x) throw 'denied' }).Count -eq 0)
+Check 'name present in listing' (@(Get-AclDeletedDuringScan -AclErrs @("ACLERROR $gone") -FilePaths @($gone) -ListNames { param($x) @('ROTATED.backup.1') }).Count -eq 0)
+Check 'limit is 20' ($AclSetAsideLimit -eq 20)
+`, { T: d });
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('worker-identity.ps1 uses the hardened set-aside: files only, evidence file, more than 20 fails', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'worker-identity.ps1'), 'utf8');
+  assert.match(src, /\$aclGone = @\(Get-AclDeletedDuringScan -AclErrs \$aclErrs -FilePaths \$aclFiles\)/);
+  assert.match(src, /Where-Object \{ -not \$_\.IsDir \} \| ForEach-Object Path/);
+  assert.match(src, /ACL-SET-ASIDE deleted during the scan: /);
+  assert.match(src, /if \(\$aclGone\.Count -gt \$AclSetAsideLimit\) \{ \$bad \+= /);
+  assert.doesNotMatch(src, /-not \(Test-Path -LiteralPath \$p\)/, 'the old Test-Path-only set-aside must be gone');
 });

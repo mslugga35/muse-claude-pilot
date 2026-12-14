@@ -32,11 +32,15 @@
 # Example:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\install-safe.ps1 -Machine PC2 `
 #     -StagedRepos <dir>\repos.json -ExpectRepoHash <sha256> -StagedDeny <dir>\repos-deny.json -ExpectDenyHash <sha256> `
+#     -StagedLoopback <dir>\loopback-allowlist.json -ExpectLoopbackHash <sha256> `
 #     -StagedDrift <dir>\permissions-drift.mjs -ExpectDriftHash <sha256> -StagedCanonical <dir>\permissions-canonical.md -ExpectCanonicalHash <sha256>
 param(
   [Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
   [string]$StagedRepos, [string]$ExpectRepoHash,
   [string]$StagedDeny, [string]$ExpectDenyHash,
+  # The reviewed loopback listener allowlist (loopback-allowlist.json; worker-identity.ps1 requires it), staged and pinned
+  # like repos.json.
+  [string]$StagedLoopback, [string]$ExpectLoopbackHash,
   # Re-pin is ON by default. With powershell -File a switch cannot be set to $false (-RePin:$false fails to bind), so
   # -NoRePin turns it off.
   [switch]$RePin = $true, [switch]$NoRePin,
@@ -91,7 +95,7 @@ if ($TestMode) {
   # A real run pins exactly the bytes the owner approved: every staged file needs its expected SHA-256 (checked before admin,
   # so nothing at all happens without them).
   $missing = @()
-  foreach ($pair in @(@('StagedRepos', 'ExpectRepoHash'), @('StagedDeny', 'ExpectDenyHash'), @('StagedDrift', 'ExpectDriftHash'), @('StagedCanonical', 'ExpectCanonicalHash'))) {
+  foreach ($pair in @(@('StagedRepos', 'ExpectRepoHash'), @('StagedDeny', 'ExpectDenyHash'), @('StagedLoopback', 'ExpectLoopbackHash'), @('StagedDrift', 'ExpectDriftHash'), @('StagedCanonical', 'ExpectCanonicalHash'))) {
     if ((Get-Variable $pair[0] -ValueOnly) -and -not (Get-Variable $pair[1] -ValueOnly)) { $missing += "-$($pair[1]) (for -$($pair[0]))" }
   }
   if ($missing.Count) { Write-Host "Expected SHA-256 required outside -TestMode: $($missing -join ', ')" -ForegroundColor Red; Result 'NOT INSTALLED (nothing was changed)' Red 1 }
@@ -110,6 +114,12 @@ $preflight = if ($PreflightScript) { $PreflightScript } else { Join-Path $PSScri
 $claudeDir = if ($ClaudeHome) { $ClaudeHome } else { Join-Path $env:USERPROFILE '.claude' }
 $ownerLog = if ($OwnerLogFile) { $OwnerLogFile } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker\worker.log' }
 $taskBak = if ($TaskBackupDir) { $TaskBackupDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker\task-backups' }
+# loopback-allowlist.json is ADMIN-ONLY in $base (security review of #56): written with a protected DACL, never under the
+# worker's inherited read. -TestMode (not elevated) also keeps the current user, so the test can read it back.
+$ownerOnlySids = @('S-1-5-32-544', 'S-1-5-18') + @(if ($TestMode) { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value })
+function Write-ListFile([string]$Dst, [byte[]]$Bytes) {
+  if ((Split-Path $Dst -Leaf) -eq 'loopback-allowlist.json') { Write-OwnerOnlyFile $Dst $Bytes $ownerOnlySids } else { [IO.File]::WriteAllBytes($Dst, $Bytes) }
+}
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 # The way back never needs a password: the owner's task is never removed, only disabled.
@@ -302,7 +312,7 @@ try {
     icacls $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "could not protect $stage (icacls exit $LASTEXITCODE)" }
   }
-  $inputs = @(@('repos.json', $StagedRepos, $ExpectRepoHash, $true), @('repos-deny.json', $StagedDeny, $ExpectDenyHash, $true))
+  $inputs = @(@('repos.json', $StagedRepos, $ExpectRepoHash, $true), @('repos-deny.json', $StagedDeny, $ExpectDenyHash, $true), @('loopback-allowlist.json', $StagedLoopback, $ExpectLoopbackHash, $false))
   if ($RePin) { $inputs += , @('permissions-drift.mjs', $StagedDrift, $ExpectDriftHash, $false); $inputs += , @('permissions-canonical.md', $StagedCanonical, $ExpectCanonicalHash, $false) }
   foreach ($i in $inputs) {
     $name, $src, $expect, $isList = $i
@@ -316,7 +326,9 @@ try {
     [IO.File]::WriteAllBytes($copy, [IO.File]::ReadAllBytes($src))
     $h = Get-FileSha $copy
     if ($expect -and $h -ne $expect.Trim().ToLower()) { throw "$name hash mismatch: $src is $h, expected $expect" }
-    if ($isList) { $n = @(Read-RepoList $copy).Count; Write-Host "  $name OK: $n names, sha256 $h" } else { Write-Host "  $name OK: sha256 $h" }
+    if ($isList) { $n = @(Read-RepoList $copy).Count; Write-Host "  $name OK: $n names, sha256 $h" }
+    elseif ($name -eq 'loopback-allowlist.json') { $n = (Read-LoopbackAllowlist $copy).Count; Write-Host "  $name OK: $n entries, sha256 $h" }
+    else { Write-Host "  $name OK: sha256 $h" }
     $snap[$name] = @{ Path = $copy; Hash = $h }
   }
   if ($RePin -and $snap['permissions-drift.mjs'] -and $ExpectFingerprint -notmatch '^[0-9a-f]{8,64}$') { throw '-ExpectFingerprint (the approved permissions fingerprint, hex) is required for the re-pin' }
@@ -343,11 +355,11 @@ if (-not $outcome) {
   Step 'Preflight (read-only; nothing has been changed so far)'
   try {
     $eff = Resolve-RepoListPaths $base $seedDir
-    foreach ($pair in @(@('repos.json', $eff.Repos), @('repos-deny.json', $eff.Deny))) {
+    foreach ($pair in @(@('repos.json', $eff.Repos), @('repos-deny.json', $eff.Deny), @('loopback-allowlist.json', $eff.Loopback))) {
       if ($snap[$pair[0]] -or -not (Test-Path -LiteralPath $pair[1])) { continue }
       $copy = Join-Path $stage $pair[0]
       [IO.File]::WriteAllBytes($copy, [IO.File]::ReadAllBytes($pair[1]))
-      $null = @(Read-RepoList $copy)
+      if ($pair[0] -eq 'loopback-allowlist.json') { $null = Read-LoopbackAllowlist $copy } else { $null = @(Read-RepoList $copy) }
       $snap[$pair[0]] = @{ Path = $copy; Hash = (Get-FileSha $copy) }
       Write-Host "  using $($pair[0]) from $($pair[1]) (sha256 $($snap[$pair[0]].Hash))"
     }
@@ -378,7 +390,7 @@ if (-not $outcome) {
   try {
     Step "Project lists into $base"
     New-Item -ItemType Directory -Force -Path $base | Out-Null
-    foreach ($name in 'repos.json', 'repos-deny.json') {
+    foreach ($name in 'repos.json', 'repos-deny.json', 'loopback-allowlist.json') {
       $dst = Join-Path $base $name
       $existed = Test-Path -LiteralPath $dst -PathType Leaf
       $b = @{ Existed = $existed; Copy = (Join-Path $durable $name); Hash = $null }
@@ -389,15 +401,15 @@ if (-not $outcome) {
       $listBackup[$dst] = $b
     }
     if (Test-Path -LiteralPath $durable) { Write-Host "  previous lists backed up to $durable" }
-    foreach ($name in 'repos.json', 'repos-deny.json') {
+    foreach ($name in 'repos.json', 'repos-deny.json', 'loopback-allowlist.json') {
       if (-not $snap[$name]) { continue }
       $dst = Join-Path $base $name
-      [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($snap[$name].Path))
+      Write-ListFile $dst ([IO.File]::ReadAllBytes($snap[$name].Path))
       Write-Host "  $name written (sha256 $($snap[$name].Hash))"
     }
     # Last check right before the installer reads them. A deny list that was absent at the preflight must still be absent
     # (live and seed), so the installer cannot pick up a list the preflight never saw.
-    foreach ($name in 'repos.json', 'repos-deny.json') {
+    foreach ($name in 'repos.json', 'repos-deny.json', 'loopback-allowlist.json') {
       if ($snap[$name] -and (Get-FileSha (Join-Path $base $name)) -ne $snap[$name].Hash) { throw "$name in $base changed after it was checked" }
     }
     if (-not $snap['repos-deny.json']) {
@@ -477,7 +489,7 @@ if (-not $outcome) {
         }
         if ($b.Existed) {
           New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
-          [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy))
+          Write-ListFile $dst ([IO.File]::ReadAllBytes($b.Copy))
           if ((Get-FileSha $dst) -ne $b.Hash) { throw 'restored bytes differ' }
           Write-Host "  put back the previous $(Split-Path $dst -Leaf)"
         } elseif (Test-Path -LiteralPath $dst) {
