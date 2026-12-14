@@ -240,6 +240,14 @@ export class Crosswalk {
     await this.fixedWrite('tasks', { action: 'done', id: taskId, proof: url, note: `Change for ${repo} saved for review. ${testLine(tests)} Not applied to the project. Review task: ${review || 'not created'}` });
     return review;
   }
+  /** One task for the coordinator when one of the worker's own sign-ins stopped working. Fixed words only. */
+  async reportSignIn({ machine, name }) {
+    const words = { 'github-read': 'reading GitHub projects', 'changes-repo': 'saving changes to the private repo worker-changes', drive: 'its Google Drive files', 'drive-key-expiry': 'its Google key, which expires within 30 days' };
+    const what = Object.hasOwn(words, name) ? words[name] : '';
+    if (!/^PC\d$/.test(machine) || !what) throw new Error('bad sign-in report');
+    await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: 'Muse', title: `[SIGN-IN] ${machine} worker: check ${what}`,
+      details: `Written by fixed code in the ${machine} worker, which tries its own sign-ins every hour. This one needs attention: ${what}. Work that does not use it goes on. Please give this to an interactive ${machine} session. Nothing secret is in this task.` });
+  }
   async blockTask(taskId, reason) {
     if (!/^[a-z0-9]{6}$/.test(taskId)) return;
     await this.fixedWrite('tasks', { action: 'block', id: taskId, note: `Worker stopped this development task: ${String(reason).replace(/[^a-z .,]/gi, '').slice(0, 80)}. Needs a look before another try.` });

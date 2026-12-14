@@ -14,6 +14,7 @@ import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { runTests } from './suite-client.js';
+import { authHealth } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
@@ -239,7 +240,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests }, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth }, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -264,6 +265,11 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         log(home, 'WATCH', { outcome: 'READ_FAILED', error: String(e.message).slice(0, 120) });
       }
     }
+    // Once an hour this worker tries its own sign-ins, so a missing or expired one is known before a task fails on it.
+    if (cfg.reviewOnly && !paused && !running && !dryRun) try {
+      await devImpl.health?.({ home, configDir: configDir(home), machine: profile.machine, repos: cfg.repos, now, log: (e, d) => log(home, e, d),
+        report: async (name) => (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).reportSignIn({ machine: profile.machine, name }) });
+    } catch (e) { log(home, 'AUTH_HEALTH', { outcome: 'CHECK_FAILED', error: String(e.message).slice(0, 80) }); }
     const state = loadState(home);
     let usage = null;
     try { usage = writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }

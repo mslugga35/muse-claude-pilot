@@ -68,6 +68,11 @@ function changesGit(home) {
   return [...SAFE, '-c', `core.sshCommand=ssh -F none -i "${p('changes-key')}" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=${p('known_hosts')}"`];
 }
 
+/** Throws unless GitHub accepts this worker's own key for worker-changes (auth-health.js; read only). */
+export async function changesReachable({ home, run = tool }) {
+  await run('git', [...changesGit(home), 'ls-remote', '--heads', `git@github.com:${CHANGES}.git`, 'refs/heads/main']);
+}
+
 /** A fresh copy of the project, with the task text where only this run can read it. Returns what publish() needs. */
 export async function prepare({ home, workDir, taskId, repo, details = '', machine = 'PC1', run = tool }) {
   if (!repoOk(repo) || !/^PC[12]$/.test(machine) || !/^\w{2,20}$/.test(taskId)) throw new Error('repo not allowed');
