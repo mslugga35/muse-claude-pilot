@@ -39,6 +39,15 @@ public static class MuseNet {
   static readonly Guid Sub = new Guid("6d757365-6f70-7300-7465-737400000001");
   // This PC, private networks, the VPN range (100.64/10), link-local, multicast and broadcast.
   static readonly string[] Nets = { "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3" };
+  static Cond Who(string sid) {
+    IntPtr sd; uint n; if (!ConvertStringSecurityDescriptorToSecurityDescriptorW("O:LSG:LSD:(A;;CC;;;" + sid + ")", 1, out sd, out n)) throw new Win32Exception();
+    Blob b = new Blob(); b.size = n; b.data = sd; return C(CondUser, 0, 14, Put(b));
+  }
+  static Cond Net(string net) {
+    string[] p = net.Split('/'); string[] o = p[0].Split('.'); V4Mask m = new V4Mask();
+    m.addr = (uint.Parse(o[0]) << 24) | (uint.Parse(o[1]) << 16) | (uint.Parse(o[2]) << 8) | uint.Parse(o[3]); m.mask = 0xffffffffu << (32 - int.Parse(p[1]));
+    return C(CondRemote, 0, 256, Put(m));
+  }
   static Guid Key(int i) { return new Guid("6d757365-6f70-7300-7465-7374000001" + i.ToString("x2")); }
   public static int Count { get { return Nets.Length + 6; } }
   static void Ok(uint r, string what) { if (r != 0) throw new Win32Exception(unchecked((int)r), what + " failed, code 0x" + r.ToString("x8")); }
@@ -58,8 +67,7 @@ public static class MuseNet {
   }
   // Replaces the filters in one transaction: a failure leaves the old ones in place.
   public static void Install(string sid) {
-    IntPtr e = Open(); IntPtr who; uint n; if (!ConvertStringSecurityDescriptorToSecurityDescriptorW("O:LSG:LSD:(A;;CC;;;" + sid + ")", 1, out who, out n)) throw new Win32Exception();
-    Blob b = new Blob(); b.size = n; b.data = who; Cond c = C(CondUser, 0, 14, Put(b));
+    IntPtr e = Open(); Cond c = Who(sid);
     Ok(FwpmTransactionBegin0(e, 0), "begin");
     Clear(e);
     SubLayer s = new SubLayer(); s.key = Sub; s.d.name = "MuseOps test account"; s.flags = 1u; s.weight = 0xffff; Ok(FwpmSubLayerAdd0(e, ref s, IntPtr.Zero), "sublayer");
@@ -69,11 +77,7 @@ public static class MuseNet {
     foreach (Guid layer in new Guid[] { InV4, InV6 }) Add(e, i++, layer, fl, false, new List<Cond> { c, C(CondFlags, 8, 3, new IntPtr(1)) });
     Add(e, i++, LayerV6, fl, false, new List<Cond> { c });
     Add(e, i++, LayerV4, fl, false, new List<Cond> { c, C(CondFlags, 6, 3, new IntPtr(1)) }); // any connection that stays on this PC
-    foreach (string net in Nets) {
-      string[] p = net.Split('/'); string[] o = p[0].Split('.'); V4Mask m = new V4Mask();
-      m.addr = (uint.Parse(o[0]) << 24) | (uint.Parse(o[1]) << 16) | (uint.Parse(o[2]) << 8) | uint.Parse(o[3]); m.mask = 0xffffffffu << (32 - int.Parse(p[1]));
-      Add(e, i++, LayerV4, fl, false, new List<Cond> { c, C(CondRemote, 0, 256, Put(m)) });
-    }
+    foreach (string net in Nets) Add(e, i++, LayerV4, fl, false, new List<Cond> { c, Net(net) });
     Ok(FwpmTransactionCommit0(e), "commit");
     FwpmEngineClose0(e);
   }

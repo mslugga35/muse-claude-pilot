@@ -1,6 +1,8 @@
 # Grants (or with -Remove, takes away) ONE Windows right for ONE account: "Log on as a batch job", which Task Scheduler needs to
 # run a task as a standard user. Uses the LSA API so every other account's rights stay untouched. Needs Administrator.
-param([Parameter(Mandatory)][string]$Sid, [switch]$Remove)
+# -Right: another of the rights below. The SeDeny ones take a way of signing in AWAY from the account (setup-test-account.ps1).
+param([Parameter(Mandatory)][string]$Sid, [switch]$Remove,
+  [ValidateSet('SeBatchLogonRight', 'SeDenyNetworkLogonRight', 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight')][string]$Right = 'SeBatchLogonRight')
 $ErrorActionPreference = 'Stop'
 if (-not ('MuseLsa' -as [type])) {
   Add-Type -TypeDefinition @'
@@ -17,8 +19,7 @@ public static class MuseLsa {
   [DllImport("advapi32.dll")] static extern int LsaNtStatusToWinError(uint status);
   [DllImport("advapi32.dll")] static extern uint LsaClose(IntPtr policy);
   static void Check(uint status) { if (status != 0) throw new Win32Exception(LsaNtStatusToWinError(status)); }
-  public static void BatchLogon(string sidText, bool grant) {
-    const string name = "SeBatchLogonRight";
+  public static void Set(string sidText, string name, bool grant) {
     SecurityIdentifier id = new SecurityIdentifier(sidText);
     byte[] sid = new byte[id.BinaryLength]; id.GetBinaryForm(sid, 0);
     ObjectAttributes oa = new ObjectAttributes(); oa.Length = Marshal.SizeOf(typeof(ObjectAttributes));
@@ -34,4 +35,4 @@ public static class MuseLsa {
 }
 '@
 }
-[MuseLsa]::BatchLogon($Sid, -not $Remove)
+[MuseLsa]::Set($Sid, $Right, -not $Remove)

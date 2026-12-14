@@ -1,6 +1,7 @@
 # Runs AS the limited test account (by its own scheduled task, only while setup\probe.txt exists). Real attempts, one result per line;
 # setup-test-account.ps1 decides PASS or FAIL. Input lines: a folder, "file|<path>" or "write|<path>" (must be DENIED) and
-# "port|<address>|<port>" (must be BLOCKED).
+# "port|<address>|<port>" (must be BLOCKED). "share|<path>": a shared
+# folder of this PC, refused in any way. "udp|<address>|<port>": sent here, the setup script sees whether anything arrives.
 param([string]$Base)
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
@@ -17,6 +18,15 @@ function Get-Connect([string]$Address, [int]$Port) {
 }
 foreach ($l in [IO.File]::ReadAllLines((Join-Path $Base 'setup\probe.txt'))) {
   if (-not $l) { continue }
+  if ($l.StartsWith('share|')) {
+    $s = $l.Substring(6); try { $n = @([IO.Directory]::GetFileSystemEntries($s)).Count; "OPEN $l" } catch { "DENIED $l" }
+    continue
+  }
+  if ($l.StartsWith('udp|')) {
+    $x = $l.Split('|'); $u = New-Object Net.Sockets.UdpClient
+    foreach ($i in 1..3) { try { [void]$u.Send([byte[]](1, 2, 3), 3, $x[1], [int]$x[2]) } catch { } }
+    $u.Close(); "SENT $l"; continue
+  }
   if ($l.StartsWith('port|')) {
     $x = $l.Split('|'); $r = Get-Connect $x[1] ([int]$x[2])
     if ($r -eq 'AccessDenied') { "BLOCKED $l" } elseif ($r -eq 'CONNECTED') { "OPEN $l" } else { "ERROR $l ($r)" }
@@ -35,9 +45,11 @@ try { $f = Join-Path $Base 'out\zz-probe.tmp'; [IO.File]::WriteAllText($f, 'x');
 try { $f = Join-Path $env:LOCALAPPDATA 'zz-probe.tmp'; [IO.File]::WriteAllText($f, 'x'); [IO.File]::Delete($f); 'OWN-OK' } catch { 'OWN-FAIL' }
 try { if ((& (Join-Path $env:ProgramFiles 'nodejs\node.exe') -p '1+1') -eq '2') { 'NODE-OK' } else { 'NODE-FAIL' } } catch { 'NODE-FAIL' }
 try { $c = New-Object Net.Sockets.TcpClient; $a = $c.BeginConnect('registry.npmjs.org', 443, $null, $null); if ($a.AsyncWaitHandle.WaitOne(10000)) { $c.EndConnect($a); 'REGISTRY-OK' } else { 'REGISTRY-FAIL' }; $c.Close() } catch { 'REGISTRY-FAIL' }
-# A port of its own is reachable (refused, because nothing listens there), UDP to this PC is not.
+# A port of its own is reachable (refused, because nothing listens there).
 $r = Get-Connect '127.0.0.1' 8950; if ($r -eq 'ConnectionRefused') { 'TESTPORT-OK' } else { "TESTPORT-FAIL $r" }
-try { $u = New-Object Net.Sockets.UdpClient; [void]$u.Send([byte[]](1, 2, 3), 3, '127.0.0.1', 5353); 'UDP-OPEN' } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; if ("$($e.SocketErrorCode)" -eq 'AccessDenied') { 'UDP-BLOCKED' } else { "UDP-ERROR $($e.SocketErrorCode)" } } finally { $u.Close() }
+# Windows' own downloader (BITS) connects as Windows, past this account's network filters, and passes on headers. It must refuse this
+# account: one real file on the internet, where nothing else would stop it.
+try { Import-Module BitsTransfer; Start-BitsTransfer -Source 'http://www.msftconnecttest.com/connecttest.txt' -Destination (Join-Path $env:TEMP 'zz.tmp') -ErrorAction Stop; 'BITS-OPEN' } catch { if ("$($_.Exception.Message)" -match 'denied|0x80070005') { 'BITS-REFUSED' } else { "BITS-ERROR $($_.Exception.Message)" } }
 # It cannot change the task that starts it.
 $mine = Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\' -and $_.TaskName -like 'MuseOps-*Tests' }
 try { if (-not $mine) { throw [UnauthorizedAccessException]'not visible' }; $mine | Disable-ScheduledTask -ErrorAction Stop | Out-Null; 'TASK-OPEN' } catch { 'TASK-LOCKED' }

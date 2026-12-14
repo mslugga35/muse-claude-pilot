@@ -52,10 +52,14 @@ export async function networkClosed() {
   try { return (await Promise.all([refused('127.0.0.1', s.address().port), refused('::1', s.address().port), refused('192.168.0.1', 80), refused('100.100.100.100', 80)])).every(Boolean); } finally { s.close(); }
 }
 
+const PS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+/** Program and arguments, inside a job object on Windows (suite-job.ps1): nothing a project starts outlives its run. */
+const inJob = ([exe, ...args]) => (process.platform === 'win32' ? [PS, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(HERE, 'suite-job.ps1'), exe, ...args]] : [exe, args]);
+
 function run(npmCli, args, { cwd, env, log, seconds }) {
   return new Promise((resolve) => {
     const out = fs.openSync(log, 'a'); let timedOut = false; let ended = false;
-    const child = spawn(process.execPath, [npmCli, ...args], { cwd, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
+    const child = spawn(...inJob([process.execPath, npmCli, ...args]), { cwd, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     const t = setTimeout(() => { timedOut = true; try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill(); } }, seconds * 1000);
     const end = (code) => { if (ended) return; ended = true; clearTimeout(t); fs.closeSync(out); resolve({ code, timedOut }); };
     child.on('exit', (code) => end(code ?? 1)); child.on('error', () => end(1));
@@ -110,11 +114,13 @@ export function endLeftovers(task = `MuseOps-${path.basename(path.dirname(HERE))
   if (!/^MuseOps-PC\d+Tests$/.test(task)) return false;
   const ps = '$all=@(Get-CimInstance Win32_Process); $keep=@{}; $p=$PID; while ($p -and -not $keep[[int]$p]) { $keep[[int]$p]=1; $n=$all | Where-Object { $_.ProcessId -eq $p } | Select-Object -First 1; $p=if ($n) { $n.ParentProcessId } else { 0 } };'
     + '$me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $u=$env:USERNAME;'
-    + 'function Left { @(Get-CimInstance Win32_Process | Where-Object { -not $keep[[int]$_.ProcessId] -and -not ($_.ParentProcessId -eq $PID -and $_.ExecutablePath -eq "$env:SystemRoot\\System32\\conhost.exe") -and (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid -ErrorAction SilentlyContinue).Sid -eq $me }) };'
+    // A standard account gets a full handle only to its own processes; asking Windows for each owner was slow and missed some.
+    + 'function Left { $mine=@{}; foreach ($q in Get-Process) { try { if ($q.Handle) { $mine[[int]$q.Id]=1 } } catch { } }; @(Get-CimInstance Win32_Process | Where-Object { -not $keep[[int]$_.ProcessId] -and -not ($_.ParentProcessId -eq $PID -and $_.ExecutablePath -eq "$env:SystemRoot\\System32\\conhost.exe") -and $mine[[int]$_.ProcessId] }) };'
     + 'function Tasks { @(Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -in $u,$me -and -not ($_.TaskPath -eq "\\" -and $_.TaskName -eq "' + task + '") }) };'
+    + 'if (Get-Command Get-BitsTransfer -ErrorAction SilentlyContinue) { Get-BitsTransfer -ErrorAction SilentlyContinue | Remove-BitsTransfer -ErrorAction SilentlyContinue };'
     + 'for ($i=0; $i -lt 4; $i++) { Tasks | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue; $l=Left; if (-not $l.Count) { break }; $l | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 500 };'
     + 'if ((Left).Count -or (Tasks).Count) { exit 1 }; exit 0';
-  try { execFileSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', timeout: 120000, windowsHide: true }); return true; } catch { return false; }
+  try { execFileSync(PS, ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', timeout: 120000, windowsHide: true }); return true; } catch { return false; }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
