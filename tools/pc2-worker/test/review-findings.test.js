@@ -164,14 +164,14 @@ test('b5e9474-L3: the daily drift check runs -Verify as the owner, unelevated, w
   const r = ps(`. (Join-Path (Split-Path $env:PROOF_LIB) 'drift-task.ps1'); $d = New-DriftTaskDefinition 'C:\\x\\drift' 'PC1' 'C:\\x\\remediation-PC1.json' 'PC\\owner'
 "logon=" + $d.Principal.LogonType; "run=" + $d.Principal.RunLevel; "user=" + $d.Principal.UserId
 "triggers=" + (@($d.Triggers | ForEach-Object { $_.CimClass.CimClassName }) -join ',')
-"args=" + $d.Actions[0].Arguments; "multi=" + $d.Settings.MultipleInstances; "limit=" + $d.Settings.ExecutionTimeLimit`);
+"args=" + $d.Actions[0].Arguments; "multi=" + $d.Settings.MultipleInstances; "limit=" + $d.Settings.ExecutionTimeLimit; "priority=" + $d.Settings.Priority`);
   const out = r.stdout;
   assert.match(out, /logon=S4U/, out + r.stderr);
   assert.match(out, /run=Limited/);
   assert.match(out, /user=PC\\owner/);
   assert.match(out, /triggers=MSFT_TaskTimeTrigger,MSFT_TaskLogonTrigger/);
   assert.match(out, /args=--headless .*isolation-remediate\.ps1" -Machine PC1 -Verify -Config "C:\\x\\remediation-PC1\.json"/);
-  assert.match(out, /multi=IgnoreNew/); assert.match(out, /limit=PT30M/);
+  assert.match(out, /multi=IgnoreNew/); assert.match(out, /limit=PT30M/); assert.match(out, /priority=5/, 'normal priority: a busy PC may not starve it');
 });
 
 test('b5e9474-N1: a run that stopped between journaling the config edit and finishing it is fully undone', { skip }, () => {
