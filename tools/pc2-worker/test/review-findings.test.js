@@ -171,7 +171,7 @@ test('b5e9474-L3: the daily drift check runs -Verify as the owner, unelevated, w
   assert.match(out, /user=PC\\owner/);
   assert.match(out, /triggers=MSFT_TaskTimeTrigger,MSFT_TaskLogonTrigger/);
   assert.match(out, /args=--headless .*isolation-remediate\.ps1" -Machine PC1 -Verify -Config "C:\\x\\remediation-PC1\.json"/);
-  assert.match(out, /multi=IgnoreNew/); assert.match(out, /limit=PT30M/); assert.match(out, /priority=5/, 'normal priority: a busy PC may not starve it');
+  assert.match(out, /multi=IgnoreNew/); assert.match(out, /limit=PT55M/); assert.match(out, /priority=5/, 'normal priority: a busy PC may not starve it');
 });
 
 test('b5e9474-N1: a run that stopped between journaling the config edit and finishing it is fully undone', { skip }, () => {
