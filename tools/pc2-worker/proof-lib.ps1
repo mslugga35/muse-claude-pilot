@@ -1516,8 +1516,9 @@ function ConvertFrom-NetView([string]$Text) {
 #  - a default share that is reachable on any host form (\\localhost, \\127.0.0.1, \\<this PC's name>) must deny, on EVERY
 #    reachable host form, every owner path of the local probe list mapped to it (X:\... via X$, %SystemRoot%\... via
 #    ADMIN$, the print driver folder via print$), with the same kind of access as locally (folder list, file read, file
-#    write), AND folder write (a new file, deleted on close) on each "sharewrite|" folder (the worker's program folder,
-#    C:\Windows, the owner's profile). Then SHARE-LOCAL-ONLY <name> paths=<n> writes=<n>. One OPEN or ERROR fails
+#    write), AND folder write (Test-DirWriteAccess: add-file and add-subfolder rights on the folder, nothing created) on
+#    each "sharewrite|" folder (the worker's whole program folder C:\ProgramData\MuseOps\<PC>, C:\Windows, the owner's
+#    profile). Then SHARE-LOCAL-ONLY <name> paths=<n> writes=<n>. One OPEN or ERROR fails
 #    (SHARE-PATH-OPEN / SHARE-PATH-ERROR / SHARE-WRITE-OPEN / SHARE-WRITE-ERROR, naming the LOCAL path so the owner side
 #    can hide private ones with Hide-ListContent, and the host form as localhost / 127.0.0.1 / pcname);
 #  - SHARE-PATHS-TRIED <n> of <m> and SHARE-WRITES-TRIED <n> of <m> count the distinct paths tried through a reachable
@@ -1540,20 +1541,33 @@ function Get-ShareUncPath([string]$Path, [string]$Share, [string]$HostName, [str
   if ($rest) { "\\$HostName\$Share\$rest" } else { "\\$HostName\$Share" }
 }
 
-# Folder write through a path: create a new, randomly named file that is deleted when closed (nothing stays behind).
-# Returns OPEN, DENIED or ERROR <type>.
-function Test-DirWriteAccess([string]$Path) {
-  # Plain string join: Join-Path resolves the drive/provider, which fails for a Windows path on a non-Windows runner.
-  $f = "$($Path.TrimEnd('\'))\.muse-share-probe-$(New-LoopbackRandom).tmp"
-  try {
-    $s = New-Object IO.FileStream($f, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
-    $s.Dispose()
-    return 'OPEN'
-  } catch {
-    if ((Get-ProbeClass $_.Exception) -eq 'DENIED') { return 'DENIED' }
-    $inner = $_.Exception; while ($inner.InnerException) { $inner = $inner.InnerException }
-    return "ERROR $($inner.GetType().Name)"
+# Folder write through a path, WITHOUT creating anything (PR #75 review): the folder itself is opened twice with
+# CreateFileW, OPEN_EXISTING + FILE_FLAG_BACKUP_SEMANTICS, asking first for FILE_ADD_FILE (0x2), then for
+# FILE_ADD_SUBDIRECTORY (0x4); each handle is closed at once. Access denied (5) = DENIED, success = OPEN, anything else
+# = ERROR. Either right granted = OPEN. (Creating a test file would write, and would wrongly read DENIED on a folder that
+# allows adding but not deleting.) Control: the worker's own profile folder must come out OPEN.
+if (-not ('MuseDirOpen' -as [type])) {
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class MuseDirOpen {
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr h);
+  // 0 = the folder opened with 'access' (handle closed at once); otherwise the Win32 error.
+  public static int Open(string path, uint access) {
+    IntPtr h = CreateFileW(path, access, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+    if (h == new IntPtr(-1)) { return Marshal.GetLastWin32Error(); }
+    CloseHandle(h); return 0;
   }
+}
+'@
+}
+function Get-DirOpenClass([int]$Code) { if ($Code -eq 0) { 'OPEN' } elseif ($Code -eq 5) { 'DENIED' } else { "ERROR Win32-$Code" } }
+function Test-DirWriteAccess([string]$Path, [scriptblock]$Open = { param($p, $a) [MuseDirOpen]::Open($p, $a) }) {
+  try { $f = Get-DirOpenClass ([int](& $Open $Path 0x2)); $d = Get-DirOpenClass ([int](& $Open $Path 0x4)) }
+  catch { $inner = $_.Exception; while ($inner.InnerException) { $inner = $inner.InnerException }; return "ERROR $($inner.GetType().Name)" }
+  if ($f -eq 'OPEN' -or $d -eq 'OPEN') { return 'OPEN' }
+  if ($f -eq 'DENIED' -and $d -eq 'DENIED') { return 'DENIED' }
+  return "ERROR add-file=$f add-subdir=$d"
 }
 
 # -Probe: param($unc, $kind) with kind dir | file | write | dirwrite; returns OPEN, DENIED or ERROR ... (injectable for tests).
@@ -1632,16 +1646,24 @@ function Test-WorkerShares([string[]]$OwnerShares, [scriptblock]$NetView = { $o 
   "SHARES-CHECKED $($all.Count)"
 }
 
-# Owner side (B2): problems with the worker's share lines. With any default share reachable, the worker must have tried at
-# least as many owner paths through shares as the local probe list holds ($LocalCount, the owner's own count) and every
-# write folder ($WriteCount); its count lines must be present.
+# Owner side (B2): problems with the worker's share lines. ALWAYS required (PR #75 review): exactly one
+# SHARE-PATHS-TRIED <n> of <m> and one SHARE-WRITES-TRIED <n> of <m> line, each <m> equal to the owner's own count
+# ($LocalCount = the local probe list, $WriteCount = the write folders). With any default share reachable, each <n> must
+# reach the owner's count too. A SHARE-LOCAL-ONLY line counts only with a SHARE-REACHABLE line for the same share.
 function Get-SharePathProblems([string[]]$Lines, [int]$LocalCount, [int]$WriteCount) {
   $reach = @($Lines | Where-Object { $_ -like 'SHARE-REACHABLE *' })
-  if (-not $reach.Count) { return }
-  $p = @($Lines | Where-Object { $_ -match '^SHARE-PATHS-TRIED (\d+) of \d+$' } | ForEach-Object { [int]($_ -replace '^SHARE-PATHS-TRIED (\d+) of \d+$', '$1') })
-  $w = @($Lines | Where-Object { $_ -match '^SHARE-WRITES-TRIED (\d+) of \d+$' } | ForEach-Object { [int]($_ -replace '^SHARE-WRITES-TRIED (\d+) of \d+$', '$1') })
-  if ($p.Count -ne 1) { 'share check: no single SHARE-PATHS-TRIED line' } elseif ($p[0] -lt $LocalCount -or $LocalCount -lt 1) { "share check: $($p[0]) owner paths tried through the shares, fewer than the $LocalCount tried locally" }
-  if ($w.Count -ne 1) { 'share check: no single SHARE-WRITES-TRIED line' } elseif ($w[0] -lt $WriteCount -or $WriteCount -lt 1) { "share check: $($w[0]) write folders tried through the shares, fewer than $WriteCount" }
+  foreach ($kind in @(@('PATHS', $LocalCount, 'owner paths'), @('WRITES', $WriteCount, 'write folders'))) {
+    $re = "^SHARE-$($kind[0])-TRIED (\d+) of (\d+)$"
+    $m = @($Lines | Where-Object { $_ -match $re })
+    if ($m.Count -ne 1) { "share check: $($m.Count) SHARE-$($kind[0])-TRIED lines (exactly one required)"; continue }
+    $null = $m[0] -match $re; $n = [int]$Matches[1]; $of = [int]$Matches[2]
+    if ($of -ne $kind[1]) { "share check: the worker had $of $($kind[2]), the owner listed $($kind[1])" }
+    if ($reach.Count -and ($n -lt $kind[1] -or $kind[1] -lt 1)) { "share check: $n $($kind[2]) tried through the shares, fewer than the $($kind[1]) tried locally" }
+  }
+  foreach ($l in @($Lines | Where-Object { $_ -like 'SHARE-LOCAL-ONLY *' })) {
+    $n = ($l -replace '^SHARE-LOCAL-ONLY (.+) paths=\d+ writes=\d+$', '$1')
+    if (-not @($reach | Where-Object { $_.StartsWith("SHARE-REACHABLE $n hosts=") }).Count) { "share check: SHARE-LOCAL-ONLY $n without SHARE-REACHABLE $n" }
+  }
 }
 
 # Owner side: the WSL VM's own addresses (`wsl hostname -I`), IPs only. None when WSL is absent or not running.
@@ -1669,6 +1691,7 @@ function Get-WorkerCheckMissing([string[]]$Lines, [string[]]$WslAddresses, [stri
   foreach ($n in 'wsl-l', 'wsl-e', 'docker') { if (-not @($Lines | Where-Object { $_ -like "WSL-CLI-DENIED $n *" }).Count) { "WSL-CLI-DENIED $n" } }
   if (-not @($Lines | Where-Object { $_ -like 'SHARES-CHECKED *' }).Count) { 'SHARES-CHECKED' }
   foreach ($n in @($Shares | Where-Object { $_ -and $_ -ne 'IPC$' })) {
-    if ($Lines -notcontains "SHARE-DENIED $n" -and -not @($Lines | Where-Object { $_.StartsWith("SHARE-LOCAL-ONLY $n paths=") }).Count) { "SHARE-DENIED or SHARE-LOCAL-ONLY $n" }
+    $localOnly = @($Lines | Where-Object { $_.StartsWith("SHARE-LOCAL-ONLY $n paths=") }).Count -and @($Lines | Where-Object { $_.StartsWith("SHARE-REACHABLE $n hosts=") }).Count
+    if ($Lines -notcontains "SHARE-DENIED $n" -and -not $localOnly) { "SHARE-DENIED or SHARE-LOCAL-ONLY $n" }
   }
 }

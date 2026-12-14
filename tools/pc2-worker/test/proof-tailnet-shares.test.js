@@ -218,6 +218,14 @@ $lc = ConvertFrom-WorkerProbeConfig $env:CFG
 Test-LoopbackPorts -Ports @(3999) -Apps (Apps @(3999)) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @() -TimeoutMs 1500 -UseServeMap -ServeMap $lc.ServeMap
 `, { CFG: cfg([entry('127.0.0.1', P, '127.0.0.1:4999')]) });
   assert.ok(wrong.lines.includes(`LOOPBACK-UNPROBED 127.0.0.1 ${P} no-data-routes-or-markers`), wrong.out);
+  // A TLS host that fails (plain HTTP behind it): the failure lines carry only the exception TYPE, never the host name.
+  const tls = await ps(`
+$lc = ConvertFrom-WorkerProbeConfig $env:CFG
+Test-LoopbackPorts -Ports @(${P}) -Apps (Apps @(${P})) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @() -TimeoutMs 1500 -Tries 1 -UseServeMap -ServeMap $lc.ServeMap
+`, { CFG: cfg([entry('127.0.0.1', P, `127.0.0.1:${P}`, { tlsHost: 'tls-marker-host.example.ts.net' })]) });
+  assert.equal(tls.status, 0, tls.err);
+  assert.ok(tls.lines.some((l) => /^LOOPBACK-OPEN 127\.0\.0\.1 \d+ GET \/ ERROR \w+$/.test(l)), tls.out);
+  assert.ok(!tls.out.includes('tls-marker-host') && !tls.err.includes('tls-marker-host'), `the TLS host reached a result line:\n${tls.out}`);
 });
 
 test('A wiring: the worker uses the map and never the serve status; the owner hands it over, checks it, and still needs every CHECKED line', () => {
@@ -315,10 +323,30 @@ test('B2: fewer owner paths tried through the shares than locally fails (worker 
   // The worker got a shortened list (all of it tried), but the owner's own count is larger: still a problem.
   const p = await ps(`"P $(@(Get-SharePathProblems @('SHARE-REACHABLE C$ hosts=localhost', 'SHARE-PATHS-TRIED 4 of 4', 'SHARE-WRITES-TRIED 3 of 3') 6 3) -join ';')"
 "Q $(@(Get-SharePathProblems @('SHARE-REACHABLE C$ hosts=localhost', 'SHARE-PATHS-TRIED 6 of 6') 6 3) -join ';')"
-"R $(@(Get-SharePathProblems @('SHARE-DENIED C$', 'SHARE-PATHS-TRIED 0 of 6') 6 3) -join ';')"`);
-  assert.match(p.lines[0], /^P share check: 4 owner paths tried through the shares, fewer than the 6 tried locally$/);
-  assert.match(p.lines[1], /^Q share check: no single SHARE-WRITES-TRIED line$/);
+"R $(@(Get-SharePathProblems @('SHARE-DENIED C$', 'SHARE-PATHS-TRIED 0 of 6', 'SHARE-WRITES-TRIED 0 of 3') 6 3) -join ';')"
+"S $(@(Get-SharePathProblems @('SHARE-DENIED C$', 'SHARE-PATHS-TRIED 0 of 6') 6 3) -join ';')"`);
+  assert.equal(p.lines[0], 'P share check: the worker had 4 owner paths, the owner listed 6;share check: 4 owner paths tried through the shares, fewer than the 6 tried locally');
+  assert.equal(p.lines[1], 'Q share check: 0 SHARE-WRITES-TRIED lines (exactly one required)');
   assert.equal(p.lines[2], 'R ');
+  // The count lines are required even when every share is DENIED outright.
+  assert.equal(p.lines[3], 'S share check: 0 SHARE-WRITES-TRIED lines (exactly one required)');
+});
+
+test('B2 (PR #75 review): "SHARE-LOCAL-ONLY C$ paths=0 writes=0" + "SHARES-CHECKED 1" alone fails on the owner side', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+$l = @('SHARE-LOCAL-ONLY C$ paths=0 writes=0', 'SHARES-CHECKED 1')
+"P $(@(Get-SharePathProblems $l 6 3) -join ';')"
+"M $(@(Get-WorkerCheckMissing $l @() @('C$') | Where-Object { $_ -like 'SHARE*' }) -join ';')"
+# Even with both count lines, LOCAL-ONLY without REACHABLE for the same share fails.
+$k = @('SHARE-REACHABLE ADMIN$ hosts=localhost', 'SHARE-LOCAL-ONLY C$ paths=6 writes=3', 'SHARE-PATHS-TRIED 6 of 6', 'SHARE-WRITES-TRIED 3 of 3', 'SHARES-CHECKED 1')
+"K $(@(Get-SharePathProblems $k 6 3) -join ';')"
+"KM $(@(Get-WorkerCheckMissing $k @() @('C$') | Where-Object { $_ -like 'SHARE*' }) -join ';')"
+`);
+  assert.equal(r.status, 0, r.err);
+  assert.equal(r.lines[0], 'P share check: 0 SHARE-PATHS-TRIED lines (exactly one required);share check: 0 SHARE-WRITES-TRIED lines (exactly one required);share check: SHARE-LOCAL-ONLY C$ without SHARE-REACHABLE C$');
+  assert.equal(r.lines[1], 'M SHARE-DENIED or SHARE-LOCAL-ONLY C$');
+  assert.equal(r.lines[2], 'K share check: SHARE-LOCAL-ONLY C$ without SHARE-REACHABLE C$');
+  assert.equal(r.lines[3], 'KM SHARE-DENIED or SHARE-LOCAL-ONLY C$');
 });
 
 test('B2: a share that is not a default one fails, reachable or not', { skip, timeout: 60000 }, async () => {
@@ -354,14 +382,44 @@ test('B2: local paths map to the share that covers them; folder write probe leav
     '6 \\\\localhost\\d$\\data', '7 ', '8 \\\\localhost\\print$\\x64', '9 \\\\localhost\\C$']);
 });
 
-test('B2: Test-DirWriteAccess opens a folder for a new file and removes it at once; a missing folder is ERROR', { skip: winOnly, timeout: 60000 }, async () => {
+test('B2: Test-DirWriteAccess verdicts: either right granted = OPEN, both denied = DENIED, anything else = ERROR', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+foreach ($c in @(@(0, 0), @(5, 0), @(0, 5), @(5, 5), @(5, 2), @(3, 3))) {
+  $f = $c[0]; $d = $c[1]
+  "$f/$d $(Test-DirWriteAccess 'X:\\any' ({ param($p, $a) if ($a -eq 0x2) { $f } elseif ($a -eq 0x4) { $d } else { 99 } }.GetNewClosure()))"
+}
+"THROW $(Test-DirWriteAccess 'X:\\any' { throw [IO.IOException]::new('x') })"
+`);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.lines, ['0/0 OPEN', '5/0 OPEN', '0/5 OPEN', '5/5 DENIED', '5/2 ERROR add-file=DENIED add-subdir=ERROR Win32-2', '3/3 ERROR add-file=ERROR Win32-3 add-subdir=ERROR Win32-3', 'THROW ERROR IOException']);
+});
+
+test('B2: Test-DirWriteAccess opens the folder itself and creates nothing; add-file or add-subfolder denied alone is still OPEN', { skip: winOnly, timeout: 60000 }, async () => {
   const d = mkdtempSync(join(tmpdir(), 'b2-w-'));
   try {
-    const r = await ps(`"A $(Test-DirWriteAccess $env:D)"; "B $(Test-DirWriteAccess (Join-Path $env:D 'missing'))"`, { D: d });
+    // Deny this account add-file only (WD) on one subfolder, both rights (WD,AD) on another; a control folder stays open.
+    const r = await ps(`
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$a = Join-Path $env:D 'a'; $b = Join-Path $env:D 'b'; $null = New-Item -ItemType Directory $a, $b
+icacls $a /deny "*\${me}:(WD)" /Q | Out-Null; icacls $b /deny "*\${me}:(WD,AD)" /Q | Out-Null
+"CONTROL $(Test-DirWriteAccess $env:D)"
+"ONE $(Test-DirWriteAccess $a)"
+"BOTH $(Test-DirWriteAccess $b)"
+"MISSING $(Test-DirWriteAccess (Join-Path $env:D 'missing'))"
+"LEFT $(@(Get-ChildItem -LiteralPath $env:D -Recurse -Force -ErrorAction SilentlyContinue).Count)"
+icacls $a /remove:d "*\${me}" /Q | Out-Null; icacls $b /remove:d "*\${me}" /Q | Out-Null
+# An elevated runner with backup/restore ENABLED passes any DACL through FILE_FLAG_BACKUP_SEMANTICS (the worker, a standard
+# user, has neither privilege). That direction is fail-closed: such a caller reads OPEN, never a false DENIED.
+"PRIV $(@(& (Join-Path $env:SystemRoot 'System32\\whoami.exe') /priv | Where-Object { $_ -match '^Se(Backup|Restore)Privilege\\s.*\\sEnabled\\s*$' }).Count)"
+`, { D: d });
     assert.equal(r.status, 0, r.err);
-    assert.equal(r.lines[0], 'A OPEN');
-    assert.match(r.lines[1], /^B ERROR \w+$/);
-    assert.deepEqual(readdirSync(d), [], 'the write probe left a file behind');
+    assert.ok(r.lines.includes('CONTROL OPEN'), r.out);
+    assert.ok(r.lines.includes('ONE OPEN'), `a folder that still allows add-subfolder must be OPEN:\n${r.out}`);
+    if (r.lines.includes('PRIV 0')) assert.ok(r.lines.includes('BOTH DENIED'), r.out);
+    else assert.ok(r.lines.includes('BOTH OPEN'), `with backup/restore enabled the probe must err to OPEN:\n${r.out}`);
+    assert.ok(r.lines.some((l) => /^MISSING ERROR add-file=ERROR Win32-[23] add-subdir=ERROR Win32-[23]$/.test(l)), r.out);
+    assert.ok(r.lines.includes('LEFT 2'), `only the two test folders may exist (nothing created):\n${r.out}`);
+    assert.deepEqual(readdirSync(d).sort(), ['a', 'b']);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
