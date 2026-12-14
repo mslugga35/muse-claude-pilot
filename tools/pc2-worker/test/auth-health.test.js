@@ -117,6 +117,20 @@ test('a check sends the sign of life next to its work; a failing or slow one cha
   assert.equal(await go(async () => { seen.push('second'); }, true), 'RUN_IN_PROGRESS'); assert.equal(seen.length, 1);
 });
 
+test('during long work the timer keeps the sign of life going, and stops with the check, also after an error', async (t) => {
+  const { checkOnce } = await import('../worker.js'); const { resolveProfile } = await import('../lib.js'); t.mock.timers.enable({ apis: ['setInterval'] });
+  for (const ending of ['ends', 'fails']) {
+    const home = tmp(); fs.mkdirSync(path.join(home, 'runs')); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); Object.assign(process.env, { MUSE_WORKER_CONFIG_DIR: home, CROSSWALK_WORKER_KEY: 'dummy' });
+    const seen = []; let finish; let started; const working = new Promise((r) => { started = r; });
+    try {
+      const run = checkOnce({ home, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: () => { started(); return new Promise((yes, no) => { finish = () => (ending === 'ends' ? yes([]) : no(new Error('board down'))); }); }, postDaily: async () => false, profile: resolveProfile('PC1'), devImpl: { heartbeat: async (o) => { seen.push(o.busy); } } });
+      await working; for (let i = 0; i < 3; i += 1) { t.mock.timers.tick(10 * 60000); await new Promise((r) => { setImmediate(r); }); }
+      assert.deepEqual(seen, [false, true, true, true], ending);
+      finish(); await run; t.mock.timers.tick(60 * 60000); await new Promise((r) => { setImmediate(r); }); assert.equal(seen.length, 4, `${ending}: nothing after the check`);
+    } finally { delete process.env.MUSE_WORKER_CONFIG_DIR; delete process.env.CROSSWALK_WORKER_KEY; }
+  }
+});
+
 test('the board task about a sign-in uses fixed words, and refuses anything else', async () => {
   const cw = Object.create(Crosswalk.prototype); const sent = []; cw.fixedWrite = async (...a) => { sent.push(a[1]); return ''; }; let open = []; cw.taskPage = async (board, cursor) => (cursor ? { open } : { open: [], next_cursor: '1' });
   for (const name of ['github-read', 'changes-repo', 'drive', 'drive-key-expiry']) await cw.reportSignIn({ machine: 'PC1', name });
