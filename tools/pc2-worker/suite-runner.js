@@ -2,6 +2,7 @@
 // MuseOps-<PC>Tests. Takes one job at a time from <base>\in, copies the project into this account's own folder, installs packages with
 // their install scripts off, runs the project's "test" script and writes <base>\out\<task>.json. Project code runs under this same
 // account, so a result is a report, not proof: the worker reads only fixed fields from it, and an independent review still decides.
+// The output of a run stays in this account's own folder (run.log, until the next job): the worker cannot read it.
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -9,7 +10,6 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ID = /^[a-z0-9]{6}$/; const NONCE = /^[0-9a-f]{32}$/;
-const MAX_LOG = 200 * 1024;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** What to run for a project folder, or null when it has no test script. install: npm arguments, [] = nothing to install, null = no lock file. */
@@ -45,6 +45,13 @@ export async function portsInUse(first = 8900, count = 100) {
   return (await Promise.all(all)).some(Boolean);
 }
 
+const refused = (host, port) => new Promise((r) => { const s = net.connect({ host, port }); const end = (v) => { s.destroy(); r(v); }; s.setTimeout(5000, () => end(false)); s.on('connect', () => end(false)); s.on('error', (e) => end(e.code === 'EACCES')); });
+/** True only when Windows itself refuses this account a service on this PC (a real one, opened here) and a home-network address. */
+export async function networkClosed() {
+  const s = net.createServer(); await new Promise((ok, no) => { s.once('error', no); s.listen(0, '127.0.0.1', ok); });
+  try { return (await Promise.all([refused('127.0.0.1', s.address().port), refused('::1', s.address().port), refused('192.168.0.1', 80), refused('100.100.100.100', 80)])).every(Boolean); } finally { s.close(); }
+}
+
 function run(npmCli, args, { cwd, env, log, seconds }) {
   return new Promise((resolve) => {
     const out = fs.openSync(log, 'a'); let timedOut = false; let ended = false;
@@ -66,7 +73,7 @@ function nextJob(base) {
   return null;
 }
 
-async function testProject({ src, work, npmCli, installSeconds, testSeconds, busy }) {
+async function testProject({ src, work, npmCli, installSeconds, testSeconds, busy, closed }) {
   const dir = path.join(work, 'project'); const log = path.join(work, 'run.log'); const env = cleanEnv(work);
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   for (const d of ['tmp', 'npm', 'appdata']) fs.mkdirSync(path.join(work, d), { recursive: true });
@@ -74,6 +81,7 @@ async function testProject({ src, work, npmCli, installSeconds, testSeconds, bus
   const p = plan(dir);
   if (!p) return { status: 'NO_TESTS' };
   if (!p.install) return { status: 'NO_LOCKFILE' };
+  if (!await closed()) return { status: 'NETWORK_OPEN' };
   if (await busy()) return { status: 'PORTS_IN_USE' };
   if (p.install.length) {
     const i = await run(npmCli, p.install, { cwd: dir, env, log, seconds: installSeconds });
@@ -83,27 +91,30 @@ async function testProject({ src, work, npmCli, installSeconds, testSeconds, bus
   return t.timedOut ? { status: 'TIMED_OUT' } : { status: t.code === 0 ? 'PASSED' : 'FAILED', exitCode: t.code };
 }
 
-/** Runs the next waiting job. Returns its result, or null when nothing waits. */
-export async function runJob({ base, work, npmCli, installSeconds = 420, testSeconds = 600, busy = portsInUse }) {
+/** Runs the next waiting job. Returns its result, or null when nothing waits. settle() ends what the project left running; false = could not. */
+export async function runJob({ base, work, npmCli, installSeconds = 420, testSeconds = 600, busy = portsInUse, closed = networkClosed, settle = endLeftovers }) {
   const job = nextJob(base); if (!job) return null;
   const started = Date.now(); const out = path.join(base, 'out', job.taskId);
-  let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy }); } catch { r = { status: 'ERROR' }; }
+  let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy, closed }); } catch { r = { status: 'ERROR' }; }
+  if (!settle()) r = { status: 'ERROR' }; // before the result is written, so nothing is left that could change it
   const result = { taskId: job.taskId, nonce: job.nonce, exitCode: null, ...r, seconds: Math.round((Date.now() - started) / 1000) };
-  try { const b = fs.readFileSync(path.join(work, 'run.log')); fs.writeFileSync(`${out}.log`, b.subarray(Math.max(0, b.length - MAX_LOG))); } catch { /* no output */ }
   fs.writeFileSync(`${out}.json.tmp`, JSON.stringify(result)); fs.renameSync(`${out}.json.tmp`, `${out}.json`);
   return result;
 }
 
-/** Ends every process an earlier job of this account left behind, except this one and its parents. */
+/** Ends every process and removes every scheduled task a job of this account left behind, except this run. True when nothing is left. */
 function endLeftovers() {
   const ps = '$all=@(Get-CimInstance Win32_Process); $keep=@{}; $p=$PID; while ($p -and -not $keep[[int]$p]) { $keep[[int]$p]=1; $n=$all | Where-Object { $_.ProcessId -eq $p } | Select-Object -First 1; $p=if ($n) { $n.ParentProcessId } else { 0 } };'
-    + '$me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; foreach ($x in $all) { if (-not $keep[[int]$x.ProcessId] -and (Invoke-CimMethod -InputObject $x -MethodName GetOwnerSid -ErrorAction SilentlyContinue).Sid -eq $me) { Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue } }';
-  try { execFileSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', timeout: 90000, windowsHide: true }); } catch { /* best effort */ }
+    + '$me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $u=$env:USERNAME;'
+    + 'function Left { @(Get-CimInstance Win32_Process | Where-Object { -not $keep[[int]$_.ProcessId] -and $_.ParentProcessId -ne $PID -and (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid -ErrorAction SilentlyContinue).Sid -eq $me }) };'
+    + 'function Tasks { @(Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -in $u,$me -and $_.TaskName -notlike "MuseOps-*Tests" }) };'
+    + 'for ($i=0; $i -lt 4; $i++) { Tasks | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue; $l=Left; if (-not $l.Count) { break }; $l | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 500 };'
+    + 'if ((Left).Count -or (Tasks).Count) { exit 1 }; exit 0';
+  try { execFileSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', timeout: 120000, windowsHide: true }); return true; } catch { return false; }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const work = path.join(process.env.LOCALAPPDATA, 'museops-tests');
   const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  endLeftovers();
-  for (let n = 0; n < 3 && await runJob({ base: path.dirname(HERE), work, npmCli }); n += 1) endLeftovers();
+  if (endLeftovers()) for (let n = 0; n < 3 && await runJob({ base: path.dirname(HERE), work, npmCli }); n += 1);
 }

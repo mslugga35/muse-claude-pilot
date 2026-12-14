@@ -123,7 +123,7 @@ function dropOldGraves(home, drop) {
 
 // ---------- Crosswalk (MCP over Streamable HTTP, read-only calls) ----------
 const TEST_WORDS = { PASSED: 'passed', FAILED: 'FAILED', TIMED_OUT: 'did not finish in time', INSTALL_FAILED: 'did not run: installing packages failed', NO_TESTS: 'did not run: the project has no test script',
-  NO_LOCKFILE: 'did not run: the project has no package-lock.json', PORTS_IN_USE: 'did not run: the test ports were in use', ERROR: 'did not run: the test step failed', NOT_INSTALLED: 'did not run: no test account on this PC' };
+  NO_LOCKFILE: 'did not run: the project has no package-lock.json', PORTS_IN_USE: 'did not run: the test ports were in use', NETWORK_OPEN: 'did not run: the network block was not active', ERROR: 'did not run: the test step failed', NOT_INSTALLED: 'did not run: no test account on this PC' };
 /** One fixed sentence about the test run. Only known words: nothing a project printed can get here. */
 export function testLine(t) {
   const w = t && Object.hasOwn(TEST_WORDS, t.status) ? TEST_WORDS[t.status] : 'did not run';

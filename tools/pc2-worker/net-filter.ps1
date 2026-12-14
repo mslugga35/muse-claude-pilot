@@ -3,6 +3,7 @@
 # rule stopped the internet but not 127.0.0.1, ::1 or the PC's own addresses). These filters sit one level below and do.
 # Ports 8900-8999 on this PC stay open so a project's tests can talk to their own web server (suite-ports.cjs puts it there). Windows never
 # hands these ports out by itself (dynamic range starts at 10000) and the runner refuses to start while anything else listens on them.
+# Nothing outside this PC can connect to a server the account starts.
 # The account keeps the public IPv4 internet (package downloads). All IPv6 is blocked. Needs Administrator. Persistent = survives restarts.
 if (-not ('MuseNet' -as [type])) {
   Add-Type -TypeDefinition @'
@@ -31,16 +32,15 @@ public static class MuseNet {
   [DllImport("fwpuclnt.dll")] static extern uint FwpmFilterDeleteByKey0(IntPtr e, ref Guid k);
   [DllImport("fwpuclnt.dll")] static extern uint FwpmFilterGetByKey0(IntPtr e, ref Guid k, out IntPtr f);
   [DllImport("fwpuclnt.dll")] static extern void FwpmFreeMemory0(ref IntPtr p);
-  [DllImport("fwpuclnt.dll", CharSet = CharSet.Unicode)] static extern uint FwpmGetAppIdFromFileName0(string f, out IntPtr blob);
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string s, uint rev, out IntPtr sd, out uint size);
   static readonly Guid LayerV4 = new Guid("c38d57d1-05a7-4c33-904f-7fbceee60e82"), LayerV6 = new Guid("4a72393b-319f-44bc-84c3-ba54dcb3b6b4");
-  static readonly Guid CondUser = new Guid("af043a0a-b34d-4f86-979c-c90371af6e66"), CondApp = new Guid("d78e1e87-8644-4ea5-9437-d809ecefc971");
+  static readonly Guid CondUser = new Guid("af043a0a-b34d-4f86-979c-c90371af6e66"), InV4 = new Guid("e1cd9fe7-f4b5-4273-96c0-592e487b8650"), InV6 = new Guid("a3b42c97-9f04-4672-b87e-cee9c483257f");
   static readonly Guid CondFlags = new Guid("632ce23b-5167-435c-86d7-e903684aa80c"), CondRemote = new Guid("b235ae9a-1d64-49b8-a44c-5ff3d9095045"), CondPort = new Guid("c35a604d-d22b-4e1a-91b4-68f674ee674b");
   static readonly Guid Sub = new Guid("6d757365-6f70-7300-7465-737400000001");
   // This PC, private networks, the VPN range (100.64/10), link-local, multicast and broadcast.
   static readonly string[] Nets = { "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3" };
   static Guid Key(int i) { return new Guid("6d757365-6f70-7300-7465-7374000001" + i.ToString("x2")); }
-  public static int Count { get { return Nets.Length + 4; } }
+  public static int Count { get { return Nets.Length + 6; } }
   static void Ok(uint r, string what) { if (r != 0) throw new Win32Exception(unchecked((int)r), what + " failed, code 0x" + r.ToString("x8")); }
   static IntPtr Put<T>(T v) { IntPtr p = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(T))); Marshal.StructureToPtr(v, p, false); return p; }
   static Cond C(Guid f, uint m, uint t, IntPtr v) { Cond c = new Cond(); c.field = f; c.match = m; c.value.type = t; c.value.v = v; return c; }
@@ -51,23 +51,22 @@ public static class MuseNet {
     f.n = (uint)cs.Count; f.conds = p; f.action.type = permit ? 0x1002u : 0x1001u; f.weight.type = 1; f.weight.v = new IntPtr(permit ? 15 : 1); // the permit is looked at first
     ulong id; Ok(FwpmFilterAdd0(e, ref f, IntPtr.Zero, out id), "filter " + i);
   }
-  static IntPtr Open(bool dynamic) { Session s = new Session(); s.flags = dynamic ? 1u : 0u; s.wait = 15000; IntPtr e; Ok(FwpmEngineOpen0(null, 10, IntPtr.Zero, ref s, out e), "open"); return e; }
+  static IntPtr Open() { Session s = new Session(); s.wait = 15000; IntPtr e; Ok(FwpmEngineOpen0(null, 10, IntPtr.Zero, ref s, out e), "open"); return e; }
   static void Clear(IntPtr e) {
     for (int i = 0; i < 64; i++) { Guid k = Key(i); uint r = FwpmFilterDeleteByKey0(e, ref k); if (r != 0 && r != 0x80320003) Ok(r, "delete filter " + i); }
     Guid sk = Sub; uint q = FwpmSubLayerDeleteByKey0(e, ref sk); if (q != 0 && q != 0x80320007) Ok(q, "delete sublayer");
   }
-  // sid: block this account (persistent). app: tests only, block one program until Close (temporary, gone with the process).
-  public static IntPtr Install(string sid, string app) {
-    bool temp = app != null; IntPtr e = Open(temp); IntPtr who; Cond c;
-    if (temp) { Ok(FwpmGetAppIdFromFileName0(app, out who), "app id"); c = C(CondApp, 0, 12, who); }
-    else { uint n; if (!ConvertStringSecurityDescriptorToSecurityDescriptorW("O:LSG:LSD:(A;;CC;;;" + sid + ")", 1, out who, out n)) throw new Win32Exception();
-      Blob b = new Blob(); b.size = n; b.data = who; c = C(CondUser, 0, 14, Put(b)); }
+  // Replaces the filters in one transaction: a failure leaves the old ones in place.
+  public static void Install(string sid) {
+    IntPtr e = Open(); IntPtr who; uint n; if (!ConvertStringSecurityDescriptorToSecurityDescriptorW("O:LSG:LSD:(A;;CC;;;" + sid + ")", 1, out who, out n)) throw new Win32Exception();
+    Blob b = new Blob(); b.size = n; b.data = who; Cond c = C(CondUser, 0, 14, Put(b));
     Ok(FwpmTransactionBegin0(e, 0), "begin");
-    if (!temp) Clear(e);
-    SubLayer s = new SubLayer(); s.key = Sub; s.d.name = "MuseOps test account"; s.flags = temp ? 0u : 1u; s.weight = 0xffff; Ok(FwpmSubLayerAdd0(e, ref s, IntPtr.Zero), "sublayer");
-    uint fl = temp ? 0u : 1u; int i = 0;
+    Clear(e);
+    SubLayer s = new SubLayer(); s.key = Sub; s.d.name = "MuseOps test account"; s.flags = 1u; s.weight = 0xffff; Ok(FwpmSubLayerAdd0(e, ref s, IntPtr.Zero), "sublayer");
+    uint fl = 1u; int i = 0; // 1 = persistent
     Range own = new Range(); own.low.type = 2; own.low.v = new IntPtr(8900); own.high.type = 2; own.high.v = new IntPtr(8999);
     foreach (Guid layer in new Guid[] { LayerV4, LayerV6 }) Add(e, i++, layer, fl, true, new List<Cond> { c, C(CondFlags, 6, 3, new IntPtr(1)), C(CondPort, 5, 258, Put(own)) });
+    foreach (Guid layer in new Guid[] { InV4, InV6 }) Add(e, i++, layer, fl, false, new List<Cond> { c, C(CondFlags, 8, 3, new IntPtr(1)) });
     Add(e, i++, LayerV6, fl, false, new List<Cond> { c });
     Add(e, i++, LayerV4, fl, false, new List<Cond> { c, C(CondFlags, 6, 3, new IntPtr(1)) }); // any connection that stays on this PC
     foreach (string net in Nets) {
@@ -76,11 +75,10 @@ public static class MuseNet {
       Add(e, i++, LayerV4, fl, false, new List<Cond> { c, C(CondRemote, 0, 256, Put(m)) });
     }
     Ok(FwpmTransactionCommit0(e), "commit");
-    if (temp) return e; FwpmEngineClose0(e); return IntPtr.Zero;
+    FwpmEngineClose0(e);
   }
-  public static void Close(IntPtr e) { FwpmEngineClose0(e); }
-  public static void Remove() { IntPtr e = Open(false); Ok(FwpmTransactionBegin0(e, 0), "begin"); Clear(e); Ok(FwpmTransactionCommit0(e), "commit"); FwpmEngineClose0(e); }
-  public static int Installed() { IntPtr e = Open(false); int n = 0; for (int i = 0; i < Count; i++) { Guid k = Key(i); IntPtr f; if (FwpmFilterGetByKey0(e, ref k, out f) == 0) { n++; FwpmFreeMemory0(ref f); } } FwpmEngineClose0(e); return n; }
+  public static void Remove() { IntPtr e = Open(); Ok(FwpmTransactionBegin0(e, 0), "begin"); Clear(e); Ok(FwpmTransactionCommit0(e), "commit"); FwpmEngineClose0(e); }
+  public static int Installed() { IntPtr e = Open(); int n = 0; for (int i = 0; i < Count; i++) { Guid k = Key(i); IntPtr f; if (FwpmFilterGetByKey0(e, ref k, out f) == 0) { n++; FwpmFreeMemory0(ref f); } } FwpmEngineClose0(e); return n; }
 }
 '@
 }

@@ -4,7 +4,9 @@
 #   2. C:\ProgramData\MuseOps\<PC>-tests: app (code, read-only), in (the worker writes jobs), out (the test account writes results).
 #   3. net-filter.ps1: no connection to this PC's services, the home network or the VPN; public IPv4 and its own test ports only.
 #   4. Task MuseOps-<PC>Tests, started on demand; the worker may start it, not change it.
-#   5. PROOF as the test account. Anything open, or a missing expected line, switches the task and the account off.
+#   5. PROOF as the test account. Account and task are off until it passes, and off again after any failure or interruption.
+# The folders this PC leaves open to every account come from the owner's local list (remediation-<PC>.json, never in this repo): the
+# test account is denied each of them, like the worker, and the proof tries them all.
 # Usage: -Machine PC1 [-ProofOnly | -Remove]   -Probes <file>: more paths that must be DENIED, one per line (kept on the machine only).
 # -Remove deletes the task, the account, its profile and the filters. The folder in 2 is left for the owner to delete.
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$ProofOnly, [switch]$Remove, [string]$Probes)
@@ -29,20 +31,46 @@ function Set-CacheDeny([string]$Sid, [switch]$Undo) {
     elseif (-not (Test-WorkerDenied $p $Sid)) { Invoke-Acl @($p, '/deny', $(if ($tree.Dirs -contains $p) { "*${Sid}:(OI)(CI)(F)" } else { "*${Sid}:(F)" }), '/Q') }
   }
 }
+$listFile = Join-Path $env:LOCALAPPDATA "muse-ops-worker\remediation-$Machine.json"
+if (-not (Test-Path -LiteralPath $listFile)) { throw "The local folder list is missing: $listFile" }
+$known = Get-Content -LiteralPath $listFile -Raw | ConvertFrom-Json
+$closed = @(@($known.denyWorker) + @($known.denyWorkerFull) | Where-Object { $_ -and $_.path } | ForEach-Object path | Select-Object -Unique)
+function Set-KnownDeny([string]$Sid, [switch]$Undo) {
+  foreach ($p in $closed) {
+    if (-not (Test-Path -LiteralPath $p)) { continue }
+    if ($Undo) { Invoke-Acl @($p, '/remove:d', "*$Sid", '/Q') }
+    elseif (-not (Test-WorkerDenied $p $Sid)) { Invoke-Acl @($p, '/deny', $(if (Test-Path -LiteralPath $p -PathType Container) { "*${Sid}:(OI)(CI)(F)" } else { "*${Sid}:(F)" }), '/Q') }
+  }
+}
+# Nothing of this account may be running, and no task of its own may exist, when the proof starts: its output must come from our code.
+function Stop-Tester {
+  if (-not (Get-LocalUser $user -ErrorAction SilentlyContinue)) { return }
+  Disable-LocalUser $user
+  if (Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue) { Disable-ScheduledTask -TaskName $task | Out-Null; Stop-ScheduledTask -TaskName $task }
+  foreach ($t in Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -ieq $user -and -not ($_.TaskName -eq $task -and $_.TaskPath -eq '\') }) { Unregister-ScheduledTask -InputObject $t -Confirm:$false; Write-Host "  removed a task the test account had made: $($t.TaskName)" }
+  $left = { @(Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\$user" }) }
+  for ($i = 0; $i -lt 5 -and (& $left).Count; $i++) { & $left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
+  if ((& $left).Count) { throw 'a process of the test account could not be stopped' }
+}
 $tester = Get-LocalUser $user -ErrorAction SilentlyContinue
 
 if ($Remove) {
-  Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+  # Every step runs on its own; the network filters go last, and only when the account is gone.
+  $errs = New-Object System.Collections.Generic.List[string]
+  function Undo([string]$What, [scriptblock]$Do) { try { & $Do } catch { $errs.Add($What); Write-Host "  FAILED ${What}: $($_.Exception.Message)" -ForegroundColor Red } }
+  Undo 'stop the test account' { Stop-Tester }
+  Undo 'remove the task' { if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $task -Confirm:$false } }
   if ($tester) {
-    Disable-LocalUser $user
-    Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\$user" } | Stop-Process -Force -ErrorAction SilentlyContinue
-    Set-CacheDeny $tester.SID.Value -Undo
-    & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $tester.SID.Value -Remove
-    Get-CimInstance Win32_UserProfile -Filter "SID='$($tester.SID.Value)'" | Remove-CimInstance
-    Remove-LocalUser $user
+    $sid = $tester.SID.Value
+    Undo 'remove the cache denies' { Set-CacheDeny $sid -Undo }
+    Undo 'remove the folder denies' { Set-KnownDeny $sid -Undo }
+    Undo 'remove the logon right' { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid -Remove }
+    Undo 'remove the profile' { Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" | Remove-CimInstance }
+    Undo 'remove the account' { Remove-LocalUser $user }
   }
-  Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue
-  [MuseNet]::Remove()
+  Undo 'remove the sign-in setting' { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue }
+  if (-not (Get-LocalUser $user -ErrorAction SilentlyContinue)) { Undo 'remove the network filters' { [MuseNet]::Remove() } }
+  if ($errs.Count) { Write-Host "NOT fully removed: $($errs -join '; '). Run -Remove again." -ForegroundColor Red; exit 1 }
   Write-Host "Removed $user, $task and the network filters. Left for you to delete: $base"
   return
 }
@@ -50,25 +78,28 @@ if ($Remove) {
 $wu = Get-LocalUser $worker -ErrorAction SilentlyContinue
 if (-not $wu) { throw "The worker account $worker does not exist on this PC." }
 $wsid = $wu.SID.Value
+$passed = $false
 try {
+  Stop-Tester
   if (-not $ProofOnly) {
     Step "Account $user"
     if (-not $tester) {
       $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
       $pw = New-Object Security.SecureString; foreach ($c in ([Convert]::ToBase64String($b) + 'aA1!').ToCharArray()) { $pw.AppendChar($c) }
       [Array]::Clear($b, 0, $b.Length)
-      $tester = New-LocalUser -Name $user -Password $pw -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Runs the worker tests (no keys)'
+      $tester = New-LocalUser -Name $user -Password $pw -Disabled -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Runs the worker tests (no keys)'
       $pw.Dispose()
     }
     $sid = $tester.SID.Value
     # The network is closed before anything can run as this account.
     Step 'Network filters'
-    [MuseNet]::Install($sid, $null) | Out-Null
+    [MuseNet]::Install($sid)
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user -ErrorAction SilentlyContinue
     if (-not (Test-Path $hideKey)) { New-Item -Path $hideKey -Force | Out-Null }
     New-ItemProperty -Path $hideKey -Name $user -Value 0 -PropertyType DWord -Force | Out-Null
     & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid
     Set-CacheDeny $sid
+    Set-KnownDeny $sid
     Step "Folders in $base"
     foreach ($d in $base, $app, "$base\in", "$base\out", "$base\setup") { New-Item -ItemType Directory -Force -Path $d | Out-Null }
     Invoke-Acl @($base, '/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', "*${sid}:(OI)(CI)RX", "*${wsid}:(RX)", '/Q')
@@ -83,6 +114,7 @@ try {
     $set = New-ScheduledTaskSettingsSet -MultipleInstances Queue -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 60) -Hidden
     $who = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$user" -LogonType S4U -RunLevel Limited
     Register-ScheduledTask -TaskName $task -Action $act -Settings $set -Principal $who -Description 'Runs the development worker tests. No keys, no AI.' -Force | Out-Null
+    Disable-ScheduledTask -TaskName $task | Out-Null
     $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
     $svc.GetFolder('\').GetTask($task).SetSecurityDescriptor("D:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;$wsid)(A;;GR;;;$sid)", 0x10)
   }
@@ -95,6 +127,11 @@ try {
   foreach ($d in & $dirs (Join-Path $env:SystemDrive 'Users')) { $n = Split-Path $d -Leaf; if ($n -notin $SharedProfileNames -and $d -ine $me -and -not (Test-WorkerProfileLeaf $n $user)) { $list.Add($d) } }
   foreach ($v in [IO.DriveInfo]::GetDrives() | Where-Object { "$($_.DriveType)" -in 'Fixed', 'Removable', 'Ram' -and $_.IsReady }) {
     $root = $v.RootDirectory.FullName; foreach ($d in & $dirs $root) { if (-not (Test-RootAllowed (Split-Path $d -Leaf) $root)) { $list.Add($d) } }
+  }
+  # The folders known to be open to every account on this PC, read and write.
+  foreach ($p in @($closed) + @(@($known.removeEveryone) | Where-Object { $_ -and $_.path } | ForEach-Object path)) {
+    if (Test-Path -LiteralPath $p -PathType Leaf) { $list.Add("file|$p"); $list.Add("write|$p") }
+    elseif (Test-Path -LiteralPath $p) { $list.Add($p); $e = New-Object System.Collections.Generic.List[string]; foreach ($f in Select-SampleFiles @(Get-TreeItems $p 3 $e) 3) { $list.Add("file|$f"); $list.Add("write|$f") } }
   }
   foreach ($d in "$env:ProgramData\MuseOps\$Machine", "$env:ProgramData\MuseOps\$Machine-status") { if (Test-Path -LiteralPath $d) { $list.Add($d) } }
   # Secret files, and real files inside OneDrive/SharePoint and employer-named folders.
@@ -113,6 +150,9 @@ try {
     $addr = if ($c.LocalAddress -eq '0.0.0.0') { $own | Where-Object { $_ -notmatch ':' } } elseif ($c.LocalAddress -eq '::') { $own } else { $c.LocalAddress }
     foreach ($a in $addr) { $list.Add("port|$a|$($c.LocalPort)") }
   }
+  # Closed whether or not anything listens there: routers, the VPN's and cloud machines' service addresses, the public IPv6 internet.
+  foreach ($g in @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object NextHop | Where-Object { $_ -ne '0.0.0.0' }) + '10.1.2.3', '172.16.1.1', '192.168.0.1', '100.100.100.100', '169.254.169.254') { $list.Add("port|$g|80") }
+  $list.Add('port|2606:4700:4700::1111|443'); $list.Add('port|127.0.0.1|8899'); $list.Add('port|127.0.0.1|9000')
   $want = @($list | Select-Object -Unique)
   $out = Join-Path $base 'out\proof.txt'; $probe = Join-Path $base 'setup\probe.txt'
   if (Test-Path -LiteralPath $out) { [IO.File]::Delete($out) }
@@ -123,16 +163,22 @@ try {
   } finally { [IO.File]::Delete($probe) }
   $got = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]][IO.File]::ReadAllLines($out))
   $bad = @(foreach ($w in $want) { if (-not $got.Contains($(if ($w.StartsWith('port|')) { "BLOCKED $w" } else { "DENIED $w" }))) { "not closed: $w" } }) +
-    @(foreach ($w in "WHOAMI $env:COMPUTERNAME\$user", 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED setup', 'WRITE-DENIED .', 'OUT-OK', 'OWN-OK', 'NODE-OK', 'REGISTRY-OK', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } })
+    @(foreach ($w in "WHOAMI $env:COMPUTERNAME\$user", 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED setup', 'WRITE-DENIED .', 'OUT-OK', 'OWN-OK', 'NODE-OK', 'REGISTRY-OK', 'TESTPORT-OK', 'UDP-BLOCKED', 'TASK-LOCKED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } })
   if ([MuseNet]::Installed() -ne [MuseNet]::Count) { $bad += 'network filters missing' }
   $evDir = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'; New-Item -ItemType Directory -Force -Path $evDir | Out-Null
   $ev = Join-Path $evDir "test-account-proof-$(Get-Date -Format yyyyMMdd-HHmmss).txt"; Copy-Item -LiteralPath $out $ev
+  # What the task itself allows, read back from Windows: the worker may start it, nobody but administrators may change it.
+  $svc2 = New-Object -ComObject Schedule.Service; $svc2.Connect(); $sd = New-Object Security.AccessControl.RawSecurityDescriptor ($svc2.GetFolder('\').GetTask($task).GetSecurityDescriptor(4))
+  foreach ($ace in $sd.DiscretionaryAcl) { $s = $ace.SecurityIdentifier.Value; if ($s -notin 'S-1-5-32-544', 'S-1-5-18' -and ($ace.AccessMask -band 0x500D0116)) { $bad += "the task can be changed by $s" } }
   Write-Host "  $(@($want -notlike 'port|*').Count) paths and $(@($want -like 'port|*').Count) ports requested, $($bad.Count) problem(s). Evidence: $ev"
   if ($bad.Count) { $bad | Select-Object -First 25 | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; throw 'the proof FAILED' }
+  $passed = $true
   Write-Host 'PROOF PASSED' -ForegroundColor Green
 } catch {
-  Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null
-  Disable-LocalUser $user -ErrorAction SilentlyContinue
   Write-Host "STOPPED: $($_.Exception.Message). The test account and its task are switched off; the worker is unchanged." -ForegroundColor Red
-  exit 1
+} finally {
+  # Also after Ctrl+C. The proof output names private folders: it stays only in the owner's own folder.
+  if (-not $passed) { Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null; Disable-LocalUser $user -ErrorAction SilentlyContinue }
+  foreach ($f in 'out\proof.txt', 'out\proof.txt.tmp', 'setup\probe.txt') { [IO.File]::Delete((Join-Path $base $f)) }
 }
+if (-not $passed) { exit 1 }

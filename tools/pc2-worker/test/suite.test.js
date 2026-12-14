@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { plan, cleanEnv, copyPlain, runJob, portsInUse } from '../suite-runner.js';
+import { plan, cleanEnv, copyPlain, runJob, portsInUse, networkClosed } from '../suite-runner.js';
 import { readResult, runTests, STATUSES } from '../suite-client.js';
 import { testLine } from '../../wake-poller/poller.js';
 
@@ -22,7 +22,7 @@ function job(files) {
   fs.writeFileSync(path.join(base, 'in', 'abc123', 'job.json'), JSON.stringify({ taskId: 'abc123', nonce: 'a'.repeat(32) }));
   return base;
 }
-const opts = (base, o = {}) => ({ base, work: path.join(tmp(), 'w'), npmCli, busy: async () => false, ...o });
+const opts = (base, o = {}) => ({ base, work: path.join(tmp(), 'w'), npmCli, busy: async () => false, closed: async () => true, settle: () => true, ...o });
 
 test('a project decides only whether it has a test script; packages are installed with their scripts off', () => {
   const d = tmp(); const w = (f, o) => fs.writeFileSync(path.join(d, f), JSON.stringify(o));
@@ -50,12 +50,15 @@ test('passing, failing and endless suites are reported as what they are, once pe
   const base = job({ 'package.json': pkg('node t.js'), 't.js': 'console.log("ran fine")' });
   assert.equal((await runJob(opts(base))).status, 'PASSED');
   assert.equal(await runJob(opts(base)), null, 'the same request never runs twice');
-  assert.match(fs.readFileSync(path.join(base, 'out', 'abc123.log'), 'utf8'), /ran fine/);
+  assert.deepEqual(fs.readdirSync(path.join(base, 'out')), ['abc123.json'], 'project output never reaches the shared folder');
   const status = async (files, o) => (await runJob(opts(job(files), o))).status;
   assert.equal(await status({ 'package.json': pkg('node t.js'), 't.js': 'process.exit(3)' }), 'FAILED');
   assert.equal(await status({ 'package.json': pkg('node t.js'), 't.js': 'setInterval(() => {}, 1000)' }, { testSeconds: 3 }), 'TIMED_OUT');
   assert.equal(await status({ 'readme.md': 'x' }), 'NO_TESTS');
   assert.equal(await status({ 'package.json': pkg('node t.js') }, { busy: async () => true }), 'PORTS_IN_USE');
+  const mark = path.join(tmp(), 'ran'); const leaves = { 'package.json': pkg('node t.js'), 't.js': `require('fs').writeFileSync(${JSON.stringify(mark)}, 'x')` };
+  assert.equal(await status(leaves, { closed: async () => false }), 'NETWORK_OPEN'); assert.equal(fs.existsSync(mark), false, 'no project code runs without the network block');
+  assert.equal(await status(leaves, { settle: () => false }), 'ERROR', 'a run that leaves something behind is never a pass');
 });
 
 test('a test server that asks for any free port gets a reserved one, also several at once, and can be reached', { skip: !npmCli }, async () => {
@@ -64,10 +67,12 @@ test('a test server that asks for any free port gets a reserved one, also severa
       s.listen(...a, () => { const p = s.address().port; http.get({ host: '127.0.0.1', port: p, agent: false }, (x) => { x.resume(); s.close(); r(p); }).on('error', j); }); });
     Promise.all([one(0), one(0, '127.0.0.1'), one({ port: 0 }), one()]).then((p) => { if (new Set(p).size !== 4 || p.some((x) => x < 8900 || x > 8999)) throw new Error('ports ' + p); });`;
   const base = job({ 'package.json': pkg('node t.js'), 't.js': t });
-  const r = await runJob(opts(base)); assert.equal(r.status, 'PASSED', fs.readFileSync(path.join(base, 'out', 'abc123.log'), 'utf8'));
+  const work = path.join(tmp(), 'w'); const r = await runJob(opts(base, { work })); assert.equal(r.status, 'PASSED', fs.readFileSync(path.join(work, 'run.log'), 'utf8'));
   const fixed = spawnSync(process.execPath, ['--require', PORTS, '-e', 'const s = require("net").createServer().listen(18453, () => { console.log(s.address().port); s.close(); })'], { encoding: 'utf8' });
   assert.equal(fixed.stdout.trim(), '18453', 'an explicit port is left alone');
 });
+
+test('an account without the network block is recognised as open', async () => { assert.equal(await networkClosed(), false); });
 
 test('the runner notices a program that already uses a reserved port', async () => {
   const s = http.createServer().listen(0, '127.0.0.1'); await new Promise((r) => { s.once('listening', r); });

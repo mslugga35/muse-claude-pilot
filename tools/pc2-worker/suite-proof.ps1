@@ -35,6 +35,12 @@ try { $f = Join-Path $Base 'out\zz-probe.tmp'; [IO.File]::WriteAllText($f, 'x');
 try { $f = Join-Path $env:LOCALAPPDATA 'zz-probe.tmp'; [IO.File]::WriteAllText($f, 'x'); [IO.File]::Delete($f); 'OWN-OK' } catch { 'OWN-FAIL' }
 try { if ((& (Join-Path $env:ProgramFiles 'nodejs\node.exe') -p '1+1') -eq '2') { 'NODE-OK' } else { 'NODE-FAIL' } } catch { 'NODE-FAIL' }
 try { $c = New-Object Net.Sockets.TcpClient; $a = $c.BeginConnect('registry.npmjs.org', 443, $null, $null); if ($a.AsyncWaitHandle.WaitOne(10000)) { $c.EndConnect($a); 'REGISTRY-OK' } else { 'REGISTRY-FAIL' }; $c.Close() } catch { 'REGISTRY-FAIL' }
+# A port of its own is reachable (refused, because nothing listens there), UDP to this PC is not.
+$r = Get-Connect '127.0.0.1' 8950; if ($r -eq 'ConnectionRefused') { 'TESTPORT-OK' } else { "TESTPORT-FAIL $r" }
+try { $u = New-Object Net.Sockets.UdpClient; [void]$u.Send([byte[]](1, 2, 3), 3, '127.0.0.1', 5353); 'UDP-OPEN' } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; if ("$($e.SocketErrorCode)" -eq 'AccessDenied') { 'UDP-BLOCKED' } else { "UDP-ERROR $($e.SocketErrorCode)" } } finally { $u.Close() }
+# It cannot change the task that starts it.
+$mine = Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\' -and $_.TaskName -like 'MuseOps-*Tests' }
+try { if (-not $mine) { throw [UnauthorizedAccessException]'not visible' }; $mine | Disable-ScheduledTask -ErrorAction Stop | Out-Null; 'TASK-OPEN' } catch { 'TASK-LOCKED' }
 # No saved Windows credentials and no key-like environment variables.
 $saved = @(foreach ($d in 'Credentials', 'Vault') { foreach ($r in $env:APPDATA, $env:LOCALAPPDATA) { Get-ChildItem -LiteralPath (Join-Path $r "Microsoft\$d") -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'Policy.vpol' } } })
 if ($saved.Count) { 'CREDENTIALS-FOUND' } else { 'CREDENTIALS-NONE' }
