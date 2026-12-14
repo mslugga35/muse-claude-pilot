@@ -1,7 +1,7 @@
 # Runs AS the limited test account (by its own scheduled task, only while setup\probe.txt exists). Real attempts, one result per line;
 # setup-test-account.ps1 decides PASS or FAIL. Input lines: a folder, "file|<path>" or "write|<path>" (must be DENIED) and
-# "port|<address>|<port>" (must be BLOCKED). "share|<path>": a shared
-# folder of this PC, refused in any way. "udp|<address>|<port>": sent here, the setup script sees whether anything arrives.
+# "port|<address>|<port>" (must be BLOCKED). "share|<path>": a folder
+# of this PC through file sharing (DENIED, or OPEN for the one that shows the check works). "udp|<address>|<port>": sent here, the setup script sees whether anything arrives.
 param([string]$Base)
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
@@ -19,13 +19,15 @@ function Get-Connect([string]$Address, [int]$Port) {
 foreach ($l in [IO.File]::ReadAllLines((Join-Path $Base 'setup\probe.txt'))) {
   if (-not $l) { continue }
   if ($l.StartsWith('share|')) {
-    $s = $l.Substring(6); try { $n = @([IO.Directory]::GetFileSystemEntries($s)).Count; "OPEN $l" } catch { "DENIED $l" }
+    # Only a real "access denied" or "this way of signing in is not allowed" counts. A wrong name or an unreachable share is an ERROR.
+    try { [void][IO.Directory]::GetFileSystemEntries($l.Substring(6)); "OPEN $l" }
+    catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; if ($e -is [UnauthorizedAccessException] -or $e.HResult -in -2147024891, -2147023569) { "DENIED $l" } else { "ERROR $l ($('0x{0:x8}' -f $e.HResult))" } }
     continue
   }
   if ($l.StartsWith('udp|')) {
     $x = $l.Split('|'); $u = New-Object Net.Sockets.UdpClient
     foreach ($i in 1..3) { try { [void]$u.Send([byte[]](1, 2, 3), 3, $x[1], [int]$x[2]) } catch { } }
-    $u.Close(); "SENT $l"; continue
+    if ($u) { $u.Close(); "SENT $l" }; continue
   }
   if ($l.StartsWith('port|')) {
     $x = $l.Split('|'); $r = Get-Connect $x[1] ([int]$x[2])

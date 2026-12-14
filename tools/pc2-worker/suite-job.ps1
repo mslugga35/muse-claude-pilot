@@ -27,4 +27,5 @@ public static class MuseJob {
 $ErrorActionPreference = 'Continue'
 $rest = @($args | Select-Object -Skip 1)
 & $args[0] @rest
+if ($null -eq $LASTEXITCODE) { exit 1 } # the program never started
 exit $LASTEXITCODE

@@ -176,6 +176,10 @@ try {
   $try = New-Object Net.Sockets.UdpClient; [void]$try.Send([byte[]](1), 1, '127.0.0.1', $udpPort); $try.Close(); Start-Sleep -Milliseconds 300
   $from = New-Object Net.IPEndPoint ([Net.IPAddress]::Any, 0); if ($udp.Available) { [void]$udp.Receive([ref]$from) } else { throw 'the UDP check does not work on this PC' }
   $list.Add("udp|127.0.0.1|$udpPort")
+  # The same messages to one of its own test ports must arrive: without that, silence would prove nothing.
+  $udpOwn = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]::Loopback, 8950)); $list.Add('udp|127.0.0.1|8950')
+  # Likewise one folder it may read, through file sharing.
+  $shareOpen = "share|\\127.0.0.1\$($app.Substring(0, 1))`$$($app.Substring(2))"; $list.Add($shareOpen)
   # Windows opens its own drive shares (C$...) to every local account, but with that account's own rights: private folders must stay closed
   # through them. Any share the owner made must be closed as a whole.
   foreach ($h in '127.0.0.1', 'localhost', $env:COMPUTERNAME) {
@@ -193,9 +197,10 @@ try {
     $end = (Get-Date).AddMinutes(20); while (-not (Test-Path -LiteralPath $out)) { if ((Get-Date) -gt $end) { throw 'the proof did not finish in 20 minutes' }; Start-Sleep -Seconds 2 }
   } finally { [IO.File]::Delete($probe) }
   $got = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]][IO.File]::ReadAllLines($out))
-  $bad = @(foreach ($w in $want) { if (-not $got.Contains($(if ($w.StartsWith('udp|')) { "SENT $w" } elseif ($w.StartsWith('port|')) { "BLOCKED $w" } else { "DENIED $w" }))) { "not closed: $w" } }) +
+  $bad = @(foreach ($w in $want) { if (-not $got.Contains($(if ($w.StartsWith('udp|')) { "SENT $w" } elseif ($w.StartsWith('port|')) { "BLOCKED $w" } elseif ($w -eq $shareOpen) { "OPEN $w" } else { "DENIED $w" }))) { "not closed: $w" } }) +
     @(foreach ($w in "WHOAMI $env:COMPUTERNAME\$user", 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED setup', 'WRITE-DENIED .', 'OUT-OK', 'OWN-OK', 'NODE-OK', 'REGISTRY-OK', 'TESTPORT-OK', 'TASK-LOCKED', 'BITS-REFUSED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } })
   if ($udp.Available) { $bad += 'UDP from the test account reached a service on this PC' }; $udp.Close()
+  if (-not $udpOwn.Available) { $bad += 'the UDP check proved nothing: its control message did not arrive' }; $udpOwn.Close()
   if ([MuseNet]::Installed() -ne [MuseNet]::Count) { $bad += 'network filters missing' }
   $evDir = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'; New-Item -ItemType Directory -Force -Path $evDir | Out-Null
   $ev = Join-Path $evDir "test-account-proof-$(Get-Date -Format yyyyMMdd-HHmmss).txt"; Copy-Item -LiteralPath $out $ev
