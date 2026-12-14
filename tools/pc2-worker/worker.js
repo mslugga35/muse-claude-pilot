@@ -249,7 +249,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -329,9 +329,13 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         return { outcome: 'CPU_BUSY' };
       }
     }
+    if (cfg.reviewOnly && !dryRun && !parseDevTask(d.title, cfg.repos) && devImpl.signInFast && !(await devImpl.signInFast())) {
+      log(home, 'CHECK', { outcome: 'BOARD_SIGNIN_SLOW', open: d.open, note: 'the PC is too busy to sign Claude in to the board in time; checked again next time' });
+      try { saveState(home, recordSkip(loadState(home), 'BOARD_SIGNIN_SLOW', now)); } catch { /* reporting only */ }
+      return { outcome: 'BOARD_SIGNIN_SLOW' };
+    }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
-    const before1 = (state.runs || []).filter((r) => r.taskId === d.taskId).at(-1);
-    const resumed = Boolean(before1 && !before1.outcome); // the last try died: the new one continues its work
+    const resumed = (state.runs || []).some((r) => r.taskId === d.taskId && !r.outcome); // an earlier try died: this one continues its work
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
@@ -366,6 +370,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed,
       onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
+    if (cfg.reviewOnly && !dev && res.outcome === 'EXITED_OK' && boardMissing(res.outFile)) res.outcome = 'NO_BOARD';
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -464,12 +469,32 @@ export function claudeExe(cfg) {
   return fs.existsSync(exe) ? exe : 'claude';
 }
 
+/**
+ * Claude Code gives the board sign-in helper 10 seconds and then starts WITHOUT the board; such a run can do nothing and still ends "OK"
+ * (twice on 2026-12-14, with the processor at 100%; normally the helper needs 0.6 s). So it is timed first: false = too slow now, wait.
+ * Any other failure is not a matter of waiting: the run starts, and boardMissing turns it into a failed one that is reported.
+ */
+export function signInFast({ run = execFile, limitMs = 5000 } = {}) {
+  const [exe, ...args] = boardHelper();
+  return new Promise((resolve) => { run(exe, args, { timeout: limitMs, windowsHide: true }, (e) => resolve(!(e && e.killed))); });
+}
+/** Did this run start without the board? From Claude Code's own first line, never from what the run says. */
+export function boardMissing(outFile) {
+  try {
+    for (const line of fs.readFileSync(outFile, 'utf8').split('\n')) {
+      let o; try { o = JSON.parse(line); } catch { continue; }
+      if (o?.type === 'system' && o.subtype === 'init') return (o.mcp_servers || []).some((m) => m.name === 'crosswalk' && ['needs-auth', 'failed'].includes(m.status));
+    }
+  } catch { /* no output */ }
+  return false;
+}
+
 /** MCP config with only the Crosswalk board; the key comes from board-headers.ps1 (DPAPI), never from this file or the run's environment. */
+const boardHelper = () => [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+  '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('./board-headers.ps1', import.meta.url))];
 export function writeBoardMcpConfig(home) {
   const file = path.join(home, 'board-mcp.json');
-  const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const helper = fileURLToPath(new URL('./board-headers.ps1', import.meta.url));
-  const headersHelper = `"${ps}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${helper}"`;
+  const headersHelper = boardHelper().map((a) => (/[\\/]/.test(a) ? `"${a}"` : a)).join(' ');
   fs.writeFileSync(file, JSON.stringify({ mcpServers: { crosswalk: { type: 'http', url: 'https://mcp.crosswalk.to', headersHelper } } }, null, 2));
   return file;
 }
