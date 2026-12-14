@@ -54,9 +54,10 @@ function Set-KnownDeny([string]$Sid, [switch]$Undo) {
   foreach ($p in @($closed + $roots | Select-Object -Unique)) {
     if (-not (Test-Path -LiteralPath $p)) { continue }
     if ($Undo) { Invoke-Acl @($p, '/remove:d', "*$Sid", '/Q') }
-    # No deny on the owner's profile folder itself when it is closed already: the deny would be written onto every file below it.
+    # No deny on the owner's profile folder itself when it is closed already, for reading AND writing: the deny would be written onto
+    # every file below it. Any other answer, or an error, writes the deny.
     # The proof below still has to find it closed.
-    elseif ($p.TrimEnd('\') -eq $me.TrimEnd('\') -and (Get-EffectiveAccessStrict $p $Sid $trusted 'Read') -eq 'DENIED') { Write-Host '  profile folder: closed already, no deny written' }
+    elseif ($p.TrimEnd('\') -eq $me.TrimEnd('\') -and -not @('Read', 'Write' | Where-Object { $(try { Get-EffectiveAccessStrict $p $Sid $trusted $_ } catch { 'ERROR' }) -ne 'DENIED' }).Count) { Write-Host '  profile folder: closed already, no deny written' }
     elseif (-not (Test-WorkerDenied $p $Sid)) { Invoke-Acl @($p, '/deny', $(if (Test-Path -LiteralPath $p -PathType Container) { "*${Sid}:(OI)(CI)(F)" } else { "*${Sid}:(F)" }), '/Q') }
   }
 }
@@ -161,7 +162,7 @@ try {
     $n = Split-Path $d -Leaf
     if ($n -match '^(OneDrive|SharePoint)' -or $n -match $EmployerPattern) { $e = New-Object System.Collections.Generic.List[string]; $files += @(Select-SampleFiles @(Get-TreeItems $d 4 $e) 3) }
   }
-  foreach ($f in $files) { if ($f -and (Test-Path -LiteralPath $f -PathType Leaf)) { $list.Add("file|$f") } }
+  foreach ($f in $files) { if ($f -and (Test-Path -LiteralPath $f -PathType Leaf)) { $list.Add("file|$f"); $list.Add("write|$f") } }
   foreach ($f in @(Get-ShaderCacheFiles $me | Select-Object -First 5)) { $list.Add("file|$f"); $list.Add("write|$f") }
   if ($Probes) { foreach ($l in [IO.File]::ReadAllLines($Probes)) { if ($l) { if (-not (Test-Path -LiteralPath ($l -replace '^(file|write)\|', ''))) { throw 'a path in -Probes does not exist' }; $list.Add($l) } } }
   # Every port anything listens on right now, at every address of this PC it answers on.
