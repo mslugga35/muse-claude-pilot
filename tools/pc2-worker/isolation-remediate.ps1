@@ -7,7 +7,8 @@
 #                     against the live ACL, 3) writes the rollback manifest BEFORE the first change, 4) applies the changes
 #                     one by one (journaled), 5) verifies each. Any failure stops at once and prints the rollback command.
 #   -Rollback <dir>   puts back every saved ACL and moves every archived file back. Works after a partial run: restoring an
-#                     ACL that was never changed is a no-op.
+#                     ACL that was never changed is a no-op. Each restored ACL must match the saved one exactly, except
+#                     the auto-inherited (AI) flag that icacls cannot clear; that is reported as a note.
 # Changes: an explicit DENY for the worker user (folders it must not read), a DENY for the Codex sandbox group (credentials,
 # employer and private data), removal of the Everyone grant on public-key files, and moving stray files named "nul"
 # (a reserved device name that Windows PowerShell cannot inspect) to an archive folder, hash-checked.
@@ -41,6 +42,41 @@ function Get-Sha([string]$p) {
   -join ($h.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') })
 }
 function Get-DaclSddl([string]$p) { (Get-Acl -LiteralPath $p).GetSecurityDescriptorSddlForm('Access') }
+# Compares the ACL read back after `icacls /restore` with the one saved before the change (both in Get-DaclSddl form).
+# Owner, group, the DACL flags P (protected), AR and NO_ACCESS_CONTROL, any SACL section and the exact ordered list of
+# ACEs (each ACE's own flags, the inherited flag ID included) must all be equal. Only the DACL auto-inherited flag (AI) may
+# differ: icacls turns it on when it adds an ACE, and /restore puts the ACEs back but leaves it on (a profile folder saved
+# as "D:P(...)" comes back as "D:PAI(...)"). AI records how the DACL was built; it changes no access check. Anything that
+# does not parse counts as a difference (fail closed). Returns Same, AiOnly (Same, but the AI flag differs) and Detail.
+function Compare-RestoredSddl([string]$Saved, [string]$Current) {
+  $re = '^(?:O:(?<o>S-1-[0-9-]+|[A-Z]{2}))?(?:G:(?<g>S-1-[0-9-]+|[A-Z]{2}))?D:(?<df>(?:NO_ACCESS_CONTROL|AR|AI|P)*)(?<da>(?:\([^()]*\))*)(?<s>S:.*)?$'
+  $parse = {
+    param($t)
+    $m = [regex]::Match("$t", $re)
+    if (-not $m.Success) { return $null }
+    $flags = @([regex]::Matches($m.Groups['df'].Value, 'NO_ACCESS_CONTROL|AR|AI|P') | ForEach-Object { $_.Value })
+    [pscustomobject]@{
+      O = $m.Groups['o'].Value; G = $m.Groups['g'].Value; S = $m.Groups['s'].Value
+      Ai = $flags -contains 'AI'; Flags = (@($flags | Where-Object { $_ -ne 'AI' } | Sort-Object -Unique) -join ',')
+      Aces = @([regex]::Matches($m.Groups['da'].Value, '\([^()]*\)') | ForEach-Object { $_.Value })
+    }
+  }
+  $a = & $parse $Saved; $b = & $parse $Current
+  $diff = if (-not $a -or -not $b) { "unreadable ACL (saved '$Saved', now '$Current')" }
+  elseif ($a.O -cne $b.O) { "owner differs (saved '$($a.O)', now '$($b.O)')" }
+  elseif ($a.G -cne $b.G) { "group differs (saved '$($a.G)', now '$($b.G)')" }
+  elseif ($a.Flags -cne $b.Flags) { "DACL flags other than AI differ (saved '$($a.Flags)', now '$($b.Flags)'; P = protected from inheritance)" }
+  elseif ($a.S -cne $b.S) { "SACL differs (saved '$($a.S)', now '$($b.S)')" }
+  elseif ($a.Aces.Count -ne $b.Aces.Count) { "number of ACEs differs (saved $($a.Aces.Count), now $($b.Aces.Count))" }
+  else {
+    $k = 0; while ($k -lt $a.Aces.Count -and $a.Aces[$k] -ceq $b.Aces[$k]) { $k++ }
+    if ($k -lt $a.Aces.Count) { "ACE $($k + 1) differs (saved $($a.Aces[$k]), now $($b.Aces[$k]))" }
+  }
+  if ($diff) { return [pscustomobject]@{ Same = $false; AiOnly = $false; Detail = $diff } }
+  $aiOnly = $a.Ai -ne $b.Ai
+  $detail = if ($aiOnly) { "only the auto-inherited (AI) flag differs (saved AI=$($a.Ai), now AI=$($b.Ai)); owner, group, protection and every ACE match, so access is as saved" } else { '' }
+  [pscustomobject]@{ Same = $true; AiOnly = $aiOnly; Detail = $detail }
+}
 # The DACL from an `icacls /save` line in the same form Get-DaclSddl returns, or $null when the line is not exactly a DACL
 # plus an optional ACE-free SACL control section. icacls writes ACEs in on-disk order and appends SACL control flags (e.g.
 # C:\inetpub: "S:AINO_ACCESS_CONTROL"); Get-Acl returns the DACL only, in .NET's canonical order. Normalizing the saved
@@ -157,8 +193,10 @@ if ($Rollback) {
   foreach ($e in @($manifest.acls)[($manifest.acls.Count - 1)..0]) {
     try {
       Invoke-Icacls @($e.parent, '/restore', (Join-Path $Rollback $e.file)) | Out-Null
-      if ((Get-DaclSddl $e.path) -ne $e.sddl) { throw 'ACL differs from the saved one after restore' }
-      Write-Host "  restored $($e.path)"
+      # Not a whole-string compare: icacls /restore cannot clear the AI flag, which changes no access (Compare-RestoredSddl).
+      $cmp = Compare-RestoredSddl $e.sddl (Get-DaclSddl $e.path)
+      if (-not $cmp.Same) { throw "ACL differs from the saved one after restore: $($cmp.Detail)" }
+      if ($cmp.AiOnly) { Write-Host "  restored $($e.path) (note: $($cmp.Detail))" } else { Write-Host "  restored $($e.path)" }
     } catch { $fails++; Write-Host "  FAILED to restore $($e.path): $($_.Exception.Message)" -ForegroundColor Red }
   }
   if ($fails) { Write-Host "ROLLBACK INCOMPLETE: $fails item(s) failed (listed above). Backups stay in $Rollback." -ForegroundColor Red; exit 1 }
