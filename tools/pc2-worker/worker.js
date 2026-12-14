@@ -30,12 +30,13 @@ function log(home, event, data = {}) {
   fs.appendFileSync(file, `${line}\n`);
 }
 /**
- * Certain that the Claude process of this unfinished run is gone: its recorded process no longer exists, or the PC restarted after it
- * started. A reused process number only makes this say "not certain", so it can never start a second run beside a live one.
+ * Certain that the Claude process of this unfinished run is gone. With a recorded process number only that counts: the process no longer
+ * exists. A reused number only makes this say "not certain", so it can never start a second run beside a live one. Without a number
+ * (the worker died before Claude started) the PC must have restarted since, by a margin wider than an ordinary clock correction.
  */
 export function runGone(run, now = new Date(), uptime = os.uptime) {
-  if (Date.parse(run?.startedAt) < +now - uptime() * 1000 - 60000) return true;
-  return Number.isSafeInteger(run?.pid) && ownerDead(`${run.pid}-`);
+  if (run?.pid !== undefined) return Number.isSafeInteger(run.pid) && ownerDead(`${run.pid}-`);
+  return Date.parse(run?.startedAt) < +now - uptime() * 1000 - 10 * 60000;
 }
 /** Certain that no run is open: no state file yet, or a readable one whose last run has ended or is gone. Anything unreadable = not certain. */
 export function noOpenRun(home, now = new Date(), uptime = os.uptime) {

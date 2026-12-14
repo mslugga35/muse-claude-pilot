@@ -170,6 +170,8 @@ test('checkOnce: a check that died without a run no longer silences the worker; 
   assert.notEqual((await go(held([{ taskId: 'a1', startedAt: start, endedAt: '2026-11-25T10:05:00Z', outcome: 'EXITED_OK' }]))).outcome, 'RUN_IN_PROGRESS');
   assert.equal((await go(held([{ taskId: 'a1', startedAt: start }]))).outcome, 'RUN_IN_PROGRESS', 'no process recorded: not certain');
   assert.equal((await go(held([{ taskId: 'a1', startedAt: start, pid: process.pid }]))).outcome, 'RUN_IN_PROGRESS', 'its Claude process still lives');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start, pid: process.pid }]), 60)).outcome, 'RUN_IN_PROGRESS', 'a live process wins over a clock that jumped ahead');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start, pid: 'x' }]), 60)).outcome, 'RUN_IN_PROGRESS', 'a damaged number is not certain');
   for (const [run, uptime] of [[{ pid: dead }, 86400 * 9], [{}, 3600]]) { // its process is gone, or the PC restarted an hour ago
     const h = held([{ taskId: 'a1', startedAt: start, ...run }]); assert.notEqual((await go(h, uptime)).outcome, 'RUN_IN_PROGRESS');
     assert.equal(JSON.parse(fs.readFileSync(path.join(h, 'state.json'), 'utf8')).runs[0].dead, true); assert.match(fs.readFileSync(path.join(h, 'worker.log'), 'utf8'), /RUN_LOST/);
