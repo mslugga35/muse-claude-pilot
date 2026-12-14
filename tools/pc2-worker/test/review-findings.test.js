@@ -166,7 +166,7 @@ test('b5e9474-L3: the daily drift check runs -Verify as the owner, unelevated, w
 "triggers=" + (@($d.Triggers | ForEach-Object { $_.CimClass.CimClassName }) -join ',')
 "args=" + $d.Actions[0].Arguments; "multi=" + $d.Settings.MultipleInstances; "limit=" + $d.Settings.ExecutionTimeLimit; "priority=" + $d.Settings.Priority`);
   const out = r.stdout;
-  assert.match(out, /logon=S4U/, out + r.stderr);
+  assert.match(out, /logon=Interactive/, out + r.stderr);
   assert.match(out, /run=Limited/);
   assert.match(out, /user=PC\\owner/);
   assert.match(out, /triggers=MSFT_TaskTimeTrigger,MSFT_TaskLogonTrigger/);

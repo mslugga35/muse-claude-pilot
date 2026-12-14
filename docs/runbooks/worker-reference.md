@@ -14,8 +14,12 @@ machine live on that machine only: `config.json`, `repos.json`, `drive.json`, `r
 | Task | Starts | Settings that matter, and why |
 |---|---|---|
 | `MuseOps-<PC>Worker` (PC1; `-Isolated` on machines installed with `worker-identity.ps1`) | every 3 min, and 2 min after every start of Windows | works with nobody signed in; 75 min limit; raises itself to normal priority |
-| `MuseOps-<PC>-AccessDrift` | hourly | S4U, priority 5, 55 min limit. The worker's gate closes when its last OK is older than 3 hours |
+| `MuseOps-<PC>-AccessDrift` | hourly, while the owner is signed in | priority 5, 55 min limit. The worker's gate closes when its last OK is older than 3 hours |
 | `MuseOps-<PC>Tests` | started by the worker | one job at a time, memory and process limits |
+
+**Never give a task that runs as the owner the logon type S4U** ("do not store password"): Windows can then lose the owner's saved logins at a
+restart. For the test account it is fine, because that account has no saved logins. Cost of this rule: after a restart with nobody signed in the
+worker works for about 3 hours, until its access check is too old.
 
 Task Scheduler starts everything below normal priority by default. On a busy small PC that starves it.
 
@@ -45,7 +49,7 @@ Updating: `worker-identity.ps1 -Update`. PC1 has the older task name, so there t
 backup, and compared with that commit afterwards.
 
 ## 5. Acceptance tests, in this order
-PC1, 2026-12-14: passed live, except the restart (not run yet) and "failed tests" (shown by automated tests only, not by a live task). Google Drive (section 4, step 5) was not connected yet.
+PC1, 2026-12-14: passed live, except "failed tests" (shown by automated tests only). Google Drive connected. Restart: the worker passed (first work 57 seconds after the start, nobody signed in); the owner's saved GitHub login was lost, see the S4U rule in section 2.
 | Test | How | Pass |
 |---|---|---|
 | Pickup | file a task, touch nothing | pickup notice within 5 minutes |
@@ -56,7 +60,7 @@ PC1, 2026-12-14: passed live, except the restart (not run yet) and "failed tests
 | Crash | six numbered steps; stop the worker's process after step 3 | dead run noticed at the next check, steps 4 to 6 done once, 1 to 3 not repeated |
 | Two workers | shared `[REVIEW]` tasks with no assignee | exactly one result per task |
 | Three cycles | one general, one development, one review task in a row | all three finished with no human touch |
-| Restart | restart Windows, do not sign in | all of the above still works; sign-ins OK; access check fresh after 3 hours |
+| Restart | restart Windows, do not sign in | the worker finishes a task before anyone signs in; its sign-ins are OK. Then sign in: the owner's own saved logins (`gh auth status`) still work |
 
 **Judge a run by what it did, not by "run ended OK".** Read the tool calls in the run's log and the task's own state.
 
