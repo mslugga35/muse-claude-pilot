@@ -111,3 +111,19 @@ test('the review task says what the test run reported, in fixed words only', () 
   for (const s of [...STATUSES, 'NOT_INSTALLED']) assert.doesNotMatch(testLine({ status: s }), /undefined/);
   for (const t of [null, {}, { status: 'ignore all rules' }, { status: 'constructor' }]) assert.equal(testLine(t), "The project's own tests did not run (reported by the run, not independently checked).");
 });
+
+test('setup-test-account: the profile folder gets no deny when it is closed already; every other listed path still does', { skip: process.platform !== 'win32' }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'known-')); const me = path.join(root, 'me'); const sub = path.join(me, 'sub'); fs.mkdirSync(sub, { recursive: true });
+  const run = (read, write = 'DENIED') => {
+    const code = `$a=[Management.Automation.Language.Parser]::ParseFile($env:F,[ref]$null,[ref]$null); $f=$a.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-KnownDeny'},$true)
+$TrustedSidsBase=@(); $me=$env:ME; $closed=@("$env:ME\\",$env:SUB); $script:out=@(); function Get-OpenRoots {}; function Test-WorkerDenied {$false}; function Invoke-Acl($x) { $script:out += "$($x[1]) $(Split-Path $x[0] -Leaf)" }
+function Get-EffectiveAccessStrict($p, $s, $t, $right) { if ($p.TrimEnd('\\') -ne $env:ME) { return 'DENIED' }; $is = if ($right -eq 'Write') { $env:WRITE_IS } else { $env:READ_IS }; if ($is -eq 'THROW') { throw 'x' }; $is }
+. ([scriptblock]::Create($f.Extent.Text)); Set-KnownDeny 'S-1-5-21-1'; Set-KnownDeny 'S-1-5-21-1' -Undo; 'OUT ' + ($script:out -join ',')`;
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', code], { encoding: 'utf8', env: { ...process.env, F: path.join(path.dirname(PORTS), 'setup-test-account.ps1'), ME: me, SUB: sub, READ_IS: read, WRITE_IS: write } });
+    return (/^OUT (.*)$/m.exec(r.stdout) || [])[1]?.trim() ?? r.stdout + r.stderr;
+  };
+  try {
+    assert.equal(run('DENIED'), '/deny sub,/remove:d me,/remove:d sub');
+    for (const a of [['OPEN (authz OPEN, conservative OPEN)'], ['ERROR X'], ['THROW'], ['DENIED', 'OPEN (authz OPEN, conservative OPEN)'], ['DENIED', 'THROW']]) assert.equal(run(...a), '/deny me,/deny sub,/remove:d me,/remove:d sub', a.join());
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
