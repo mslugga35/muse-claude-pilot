@@ -63,6 +63,7 @@ Restarts on PC1, both with nobody signed in at first:
 
 For about 15 minutes after the owner signs in, a small PC is fully busy with its own start-up. Do not judge the worker in that time, and give it
 one thing at a time. Any later check of the running worker (for example after 3 hours) is extra, not part of acceptance.
+
 | Test | How | Pass |
 |---|---|---|
 | Pickup | file a task, touch nothing | pickup notice within 5 minutes |
