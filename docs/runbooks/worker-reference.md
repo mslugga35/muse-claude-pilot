@@ -1,0 +1,70 @@
+# Background worker: reference setup (PC1)
+
+The working setup of PC1 (Windows 11, 4 cores, 16 GB), written as the standard for PC2, PC3 and later machines. Values that differ per
+machine live on that machine only: `config.json`, `repos.json`, `drive.json`, `remediation-<PC>.json`. No key or private path belongs here.
+
+## 1. Accounts
+| Account | Purpose | Sign-in | May |
+|---|---|---|---|
+| Owner | interactive sessions, hourly access check | normal | everything of the owner |
+| `museops-<pc>` | the worker | task with a Windows-held password, never shown | read listed repos, use the board, write only to the private changes repo |
+| `museops-<pc>t` | runs a project's own tests | on demand, no stored password (S4U) | public internet and its own test ports; no keys, no owner files, no home network |
+
+## 2. Scheduled tasks
+| Task | Starts | Settings that matter, and why |
+|---|---|---|
+| `MuseOps-<PC>Worker` (PC1; `-Isolated` on machines installed with `worker-identity.ps1`) | every 3 min, and 2 min after every start of Windows | works with nobody signed in; 75 min limit; raises itself to normal priority |
+| `MuseOps-<PC>-AccessDrift` | hourly | S4U, priority 5, 55 min limit. The worker's gate closes when its last OK is older than 3 hours |
+| `MuseOps-<PC>Tests` | started by the worker | one job at a time, memory and process limits |
+
+Task Scheduler starts everything below normal priority by default. On a busy small PC that starves it.
+
+## 3. What one cycle does
+1. Gate: the access check is recent and OK, and the files are still closed to the worker.
+2. Read the board with a read-only key. Once an hour: try the worker's own sign-ins (`auth-health.js`).
+3. Pick a task (`lib.js`, `decideRun`). Too little memory, a busy processor or a slow board sign-in means: wait, nothing is claimed.
+4. Claim it with a lease. Of two workers only one gets it.
+5. Post the pickup notice, run Claude with a fixed tool list, post progress every 10 minutes, post the end notice with the board's own state.
+6. Development task: save the change as a patch in the private changes repo, run the project's tests in the test account, ask for an
+   independent review. Failed tests keep the task open. Nothing is pushed to the project.
+
+There are no permission prompts in worker runs: a tool outside the list is refused, never asked. Bypass mode is not used.
+
+## 4. Install order on a new machine
+1. `preflight.ps1`, then `worker-identity.ps1 -Machine <PC> -DryRun`, then without `-DryRun` (administrator; the owner types the keys once).
+2. `isolation-remediate.ps1 -Machine <PC> -Config <list>` shows what it would change; the same call with `-Apply` does it. Then
+   `install-drift-check.ps1 -Machine <PC>` (administrator).
+3. `setup-test-account.ps1` (administrator). It stays off until its proof passes.
+4. Add the worker's public key to the private changes repo, with write access there and nowhere else.
+5. Google Drive: the worker makes its own key (it cannot be exported) and writes the public certificate. The owner creates one service
+   account, uploads that certificate and shares one folder with it. Then `drive.json` gets the account name and the two file ids.
+6. Add the machine to the monitoring (sign of life within 15 minutes, sign-ins, "alive but cannot start work").
+
+Updating: `worker-identity.ps1 -Update`. PC1 has the older task name, so there the files of one reviewed commit are copied after a verified
+backup, and compared with that commit afterwards.
+
+## 5. Acceptance tests, in this order
+PC1, 2026-12-14: passed live, except the restart (not run yet) and "failed tests" (shown by automated tests only, not by a live task). Google Drive (section 4, step 5) was not connected yet.
+| Test | How | Pass |
+|---|---|---|
+| Pickup | file a task, touch nothing | pickup notice within 5 minutes |
+| File limits | a task that asks for a search in the worker's program folder | refused, task still finishes |
+| Refused result | a task that asks for one forbidden field in the first post | refused, corrected, delivered complete |
+| Development | a small real `[DEV]` task | patch saved, tests passed in the test account, review task filed |
+| Failed tests | a project whose tests fail | task stays open and says so |
+| Crash | six numbered steps; stop the worker's process after step 3 | dead run noticed at the next check, steps 4 to 6 done once, 1 to 3 not repeated |
+| Two workers | shared `[REVIEW]` tasks with no assignee | exactly one result per task |
+| Three cycles | one general, one development, one review task in a row | all three finished with no human touch |
+| Restart | restart Windows, do not sign in | all of the above still works; sign-ins OK; access check fresh after 3 hours |
+
+**Judge a run by what it did, not by "run ended OK".** Read the tool calls in the run's log and the task's own state.
+
+## 6. When something is wrong
+| Sign | Usual cause | First step |
+|---|---|---|
+| `GATE_BLOCKED` | access check failed or older than 3 hours | run the access check task, read its status file |
+| `BOARD_SIGNIN_SLOW` | processor at 100% | find the load; the worker continues by itself |
+| run ends `NO_BOARD` | Claude's 10 second limit for the sign-in helper was missed | retried after 16 minutes, stops after three |
+| `RUN_LOST` | the worker or the PC stopped during a task | nothing. Old Claude process proven gone: it resumes after the normal gap, 10 minutes after the lost run started (about 11 in the drill). Not proven: after 2 hours |
+| `[SIGN-IN]` task on the board | a key expired or was removed | renew the one it names |
+| `CPU_BUSY` for long | too much else on the PC | it starts anyway after 6 minutes of waiting (PC1 profile) |
