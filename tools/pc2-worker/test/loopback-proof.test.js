@@ -357,7 +357,7 @@ foreach ($bad in '{}',
   '{"entries":[{"ports":[1],"process":["x"],"why":"y","authProbe":true,"dataRoutes":["no-slash"],"bodyMarkers":"m"}]}',
   '{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"wslExpected":"yes"}',
   '{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"portProxy":[{"type":"v4tov4","listenPort":1,"connectAddress":"a","connectPort":2}]}') {
-  $g = Join-Path ([IO.Path]::GetTempPath()) ("lb-allow-" + [guid]::NewGuid().ToString('N') + '.json'); [IO.File]::WriteAllText($g, $bad)
+  $g = Join-Path ([IO.Path]::GetTempPath()) ("lb-allow-" + [guid]::NewGuid().ToString('N') + '.json'); if ($bad -ne '{}') { $bad = $bad.Substring(0, $bad.Length - 1) + ',"denyPaths":[]}' }; [IO.File]::WriteAllText($g, $bad)
   try { $null = Read-LoopbackConfig $g; "ACCEPTED $bad" } catch { 'REJECTED' } finally { Remove-Item -LiteralPath $g }
 }
 `, { F: f });
@@ -373,11 +373,11 @@ foreach ($bad in '{}',
 });
 
 test('P1: nothing is hardcoded; a machine without authProbe entries probes nothing and passes, a down probe port fails', { skip, timeout: 120000 }, async () => {
-  const none = { entries: [{ ports: [15432], process: ['postgres'], why: 'x' }] };
+  const none = { entries: [{ ports: [15432], process: ['postgres'], why: 'x' }], denyPaths: [] };
   const r0 = await withFile(JSON.stringify(none), (f) => ps(`"N $($LoopbackPorts.Count)"; $c = Read-LoopbackConfig $env:F; Test-LoopbackPorts -Apps (Get-AppMap $c.Entries) -Ports @(Get-AuthProbePorts $c.Entries) -Listeners @() -ServeStatusJson '{}'; 'END'`, { F: f }));
   assert.equal(r0.status, 0, r0.err);
   assert.deepEqual(r0.out.trim().split(/\r?\n/), ['N 0', 'END']);
-  const down = { entries: [{ ports: [ports.closed], process: ['node'], why: 'x', authProbe: true, dataRoutes: ['/v1/things'], bodyMarkers: 'zebra-file' }] };
+  const down = { entries: [{ ports: [ports.closed], process: ['node'], why: 'x', authProbe: true, dataRoutes: ['/v1/things'], bodyMarkers: 'zebra-file' }], denyPaths: [] };
   const r1 = await withFile(JSON.stringify(down), (f) => ps(`$c = Read-LoopbackConfig $env:F; Test-LoopbackPorts -Apps (Get-AppMap $c.Entries) -Ports @(Get-AuthProbePorts $c.Entries) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @('127.0.0.1') -ServeStatusJson '{}'`, { F: f }));
   assert.match(r1.out, new RegExp(`LOOPBACK-APPS-DOWN ${ports.closed} the local apps must be running`));
 });
@@ -538,4 +538,182 @@ test('worker-identity.ps1 / identity-proof.ps1 wiring: every listener, PortProxy
     const src = readFileSync(join(here, '..', f), 'utf8');
     assert.doesNotMatch(src, /\$LoopbackPorts = @\(\s*\d/, `${f} hardcodes app ports`);
   }
+});
+
+// ---- Security review of #56: list content never echoed; the worker never gets the full list -------------------------
+const MARK = 'MARKER-SECRET-123';
+const MARK_PATH = 'C:\\MARKER-PRIVATE-PATH';
+
+test('B1 (#56): a bad list never echoes its content; denyPaths and identity values are hidden in every owner-side text', { skip, timeout: 60000 }, async () => {
+  const id = `"identityHeader":"X-A","identityValue":"${MARK}"`;
+  const bad = [
+    `{"entries":[{"ports":[1],"why":"y","authProbe":true,${id},"dataRoutes":["/a"],"bodyMarkers":"m"}],"denyPaths":[]}`, // no process
+    `{"entries":[{"ports":[1],"process":["x"],"authProbe":true,${id},"dataRoutes":["/a"],"bodyMarkers":"m"}],"denyPaths":[]}`, // no why
+    `{"entries":[{"ports":["${MARK}"],"process":["x"],"why":"y"}],"denyPaths":[]}`, // cast error quotes the value
+    `{"entries":[{"ports":[1],"process":["x"],"why":"y","authProbe":true,"loginStatus":["${MARK}"],"dataRoutes":["/a"],"bodyMarkers":"m"}],"denyPaths":[]}`,
+    `{"entries":[{"ports":[1],"process":["x"],"why":"y","authProbe":true,"dataRoutes":["${MARK} x"],"bodyMarkers":"m"}],"denyPaths":[]}`,
+    `{"entries":[{"ports":[1],"process":["x"],"why":"y","authProbe":true,"dataRoutes":["/a"],"bodyMarkers":"(${MARK}"}],"denyPaths":[]}`,
+    `{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"portProxy":[{"type":"v4tov4","listenAddress":"${MARK}","listenPort":"${MARK}","connectAddress":"a","connectPort":2}],"denyPaths":[]}`,
+    `{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"denyPaths":[{"p":"${MARK_PATH.replace(/\\/g, '\\\\')}"}]}`,
+    `{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"denyPaths":[],"wslExpected":"${MARK}"}`,
+    `{"entries":[${MARK}],"denyPaths":["${MARK_PATH.replace(/\\/g, '\\\\')}"]}`, // not JSON at all
+  ];
+  const d = mkdtempSync(join(tmpdir(), 'lb-b1-'));
+  try {
+    bad.forEach((b, i) => writeFileSync(join(d, `bad${i}.json`), b));
+    const good = { entries: [{ ports: [18082], process: ['node'], why: 'w', authProbe: true, identityHeader: 'X-A', identityValue: MARK, dataRoutes: ['/a'], bodyMarkers: 'm' }], denyPaths: [MARK_PATH] };
+    writeFileSync(join(d, 'good.json'), JSON.stringify(good));
+    const r = await ps(`
+foreach ($i in 0..${bad.length - 1}) { try { $null = Read-LoopbackConfig (Join-Path $env:D "bad$i.json"); "ACCEPTED $i" } catch { "REJECTED $i $($_.Exception.Message)" } }
+foreach ($w in '{"v":1,"apps":[{"ports":["${MARK}"],"dataRoutes":["/a"],"bodyMarkers":"m"}]}', '{"v":1,"apps":[{"ports":[1],"dataRoutes":["${MARK}"],"bodyMarkers":"m"}]}', '{"v":1,"apps":[],"denyPaths":["${MARK}"]}', '{"v":1,"apps":[{"ports":[1],"dataRoutes":["/a"],"bodyMarkers":"m","identityValue":"${MARK}"}]}', '${MARK}') {
+  try { $null = ConvertFrom-WorkerProbeConfig $w; 'W-ACCEPTED' } catch { "W-REJECTED $($_.Exception.Message)" }
+}
+$c = Read-LoopbackConfig (Join-Path $env:D 'good.json')
+$dr = Resolve-DenyPaths $c.DenyPaths
+"DENY $($dr.Problems -join ' | ')"
+"HIDE $(Hide-ListContent "OPEN $($env:MP.ToLower())\\sub; ERROR $($env:MP) (x); header value $($env:MK)" $c)"
+`, { D: d, MP: MARK_PATH, MK: MARK });
+    assert.equal(r.status, 0, r.err);
+    const t = r.out.split(/\r?\n/).filter(Boolean);
+    assert.equal(t.filter((l) => l.startsWith('REJECTED ')).length, bad.length, r.out);
+    assert.equal(t.filter((l) => l.startsWith('W-REJECTED ')).length, 5, r.out);
+    assert.ok(t.includes('DENY denyPaths entry 0 missing or unreadable by the owner (ItemNotFoundException)'), r.out);
+    assert.ok(t.includes('HIDE OPEN denyPaths[0]\\sub; ERROR denyPaths[0] (x); header value [redacted]'), r.out);
+    // Each message names the place (index / field) and the kind of error, never a value.
+    assert.match(r.out, /REJECTED 0 \S+ entry 0: process missing/);
+    assert.match(r.out, /REJECTED 2 \S+ entry 0: ports is invalid \(\w+\)/);
+    for (const s of [r.out, r.err]) {
+      assert.ok(!s.includes(MARK), `the marker value reached the output:\n${s}`);
+      assert.ok(!s.toLowerCase().includes(MARK_PATH.toLowerCase()), `the private path reached the output:\n${s}`);
+    }
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('B1 (#56) bug class: no list content is put into an error or owner-side text anywhere', () => {
+  const lib = readFileSync(join(here, '..', 'proof-lib.ps1'), 'utf8');
+  assert.doesNotMatch(lib, /throw[^\n]*ConvertTo-Json/, 'an error dumps a list entry');
+  assert.doesNotMatch(lib, /denyPaths entry[^\n]*: \$p/, 'a deny path is put into a message');
+  assert.doesNotMatch(lib, /throw "\$Path[^"\n]*: \$(x|c|p)"/, 'a list value is put into an error');
+  const ws = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  assert.match(ws, /if \(\$script:listCfg\) \{ \$Text = Hide-ListContent \$Text \$script:listCfg \}/, 'Hide-Secrets (console + result file) hides list content');
+  assert.match(ws, /\$lines = @\(\$r\.out -split "`r\?`n" \| Where-Object \{ \$_ \} \| ForEach-Object \{ Hide-ListContent \$_ \$lcfg \}\)/, 'worker lines are redacted before use');
+  assert.match(ws, /\$script:listCfg = Read-LoopbackConfig \$allowSrc/);
+});
+
+test('small (#56): a list with zero entries or without the denyPaths key is refused; an empty denyPaths is fine', { skip, timeout: 60000 }, async () => {
+  const cases = [
+    ['{"entries":[],"denyPaths":[]}', 'no entries'],
+    ['{"denyPaths":[]}', 'no entries'],
+    ['{"entries":[{"ports":[1],"process":["x"],"why":"y"}]}', 'needs a denyPaths list'],
+    ['{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"denyPaths":null}', 'needs a denyPaths list'],
+    ['{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"denyPaths":"C:\\\\x"}', 'needs a denyPaths list'],
+    ['{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"denyPaths":[]}', 'OK 1 0'],
+    ['{"entries":[{"ports":[1],"process":["x"],"why":"y"}],"denyPaths":["C:\\\\a"]}', 'OK 1 1'],
+  ];
+  const d = mkdtempSync(join(tmpdir(), 'lb-small-'));
+  try {
+    cases.forEach(([text], i) => writeFileSync(join(d, `c${i}.json`), text));
+    const r = await ps(`foreach ($i in 0..${cases.length - 1}) { try { $c = Read-LoopbackConfig (Join-Path $env:D "c$i.json"); "$i OK $($c.Entries.Count) $(@($c.DenyPaths).Count)" } catch { "$i $($_.Exception.Message)" } }`, { D: d });
+    assert.equal(r.status, 0, r.err);
+    const t = r.out.split(/\r?\n/).filter(Boolean);
+    cases.forEach(([, want], i) => assert.ok(t[i].startsWith(`${i} `) && t[i].includes(want), `case ${i}: ${t[i]}`));
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('B2 (#56): the worker gets only the reduced config: authProbe apps, no identity value, deny paths, processes or reasons', { skip, timeout: 60000 }, async () => {
+  await withFile(JSON.stringify(FIXTURE), async (f) => {
+    const r = await ps(`
+$c = Read-LoopbackConfig $env:F
+$w = ConvertTo-WorkerProbeConfig $c
+"J $w"
+$b = ConvertFrom-WorkerProbeConfig $w
+"P $((Get-AuthProbePorts $b.Entries) -join ',')"
+$m = Get-LoginStatusMap $b.Entries; "L $(@($m.Keys) -join ',') = $($m[18082] -join ',')"
+"I $((Get-IdentityMap $b.Entries).Count)"
+$a = Get-AppMap $b.Entries; "A $($a[18082].DataRoutes -join ',') $($a[18082].HealthPaths -join ',') $($a[18082].Markers) $($a[18080].Markers)"
+`, { F: f });
+    assert.equal(r.status, 0, r.err);
+    const t = r.out.split(/\r?\n/).filter(Boolean);
+    const json = t.find((l) => l.startsWith('J ')).slice(2);
+    const obj = JSON.parse(json);
+    assert.deepEqual(Object.keys(obj).sort(), ['apps', 'v']);
+    for (const a of obj.apps) assert.deepEqual(Object.keys(a).sort(), ['bodyMarkers', 'dataRoutes', 'healthPaths', 'loginStatus', 'ports']);
+    for (const s of ['someone@example.invalid', 'X-Example-User', 'example-backups', 'postgres', 'example web apps', 'lsass', '172.20.0.2', 'wslExpected', 'denyPaths', 'identity']) {
+      assert.ok(!json.includes(s), `the worker's copy carries ${s}: ${json}`);
+    }
+    assert.ok(t.includes('P 18080,18081,18082'), r.out);
+    assert.ok(t.includes('L 18082 = 401,403'), r.out);
+    assert.ok(t.includes('I 0'), r.out);
+    assert.ok(t.includes('A /v1/items/{rnd} /status/ping quokka zebra-file'), r.out);
+  });
+});
+
+test('B2 (#56): the forged-identity pass runs alone on the owner side (-IdentityOnly); the plain pass stays with the worker', { skip, timeout: 180000 }, async () => {
+  const VALUE = 'forged-user@example.invalid';
+  const run1 = (port, only) => ps(`$id = @{}; $id[${port}] = @{ Name = 'X-Example-User'; Value = $env:IDV }; Test-LoopbackPorts -Apps (Apps @(${port})) -Ports @(${port}) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @('127.0.0.1') -ServeStatusJson '{}' -TimeoutMs 1500 -Identity $id ${only ? '-IdentityOnly' : ''}`, { IDV: VALUE });
+  const honors = await run1(ports.idHonors, true);
+  assert.equal(honors.status, 0, honors.err);
+  const opensH = honors.out.split(/\r?\n/).filter((l) => l.startsWith('LOOPBACK-OPEN'));
+  assert.ok(opensH.length > 0 && opensH.every((l) => l.endsWith('+identity')), honors.out);
+  const holds = await run1(ports.idHolds, true);
+  assert.ok(!holds.out.includes('LOOPBACK-OPEN'), holds.out);
+  const both = await run1(ports.idHolds, false);
+  const n1 = Number(holds.out.match(new RegExp(`LOOPBACK-CHECKED 127\\.0\\.0\\.1 ${ports.idHolds} (\\d+)`))[1]);
+  const n2 = Number(both.out.match(new RegExp(`LOOPBACK-CHECKED 127\\.0\\.0\\.1 ${ports.idHolds} (\\d+)`))[1]);
+  assert.equal(n2, 2 * n1, `identity-only runs one pass (${n1}) of the two (${n2})`);
+  // A port without an identity entry is not probed at all by the identity-only pass.
+  const none = await ps(`Test-LoopbackPorts -Apps (Apps @(${ports.good})) -Ports @(${ports.good}) -Listeners @() -LocalIPv4 @() -LocalIPv6 @() -Always @('127.0.0.1') -ServeStatusJson '{}' -TimeoutMs 1500 -IdentityOnly`);
+  assert.ok(!none.out.includes('LOOPBACK-CHECKED') && !none.out.includes('LOOPBACK-OPEN'), none.out);
+  for (const o of [honors.out, holds.out]) assert.ok(!o.includes(VALUE));
+});
+
+test('B2 (#56): the full list is admin-only: protected DACL, no inherited read; a principal with the folder read cannot open it', { skip: winOnly, timeout: 60000 }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'lb-acl-'));
+  try {
+    const r = await ps(`
+# Stand-in for the worker: Anonymous (S-1-5-7) gets inherited read on the folder, as the worker does on C:\\ProgramData\\MuseOps\\<PC>.
+$w = 'S-1-5-7'
+$da = Get-Acl -LiteralPath $env:D
+$da.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier $w), 'ReadAndExecute', 'ContainerInherit, ObjectInherit', 'None', 'Allow')))
+Set-Acl -LiteralPath $env:D -AclObject $da
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$sids = @('S-1-5-32-544', 'S-1-5-18', $me)   # the test keeps itself (not elevated); production: Administrators + SYSTEM only
+$plain = Join-Path $env:D 'plain.json'; [IO.File]::WriteAllText($plain, '{}')
+"CONTROL authz=$(Get-AuthzAccess $plain $w 'Read') problems=$(@(Get-OwnerOnlyAclProblems $plain $sids).Count)"
+$f = Join-Path $env:D 'loopback-allowlist.json'
+Write-OwnerOnlyFile $f ([Text.Encoding]::UTF8.GetBytes('{"secret":"x"}')) $sids
+"NEW strict=$(Get-EffectiveAccessStrict $f $w (@($TrustedSidsBase) + $me) 'Read') problems=$(@(Get-OwnerOnlyAclProblems $f $sids).Count) protected=$((Get-Acl -LiteralPath $f).AreAccessRulesProtected)"
+"ACES $(@((Get-Acl -LiteralPath $f).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value } | Sort-Object) -join ',')"
+# Overwriting a file that was readable (an older install) also ends admin-only, with the new bytes.
+Write-OwnerOnlyFile $plain ([Text.Encoding]::UTF8.GetBytes('{"n":2}')) $sids
+"OVER strict=$(Get-EffectiveAccessStrict $plain $w (@($TrustedSidsBase) + $me) 'Read') text=$([IO.File]::ReadAllText($plain))"
+`, { D: d });
+    assert.equal(r.status, 0, r.err);
+    const t = r.out.split(/\r?\n/).filter(Boolean);
+    assert.ok(t.some((l) => /^CONTROL authz=OPEN problems=[1-9]/.test(l)), `the control file must be readable by the stand-in:\n${r.out}`);
+    assert.ok(t.includes('NEW strict=DENIED problems=0 protected=True'), r.out);
+    const aces = t.find((l) => l.startsWith('ACES ')).slice(5).split(',');
+    assert.ok(!aces.includes('S-1-5-7') && aces.includes('S-1-5-32-544') && aces.includes('S-1-5-18'), r.out);
+    assert.ok(t.includes('OVER strict=DENIED text={"n":2}'), r.out);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('B2 (#56) wiring: the worker never opens the full list; it is written admin-only, checked, probed, and its identity pass is owner-side', () => {
+  const pr = readFileSync(join(here, '..', 'identity-proof.ps1'), 'utf8');
+  assert.doesNotMatch(pr, /Read-LoopbackConfig|Read-LoopbackAllowlist/, 'identity-proof.ps1 (runs as the worker) reads the full list');
+  assert.doesNotMatch(pr, /Get-IdentityMap|-Identity /, 'the worker runs the forged-identity pass');
+  assert.match(pr, /ConvertFrom-WorkerProbeConfig \$lbLines\[0\]\.Substring\(9\)/);
+  assert.match(pr, /LOOPBACK-UNPROBED \* \* probe-config-lines=/);
+  const ws = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+  assert.doesNotMatch(ws, /WriteAllText\(\$liveAllow/);
+  assert.match(ws, /Write-OwnerOnlyFile \$liveAllow \$allowBytes/);
+  assert.match(ws, /Get-EffectiveAccessStrict \$liveAllow \$sid \$TrustedSidsBase 'Read'/);
+  assert.match(ws, /@\("file\|\$liveAllow"\)/, 'the worker must try (and be DENIED) opening the full list');
+  assert.match(ws, /@\("loopback\|\$\(ConvertTo-WorkerProbeConfig \$lcfg\)"\)/);
+  assert.match(ws, /-Identity \$idMap -Apps \(Get-AppMap \$lcfg\.Entries\) -Always \(@\(\$LoopbackAlwaysAddresses\) \+ \$wslAddrs\) -IdentityOnly/);
+  const is = readFileSync(join(here, '..', 'install-safe.ps1'), 'utf8');
+  assert.match(is, /Write-ListFile \$dst \(\[IO\.File\]::ReadAllBytes\(\$snap\[\$name\]\.Path\)\)/);
+  assert.match(is, /Write-ListFile \$dst \(\[IO\.File\]::ReadAllBytes\(\$b\.Copy\)\)/);
+  assert.match(is, /'loopback-allowlist\.json'\) \{ Write-OwnerOnlyFile \$Dst \$Bytes \$ownerOnlySids \}/);
+  assert.doesNotMatch(is, /WriteAllBytes\(\$dst,/, 'a list is written into the base folder without the owner-only path');
 });

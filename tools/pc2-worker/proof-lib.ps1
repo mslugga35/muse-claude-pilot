@@ -961,9 +961,11 @@ function Test-LoopbackPorts {
   # -Identity: app port -> @{ Name; Value } from an authProbe entry's identityHeader/identityValue (local file only). The
   # whole plan then runs a second time WITH that forged header (PC1 2026-12-13): everything must answer 401 or a redirect
   # to /login, /login 200, no data, no Set-Cookie. The value is never printed; lines of that pass end in "+identity".
+  # -IdentityOnly: run ONLY the forged-identity pass (and only for targets that have one). worker-identity.ps1 runs it on the
+  # owner side, so the identity value never reaches the worker (security review of #56); the worker runs the plain pass.
   param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners, [string[]]$LocalIPv4, [string[]]$LocalIPv6, [string]$ServeStatusJson = '<machine>',
         [string[]]$Always = $LoopbackAlwaysAddresses, [int]$TimeoutMs = 5000, [int]$Tries = 3, [string]$TlsPin = '', [hashtable]$LoginStatus = @{},
-        [hashtable]$Identity = @{}, [hashtable]$Apps = @{})
+        [hashtable]$Identity = @{}, [hashtable]$Apps = @{}, [switch]$IdentityOnly)
   # -Apps: app port -> @{ DataRoutes; HealthPaths; Markers } from its authProbe entry (local file). A port without data
   # routes is LOOPBACK-UNPROBED (FAIL).
   if (-not @($Ports).Count) { return }   # no authProbe entry on this machine: nothing to probe
@@ -983,7 +985,7 @@ function Test-LoopbackPorts {
     $ls = @(200); foreach ($k in $appPorts) { if ($LoginStatus.ContainsKey($k)) { $ls = @($LoginStatus[$k]); break } }
     $app = $null; foreach ($k in $appPorts) { if ($Apps.ContainsKey($k)) { $app = $Apps[$k]; break } }
     if (-not $app -or -not @($app.DataRoutes).Count -or -not "$($app.Markers)") { "LOOPBACK-UNPROBED $($t.Address) $($t.Port) no-data-routes-or-markers"; continue }
-    $passes = @(@{ Headers = @{}; Login = $ls; Auth = @(401, 403); Tag = '' })
+    $passes = @(if (-not $IdentityOnly) { @{ Headers = @{}; Login = $ls; Auth = @(401, 403); Tag = '' } })
     foreach ($k in $appPorts) {
       if ($Identity.ContainsKey($k)) {
         $idh = $Identity[$k]
@@ -991,6 +993,7 @@ function Test-LoopbackPorts {
         break
       }
     }
+    if (-not $passes.Count) { continue }
     $n = 0; $closed = $false
     foreach ($pass in $passes) {
       $errRun = 0
@@ -1032,8 +1035,10 @@ function Get-LoopbackMissing([string[]]$Lines, [object[]]$Targets) {
 # ---- Reviewed allowlist of TCP listeners (PC1 general check, 2026-12-13) ------------------------------------------------
 # Every TCP listener on this machine, on ANY address (loopback, wildcard, LAN, vEthernet, tailnet; PC1 P2), must match a
 # reviewed entry by port AND owner process; anything else fails the proof. Every netsh PortProxy rule must be listed by
-# type, listen port AND target (P3). The file is loopback-allowlist.json in the worker's admin-only folder next to
-# repos.json, staged and hash-checked by install-safe.ps1 like repos.json. It is machine-local and never in the repo (P4).
+# type, listen port AND target (P3). The file is loopback-allowlist.json in C:\ProgramData\MuseOps\<PC> next to repos.json,
+# staged and hash-checked by install-safe.ps1 like repos.json. It is machine-local and never in the repo (P4). Unlike
+# repos.json it is ADMIN-ONLY (Write-OwnerOnlyFile: protected DACL, the worker has no access); the worker gets only the
+# reduced copy of ConvertTo-WorkerProbeConfig.
 # Format:
 # { "entries": [ { "ports": [8080], "process": ["node"], "why": "...", "authProbe": true, "loginStatus": [401, 403] },
 #                { "range": [49152, 65535], "process": ["lsass"], "why": "..." } ],
@@ -1043,61 +1048,183 @@ function Get-LoopbackMissing([string[]]$Lines, [object[]]$Targets) {
 # authProbe: the port is an app that must require sign-in; identity-proof step 5 probes it. Explicit ports only.
 # loginStatus: only on an authProbe entry; the statuses its /login may answer (default 200).
 # identityHeader + identityValue: only on an authProbe entry; a header the app might trust for identity. The whole probe
-#   plan runs again with it forged; the value lives only in this local file and is never printed.
-# denyPaths: owner-side backup/export folders the worker must not read (probed as the worker, must be DENIED).
+#   plan runs again with it forged, on the OWNER side (worker-identity.ps1); the value lives only in this local file, is
+#   never printed and never reaches the worker.
+# denyPaths: owner-side backup/export folders the worker must not read (probed as the worker, must be DENIED). The key is
+#   REQUIRED (an empty [] is allowed), and the list needs at least one entry, so a shortened file cannot shorten the proof.
+# ERRORS NEVER ECHO THE FILE'S CONTENT (security review of #56): a message names only the entry index, the field and the kind
+# of error, never a value (identityValue and denyPaths are private; any value could be). Exceptions from parsing or
+# casting, whose own text can quote the value, are replaced by such a message.
+function New-ListError([string]$Message) { $x = [InvalidOperationException]::new($Message); $x.Data['museListError'] = $true; $x }
 function Read-LoopbackConfig([string]$Path) {
-  $j = [IO.File]::ReadAllText($Path) | ConvertFrom-Json -ErrorAction Stop
-  if ($null -eq $j -or $null -eq $j.entries) { throw "$Path has no entries" }
+  try { $j = [IO.File]::ReadAllText($Path) | ConvertFrom-Json -ErrorAction Stop } catch { throw (New-ListError "$Path is not readable JSON ($($_.Exception.GetType().Name))") }
+  ConvertFrom-LoopbackConfigObject $j $Path
+}
+function ConvertFrom-LoopbackConfigObject($j, [string]$Path) {
+  if ($null -eq $j -or $j -isnot [pscustomobject]) { throw (New-ListError "$Path must be a JSON object") }
+  if ($null -eq $j.entries -or @($j.entries).Count -lt 1) { throw (New-ListError "$Path has no entries") }
+  if ($j.PSObject.Properties.Name -notcontains 'denyPaths' -or $null -eq $j.denyPaths -or $j.denyPaths -isnot [array]) { throw (New-ListError "$Path needs a denyPaths list (an empty [] is allowed)") }
   $out = New-Object System.Collections.ArrayList
-  foreach ($e in @($j.entries)) {
-    $procs = @($e.process | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-    if (-not $procs.Count) { throw "$Path entry without a process: $($e | ConvertTo-Json -Compress)" }
-    if (-not "$($e.why)".Trim()) { throw "$Path entry without a reason (why): $($e | ConvertTo-Json -Compress)" }
-    $ports = @()
-    if ($null -ne $e.ports) { $ports = @($e.ports | ForEach-Object { [int]$_ }) }
-    $lo = 0; $hi = -1
-    if ($null -ne $e.range) { $r = @($e.range); if ($r.Count -ne 2) { throw "$Path range must be [low, high]" }; $lo = [int]$r[0]; $hi = [int]$r[1] }
-    if (-not $ports.Count -and $hi -lt $lo) { throw "$Path entry needs ports or a range" }
-    foreach ($p in @($ports) + @($lo, $hi | Where-Object { $hi -ge $lo })) { if ($p -lt 1 -or $p -gt 65535) { throw "$Path port out of range: $p" } }
-    $auth = $e.authProbe -eq $true
-    if ($null -ne $e.authProbe -and $e.authProbe -isnot [bool]) { throw "$Path authProbe must be true or false" }
-    if ($auth -and ($hi -ge $lo -or -not $ports.Count)) { throw "$Path an authProbe entry needs explicit ports, not a range" }
-    $login = @()
-    if ($null -ne $e.loginStatus) {
-      if (-not $auth) { throw "$Path loginStatus is allowed only on an authProbe entry" }
-      $login = @($e.loginStatus | ForEach-Object { [int]$_ })
-      foreach ($c in $login) { if ($c -lt 200 -or $c -gt 499) { throw "$Path loginStatus out of range: $c" } }
+  $idx = -1; $field = 'entries'
+  try {
+    foreach ($e in @($j.entries)) {
+      $idx++; $at = "$Path entry ${idx}:"
+      if ($e -isnot [pscustomobject]) { throw (New-ListError "$at not an object") }
+      $field = 'process'
+      $procs = @($e.process | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+      if (-not $procs.Count) { throw (New-ListError "$at process missing") }
+      $field = 'why'
+      if (-not "$($e.why)".Trim()) { throw (New-ListError "$at why (reason) missing") }
+      $field = 'ports'
+      $ports = @()
+      if ($null -ne $e.ports) { $ports = @($e.ports | ForEach-Object { [int]$_ }) }
+      $field = 'range'
+      $lo = 0; $hi = -1
+      if ($null -ne $e.range) { $r = @($e.range); if ($r.Count -ne 2) { throw (New-ListError "$at range must be [low, high]") }; $lo = [int]$r[0]; $hi = [int]$r[1] }
+      if (-not $ports.Count -and $hi -lt $lo) { throw (New-ListError "$at ports or range missing") }
+      foreach ($p in @($ports) + @($lo, $hi | Where-Object { $hi -ge $lo })) { if ($p -lt 1 -or $p -gt 65535) { throw (New-ListError "$at ports/range out of range") } }
+      $field = 'authProbe'
+      $auth = $e.authProbe -eq $true
+      if ($null -ne $e.authProbe -and $e.authProbe -isnot [bool]) { throw (New-ListError "$at authProbe must be true or false") }
+      if ($auth -and ($hi -ge $lo -or -not $ports.Count)) { throw (New-ListError "$at an authProbe entry needs explicit ports, not a range") }
+      $field = 'loginStatus'
+      $login = @()
+      if ($null -ne $e.loginStatus) {
+        if (-not $auth) { throw (New-ListError "$at loginStatus is allowed only on an authProbe entry") }
+        $login = @($e.loginStatus | ForEach-Object { [int]$_ })
+        foreach ($c in $login) { if ($c -lt 200 -or $c -gt 499) { throw (New-ListError "$at loginStatus out of range") } }
+      }
+      $field = 'identityHeader'
+      $idName = "$($e.identityHeader)".Trim(); $idValue = "$($e.identityValue)"
+      if ($idName -or $idValue) {
+        if (-not $auth) { throw (New-ListError "$at identityHeader is allowed only on an authProbe entry") }
+        if ($idName -notmatch '^[A-Za-z0-9-]{1,64}$') { throw (New-ListError "$at identityHeader must be a header name") }
+        if (-not $idValue.Trim() -or $idValue -match "[`r`n]") { throw (New-ListError "$at identityHeader needs a one-line identityValue (in this local file only)") }
+      }
+      $field = 'dataRoutes/healthPaths/bodyMarkers'
+      $routes = @($e.dataRoutes | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+      $health = @($e.healthPaths | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+      $markers = "$($e.bodyMarkers)".Trim()
+      if ($auth) { Assert-ProbeApp $at $routes $health $markers }
+      elseif ($routes.Count -or $health.Count -or $markers) { throw (New-ListError "$at dataRoutes/healthPaths/bodyMarkers are allowed only on an authProbe entry") }
+      [void]$out.Add([pscustomobject]@{ Ports = $ports; Low = $lo; High = $hi; Process = $procs; Why = "$($e.why)"; AuthProbe = $auth; LoginStatus = $login; IdentityHeader = $idName; IdentityValue = $idValue
+        DataRoutes = $routes; HealthPaths = $health; Markers = $markers })
     }
-    $idName = "$($e.identityHeader)".Trim(); $idValue = "$($e.identityValue)"
-    if ($idName -or $idValue) {
-      if (-not $auth) { throw "$Path identityHeader is allowed only on an authProbe entry" }
-      if ($idName -notmatch '^[A-Za-z0-9-]{1,64}$') { throw "$Path identityHeader must be a header name" }
-      if (-not $idValue.Trim() -or $idValue -match "[`r`n]") { throw "$Path identityHeader needs a one-line identityValue (in this local file only)" }
+    $pp = New-Object System.Collections.ArrayList
+    $idx = -1
+    foreach ($x in @($j.portProxy | Where-Object { $_ })) {
+      $idx++; $field = 'portProxy'
+      if ("$($x.type)" -notin 'v4tov4', 'v4tov6', 'v6tov4', 'v6tov6' -or -not "$($x.listenAddress)" -or -not "$($x.connectAddress)" -or [int]$x.listenPort -lt 1 -or [int]$x.connectPort -lt 1) { throw (New-ListError "$Path portProxy entry ${idx}: needs type, listenAddress, listenPort, connectAddress, connectPort") }
+      [void]$pp.Add([pscustomobject]@{ Type = "$($x.type)"; ListenAddress = "$($x.listenAddress)"; ListenPort = [int]$x.listenPort; ConnectAddress = "$($x.connectAddress)"; ConnectPort = [int]$x.connectPort })
     }
-    $routes = @($e.dataRoutes | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-    $health = @($e.healthPaths | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-    $markers = "$($e.bodyMarkers)".Trim()
-    if ($auth) {
-      if (-not $routes.Count) { throw "$Path an authProbe entry needs dataRoutes" }
-      if (-not $markers) { throw "$Path an authProbe entry needs bodyMarkers" }
-      try { $null = [regex]::new($markers) } catch { throw "$Path bodyMarkers is not a valid regex" }
-      foreach ($x in @($routes) + @($health)) { if ($x -notmatch '^/[\x21-\x7e]*$') { throw "$Path a route must start with / and have no spaces: $x" } }
-    } elseif ($routes.Count -or $health.Count -or $markers) { throw "$Path dataRoutes/healthPaths/bodyMarkers are allowed only on an authProbe entry" }
-    [void]$out.Add([pscustomobject]@{ Ports = $ports; Low = $lo; High = $hi; Process = $procs; Why = "$($e.why)"; AuthProbe = $auth; LoginStatus = $login; IdentityHeader = $idName; IdentityValue = $idValue
-      DataRoutes = $routes; HealthPaths = $health; Markers = $markers })
+    $field = 'denyPaths'; $idx = -1
+    foreach ($d in @($j.denyPaths)) { $idx++; if ($null -ne $d -and $d -isnot [string]) { throw (New-ListError "$Path denyPaths entry ${idx}: must be a path (text)") } }
+    $deny = @($j.denyPaths | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    # wslExpected (PC1 B2): true/false; $null when missing (worker-identity.ps1 fails if wsl.exe exists and it is missing).
+    $field = 'wslExpected'
+    $wslExp = $null
+    if ($null -ne $j.wslExpected) { if ($j.wslExpected -isnot [bool]) { throw (New-ListError "$Path wslExpected must be true or false") }; $wslExp = [bool]$j.wslExpected }
+  } catch {
+    if ($_.Exception.Data['museListError']) { throw }
+    # A cast or parse error: its own text may quote the value, so only the place and the error type are kept.
+    throw (New-ListError "$Path $(if ($field -eq 'portProxy') { "portProxy entry $idx" } elseif ($field -in 'denyPaths', 'wslExpected') { $field } else { "entry $idx" }): $field is invalid ($($_.Exception.GetType().Name))")
   }
-  $pp = New-Object System.Collections.ArrayList
-  foreach ($x in @($j.portProxy | Where-Object { $_ })) {
-    if ("$($x.type)" -notin 'v4tov4', 'v4tov6', 'v6tov4', 'v6tov6' -or -not "$($x.listenAddress)" -or -not "$($x.connectAddress)" -or [int]$x.listenPort -lt 1 -or [int]$x.connectPort -lt 1) { throw "$Path portProxy entry needs type, listenAddress, listenPort, connectAddress, connectPort" }
-    [void]$pp.Add([pscustomobject]@{ Type = "$($x.type)"; ListenAddress = "$($x.listenAddress)"; ListenPort = [int]$x.listenPort; ConnectAddress = "$($x.connectAddress)"; ConnectPort = [int]$x.connectPort })
-  }
-  $deny = @($j.denyPaths | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-  # wslExpected (PC1 B2): true/false; $null when missing (worker-identity.ps1 fails if wsl.exe exists and it is missing).
-  $wslExp = $null
-  if ($null -ne $j.wslExpected) { if ($j.wslExpected -isnot [bool]) { throw "$Path wslExpected must be true or false" }; $wslExp = [bool]$j.wslExpected }
   [pscustomobject]@{ Entries = $out.ToArray(); PortProxy = $pp.ToArray(); DenyPaths = $deny; WslExpected = $wslExp }
 }
 function Read-LoopbackAllowlist([string]$Path) { return ,(Read-LoopbackConfig $Path).Entries }
+
+# The routes, health paths and markers of one authProbe app (same rules for the full list and the worker's reduced one).
+function Assert-ProbeApp([string]$At, [string[]]$Routes, [string[]]$Health, [string]$Markers) {
+  if (-not @($Routes).Count) { throw (New-ListError "$At an authProbe entry needs dataRoutes") }
+  if (-not $Markers) { throw (New-ListError "$At an authProbe entry needs bodyMarkers") }
+  try { $null = [regex]::new($Markers) } catch { throw (New-ListError "$At bodyMarkers is not a valid regex") }
+  foreach ($x in @($Routes) + @($Health)) { if ($x -notmatch '^/[\x21-\x7e]*$') { throw (New-ListError "$At a route must start with / and have no spaces") } }
+}
+
+# ---- What the worker gets from the list (security review of #56) -------------------------------------------------------
+# The full list stays admin-only (Write-OwnerOnlyFile); the worker never opens it. Its proof needs only the authProbe apps:
+# ports, /login statuses, data routes, health paths and body markers. That reduced copy goes to the worker as ONE stdin line
+# "loopback|<json>" (or the probe.txt line in -Update). It never carries identityHeader/identityValue (the forged-identity
+# pass runs on the owner side, Test-LoopbackPorts -IdentityOnly), denyPaths (the owner lists them as plain probe paths),
+# processes, reasons, port ranges, portProxy or wslExpected.
+function ConvertTo-WorkerProbeConfig($Config) {
+  $apps = @(foreach ($e in @($Config.Entries | Where-Object { $_.AuthProbe })) {
+    [ordered]@{ ports = @($e.Ports); loginStatus = @($e.LoginStatus); dataRoutes = @($e.DataRoutes); healthPaths = @($e.HealthPaths); bodyMarkers = "$($e.Markers)" }
+  })
+  ConvertTo-Json -InputObject ([ordered]@{ v = 1; apps = $apps }) -Compress -Depth 5
+}
+# The worker side: the reduced JSON back into entries Get-AuthProbePorts / Get-AppMap / Get-LoginStatusMap read. Same
+# rules as the full list; errors name only the app index and the field (never a value).
+function ConvertFrom-WorkerProbeConfig([string]$Json) {
+  $at0 = 'worker probe config'
+  try { $j = $Json | ConvertFrom-Json -ErrorAction Stop } catch { throw (New-ListError "$at0 is not readable JSON ($($_.Exception.GetType().Name))") }
+  if ($j -isnot [pscustomobject] -or $j.v -ne 1 -or $j.PSObject.Properties.Name -notcontains 'apps' -or ($null -ne $j.apps -and $j.apps -isnot [array])) { throw (New-ListError "$at0 has the wrong shape") }
+  $extra = @($j.PSObject.Properties.Name | Where-Object { $_ -notin 'v', 'apps' })
+  if ($extra.Count) { throw (New-ListError "$at0 has fields the worker must not get") }
+  $out = New-Object System.Collections.ArrayList; $idx = -1
+  try {
+    foreach ($a in @($j.apps | Where-Object { $null -ne $_ })) {
+      $idx++; $at = "$at0 app ${idx}:"
+      if (@($a.PSObject.Properties.Name | Where-Object { $_ -notin 'ports', 'loginStatus', 'dataRoutes', 'healthPaths', 'bodyMarkers' }).Count) { throw (New-ListError "$at has fields the worker must not get") }
+      $ports = @($a.ports | ForEach-Object { [int]$_ })
+      if (-not $ports.Count) { throw (New-ListError "$at ports missing") }
+      foreach ($p in $ports) { if ($p -lt 1 -or $p -gt 65535) { throw (New-ListError "$at ports out of range") } }
+      $login = @($a.loginStatus | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ })
+      foreach ($c in $login) { if ($c -lt 200 -or $c -gt 499) { throw (New-ListError "$at loginStatus out of range") } }
+      $routes = @($a.dataRoutes | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+      $health = @($a.healthPaths | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+      $markers = "$($a.bodyMarkers)".Trim()
+      Assert-ProbeApp $at $routes $health $markers
+      [void]$out.Add([pscustomobject]@{ Ports = $ports; Low = 0; High = -1; Process = @(); Why = ''; AuthProbe = $true; LoginStatus = $login; IdentityHeader = ''; IdentityValue = ''
+        DataRoutes = $routes; HealthPaths = $health; Markers = $markers })
+    }
+  } catch {
+    if ($_.Exception.Data['museListError']) { throw }
+    throw (New-ListError "$at0 app ${idx}: invalid value ($($_.Exception.GetType().Name))")
+  }
+  [pscustomobject]@{ Entries = $out.ToArray() }
+}
+
+# Owner side, for every text that leaves the installer (console, result file, evidence): each denyPaths entry becomes
+# "denyPaths[<i>]" and each identityValue "[redacted]". Longest first, case-insensitive (Windows paths).
+function Hide-ListContent([string]$Text, $Config) {
+  if (-not $Text -or -not $Config) { return $Text }
+  $deny = @($Config.DenyPaths)
+  $order = @(0..($deny.Count - 1) | Where-Object { $deny.Count -and $deny[$_] } | Sort-Object { $deny[$_].Length } -Descending)
+  foreach ($i in $order) { $Text = [regex]::Replace($Text, [regex]::Escape($deny[$i]), "denyPaths[$i]", 'IgnoreCase') }
+  foreach ($v in @($Config.Entries | ForEach-Object { $_.IdentityValue } | Where-Object { $_ -and $_.Trim() } | Sort-Object Length -Descending)) {
+    $Text = $Text.Replace($v, '[redacted]')
+  }
+  $Text
+}
+
+# Writes $Bytes to $Path with an explicit, protected DACL: only $Sids (default Administrators + SYSTEM) get access, nothing
+# is inherited (so the worker's read grant on C:\ProgramData\MuseOps\<PC> does not reach it). The ACL is set on the EMPTY
+# file first; the content is written only after that, so no reader ever sees it under the inherited ACL. Throws on failure.
+function Write-OwnerOnlyFile([string]$Path, [byte[]]$Bytes, [string[]]$Sids = @('S-1-5-32-544', 'S-1-5-18')) {
+  if (-not (Test-Path -LiteralPath $Path)) { [IO.File]::WriteAllBytes($Path, [byte[]]@()) }
+  Set-OwnerOnlyAcl $Path $Sids
+  [IO.File]::WriteAllBytes($Path, $Bytes)
+  $problems = @(Get-OwnerOnlyAclProblems $Path $Sids)
+  if ($problems.Count) { throw "owner-only ACL not in place on ${Path}: $($problems -join '; ')" }
+}
+function Set-OwnerOnlyAcl([string]$Path, [string[]]$Sids = @('S-1-5-32-544', 'S-1-5-18')) {
+  $acl = New-Object Security.AccessControl.FileSecurity
+  $acl.SetAccessRuleProtection($true, $false)
+  foreach ($s in $Sids) {
+    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier $s), [Security.AccessControl.FileSystemRights]::FullControl, [Security.AccessControl.AccessControlType]::Allow)))
+  }
+  [IO.File]::SetAccessControl($Path, $acl)
+}
+# Empty = the DACL is protected (nothing inherited) and every ACE is an Allow for one of $Sids.
+function Get-OwnerOnlyAclProblems([string]$Path, [string[]]$Sids = @('S-1-5-32-544', 'S-1-5-18')) {
+  try { $acl = Get-Acl -LiteralPath $Path } catch { return "ACL unreadable ($($_.Exception.GetType().Name))" }
+  if (-not $acl.AreAccessRulesProtected) { 'inheritance is on' }
+  foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($ace.IsInherited) { "inherited ACE for $($ace.IdentityReference.Value)" }
+    elseif ($Sids -notcontains $ace.IdentityReference.Value) { "ACE for $($ace.IdentityReference.Value)" }
+  }
+}
 
 # The ports to auth-probe (sorted, unique) and the /login statuses each may answer.
 function Get-AuthProbePorts([object[]]$Entries) { @($Entries | Where-Object { $_.AuthProbe } | ForEach-Object { $_.Ports } | Sort-Object -Unique) }
@@ -1229,14 +1356,17 @@ function Get-WslExpectationProblems($WslExpected, [bool]$WslPresent, [int]$Scann
 }
 
 # Owner side (PC1 B4): split denyPaths into folders and files; a missing or unreadable entry is a problem, never dropped.
+# A problem names the entry by its index only: the paths are private (security review of #56).
 function Resolve-DenyPaths([string[]]$Paths) {
-  $dirs = @(); $files = @(); $problems = @()
-  foreach ($p in @($Paths | Where-Object { $_ })) {
+  $dirs = @(); $files = @(); $problems = @(); $i = -1
+  foreach ($p in @($Paths)) {
+    $i++
+    if (-not $p) { continue }
     try {
       $it = Get-Item -LiteralPath $p -Force -ErrorAction Stop
       if ($it.PSIsContainer) { $null = @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Select-Object -First 1); $dirs += $p }
       else { $s = [IO.File]::Open($p, 'Open', 'Read', 'ReadWrite'); $s.Dispose(); $files += $p }
-    } catch { $problems += "denyPaths entry missing or unreadable by the owner: $p ($($_.Exception.GetType().Name))" }
+    } catch { $problems += "denyPaths entry $i missing or unreadable by the owner ($($_.Exception.GetType().Name))" }
   }
   [pscustomobject]@{ Dirs = $dirs; Files = $files; Problems = $problems }
 }

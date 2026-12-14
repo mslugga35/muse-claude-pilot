@@ -114,6 +114,12 @@ $preflight = if ($PreflightScript) { $PreflightScript } else { Join-Path $PSScri
 $claudeDir = if ($ClaudeHome) { $ClaudeHome } else { Join-Path $env:USERPROFILE '.claude' }
 $ownerLog = if ($OwnerLogFile) { $OwnerLogFile } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker\worker.log' }
 $taskBak = if ($TaskBackupDir) { $TaskBackupDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-worker\task-backups' }
+# loopback-allowlist.json is ADMIN-ONLY in $base (security review of #56): written with a protected DACL, never under the
+# worker's inherited read. -TestMode (not elevated) also keeps the current user, so the test can read it back.
+$ownerOnlySids = @('S-1-5-32-544', 'S-1-5-18') + @(if ($TestMode) { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value })
+function Write-ListFile([string]$Dst, [byte[]]$Bytes) {
+  if ((Split-Path $Dst -Leaf) -eq 'loopback-allowlist.json') { Write-OwnerOnlyFile $Dst $Bytes $ownerOnlySids } else { [IO.File]::WriteAllBytes($Dst, $Bytes) }
+}
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 # The way back never needs a password: the owner's task is never removed, only disabled.
@@ -398,7 +404,7 @@ if (-not $outcome) {
     foreach ($name in 'repos.json', 'repos-deny.json', 'loopback-allowlist.json') {
       if (-not $snap[$name]) { continue }
       $dst = Join-Path $base $name
-      [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($snap[$name].Path))
+      Write-ListFile $dst ([IO.File]::ReadAllBytes($snap[$name].Path))
       Write-Host "  $name written (sha256 $($snap[$name].Hash))"
     }
     # Last check right before the installer reads them. A deny list that was absent at the preflight must still be absent
@@ -483,7 +489,7 @@ if (-not $outcome) {
         }
         if ($b.Existed) {
           New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
-          [IO.File]::WriteAllBytes($dst, [IO.File]::ReadAllBytes($b.Copy))
+          Write-ListFile $dst ([IO.File]::ReadAllBytes($b.Copy))
           if ((Get-FileSha $dst) -ne $b.Hash) { throw 'restored bytes differ' }
           Write-Host "  put back the previous $(Split-Path $dst -Leaf)"
         } elseif (Test-Path -LiteralPath $dst) {

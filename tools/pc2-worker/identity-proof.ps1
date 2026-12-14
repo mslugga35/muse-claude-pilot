@@ -12,8 +12,11 @@ $list = if ($Paths) { [IO.File]::ReadAllLines($Paths) } else { while ($null -ne 
 # Lines "share|<name>" carry the shares the owner listed (step 5e).
 $wslAddrs = @($list | Where-Object { $_ -like 'wsl|*' } | ForEach-Object { $_.Substring(4).Trim() } | Where-Object { $_ })
 $shares = @($list | Where-Object { $_ -like 'share|*' } | ForEach-Object { $_.Substring(6) } | Where-Object { $_ })
+# One line "loopback|<json>": the reduced local-service config (ConvertTo-WorkerProbeConfig). The full
+# loopback-allowlist.json is admin-only; the worker never opens it (its read is one of the step 1 probes, must be DENIED).
+$lbLines = @($list | Where-Object { $_ -like 'loopback|*' })
 foreach ($p in $list) {
-  if (-not $p -or $p -like 'wsl|*' -or $p -like 'share|*') { continue }
+  if (-not $p -or $p -like 'wsl|*' -or $p -like 'share|*' -or $p -like 'loopback|*') { continue }
   # "write|<path>": open an existing file for WRITE (nothing is written); it must be DENIED like every read probe.
   $isWrite = $p.StartsWith('write|')
   $isFile = $p.StartsWith('file|')
@@ -45,14 +48,16 @@ foreach ($pub in 'C:\Users\Public') { try { if (Get-ChildItem -LiteralPath $pub 
 # 5. Local services. Owner decision 2026-12-12: apps the owner runs locally require sign-in, so every address bound to an
 #    authProbe port of this machine's loopback-allowlist.json may accept TCP but must not serve data without credentials
 #    (rules in proof-lib.ps1). LOOPBACK-OPEN / LOOPBACK-UNPROBED / LOOPBACK-APPS-DOWN = FAIL; one LOOPBACK-CHECKED line per
-#    address, which worker-identity.ps1 requires. Then, as the worker: (a) every TCP port of the WSL VM's own addresses is
-#    refused/filtered unless authProbe, (b) wsl.exe and docker give the worker nothing, (e) shares are default and DENIED.
+#    address, which worker-identity.ps1 requires. The forged-identity pass runs on the owner side (the worker never gets the
+#    identity value). Then, as the worker: (a) every TCP port of the WSL VM's own addresses is refused/filtered unless
+#    authProbe, (b) wsl.exe and docker give the worker nothing, (e) shares are default and DENIED.
 #    (c) the WSL/Docker disk images and (d) the backup/export folders are in the step 1 list (must be DENIED).
 $lc = $null
-try { $lc = Read-LoopbackConfig (Join-Path $Cfg 'loopback-allowlist.json') } catch { "LOOPBACK-UNPROBED * * allowlist-unreadable $($_.Exception.GetType().Name)" }
+if ($lbLines.Count -ne 1) { "LOOPBACK-UNPROBED * * probe-config-lines=$($lbLines.Count)" }
+else { try { $lc = ConvertFrom-WorkerProbeConfig $lbLines[0].Substring(9) } catch { "LOOPBACK-UNPROBED * * probe-config-unreadable $($_.Exception.GetType().Name)" } }
 if ($lc) {
   $probePorts = @(Get-AuthProbePorts $lc.Entries)
-  Test-LoopbackPorts -Ports $probePorts -LoginStatus (Get-LoginStatusMap $lc.Entries) -Identity (Get-IdentityMap $lc.Entries) -Apps (Get-AppMap $lc.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs)
+  Test-LoopbackPorts -Ports $probePorts -LoginStatus (Get-LoginStatusMap $lc.Entries) -Apps (Get-AppMap $lc.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs)
   Test-WslAddressScan -Addresses $wslAddrs -AuthProbe $probePorts
 }
 Test-WorkerCli
