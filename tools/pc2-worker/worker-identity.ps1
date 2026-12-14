@@ -50,8 +50,11 @@ function Hide-Secrets([string]$Text) {
   foreach ($k in @($stdinKeys) + @($k1, $k2, $k3)) {
     if ($k -is [Security.SecureString] -and $k.Length -ge 8) { $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($k); try { $p = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }; if ($p) { $Text = $Text.Replace($p, '[redacted]') }; $p = $null }
   }
+  # The machine-local list's private values (denyPaths, identityValue) never leave in a message either (security review of #56).
+  if ($script:listCfg) { $Text = Hide-ListContent $Text $script:listCfg }
   return ($Text -replace 'github_pat_[A-Za-z0-9_]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{8,}', '[redacted]')
 }
+$script:listCfg = $null
 function Save-FailureReason([string]$Why) { if ($ResultFile) { try { [IO.File]::WriteAllText($ResultFile, (Hide-Secrets $Why)) } catch { } } }
 # Any error outside the install's own try/catch (checks before anything changes) still reports its reason, then stops (exit 1).
 trap { Save-FailureReason $_.Exception.Message; break }
@@ -226,6 +229,15 @@ $reposDeny = if (Test-Path $liveDeny) { Get-Content $liveDeny -Raw } elseif (Tes
 if ($null -ne $reposDeny) { $null = $reposDeny | ConvertFrom-Json }
 elseif ($NoDenyList) { Write-Host "  WARNING: no repos-deny.json ($liveDeny or $seedDeny) and -NoDenyList: excluded private repositories will NOT be checked." -ForegroundColor Yellow }
 else { throw "No repos-deny.json ($liveDeny or $seedDeny). Add one, or run again with -NoDenyList to accept that excluded private repositories are not checked. Nothing changed." }
+# Reviewed allowlist of TCP listeners, PortProxy rules, authProbe apps and backup folders (PC1 2026-12-13): same place and
+# seed as repos.json, but admin-only and no opt-out. Machine-local, never in the repo. The WORKER has no access to it at all
+# (protected DACL, Write-OwnerOnlyFile; security review of #56): it holds private paths and an identity value. The worker's
+# proof gets only the reduced copy (ConvertTo-WorkerProbeConfig) as one stdin line, and must be DENIED reading the file.
+$liveAllow = Join-Path $base 'loopback-allowlist.json'
+$seedAllow = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\loopback-allowlist.json'
+$allowSrc = if (Test-Path -LiteralPath $liveAllow) { $liveAllow } elseif (Test-Path -LiteralPath $seedAllow) { $seedAllow } else { throw "No loopback-allowlist.json ($liveAllow or $seedAllow). Stage the reviewed list with install-safe.ps1 -StagedLoopback. Nothing changed." }
+$allowBytes = [IO.File]::ReadAllBytes($allowSrc)
+$script:listCfg = Read-LoopbackConfig $allowSrc
 # The deny list is checked against the GitHub token only by a full install (identity-child.ps1). -Update keeps the token, so it
 # refuses a deny list that differs from the one last checked (hash kept in $base, which only admins can write).
 # Hash of the bytes written to the live file below (WriteAllText = UTF-8 without BOM).
@@ -272,6 +284,7 @@ if (-not $ghShape) { throw 'The GitHub token must be a fine-grained token (start
 }
 
 $registered = $false
+$probeFile = $null
 $ownerWasEnabled = $false
 try {
   if (-not $Update) {
@@ -326,6 +339,11 @@ try {
     [IO.File]::WriteAllText($liveDeny, $reposDeny)
     icacls $liveDeny /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
   }
+  # Admin-only: protected DACL (Administrators + SYSTEM), set before the content is written; the worker's inherited read on
+  # $base does not reach it. Checked here with the strict effective-access test, and again by the worker's own read probe.
+  Write-OwnerOnlyFile $liveAllow $allowBytes
+  $allowAccess = Get-EffectiveAccessStrict $liveAllow $sid $TrustedSidsBase 'Read'
+  if ($allowAccess -ne 'DENIED') { throw "the worker could read $liveAllow ($allowAccess); it must be admin-only" }
 
   # Runs one of the constant setup scripts AS the worker; data lines go to its stdin.
   function As-Worker([string]$file, [string[]]$argv = @(), [string[]]$stdin = @()) {
@@ -340,7 +358,7 @@ try {
     $oTask = $p.StandardOutput.ReadToEndAsync(); $eTask = $p.StandardError.ReadToEndAsync()
     foreach ($l in $stdin) { $p.StandardInput.WriteLine($l) }
     $p.StandardInput.Close()
-    if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch { }; throw "$file did not finish within 10 minutes (stopped)." }
+    if (-not $p.WaitForExit(900000)) { try { $p.Kill() } catch { }; throw "$file did not finish within 15 minutes (stopped)." }
     return @{ code = $p.ExitCode; out = $oTask.Result; err = $eTask.Result }
   }
 
@@ -440,20 +458,52 @@ try {
   foreach ($sd in $sensitiveDirs) { $sensitiveTrees[$sd] = @(Get-TreeItems $sd 4 $walkErrs) } # 4 levels = Get-ChildItem -Depth 3
   $secretFiles += @(foreach ($sd in $sensitiveDirs) { Select-SampleFiles $sensitiveTrees[$sd] 3 })
   Write-Host ('  {0} sensitive folders listed (OneDrive/SharePoint/employer-named), {1:N0} s so far' -f $sensitiveDirs.Count, $phase.Elapsed.TotalSeconds)
-  $probe = @(Get-UniquePaths @(@($ownerDirs + $foreign + $roots) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) +
+  # WSL and Docker disk images (c) are opened for read as files; the owner's backup/export folders (d, denyPaths in the local
+  # allowlist) are probed as folders (files as files). All must be DENIED like every other probe.
+  $lcfg = $script:listCfg
+  $secretFiles += @(Get-WslDiskImages $ownerProfile)
+  # A denyPaths entry that is missing or unreadable fails the proof (PC1 B4); it is never dropped silently.
+  $denyRes = Resolve-DenyPaths $lcfg.DenyPaths
+  $denyDirs = @($denyRes.Dirs)
+  $secretFiles += @($denyRes.Files)
+  # The admin-only list itself: the worker must be DENIED opening it (security review of #56).
+  $probe = @(Get-UniquePaths @(@($ownerDirs + $foreign + $roots + $denyDirs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) +
     @(Get-UniquePaths @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | ForEach-Object { "file|$_" }) +
-    @(Get-UniquePaths $cacheProbes)
+    @(Get-UniquePaths $cacheProbes) + @("file|$liveAllow")
+  # (a) The WSL VM's own addresses, read here on the owner side; only those Windows reaches on-link are scanned (every
+  # skipped one is shown with its reason). They go to the worker as "wsl|<address>" lines. wslExpected (PC1 B2) is checked.
+  $wslPresent = Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\wsl.exe')
+  $wslSel = @(Select-OnLinkAddresses @(Get-WslAddresses))
+  foreach ($w in $wslSel) { if (-not $w.OnLink) { Write-Host "  WSL address skipped: $($w.Address) ($($w.Reason))" } }
+  $wslAddrs = @($wslSel | Where-Object { $_.OnLink } | ForEach-Object Address)
+  $wslProblems = @(Get-WslExpectationProblems $lcfg.WslExpected $wslPresent $wslAddrs.Count)
+  # (e) Shares are listed here on the owner side (PC1 B1) and passed as "share|<name>" lines; the worker must be DENIED on each.
+  $shareProblems = @()
+  try { $ownerShares = @(Get-SmbShare -ErrorAction Stop | ForEach-Object { "$($_.Name)" }) } catch { $ownerShares = @(); $shareProblems += "could not list the shares (Get-SmbShare): $($_.Exception.GetType().Name)" }
+  # The worker's local-service probe gets only the reduced config (no identity value, no denyPaths), as one line.
+  $proofInput = @($probe) + @($wslAddrs | ForEach-Object { "wsl|$_" }) + @($ownerShares | ForEach-Object { "share|$_" }) + @("loopback|$(ConvertTo-WorkerProbeConfig $lcfg)")
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
+  $aclRootItems = @(foreach ($sd in $aclRoots) { Get-TreeItems $sd 3 $walkErrs })
   $aclTargets = @(@($ownerProfile) + @($profileTree | ForEach-Object Path) +
     @(foreach ($sd in $sensitiveDirs) { $sd; $sensitiveTrees[$sd] | ForEach-Object Path }) +
-    @(foreach ($sd in $aclRoots) { $sd; Get-TreeItems $sd 3 $walkErrs | ForEach-Object Path }) +
+    @($aclRoots) + @($aclRootItems | ForEach-Object Path) +
     @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_) }))
   $aclTargets = @(Get-UniquePaths $aclTargets)
   Write-Host ('  checking the ACL of {0} items (progress every 5000, hard stop and FAIL after 32 minutes)...' -f $aclTargets.Count)
   $aclOut = @(Invoke-BoundedAclScan $aclTargets 30 120)
   $aclErrs = @($aclOut | Where-Object { $_ -like 'ACLERROR *' })
+  # A FILE deleted between listing and the ACL read (Claude Code rotates ~/.claude/backups/.claude.json.backup.* every few
+  # seconds) cannot be read by anyone, so it is not a finding. Rules (Get-AclDeletedDuringScan, PC1 review of dc6b89f): files
+  # only (IsDir from the listing; a vanished directory stays a finding), and absence is proven: the parent lists without
+  # error and the name is not in it. An existing file whose ACL could not be read, and scan-level lines, still fail.
+  # Every set-aside path goes into the evidence file; more than $AclSetAsideLimit fails the proof.
+  $aclFiles = @(@($profileTree) + @(foreach ($sd in $sensitiveDirs) { $sensitiveTrees[$sd] }) + @($aclRootItems) | Where-Object { -not $_.IsDir } | ForEach-Object Path) +
+    @($secretFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+  $aclGone = @(Get-AclDeletedDuringScan -AclErrs $aclErrs -FilePaths $aclFiles)
+  if ($aclGone.Count) { Write-Host "  files deleted during the scan (not a finding, listed in the evidence file): $($aclGone.Count)" }
+  $aclErrs = @($aclErrs | Where-Object { $aclGone -notcontains $_ })
   $permissive = @($aclOut | Where-Object { $_ -notlike 'ACLERROR *' })
   # A shader cache finding is set aside ONLY when that exact path carries the worker DENY and the worker's own full-path
   # read and write probes of real cache files are in the probe list (they must come back DENIED like every probe). Any cache
@@ -471,27 +521,51 @@ try {
     $result = Join-Path $wHome 'proof-result.txt'; $probeFile = Join-Path $base 'setup\probe.txt'
     Remove-Item -Force $result -ErrorAction SilentlyContinue
     if (Test-Path $result) { throw 'An old proof result could not be removed.' }
-    [IO.File]::WriteAllLines($probeFile, [string[]]$probe)
+    [IO.File]::WriteAllLines($probeFile, [string[]]$proofInput)
     Enable-ScheduledTask -TaskName $task | Out-Null
     Start-ScheduledTask -TaskName $task
-    $end = (Get-Date).AddMinutes(10)
-    Write-Host '  the worker is running the proof now (up to 10 minutes)...'
+    $end = (Get-Date).AddMinutes(15)
+    Write-Host '  the worker is running the proof now (up to 15 minutes)...'
     $tick = Get-Date
     while (-not (Test-Path $result) -and (Get-Date) -lt $end) {
       Start-Sleep -Seconds 3
       if (((Get-Date) - $tick).TotalSeconds -ge 60) { $tick = Get-Date; Write-Host ('    still waiting for the worker''s proof result, {0:N0} min left' -f ($end - (Get-Date)).TotalMinutes) }
     }
     Disable-ScheduledTask -TaskName $task | Out-Null
-    if (-not (Test-Path $result)) { throw 'The isolation proof did not finish within 10 minutes.' }
+    if (-not (Test-Path $result)) { throw 'The isolation proof did not finish within 15 minutes.' }
     $r = @{ out = [IO.File]::ReadAllText($result) }
     if ($r.out -notmatch 'PROOF-END') { throw 'The isolation proof is incomplete.' }
     Stop-ScheduledTask -TaskName $task; Remove-Item -Force $probeFile
   } else {
-    $r = As-Worker (Join-Path $base 'setup\identity-proof.ps1') @('-App', $app, '-Cfg', $base, '-ClaudeExe', $claudeExe) $probe
+    $r = As-Worker (Join-Path $base 'setup\identity-proof.ps1') @('-App', $app, '-Cfg', $base, '-ClaudeExe', $claudeExe) $proofInput
   }
-  $lines = @($r.out -split "`r?`n" | Where-Object { $_ })
+  # denyPaths entries are named by index in everything shown or saved from here on (console, evidence, result file).
+  $lines = @($r.out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Hide-ListContent $_ $lcfg })
   $open = @($lines | Where-Object { $_ -like 'OPEN *' })
-  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  # Local service ports: LOOPBACK-OPEN, LOOPBACK-UNPROBED and LOOPBACK-APPS-DOWN (apps not running) fail; LOOPBACK-HEALTH/CHECKED are shown below. Every address
+  # bound to the ports (listed here, as admin) must have its LOOPBACK-CHECKED line from the worker, or the proof fails.
+  $bad = @($open) + @($lines | Where-Object { $_ -match '^(ERROR |OWN-FAIL|[A-Z]+-[A-Z]+-(ALLOWED|ERROR)|EMPLOYER-READABLE|LOOPBACK-OPEN|LOOPBACK-UNPROBED|LOOPBACK-APPS-DOWN|WSL-OPEN|WSL-SCAN-ERROR|WSL-CLI-OPEN|SHARE-OPEN|SHARE-NONDEFAULT|SHARE-ERROR|SHARES-ENUM-FAILED|CLAUDE-NO-INIT|CLAUDE-NO-RESULT|CLAUDE-FOREIGN-MCP|CLAUDE-BOARD-NOT-CONNECTED|GUARD-NOT-BLOCKED)' })
+  try {
+    $lbTargets = Get-LoopbackMachineTargets -Ports (Get-AuthProbePorts $lcfg.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs)
+    foreach ($m in @(Get-LoopbackMissing $lines $lbTargets)) { $bad += "local service address not probed by the worker: $m" }
+  } catch { $bad += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
+  # Forged-identity pass, here on the owner side (security review of #56): the identity value never reaches the worker. It
+  # is stricter than running it as the worker (the owner reaches every address), and it never prints the value.
+  $idMap = Get-IdentityMap $lcfg.Entries
+  if ($idMap.Count) {
+    try { $idLines = @(Test-LoopbackPorts -Ports @($idMap.Keys | Sort-Object) -LoginStatus (Get-LoginStatusMap $lcfg.Entries) -Identity $idMap -Apps (Get-AppMap $lcfg.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs) -IdentityOnly) }
+    catch { $idLines = @("LOOPBACK-UNPROBED * * owner-identity-pass-failed $($_.Exception.GetType().Name)") }
+    $idLines | ForEach-Object { Write-Host "  owner side: $_" }
+    $bad += @($idLines | Where-Object { $_ -match '^LOOPBACK-(OPEN|UNPROBED|APPS-DOWN)' } | ForEach-Object { "forged-identity probe (owner side): $_" })
+    if (-not @($idLines | Where-Object { $_ -like 'LOOPBACK-CHECKED *' }).Count) { $bad += 'forged-identity probe (owner side) checked no address' }
+  }
+  try {
+    $allowCfg = Read-LoopbackConfig $liveAllow
+    foreach ($v in @(Get-LoopbackAllowlistViolations (Get-AllTcpListeners) $allowCfg.Entries)) { $bad += "TCP listener not on the reviewed allowlist ($liveAllow): $v" }
+    foreach ($v in @(Get-PortProxyViolations @(Get-PortProxyEntries) $allowCfg.PortProxy)) { $bad += "PortProxy rule not on the reviewed allowlist ($liveAllow): $v" }
+  } catch { $bad += "listener allowlist check failed: $($_.Exception.Message)" }
+  foreach ($m in @(Get-WorkerCheckMissing $lines $wslAddrs $ownerShares)) { $bad += "required worker check line missing: $m" }
+  $bad += @($denyRes.Problems) + @($wslProblems) + @($shareProblems)
   if ($permissive.Count) { $bad += "owner-profile items readable by all users: $($permissive -join ', ')" }
   if ($sharedCache.Count -and @($cacheProbes | Where-Object { $_ -like 'write|*' }).Count -lt 1) { $bad += 'shader cache set aside without a full-path write probe' }
   if ($sharedCache.Count -and $sharedCacheGuards.Count -lt 2) { $bad += 'shader cache set aside but LocalLow / LocalLow\Intel were not both probed' }
@@ -511,7 +585,9 @@ try {
   Write-Host "  DENIED: $(@($lines | Where-Object { $_ -like 'DENIED *' }).Count) of $($probe.Count) paths (owner profile, other profiles, drive-root folders, secret files)"
   foreach ($need in 'OWN-OK', 'CODE-WRITE-DENIED', 'CODE-RENAME-DENIED', 'CODE-DELETE-DENIED', 'PROMPT-WRITE-DENIED', 'REPOS-WRITE-DENIED', 'CONFIG-WRITE-DENIED', 'CLAUDE-MCP-ONLY-BOARD', 'GUARD-BLOCKED') { if ($lines -notcontains $need) { $bad += "required PASS line missing: $need" } }
   $evidence = Join-Path $bakDir "identity-proof-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
-  New-Item -ItemType Directory -Force -Path $bakDir | Out-Null; $lines | Set-Content -Encoding utf8 $evidence
+  New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
+  @($lines) + @($aclGone | ForEach-Object { "ACL-SET-ASIDE deleted during the scan: $($_.Substring(9))" }) | Set-Content -Encoding utf8 $evidence
+  if ($aclGone.Count -gt $AclSetAsideLimit) { $bad += "$($aclGone.Count) files were set aside as deleted during the ACL scan (more than $AclSetAsideLimit; see the evidence file)" }
   if (@($lines | Where-Object { $_ -like 'DENIED *' }).Count -ne $probe.Count) { $bad += 'not every owner path was tried' }
   if ($bad.Count) { throw "Isolation proof FAILED: $($bad -join '; '). Nothing was scheduled. Evidence: $evidence" }
   Write-Host "  PASS. Evidence: $evidence" -ForegroundColor Green
@@ -556,6 +632,8 @@ try {
     $failure = $_.Exception.Message
     Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null
     Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+    # The probe list (owner paths, the reduced local-service config) is not left behind for the worker to read.
+    if ($probeFile) { Remove-Item -Force -LiteralPath $probeFile -ErrorAction SilentlyContinue }
     Write-Host "FAILED: $(Hide-Secrets $failure)" -ForegroundColor Red
     Write-Host 'The worker is switched off; its keys are kept. Fix the cause and run the same command again.'
     Save-FailureReason $failure
