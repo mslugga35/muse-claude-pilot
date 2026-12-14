@@ -25,7 +25,7 @@ export function plan(dir) {
 export function cleanEnv(work, env = process.env) {
   const root = env.SystemRoot || 'C:\\Windows'; const sys = path.join(root, 'System32'); const tmp = path.join(work, 'tmp'); const app = path.join(work, 'appdata');
   return { SystemRoot: root, windir: root, SystemDrive: 'C:', ComSpec: path.join(sys, 'cmd.exe'), PATHEXT: '.COM;.EXE;.BAT;.CMD',
-    PATH: [path.dirname(process.execPath), sys, root, path.join(sys, 'WindowsPowerShell', 'v1.0')].join(path.delimiter),
+    PATH: [path.dirname(process.execPath), ...(process.platform === 'win32' ? [sys, root, path.join(sys, 'WindowsPowerShell', 'v1.0')] : ['/usr/bin', '/bin'])].join(path.delimiter), // Linux: CI only
     TEMP: tmp, TMP: tmp, USERPROFILE: work, HOME: work, APPDATA: app, LOCALAPPDATA: app, CI: '1', NO_COLOR: '1',
     npm_config_cache: path.join(work, 'npm'), npm_config_update_notifier: 'false' };
 }
