@@ -127,3 +127,15 @@ function Get-EffectiveAccessStrict($p, $s, $t, $right) { if ($p.TrimEnd('\\') -n
     for (const a of [['OPEN (authz OPEN, conservative OPEN)'], ['ERROR X'], ['THROW'], ['DENIED', 'OPEN (authz OPEN, conservative OPEN)'], ['DENIED', 'THROW']]) assert.equal(run(...a), '/deny me,/deny sub,/remove:d me,/remove:d sub', a.join());
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('setup-test-account: the proof accepts the account name in any case, but no other account and no other missing line', { skip: process.platform !== 'win32' }, () => {
+  const src = fs.readFileSync(path.join(path.dirname(PORTS), 'setup-test-account.ps1'), 'utf8');
+  const block = /^ {2}\$bad = @\(foreach[\s\S]*?'PROOF-END'\)[^\r\n]*/m.exec(src)[0];
+  const rest = [...block.matchAll(/'([A-Z][A-Z-]+(?: [a-z.]+)?)'/g)].map((m) => m[1]); assert.ok(rest.length >= 14, rest.join());
+  const run = (lines) => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$user='museops-x'; $want=@('C:\\a'); $shareOpen=''; $got = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]]($env:L -split '~'))\n${block}\n"BAD $($bad -join ';')"`], { encoding: 'utf8', env: { ...process.env, COMPUTERNAME: 'MYPC', L: lines.join('~') } }).stdout.trim();
+  const ok = ['DENIED C:\\a', ...rest];
+  assert.equal(run(['WHOAMI MYPC\\museops-x', ...ok]), 'BAD');
+  assert.equal(run(['WHOAMI Mypc\\museops-x', ...ok]), 'BAD');
+  for (const who of ['WHOAMI MYPC\\museops-xy', 'WHOAMI OTHER\\museops-x', 'WHOAMI MYPC\\owner']) assert.equal(run([who, ...ok]), 'BAD missing: WHOAMI MYPC\\museops-x', who);
+  assert.equal(run(['WHOAMI Mypc\\museops-x', 'DENIED c:\\a', ...rest.filter((l) => l !== 'ADMIN-NO')]), 'BAD not closed: C:\\a;missing: ADMIN-NO');
+});
