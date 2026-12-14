@@ -103,6 +103,88 @@ $live = (Get-Acl -LiteralPath $p).GetSecurityDescriptorSddlForm('Access')
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+// PC2 12-14: profile folders carry "D:P(...)" without the auto-inherited flag. Adding a deny with icacls turns AI on and
+// icacls /restore puts the ACEs back but leaves AI on, so a whole-string compare called a correct rollback a failure.
+// Only AI may differ; every other part of the ACL must still match exactly. Pure checks on SDDL strings.
+test('restore check: only the AI flag is ignored; any other ACL difference still fails', { skip }, () => {
+  const src = readFileSync(script, 'utf8');
+  const fn = /function Compare-RestoredSddl[\s\S]*?\r?\n\}\r?\n/.exec(src);
+  assert.ok(fn, 'Compare-RestoredSddl not found in the script');
+  const root = mkdtempSync(join(tmpdir(), 'remediate-'));
+  const A = '(A;OICI;FA;;;SY)', B = '(A;OICI;FA;;;BA)', C = '(A;OICIID;FA;;;S-1-5-21-1-2-3-1001)';
+  // [name, saved, current, expected Same, expected AiOnly]
+  const cases = [
+    ['identical', `D:P${A}${B}`, `D:P${A}${B}`, true, false],
+    ['ai-added', `D:P${A}${B}`, `D:PAI${A}${B}`, true, true],
+    ['ai-added-unprotected', `D:${A}${C}`, `D:AI${A}${C}`, true, true],
+    ['ai-removed', `D:PAI${A}`, `D:P${A}`, true, true],
+    ['owner-group-same-ai', `O:BAG:SYD:P${A}`, `O:BAG:SYD:PAI${A}`, true, true],
+    ['ace-changed', `D:P${A}${B}`, `D:PAI${A}(A;OICI;0x1200a9;;;BA)`, false, false],
+    ['ace-missing', `D:P${A}${B}`, `D:PAI${A}`, false, false],
+    ['ace-added', `D:P${A}${B}`, `D:PAI${A}${B}(D;OICI;FA;;;BG)`, false, false],
+    ['ace-reordered', `D:P${A}${B}`, `D:PAI${B}${A}`, false, false],
+    ['p-lost', `D:PAI${A}${B}`, `D:AI${A}${B}`, false, false],
+    ['p-gained', `D:${A}`, `D:PAI${A}`, false, false],
+    ['id-lost', `D:${C}`, `D:AI(A;OICI;FA;;;S-1-5-21-1-2-3-1001)`, false, false],
+    ['id-gained', `D:P${A}`, `D:PAI(A;OICIID;FA;;;SY)`, false, false],
+    ['ar-changed', `D:PAI${A}`, `D:PAIAR${A}`, false, false],
+    ['owner-changed', `O:BAD:P${A}`, `O:SYD:PAI${A}`, false, false],
+    ['group-changed', `O:BAG:SYD:P${A}`, `O:BAG:BAD:PAI${A}`, false, false],
+    ['sacl-changed', `D:P${A}S:AI`, `D:PAI${A}S:P`, false, false],
+    ['junk', 'not an sddl', 'not an sddl', false, false],
+    ['empty', '', `D:P${A}`, false, false],
+  ];
+  try {
+    const f = join(root, 'fn.ps1');
+    writeFileSync(f, fn[0] + cases.map(([k, s, c]) => `$r = Compare-RestoredSddl '${s}' '${c}'; '${k}=' + $r.Same + '/' + $r.AiOnly + '|' + $r.Detail\n`).join(''));
+    const out = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' });
+    const lines = Object.fromEntries(out.stdout.split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    for (const [k, , , same, aiOnly] of cases) {
+      assert.ok(lines[k] !== undefined, `${k}: no output. ${out.stdout}${out.stderr}`);
+      assert.ok(lines[k].startsWith(`${same ? 'True' : 'False'}/${aiOnly ? 'True' : 'False'}|`), `${k}: ${lines[k]}`);
+      if (!same) assert.match(lines[k], /\|.+/, `${k}: a failure must say what differs`);
+    }
+    assert.match(lines['ai-added'], /only the auto-inherited \(AI\) flag differs/, 'the AI-only case carries a note');
+    assert.match(lines['p-lost'], /DACL flags other than AI differ/);
+    assert.match(lines['id-gained'], /ACE 1 differs/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('rollback of a protected DACL without the AI flag completes, with a note (icacls /restore leaves AI on)', { skip }, () => {
+  const root = mkdtempSync(join(tmpdir(), 'remediate-'));
+  try {
+    const item = join(root, 'noai'); mkdirSync(item);
+    // A protected DACL without AI, like a profile folder. Written with the legacy SetFileSecurityW, which (unlike icacls
+    // and .NET's SetAccessControl) does not turn the auto-inherited flag on.
+    const setter = join(root, 'noai.ps1');
+    writeFileSync(setter, `param([string]$Item, [string]$Me)
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class NoAi { [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern bool SetFileSecurityW(string f, int info, byte[] sd); }'
+$s = New-Object Security.AccessControl.RawSecurityDescriptor ("D:P(A;OICI;FA;;;$Me)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+$b = New-Object byte[] $s.BinaryLength; $s.GetBinaryForm($b, 0)
+if (-not [NoAi]::SetFileSecurityW($Item, 4, $b)) { throw "SetFileSecurityW failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+(Get-Acl -LiteralPath $Item).GetSecurityDescriptorSddlForm('Access')
+`);
+    const set = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', setter, '-Item', item, '-Me', ME], { encoding: 'utf8' });
+    // Precondition (falsifiable): the item really has no AI flag, so the old whole-string check would fail after rollback.
+    assert.match(set.stdout.trim(), /^D:P\(/, `test setup did not produce a DACL without AI: ${set.stdout}${set.stderr}`);
+    const before = acl(item);
+    const config = join(root, 'cfg.json');
+    writeFileSync(config, JSON.stringify({ machine: 'PC1', worker: GUEST_USER, codexGroup: GUESTS, archiveDir: join(root, 'archive'),
+      denyWorker: [{ path: item, why: 't', kind: 'junk' }] }));
+    const apply = run(['-Config', config, '-TestRoot', root, '-Apply']);
+    assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+    const bak = /-Rollback "([^"]+)"/.exec(apply.stdout)[1];
+    const back = run(['-Rollback', bak]);
+    assert.equal(back.status, 0, back.stdout + back.stderr);
+    assert.match(back.stdout, /ROLLBACK DONE/);
+    assert.equal(acl(item), before, 'every ACE is back');
+    const after = ps(`(Get-Acl -LiteralPath '${item}').GetSecurityDescriptorSddlForm('Access')`).stdout.trim();
+    // When icacls left AI on (the case this fix is for), rollback says so as a note rather than failing; otherwise no note.
+    if (after.startsWith('D:PAI(')) assert.match(back.stdout, /note: only the auto-inherited \(AI\) flag differs/);
+    else { assert.match(after, /^D:P\(/, after); assert.doesNotMatch(back.stdout, /note:/); }
+  } finally { spawnSync('cmd', ['/c', 'rd', '/s', '/q', long(root)]); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('plan changes nothing; apply makes exactly the listed changes; rollback restores every ACL and file', { skip }, () => {
   const { root, config } = tree();
   try {
