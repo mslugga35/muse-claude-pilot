@@ -44,6 +44,8 @@ test('the next run still knows that an earlier one died, also after a run withou
   const died = { taskId: 'abc123', startedAt: after(-200).toISOString(), dead: true };
   const c = await cycle({ status: 'connected', runs: [died, { taskId: 'abc123', startedAt: after(-100).toISOString(), endedAt: after(-99).toISOString(), outcome: 'NO_BOARD' }] });
   assert.match(c.prompt, /An earlier run of this task stopped/);
+  const later = await cycle({ status: 'connected', runs: [died, { taskId: 'abc123', startedAt: after(-100).toISOString(), endedAt: after(-99).toISOString(), outcome: 'EXITED_OK' }] });
+  assert.doesNotMatch(later.prompt, /An earlier run of this task stopped/, 'a run that reported an outcome ends the interruption');
 });
 
 test('a run without the board is tried again after 16 minutes; three in a row stop', () => {
@@ -52,6 +54,7 @@ test('a run without the board is tried again after 16 minutes; three in a row st
   const pick = (runs, m, count = runs.length) => decideRun({ now: after(m), openRows: [{ ...task, for: 'Pilot Harness (Claude Code PC2)' }], state: { runs, attempts: { abc123: { count, lastAt: runs.at(-1).startedAt } }, limits }, boardRows: [] });
   assert.equal(pick([run(0)], 15).action, 'SKIP'); assert.equal(pick([run(-61)], 1).action, 'RUN');
   assert.equal(pick([run(-200), run(-61)], 1).action, 'RUN', 'a second one does not wait 6 hours');
+  assert.equal(pick([{ ...run(-200), outcome: 'EXITED_ERROR' }, run(-61)], 1, 3).action, 'SKIP', 'the attempts cap holds');
   const three = pick([run(-300), run(-200), run(-61)], 1); assert.equal(three.action, 'SKIP'); assert.equal(three.blocked.abc123.failures, 3);
 });
 
@@ -59,6 +62,7 @@ test('only a timeout of the sign-in helper means "too busy"; its output is never
   const as = (e) => (exe, args, o, cb) => { assert.match(exe, /powershell\.exe$/i); assert.match(args.at(-1), /board-headers\.ps1$/); assert.ok(o.timeout < 10000, 'less than the 10 s Claude Code allows'); cb(e, 'secret'); };
   assert.equal(await signInFast({ run: as(null) }), true);
   assert.equal(await signInFast({ run: as(Object.assign(new Error('x'), { killed: true })) }), false);
+  assert.equal(await signInFast({ run: () => {}, limitMs: -950 }), false, 'a helper that never reports back');
   assert.equal(await signInFast({ run: as(Object.assign(new Error('x'), { code: 1 })) }), true, 'a broken key is not a matter of waiting');
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nb-')), 'o.jsonl');
   assert.equal(boardMissing(f), false); fs.writeFileSync(f, `x\n{"type":"assistant","text":"needs-auth"}\n${init('connected')}`); assert.equal(boardMissing(f), false, 'what the run says does not count');

@@ -335,7 +335,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       return { outcome: 'BOARD_SIGNIN_SLOW' };
     }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
-    const resumed = (state.runs || []).some((r) => r.taskId === d.taskId && !r.outcome); // an earlier try died: this one continues its work
+    const lastReal = (state.runs || []).filter((r) => r.taskId === d.taskId && r.outcome !== 'NO_BOARD').at(-1); // a run without the board did nothing
+    const resumed = Boolean(lastReal && !lastReal.outcome); // the last try died: this one continues its work
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
@@ -476,7 +477,10 @@ export function claudeExe(cfg) {
  */
 export function signInFast({ run = execFile, limitMs = 5000 } = {}) {
   const [exe, ...args] = boardHelper();
-  return new Promise((resolve) => { run(exe, args, { timeout: limitMs, windowsHide: true }, (e) => resolve(!(e && e.killed))); });
+  return new Promise((resolve) => {
+    const late = setTimeout(() => resolve(false), limitMs + 1000); // also when something keeps the stopped helper's output open
+    run(exe, args, { timeout: limitMs, windowsHide: true }, (e) => { clearTimeout(late); resolve(!(e && e.killed)); });
+  });
 }
 /** Did this run start without the board? From Claude Code's own first line, never from what the run says. */
 export function boardMissing(outFile) {
