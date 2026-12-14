@@ -105,6 +105,20 @@ test('7c9292d-M2: real token groups count (a grant to a group the account is in,
   } finally { cleanup(root); }
 });
 
+test('capability SID: only Synchronize+Traverse on a folder is not read access; any further right, a file, or an AppContainer SID stays OPEN', { skip }, () => {
+  const { root } = setup();
+  try {
+    const CAP = '*S-1-15-3-65536-1-2-3-4-5-6-7-8'; const PKG = '*S-1-15-2-1';
+    const check = (name, who, right, file = false) => {
+      const p = join(root, name); if (file) writeFileSync(p, 'x'); else mkdirSync(p);
+      const g = spawnSync('icacls', [p, '/inheritance:r', '/grant:r', `${who}:${right}`, '*S-1-5-18:(F)'], { encoding: 'utf8' }); assert.equal(g.status, 0, g.stdout + g.stderr);
+      return ['Read', 'Write'].map((r) => ps(`Get-EffectiveAccessStrict $env:F $env:G @('S-1-5-18') '${r}'`, { F: p, G: GUEST }).stdout.trim().split(' ')[0]);
+    };
+    assert.deepEqual(check('pass', CAP, '(S,X)'), ['DENIED', 'DENIED']);
+    for (const [name, who, right, file] of [['list', CAP, '(S,X,RD)'], ['attr', CAP, '(S,X,RA)'], ['write', CAP, '(S,X,WD)'], ['perm', CAP, '(S,X,WDAC)'], ['generic', CAP, '(GR)'], ['genexec', CAP, '(OI)(CI)(GE)'], ['pkg', PKG, '(S,X)'], ['file', CAP, '(S,X)', true]]) assert.deepEqual(check(name, who, right, file), ['OPEN', 'OPEN'], name);
+  } finally { cleanup(root); }
+});
+
 test('7c9292d-M3: a cache file created AFTER the deny pass, or with Allow ordered before the Deny, is not set aside', { skip }, () => {
   const { root } = setup();
   try {
