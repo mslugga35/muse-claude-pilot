@@ -268,23 +268,27 @@ if ($FixCache) {
   # One walk of LocalLow\Intel per run: FixCache and Verify below use the same snapshot.
   $cacheTree = Get-IntelCacheTree $cfg.ownerProfile
   $added = 0; $bad = 0; $files = @(Get-ShaderCacheFiles $cfg.ownerProfile $cacheTree)
-  foreach ($f in $files) {
-    if (-not (Test-WorkerDenied $f $workerSid)) {
-      Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$workerSid)"
-      # jfnsj1-F1: a failed deny must not end the run before Verify: count it, report it, and let Verify write DRIFT.
-      try { Invoke-Icacls @($f, '/deny', "*${workerSid}:(F)") | Out-Null; $added++ }
-      catch { $bad++; Write-Host "  FAIL could not add the worker deny to $f ($($_.Exception.Message))" -ForegroundColor Red }
+  # The worker, and the account that runs its tests (setup-test-account.ps1) where this PC has one.
+  $testUser = Get-LocalUser "$($cfg.worker)t" -ErrorAction SilentlyContinue
+  foreach ($denySid in @($workerSid) + @(if ($testUser) { $testUser.SID.Value })) {
+    foreach ($f in $files) {
+      if (-not (Test-WorkerDenied $f $denySid)) {
+        Write-Host "  CHANGE: worker-only deny on $(Split-Path $f -Leaf) (undo: icacls `"$f`" /remove:d *$denySid)"
+        # jfnsj1-F1: a failed deny must not end the run before Verify: count it, report it, and let Verify write DRIFT.
+        try { Invoke-Icacls @($f, '/deny', "*${denySid}:(F)") | Out-Null; $added++ }
+        catch { $bad++; Write-Host "  FAIL could not add the worker deny to $f ($($_.Exception.Message))" -ForegroundColor Red }
+      }
+      foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $denySid $trustedFix $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
     }
-    foreach ($r in 'Read', 'Write') { if ((Get-EffectiveAccessStrict $f $workerSid $trustedFix $r) -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still $($r.ToLower()) $f" -ForegroundColor Red } }
-  }
-  # Folders under LocalLow\Intel (Intel included): an inheritable worker deny, so new files that DO inherit are closed at once.
-  foreach ($d in $cacheTree.Dirs) {
-    if (-not (Test-WorkerDenied $d $workerSid)) {
-      Write-Host "  CHANGE: worker-only deny on folder $d (undo: icacls `"$d`" /remove:d *$workerSid)"
-      try { Invoke-Icacls @($d, '/deny', "*${workerSid}:(OI)(CI)(F)") | Out-Null; $added++ }
-      catch { $bad++; Write-Host "  FAIL could not add the worker deny to $d ($($_.Exception.Message))" -ForegroundColor Red }
+    # Folders under LocalLow\Intel (Intel included): an inheritable worker deny, so new files that DO inherit are closed at once.
+    foreach ($d in $cacheTree.Dirs) {
+      if (-not (Test-WorkerDenied $d $denySid)) {
+        Write-Host "  CHANGE: worker-only deny on folder $d (undo: icacls `"$d`" /remove:d *$denySid)"
+        try { Invoke-Icacls @($d, '/deny', "*${denySid}:(OI)(CI)(F)") | Out-Null; $added++ }
+        catch { $bad++; Write-Host "  FAIL could not add the worker deny to $d ($($_.Exception.Message))" -ForegroundColor Red }
+      }
+      if ((Get-EffectiveAccessStrict $d $denySid $trustedFix 'Read') -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still list $d" -ForegroundColor Red }
     }
-    if ((Get-EffectiveAccessStrict $d $workerSid $trustedFix 'Read') -ne 'DENIED') { $bad++; Write-Host "  FAIL worker can still list $d" -ForegroundColor Red }
   }
   # Junctions/symlinks are never followed or changed; any one is a failure for the owner to look at.
   foreach ($p in $cacheTree.Problems) { $bad++; Write-Host "  FAIL Intel cache $p (left unchanged)" -ForegroundColor Red }

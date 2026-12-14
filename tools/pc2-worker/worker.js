@@ -13,6 +13,7 @@ import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
 import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
+import { runTests } from './suite-client.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
@@ -238,7 +239,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey }, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests }, dryRun = false, profile = readProfile() } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -365,9 +366,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (dev && res.outcome === 'EXITED_OK') {
       let r; try { r = await devImpl.publish({ clone: dev.clone, taskId: d.taskId, repo: dev.repo, title: dev.title }); } catch (e) { r = { refused: String(e.message).slice(0, 80) }; }
       log(home, 'DEV_PUBLISH', { taskId: d.taskId, repo: dev.repo, ...r });
+      // The saved change is tested by the limited test account (setup-test-account.ps1), never by this one. A failed test is reported, not hidden.
+      let tests = null;
+      if (r.sha && devImpl.runTests) { tests = await devImpl.runTests({ clone: dev.clone, taskId: d.taskId, machine: profile.machine }); log(home, 'DEV_TESTS', { taskId: d.taskId, ...tests }); }
       try {
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-        if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
+        if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
     await notices?.ended(res);
