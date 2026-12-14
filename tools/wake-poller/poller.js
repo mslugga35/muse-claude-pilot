@@ -240,6 +240,26 @@ export class Crosswalk {
     await this.fixedWrite('tasks', { action: 'done', id: taskId, proof: url, note: `Change for ${repo} saved for review. ${testLine(tests)} Not applied to the project. Review task: ${review || 'not created'}` });
     return review;
   }
+  /** The change is saved, but its own tests did not pass: the task stays open, with the link. Fixed words only. */
+  async blockChange({ taskId, repo, sha, tests }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId) || !/^[A-Za-z0-9][\w.-]{0,99}$/.test(repo) || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('bad change report');
+    await this.fixedWrite('tasks', { action: 'block', id: taskId, note: `${testLine(tests)} The change is saved but not finished: https://github.com/mslugga35/worker-changes/blob/${sha}/${repo}.patch. Needs a look; a new try needs a new task, because this one already has a saved change.` });
+  }
+  /** One task for the coordinator when one of the worker's own sign-ins stopped working. Fixed words only. */
+  async reportSignIn({ machine, name }) {
+    const words = { 'github-read': 'reading GitHub projects', 'changes-repo': 'saving changes to the private repo worker-changes', drive: 'its Google Drive files', 'drive-key-expiry': 'its Google key, which expires within 30 days' };
+    const what = Object.hasOwn(words, name) ? words[name] : '';
+    if (!/^PC\d$/.test(machine) || !what) throw new Error('bad sign-in report');
+    const title = `[SIGN-IN] ${machine} worker: check ${what}`;
+    // An earlier report may have arrived although its answer got lost: one open task is enough.
+    for (let cursor, page = 0; page < 10; page += 1) {
+      const p = await this.taskPage('museclaudepilot', cursor);
+      if ([...(p.for_you || []), ...(p.open || []), ...(p.waiting || [])].some((t) => t?.title === title)) return;
+      cursor = p.next_cursor; if (cursor === undefined || cursor === null) break;
+    }
+    await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: 'Muse', title,
+      details: `Written by fixed code in the ${machine} worker, which tries its own sign-ins every hour. This one needs attention: ${what}. Work that does not use it goes on. Please give this to an interactive ${machine} session. Nothing secret is in this task.` });
+  }
   async blockTask(taskId, reason) {
     if (!/^[a-z0-9]{6}$/.test(taskId)) return;
     await this.fixedWrite('tasks', { action: 'block', id: taskId, note: `Worker stopped this development task: ${String(reason).replace(/[^a-z .,]/gi, '').slice(0, 80)}. Needs a look before another try.` });

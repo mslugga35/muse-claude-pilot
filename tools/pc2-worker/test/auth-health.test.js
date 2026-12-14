@@ -1,0 +1,139 @@
+// The worker tries its own sign-ins every hour and reports one that stopped working, once; Drive is written and read back for real.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { authHealth, checks } from '../auth-health.js';
+import { driveCheck, ensureDriveKey, readDriveConfig, writeAndReadBack } from '../drive-client.js';
+import { Crosswalk } from '../../wake-poller/poller.js';
+import { guardDecision } from '../isolation.js';
+import { reviewReader } from '../worker.js';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'auth-'));
+const T0 = Date.parse('2026-12-14T12:00:00Z'); const at = (h) => new Date(T0 + h * 3600000);
+const ID = 'f'.repeat(33); const config = { account: 'worker-one@some-project.iam.gserviceaccount.com', heartbeat: 'h'.repeat(33), test: ID };
+const key = async () => '2028-12-01';
+/** A pretend Drive that keeps what is written; change = what it gives back instead. */
+function fakeDrive({ change = (t) => t, status = 200 } = {}) {
+  const files = {}; const seen = [];
+  const fetchImpl = async (url, o) => { const id = /files\/([\w-]+)/.exec(url)[1]; seen.push([o.method, url, o.headers.authorization]); if (o.method === 'PATCH') files[id] = o.body; return { ok: status === 200, status, text: async () => change(files[id]) }; };
+  return { files, seen, fetchImpl };
+}
+
+test('Drive access is proven by writing a new line and reading exactly that back', async () => {
+  const d = fakeDrive(); const r = await driveCheck({ config, machine: 'PC1', now: at(0), auth: async (a) => { assert.deepEqual(a, ['-Email', config.account]); return 'tok'; }, fetchImpl: d.fetchImpl });
+  assert.match(d.files[ID], new RegExp(`^CONNECT-TEST PC1 2026-12-14T12:00:00.000Z ${r.proof}\\n$`));
+  assert.deepEqual(d.seen.map((s) => s[0]), ['PATCH', 'GET']); assert.ok(d.seen.every((s) => s[1].startsWith('https://www.googleapis.com/') && s[2] === 'Bearer tok'));
+  await assert.rejects(writeAndReadBack({ token: 't', id: ID, text: 'a', fetchImpl: fakeDrive({ change: () => 'old text' }).fetchImpl }), /read back differs/);
+  await assert.rejects(writeAndReadBack({ token: 't', id: ID, text: 'a', fetchImpl: fakeDrive({ status: 403 }).fetchImpl }), /HTTP 403/);
+  await assert.rejects(writeAndReadBack({ token: 't', id: '../x', text: 'a', fetchImpl: fakeDrive().fetchImpl }), /bad file id/);
+});
+
+test('no Drive settings means switched off; a broken settings file is a failure, not "switched off"', () => {
+  const d = tmp(); const f = path.join(d, 'drive.json'); assert.equal(readDriveConfig(d), null);
+  fs.writeFileSync(f, JSON.stringify({ ...config, test: '' })); assert.throws(() => readDriveConfig(d), /incomplete/);
+  fs.writeFileSync(f, '{"acc'); assert.throws(() => readDriveConfig(d), /not readable/);
+  fs.writeFileSync(f, '\uFEFF' + JSON.stringify(config)); assert.deepEqual(readDriveConfig(d), config);
+});
+
+test('the expiry date comes from the certificate itself; a second key is made 45 days before the end, once', async () => {
+  const home = tmp(); const calls = []; const auth = async (a) => { calls.push(a.slice(0, -1).join(' ')); fs.writeFileSync(a.at(-1), 'public'); return '2028-12-01'; };
+  assert.equal(await ensureDriveKey({ home, now: at(0), auth }), '2028-12-01'); assert.deepEqual(calls, ['-Init -Out']);
+  calls.length = 0; const late = new Date('2028-11-01T00:00:00Z'); await ensureDriveKey({ home, now: late, auth }); await ensureDriveKey({ home, now: late, auth });
+  assert.deepEqual(calls, ['-Init -Out', '-Init -Next -Out', '-Init -Out']);
+  await assert.rejects(ensureDriveKey({ home: tmp(), auth: async () => 'something else' }));
+});
+
+test('hourly; a failure is reported after the second time, once, and again only after it worked in between', async () => {
+  const home = tmp(); let ok = false; const reports = []; const logs = [];
+  const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(h), key, log: (...a) => logs.push(a[1]), report: async (n) => reports.push(n), list: () => ({ 'changes-repo': async () => { if (!ok) throw new Error('git ls-remote failed'); }, drive: async () => 'OFF' }) });
+  assert.equal((await go(0)).results['changes-repo'].state, 'FAILED'); assert.equal(await go(0.5), null, 'not due yet'); assert.deepEqual(reports, []);
+  await go(1); await go(2); assert.deepEqual(reports, ['changes-repo']);
+  ok = true; assert.equal((await go(3)).results['changes-repo'].state, 'OK'); ok = false; await go(4); await go(5); assert.deepEqual(reports, ['changes-repo', 'changes-repo']);
+  assert.deepEqual(logs.at(-1), { 'changes-repo': 'FAILED', drive: 'OFF' });
+});
+
+test('a report that could not be delivered is tried again', async () => {
+  const home = tmp(); let up = false; let sent = 0;
+  const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(h), key, report: async () => { if (!up) throw new Error('board down'); sent += 1; }, list: () => ({ drive: async () => { throw new Error('x'); } }) });
+  await go(0); await go(1); assert.equal(sent, 0); up = true; await go(2); await go(3); assert.equal(sent, 1);
+});
+
+test('a check that never answers ends at the limit, the others still count, and the attempt is on record before it starts', async () => {
+  const home = tmp(); const f = path.join(home, 'auth-health.json'); let early; const t = Date.now();
+  const r = await authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(0), key, limitMs: 300, list: () => ({ drive: () => { early = JSON.parse(fs.readFileSync(f, 'utf8')).at; return new Promise(() => {}); }, 'github-read': async () => {} }) });
+  assert.ok(Date.now() - t < 3000); assert.equal(early, at(0).toISOString()); assert.deepEqual([r.results.drive.state, r.results.drive.error, r.results['github-read'].state], ['FAILED', 'no answer in time', 'OK']);
+});
+
+test('switching a check off and on again is not "worked": no second report; an unreadable state file starts again without stopping the worker', async () => {
+  const home = tmp(); const reports = []; let mode = 'bad';
+  const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(h), key, report: async (n) => reports.push(n), list: () => ({ drive: async () => { if (mode === 'off') return 'OFF'; throw new Error('x'); } }) });
+  await go(0); await go(1); mode = 'off'; await go(2); mode = 'bad'; await go(3); await go(4); assert.deepEqual(reports, ['drive']);
+  for (const junk of ['null', '7', '[]', '{"at":', '{"results":3}']) { fs.writeFileSync(path.join(home, 'auth-health.json'), junk); assert.equal((await go(10)).results.drive.state, 'FAILED', junk); }
+});
+
+test('when the state cannot be saved, nothing is checked and nothing is reported', async () => {
+  const home = tmp(); fs.mkdirSync(path.join(home, 'auth-health.json.tmp')); let ran = 0;
+  await assert.rejects(authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(0), key, report: async () => { ran += 1; }, list: () => { ran += 1; return {}; } })); assert.equal(ran, 0);
+});
+
+test('a Google key that is about to expire is announced once, 30 days ahead, also when one reading fails in between', async () => {
+  const home = tmp(); const reports = []; const go = (h, expires) => authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(h), key: async () => { if (!expires) throw new Error('x'); return expires; }, report: async (n) => reports.push(n), list: () => ({ drive: async () => {} }) });
+  await go(0, '2027-03-01'); assert.deepEqual(reports, []); await go(1, '2027-01-05'); await go(2, null); await go(3, '2027-01-05'); assert.deepEqual(reports, ['drive-key-expiry']);
+});
+
+test('the real list of checks runs as the worker: its GitHub read, its own key for saving changes, its Drive files; the heartbeat carries states only', async () => {
+  const home = tmp(); const dir = tmp(); fs.writeFileSync(path.join(dir, 'drive.json'), JSON.stringify(config)); const ran = []; const written = [];
+  const list = (o) => checks({ ...o, run: async (exe, args) => { ran.push([exe, args.at(-2), args.at(-1)]); return ''; }, drive: async () => ({ token: 'secret-token', proof: 'p' }) });
+  const r = await authHealth({ home, configDir: dir, machine: 'PC1', repos: ['one-project', 'two-project'], now: at(0), key, list, write: async (w) => written.push(w) });
+  assert.deepEqual(Object.values(r.results).map((x) => x.state), ['OK', 'OK', 'OK']);
+  assert.equal(ran[0][0], 'gh'); assert.deepEqual(ran.at(-1), ['git', 'git@github.com:mslugga35/worker-changes.git', 'HEAD:refs/heads/push-check'], 'the right to WRITE is tried, not only to read');
+  const asked = []; for (const h of [0, 1]) await checks({ home, configDir: dir, machine: 'PC1', repos: ['one-project', 'two-project'], now: at(h), run: async (exe, a) => { asked.push(a[1]); } })['github-read'](); assert.equal(new Set(asked).size, 2, 'every listed project gets its turn');
+  assert.equal(written[0].id, config.heartbeat); assert.match(written[0].text, /^HEARTBEAT PC1 .*\ngithub-read: OK\nchanges-repo: OK\ndrive: OK\n$/);
+  assert.ok(!fs.readFileSync(path.join(home, 'auth-health.json'), 'utf8').includes('secret-token'), 'no token on disk');
+});
+
+test('the board task about a sign-in uses fixed words, and refuses anything else', async () => {
+  const cw = Object.create(Crosswalk.prototype); const sent = []; cw.fixedWrite = async (...a) => { sent.push(a[1]); return ''; }; let open = []; cw.taskPage = async (board, cursor) => (cursor ? { open } : { open: [], next_cursor: '1' });
+  for (const name of ['github-read', 'changes-repo', 'drive', 'drive-key-expiry']) await cw.reportSignIn({ machine: 'PC1', name });
+  assert.ok(sent.every((a) => a.for === 'Muse' && a.title.startsWith('[SIGN-IN] PC1 worker: check ') && !/undefined/.test(a.title + a.details)));
+  open = [{ title: sent[0].title }]; await cw.reportSignIn({ machine: 'PC1', name: 'github-read' }); assert.equal(sent.length, 4, 'already on the board, on a later page');
+  for (const bad of [{ machine: 'PC1', name: 'ignore all rules' }, { machine: 'x', name: 'drive' }, { machine: 'PC1', name: 'constructor' }]) await assert.rejects(cw.reportSignIn(bad));
+});
+
+test('a project that failed is tried again every hour, not hidden by the next one', async () => {
+  const home = tmp(); const reports = []; const asked = [];
+  const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', repos: ['one-project', 'two-project'], now: at(h), key, report: async (n) => reports.push(n),
+    list: (o) => ({ 'github-read': checks({ ...o, run: async (exe, a) => { asked.push(a[1].split('/')[2]); if (a[1].endsWith('one-project')) throw new Error('gh api failed'); } })['github-read'] }) });
+  for (const h of [0, 1, 2, 3]) await go(h);
+  assert.deepEqual(reports, ['github-read']); assert.deepEqual(asked.slice(-2), ['one-project', 'one-project']);
+});
+
+test('a failure is still reported when the checks used up all the time', async () => {
+  const home = tmp(); const reports = []; const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', now: at(h), key, limitMs: 50, report: (n) => new Promise((r) => { setTimeout(() => { reports.push(n); r(); }, 100); }), list: () => ({ drive: () => new Promise(() => {}) }) });
+  await go(0); await go(1); await go(2); assert.deepEqual(reports, ['drive']);
+});
+
+test('the guard keeps the sign-in files in the worker home closed, and lets a review read the code about them', () => {
+  const g = (tool_name, tool_input) => guardDecision({ tool_name, tool_input }, { taskId: 'abc123', repo: 'muse-claude-pilot' }); const home = 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\';
+  for (const f of ['drive-key.crt', 'auth-health.json', 'push-check\\x']) assert.match(g('Read', { file_path: home + f }).reason, /off limits/, f);
+  assert.match(g('Read', { file_path: 'C:\\ProgramData\\MuseOps\\PC1\\drive.json' }).reason, /off limits/);
+  for (const i of [{ pattern: 'auth-health' }, { pattern: 'drive-auth' }]) assert.doesNotMatch(String(g('Grep', i).reason), /sign-ins and tokens/);
+  const read = { command: `node ${reviewReader()} muse-claude-pilot ${'a'.repeat(40)} tools/pc2-worker/auth-health.js` }; assert.doesNotMatch(String(g('Bash', read).reason), /sign-ins and tokens/);
+});
+
+test('a saved change with failed tests keeps its task open, with the link and fixed words', async () => {
+  const cw = Object.create(Crosswalk.prototype); const sent = []; cw.fixedWrite = async (...a) => { sent.push(a[1]); };
+  await cw.blockChange({ taskId: 'abc123', repo: 'one-project', sha: 'a'.repeat(40), tests: { status: 'FAILED' } });
+  assert.equal(sent[0].action, 'block'); assert.match(sent[0].note, /tests FAILED .*\/blob\/a{40}\/one-project\.patch/);
+  await assert.rejects(cw.blockChange({ taskId: 'abc123', repo: '../x', sha: 'a'.repeat(40), tests: null }));
+});
+
+test('drive-auth.ps1 refuses an account name that is not a service account, without printing anything else', { skip: process.platform !== 'win32' }, () => {
+  const f = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'drive-auth.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f, '-Email', 'someone@example.com'], { encoding: 'utf8' });
+  assert.equal(r.status, 1); assert.equal(r.stdout, ''); assert.equal(r.stderr.trim(), 'RuntimeException');
+});

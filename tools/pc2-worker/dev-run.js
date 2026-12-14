@@ -65,7 +65,18 @@ export async function ensureKey({ home, machine = 'PC1', run = tool }) {
 }
 function changesGit(home) {
   const p = (f) => path.join(home, 'creds', f).replace(/\\/g, '/');
-  return [...SAFE, '-c', `core.sshCommand=ssh -F none -i "${p('changes-key')}" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=${p('known_hosts')}"`];
+  return [...SAFE, '-c', `core.sshCommand=ssh -F none -i "${p('changes-key')}" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=${p('known_hosts')}"`];
+}
+
+/** Throws unless GitHub lets this worker's own key WRITE to worker-changes. A dry run: GitHub checks the right to push, nothing is sent. */
+export async function changesWritable({ home, run = tool }) {
+  const dir = path.join(home, 'push-check');
+  if (!fs.existsSync(path.join(dir, '.git', 'refs', 'heads', 'check'))) {
+    fs.mkdirSync(dir, { recursive: true });
+    await run('git', [...SAFE, '-C', dir, 'init', '--quiet', '-b', 'check']);
+    await run('git', [...SAFE, ...AUTHOR, '-C', dir, 'commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'push check']);
+  }
+  await run('git', [...changesGit(home), '-C', dir, 'push', '--dry-run', '--quiet', `git@github.com:${CHANGES}.git`, 'HEAD:refs/heads/push-check']);
 }
 
 /** A fresh copy of the project, with the task text where only this run can read it. Returns what publish() needs. */
