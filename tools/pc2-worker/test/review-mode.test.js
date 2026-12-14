@@ -98,7 +98,22 @@ test('only the exact read-only commands pass the guard', () => {
     `node ${R} x a32697b "$(ls)"`, `node ${R} x a32697b "\`ls\`"`, `node ${R}x x a32697b y`, 'node -e 1', '', undefined]) assert.equal(g('Bash', { command }), true, String(command));
   assert.equal(g('PowerShell', { command: `gh pr diff 1 ${P}` }), true);
   assert.equal(g('Read', { file_path: 'C:/x/GitHub CLI/hosts.yml' }), true);
-  assert.equal(g('Read', { file_path: 'C:/x/src/a.js' }), false);
+  assert.equal(g('Read', { file_path: 'C:/x/src/a.js' }), true);
+});
+
+test('a review or general run reads only its own saved tool results, never the worker account\'s files', () => {
+  const id = 'bc43a0a1-1111-4222-8333-444455556666'; const P = 'C:\\Users\\w\\.claude\\projects\\C--Users-w-src\\'; const own = `${P}${id}\\tool-results`;
+  const payload = { session_id: id, transcript_path: `${P}${id}.jsonl` };
+  const d = (tool_name, tool_input, extra = payload, o = { taskId: 'r1' }) => guardDecision({ tool_name, tool_input, ...extra }, o).block;
+  for (const [t, i] of [['Read', { file_path: `${own}\\mcp-1.txt` }], ['Read', { file_path: `${own.replace(/\\/g, '/')}/b.txt` }], ['Grep', { pattern: 'creds|muse', path: `${own}\\b.txt` }],
+    ['Grep', { pattern: 'x', path: own, glob: '*.txt' }], ['Glob', { pattern: '*', path: own }]]) assert.equal(d(t, i), false, JSON.stringify(i));
+  const home = 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker';
+  for (const [t, i] of [['Grep', { pattern: 'PRIVATE', path: home }], ['Grep', { pattern: 'PRIVATE', path: 'C:\\Users\\w' }], ['Grep', { pattern: 'PRIVATE' }], ['Glob', { pattern: '**/*' }], ['Glob', { pattern: `${home}/**`, path: own }],
+    ['Grep', { pattern: 'x', path: own, glob: '../../**' }], ['Read', { file_path: `${home}\\config.json` }], ['Read', { file_path: `${own}\\..\\..\\x.jsonl` }], ['Read', { file_path: `${own}2\\x` }], ['Read', { file_path: 'b.txt' }], ['Read', { file_path: 'C:b.txt' }],
+    ['Read', { file_path: `\\\\?\\${own}\\x` }], ['Read', { file_path: [own] }], ['Read', {}], ['Grep', { pattern: 'x', path: '.' }], ['Read', { file_path: `${P}${id}.jsonl` }], ['Read', { file_path: `${P}${id.replace('b', 'c')}\\tool-results\\x` }]]) assert.equal(d(t, i), true, JSON.stringify(i));
+  const file = { file_path: `${own}\\mcp-1.txt` };
+  for (const bad of [{}, { session_id: id }, { ...payload, session_id: id.replace('b', 'c') }, { ...payload, transcript_path: 'x.jsonl' }, { session_id: undefined, transcript_path: `${P}x.jsonl` }]) assert.equal(d('Read', file, bad), true, 'unknown session: nothing readable');
+  assert.equal(d('Read', file, payload, { taskId: 'r1', devRoot: 'C:\\w\\a1' }), true, 'a development run keeps to its own copy');
 });
 
 test('gh-file can only GET a file of one of the owner repos', () => {

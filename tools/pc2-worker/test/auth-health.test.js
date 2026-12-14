@@ -119,8 +119,8 @@ test('a failure is still reported when the checks used up all the time', async (
 
 test('the guard keeps the sign-in files in the worker home closed, and lets a review read the code about them', () => {
   const g = (tool_name, tool_input) => guardDecision({ tool_name, tool_input }, { taskId: 'abc123', repo: 'muse-claude-pilot' }); const home = 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\';
-  for (const f of ['drive-key.crt', 'auth-health.json', 'push-check\\x']) assert.match(g('Read', { file_path: home + f }).reason, /off limits/, f);
-  assert.match(g('Read', { file_path: 'C:\\ProgramData\\MuseOps\\PC1\\drive.json' }).reason, /off limits/);
+  for (const f of ['drive-key.crt', 'auth-health.json', 'push-check\\x']) assert.equal(g('Read', { file_path: home + f }).block, true, f);
+  assert.equal(g('Read', { file_path: 'C:\\ProgramData\\MuseOps\\PC1\\drive.json' }).block, true);
   for (const i of [{ pattern: 'auth-health' }, { pattern: 'drive-auth' }]) assert.doesNotMatch(String(g('Grep', i).reason), /sign-ins and tokens/);
   const read = { command: `node ${reviewReader()} muse-claude-pilot ${'a'.repeat(40)} tools/pc2-worker/auth-health.js` }; assert.doesNotMatch(String(g('Bash', read).reason), /sign-ins and tokens/);
 });
