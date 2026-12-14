@@ -198,7 +198,7 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
     assert.match(spawned[0].args[1], /DEVELOPMENT MODE/);
     assert.ok(!spawned[0].args.includes('--mcp-config') && spawned[0].args.includes('--strict-mcp-config'), 'no board in a development run');
     assert.match(fs.readFileSync(spawned[0].args[spawned[0].args.indexOf('--settings') + 1], 'utf8'), /--task abc123 --dev/);
-    for (const [status, end] of [['PASSED', 'report'], ['NO_TESTS', 'report'], ['FAILED', 'block'], ['TIMED_OUT', 'block'], ['INSTALL_FAILED', 'block']]) { reset(); await go({ sha: 'abc' }, 'abc132', undefined, {}, status); assert.equal(log.at(-1)[0], end, `${status}: a task is never closed as done with failed tests`); }
+    for (const [status, end] of [['PASSED', 'report'], ['NO_TESTS', 'report'], ['FAILED', 'block'], ['TIMED_OUT', 'block'], ['INSTALL_FAILED', 'block'], ['ERROR', 'block'], ['PORTS_IN_USE', 'block'], ['NETWORK_OPEN', 'block'], ['NO_LOCKFILE', 'report'], ['NOT_INSTALLED', 'report']]) { reset(); await go({ sha: 'abc' }, 'abc132', undefined, {}, status); assert.equal(log.at(-1)[0], end, `${status}: a task is never closed as done when its tests failed or could not run`); }
     reset(); await go({ refused: 'no changes' }, 'abc124');
     assert.deepEqual(log.at(-1), ['block', 'no changes']);
     reset(); broken = 'git clone failed'; await go({}, 'abc129');

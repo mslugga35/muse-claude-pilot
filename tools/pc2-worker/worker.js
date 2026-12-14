@@ -401,8 +401,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try {
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
         // Saved, but its own tests did not pass: the task is not done (2026-12-13: one was closed as done with failed tests).
-        // A project without tests, or a test step that could not start, still goes to review: the review task says so.
-        if (r.sha && ['FAILED', 'TIMED_OUT', 'INSTALL_FAILED'].includes(tests?.status)) await cw.blockChange({ taskId: d.taskId, repo: dev.repo, sha: r.sha, tests });
+        // The same when the tests could not run (ERROR, ports in use, no network block; 2026-12-14). Only a project without tests or a PC without
+        // the test account still goes to review: the review task says so.
+        if (r.sha && tests && !['PASSED', 'NO_TESTS', 'NO_LOCKFILE', 'NOT_INSTALLED'].includes(tests.status)) await cw.blockChange({ taskId: d.taskId, repo: dev.repo, sha: r.sha, tests });
         else if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
