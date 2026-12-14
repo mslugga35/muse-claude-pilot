@@ -577,7 +577,7 @@ $dr = Resolve-DenyPaths $c.DenyPaths
     const t = r.out.split(/\r?\n/).filter(Boolean);
     assert.equal(t.filter((l) => l.startsWith('REJECTED ')).length, bad.length, r.out);
     assert.equal(t.filter((l) => l.startsWith('W-REJECTED ')).length, 5, r.out);
-    assert.match(t, /DENY denyPaths entry 0 missing or unreadable by the owner \(\w+Exception\)/, r.out);
+    assert.ok(t.some((l) => /^DENY denyPaths entry 0 missing or unreadable by the owner \(\w+Exception\)$/.test(l)), r.out);
     assert.ok(t.includes('HIDE OPEN denyPaths[0]\\sub; ERROR denyPaths[0] (x); header value [redacted]'), r.out);
     // Each message names the place (index / field) and the kind of error, never a value.
     assert.match(r.out, /REJECTED 0 \S+ entry 0: process missing/);
