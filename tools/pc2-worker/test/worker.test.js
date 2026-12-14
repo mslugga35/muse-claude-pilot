@@ -164,11 +164,18 @@ test('checkOnce: a check that died without a run no longer silences the worker; 
   const dead = spawnSync(process.execPath, ['-e', '']).pid;
   const held = (runs) => { const h = home(); fs.writeFileSync(path.join(h, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(h, 'state.json'), JSON.stringify({ runs, attempts: {} }));
     fs.mkdirSync(path.join(h, 'poller.lock')); fs.writeFileSync(path.join(h, 'poller.lock', 'owner.json'), JSON.stringify({ token: `${dead}-x`, at: new Date(+NOON - 3 * 60000).toISOString() })); return h; };
-  const sp = fakeSpawn(0); const go = (h) => checkOnce({ home: h, now: NOON, env, spawnImpl: sp.impl, readTasks: async () => [] });
+  const sp = fakeSpawn(0); const go = (h, uptime = 86400 * 9) => checkOnce({ home: h, now: NOON, env, spawnImpl: sp.impl, readTasks: async () => [], uptimeImpl: () => uptime });
   const start = '2026-11-25T10:00:00Z';
   assert.notEqual((await go(held([]))).outcome, 'RUN_IN_PROGRESS');
   assert.notEqual((await go(held([{ taskId: 'a1', startedAt: start, endedAt: '2026-11-25T10:05:00Z', outcome: 'EXITED_OK' }]))).outcome, 'RUN_IN_PROGRESS');
-  assert.equal((await go(held([{ taskId: 'a1', startedAt: start }]))).outcome, 'RUN_IN_PROGRESS');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start }]))).outcome, 'RUN_IN_PROGRESS', 'no process recorded: not certain');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start, pid: process.pid }]))).outcome, 'RUN_IN_PROGRESS', 'its Claude process still lives');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start, pid: process.pid }]), 60)).outcome, 'RUN_IN_PROGRESS', 'a live process wins over a clock that jumped ahead');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start, pid: 'x' }]), 60)).outcome, 'RUN_IN_PROGRESS', 'a damaged number is not certain');
+  for (const [run, uptime] of [[{ pid: dead }, 86400 * 9], [{}, 3600]]) { // its process is gone, or the PC restarted an hour ago
+    const h = held([{ taskId: 'a1', startedAt: start, ...run }]); assert.notEqual((await go(h, uptime)).outcome, 'RUN_IN_PROGRESS');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(h, 'state.json'), 'utf8')).runs[0].dead, true); assert.match(fs.readFileSync(path.join(h, 'worker.log'), 'utf8'), /RUN_LOST/);
+  }
   for (const bad of ['{"runs":[', '', '{"runs":"x"}', 'null']) { const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), bad); assert.equal(noOpenRun(h), false, bad); }
   const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), '{"runs":['); assert.equal((await go(h)).outcome, 'RUN_IN_PROGRESS', 'unreadable state never frees the lock early');
   assert.equal(noOpenRun(home()), true, 'no state file yet: nothing ever ran');

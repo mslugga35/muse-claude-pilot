@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Crosswalk, acquireLock } from '../wake-poller/poller.js';
+import { Crosswalk, acquireLock, ownerDead } from '../wake-poller/poller.js';
 import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
@@ -29,11 +29,20 @@ function log(home, event, data = {}) {
   try { if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`); } catch { /* no log yet */ }
   fs.appendFileSync(file, `${line}\n`);
 }
-/** Certain that no run is open: no state file yet, or a readable one whose last run has ended. Anything unreadable = not certain. */
-export function noOpenRun(home) {
+/**
+ * Certain that the Claude process of this unfinished run is gone. With a recorded process number only that counts: the process no longer
+ * exists. A reused number only makes this say "not certain", so it can never start a second run beside a live one. Without a number
+ * (the worker died before Claude started) the PC must have restarted since, by a margin wider than an ordinary clock correction.
+ */
+export function runGone(run, now = new Date(), uptime = os.uptime) {
+  if (run?.pid !== undefined) return Number.isSafeInteger(run.pid) && ownerDead(`${run.pid}-`);
+  return Date.parse(run?.startedAt) < +now - uptime() * 1000 - 10 * 60000;
+}
+/** Certain that no run is open: no state file yet, or a readable one whose last run has ended or is gone. Anything unreadable = not certain. */
+export function noOpenRun(home, now = new Date(), uptime = os.uptime) {
   let raw;
   try { raw = fs.readFileSync(path.join(home, 'state.json'), 'utf8'); } catch (e) { return e.code === 'ENOENT'; }
-  try { const { runs } = JSON.parse(raw); return Array.isArray(runs) && (!runs.length || Boolean(runs.at(-1)?.endedAt)); } catch { return false; }
+  try { const { runs } = JSON.parse(raw); return Array.isArray(runs) && (!runs.length || Boolean(runs.at(-1)?.endedAt) || runGone(runs.at(-1), now, uptime)); } catch { return false; }
 }
 
 function loadState(home) {
@@ -240,7 +249,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth }, dryRun = false, profile = readProfile() } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -249,8 +258,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // scheduled task's own time limit, plus 10 min: a live run is never taken over.
   // A check that died (crash, power, Task Scheduler) leaves its lock behind. If its process is gone AND no task run was open, take
   // over at once (12-12: one dead check silenced PC1). A run recorded as started but not ended may still have a live Claude
-  // child, so that case keeps waiting for the full limit.
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home) });
+  // child, so that case keeps waiting for the full limit unless runGone proves that child is gone.
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home, now, uptimeImpl) });
   const running = !lock;
   let openRows = []; let boardRows = null; let boardIds = [];
   try {
@@ -271,6 +280,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         report: async (name) => (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).reportSignIn({ machine: profile.machine, name }) });
     } catch (e) { log(home, 'AUTH_HEALTH', { outcome: 'CHECK_FAILED', error: String(e.message).slice(0, 80) }); }
     const state = loadState(home);
+    const open = state.runs?.at(-1);
+    if (!running && !dryRun && open && !open.endedAt && !open.dead && runGone(open, now, uptimeImpl)) { open.dead = true; saveState(home, state); log(home, 'RUN_LOST', { taskId: open.taskId, startedAt: open.startedAt }); }
     let usage = null;
     try { usage = writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
     // A dedicated identity posts its own numbers once a day for the owner's report (no AI). A failure is tried again next check.
@@ -319,6 +330,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       }
     }
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
+    const before1 = (state.runs || []).filter((r) => r.taskId === d.taskId).at(-1);
+    const resumed = Boolean(before1 && !before1.outcome); // the last try died: the new one continues its work
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
@@ -349,8 +362,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     const notices = cfg.reviewOnly && row ? runNotices({ board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
     // Posted first, but a slow board may hold the work up by 5 seconds at most.
-    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds });
+    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed,
+      onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
@@ -522,13 +536,13 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs })
   };
 }
 
-function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [] }) {
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [], resumed = false, onStart = () => {} }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
   try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general } : { unknownName }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
@@ -543,6 +557,7 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
     const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
     for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: dev ? dev.clone.dir : cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
+    try { if (Number.isInteger(child.pid)) onStart(child.pid); } catch { /* without it a crash only waits longer */ }
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
     // Two low readings in a row (15 s apart) stop the run; one short spike does not.
     let low = 0; let lowMemory = false;

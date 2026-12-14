@@ -2,7 +2,12 @@
 // Before: it waited retryAfterHours (6 h) like an ordinary failure (measured by the POC-004 rehearsal, sc0zmc).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
 import { decideRun, recordStart } from '../lib.js';
+import { checkOnce } from '../worker.js';
 
 const T0 = new Date('2026-11-25T14:00:00Z');
 const after = (minutes) => new Date(+T0 + minutes * 60000);
@@ -14,6 +19,23 @@ const crashed = started({ runs: [], attempts: {} }, T0);
 test('a crashed run resumes after 2 h, not before', () => {
   assert.equal(pick(crashed, after(119)).reason, 'ALL_ATTEMPTED_RECENTLY');
   assert.deepEqual([pick(crashed, after(120)).action, pick(crashed, after(120)).taskId], ['RUN', 'cr1']);
+});
+
+test('a crashed run whose process is proven gone resumes without the 2 h wait; a second crash in a row still backs off', () => {
+  const gone = { ...crashed, runs: [{ ...crashed.runs[0], dead: true }] };
+  assert.equal(pick(crashed, after(61)).action, 'SKIP'); assert.equal(pick(gone, after(61)).action, 'RUN'); // past the first hour, where the budget rule holds everything without a usage reading
+  const twice = started(gone, after(61)); twice.runs[1].dead = true;
+  assert.equal(pick(twice, after(61 + 180)).reason, 'ALL_ATTEMPTED_RECENTLY');
+});
+
+test('the process number is stored while Claude runs, and the next run after a crash is told to continue', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'crash-')); fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x');
+  let stored = null; let prompt = null; const env = { CROSSWALK_POLLER_KEY: 'k' };
+  const go = (now) => checkOnce({ home, now, env, readTasks: async () => [task], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 1, uptimeImpl: () => 86400 * 9,
+    spawnImpl: (_e, a) => { prompt = a[1]; const c = new EventEmitter(); c.pid = 4242; c.kill = () => {}; setTimeout(() => { stored = JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')).runs.at(-1).pid; c.emit('exit', 0, null); }, 10); return c; } });
+  assert.equal((await go(T0)).outcome, 'EXITED_OK'); assert.equal(stored, 4242); assert.doesNotMatch(prompt, /earlier run/);
+  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ ...crashed, runs: [{ ...crashed.runs[0], pid: 1, dead: true }] }));
+  assert.equal((await go(after(61))).outcome, 'EXITED_OK'); assert.match(prompt, /An earlier run of this task stopped.*continue after its last finished step/);
 });
 
 test('a run that reported a failure keeps the 6 h delay', () => {
