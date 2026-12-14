@@ -327,7 +327,7 @@ try {
     $h = Get-FileSha $copy
     if ($expect -and $h -ne $expect.Trim().ToLower()) { throw "$name hash mismatch: $src is $h, expected $expect" }
     if ($isList) { $n = @(Read-RepoList $copy).Count; Write-Host "  $name OK: $n names, sha256 $h" }
-    elseif ($name -eq 'loopback-allowlist.json') { $n = @(Read-LoopbackAllowlist $copy).Count; Write-Host "  $name OK: $n entries, sha256 $h" }
+    elseif ($name -eq 'loopback-allowlist.json') { $n = (Read-LoopbackAllowlist $copy).Count; Write-Host "  $name OK: $n entries, sha256 $h" }
     else { Write-Host "  $name OK: sha256 $h" }
     $snap[$name] = @{ Path = $copy; Hash = $h }
   }
@@ -359,7 +359,7 @@ if (-not $outcome) {
       if ($snap[$pair[0]] -or -not (Test-Path -LiteralPath $pair[1])) { continue }
       $copy = Join-Path $stage $pair[0]
       [IO.File]::WriteAllBytes($copy, [IO.File]::ReadAllBytes($pair[1]))
-      if ($pair[0] -eq 'loopback-allowlist.json') { $null = @(Read-LoopbackAllowlist $copy) } else { $null = @(Read-RepoList $copy) }
+      if ($pair[0] -eq 'loopback-allowlist.json') { $null = Read-LoopbackAllowlist $copy } else { $null = @(Read-RepoList $copy) }
       $snap[$pair[0]] = @{ Path = $copy; Hash = (Get-FileSha $copy) }
       Write-Host "  using $($pair[0]) from $($pair[1]) (sha256 $($snap[$pair[0]].Hash))"
     }

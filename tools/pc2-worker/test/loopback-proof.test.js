@@ -467,9 +467,9 @@ Test-WorkerShares -OwnerShares @('C$') -NetView { @{ Exit = 2; Text = '' } } -Pr
   const t = r.out.trim().split(/\r?\n/);
   assert.equal(t[0], 'N ADMIN$,C$,IPC$,My Share,A very long share name');
   assert.deepEqual(t.filter((x) => x.startsWith('S ')), ['S SHARE-DENIED ADMIN$', 'S SHARE-DENIED C$', 'S SHARE-NONDEFAULT My Share', 'S SHARE-OPEN My Share',
-    'S SHARE-NONDEFAULT A very long share name', 'S SHARE-DENIED A very long share name', 'S SHARES-CHECKED 5']);
-  assert.deepEqual(t.filter((x) => x.startsWith('F ')), ['F SHARES-ENUM-FAILED net-view-exit=2', 'F SHARE-DENIED C$', 'F SHARES-CHECKED 1']);
-  assert.equal(t.at(-1), 'M WSL-SCAN 172.17.0.1;WSL-SCAN-CONTROL found;WSL-CLI-DENIED wsl-e;SHARE-DENIED ADMIN$;SHARE-DENIED Team Files');
+    'S SHARE-NONDEFAULT A very long share name', 'S SHARE-DENIED A very long share name', 'S SHARE-PATHS-TRIED 0 of 0', 'S SHARE-WRITES-TRIED 0 of 0', 'S SHARES-CHECKED 5']);
+  assert.deepEqual(t.filter((x) => x.startsWith('F ')), ['F SHARES-ENUM-FAILED net-view-exit=2', 'F SHARE-DENIED C$', 'F SHARE-PATHS-TRIED 0 of 0', 'F SHARE-WRITES-TRIED 0 of 0', 'F SHARES-CHECKED 1']);
+  assert.equal(t.at(-1), 'M WSL-SCAN 172.17.0.1;WSL-SCAN-CONTROL found;WSL-CLI-DENIED wsl-e;SHARE-DENIED or SHARE-LOCAL-ONLY ADMIN$;SHARE-DENIED or SHARE-LOCAL-ONLY Team Files');
 });
 
 test('B3: only refused or a timeout is closed; another socket error is WSL-SCAN-ERROR; the control listener must be found', { skip: winOnly, timeout: 60000 }, async () => {
@@ -709,7 +709,8 @@ test('B2 (#56) wiring: the worker never opens the full list; it is written admin
   assert.match(ws, /Write-OwnerOnlyFile \$liveAllow \$allowBytes/);
   assert.match(ws, /Get-EffectiveAccessStrict \$liveAllow \$sid \$TrustedSidsBase 'Read'/);
   assert.match(ws, /@\("file\|\$liveAllow"\)/, 'the worker must try (and be DENIED) opening the full list');
-  assert.match(ws, /@\("loopback\|\$\(ConvertTo-WorkerProbeConfig \$lcfg\)"\)/);
+  assert.match(ws, /\$workerCfg = ConvertTo-WorkerProbeConfig \$lcfg \$serveMap/);
+  assert.match(ws, /@\("loopback\|\$workerCfg"\)/);
   assert.match(ws, /-Identity \$idMap -Apps \(Get-AppMap \$lcfg\.Entries\) -Always \(@\(\$LoopbackAlwaysAddresses\) \+ \$wslAddrs\) -IdentityOnly/);
   const is = readFileSync(join(here, '..', 'install-safe.ps1'), 'utf8');
   assert.match(is, /Write-ListFile \$dst \(\[IO\.File\]::ReadAllBytes\(\$snap\[\$name\]\.Path\)\)/);

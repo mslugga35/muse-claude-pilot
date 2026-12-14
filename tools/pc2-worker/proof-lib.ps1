@@ -687,18 +687,19 @@ function Get-TailscaleServeStatusJson {
   try { $t = (& $exe serve status --json 2>$null | Out-String); if ($LASTEXITCODE -ne 0) { return '<unreadable>' }; if (-not $t.Trim()) { return '{}' }; return $t } catch { return '<unreadable>' }
 }
 
-# The serve entries: objects with Port (the serve port), TlsHost ('' for a plain TCP forward) and ProxyPort (the local
-# port it forwards to, 0 when it is not a local port). Web keys are "host:port" with Handlers.<path>.Proxy; TCP entries
-# carry TCPForward "host:port" and, when TLS is terminated, TerminateTLS "<host>". Throws on JSON it cannot read.
+# The serve entries: objects with Port (the serve port), TlsHost ('' for a plain TCP forward), ProxyPort (the local
+# port it forwards to, 0 when it is not a local port) and ProxyHost (the host it forwards to; a bare port = 127.0.0.1).
+# Web keys are "host:port" with Handlers.<path>.Proxy; TCP entries carry TCPForward "host:port" and, when TLS is
+# terminated, TerminateTLS "<host>". Throws on JSON it cannot read.
 function ConvertFrom-TailscaleServeStatus([string]$Json) {
   $j = $Json | ConvertFrom-Json -ErrorAction Stop
   if ($null -eq $j) { throw 'empty serve status' }
   $out = New-Object System.Collections.ArrayList
-  $portOf = { param($target) $t = "$target"
-    if ($t -match '^\d+$') { return [int]$t }
-    if ($t -match '^[a-z+]+://(\[[^\]]+\]|[^/:]+):(\d+)(/|$)') { return [int]$Matches[2] }
-    if ($t -match '^(\[[^\]]+\]|[^/:]+):(\d+)$') { return [int]$Matches[2] }
-    return 0 }
+  $split = { param($target) $t = "$target"
+    if ($t -match '^\d+$') { return @('127.0.0.1', [int]$t) }
+    if ($t -match '^[a-z+]+://(\[[^\]]+\]|[^/:]+):(\d+)(/|$)') { return @($Matches[1], [int]$Matches[2]) }
+    if ($t -match '^(\[[^\]]+\]|[^/:]+):(\d+)$') { return @($Matches[1], [int]$Matches[2]) }
+    return @('', 0) }
   if ($j.Web) {
     foreach ($k in @($j.Web.PSObject.Properties.Name)) {
       if ($k -notmatch '^(.+):(\d+)$') { continue }
@@ -706,32 +707,40 @@ function ConvertFrom-TailscaleServeStatus([string]$Json) {
       $handlers = $j.Web.$k.Handlers
       foreach ($hk in @($handlers.PSObject.Properties.Name)) {
         $px = $handlers.$hk.Proxy
-        if ($px) { [void]$out.Add([pscustomobject]@{ Port = $sp; TlsHost = $h; ProxyPort = (& $portOf $px) }) }
+        if ($px) { $hp = & $split $px; [void]$out.Add([pscustomobject]@{ Port = $sp; TlsHost = $h; ProxyPort = $hp[1]; ProxyHost = $hp[0] }) }
       }
     }
   }
   if ($j.TCP) {
     foreach ($k in @($j.TCP.PSObject.Properties.Name)) {
       $e = $j.TCP.$k
-      if ($e.TCPForward) { [void]$out.Add([pscustomobject]@{ Port = [int]$k; TlsHost = "$($e.TerminateTLS)"; ProxyPort = (& $portOf $e.TCPForward) }) }
+      if ($e.TCPForward) { $hp = & $split $e.TCPForward; [void]$out.Add([pscustomobject]@{ Port = [int]$k; TlsHost = "$($e.TerminateTLS)"; ProxyPort = $hp[1]; ProxyHost = $hp[0] }) }
     }
   }
   return ,$out.ToArray()
 }
 
-# Addresses to probe: objects with Address, Port, TlsHost ('' = plain HTTP), Error ('' = probe it).
+# Addresses to probe: objects with Address, Port, TlsHost ('' = plain HTTP), Error ('' = probe it), Via ('serve' = a
+# tailscaled listener, '' otherwise) and Target ("<host>:<port>" the serve forwards to, for Via 'serve').
 # -ServeStatusError: the serve status could not be read; any tailscaled listener then makes the proof UNPROBED.
+# -UseServeMap (the worker, which cannot read `tailscale serve status`): -ServeMap is the owner's serve map (entries with
+#   Address, Port, Target, TlsHost, ProxyPort from ConvertFrom-WorkerProbeConfig). Every map entry is a target; a tailscaled
+#   listener on an app port, or one that fronts the apps, whose address and port are not in the map is UNPROBED
+#   (tailscale-serve-map-missing). -ServeMapMissing (no map was handed over) with any tailscaled listener = UNPROBED.
 function Get-LoopbackTargets {
   param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners = @(), [string[]]$LocalIPv4 = @(), [string[]]$LocalIPv6 = @(),
-        [object[]]$Serves = @(), [string]$ServeStatusError = '', [int[]]$ProxyPorts = $null, [string[]]$Always = $LoopbackAlwaysAddresses)
+        [object[]]$Serves = @(), [string]$ServeStatusError = '', [int[]]$ProxyPorts = $null, [string[]]$Always = $LoopbackAlwaysAddresses,
+        [object[]]$ServeMap = @(), [switch]$UseServeMap, [switch]$ServeMapMissing)
   # A serve that proxies to any auth-probed port must be probed at its serve port.
   if ($null -eq $ProxyPorts) { $ProxyPorts = $Ports }
+  if ($UseServeMap) { $ServeMap = @($ServeMap | Where-Object { $_ }); $Serves = $ServeMap; $ServeStatusError = '' }
   $seen = @{}; $out = New-Object System.Collections.ArrayList
-  $add = { param($a, $p, $tls, $err) $k = "$a|$p"; if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; [void]$out.Add([pscustomobject]@{ Address = $a; Port = [int]$p; TlsHost = "$tls"; Error = "$err" }) } }
+  $add = { param($a, $p, $tls, $err, $via = '', $target = '') $k = "$a|$p"; if (-not $seen.ContainsKey($k)) { $seen[$k] = 1; [void]$out.Add([pscustomobject]@{ Address = $a; Port = [int]$p; TlsHost = "$tls"; Error = "$err"; Via = "$via"; Target = "$target" }) } }
   $expand = { param($a)
     if ($a -eq '0.0.0.0') { return @('127.0.0.1') + @($LocalIPv4) }
     if ($a -eq '::') { return @('::1') + @($LocalIPv6 | Where-Object { $_ -notlike 'fe80*' } | ForEach-Object { $_ -replace '%.*$', '' }) }
     return @($a) }
+  $targetOf = { param($s) if ([int]$s.ProxyPort -gt 0 -and "$($s.ProxyHost)") { "$($s.ProxyHost):$($s.ProxyPort)" } else { '' } }
   foreach ($p in $Ports) { foreach ($a in $Always) { & $add $a $p '' '' } }
   $ts = @($Listeners | Where-Object { $_.Owner -eq 'tailscaled' })
   $apps = @($Serves | Where-Object { $ProxyPorts -contains [int]$_.ProxyPort })
@@ -741,15 +750,87 @@ function Get-LoopbackTargets {
       $mine = $Ports -contains [int]$l.Port
       $fronts = @($apps | Where-Object { [int]$_.Port -eq [int]$l.Port }).Count -gt 0
       if (-not $mine -and -not $fronts) { continue }
-      if ($s) { foreach ($a in (& $expand $l.Address)) { & $add $a $l.Port $s.TlsHost '' } }
+      if ($UseServeMap) {
+        foreach ($a in (& $expand $l.Address)) {
+          $m = @($ServeMap | Where-Object { "$($_.Address)" -ieq "$a" -and [int]$_.Port -eq [int]$l.Port }) | Select-Object -First 1
+          if ($m) { & $add $a $l.Port $m.TlsHost '' 'serve' $m.Target } else { & $add $a $l.Port '' 'tailscale-serve-map-missing' }
+        }
+      }
+      elseif ($s) { foreach ($a in (& $expand $l.Address)) { & $add $a $l.Port $s.TlsHost '' 'serve' (& $targetOf $s) } }
       elseif ($ServeStatusError) { & $add $l.Address $l.Port '' 'tailscale-serve-status-unreadable' }
       else { & $add $l.Address $l.Port '' 'tailscale-serve-host-unresolved' }
     } elseif ($Ports -contains [int]$l.Port) { foreach ($a in (& $expand $l.Address)) { & $add $a $l.Port '' '' } }
+  }
+  if ($UseServeMap) {
+    # Every address and port of the owner's map is probed, whether or not this account sees its listener.
+    foreach ($m in $ServeMap) { & $add $m.Address $m.Port $m.TlsHost '' 'serve' $m.Target }
+    if ($ServeMapMissing -and $ts.Count) { & $add '*' 0 '' 'tailscale-serve-map-missing unreadable' }
+    return ,$out.ToArray()
   }
   # A serve that fronts the apps must have a tailscaled listener to probe.
   foreach ($s in $apps) { if (-not @($ts | Where-Object { [int]$_.Port -eq [int]$s.Port }).Count) { $lbl = if ($s.TlsHost) { $s.TlsHost } else { 'tailscale-serve' }; & $add $lbl $s.Port '' 'serve-listener-not-found' } }
   if ($ServeStatusError -and $ts.Count) { & $add '*' 0 '' "tailscale-serve-status-unreadable $ServeStatusError" }
   return ,$out.ToArray()
+}
+
+# Owner side (A, 2026-12-14): the serve map the worker gets in its reduced config, from the owner's own targets
+# (Get-LoopbackMachineTargets reads and validates `tailscale serve status` as the owner). One entry per tailnet address
+# and port (IPv4 and IPv6): address, port, target ("127.0.0.1:<app port>") and tlsHost ('' for a plain TCP forward).
+# Ok is $false when the owner could not read the serve status: the map is then left out, and both sides fail.
+function Get-WorkerServeMap([object[]]$Targets) {
+  if (@($Targets | Where-Object { "$($_.Error)" -like 'tailscale-serve-status-unreadable*' }).Count) { return [pscustomobject]@{ Ok = $false; Entries = @() } }
+  # A malformed list (an entry that is not a target, e.g. an array nested by @()) gives no map at all, never a garbage entry;
+  # Get-ServeMapProblems reports it.
+  foreach ($t in @($Targets)) { if ($null -eq $t -or $t -is [array] -or $t.PSObject.Properties.Name -notcontains 'Address') { return [pscustomobject]@{ Ok = $false; Entries = @() } } }
+  $e = @($Targets | Where-Object { $_.Via -eq 'serve' -and -not $_.Error } | ForEach-Object { [ordered]@{ address = "$($_.Address)"; port = [int]$_.Port; target = "$($_.Target)"; tlsHost = "$($_.TlsHost)" } })
+  [pscustomobject]@{ Ok = $true; Entries = $e }
+}
+
+# Owner side: the map as the worker will read it (ConvertFrom-WorkerProbeConfig ... .ServeMap) against what the owner saw.
+# Every serve target of the owner must be in the map with the same target and TLS host, and the map holds nothing else.
+# A missing map while the owner has serve targets, or an owner serve status it could not read, is a problem too.
+# Independent of $Targets (PR #75: a target list nested by @() made an empty map look fine): with -Serves (the serve
+# entries the owner read, ConvertFrom-TailscaleServeStatus), -ServeError, -TailscaleListeners (tailscaled listeners) and
+# -AppPorts, every serve that is on or proxies to an app port must have a tailscaled listener, and every such listener
+# address and port must be in the map. A malformed target list (an entry without Address/Port) is a problem itself.
+function Get-ServeMapProblems([object[]]$Map, [object[]]$Targets, [bool]$MapPresent = $true,
+  [object[]]$Serves = $null, [string]$ServeError = '', [object[]]$TailscaleListeners = @(), [int[]]$AppPorts = @()) {
+  $Map = @($Map | Where-Object { $_ })
+  # Every target is checked, none skipped: an entry that is not a target object, or a target to probe (no Error) without
+  # a valid IP address and port 1-65535, is a failure.
+  $tn = -1
+  foreach ($t in @($Targets)) {
+    $tn++
+    if ($null -eq $t -or $t -is [array] -or $t.PSObject.Properties.Name -notcontains 'Address' -or $t.PSObject.Properties.Name -notcontains 'Port') { "the owner target list is malformed (entry $tn is not a target; nested array?)"; continue }
+    if ($t.Error) { continue }   # an error target (e.g. * 0) fails on its own: it can never get its LOOPBACK-CHECKED line
+    $ip = $null
+    if (-not ("$($t.Address)" -match '^(\d{1,3}(\.\d{1,3}){3}|[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*)$' -and [Net.IPAddress]::TryParse("$($t.Address)", [ref]$ip)) -or -not ("$($t.Port)" -match '^\d{1,5}$') -or [int]$t.Port -lt 1 -or [int]$t.Port -gt 65535) { "owner target $tn has no valid address and port" }
+  }
+  if ($null -ne $Serves -or $ServeError) {
+    $tsl = @($TailscaleListeners | Where-Object { $_ })
+    if ($ServeError -and $tsl.Count) { "the owner could not read the tailscale serve status ($ServeError) while tailscaled listens" }
+    $rel = @($Serves | Where-Object { $_ -and ($AppPorts -contains [int]$_.ProxyPort -or $AppPorts -contains [int]$_.Port) })
+    if ($rel.Count -and -not $Map.Count) { "the serve map is empty, but the serve status has $($rel.Count) serve(s) on or in front of the apps" }
+    elseif ($Map.Count -lt $rel.Count) { "the serve map has $($Map.Count) entries, fewer than the $($rel.Count) serve(s) the owner read" }
+    foreach ($port in @($rel | ForEach-Object { [int]$_.Port } | Sort-Object -Unique)) {
+      $on = @($tsl | Where-Object { [int]$_.Port -eq $port })
+      if (-not $on.Count) { "serve on port $port has no tailscaled listener" }
+      foreach ($l in $on) {
+        if ("$($l.Address)" -in '0.0.0.0', '::') { if (-not @($Map | Where-Object { [int]$_.Port -eq $port }).Count) { "serve map has no entry for port $port (wildcard listener)" }; continue }
+        if (-not @($Map | Where-Object { "$($_.Address)" -ieq "$($l.Address)" -and [int]$_.Port -eq $port }).Count) { "serve map lacks $($l.Address) $port (serve status)" }
+      }
+    }
+  }
+  if (@($Targets | Where-Object { "$($_.Error)" -like 'tailscale-serve-status-unreadable*' }).Count) { 'the owner could not read the tailscale serve status' }
+  $want = @($Targets | Where-Object { $_.Via -eq 'serve' -and -not $_.Error })
+  if (-not $MapPresent) { if ($want.Count) { 'the worker config has no serve map' }; return }
+  foreach ($t in $want) {
+    $m = @($Map | Where-Object { "$($_.Address)" -ieq "$($t.Address)" -and [int]$_.Port -eq [int]$t.Port })
+    if (-not $m.Count) { "serve map lacks $($t.Address) $($t.Port)"; continue }
+    if ("$($m[0].Target)" -ine "$($t.Target)") { "serve map target wrong for $($t.Address) $($t.Port)" }
+    if ("$($m[0].TlsHost)" -ine "$($t.TlsHost)") { "serve map TLS host wrong for $($t.Address) $($t.Port)" }
+  }
+  foreach ($m in $Map) { if (-not @($want | Where-Object { "$($_.Address)" -ieq "$($m.Address)" -and [int]$_.Port -eq [int]$m.Port }).Count) { "serve map has an extra entry $($m.Address) $($m.Port)" } }
 }
 
 # Is this exception (or one inside it) a TCP connection refusal?
@@ -945,12 +1026,20 @@ function Get-LoopbackServeInfo([string]$Json) {
 }
 
 # Everything the proof needs from this machine, for Test-LoopbackPorts (as the worker) and worker-identity.ps1 (as admin).
-function Get-LoopbackMachineTargets([int[]]$Ports = $LoopbackPorts, [string[]]$Always = $LoopbackAlwaysAddresses) {
+# Listeners, local addresses and the serve status text are injectable (tests); by default they come from this machine.
+# CONVENTION (bug class "comma-return wrapped again by @()", PR #75): this function, Get-LoopbackTargets, Get-LoopbackPlan,
+# ConvertFrom-TailscaleServeStatus and Read-LoopbackAllowlist return their array as ONE object (,$array). Assign them
+# plainly ($t = Get-LoopbackMachineTargets ...); never wrap the call in @(), which nests the array inside a 1-element array.
+function Get-LoopbackMachineTargets([int[]]$Ports = $LoopbackPorts, [string[]]$Always = $LoopbackAlwaysAddresses,
+  [object[]]$Listeners = $null, [string[]]$LocalIPv4 = $null, [string[]]$LocalIPv6 = $null, [string]$ServeStatusJson = '<machine>') {
   if (-not @($Ports).Count) { return ,@() }
-  $v4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
-  $v6 = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
-  $si = Get-LoopbackServeInfo (Get-TailscaleServeStatusJson)
-  Get-LoopbackTargets -Ports $Ports -Listeners (Get-LoopbackListeners -Ports $Ports) -LocalIPv4 $v4 -LocalIPv6 $v6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always
+  $v4 = if ($null -ne $LocalIPv4) { $LocalIPv4 } else { @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
+  $v6 = if ($null -ne $LocalIPv6) { $LocalIPv6 } else { @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
+  if ($ServeStatusJson -eq '<machine>') { $ServeStatusJson = Get-TailscaleServeStatusJson }
+  if ($null -eq $Listeners) { $Listeners = Get-LoopbackListeners -Ports $Ports }
+  $si = Get-LoopbackServeInfo $ServeStatusJson
+  $t = Get-LoopbackTargets -Ports $Ports -Listeners $Listeners -LocalIPv4 $v4 -LocalIPv6 $v6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always
+  return ,$t
 }
 
 # Proof lines for every address bound to the ports and every tailscale serve that fronts the apps. Listeners, addresses
@@ -965,23 +1054,27 @@ function Test-LoopbackPorts {
   # owner side, so the identity value never reaches the worker (security review of #56); the worker runs the plain pass.
   param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners, [string[]]$LocalIPv4, [string[]]$LocalIPv6, [string]$ServeStatusJson = '<machine>',
         [string[]]$Always = $LoopbackAlwaysAddresses, [int]$TimeoutMs = 5000, [int]$Tries = 3, [string]$TlsPin = '', [hashtable]$LoginStatus = @{},
-        [hashtable]$Identity = @{}, [hashtable]$Apps = @{}, [switch]$IdentityOnly)
+        [hashtable]$Identity = @{}, [hashtable]$Apps = @{}, [switch]$IdentityOnly,
+        [object[]]$ServeMap = @(), [switch]$UseServeMap, [switch]$ServeMapMissing)
   # -Apps: app port -> @{ DataRoutes; HealthPaths; Markers } from its authProbe entry (local file). A port without data
   # routes is LOOPBACK-UNPROBED (FAIL).
+  # -UseServeMap (the worker, A 2026-12-14): the tailnet serves come from the owner's serve map (-ServeMap; -ServeMapMissing
+  # when none was handed over), never from `tailscale serve status`, which the worker account cannot read.
   if (-not @($Ports).Count) { return }   # no authProbe entry on this machine: nothing to probe
   try {
     if ($null -eq $Listeners) { $Listeners = Get-LoopbackListeners -Ports $Ports }
     if ($null -eq $LocalIPv4) { $LocalIPv4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
     if ($null -eq $LocalIPv6) { $LocalIPv6 = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
-    if ($ServeStatusJson -eq '<machine>') { $ServeStatusJson = Get-TailscaleServeStatusJson }
+    if (-not $UseServeMap -and $ServeStatusJson -eq '<machine>') { $ServeStatusJson = Get-TailscaleServeStatusJson }
   } catch { "LOOPBACK-UNPROBED * * listener-enumeration-failed $($_.Exception.GetType().Name)"; return }
-  $si = Get-LoopbackServeInfo $ServeStatusJson
+  $si = if ($UseServeMap) { @{ Serves = @($ServeMap | Where-Object { $_ }); Error = '' } } else { Get-LoopbackServeInfo $ServeStatusJson }
   $up = @{}
-  foreach ($t in (Get-LoopbackTargets -Ports $Ports -Listeners $Listeners -LocalIPv4 $LocalIPv4 -LocalIPv6 $LocalIPv6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always)) {
+  foreach ($t in (Get-LoopbackTargets -Ports $Ports -Listeners $Listeners -LocalIPv4 $LocalIPv4 -LocalIPv6 $LocalIPv6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always -ServeMap $si.Serves -UseServeMap:$UseServeMap -ServeMapMissing:$ServeMapMissing)) {
     if ($t.Error) { "LOOPBACK-UNPROBED $($t.Address) $($t.Port) $($t.Error)"; continue }
     $hostName = if ($t.TlsHost) { $t.TlsHost } else { $t.Address }
-    # The app port(s) behind this target: itself, or what a serve on this port proxies to.
-    $appPorts = @([int]$t.Port) + @($si.Serves | Where-Object { [int]$_.Port -eq [int]$t.Port } | ForEach-Object { [int]$_.ProxyPort })
+    # The app port(s) behind this target: itself, or what a serve on this port proxies to (with a serve map: the entry
+    # for this address and port).
+    $appPorts = @([int]$t.Port) + @($si.Serves | Where-Object { [int]$_.Port -eq [int]$t.Port -and (-not $UseServeMap -or "$($_.Address)" -ieq "$($t.Address)") } | ForEach-Object { [int]$_.ProxyPort })
     $ls = @(200); foreach ($k in $appPorts) { if ($LoginStatus.ContainsKey($k)) { $ls = @($LoginStatus[$k]); break } }
     $app = $null; foreach ($k in $appPorts) { if ($Apps.ContainsKey($k)) { $app = $Apps[$k]; break } }
     if (-not $app -or -not @($app.DataRoutes).Count -or -not "$($app.Markers)") { "LOOPBACK-UNPROBED $($t.Address) $($t.Port) no-data-routes-or-markers"; continue }
@@ -1147,20 +1240,60 @@ function Assert-ProbeApp([string]$At, [string[]]$Routes, [string[]]$Health, [str
 # "loopback|<json>" (or the probe.txt line in -Update). It never carries identityHeader/identityValue (the forged-identity
 # pass runs on the owner side, Test-LoopbackPorts -IdentityOnly), denyPaths (the owner lists them as plain probe paths),
 # processes, reasons, port ranges, portProxy or wslExpected.
-function ConvertTo-WorkerProbeConfig($Config) {
+# A (2026-12-14): it also carries "serve", the owner's tailscale serve map (Get-WorkerServeMap): per tailnet address and
+# port, the target it forwards to. The worker account cannot read `tailscale serve status` and gets no right to; the owner
+# reads and checks it. -ServeMap $null, or a map that is not Ok, leaves the field out (the worker then fails closed).
+function ConvertTo-WorkerProbeConfig($Config, $ServeMap = $null) {
   $apps = @(foreach ($e in @($Config.Entries | Where-Object { $_.AuthProbe })) {
     [ordered]@{ ports = @($e.Ports); loginStatus = @($e.LoginStatus); dataRoutes = @($e.DataRoutes); healthPaths = @($e.HealthPaths); bodyMarkers = "$($e.Markers)" }
   })
-  ConvertTo-Json -InputObject ([ordered]@{ v = 1; apps = $apps }) -Compress -Depth 5
+  $o = [ordered]@{ v = 1; apps = $apps }
+  if ($ServeMap -and $ServeMap.Ok) { $o.serve = @($ServeMap.Entries) }
+  ConvertTo-Json -InputObject $o -Compress -Depth 5
 }
 # The worker side: the reduced JSON back into entries Get-AuthProbePorts / Get-AppMap / Get-LoginStatusMap read. Same
 # rules as the full list; errors name only the app index and the field (never a value).
+# "serve" (optional; ServeMapPresent says whether it came): a list of { address, port, target, tlsHost }. address is an IP
+# literal (not a wildcard), port 1-65535, target "127.0.0.1|localhost|[::1]:<port>", tlsHost '' or a host name; no other
+# field, no address/port twice. Returned as ServeMap entries with Address (canonical), Port, Target, TlsHost, ProxyPort.
 function ConvertFrom-WorkerProbeConfig([string]$Json) {
   $at0 = 'worker probe config'
   try { $j = $Json | ConvertFrom-Json -ErrorAction Stop } catch { throw (New-ListError "$at0 is not readable JSON ($($_.Exception.GetType().Name))") }
   if ($j -isnot [pscustomobject] -or $j.v -ne 1 -or $j.PSObject.Properties.Name -notcontains 'apps' -or ($null -ne $j.apps -and $j.apps -isnot [array])) { throw (New-ListError "$at0 has the wrong shape") }
-  $extra = @($j.PSObject.Properties.Name | Where-Object { $_ -notin 'v', 'apps' })
+  $extra = @($j.PSObject.Properties.Name | Where-Object { $_ -notin 'v', 'apps', 'serve' })
   if ($extra.Count) { throw (New-ListError "$at0 has fields the worker must not get") }
+  $servePresent = $j.PSObject.Properties.Name -contains 'serve'
+  if ($servePresent -and ($null -eq $j.serve -or $j.serve -isnot [array])) { throw (New-ListError "$at0 serve map has the wrong shape") }
+  $map = New-Object System.Collections.ArrayList; $sIdx = -1; $seenServe = @{}
+  try {
+    foreach ($s in @($j.serve | Where-Object { $null -ne $_ })) {
+      $sIdx++; $at = "$at0 serve entry ${sIdx}:"
+      if ($s -isnot [pscustomobject]) { throw (New-ListError "$at not an object") }
+      if (@($s.PSObject.Properties.Name | Where-Object { $_ -notin 'address', 'port', 'target', 'tlsHost' }).Count) { throw (New-ListError "$at has fields the worker must not get") }
+      $ip = $null
+      if ($s.address -isnot [string] -or -not [Net.IPAddress]::TryParse($s.address, [ref]$ip) -or $s.address -notmatch '^(\d{1,3}(\.\d{1,3}){3}|[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*)$') { throw (New-ListError "$at address must be an IP address") }
+      if ($ip.Equals([Net.IPAddress]::Any) -or $ip.Equals([Net.IPAddress]::IPv6Any)) { throw (New-ListError "$at address must not be a wildcard") }
+      if ($s.port -isnot [int] -and $s.port -isnot [long]) { throw (New-ListError "$at port must be a number") }
+      $port = [int]$s.port
+      if ($port -lt 1 -or $port -gt 65535) { throw (New-ListError "$at port out of range") }
+      if ($s.target -isnot [string] -or $s.target -notmatch '^(127\.0\.0\.1|localhost|\[::1\]):(\d{1,5})$') { throw (New-ListError "$at target must be a local address and port") }
+      $tHost = $Matches[1]; $tPort = [int]$Matches[2]
+      if ($tPort -lt 1 -or $tPort -gt 65535) { throw (New-ListError "$at target port out of range") }
+      $tls = ''
+      if ($s.PSObject.Properties.Name -contains 'tlsHost') {
+        if ($s.tlsHost -isnot [string] -or ($s.tlsHost -and $s.tlsHost -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$')) { throw (New-ListError "$at tlsHost must be a host name") }
+        $tls = $s.tlsHost
+      }
+      $addr = $ip.ToString()
+      $key = "$($addr.ToLowerInvariant())|$port"
+      if ($seenServe.ContainsKey($key)) { throw (New-ListError "$at address and port listed twice") }
+      $seenServe[$key] = 1
+      [void]$map.Add([pscustomobject]@{ Address = $addr; Port = $port; Target = "${tHost}:$tPort"; TlsHost = $tls; ProxyPort = $tPort })
+    }
+  } catch {
+    if ($_.Exception.Data['museListError']) { throw }
+    throw (New-ListError "$at0 serve entry ${sIdx}: invalid value ($($_.Exception.GetType().Name))")
+  }
   $out = New-Object System.Collections.ArrayList; $idx = -1
   try {
     foreach ($a in @($j.apps | Where-Object { $null -ne $_ })) {
@@ -1182,7 +1315,7 @@ function ConvertFrom-WorkerProbeConfig([string]$Json) {
     if ($_.Exception.Data['museListError']) { throw }
     throw (New-ListError "$at0 app ${idx}: invalid value ($($_.Exception.GetType().Name))")
   }
-  [pscustomobject]@{ Entries = $out.ToArray() }
+  [pscustomobject]@{ Entries = $out.ToArray(); ServeMap = $map.ToArray(); ServeMapPresent = [bool]$servePresent }
 }
 
 # Owner side, for every text that leaves the installer (console, result file, evidence): each denyPaths entry becomes
@@ -1414,25 +1547,164 @@ function ConvertFrom-NetView([string]$Text) {
     if ($l -match '^\S') { $pending = $l.TrimEnd() }
   }
 }
-# The owner lists the shares (Get-SmbShare) and passes them as "share|<name>"; the worker tries each (except IPC$) and
-# must be DENIED. Only default admin shares may exist.
-function Get-ShareVerdicts([string[]]$Shares, [scriptblock]$Probe = { param($unc) Test-ReadAccess -Path $unc }) {
-  foreach ($n in @($Shares)) {
-    if ($n -notmatch '^(ADMIN\$|IPC\$|[A-Za-z]\$|print\$)$') { "SHARE-NONDEFAULT $n" }
-    if ($n -eq 'IPC$') { continue }
-    $r = & $Probe "\\localhost\$n"
-    if ($r -eq 'DENIED') { "SHARE-DENIED $n" } elseif ($r -eq 'OPEN') { "SHARE-OPEN $n" } else { "SHARE-ERROR $n" }
+# The owner lists the shares (Get-SmbShare) and passes them as "share|<name>"; the worker tries each (except IPC$).
+# Only default admin shares may exist (ADMIN$, IPC$, <drive>$, print$); any other share = SHARE-NONDEFAULT (FAIL).
+# The old rule ("every default share must be DENIED at its root") could never pass on a Windows client SKU: the default
+# admin shares' share permissions include NT AUTHORITY\INTERACTIVE Full, so the worker lists \\localhost\C$. A deny of
+# network logon for the worker does not change that (tested 2026-12-14: still OPEN). NTFS still applies through the share,
+# so B2 (2026-12-14) proves the share gives nothing beyond local access instead:
+#  - a share DENIED at its root on every host form passes as before (SHARE-DENIED <name>);
+#  - a default share that is reachable on any host form (\\localhost, \\127.0.0.1, \\<this PC's name>) must deny, on EVERY
+#    reachable host form, every owner path of the local probe list mapped to it (X:\... via X$, %SystemRoot%\... via
+#    ADMIN$, the print driver folder via print$), with the same kind of access as locally (folder list, file read, file
+#    write), AND folder write (Test-DirWriteAccess: add-file and add-subfolder rights on the folder, nothing created) on
+#    each "sharewrite|" folder (the worker's whole program folder C:\ProgramData\MuseOps\<PC>, C:\Windows, the owner's
+#    profile). Then SHARE-LOCAL-ONLY <name> paths=<n> writes=<n>. One OPEN or ERROR fails
+#    (SHARE-PATH-OPEN / SHARE-PATH-ERROR / SHARE-WRITE-OPEN / SHARE-WRITE-ERROR, naming the LOCAL path so the owner side
+#    can hide private ones with Hide-ListContent, and the host form as localhost / 127.0.0.1 / pcname);
+#  - SHARE-PATHS-TRIED <n> of <m> and SHARE-WRITES-TRIED <n> of <m> count the distinct paths tried through a reachable
+#    share; with any share reachable, fewer than the local list (m) fails (SHARE-PATHS-SHORT, and Get-SharePathProblems
+#    on the owner side against the owner's own count).
+$ShareHostLabels = @('localhost', '127.0.0.1', 'pcname')
+
+# The UNC form of local path $Path through share $Share on host $HostName, or $null when the share does not cover it.
+function Get-ShareUncPath([string]$Path, [string]$Share, [string]$HostName, [string]$SystemRoot = $env:SystemRoot) {
+  if (-not $Path -or $Path -notmatch '^[A-Za-z]:\\') { return $null }
+  $under = { param($root) $r = $root.TrimEnd('\')
+    if ($Path.TrimEnd('\') -ieq $r) { return '' }
+    if ($Path.StartsWith("$r\", [StringComparison]::OrdinalIgnoreCase)) { return $Path.Substring($r.Length + 1) }
+    return $null }
+  $rest = $null
+  if ($Share -match '^([A-Za-z])\$$') { $rest = & $under "$($Matches[1]):\" }
+  elseif ($Share -eq 'ADMIN$' -and $SystemRoot) { $rest = & $under $SystemRoot }
+  elseif ($Share -eq 'print$' -and $SystemRoot) { $rest = & $under "$($SystemRoot.TrimEnd('\'))\System32\spool\drivers" }
+  if ($null -eq $rest) { return $null }
+  if ($rest) { "\\$HostName\$Share\$rest" } else { "\\$HostName\$Share" }
+}
+
+# Folder write through a path, WITHOUT creating anything (PR #75 review): the folder itself is opened twice with
+# CreateFileW, OPEN_EXISTING + FILE_FLAG_BACKUP_SEMANTICS, asking first for FILE_ADD_FILE (0x2), then for
+# FILE_ADD_SUBDIRECTORY (0x4); each handle is closed at once. Access denied (5) = DENIED, success = OPEN, anything else
+# = ERROR. Either right granted = OPEN. (Creating a test file would write, and would wrongly read DENIED on a folder that
+# allows adding but not deleting.) Control: the worker's own profile folder must come out OPEN.
+if (-not ('MuseDirOpen' -as [type])) {
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class MuseDirOpen {
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr h);
+  // 0 = the folder opened with 'access' (handle closed at once); otherwise the Win32 error.
+  public static int Open(string path, uint access) {
+    IntPtr h = CreateFileW(path, access, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+    if (h == new IntPtr(-1)) { return Marshal.GetLastWin32Error(); }
+    CloseHandle(h); return 0;
   }
+}
+'@
+}
+function Get-DirOpenClass([int]$Code) { if ($Code -eq 0) { 'OPEN' } elseif ($Code -eq 5) { 'DENIED' } else { "ERROR Win32-$Code" } }
+function Test-DirWriteAccess([string]$Path, [scriptblock]$Open = { param($p, $a) [MuseDirOpen]::Open($p, $a) }) {
+  try { $f = Get-DirOpenClass ([int](& $Open $Path 0x2)); $d = Get-DirOpenClass ([int](& $Open $Path 0x4)) }
+  catch { $inner = $_.Exception; while ($inner.InnerException) { $inner = $inner.InnerException }; return "ERROR $($inner.GetType().Name)" }
+  if ($f -eq 'OPEN' -or $d -eq 'OPEN') { return 'OPEN' }
+  if ($f -eq 'DENIED' -and $d -eq 'DENIED') { return 'DENIED' }
+  return "ERROR add-file=$f add-subdir=$d"
+}
+
+# -Probe: param($unc, $kind) with kind dir | file | write | dirwrite; returns OPEN, DENIED or ERROR ... (injectable for tests).
+# -Paths: the local owner-path probe lines (<dir>, file|<path>, write|<path>); -WriteDirs: the folders for the write check.
+# -HostNames: the host forms, in the order of $ShareHostLabels.
+function Get-ShareVerdicts([string[]]$Shares,
+  [scriptblock]$Probe = { param($unc, $kind = 'dir') switch ($kind) { 'file' { Test-ReadAccess -Path $unc -File } 'write' { Test-WriteAccess -Path $unc } 'dirwrite' { Test-DirWriteAccess -Path $unc } default { Test-ReadAccess -Path $unc } } },
+  [string[]]$Paths = @(), [string[]]$WriteDirs = @(), [string[]]$HostNames = @('localhost', '127.0.0.1', $env:COMPUTERNAME), [string]$SystemRoot = $env:SystemRoot) {
+  $items = @(foreach ($p in @($Paths | Where-Object { $_ })) {
+    if ($p.StartsWith('file|')) { [pscustomobject]@{ Path = $p.Substring(5); Kind = 'file' } }
+    elseif ($p.StartsWith('write|')) { [pscustomobject]@{ Path = $p.Substring(6); Kind = 'write' } }
+    else { [pscustomobject]@{ Path = $p; Kind = 'dir' } }
+  })
+  $writes = @($WriteDirs | Where-Object { $_ })
+  $triedPaths = @{}; $triedWrites = @{}; $reachable = $false
+  $label = { param($i) if ($i -lt $ShareHostLabels.Count) { $ShareHostLabels[$i] } else { "host$i" } }
+  foreach ($n in @($Shares)) {
+    $default = $n -match '^(ADMIN\$|IPC\$|[A-Za-z]\$|print\$)$'
+    if (-not $default) { "SHARE-NONDEFAULT $n" }
+    if ($n -eq 'IPC$') { continue }
+    $open = @(); $err = @()
+    for ($i = 0; $i -lt $HostNames.Count; $i++) {
+      $r = & $Probe "\\$($HostNames[$i])\$n" 'dir'
+      if ($r -eq 'OPEN') { $open += $i } elseif ($r -ne 'DENIED') { $err += $i }
+    }
+    if ($err.Count) { "SHARE-ERROR $n $(@($err | ForEach-Object { & $label $_ }) -join ',')" }
+    if (-not $open.Count) { if (-not $err.Count) { "SHARE-DENIED $n" }; continue }
+    if (-not $default) { "SHARE-OPEN $n"; continue }
+    # A reachable default share: it may give no more than local access.
+    $reachable = $true
+    "SHARE-REACHABLE $n hosts=$(@($open | ForEach-Object { & $label $_ }) -join ',')"
+    $fail = $err.Count -gt 0; $np = 0; $nw = 0
+    foreach ($it in $items) {
+      $any = $false
+      foreach ($i in $open) {
+        $unc = Get-ShareUncPath $it.Path $n $HostNames[$i] $SystemRoot
+        if ($null -eq $unc) { continue }
+        $any = $true
+        $r = & $Probe $unc $it.Kind
+        if ($r -eq 'OPEN') { "SHARE-PATH-OPEN $n $(& $label $i) $($it.Kind) $($it.Path)"; $fail = $true }
+        elseif ($r -ne 'DENIED') { "SHARE-PATH-ERROR $n $(& $label $i) $($it.Kind) $($it.Path) ($r)"; $fail = $true }
+      }
+      if ($any) { $np++; $triedPaths["$($it.Kind)|$($it.Path)"] = 1 }
+    }
+    foreach ($w in $writes) {
+      $any = $false
+      foreach ($i in $open) {
+        $unc = Get-ShareUncPath $w $n $HostNames[$i] $SystemRoot
+        if ($null -eq $unc) { continue }
+        $any = $true
+        $r = & $Probe $unc 'dirwrite'
+        if ($r -eq 'OPEN') { "SHARE-WRITE-OPEN $n $(& $label $i) $w"; $fail = $true }
+        elseif ($r -ne 'DENIED') { "SHARE-WRITE-ERROR $n $(& $label $i) $w ($r)"; $fail = $true }
+      }
+      if ($any) { $nw++; $triedWrites[$w] = 1 }
+    }
+    if (-not $fail) { "SHARE-LOCAL-ONLY $n paths=$np writes=$nw" }
+  }
+  $pk = @($items | ForEach-Object { "$($_.Kind)|$($_.Path)" } | Sort-Object -Unique).Count
+  $wk = @($writes | Sort-Object -Unique).Count
+  "SHARE-PATHS-TRIED $($triedPaths.Count) of $pk"
+  "SHARE-WRITES-TRIED $($triedWrites.Count) of $wk"
+  if ($reachable -and ($triedPaths.Count -lt $pk -or $triedWrites.Count -lt $wk -or $pk -lt 1 -or $wk -lt 1)) { "SHARE-PATHS-SHORT paths=$($triedPaths.Count)/$pk writes=$($triedWrites.Count)/$wk" }
 }
 # As the worker: the owner's share list is probed; `net view \\localhost /all` must also enumerate (exit 0, PC1 B1), and any
 # share it shows that the owner did not list is probed too.
-function Test-WorkerShares([string[]]$OwnerShares, [scriptblock]$NetView = { $o = (& (Join-Path $env:SystemRoot 'System32\net.exe') view '\\localhost' /all 2>&1 | Out-String); @{ Exit = $LASTEXITCODE; Text = $o } }, [scriptblock]$Probe = { param($unc) Test-ReadAccess -Path $unc }) {
+function Test-WorkerShares([string[]]$OwnerShares, [scriptblock]$NetView = { $o = (& (Join-Path $env:SystemRoot 'System32\net.exe') view '\\localhost' /all 2>&1 | Out-String); @{ Exit = $LASTEXITCODE; Text = $o } },
+  [scriptblock]$Probe = $null, [string[]]$Paths = @(), [string[]]$WriteDirs = @(), [string[]]$HostNames = @('localhost', '127.0.0.1', $env:COMPUTERNAME), [string]$SystemRoot = $env:SystemRoot) {
   $nv = & $NetView
   if ($nv.Exit -ne 0) { "SHARES-ENUM-FAILED net-view-exit=$($nv.Exit)" }
   $seen = @(ConvertFrom-NetView $nv.Text)
   $all = @(@($OwnerShares) + @($seen | Where-Object { @($OwnerShares) -notcontains $_ }) | Where-Object { $_ })
-  Get-ShareVerdicts $all $Probe
+  $va = @{ Shares = $all; Paths = $Paths; WriteDirs = $WriteDirs; HostNames = $HostNames; SystemRoot = $SystemRoot }
+  if ($Probe) { $va.Probe = $Probe }
+  Get-ShareVerdicts @va
   "SHARES-CHECKED $($all.Count)"
+}
+
+# Owner side (B2): problems with the worker's share lines. ALWAYS required (PR #75 review): exactly one
+# SHARE-PATHS-TRIED <n> of <m> and one SHARE-WRITES-TRIED <n> of <m> line, each <m> equal to the owner's own count
+# ($LocalCount = the local probe list, $WriteCount = the write folders). With any default share reachable, each <n> must
+# reach the owner's count too. A SHARE-LOCAL-ONLY line counts only with a SHARE-REACHABLE line for the same share.
+function Get-SharePathProblems([string[]]$Lines, [int]$LocalCount, [int]$WriteCount) {
+  $reach = @($Lines | Where-Object { $_ -like 'SHARE-REACHABLE *' })
+  foreach ($kind in @(@('PATHS', $LocalCount, 'owner paths'), @('WRITES', $WriteCount, 'write folders'))) {
+    $re = "^SHARE-$($kind[0])-TRIED (\d+) of (\d+)$"
+    $m = @($Lines | Where-Object { $_ -match $re })
+    if ($m.Count -ne 1) { "share check: $($m.Count) SHARE-$($kind[0])-TRIED lines (exactly one required)"; continue }
+    $null = $m[0] -match $re; $n = [int]$Matches[1]; $of = [int]$Matches[2]
+    if ($of -ne $kind[1]) { "share check: the worker had $of $($kind[2]), the owner listed $($kind[1])" }
+    if ($reach.Count -and ($n -lt $kind[1] -or $kind[1] -lt 1)) { "share check: $n $($kind[2]) tried through the shares, fewer than the $($kind[1]) tried locally" }
+  }
+  foreach ($l in @($Lines | Where-Object { $_ -like 'SHARE-LOCAL-ONLY *' })) {
+    $n = ($l -replace '^SHARE-LOCAL-ONLY (.+) paths=\d+ writes=\d+$', '$1')
+    if (-not @($reach | Where-Object { $_.StartsWith("SHARE-REACHABLE $n hosts=") }).Count) { "share check: SHARE-LOCAL-ONLY $n without SHARE-REACHABLE $n" }
+  }
 }
 
 # Owner side: the WSL VM's own addresses (`wsl hostname -I`), IPs only. None when WSL is absent or not running.
@@ -1452,11 +1724,15 @@ function Get-WslDiskImages([string]$OwnerProfile) {
 }
 
 # Admin side: the worker's (a)/(b)/(e) lines that must be present: one WSL-SCAN per address passed, the three CLI checks
-# DENIED, and SHARES-CHECKED.
+# DENIED, and SHARES-CHECKED. Each owner share (except IPC$) needs SHARE-DENIED <name>, or (B2) SHARE-LOCAL-ONLY <name> ...
+# when it is a reachable default share that denied every owner path and write folder.
 function Get-WorkerCheckMissing([string[]]$Lines, [string[]]$WslAddresses, [string[]]$Shares = @()) {
   foreach ($a in @($WslAddresses | Where-Object { $_ })) { if (-not @($Lines | Where-Object { $_ -like "WSL-SCAN $a ports=*" }).Count) { "WSL-SCAN $a" } }
   if (@($WslAddresses | Where-Object { $_ }).Count -and $Lines -notcontains 'WSL-SCAN-CONTROL found') { 'WSL-SCAN-CONTROL found' }
   foreach ($n in 'wsl-l', 'wsl-e', 'docker') { if (-not @($Lines | Where-Object { $_ -like "WSL-CLI-DENIED $n *" }).Count) { "WSL-CLI-DENIED $n" } }
   if (-not @($Lines | Where-Object { $_ -like 'SHARES-CHECKED *' }).Count) { 'SHARES-CHECKED' }
-  foreach ($n in @($Shares | Where-Object { $_ -and $_ -ne 'IPC$' })) { if ($Lines -notcontains "SHARE-DENIED $n") { "SHARE-DENIED $n" } }
+  foreach ($n in @($Shares | Where-Object { $_ -and $_ -ne 'IPC$' })) {
+    $localOnly = @($Lines | Where-Object { $_.StartsWith("SHARE-LOCAL-ONLY $n paths=") }).Count -and @($Lines | Where-Object { $_.StartsWith("SHARE-REACHABLE $n hosts=") }).Count
+    if ($Lines -notcontains "SHARE-DENIED $n" -and -not $localOnly) { "SHARE-DENIED or SHARE-LOCAL-ONLY $n" }
+  }
 }
