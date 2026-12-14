@@ -202,6 +202,8 @@ function Get-EffectiveAccessStrict([string]$Path, [string]$Sid, [string[]]$Trust
   try {
     foreach ($ace in (Get-Acl -LiteralPath $Path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
       if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+      # Only passing through (Synchronize and Traverse, nothing else) on a folder for a capability SID opens neither its list nor a file.
+      if ($ace.IdentityReference.Value -like 'S-1-15-3-*' -and [IO.Directory]::Exists($Path) -and -not ([long][int]$ace.FileSystemRights -band 0xFFFFFFFFL -band (-bnot 0x100020L))) { continue }
       if ("$($ace.AccessControlType)" -eq 'Allow' -and $ace.IdentityReference.Value -like 'S-1-15-*') { return "OPEN (capability SID $($ace.IdentityReference.Value) may apply)" }
     }
   } catch { return 'OPEN (ACL unreadable)' }
