@@ -488,13 +488,29 @@ try {
   # A: the local service targets, read here as the owner (it reads and checks `tailscale serve status`; the worker cannot).
   # The worker gets the tailnet part as the serve map in its reduced config and must probe every address and port in it;
   # the map is read back exactly as the worker will read it and compared with what the owner saw.
-  $lbTargets = $null; $serveMapProblems = @()
-  try { $lbTargets = @(Get-LoopbackMachineTargets -Ports (Get-AuthProbePorts $lcfg.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs)) }
-  catch { $serveMapProblems += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
+  # The listeners and the serve status are read ONCE here and used both to build the targets and for the independent map
+  # check (Get-ServeMapProblems -Serves/-TailscaleListeners), so an empty or short map cannot pass on a bad target list.
+  # Get-LoopbackMachineTargets returns its array as one object: assign it plainly, never inside @() (PR #75).
+  $lbTargets = $null; $serveMapProblems = @(); $lbPorts = @(Get-AuthProbePorts $lcfg.Entries); $ownerServe = $null; $tsListeners = @()
+  try {
+    if ($lbPorts.Count) {
+      $lbListeners = @(Get-LoopbackListeners -Ports $lbPorts)
+      $tsListeners = @($lbListeners | Where-Object { $_.Owner -eq 'tailscaled' })
+      $serveJson = Get-TailscaleServeStatusJson
+      $ownerServe = Get-LoopbackServeInfo $serveJson
+    } else { $lbListeners = @(); $serveJson = '{}' }
+    $lbTargets = Get-LoopbackMachineTargets -Ports $lbPorts -Always (@($LoopbackAlwaysAddresses) + $wslAddrs) -Listeners $lbListeners -ServeStatusJson $serveJson
+  } catch { $serveMapProblems += "could not list the local service listeners: $($_.Exception.GetType().Name)" }
   $serveMap = if ($null -ne $lbTargets) { Get-WorkerServeMap $lbTargets } else { $null }
   $workerCfg = ConvertTo-WorkerProbeConfig $lcfg $serveMap
-  try { $back = ConvertFrom-WorkerProbeConfig $workerCfg; if ($null -ne $lbTargets) { $serveMapProblems += @(Get-ServeMapProblems $back.ServeMap $lbTargets $back.ServeMapPresent) } }
-  catch { $serveMapProblems += "the worker's reduced config fails its own check: $($_.Exception.Message)" }
+  try {
+    $back = ConvertFrom-WorkerProbeConfig $workerCfg
+    if ($null -ne $lbTargets) {
+      $smArgs = @{ Map = $back.ServeMap; Targets = $lbTargets; MapPresent = $back.ServeMapPresent; TailscaleListeners = $tsListeners; AppPorts = $lbPorts }
+      if ($ownerServe) { $smArgs.Serves = $ownerServe.Serves; $smArgs.ServeError = $ownerServe.Error }
+      $serveMapProblems += @(Get-ServeMapProblems @smArgs)
+    }
+  } catch { $serveMapProblems += "the worker's reduced config fails its own check: $($_.Exception.Message)" }
   # The worker's local-service probe gets only the reduced config (no identity value, no denyPaths), as one line.
   $proofInput = @($probe) + @($wslAddrs | ForEach-Object { "wsl|$_" }) + @($ownerShares | ForEach-Object { "share|$_" }) + @($shareWrites | ForEach-Object { "sharewrite|$_" }) + @("loopback|$workerCfg")
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the

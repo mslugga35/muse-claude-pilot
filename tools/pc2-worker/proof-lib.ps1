@@ -779,6 +779,9 @@ function Get-LoopbackTargets {
 # Ok is $false when the owner could not read the serve status: the map is then left out, and both sides fail.
 function Get-WorkerServeMap([object[]]$Targets) {
   if (@($Targets | Where-Object { "$($_.Error)" -like 'tailscale-serve-status-unreadable*' }).Count) { return [pscustomobject]@{ Ok = $false; Entries = @() } }
+  # A malformed list (an entry that is not a target, e.g. an array nested by @()) gives no map at all, never a garbage entry;
+  # Get-ServeMapProblems reports it.
+  foreach ($t in @($Targets)) { if ($null -eq $t -or $t -is [array] -or $t.PSObject.Properties.Name -notcontains 'Address') { return [pscustomobject]@{ Ok = $false; Entries = @() } } }
   $e = @($Targets | Where-Object { $_.Via -eq 'serve' -and -not $_.Error } | ForEach-Object { [ordered]@{ address = "$($_.Address)"; port = [int]$_.Port; target = "$($_.Target)"; tlsHost = "$($_.TlsHost)" } })
   [pscustomobject]@{ Ok = $true; Entries = $e }
 }
@@ -786,8 +789,38 @@ function Get-WorkerServeMap([object[]]$Targets) {
 # Owner side: the map as the worker will read it (ConvertFrom-WorkerProbeConfig ... .ServeMap) against what the owner saw.
 # Every serve target of the owner must be in the map with the same target and TLS host, and the map holds nothing else.
 # A missing map while the owner has serve targets, or an owner serve status it could not read, is a problem too.
-function Get-ServeMapProblems([object[]]$Map, [object[]]$Targets, [bool]$MapPresent = $true) {
+# Independent of $Targets (PR #75: a target list nested by @() made an empty map look fine): with -Serves (the serve
+# entries the owner read, ConvertFrom-TailscaleServeStatus), -ServeError, -TailscaleListeners (tailscaled listeners) and
+# -AppPorts, every serve that is on or proxies to an app port must have a tailscaled listener, and every such listener
+# address and port must be in the map. A malformed target list (an entry without Address/Port) is a problem itself.
+function Get-ServeMapProblems([object[]]$Map, [object[]]$Targets, [bool]$MapPresent = $true,
+  [object[]]$Serves = $null, [string]$ServeError = '', [object[]]$TailscaleListeners = @(), [int[]]$AppPorts = @()) {
   $Map = @($Map | Where-Object { $_ })
+  # Every target is checked, none skipped: an entry that is not a target object, or a target to probe (no Error) without
+  # a valid IP address and port 1-65535, is a failure.
+  $tn = -1
+  foreach ($t in @($Targets)) {
+    $tn++
+    if ($null -eq $t -or $t -is [array] -or $t.PSObject.Properties.Name -notcontains 'Address' -or $t.PSObject.Properties.Name -notcontains 'Port') { "the owner target list is malformed (entry $tn is not a target; nested array?)"; continue }
+    if ($t.Error) { continue }   # an error target (e.g. * 0) fails on its own: it can never get its LOOPBACK-CHECKED line
+    $ip = $null
+    if (-not ("$($t.Address)" -match '^(\d{1,3}(\.\d{1,3}){3}|[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*)$' -and [Net.IPAddress]::TryParse("$($t.Address)", [ref]$ip)) -or -not ("$($t.Port)" -match '^\d{1,5}$') -or [int]$t.Port -lt 1 -or [int]$t.Port -gt 65535) { "owner target $tn has no valid address and port" }
+  }
+  if ($null -ne $Serves -or $ServeError) {
+    $tsl = @($TailscaleListeners | Where-Object { $_ })
+    if ($ServeError -and $tsl.Count) { "the owner could not read the tailscale serve status ($ServeError) while tailscaled listens" }
+    $rel = @($Serves | Where-Object { $_ -and ($AppPorts -contains [int]$_.ProxyPort -or $AppPorts -contains [int]$_.Port) })
+    if ($rel.Count -and -not $Map.Count) { "the serve map is empty, but the serve status has $($rel.Count) serve(s) on or in front of the apps" }
+    elseif ($Map.Count -lt $rel.Count) { "the serve map has $($Map.Count) entries, fewer than the $($rel.Count) serve(s) the owner read" }
+    foreach ($port in @($rel | ForEach-Object { [int]$_.Port } | Sort-Object -Unique)) {
+      $on = @($tsl | Where-Object { [int]$_.Port -eq $port })
+      if (-not $on.Count) { "serve on port $port has no tailscaled listener" }
+      foreach ($l in $on) {
+        if ("$($l.Address)" -in '0.0.0.0', '::') { if (-not @($Map | Where-Object { [int]$_.Port -eq $port }).Count) { "serve map has no entry for port $port (wildcard listener)" }; continue }
+        if (-not @($Map | Where-Object { "$($_.Address)" -ieq "$($l.Address)" -and [int]$_.Port -eq $port }).Count) { "serve map lacks $($l.Address) $port (serve status)" }
+      }
+    }
+  }
   if (@($Targets | Where-Object { "$($_.Error)" -like 'tailscale-serve-status-unreadable*' }).Count) { 'the owner could not read the tailscale serve status' }
   $want = @($Targets | Where-Object { $_.Via -eq 'serve' -and -not $_.Error })
   if (-not $MapPresent) { if ($want.Count) { 'the worker config has no serve map' }; return }
@@ -993,12 +1026,20 @@ function Get-LoopbackServeInfo([string]$Json) {
 }
 
 # Everything the proof needs from this machine, for Test-LoopbackPorts (as the worker) and worker-identity.ps1 (as admin).
-function Get-LoopbackMachineTargets([int[]]$Ports = $LoopbackPorts, [string[]]$Always = $LoopbackAlwaysAddresses) {
+# Listeners, local addresses and the serve status text are injectable (tests); by default they come from this machine.
+# CONVENTION (bug class "comma-return wrapped again by @()", PR #75): this function, Get-LoopbackTargets, Get-LoopbackPlan,
+# ConvertFrom-TailscaleServeStatus and Read-LoopbackAllowlist return their array as ONE object (,$array). Assign them
+# plainly ($t = Get-LoopbackMachineTargets ...); never wrap the call in @(), which nests the array inside a 1-element array.
+function Get-LoopbackMachineTargets([int[]]$Ports = $LoopbackPorts, [string[]]$Always = $LoopbackAlwaysAddresses,
+  [object[]]$Listeners = $null, [string[]]$LocalIPv4 = $null, [string[]]$LocalIPv6 = $null, [string]$ServeStatusJson = '<machine>') {
   if (-not @($Ports).Count) { return ,@() }
-  $v4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
-  $v6 = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" })
-  $si = Get-LoopbackServeInfo (Get-TailscaleServeStatusJson)
-  Get-LoopbackTargets -Ports $Ports -Listeners (Get-LoopbackListeners -Ports $Ports) -LocalIPv4 $v4 -LocalIPv6 $v6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always
+  $v4 = if ($null -ne $LocalIPv4) { $LocalIPv4 } else { @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
+  $v6 = if ($null -ne $LocalIPv6) { $LocalIPv6 } else { @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | ForEach-Object { "$($_.IPAddress)" }) }
+  if ($ServeStatusJson -eq '<machine>') { $ServeStatusJson = Get-TailscaleServeStatusJson }
+  if ($null -eq $Listeners) { $Listeners = Get-LoopbackListeners -Ports $Ports }
+  $si = Get-LoopbackServeInfo $ServeStatusJson
+  $t = Get-LoopbackTargets -Ports $Ports -Listeners $Listeners -LocalIPv4 $v4 -LocalIPv6 $v6 -Serves $si.Serves -ServeStatusError $si.Error -Always $Always
+  return ,$t
 }
 
 # Proof lines for every address bound to the ports and every tailscale serve that fronts the apps. Listeners, addresses

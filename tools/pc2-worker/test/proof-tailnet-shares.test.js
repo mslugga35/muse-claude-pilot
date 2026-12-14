@@ -234,11 +234,121 @@ test('A wiring: the worker uses the map and never the serve status; the owner ha
   assert.doesNotMatch(pr, /Get-TailscaleServeStatusJson|tailscale\.exe|& \$?tailscale/i, 'the worker reads the tailscale serve status');
   const ws = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
   assert.match(ws, /\$serveMap = if \(\$null -ne \$lbTargets\) \{ Get-WorkerServeMap \$lbTargets \}/);
-  assert.match(ws, /Get-ServeMapProblems \$back\.ServeMap \$lbTargets \$back\.ServeMapPresent/);
+  assert.match(ws, /\$smArgs = @\{ Map = \$back\.ServeMap; Targets = \$lbTargets; MapPresent = \$back\.ServeMapPresent; TailscaleListeners = \$tsListeners; AppPorts = \$lbPorts \}/);
+  assert.match(ws, /\$smArgs\.Serves = \$ownerServe\.Serves; \$smArgs\.ServeError = \$ownerServe\.Error/, 'the independent serve-status check is wired');
   assert.match(ws, /\$bad \+= @\(\$serveMapProblems\)/);
   assert.match(ws, /Get-LoopbackMissing \$lines \$lbTargets/);
   // The targets are listed BEFORE the proof input is built (the map comes from them).
-  assert.ok(ws.indexOf('$lbTargets = @(Get-LoopbackMachineTargets') < ws.indexOf('$proofInput = '), 'targets must be listed before the proof input');
+  const at = ws.indexOf('$lbTargets = Get-LoopbackMachineTargets ');
+  assert.ok(at > 0 && at < ws.indexOf('$proofInput = '), 'targets must be listed (plainly, no @()) before the proof input');
+});
+
+// Bug class "comma-return wrapped again by @()" (PR #75): a function that returns ,$array must never be called inside @().
+const COMMA_FUNCS = ['Get-LoopbackMachineTargets', 'Get-LoopbackTargets', 'Get-LoopbackPlan', 'ConvertFrom-TailscaleServeStatus', 'Read-LoopbackAllowlist'];
+test('bug class: no comma-return function is wrapped in @() anywhere in tools/pc2-worker', async () => {
+  const { readdirSync: ls } = await import('node:fs');
+  const dir = join(here, '..');
+  const lib = readFileSync(join(dir, 'proof-lib.ps1'), 'utf8');
+  // The list above is complete: every function in proof-lib.ps1 with a "return ," is in it.
+  const found = lib.split(/^(?=function )/m).filter((c) => /^function [\w-]+/.test(c) && /return ,/.test(c)).map((c) => c.match(/^function ([\w-]+)/)[1]);
+  for (const f of found) assert.ok(COMMA_FUNCS.includes(f), `${f} returns ,$array but is not in COMMA_FUNCS`);
+  for (const f of ls(dir).filter((n) => n.endsWith('.ps1'))) {
+    const src = readFileSync(join(dir, f), 'utf8');
+    for (const fn of COMMA_FUNCS) assert.doesNotMatch(src, new RegExp(`@\\(\\s*\\(?\\s*${fn}\\b`), `${f} wraps ${fn} in @()`);
+  }
+});
+
+// The wrap error looks different for 0, 1 and 2 listeners (@() of ,@() / of a 1-element / of a 2-element array).
+test('A real chain with 0, 1 and 2 tailnet listeners: N targets, a full map, no problem; the @() wrap is caught each time', { skip, timeout: 60000 }, async () => {
+  const one = `[pscustomobject]@{ Address = '${V4}'; Port = 3010; Owner = 'tailscaled' }`;
+  const two = `${one}, [pscustomobject]@{ Address = '${V6}'; Port = 3010; Owner = 'tailscaled' }`;
+  const serve = JSON.stringify({ TCP: { 3010: { TCPForward: '127.0.0.1:3010' } } });
+  for (const [n, lst, json] of [[0, '', '{}'], [1, one, serve], [2, two, serve]]) {
+    const r = await ps(`
+$l = @(${lst})
+$t = Get-LoopbackMachineTargets -Ports 3010 -Always @() -Listeners $l -LocalIPv4 @() -LocalIPv6 @() -ServeStatusJson $env:SERVE
+"N $(@($t).Count) $(@($t | Where-Object { $_ -isnot [array] -and $_.PSObject.Properties.Name -contains 'Address' }).Count)"
+$m = Get-WorkerServeMap $t
+$line = ConvertTo-WorkerProbeConfig ([pscustomobject]@{ Entries = @([pscustomobject]@{ AuthProbe = $true; Ports = @(3010); LoginStatus = @(); DataRoutes = @('/v1/things'); HealthPaths = @(); Markers = 'zebra-file' }) }) $m
+$b = ConvertFrom-WorkerProbeConfig $line
+"M $($m.Ok) $(@($b.ServeMap).Count)"
+$ts = @($l | Where-Object { $_ -and $_.Owner -eq 'tailscaled' })
+"P $(@(Get-ServeMapProblems -Map $b.ServeMap -Targets $t -MapPresent $b.ServeMapPresent -Serves (Get-LoopbackServeInfo $env:SERVE).Serves -TailscaleListeners $ts -AppPorts 3010) -join ' | ')"
+$w = @(Get-LoopbackMachineTargets -Ports 3010 -Always @() -Listeners $l -LocalIPv4 @() -LocalIPv6 @() -ServeStatusJson $env:SERVE)
+$wm = Get-WorkerServeMap $w
+"W $(@(Get-ServeMapProblems -Map @($wm.Entries | ForEach-Object { [pscustomobject]@{ Address = $_.address; Port = $_.port; Target = $_.target; TlsHost = $_.tlsHost } }) -Targets $w -Serves (Get-LoopbackServeInfo $env:SERVE).Serves -TailscaleListeners $ts -AppPorts 3010) -join ' | ')"
+`, { SERVE: json });
+    assert.equal(r.status, 0, `${n}: ${r.err}`);
+    assert.ok(r.lines.includes(`N ${n} ${n}`), `${n} listeners:\n${r.out}`);
+    assert.ok(r.lines.includes(`M True ${n}`), `${n} listeners:\n${r.out}`);
+    assert.ok(r.lines.includes('P '), `${n} listeners:\n${r.out}`);
+    // The wrapped list: always one bogus entry, flagged as malformed; with a serve, the empty map is flagged too.
+    const w = r.lines.find((l) => l.startsWith('W ')) ?? '';
+    assert.match(w, /target list is malformed \(entry 0/, `${n} listeners, wrapped:\n${r.out}`);
+    if (n) assert.match(w, /the serve map is empty, but the serve status has 1 serve|serve map lacks/, `${n} listeners, wrapped:\n${r.out}`);
+  }
+});
+
+test('A: an owner target without a valid address and port is a failure, never skipped', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+$t = @([pscustomobject]@{ Address = '127.0.0.1'; Port = 3010; Error = ''; Via = '' }, [pscustomobject]@{ Address = 'not-an-ip'; Port = 3010; Error = ''; Via = 'serve' },
+  [pscustomobject]@{ Address = '${V4}'; Port = 0; Error = ''; Via = 'serve' }, [pscustomobject]@{ Address = '*'; Port = 0; Error = 'tailscale-serve-status-unreadable x'; Via = '' })
+@(Get-ServeMapProblems -Map @() -Targets $t) -join ' | '
+`);
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /owner target 1 has no valid address and port/);
+  assert.match(r.out, /owner target 2 has no valid address and port/);
+  assert.doesNotMatch(r.out, /owner target 0 /);
+  assert.match(r.out, /could not read the tailscale serve status/);
+});
+
+test('A real chain: Get-LoopbackMachineTargets -> Get-WorkerServeMap -> ConvertTo-WorkerProbeConfig gives N targets and the full map', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+$t = Get-LoopbackMachineTargets -Ports 3010,3030 -Always @('127.0.0.1', '::1') -Listeners ${LISTENERS} -LocalIPv4 @() -LocalIPv6 @() -ServeStatusJson $env:SERVE
+"N $($t.Count) $(@($t | Where-Object { $_.PSObject.Properties.Name -contains 'Address' }).Count)"
+$m = Get-WorkerServeMap $t
+"M $($m.Ok) $(@($m.Entries).Count)"
+$line = ConvertTo-WorkerProbeConfig ([pscustomobject]@{ Entries = @([pscustomobject]@{ AuthProbe = $true; Ports = @(3010, 3030); LoginStatus = @(); DataRoutes = @('/v1/things'); HealthPaths = @(); Markers = 'zebra-file' }) }) $m
+$b = ConvertFrom-WorkerProbeConfig $line
+"B $($b.ServeMapPresent) $(@($b.ServeMap).Count)"
+"P $(@(Get-ServeMapProblems -Map $b.ServeMap -Targets $t -MapPresent $b.ServeMapPresent -Serves (Get-LoopbackServeInfo $env:SERVE).Serves -TailscaleListeners @(${LISTENERS} | Where-Object { $_.Owner -eq 'tailscaled' }) -AppPorts 3010,3030).Count)"
+# The bug itself: wrapping the call in @() nests the array, and the target list is then flagged as malformed.
+$bad = @(Get-LoopbackMachineTargets -Ports 3010,3030 -Always @() -Listeners ${LISTENERS} -LocalIPv4 @() -LocalIPv6 @() -ServeStatusJson $env:SERVE)
+"W $($bad.Count) $(@(Get-ServeMapProblems -Map @() -Targets $bad) -join ' | ')"
+# No ports: an empty list, not a nested one.
+$e = Get-LoopbackMachineTargets -Ports @()
+"E $(@($e).Count)"
+`, { SERVE: SERVE_STATUS });
+  assert.equal(r.status, 0, r.err);
+  // 2 always-addresses x 2 ports + 4 tailnet targets.
+  assert.ok(r.lines.includes('N 8 8'), r.out);
+  assert.ok(r.lines.includes('M True 4'), r.out);
+  assert.ok(r.lines.includes('B True 4'), r.out);
+  assert.ok(r.lines.includes('P 0'), r.out);
+  assert.ok(r.lines.some((l) => l.startsWith('W 1 ') && l.includes('target list is malformed')), r.out);
+  assert.ok(r.lines.includes('E 0'), r.out);
+});
+
+test('A independent check: a tailnet serve on the machine with an empty or short map fails, whatever the target list says', { skip, timeout: 60000 }, async () => {
+  const r = await ps(`
+$serves = (Get-LoopbackServeInfo $env:SERVE).Serves
+$ts = @(${LISTENERS} | Where-Object { $_.Owner -eq 'tailscaled' })
+$c = { param($json) $b = ConvertFrom-WorkerProbeConfig $json; @(Get-ServeMapProblems -Map $b.ServeMap -Targets @() -MapPresent $b.ServeMapPresent -Serves $serves -TailscaleListeners $ts -AppPorts 3010,3030) -join ' | ' }
+"EMPTY $(& $c $env:CFG_empty)"
+"SHORT $(& $c $env:CFG_short)"
+"FULL $(& $c $env:CFG_full)"
+"NOLISTENER $(@(Get-ServeMapProblems -Map @() -Targets @() -Serves $serves -TailscaleListeners @() -AppPorts 3010) -join ' | ')"
+"UNREADABLE $(@(Get-ServeMapProblems -Map @() -Targets @() -Serves @() -ServeError 'unreadable' -TailscaleListeners $ts -AppPorts 3010) -join ' | ')"
+`, { SERVE: SERVE_STATUS, CFG_empty: cfg([]), CFG_short: cfg([entry(V4, 3010), entry(V4, 3030), entry(V6, 3010)]), CFG_full: cfg(FULL) });
+  assert.equal(r.status, 0, r.err);
+  const line = (k) => r.lines.find((l) => l.startsWith(`${k} `)) ?? `${k} `;
+  assert.match(line('EMPTY'), /the serve map is empty, but the serve status has 2 serve\(s\)/);
+  for (const a of [V4, V6]) for (const p of [3010, 3030]) assert.ok(line('EMPTY').includes(`serve map lacks ${a} ${p} (serve status)`), r.out);
+  // (Targets are empty here, so the target comparison also reports the map entries as extra; only the serve-status part matters.)
+  assert.deepEqual(line('SHORT').slice(6).split(' | ').filter((x) => !x.startsWith('serve map has an extra entry')), [`serve map lacks ${V6} 3030 (serve status)`]);
+  assert.deepEqual(line('FULL').slice(5).split(' | ').filter((x) => x && !x.startsWith('serve map has an extra entry')), []);
+  assert.match(line('NOLISTENER'), /serve on port 3010 has no tailscaled listener/);
+  assert.match(line('UNREADABLE'), /could not read the tailscale serve status \(unreadable\) while tailscaled listens/);
 });
 
 // ---- B2: default admin shares are judged by what they reach ----------------------------------------------------------
