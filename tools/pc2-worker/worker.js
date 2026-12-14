@@ -14,7 +14,7 @@ import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { runTests } from './suite-client.js';
-import { authHealth } from './auth-health.js';
+import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
 import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
@@ -249,7 +249,7 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -261,6 +261,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // child, so that case keeps waiting for the full limit unless runGone proves that child is gone.
   const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home, now, uptimeImpl) });
   const running = !lock;
+  // Sign of life in Drive, next to the work and never in its way. During a long run the timer keeps it going: no other check runs then.
+  const beat = (busy) => Promise.resolve().then(() => devImpl.heartbeat?.({ home, configDir: configDir(home), machine: profile.machine, busy })).catch(() => log(home, 'HEARTBEAT', { outcome: 'FAILED' }));
+  const beating = cfg.reviewOnly && !running && !dryRun ? { now: beat(false), timer: setInterval(() => { beating.now = beat(true); }, 10 * 60000) } : null;
   let openRows = []; let boardRows = null; let boardIds = [];
   try {
     if (!paused && !running) {
@@ -408,6 +411,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
     if (lock) lock(); // acquireLock returns its release function
+    if (beating) { clearInterval(beating.timer); await beating.now; } // it has its own time limits
   }
 }
 
