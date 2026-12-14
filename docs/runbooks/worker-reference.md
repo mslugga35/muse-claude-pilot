@@ -32,7 +32,8 @@ There are no permission prompts in worker runs: a tool outside the list is refus
 
 ## 4. Install order on a new machine
 1. `preflight.ps1`, then `worker-identity.ps1 -Machine <PC> -DryRun`, then without `-DryRun` (administrator; the owner types the keys once).
-2. `isolation-remediate.ps1` with the machine's own list, then `install-drift-check.ps1` (administrator).
+2. `isolation-remediate.ps1 -Machine <PC> -Config <list>` shows what it would change; the same call with `-Apply` does it. Then
+   `install-drift-check.ps1 -Machine <PC>` (administrator).
 3. `setup-test-account.ps1` (administrator). It stays off until its proof passes.
 4. Add the worker's public key to the private changes repo, with write access there and nowhere else.
 5. Google Drive: the worker makes its own key (it cannot be exported) and writes the public certificate. The owner creates one service
@@ -64,6 +65,6 @@ PC1, 2026-12-14: passed live, except the restart (not run yet) and "failed tests
 | `GATE_BLOCKED` | access check failed or older than 3 hours | run the access check task, read its status file |
 | `BOARD_SIGNIN_SLOW` | processor at 100% | find the load; the worker continues by itself |
 | run ends `NO_BOARD` | Claude's 10 second limit for the sign-in helper was missed | retried after 16 minutes, stops after three |
-| `RUN_LOST` | the worker or the PC stopped during a task | nothing, it resumes after 10 minutes |
+| `RUN_LOST` | the worker or the PC stopped during a task | nothing. Old Claude process proven gone: it resumes after the normal gap, 10 minutes after the lost run started (about 11 in the drill). Not proven: after 2 hours |
 | `[SIGN-IN]` task on the board | a key expired or was removed | renew the one it names |
-| `CPU_BUSY` for long | too much else on the PC | it starts anyway after 12 minutes |
+| `CPU_BUSY` for long | too much else on the PC | it starts anyway after 6 minutes of waiting (PC1 profile) |
