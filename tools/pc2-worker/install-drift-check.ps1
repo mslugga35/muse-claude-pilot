@@ -1,5 +1,5 @@
-# Daily access-drift check for the isolation remediation (PR #42 review L3). Runs AS THE OWNER (no new privilege: an
-# interactive-token task, no stored password, only while the owner is signed in), once a day and at sign-in. It runs
+# Daily access-drift check for the isolation remediation (PR #42 review L3). Runs AS THE OWNER (no new privilege: no
+# stored password, no elevation; it also runs while nobody is signed in), every hour and at sign-in. Installing it needs an elevated shell. It runs
 # isolation-remediate.ps1 -Verify against the owner's local list; any drift (e.g. Codex re-granting access) makes the task
 # exit 1, and the existing Infra Monitor alerts on any failing scheduled task (Telegram, ntfy backup). No AI, no network.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\install-drift-check.ps1 -Machine PC1 [-Remove]
