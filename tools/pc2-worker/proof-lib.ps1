@@ -617,6 +617,20 @@ function Get-SelfTestVerdict($Events) {
 
 # Is a task principal (UserId) the worker account? Task Scheduler stores a local account as "user" or "MACHINE\user"; a suffix
 # match like "*user" would also accept "other-museops-pc2".
+# `git show <spec>` as UTF-8 text: the output is read as raw bytes and decoded as UTF-8, so the console code page of
+# Windows PowerShell 5.1 (which mangles every non-ASCII character) never touches it. Line ends are normalized to LF.
+# A failing git (missing object, no repo) throws with git's exit code and no output.
+function Get-GitShowUtf8([string]$Repo, [string]$Spec) {
+  $psi = New-Object Diagnostics.ProcessStartInfo
+  $psi.FileName = 'git'; $psi.Arguments = "-C `"$Repo`" show `"$Spec`""
+  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
+  $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding $false
+  $p = [Diagnostics.Process]::Start($psi)
+  $err = $p.StandardError.ReadToEndAsync(); $out = $p.StandardOutput.ReadToEnd(); $p.WaitForExit(); $null = $err.Result
+  if ($p.ExitCode -ne 0) { throw "git show failed (exit $($p.ExitCode))" }
+  return ($out -replace "`r`n", "`n").TrimEnd("`n")
+}
+
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
 
 # Legacy adoption (worker-identity.ps1 -Update, PC1 2026-12-15): PC1's worker was installed on 2026-12-10 under the task name
