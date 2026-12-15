@@ -646,6 +646,14 @@ function Get-TreeAcls([string]$Root) {
   foreach ($i in Get-ChildItem -LiteralPath $r -Recurse -Force) { $m[$i.FullName.Substring($r.Length + 1).ToLowerInvariant()] = (Get-Acl -LiteralPath $i.FullName).GetSecurityDescriptorSddlForm('Access') }
   return $m
 }
+# The same DACL can come back with its ACEs in another order (seen on PC1 2026-12-15: inherited ACEs re-propagated by
+# Set-Acl in a different order, same set). Normalized form: the header (D: plus flags such as P, AI) and the sorted ACE list.
+# Any added, removed or changed ACE, or a changed protection flag, still differs.
+function ConvertTo-NormalSddl([string]$Sddl) {
+  if ($Sddl -notmatch '^(D:[A-Z]*)(.*)$') { return $Sddl }
+  return $Matches[1] + '|' + ((@($Matches[2] -split '(?<=\))(?=\()' | Where-Object { $_ }) | Sort-Object) -join '')
+}
+function ConvertTo-NormalAclMap($Map) { $o = @{}; foreach ($k in @($Map.Keys)) { $o[$k] = ConvertTo-NormalSddl $Map[$k] }; return $o }
 function Compare-TreeHashes($A, $B) {
   $diff = @(foreach ($k in @($A.Keys) + @($B.Keys) | Sort-Object -Unique) { if ($A[$k] -ne $B[$k]) { $k } })
   return ,$diff
@@ -691,7 +699,7 @@ function Restore-WorkerBase([string]$Base, $Backup) {
   }
   $diff = Compare-TreeHashes $Backup.Hashes (Get-TreeHashes $Base)
   if ($diff.Count) { throw "$Base differs from the backup after the restore ($($diff.Count) files)." }
-  $aclDiff = Compare-TreeHashes $Backup.Acls (Get-TreeAcls $Base)
+  $aclDiff = Compare-TreeHashes (ConvertTo-NormalAclMap $Backup.Acls) (ConvertTo-NormalAclMap (Get-TreeAcls $Base))
   if ($aclDiff.Count) { throw "$Base has different permissions than before on $($aclDiff.Count) items after the restore." }
 }
 
