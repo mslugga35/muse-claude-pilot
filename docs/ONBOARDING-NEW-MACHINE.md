@@ -11,7 +11,7 @@ find out which step should have caught it.
 |---|---|
 | The owner at the machine once, for the keys and one admin window | Keys are typed by the owner and never pass through an agent |
 | Windows with an administrator account for the owner | The installer creates a standard worker account and a test account |
-| Node 20+, Git, Claude Code (see the version rule in section 9) | The worker runs `claude -p` |
+| Node 22.13+ (`engines`), Git, Claude Code (see the version rule in section 9) | The worker runs `claude -p` |
 | A private repo for patches, a board key, a Claude setup token, a Google service account for two status files | Section 3 of the reference lists what each may do |
 | Both lists that stay on the machine: `repos.json`, the isolation list, `drive.json` | They differ per machine and never go in this repo |
 
@@ -103,3 +103,12 @@ narrowest exception that names that one script, not a wider rule (L-042).
 ## 11. Where the proof lives
 Raw logs stay on the machine. The board (or an evidence file under `docs/`) carries the summary: what was run, the counts, the hash of
 the installed worker, what it does not show. "Committed", "installed" and "verified live" are three different words.
+
+## Traps seen on PC1 and PC2 (2026-12-15)
+- Listeners that move: a service that picks a new port at each start (containerd inside WSL, via wslrelay) fails the proof closed after a restart. List the exact port and regenerate the list, never a range for an app.
+- Windows services that listen without asking: Delivery Optimization (svchost 7680), the OneDrive sync service (::1:42050, still up when OneDrive is quit from the tray). Each needs a reviewed entry.
+- A busy machine fails the WSL port scan (timeouts). Stop test suites and dev servers first; run a read-only pre-flight of all listeners right before the install.
+- `-Update` and `-NoDenyList` do not check the deny list against the token. Check the token as the worker separately: 3 private repos outside the list must answer 404, one allowed repo 200, and `gh auth status` must show one account.
+- An idle check must count CLAIM_LOST and RUN_LEFT_OPEN as the end of a run, not only RUN_END.
+- Turning the weekly pace off does not remove the minimum gap between runs (MIN_GAP); leave 10 minutes after the last run before a timed test.
+- `worker.js` hashes differ between machines by line endings (CRLF vs LF); compare against the local checkout.

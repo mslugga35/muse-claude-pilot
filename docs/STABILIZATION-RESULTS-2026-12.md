@@ -11,6 +11,7 @@ pull request numbers or evidence files. Raw logs stay on the machines.
 | Isolation, PC2 | Proof as the worker: 302 of 302 paths denied, 0 open, 0 missing checks; effective-access check 19 as required, 0 not; test-account proof 476 paths and 170 ports, 0 problems | PC2 evidence files (12-15) |
 | Rollback | A failed proof on PC1 restored the old worker by itself, contents and permissions checked. A first update killed mid-run was restored by hand from the checked backup | PC1-08 evidence, run 1 and rerun 1 |
 | Update of a legacy worker | `-Update` adopts the old task, keeps `drive.json`, ends with `worker.js` equal to the reviewed commit | PR #80, PC1-08 rerun 2 |
+| Both workers on the same code | PC1 and PC2 run 6e1df0f. The `worker.js` hash differs by line endings only (PC1 checks out CRLF, PC2 LF): compare against the checkout's own file, or normalise first | PC1 run 10, PC2 update 16:24Z |
 | Token scope | As the worker: control repo 200, 3 denied private repos 404 on PC1; the same on PC2 with one keyring account | PC1-08 evidence; PC2 token check |
 | Failed tests keep a task open | A `[DEV]` task with failing tests stayed open and blocked, patch saved | task he92zr (live, PC1) |
 | Three unattended cycles, PC2 | Three consecutive tasks done by the worker with nobody touching it, chained by "after" | ledger ACC-8: e69ts6, hp6aqy, apnemr |
@@ -21,7 +22,7 @@ pull request numbers or evidence files. Raw logs stay on the machines.
 | Phone start with the owner's mode | A project started from the phone listens in the owner's permission mode; a connector read from that session raised no prompt | PC1-04 evidence file |
 | Monitor fail-closed | Missing or stale PC2 report counts as failing: 6 of 6 unit tests, plus a live test of a test copy with a TEST-tagged alert and recovery | B18 evidence file |
 | Worker-off alarm (simulated) | A TEST-tagged old value raised the alert and then the recovery, 15 to 25 minutes by simulation | item 18 alarm test evidence |
-| Power fix | After the AC settings changed, 37 minutes of CHECK lines with no gap over 110 seconds | PC2 post mjmksi |
+| Power fix | After the AC settings changed, 93 minutes with 62 CHECK lines and no gap over 181 seconds | PC2 post ppemaj |
 
 ## Not proven (do not claim)
 | Item | State |
@@ -35,7 +36,7 @@ pull request numbers or evidence files. Raw logs stay on the machines.
 | A new proof check on a machine it has not run on | Each check must run once, live and read-only, on every machine before an install depends on it. |
 | `[DEV]` live run since PC1's last update | One live failing-tests task was shown. A full passing-then-review run since the update was not repeated. |
 | Remote access to PC2 after a restart | Not available until the owner signs in (Tailscale starts after sign-in). The worker does not need it. |
-| Two workers claiming under one agent name | In the contended test only one worker won the claim (the other got CLAIM_LOST), but the winner did no work: its harness claimed and then the run claimed again under the same agent name, and the board refused. A fix and a re-run were still open at the time of writing. See L-041. |
+| Two workers claiming under one agent name | Contention was shown once (qigpy3: both started in the same second, one claim, the other CLAIM_LOST, nothing done twice). The winner then did no work (double claim, L-041). Fixed by #83 (5e295c8) and #85 (6e1df0f, assigned tasks, L-044). On the fixed code the winner works: g1vhrl, w69xng (shared queue, done with the claim token), twfpys, oxgzy0, ialpbx (assigned). A second same-second race on the fixed code was not shown: PC1 took its own assigned work first at both starts (by design), and the weekly cap stopped further tries. |
 | Worker stays up without a power plan | A machine with Modern Standby needs AC settings. On battery the worker still pauses. |
 | The worker runs a new Claude Code release | A freeze is in force. The release of 2026-12-14 changes how the config folder is loaded and was **not** tested with the workers. |
 
