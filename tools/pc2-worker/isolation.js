@@ -22,6 +22,16 @@ export function mentionsEmployer(text) {
   return EMPLOYER_PATTERNS.some((re) => re.test(s));
 }
 
+// A review of the guard's own code quotes its keyword list as regex literals (dhicy4, 12-15). In a board post, a regex literal
+// with flags inside backticks (`/sharepoint/i`) is code, not a reference to employer work, so it is left out of the check.
+// Only that form: a plain word, a path (no slash, colon or tilde in the body) or any text outside backticks still blocks.
+const CODE_SPAN = /```[\s\S]*?```|`[^`\n]*`/g;
+// The literal must stand alone (start of a token, flags end it): `/srv/formgen/i` or `~/dossier/i` are paths and still block.
+const REGEX_LITERAL = /(?<![^\s`,;([])\/[^/\s:~`]+\/[gimsuy]+(?![\w/\\.~:-])/g;
+export function withoutQuotedPatterns(text) {
+  return String(text || '').replace(CODE_SPAN, (span) => span.replace(REGEX_LITERAL, ' '));
+}
+
 /** True when a board task is employer / job-search work (title, details or any text field). */
 export function isEmployerTask(task) {
   if (!task || typeof task !== 'object') return false;
@@ -190,7 +200,8 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', 
   // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off), nor its
   // stored keys or the helper that reads the board key.
   if (/isolation(-settings)?\.js(on)?|guard\.js|board-headers|[\\/]+\.claude[\\/]+settings|disableAllHooks|muse-ops-worker[\\/]+(app|isolation|config|board-mcp|creds)/i.test(blob)) return { block: true, reason: 'isolation-guard: the worker may not change its guard or settings' };
-  if (mentionsEmployer(blob)) return { block: true, reason: 'isolation-guard: employer-isolated (WJG/Formgen/employer or job-search). This worker never touches that work; block the task with the note "employer-isolated: owner handles directly".' };
+  const checked = tool === 'mcp__crosswalk__post' ? withoutQuotedPatterns(JSON.stringify(p.tool_input ?? {})) + ' ' + tool : blob;
+  if (mentionsEmployer(checked)) return { block: true, reason: 'isolation-guard: employer-isolated (WJG/Formgen/employer or job-search). This worker never touches that work; block the task with the note "employer-isolated: owner handles directly".' };
   return { block: false };
 }
 
