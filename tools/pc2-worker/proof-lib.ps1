@@ -619,6 +619,82 @@ function Get-SelfTestVerdict($Events) {
 # match like "*user" would also accept "other-museops-pc2".
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
 
+# Legacy adoption (worker-identity.ps1 -Update, PC1 2026-12-15): PC1's worker was installed on 2026-12-10 under the task name
+# MuseOps-<PC>Worker, running AS the worker user. -Update may adopt that task only when ALL hold: it is an -Update, no
+# -Isolated task exists, the legacy task's principal is the worker user, and that user exists. A legacy task that runs as the
+# OWNER (the normal meaning of that name) is never adopted.
+function Test-AdoptLegacyWorker([switch]$Update, [bool]$IsolatedExists, [string]$LegacyPrincipal, [bool]$UserExists, [string]$User) {
+  return [bool]($Update -and -not $IsolatedExists -and $UserExists -and (Test-WorkerPrincipal $LegacyPrincipal $User))
+}
+
+# Backup of the worker's base folder for the adopt path (review of PR #80). The copy carries NO ACLs (robocopy /COPY:DAT,
+# so the files inherit the owner-profile folder's ACL: no worker ACE, no worker owner). The ACLs are kept separately as the
+# DACL (SDDL "Access" form, protection flag included) of every item including the root, and restored with Set-Acl.
+# Refused before anything is copied: any reparse point under the base, or any item owned by the worker. The backup folder
+# also gets SHA256SUMS.txt and acls.json, so a crashed script still leaves a verifiable manual restore.
+# Returns @{ Dir; Count; Hashes (relative path -> SHA-256); Acls (relative path, '.' = root -> SDDL) }.
+function Get-TreeHashes([string]$Root) {
+  $h = @{}
+  $r = (Resolve-Path -LiteralPath $Root).Path.TrimEnd('\')
+  foreach ($f in Get-ChildItem -LiteralPath $r -Recurse -File -Force) { $h[$f.FullName.Substring($r.Length + 1).ToLowerInvariant()] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash }
+  return $h
+}
+function Get-TreeAcls([string]$Root) {
+  $m = @{}
+  $r = (Resolve-Path -LiteralPath $Root).Path.TrimEnd('\')
+  $m['.'] = (Get-Acl -LiteralPath $r).GetSecurityDescriptorSddlForm('Access')
+  foreach ($i in Get-ChildItem -LiteralPath $r -Recurse -Force) { $m[$i.FullName.Substring($r.Length + 1).ToLowerInvariant()] = (Get-Acl -LiteralPath $i.FullName).GetSecurityDescriptorSddlForm('Access') }
+  return $m
+}
+function Compare-TreeHashes($A, $B) {
+  $diff = @(foreach ($k in @($A.Keys) + @($B.Keys) | Sort-Object -Unique) { if ($A[$k] -ne $B[$k]) { $k } })
+  return ,$diff
+}
+function Invoke-RobocopyMirror([string]$From, [string]$To) {
+  $null = & robocopy.exe $From $To /MIR /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+  if ($LASTEXITCODE -ge 8) { throw "robocopy $From -> $To failed (exit $LASTEXITCODE)" }
+}
+function Backup-WorkerBase([string]$Base, [string]$Dest, [string]$WorkerSid) {
+  if (-not (Test-Path -LiteralPath $Base)) { throw "$Base does not exist; nothing to back up." }
+  if (Test-Path -LiteralPath $Dest) { throw "$Dest already exists." }
+  $items = @(Get-Item -LiteralPath $Base -Force) + @(Get-ChildItem -LiteralPath $Base -Recurse -Force)
+  foreach ($i in $items) {
+    if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "A link (reparse point) is inside $Base; nothing was changed." }
+    if ($WorkerSid) {
+      $o = (Get-Acl -LiteralPath $i.FullName).GetOwner([Security.Principal.SecurityIdentifier]).Value
+      if ($o -eq $WorkerSid) { throw "An item inside $Base is owned by the worker; nothing was changed." }
+    }
+  }
+  $acls = Get-TreeAcls $Base
+  Invoke-RobocopyMirror $Base $Dest
+  $src = Get-TreeHashes $Base; $dst = Get-TreeHashes $Dest
+  $diff = Compare-TreeHashes $src $dst
+  if ($diff.Count -or -not $src.Count) { throw "The backup of $Base does not match ($($diff.Count) differing files, $($src.Count) files). Nothing was changed." }
+  $sums = @($src.Keys | Sort-Object | ForEach-Object { "$($src[$_])  $_" })
+  $meta = Join-Path (Split-Path $Dest -Parent) "$(Split-Path $Dest -Leaf).meta"
+  New-Item -ItemType Directory -Force -Path $meta | Out-Null
+  [IO.File]::WriteAllLines((Join-Path $meta 'SHA256SUMS.txt'), [string[]]$sums)
+  [IO.File]::WriteAllText((Join-Path $meta 'acls.json'), (ConvertTo-Json -InputObject $acls -Compress))
+  return @{ Dir = $Dest; Count = $src.Count; Hashes = $src; Acls = $acls }
+}
+# Restore: contents first (mirror), then every DACL from the saved map, root included, then both are compared again.
+function Restore-WorkerBase([string]$Base, $Backup) {
+  if (-not (Test-Path -LiteralPath $Base)) { New-Item -ItemType Directory -Force -Path $Base | Out-Null }
+  Invoke-RobocopyMirror $Backup.Dir $Base
+  $r = (Resolve-Path -LiteralPath $Base).Path.TrimEnd('\')
+  # Root first, then parents before children (shorter paths first), so inheritance settles before each explicit check.
+  foreach ($k in @($Backup.Acls.Keys) | Sort-Object { if ($_ -eq '.') { 0 } else { $_.Length } }) {
+    $path = if ($k -eq '.') { $r } else { Join-Path $r $k }
+    $acl = Get-Acl -LiteralPath $path
+    $acl.SetSecurityDescriptorSddlForm($Backup.Acls[$k], 'Access')
+    Set-Acl -LiteralPath $path -AclObject $acl
+  }
+  $diff = Compare-TreeHashes $Backup.Hashes (Get-TreeHashes $Base)
+  if ($diff.Count) { throw "$Base differs from the backup after the restore ($($diff.Count) files)." }
+  $aclDiff = Compare-TreeHashes $Backup.Acls (Get-TreeAcls $Base)
+  if ($aclDiff.Count) { throw "$Base has different permissions than before on $($aclDiff.Count) items after the restore." }
+}
+
 # ACL scan: which ACLERROR lines are FILES deleted between the listing and the ACL read (PC1 review of dc6b89f). Only a line
 # whose path was listed as a FILE ($FilePaths, from Get-TreeItems IsDir = false) qualifies, and only when its parent folder
 # lists without error AND the name is not in that listing (absence proven, not assumed). A vanished directory, an existing
