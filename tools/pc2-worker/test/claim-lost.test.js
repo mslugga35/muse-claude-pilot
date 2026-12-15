@@ -18,7 +18,7 @@ function rig(holds) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lost-'));
   fs.mkdirSync(path.join(home, 'runs')); fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]');
   const claims = []; const ran = [];
-  const board = { claimTask: async (id) => { claims.push(id); return !holds.has(id); }, postNotice: async () => true, getTask: async (id) => ({ id, status: 'done' }), releaseTask: async () => { throw new Error('a lost task is never released'); }, blockTask: async () => { throw new Error('a lost task is never blocked'); } };
+  const board = { claimTask: async (id) => { claims.push(id); return !holds.has(id); }, postNotice: async () => true, getTask: async (id) => ({ id, status: 'done', claimed_at: '2026-12-15T14:29:42.143+00:00' }), releaseTask: async () => { throw new Error('a lost task is never released'); }, blockTask: async () => { throw new Error('a lost task is never blocked'); } };
   const check = (minute, rows = ROWS) => checkOnce({ home, now: at(minute), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => rows, freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
     canSee: async () => true, profile: resolveProfile('PC1'), postDaily: async () => false, devImpl: { board: async () => board },
     spawnImpl: (_exe, a) => { ran.push(a[1].match(/task id is (\w+)/)[1]); const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setTimeout(() => c.emit('exit', 0, null), 5); return c; } });

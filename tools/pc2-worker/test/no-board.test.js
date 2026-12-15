@@ -17,7 +17,7 @@ async function cycle({ status, fast = true, runs = [], title }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'noboard-')); fs.mkdirSync(path.join(home, 'runs'));
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ runs, attempts: {} }));
   const seen = []; let asked = 0; let prompt = '';
-  const board = { claimTask: async () => { seen.push('claim'); return true; }, postNotice: async (o) => { seen.push(`${o.kind}:${o.text}`); return true; }, getTask: async () => ({ id: 'abc123', status: 'open' }) };
+  const board = { claimTask: async () => { seen.push('claim'); return true; }, postNotice: async (o) => { seen.push(`${o.kind}:${o.text}`); return true; }, getTask: async () => ({ id: 'abc123', status: 'open', claimed_at: '2026-12-15T14:29:42.143+00:00' }) };
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try {
     const r = await checkOnce({ home, now: T0, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [{ ...task, ...(title ? { title } : {}) }], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10, canSee: async () => true,
