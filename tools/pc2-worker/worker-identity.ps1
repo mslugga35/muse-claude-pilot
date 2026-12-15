@@ -227,7 +227,8 @@ foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolati
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
 & git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
-$prompt = (& git -C (Join-Path $ownerProfile '.claude') show "origin/main:machine/muse-worker/worker-prompt.$Machine.md") -join "`n"
+# Read as UTF-8 bytes, never through the console code page (12-15: every em dash came out as three wrong characters).
+$prompt = Get-GitShowUtf8 (Join-Path $ownerProfile '.claude') "origin/main:machine/muse-worker/worker-prompt.$Machine.md"
 if ($prompt -notmatch 'Employer isolation' -or $prompt -notmatch 'Dedicated identity') { throw 'origin/main has no worker instructions with the isolation rules.' }
 
 $live = Join-Path $base 'repos.json'
