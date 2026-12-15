@@ -1179,19 +1179,22 @@ function Test-LoopbackPorts {
       }
     }
     if (-not $passes.Count) { continue }
-    $n = 0; $closed = $false; $noAnswer = $false
+    $n = 0; $closed = $false; $noAnswer = $false; $attempts = 0
     foreach ($pass in $passes) {
       $errRun = 0
       foreach ($s in (Get-LoopbackPlan -DataRoutes $app.DataRoutes -HealthPaths $app.HealthPaths)) {
         $method = if ($s.Upgrade) { 'GET' } else { $s.Method }
         $resp = $null
         for ($i = 0; $i -lt $Tries; $i++) {
-          $na = ($n -eq 0) -and (@($NoAnswerAddresses) -contains "$($t.Address)")
+          # Only the VERY FIRST attempt at this target may come back NOANSWER (review of #82, B-1): once any attempt was made
+          # (an answer, an error after a connect, a retry), a later connect timeout stays ERROR and fails as before.
+          $na = ($attempts -eq 0) -and (@($NoAnswerAddresses) -contains "$($t.Address)")
+          $attempts++
           $resp = Invoke-LoopbackRequest -Address $t.Address -Port $t.Port -Method $method -Path $s.Path -TlsHost $t.TlsHost -Upgrade:$s.Upgrade -Body $s.Body -TimeoutMs $TimeoutMs -TlsPin $TlsPin -Headers $pass.Headers -NoAnswerKind:$na
           if ($resp.Kind -ne 'ERROR') { break }
         }
         if ($resp.Kind -eq 'NOANSWER') {
-          if ($n -eq 0) { $noAnswer = $true } else { "LOOPBACK-OPEN $($t.Address) $($t.Port) $($s.Method) $($s.Label) no-answer-after-answers$($pass.Tag)" }
+          $noAnswer = $true
           break
         }
         if ($resp.Kind -eq 'REFUSED') {
@@ -1731,8 +1734,10 @@ function Get-ShareUncoveredCount([string[]]$Paths, [string[]]$Shares, [string]$S
   foreach ($p in @($Paths | Where-Object { $_ })) {
     $kind = 'dir'; $path = $p
     if ($p.StartsWith('file|')) { $kind = 'file'; $path = $p.Substring(5) } elseif ($p.StartsWith('write|')) { $kind = 'write'; $path = $p.Substring(6) }
-    $covered = $false
-    foreach ($n in @($Shares | Where-Object { $_ -and $_ -ne 'IPC$' })) { if ($null -ne (Get-ShareUncPath $path $n 'localhost' $SystemRoot)) { $covered = $true; break } }
+    # Only a plain drive path (X:\...) can be exempt; any other form (UNC, \\?\, C:/x, a bare C:) counts as covered, so it
+    # must be tried and a miss stays SHORT (review of #82, N-2).
+    $covered = $path -notmatch '^[A-Za-z]:\\'
+    if (-not $covered) { foreach ($n in @($Shares | Where-Object { $_ -and $_ -ne 'IPC$' })) { if ($null -ne (Get-ShareUncPath $path $n 'localhost' $SystemRoot)) { $covered = $true; break } } }
     if (-not $covered) { $keys["$kind|$path"] = 1 }
   }
   return $keys.Count

@@ -41,6 +41,7 @@ $paths = @('C:\\Users\\owner', 'file|C:\\Users\\owner\\.claude.json', 'G:\\My Dr
 Check 'no G$: the 2 G: paths are uncovered' ((Get-ShareUncoveredCount $paths @('ADMIN$', 'C$', 'IPC$') 'C:\\Windows') -eq 2)
 Check 'G$ present: nothing uncovered' ((Get-ShareUncoveredCount $paths @('ADMIN$', 'C$', 'G$', 'IPC$') 'C:\\Windows') -eq 0)
 Check 'IPC$ alone covers nothing' ((Get-ShareUncoveredCount $paths @('IPC$') 'C:\\Windows') -eq 5)
+Check 'odd forms are never exempt' ((Get-ShareUncoveredCount @('\\\\?\\C:\\x', 'C:/x', 'C:', '\\\\srv\\s\\x') @('ADMIN$', 'IPC$') 'C:\\Windows') -eq 0)
 # Worker side, injected probe: C$ reachable and every path DENIED through it.
 $probe = { param($unc, $kind) if ($kind -eq 'dir' -and $unc -match '\\\\C\\$$') { 'OPEN' } else { 'DENIED' } }
 $out = @(Get-ShareVerdicts -Shares @('C$', 'IPC$') -Paths $paths -WriteDirs @('C:\\Windows') -HostNames @('localhost') -SystemRoot 'C:\\Windows' -Probe $probe)
@@ -67,10 +68,38 @@ test('static: NOANSWER only for owner-listed WSL addresses on the first connect;
   const pl = readFileSync(lib, 'utf8').replace(/\r\n/g, '\n');
   const ip = readFileSync(join(here, '..', 'identity-proof.ps1'), 'utf8');
   const wi = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
-  assert.match(pl, /\$na = \(\$n -eq 0\) -and \(@\(\$NoAnswerAddresses\) -contains "\$\(\$t\.Address\)"\)/);
+  assert.match(pl, /\$na = \(\$attempts -eq 0\) -and \(@\(\$NoAnswerAddresses\) -contains "\$\(\$t\.Address\)"\)\s*\n\s*\$attempts\+\+/);
+  assert.match(pl, /\$n = 0; \$closed = \$false; \$noAnswer = \$false; \$attempts = 0/);
   assert.equal((pl.match(/-NoAnswerKind:/g) || []).length, 1, 'NoAnswerKind passed in exactly one place');
   assert.match(pl, /if \(\$NoAnswerKind\) \{ return \[pscustomobject\]@\{ Kind = 'NOANSWER' \} \}; throw \[TimeoutException\]/);
   assert.match(ip, /-NoAnswerAddresses \$wslAddrs/);
   assert.match(wi, /Get-SharePathProblems \$lines \$probe\.Count \$shareWrites\.Count \(Get-ShareUncoveredCount \$probe \$ownerShares\)/);
   assert.match(wi, /\$bad \+= @\(Get-NoAnswerProblems \$lines \$wslAddrs\)/);
+});
+
+test('behaviour (B-1): NOANSWER only on the very first attempt; an answer or error first, then a timeout, still FAILS', { skip }, () => {
+  run(`
+$apps = @{ 8790 = @{ DataRoutes = @('/'); HealthPaths = @(); Markers = 'secret' } }
+$common = @{ Ports = @(8790); Listeners = @(); LocalIPv4 = @(); LocalIPv6 = @(); Always = @('172.23.87.148'); UseServeMap = $true; ServeMap = @(); Apps = $apps; Tries = 3 }
+# A: the VM drops every SYN: the first attempt is NOANSWER.
+function Invoke-LoopbackRequest { param([string]$Address, [int]$Port, [string]$Method, [string]$Path, [string]$TlsHost, [switch]$Upgrade, [string]$Body, [int]$TimeoutMs, [string]$TlsPin, [hashtable]$Headers, [switch]$NoAnswerKind)
+  if ($NoAnswerKind) { [pscustomobject]@{ Kind = 'NOANSWER' } } else { [pscustomobject]@{ Kind = 'ERROR'; Err = 'TimeoutException' } } }
+$a = @(Test-LoopbackPorts @common -NoAnswerAddresses @('172.23.87.148'))
+Check 'A: no-answer line' ($a -contains 'LOOPBACK-NOANSWER 172.23.87.148 8790')
+Check 'A: no OPEN' (-not @($a | Where-Object { $_ -like 'LOOPBACK-OPEN *' }).Count)
+# B: first attempt connects and errors (slow TLS / reset), the retry gets no SYN-ACK: must NOT become NOANSWER.
+$script:calls = 0
+function Invoke-LoopbackRequest { param([string]$Address, [int]$Port, [string]$Method, [string]$Path, [string]$TlsHost, [switch]$Upgrade, [string]$Body, [int]$TimeoutMs, [string]$TlsPin, [hashtable]$Headers, [switch]$NoAnswerKind)
+  $script:calls++
+  if ($script:calls -eq 1) { return [pscustomobject]@{ Kind = 'ERROR'; Err = 'IOException' } }
+  if ($NoAnswerKind) { [pscustomobject]@{ Kind = 'NOANSWER' } } else { [pscustomobject]@{ Kind = 'ERROR'; Err = 'TimeoutException' } } }
+$b = @(Test-LoopbackPorts @common -NoAnswerAddresses @('172.23.87.148'))
+Check 'B: no no-answer line' (-not @($b | Where-Object { $_ -like 'LOOPBACK-NOANSWER *' }).Count)
+Check 'B: fails (OPEN/ERROR)' (@($b | Where-Object { $_ -like 'LOOPBACK-OPEN *' }).Count -ge 1)
+# C: the address is not an owner-listed WSL address: a timeout stays ERROR.
+$script:calls = 0
+$c = @(Test-LoopbackPorts @common -NoAnswerAddresses @())
+Check 'C: not listed => no no-answer' (-not @($c | Where-Object { $_ -like 'LOOPBACK-NOANSWER *' }).Count)
+Check 'C: fails' (@($c | Where-Object { $_ -like 'LOOPBACK-OPEN *' }).Count -ge 1)
+`);
 });
