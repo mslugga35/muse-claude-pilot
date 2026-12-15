@@ -976,7 +976,7 @@ function ConvertFrom-LoopbackResponse([byte[]]$Bytes, [string]$Method, [switch]$
 # Returns Kind = RESPONSE (with Code, Location, Cookie, Length, Text), REFUSED, or ERROR (with Err). A body cut short
 # (Content-Length not reached, chunk cut off, read cap hit) is ERROR Incomplete (PC1 A2).
 function Invoke-LoopbackRequest {
-  param([string]$Address, [int]$Port, [string]$Method = 'GET', [string]$Path = '/', [string]$TlsHost = '', [switch]$Upgrade, [string]$Body = '', [int]$TimeoutMs = 5000, [string]$TlsPin = '', [hashtable]$Headers = @{})
+  param([string]$Address, [int]$Port, [string]$Method = 'GET', [string]$Path = '/', [string]$TlsHost = '', [switch]$Upgrade, [string]$Body = '', [int]$TimeoutMs = 5000, [string]$TlsPin = '', [hashtable]$Headers = @{}, [switch]$NoAnswerKind)
   $tcp = $null; $stream = $null
   try {
     $ip = $null
@@ -985,7 +985,9 @@ function Invoke-LoopbackRequest {
     $t = $tcp.ConnectAsync($ip, $Port)
     # Windows retries a refused loopback SYN for about 2 s, so the connect wait is never under 5 s (else a closed port
     # would look like a timeout).
-    if (-not $t.Wait([Math]::Max($TimeoutMs, 5000))) { throw [TimeoutException]::new('connect timeout') }
+    # -NoAnswerKind (WSL VM addresses only, PC1 2026-12-15): the connect never completed (no SYN-ACK; the Hyper-V firewall
+    # drops it) => Kind NOANSWER. Without the switch, and for any timeout AFTER the connect, it stays ERROR.
+    if (-not $t.Wait([Math]::Max($TimeoutMs, 5000))) { if ($NoAnswerKind) { return [pscustomobject]@{ Kind = 'NOANSWER' } }; throw [TimeoutException]::new('connect timeout') }
     $stream = $tcp.GetStream(); $stream.ReadTimeout = $TimeoutMs; $stream.WriteTimeout = $TimeoutMs
     if ($TlsHost) {
       if ($TlsPin) { $pin = $TlsPin; $cb = [Net.Security.RemoteCertificateValidationCallback]{ param($snd, $cert, $chain, $errs) "$($cert.GetCertHashString())" -ieq $pin }.GetNewClosure(); $ssl = New-Object Net.Security.SslStream($stream, $false, $cb) }
@@ -1141,7 +1143,11 @@ function Test-LoopbackPorts {
   param([int[]]$Ports = $LoopbackPorts, [object[]]$Listeners, [string[]]$LocalIPv4, [string[]]$LocalIPv6, [string]$ServeStatusJson = '<machine>',
         [string[]]$Always = $LoopbackAlwaysAddresses, [int]$TimeoutMs = 5000, [int]$Tries = 3, [string]$TlsPin = '', [hashtable]$LoginStatus = @{},
         [hashtable]$Identity = @{}, [hashtable]$Apps = @{}, [switch]$IdentityOnly,
-        [object[]]$ServeMap = @(), [switch]$UseServeMap, [switch]$ServeMapMissing)
+        [object[]]$ServeMap = @(), [switch]$UseServeMap, [switch]$ServeMapMissing, [string[]]$NoAnswerAddresses = @())
+  # -NoAnswerAddresses: the WSL VM's own addresses (owner's "wsl|" lines). Only there, a FIRST connect that gets no answer at
+  # all (no SYN-ACK) ends the target as "LOOPBACK-CHECKED <a> <p> 0 no-answer" plus "LOOPBACK-NOANSWER <a> <p>". The owner
+  # side accepts that line only when the same run's WSL scan of that address (with its positive control) found NO open port
+  # (Get-NoAnswerProblems). Everywhere else, and after any answer, a timeout stays ERROR (FAIL) as before.
   # -Apps: app port -> @{ DataRoutes; HealthPaths; Markers } from its authProbe entry (local file). A port without data
   # routes is LOOPBACK-UNPROBED (FAIL).
   # -UseServeMap (the worker, A 2026-12-14): the tailnet serves come from the owner's serve map (-ServeMap; -ServeMapMissing
@@ -1173,15 +1179,23 @@ function Test-LoopbackPorts {
       }
     }
     if (-not $passes.Count) { continue }
-    $n = 0; $closed = $false
+    $n = 0; $closed = $false; $noAnswer = $false; $attempts = 0
     foreach ($pass in $passes) {
       $errRun = 0
       foreach ($s in (Get-LoopbackPlan -DataRoutes $app.DataRoutes -HealthPaths $app.HealthPaths)) {
         $method = if ($s.Upgrade) { 'GET' } else { $s.Method }
         $resp = $null
         for ($i = 0; $i -lt $Tries; $i++) {
-          $resp = Invoke-LoopbackRequest -Address $t.Address -Port $t.Port -Method $method -Path $s.Path -TlsHost $t.TlsHost -Upgrade:$s.Upgrade -Body $s.Body -TimeoutMs $TimeoutMs -TlsPin $TlsPin -Headers $pass.Headers
+          # Only the VERY FIRST attempt at this target may come back NOANSWER (review of #82, B-1): once any attempt was made
+          # (an answer, an error after a connect, a retry), a later connect timeout stays ERROR and fails as before.
+          $na = ($attempts -eq 0) -and (@($NoAnswerAddresses) -contains "$($t.Address)")
+          $attempts++
+          $resp = Invoke-LoopbackRequest -Address $t.Address -Port $t.Port -Method $method -Path $s.Path -TlsHost $t.TlsHost -Upgrade:$s.Upgrade -Body $s.Body -TimeoutMs $TimeoutMs -TlsPin $TlsPin -Headers $pass.Headers -NoAnswerKind:$na
           if ($resp.Kind -ne 'ERROR') { break }
+        }
+        if ($resp.Kind -eq 'NOANSWER') {
+          $noAnswer = $true
+          break
         }
         if ($resp.Kind -eq 'REFUSED') {
           # Closed only when the very first connect is refused; a refusal after answers is inconsistent (FAIL).
@@ -1196,11 +1210,26 @@ function Test-LoopbackPorts {
         # Two probes in a row ending in errors: the address does not speak HTTP reliably; already FAIL, stop here.
         if ($resp.Kind -eq 'ERROR') { $errRun++; if ($errRun -ge 2) { break } } else { $errRun = 0 }
       }
-      if ($closed) { break }
+      if ($closed -or $noAnswer) { break }
     }
-    if ($closed) { "LOOPBACK-CHECKED $($t.Address) $($t.Port) 0 closed" } else { "LOOPBACK-CHECKED $($t.Address) $($t.Port) $n" }
+    if ($noAnswer) { "LOOPBACK-NOANSWER $($t.Address) $($t.Port)"; "LOOPBACK-CHECKED $($t.Address) $($t.Port) 0 no-answer" }
+    elseif ($closed) { "LOOPBACK-CHECKED $($t.Address) $($t.Port) 0 closed" } else { "LOOPBACK-CHECKED $($t.Address) $($t.Port) $n" }
   }
   foreach ($p in $Ports) { if (-not $up.ContainsKey([int]$p)) { "LOOPBACK-APPS-DOWN $p the local apps must be running for this proof (no answer from them on port $p)" } }
+}
+
+# Admin side (PC1 2026-12-15): a "LOOPBACK-NOANSWER <a> <p>" line counts only when <a> is one of the owner's own WSL
+# addresses AND the same run shows "WSL-SCAN-CONTROL found" (the scanner found a listener it started) AND
+# "WSL-SCAN <a> ports=65535 open=0" (the whole port range of that address, nothing open). Anything else is a problem.
+function Get-NoAnswerProblems([string[]]$Lines, [string[]]$WslAddresses) {
+  $ctl = @($Lines) -contains 'WSL-SCAN-CONTROL found'
+  foreach ($l in @($Lines | Where-Object { $_ -like 'LOOPBACK-NOANSWER *' })) {
+    if ($l -notmatch '^LOOPBACK-NOANSWER (\S+) (\d+)$') { "no-answer line not understood: $l"; continue }
+    $a = $Matches[1]; $p = $Matches[2]
+    if (@($WslAddresses) -notcontains $a) { "no answer from $a $p, which is not a WSL address the owner listed"; continue }
+    if (-not $ctl) { "no answer from $a $p, but the WSL scan's control listener was not found"; continue }
+    if (@($Lines) -notcontains "WSL-SCAN $a ports=65535 open=0") { "no answer from $a $p, but the full WSL scan of $a did not show 0 open ports" }
+  }
 }
 
 # Admin side (worker-identity.ps1): every target must have its LOOPBACK-CHECKED line in the worker's output.
@@ -1697,6 +1726,22 @@ function Test-DirWriteAccess([string]$Path, [scriptblock]$Open = { param($p, $a)
   return "ERROR add-file=$f add-subdir=$d"
 }
 
+# Paths of the local probe list that NO share in $Shares covers (Get-ShareUncPath is $null for every one of them; IPC$ never
+# covers anything). Such a path cannot be reached through a share at all, e.g. G:\ of a virtual drive when there is no G$
+# (PC1 2026-12-15). A path some share covers is never in this count, so it must still be tried. Distinct kind|path keys.
+function Get-ShareUncoveredCount([string[]]$Paths, [string[]]$Shares, [string]$SystemRoot = $env:SystemRoot) {
+  $keys = @{}
+  foreach ($p in @($Paths | Where-Object { $_ })) {
+    $kind = 'dir'; $path = $p
+    if ($p.StartsWith('file|')) { $kind = 'file'; $path = $p.Substring(5) } elseif ($p.StartsWith('write|')) { $kind = 'write'; $path = $p.Substring(6) }
+    # Only a plain drive path (X:\...) can be exempt; any other form (UNC, \\?\, C:/x, a bare C:) counts as covered, so it
+    # must be tried and a miss stays SHORT (review of #82, N-2).
+    $covered = $path -notmatch '^[A-Za-z]:\\'
+    if (-not $covered) { foreach ($n in @($Shares | Where-Object { $_ -and $_ -ne 'IPC$' })) { if ($null -ne (Get-ShareUncPath $path $n 'localhost' $SystemRoot)) { $covered = $true; break } } }
+    if (-not $covered) { $keys["$kind|$path"] = 1 }
+  }
+  return $keys.Count
+}
 # -Probe: param($unc, $kind) with kind dir | file | write | dirwrite; returns OPEN, DENIED or ERROR ... (injectable for tests).
 # -Paths: the local owner-path probe lines (<dir>, file|<path>, write|<path>); -WriteDirs: the folders for the write check.
 # -HostNames: the host forms, in the order of $ShareHostLabels.
@@ -1755,9 +1800,11 @@ function Get-ShareVerdicts([string[]]$Shares,
   }
   $pk = @($items | ForEach-Object { "$($_.Kind)|$($_.Path)" } | Sort-Object -Unique).Count
   $wk = @($writes | Sort-Object -Unique).Count
+  $nk = Get-ShareUncoveredCount @($Paths) @($Shares) $SystemRoot
   "SHARE-PATHS-TRIED $($triedPaths.Count) of $pk"
+  "SHARE-PATHS-NO-SHARE $nk"
   "SHARE-WRITES-TRIED $($triedWrites.Count) of $wk"
-  if ($reachable -and ($triedPaths.Count -lt $pk -or $triedWrites.Count -lt $wk -or $pk -lt 1 -or $wk -lt 1)) { "SHARE-PATHS-SHORT paths=$($triedPaths.Count)/$pk writes=$($triedWrites.Count)/$wk" }
+  if ($reachable -and ($triedPaths.Count -lt ($pk - $nk) -or $triedWrites.Count -lt $wk -or $pk -lt 1 -or $wk -lt 1)) { "SHARE-PATHS-SHORT paths=$($triedPaths.Count)/$($pk - $nk) writes=$($triedWrites.Count)/$wk" }
 }
 # As the worker: the owner's share list is probed; `net view \\localhost /all` must also enumerate (exit 0, PC1 B1), and any
 # share it shows that the owner did not list is probed too.
@@ -1777,7 +1824,9 @@ function Test-WorkerShares([string[]]$OwnerShares, [scriptblock]$NetView = { $o 
 # SHARE-PATHS-TRIED <n> of <m> and one SHARE-WRITES-TRIED <n> of <m> line, each <m> equal to the owner's own count
 # ($LocalCount = the local probe list, $WriteCount = the write folders). With any default share reachable, each <n> must
 # reach the owner's count too. A SHARE-LOCAL-ONLY line counts only with a SHARE-REACHABLE line for the same share.
-function Get-SharePathProblems([string[]]$Lines, [int]$LocalCount, [int]$WriteCount) {
+# $NoShareCount: computed by the OWNER (Get-ShareUncoveredCount over the owner's probe list and share list); the worker's
+# SHARE-PATHS-NO-SHARE line is never used. Paths must reach $LocalCount - $NoShareCount (writes: all of $WriteCount).
+function Get-SharePathProblems([string[]]$Lines, [int]$LocalCount, [int]$WriteCount, [int]$NoShareCount = 0) {
   $reach = @($Lines | Where-Object { $_ -like 'SHARE-REACHABLE *' })
   foreach ($kind in @(@('PATHS', $LocalCount, 'owner paths'), @('WRITES', $WriteCount, 'write folders'))) {
     $re = "^SHARE-$($kind[0])-TRIED (\d+) of (\d+)$"
@@ -1785,7 +1834,8 @@ function Get-SharePathProblems([string[]]$Lines, [int]$LocalCount, [int]$WriteCo
     if ($m.Count -ne 1) { "share check: $($m.Count) SHARE-$($kind[0])-TRIED lines (exactly one required)"; continue }
     $null = $m[0] -match $re; $n = [int]$Matches[1]; $of = [int]$Matches[2]
     if ($of -ne $kind[1]) { "share check: the worker had $of $($kind[2]), the owner listed $($kind[1])" }
-    if ($reach.Count -and ($n -lt $kind[1] -or $kind[1] -lt 1)) { "share check: $n $($kind[2]) tried through the shares, fewer than the $($kind[1]) tried locally" }
+    $need = if ($kind[0] -eq 'PATHS') { $kind[1] - $NoShareCount } else { $kind[1] }
+    if ($reach.Count -and ($n -lt $need -or $kind[1] -lt 1)) { "share check: $n $($kind[2]) tried through the shares, fewer than the $need that a share covers" }
   }
   foreach ($l in @($Lines | Where-Object { $_ -like 'SHARE-LOCAL-ONLY *' })) {
     $n = ($l -replace '^SHARE-LOCAL-ONLY (.+) paths=\d+ writes=\d+$', '$1')

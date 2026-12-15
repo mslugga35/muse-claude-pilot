@@ -64,7 +64,7 @@ if ($lbLines.Count -ne 1) { "LOOPBACK-UNPROBED * * probe-config-lines=$($lbLines
 else { try { $lc = ConvertFrom-WorkerProbeConfig $lbLines[0].Substring(9) } catch { "LOOPBACK-UNPROBED * * probe-config-unreadable $($_.Exception.GetType().Name)" } }
 if ($lc) {
   $probePorts = @(Get-AuthProbePorts $lc.Entries)
-  Test-LoopbackPorts -Ports $probePorts -LoginStatus (Get-LoginStatusMap $lc.Entries) -Apps (Get-AppMap $lc.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs) -UseServeMap -ServeMap $lc.ServeMap -ServeMapMissing:(-not $lc.ServeMapPresent)
+  Test-LoopbackPorts -Ports $probePorts -LoginStatus (Get-LoginStatusMap $lc.Entries) -Apps (Get-AppMap $lc.Entries) -Always (@($LoopbackAlwaysAddresses) + $wslAddrs) -UseServeMap -ServeMap $lc.ServeMap -ServeMapMissing:(-not $lc.ServeMapPresent) -NoAnswerAddresses $wslAddrs
   Test-WslAddressScan -Addresses $wslAddrs -AuthProbe $probePorts
 }
 Test-WorkerCli

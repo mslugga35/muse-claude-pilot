@@ -622,7 +622,8 @@ try {
   if ($null -ne $lbTargets) { foreach ($m in @(Get-LoopbackMissing $lines $lbTargets)) { $bad += "local service address not probed by the worker: $m" } }
   $bad += @($serveMapProblems)
   # B2: with a default share reachable, every owner path ($probe) and write folder must have been tried through it.
-  $bad += @(Get-SharePathProblems $lines $probe.Count $shareWrites.Count)
+  $bad += @(Get-SharePathProblems $lines $probe.Count $shareWrites.Count (Get-ShareUncoveredCount $probe $ownerShares))
+  $bad += @(Get-NoAnswerProblems $lines $wslAddrs)
   # Forged-identity pass, here on the owner side (security review of #56): the identity value never reaches the worker. It
   # is stricter than running it as the worker (the owner reaches every address), and it never prints the value.
   $idMap = Get-IdentityMap $lcfg.Entries
