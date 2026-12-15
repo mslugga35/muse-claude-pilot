@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const lib = join(here, '..', 'proof-lib.ps1');
-const wi = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+const wi = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8').replace(/\r\n/g, '\n');
 const shell = ['powershell', 'pwsh'].find((s) => spawnSync(s, ['-NoProfile', '-Command', 'exit 0']).status === 0);
 const skip = shell ? false : 'no PowerShell on this runner';
 const winOnly = process.platform === 'win32' ? skip : 'robocopy is Windows-only';
@@ -38,7 +38,7 @@ Check 'refused: full install (no -Update)' (-not (Test-AdoptLegacyWorker -Isolat
 `);
 });
 
-test('backup is checked file by file, restore puts every byte back, an existing backup folder is refused', { skip: winOnly }, () => {
+test('backup is checked file by file, restore puts every byte and every ACL back (root too); existing folder or worker-owned item refused', { skip: winOnly }, () => {
   const d = mkdtempSync(join(tmpdir(), 'adopt-'));
   try {
     run(`
@@ -49,14 +49,24 @@ Check 'backup counted 3 files' ($bk.Count -eq 3)
 # The update replaces the folder (new code, a file gone, a file added), then fails: the restore must give back the old tree.
 Remove-Item -Recurse -Force $b; New-Item -ItemType Directory -Force (Join-Path $b 'app\\pc2-worker') | Out-Null
 Set-Content (Join-Path $b 'app\\pc2-worker\\worker.js') 'new'; Set-Content (Join-Path $b 'extra.txt') 'x'
+Check 'checksums and acl map written' ((Test-Path (Join-Path $env:D 'bak.meta\\SHA256SUMS.txt')) -and (Test-Path (Join-Path $env:D 'bak.meta\\acls.json')))
+# The rebuilt root gets a different (looser) ACL: the restore must bring the old one back.
+$before = (Get-Acl $b).GetSecurityDescriptorSddlForm('Access')
+$a = Get-Acl $b; $a.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule('Everyone', 'Modify', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))); Set-Acl $b $a
+Check 'root ACL really changed' ((Get-Acl $b).GetSecurityDescriptorSddlForm('Access') -ne $before)
 Restore-WorkerBase $b $bk
 Check 'restored exactly' (-not (Compare-TreeHashes $bk.Hashes (Get-TreeHashes $b)).Count)
+Check 'root ACL restored' ((Get-Acl $b).GetSecurityDescriptorSddlForm('Access') -eq $before)
+Check 'every ACL restored' (-not (Compare-TreeHashes $bk.Acls (Get-TreeAcls $b)).Count)
 Check 'old code back' ((Get-Content (Join-Path $b 'app\\pc2-worker\\worker.js')) -eq 'old')
 Check 'added file gone' (-not (Test-Path (Join-Path $b 'extra.txt')))
 $refused = $false; try { $null = Backup-WorkerBase $b (Join-Path $env:D 'bak') } catch { $refused = $true }
 Check 'existing backup folder refused' $refused
 $refused = $false; try { $null = Backup-WorkerBase (Join-Path $env:D 'missing') (Join-Path $env:D 'bak2') } catch { $refused = $true }
 Check 'missing base refused' $refused
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$refused = $false; try { $null = Backup-WorkerBase $b (Join-Path $env:D 'bak3') $me } catch { $refused = $true }
+Check 'worker-owned item refused (current user as the worker)' $refused
 `, { D: d });
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
@@ -66,7 +76,7 @@ test('worker-identity: adoption is decided before any change and never resets th
   assert.ok(decide > 0, 'adoption decision missing');
   assert.ok(decide < wi.indexOf('Step '), 'adoption must be decided before the first step');
   // The password and user changes live only in the full-install block (if (-not $Update) { ... }), never reached by -Update.
-  const full = wi.indexOf('  if (-not $Update) {\r\n  # Switch the owner');
+  const full = wi.indexOf('  if (-not $Update) {\n  # Switch the owner');
   assert.ok(full > 0 && wi.indexOf('Set-LocalUser -Name $user -Password') > full, 'password reset outside the full-install block');
   // The backup comes before the base folder is replaced.
   const bk = wi.indexOf('$baseBackup = Backup-WorkerBase');
@@ -78,11 +88,17 @@ test('worker-identity: adoption is decided before any change and never resets th
 });
 
 test('worker-identity: a failed adopted update restores the backup and switches the old worker on again; it never runs -Remove', () => {
-  const c = wi.indexOf('  if ($Update) {\r\n    $failure = $_.Exception.Message');
+  const c = wi.indexOf('  if ($Update) {\n    $failure = $_.Exception.Message');
   assert.ok(c > 0, 'update failure branch missing');
   const branch = wi.slice(c, wi.indexOf('exit 1', wi.indexOf('if ($adoptLegacy) {', c)));
   assert.match(branch, /if \(\$adoptLegacy\) \{/);
   assert.match(branch, /if \(\$baseBackup\) \{ Restore-WorkerBase \$base \$baseBackup \}/);
   assert.match(branch, /Enable-ScheduledTask -TaskName \$task \| Out-Null; Start-ScheduledTask -TaskName \$task/);
   assert.doesNotMatch(branch, /-Remove|Remove-LocalUser|Unregister-ScheduledTask|Disable-LocalUser/);
+});
+
+test('worker-identity: the adopt path checks the task action and re-enables the old task if stopping it fails', () => {
+  const blk = wi.slice(wi.indexOf("Step 'Update: keep the worker user and its stored keys'"), wi.indexOf("Step 'The worker''s own keys"));
+  assert.match(blk, /if \(\$adoptLegacy\) \{[\s\S]*New-WorkerTaskDefinition \$app[\s\S]*does not run the installer's own action/);
+  assert.match(blk, /try \{ Stop-ExistingWorker \}\s*catch \{ Enable-ScheduledTask -TaskName \$task \| Out-Null; Start-ScheduledTask -TaskName \$task; throw/);
 });
