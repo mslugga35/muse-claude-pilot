@@ -17,7 +17,7 @@ import { runTests } from './suite-client.js';
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, WORKER_VIA, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -127,7 +127,7 @@ export function taskPointers(rows, open) {
   }
   return ids.slice(0, MAX_TASK_POINTERS);
 }
-const LOST = 'taken by another worker'; const ISOLATED = 'employer isolated, the owner handles it directly';
+const LOST = 'taken by another worker'; const NO_TOKEN = 'claimed, but the board did not return the claim token'; const ISOLATED = 'employer isolated, the owner handles it directly';
 export const DAILY_POST_MINUTE = 18 * 60 + 30; // 6:30 PM ET
 async function postDailyNumbers({ key, fetchImpl, ...p }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
@@ -351,8 +351,11 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
         if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 45))) throw new Error(LOST);
+        // The board's own task JSON carries the claim as claimed_at (live 12-15: "claimed_at":"2026-12-15T14:29:42.143+00:00"); it is
+        // the token the board takes back as claim on done/block. Without it the run would claim again (qigpy3): not started.
         const held = await cw.getTask(d.taskId);
-        claimToken = String(held?.claimed_at || '');
+        claimToken = validClaimToken(held?.claimed_at);
+        if (!claimToken) throw new Error(NO_TOKEN);
         if (dev) {
           const details = `${dev.title}\n\n${held?.details || ''}`;
           if (mentionsEmployer(details)) throw new Error(ISOLATED);
@@ -412,7 +415,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     const endState = await notices?.ended(res);
     // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
-    if (res.outcome === 'EXITED_OK' && !dev && endState === 'task still OPEN, not finished') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
+    if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
@@ -568,10 +571,11 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs })
     ack: (text) => say('ACK', text),
     stop: () => clearInterval(timer),
     ended: async (res) => {
-      let state = 'task state could not be read';
-      try { const t = await (await board()).getTask(taskId); if (t) state = t.status === 'done' ? 'task closed' : t.blocked ? 'task blocked, see its note' : 'task still OPEN, not finished'; } catch { /* said so */ }
+      let code = 'UNKNOWN';
+      try { const t = await (await board()).getTask(taskId); if (t) code = t.status === 'done' ? 'CLOSED' : t.blocked ? 'BLOCKED' : 'OPEN'; } catch { /* said so */ }
+      const state = { CLOSED: 'task closed', BLOCKED: 'task blocked, see its note', OPEN: 'task still OPEN, not finished', UNKNOWN: 'task state could not be read' }[code];
       await say('ENDED', `run ${String(res.outcome).toLowerCase().replace(/_/g, ' ')} after ${res.seconds ?? 0} s; ${state}`);
-      return state;
+      return code;
     },
   };
 }
