@@ -24,6 +24,10 @@
 # Accepted risk (owner-approved): the worker's own processes can read the worker's own keys (DPAPI for that user, gh credential
 # store), so anything the worker runs could use them. They are limited keys: one board room, listed repos, a setup-token.
 # -Update: new code on a PC that already has the worker. Keeps the user, its password and its stored keys (no prompts). The old task is
+# Legacy layout (PC1, installed 2026-12-10 before the -Isolated task name): when MuseOps-<PC>Worker-Isolated does not exist and
+# MuseOps-<PC>Worker runs AS the worker user (and that user exists), -Update ADOPTS that task: same password, same keys, never
+# -Remove, and a verified backup of C:\ProgramData\MuseOps\<PC> and of the task definition first. On failure the backup is put
+# back (checked by SHA-256) and the task is switched on again. Anything else (the task runs as the owner, no user) changes nothing.
 # stopped first, the same isolation proof must pass, and only then is it switched on again.
 # Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
 # -NoDenyList: install even without repos-deny.json (excluded private repositories are then NOT checked). Without it, a missing
@@ -83,6 +87,13 @@ $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialA
 $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
+# Legacy adoption (see the header): decided once, before anything changes. Fails closed: no match keeps $task as it is, and
+# -Update then stops with "not installed" without touching anything.
+$adoptLegacy = Test-AdoptLegacyWorker -Update:$Update -IsolatedExists ([bool](Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue)) `
+  -LegacyPrincipal "$((Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue).Principal.UserId)" `
+  -UserExists ([bool](Get-LocalUser $user -ErrorAction SilentlyContinue)) -User $user
+if ($adoptLegacy) { $task = $ownerTask }
+$baseBackup = $null
 $oldWarning = 'WARNING: the restored task runs as the OWNER (your own account, full access to your files), not as the isolated worker.'
 # SecureString to text for one use; the unmanaged copy is zeroed and freed at once.
 $plain = { param($s) $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
@@ -315,6 +326,14 @@ try {
   }
 
   Step "Read-only code, config and instructions in $base"
+  if ($adoptLegacy) {
+    New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
+    Export-ScheduledTask -TaskName $task -TaskPath '\' | Set-Content -Encoding Unicode (Join-Path $bakDir "before-adopt-$(Get-Date -Format yyyyMMdd-HHmmss).xml")
+    $baseBackup = Backup-WorkerBase $base (Join-Path $bakDir "base-before-adopt-$(Get-Date -Format yyyyMMdd-HHmmss)")
+    Write-Host "  legacy task $task adopted; backup of $base ($($baseBackup.Count) files, checked) in $($baseBackup.Dir)"
+  }
+  # drive.json (the worker's Drive account settings, written by hand) is not part of the code: it survives an -Update.
+  $driveKeep = if ($Update -and (Test-Path -LiteralPath (Join-Path $base 'drive.json'))) { [IO.File]::ReadAllBytes((Join-Path $base 'drive.json')) } else { $null }
   if (Test-Path $base) { Remove-Item -Recurse -Force $base }
   foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
   New-Item -ItemType Directory -Force -Path (Join-Path $base 'setup') | Out-Null
@@ -322,6 +341,7 @@ try {
   Copy-Item -Force (Join-Path $tools 'wake-poller\lib.js'), (Join-Path $tools 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
   Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1'), (Join-Path $PSScriptRoot 'worker-gate.ps1') $app
   Copy-Item -Force (Join-Path $PSScriptRoot 'identity-child.ps1'), (Join-Path $PSScriptRoot 'identity-proof.ps1'), (Join-Path $PSScriptRoot 'proof-lib.ps1') (Join-Path $base 'setup')
+  if ($null -ne $driveKeep) { [IO.File]::WriteAllBytes((Join-Path $base 'drive.json'), $driveKeep); Write-Host '  drive.json kept' }
   @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
   '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
   [IO.File]::WriteAllText((Join-Path $base 'worker-prompt.md'), $prompt)
@@ -658,7 +678,7 @@ try {
   } else { Write-Host '  A real task run started (it may take up to 45 minutes); its result is in the worker log.' }
   Write-Host "  PASS: $(($new | Select-Object -Last 1))" -ForegroundColor Green
   Write-Host "DONE. $task runs as $user every 3 minutes and 2 minutes after every restart. Tell Claude: `"$Machine worker installed`"." -ForegroundColor Green
-  if (Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue) { Write-Host "  Your own $ownerTask stays DISABLED (not deleted): the way back is Enable-ScheduledTask -TaskName '$ownerTask' after disabling $task." }
+  if (-not $adoptLegacy -and (Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue)) { Write-Host "  Your own $ownerTask stays DISABLED (not deleted): the way back is Enable-ScheduledTask -TaskName '$ownerTask' after disabling $task." }
 } catch {
   if ($Update) {
     $failure = $_.Exception.Message
@@ -667,6 +687,16 @@ try {
     # The probe list (owner paths, the reduced local-service config) is not left behind for the worker to read.
     if ($probeFile) { Remove-Item -Force -LiteralPath $probeFile -ErrorAction SilentlyContinue }
     Write-Host "FAILED: $(Hide-Secrets $failure)" -ForegroundColor Red
+    if ($adoptLegacy) {
+      # Before the backup existed nothing in $base had changed; after it, the backup goes back first.
+      try {
+        if ($baseBackup) { Restore-WorkerBase $base $baseBackup }
+        Enable-ScheduledTask -TaskName $task | Out-Null; Start-ScheduledTask -TaskName $task
+        Write-Host "ROLLED BACK: $(if ($baseBackup) { "$base restored from $($baseBackup.Dir) (every file checked by SHA-256) and " })$task switched on again." -ForegroundColor Yellow
+      } catch { Write-Host "ROLLBACK INCOMPLETE: $($_.Exception.Message). $(if ($baseBackup) { "The backup is in $($baseBackup.Dir); copy it back to $base, then: " })Enable-ScheduledTask -TaskName '$task'" -ForegroundColor Red }
+      Save-FailureReason $failure
+      exit 1
+    }
     Write-Host 'The worker is switched off; its keys are kept. Fix the cause and run the same command again.'
     Save-FailureReason $failure
     exit 1

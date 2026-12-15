@@ -619,6 +619,45 @@ function Get-SelfTestVerdict($Events) {
 # match like "*user" would also accept "other-museops-pc2".
 function Test-WorkerPrincipal([string]$UserId, [string]$User) { return [bool]($UserId -and ($UserId -ieq $User -or $UserId -like "*\$User")) }
 
+# Legacy adoption (worker-identity.ps1 -Update, PC1 2026-12-15): PC1's worker was installed on 2026-12-10 under the task name
+# MuseOps-<PC>Worker, running AS the worker user. -Update may adopt that task only when ALL hold: it is an -Update, no
+# -Isolated task exists, the legacy task's principal is the worker user, and that user exists. A legacy task that runs as the
+# OWNER (the normal meaning of that name) is never adopted.
+function Test-AdoptLegacyWorker([switch]$Update, [bool]$IsolatedExists, [string]$LegacyPrincipal, [bool]$UserExists, [string]$User) {
+  return [bool]($Update -and -not $IsolatedExists -and $UserExists -and (Test-WorkerPrincipal $LegacyPrincipal $User))
+}
+
+# Copy of the worker's base folder with its ACLs (robocopy /COPYALL), then a SHA-256 manifest of every file compared between
+# source and copy. Returns @{ Dir; Count; Hashes } (Hashes: relative path -> hash). Any difference throws before anything changes.
+function Get-TreeHashes([string]$Root) {
+  $h = @{}
+  $r = (Resolve-Path -LiteralPath $Root).Path.TrimEnd('\')
+  foreach ($f in Get-ChildItem -LiteralPath $r -Recurse -File -Force) { $h[$f.FullName.Substring($r.Length + 1).ToLowerInvariant()] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash }
+  return $h
+}
+function Compare-TreeHashes($A, $B) {
+  $diff = @(foreach ($k in @($A.Keys) + @($B.Keys) | Sort-Object -Unique) { if ($A[$k] -ne $B[$k]) { $k } })
+  return ,$diff
+}
+function Invoke-RobocopyMirror([string]$From, [string]$To) {
+  $null = & robocopy.exe $From $To /MIR /COPYALL /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+  if ($LASTEXITCODE -ge 8) { throw "robocopy $From -> $To failed (exit $LASTEXITCODE)" }
+}
+function Backup-WorkerBase([string]$Base, [string]$Dest) {
+  if (-not (Test-Path -LiteralPath $Base)) { throw "$Base does not exist; nothing to back up." }
+  if (Test-Path -LiteralPath $Dest) { throw "$Dest already exists." }
+  Invoke-RobocopyMirror $Base $Dest
+  $src = Get-TreeHashes $Base; $dst = Get-TreeHashes $Dest
+  $diff = Compare-TreeHashes $src $dst
+  if ($diff.Count -or -not $src.Count) { throw "The backup of $Base does not match ($($diff.Count) differing files, $($src.Count) files). Nothing was changed." }
+  return @{ Dir = $Dest; Count = $src.Count; Hashes = $src }
+}
+function Restore-WorkerBase([string]$Base, $Backup) {
+  Invoke-RobocopyMirror $Backup.Dir $Base
+  $diff = Compare-TreeHashes $Backup.Hashes (Get-TreeHashes $Base)
+  if ($diff.Count) { throw "$Base differs from the backup after the restore ($($diff.Count) files)." }
+}
+
 # ACL scan: which ACLERROR lines are FILES deleted between the listing and the ACL read (PC1 review of dc6b89f). Only a line
 # whose path was listed as a FILE ($FilePaths, from Get-TreeItems IsDir = false) qualifies, and only when its parent folder
 # lists without error AND the name is not in that listing (absence proven, not assumed). A vanished directory, an existing
