@@ -127,3 +127,33 @@ one thing at a time. Any later check of the running worker (for example after 3 
 | `RUN_LOST` | the worker or the PC stopped during a task | nothing. Old Claude process proven gone: it resumes after the normal gap, 10 minutes after the lost run started (about 11 in the drill). Not proven: after 2 hours |
 | `[SIGN-IN]` task on the board | a key expired or was removed | renew the one it names |
 | `CPU_BUSY` for long | too much else on the PC | it starts anyway after 6 minutes of waiting (PC1 profile) |
+
+## 7. Machine differences (PC1 reference vs PC2)
+Each line was checked on the machine on 2026-12-14 or 2026-12-15. A new machine writes its own table like this one.
+
+| Topic | PC1 (reference) | PC2 |
+|---|---|---|
+| Hardware | 4 cores, 16 GB | Tablet-class device, Windows 11 Home on ARM64 |
+| Sleep | No worker pauses seen from sleep | Modern Standby only (no S1 to S3). With the display off, scheduled tasks are throttled and the worker paused about an hour at a time |
+| Power setting that is required | Not needed so far | On AC: display off, sleep and hibernate = never (`powercfg /change monitor-timeout-ac 0`, `standby-timeout-ac 0`, `hibernate-timeout-ac 0`). Battery unchanged, so the machine must stay on AC. Rollback: `powercfg /change monitor-timeout-ac 60` |
+| Worker task | Older name `MuseOps-PC1Worker`, adopted by `-Update` | `MuseOps-PC2Worker-Isolated`, Password logon. The owner's old task stays Disabled as the zero-password rollback; never unregister it |
+| Task triggers | As reference section 2 | Time trigger and boot trigger both repeat every 3 minutes, so the poller runs about twice per 3 minutes (the lock prevents overlap). Deferred |
+| Task Scheduler history log | On | Off by default; turned on 2026-12-15 (`wevtutil sl Microsoft-Windows-TaskScheduler/Operational /e:true`, rollback `/e:false`) |
+| Worker gate folder | Present: the worker reads the access-check status | None. No status file is written and the worker does not read a gate |
+| Access check | Hourly while the owner is signed in | The same: Interactive logon, hourly and at sign-in. After a restart nothing checks until sign-in |
+| Isolation list | Machine-local, applied | Machine-local, used for `-Verify` and the hourly check only. **Never `-Apply` the full list on PC2**: it writes an inheritable deny over the whole owner profile. One-time apply lists are small, with an ACL backup first |
+| `-Verify` wording | | The PLAN shows "[worker can read]" for paths with no explicit deny entry. Those are closed by the ACL. The VERIFY line (effective access: 19 as required, 0 not) is the measure |
+| Codex sandbox group | Not recorded here | None. Codex runs as the owner, so the isolation list does not limit it |
+| Leftover profiles of deleted test accounts | | Two, with explicit worker denies (backup kept, nothing deleted) |
+| Native modules | | Smart App Control can block unsigned ARM64 modules (.node, .pyd). Prefer pure JS or PowerShell tools |
+| `-Update` | Adopts the legacy task (reference section 4) | Deletes the Drive config file: keep a copy and restore it. The installer runs the proof through the worker's own task (it writes `setup\probe.txt`, the next cycle runs the proof as the worker, then removes it). The same hook gives a fresh proof on demand |
+| Installer fixtures | | An interrupted test run can leave `MuseOps-ZZTEST...` tasks behind (cleanup is backlog) |
+| Remote access | Not recorded here | Tailscale starts only after the owner signs in, so no remote access after a restart until then. The worker does not need it |
+| Local apps behind sign-in | Own ports, in the machine-local list | Three ports answer 307, 307, 403 (checked on loopback, WSL and tailnet addresses); the WSL VM shows 0 open ports |
+| Owner session settings | Default mode bypassPermissions (owner decision) | Same. The PC2 copy of the permissions rule still says "never bypass": known drift until the owner re-pins |
+| claude-config | Live clone | A live clone with local-only commits. Shared rules are copied from a separate clean clone of main, never synced or rebased in place |
+| Tools not installed | | wrangler, vercel, codex CLIs |
+| Worker layers | | Prompt: read-only file in `C:\ProgramData\MuseOps\<PC>`. MCP: board only, checked at every proof (`CLAUDE-MCP-ONLY-BOARD`). Permissions: review and dev jobs use a fixed tool list, never bypass |
+| Process picture | | The worker is not resident: each cycle is a short tree (task host, shell, node, one Drive token step), about 7 seconds when idle |
+
+Owner-side helpers on both machines (phone listener supervisor, tray apps) start at sign-in and belong to the owner, not the worker.
