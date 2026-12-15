@@ -30,7 +30,7 @@
 # -Remove, and a verified backup of C:\ProgramData\MuseOps\<PC> and of the task definition first. On failure the backup is put
 # back (contents by SHA-256, every permission by its DACL) and the task is switched on again. Anything else (the task runs as the
 # owner, no user, a task that does not run $app\run-worker.ps1) changes nothing. Its deny list was never checked against its
-# GitHub token, so the first adopt run needs -NoDenyList (checked separately as the worker).
+# GitHub token, so the first adopt run needs -NoDenyList and no repos-deny.json (live or seed); check the token separately as the worker.
 # Projects: C:\ProgramData\MuseOps\<PC>\repos.json (first filled from %LOCALAPPDATA%\muse-ops-worker\repos.json). Editing it needs no install.
 # -NoDenyList: install even without repos-deny.json (excluded private repositories are then NOT checked). Without it, a missing
 # deny list stops the install before anything changes.
@@ -259,7 +259,7 @@ $denyVerified = Join-Path $base 'repos-deny.verified'
 if ($Update) {
   $was = if (Test-Path -LiteralPath $denyVerified) { ([IO.File]::ReadAllText($denyVerified)).Trim() } else { 'none' }
   if ($was -ne $denyHash) {
-    if ($adoptLegacy) { throw 'This legacy worker''s GitHub token was never checked against a deny list. Run the adopt update with -NoDenyList (nothing was changed), then check the token as the worker.' }
+    if ($adoptLegacy) { throw 'This legacy worker''s GitHub token was never checked against a deny list. Move repos-deny.json out of  and %LOCALAPPDATA%\muse-ops-worker, run the adopt update with -NoDenyList (nothing was changed), then check the token as the worker.' }
     throw 'repos-deny.json changed since it was last checked against the worker''s GitHub token. Run a full install (without -Update) so the token is checked against it.'
   }
 }
