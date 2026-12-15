@@ -127,7 +127,7 @@ export function taskPointers(rows, open) {
   }
   return ids.slice(0, MAX_TASK_POINTERS);
 }
-const LOST = 'taken by another worker'; const NO_TOKEN = 'claimed, but the board did not return the claim token'; const ISOLATED = 'employer isolated, the owner handles it directly';
+const LOST = 'taken by another worker'; const ISOLATED = 'employer isolated, the owner handles it directly';
 export const DAILY_POST_MINUTE = 18 * 60 + 30; // 6:30 PM ET
 async function postDailyNumbers({ key, fetchImpl, ...p }) {
   const cw = new Crosswalk({ url: POLLER.crosswalkUrl, key, agent: POLLER.pollerAgent, fetchImpl });
@@ -343,7 +343,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
-    let claimToken = ''; // the harness's own claim (claimed_at), handed to the run so it never claims again (heldRule)
+    let claimToken = ''; let held = false; // the harness's own claim: held = it succeeded; the token (claimed_at) when the board shows one
     const row = openRows.find((t) => t?.id === d.taskId);
     const scope = cfg.reviewOnly && row ? taskScope(row, cfg.repos) : null;
     if (cfg.reviewOnly && row) {
@@ -351,13 +351,13 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
         if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 45))) throw new Error(LOST);
-        // The board's own task JSON carries the claim as claimed_at (live 12-15: "claimed_at":"2026-12-15T14:29:42.143+00:00"); it is
-        // the token the board takes back as claim on done/block. Without it the run would claim again (qigpy3): not started.
-        const held = await cw.getTask(d.taskId);
-        claimToken = validClaimToken(held?.claimed_at);
-        if (!claimToken) throw new Error(NO_TOKEN);
+        held = true;
+        // The board's task JSON carries claimed_at for a task taken from the shared queue (live 12-15: "2026-12-15T14:29:42.143+00:00"),
+        // the token it takes back as claim on done/block. A task assigned by name shows no claimed_at (12-15 o0c802): still held, no token.
+        const task = await cw.getTask(d.taskId);
+        claimToken = validClaimToken(task?.claimed_at);
         if (dev) {
-          const details = `${dev.title}\n\n${held?.details || ''}`;
+          const details = `${dev.title}\n\n${task?.details || ''}`;
           if (mentionsEmployer(details)) throw new Error(ISOLATED);
           dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
         }
@@ -377,7 +377,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const notices = cfg.reviewOnly && row ? runNotices({ board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
     // Posted first, but a slow board may hold the work up by 5 seconds at most.
     await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken,
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken, held,
       onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
     if (cfg.reviewOnly && !dev && res.outcome === 'EXITED_OK' && boardMissing(res.outFile)) res.outcome = 'NO_BOARD';
@@ -580,13 +580,13 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs })
   };
 }
 
-function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [], resumed = false, claimToken = '', onStart = () => {} }) {
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [], resumed = false, claimToken = '', held = false, onStart = () => {} }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
   try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken, held } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.

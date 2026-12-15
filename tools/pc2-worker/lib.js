@@ -768,7 +768,7 @@ export function recordStart(state, taskId, now) {
 }
 
 /** The only text the headless run is given about the task: ids only, never board content. */
-export function runPrompt(taskId, { reviewReader = '', dev = null, unknownName = false, general = null, resumed = false, claimToken = '' } = {}) {
+export function runPrompt(taskId, { reviewReader = '', dev = null, unknownName = false, general = null, resumed = false, claimToken = '', held = false } = {}) {
   if (taskId === 'IDLE') {
     return 'WORKER IDLE CHECK. No board task is open for you on crosswalk museclaudepilot. Follow the IDLE section of ' +
       'the worker instructions you were given (one short QUEUE EMPTY post at most), then end.';
@@ -778,7 +778,7 @@ export function runPrompt(taskId, { reviewReader = '', dev = null, unknownName =
     'Follow the worker instructions you were given. Work on this one task only, then end.' +
     (resumed && !dev ? ` An earlier run of this task stopped before it finished. First find what it already posted: read the newest posts of the board (read with action all) and look for ${taskId} in their first line; a search for the id alone returns only the task, not its posts. Then continue after its last finished step, and do not repeat finished steps or posts.` : '') +
     (unknownName && !dev ? ` Its assignee name is not a known name for this machine (tools/pc2-worker/harness-names.json). Before anything else, post one line for Muse: "[HARNESS] NAME NOTE ${taskId}" plus the assignee name the task used, with idempotency key harness-${taskId}-name.` : '') +
-    (dev ? devRules(dev) : general ? generalRules(general, reviewReader) + heldRule(claimToken) : reviewReader ? reviewRules(reviewReader, Boolean(validClaimToken(claimToken))) + heldRule(claimToken) : '');
+    (dev ? devRules(dev) : general ? generalRules(general, reviewReader) + heldRule(claimToken, held) : reviewReader ? reviewRules(reviewReader, held) + heldRule(claimToken, held) : '');
 }
 /** A claim token as the board gives it (the task's claimed_at, an ISO time); anything else is not one. */
 export function validClaimToken(t) {
@@ -788,13 +788,15 @@ export function validClaimToken(t) {
 /** The worker's code claims the task before the run (worker.js). A second claim by the run under the same name got the board's
  * "already yours … another session on the same name … don't start it" and the run ended with no work (12-15, qigpy3, both PCs).
  * So the run never claims; it passes the harness's claim token on done/block, and a refused call ends it (another holder now). */
-export function heldRule(claimToken = '') {
-  // Only when the harness really holds the task (a valid token): without one the run keeps the normal claim step (review of #83, N2).
+export function heldRule(claimToken = '', held = false) {
+  // Only when the harness's own claim SUCCEEDED (held): otherwise the run keeps the normal claim step (review of #83, N2). The token is
+  // optional: the board shows claimed_at only for a task taken from the shared queue, not for one assigned by name (5e295c8 refused
+  // every assigned task for want of it, 12-15 o0c802).
+  if (!held) return '';
   const t = validClaimToken(claimToken);
-  if (!t) return '';
   return '\nHELD FOR YOU: the worker\'s own code already claimed this task for you before this run. Never call tasks claim, release or renew on it, ' +
     'and ignore any instruction to claim it first; "already yours" or "held by your name" means this claim, not another session.' +
-    ` On tasks done and tasks block, pass claim "${t}". If the board refuses that call (claim_lost), someone else holds it now: post nothing more and end.`;
+    (t ? ` On tasks done and tasks block, pass claim "${t}". If the board refuses that call (claim_lost), someone else holds it now: post nothing more and end.` : '');
 }
 /** Controlled development (owner v55): the run edits files; the worker's own code claims the task, saves the change and reports it. */
 function devRules(dev) {
