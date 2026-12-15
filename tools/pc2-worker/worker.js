@@ -343,6 +343,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
+    let claimToken = ''; // the harness's own claim (claimed_at), handed to the run so it never claims again (heldRule)
     const row = openRows.find((t) => t?.id === d.taskId);
     const scope = cfg.reviewOnly && row ? taskScope(row, cfg.repos) : null;
     if (cfg.reviewOnly && row) {
@@ -350,8 +351,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
         if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 45))) throw new Error(LOST);
+        const held = await cw.getTask(d.taskId);
+        claimToken = String(held?.claimed_at || '');
         if (dev) {
-          const details = `${dev.title}\n\n${(await cw.getTask(d.taskId))?.details || ''}`;
+          const details = `${dev.title}\n\n${held?.details || ''}`;
           if (mentionsEmployer(details)) throw new Error(ISOLATED);
           dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
         }
@@ -371,7 +374,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const notices = cfg.reviewOnly && row ? runNotices({ board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
     // Posted first, but a slow board may hold the work up by 5 seconds at most.
     await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed,
+    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken,
       onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
     if (cfg.reviewOnly && !dev && res.outcome === 'EXITED_OK' && boardMissing(res.outFile)) res.outcome = 'NO_BOARD';
@@ -407,7 +410,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         else if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
-    await notices?.ended(res);
+    const endState = await notices?.ended(res);
+    // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
+    if (res.outcome === 'EXITED_OK' && !dev && endState === 'task still OPEN, not finished') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
     log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
@@ -566,17 +571,18 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs })
       let state = 'task state could not be read';
       try { const t = await (await board()).getTask(taskId); if (t) state = t.status === 'done' ? 'task closed' : t.blocked ? 'task blocked, see its note' : 'task still OPEN, not finished'; } catch { /* said so */ }
       await say('ENDED', `run ${String(res.outcome).toLowerCase().replace(/_/g, ' ')} after ${res.seconds ?? 0} s; ${state}`);
+      return state;
     },
   };
 }
 
-function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [], resumed = false, onStart = () => {} }) {
+function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemImpl = os.freemem, dev = null, general = null, repo = '', replyTo = '', self = '', otherIds = [], resumed = false, claimToken = '', onStart = () => {} }) {
   const promptFile = path.join(configDir(home), 'worker-prompt.md');
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
   try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
