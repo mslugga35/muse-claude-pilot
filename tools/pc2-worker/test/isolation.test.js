@@ -85,3 +85,15 @@ test('guard round 2: non-board MCP, file: URLs and self-tampering are blocked; t
   assert.equal(ok.status, 0);
   assert.equal(spawnSync(process.execPath, [fileURLToPath(new URL('../guard.js', import.meta.url))], { input: j('Read', { file_path: 'C:/Users/w/src/site/README.md' }) }).status, 2, 'any other local file');
 });
+
+test('a review post may quote the guard\'s regex literals in backticks; words, paths and unquoted text still block', () => {
+  const post = (text) => guardDecision(JSON.stringify({ tool_name: 'mcp__crosswalk__post', tool_input: { crosswalk: 'museclaudepilot', body: text } }), { legacy: true }).reason || '';
+  const employer = /employer-isolated/;
+  for (const t of ['Patterns: `/sharepoint/i, /formgen/i, /\\bwjg/i, /power[\\s_-]?automate/i`', 'Code:\n```js\nconst P = [/dossier/i, /job[\\s_-]?search/i];\n```', '```\n/dossier/i\n/\\bwjg/i\n```'])
+    assert.doesNotMatch(post(t), employer, t);
+  // Only the free text: a literal in another field (routing, brief) still blocks.
+  const field = (input) => guardDecision(JSON.stringify({ tool_name: 'mcp__crosswalk__post', tool_input: { crosswalk: 'museclaudepilot', body: 'ok', ...input } }), { legacy: true }).reason || '';
+  for (const f of [{ for: '`/dossier/i`' }, { brief: '`/formgen/i`' }]) assert.match(field(f), employer, JSON.stringify(f));
+  for (const t of ['see `formgen`', 'list /sharepoint/i outside backticks', 'path `C:/Users/mpmmo/SharePoint/x`', '`/srv/formgen/i`', '`~/dossier/i`', '`/wjg-payroll-list/i`', '`/Acme-WJG-layoffs/i`', 'quoted `/x/i` then WJG roster'])
+    assert.match(post(t), employer, t);
+});

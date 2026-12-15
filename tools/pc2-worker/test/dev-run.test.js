@@ -234,4 +234,8 @@ test('board reports have a fixed shape', async () => {
   // one was missed, so a worker that came back to its own task took it for someone else's.
   for (text of ['Task #abc123 is yours, lease until x', 'Task #abc123 is already yours, lease until x', 'Task #abc123 is already yours, lease renewed until x']) assert.equal(await cw.claimTask('abc123', 75), true, text);
   text = 'Task #abc123 is held by Claude Code PC2'; assert.equal(await cw.claimTask('abc123', 75), false);
+  // The board's answer when the lease of another worker ran out (live sample, qigpy3 12-15 17:46Z).
+  text = 'Task #abc123 is yours (taken from Pilot Harness (Claude Code PC2), its lease ran out), lease until 2026-12-15 17:56 UTC: x';
+  assert.equal(await cw.claimTask('abc123', 75), true, text);
+  text = 'Task #abc124 is yours (taken from Pilot Harness (Claude Code PC2), its lease ran out), lease until x'; assert.equal(await cw.claimTask('abc123', 75), false, 'other id');
 });
