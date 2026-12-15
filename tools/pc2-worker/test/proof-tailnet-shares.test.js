@@ -424,18 +424,21 @@ test('B2: a write OPEN through a share fails; a path or root ERROR fails', { ski
   assert.ok(!root.L.some((l) => l.startsWith('SHARE-LOCAL-ONLY C$')), root.out);
 });
 
-test('B2: fewer owner paths tried through the shares than locally fails (worker count and owner count)', { skip, timeout: 60000 }, async () => {
-  // A path on drive D: while only C$ and ADMIN$ exist: it cannot be tried, so the count falls short.
+test('B2: fewer owner paths tried through the shares than a share covers fails (worker count and owner count)', { skip, timeout: 60000 }, async () => {
+  // A path on drive D: while only C$ and ADMIN$ exist (PC1 2026-12-15, changed rule): no share covers it, so the worker
+  // counts it apart (SHARE-PATHS-NO-SHARE 1) and is not short. The OWNER never takes that number from the worker: with
+  // its own count left at 0 (as here) the run still fails; worker-identity.ps1 passes Get-ShareUncoveredCount of its list.
   const r = await shares(OPEN_ROOTS, "@('ADMIN$', 'C$', 'IPC$')", [...PATHS.slice(0, 5), 'D:\\data']);
   assert.ok(r.L.includes(`SHARE-PATHS-TRIED 5 of ${PATHS.length}`), r.out);
-  assert.ok(r.failing.some((l) => l.startsWith('SHARE-PATHS-SHORT ')), r.out);
-  assert.match(r.problems, /5 owner paths tried through the shares, fewer than the 6 tried locally/);
+  assert.ok(r.L.includes('SHARE-PATHS-NO-SHARE 1'), r.out);
+  assert.ok(!r.failing.some((l) => l.startsWith('SHARE-PATHS-SHORT ')), r.out);
+  assert.match(r.problems, /5 owner paths tried through the shares, fewer than the 6 that a share covers/);
   // The worker got a shortened list (all of it tried), but the owner's own count is larger: still a problem.
   const p = await ps(`"P $(@(Get-SharePathProblems @('SHARE-REACHABLE C$ hosts=localhost', 'SHARE-PATHS-TRIED 4 of 4', 'SHARE-WRITES-TRIED 3 of 3') 6 3) -join ';')"
 "Q $(@(Get-SharePathProblems @('SHARE-REACHABLE C$ hosts=localhost', 'SHARE-PATHS-TRIED 6 of 6') 6 3) -join ';')"
 "R $(@(Get-SharePathProblems @('SHARE-DENIED C$', 'SHARE-PATHS-TRIED 0 of 6', 'SHARE-WRITES-TRIED 0 of 3') 6 3) -join ';')"
 "S $(@(Get-SharePathProblems @('SHARE-DENIED C$', 'SHARE-PATHS-TRIED 0 of 6') 6 3) -join ';')"`);
-  assert.equal(p.lines[0], 'P share check: the worker had 4 owner paths, the owner listed 6;share check: 4 owner paths tried through the shares, fewer than the 6 tried locally');
+  assert.equal(p.lines[0], 'P share check: the worker had 4 owner paths, the owner listed 6;share check: 4 owner paths tried through the shares, fewer than the 6 that a share covers');
   assert.equal(p.lines[1], 'Q share check: 0 SHARE-WRITES-TRIED lines (exactly one required)');
   assert.equal(p.lines[2], 'R ');
   // The count lines are required even when every share is DENIED outright.
