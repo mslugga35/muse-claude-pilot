@@ -535,8 +535,9 @@ test('worker-identity.ps1: -Update refuses a deny list that was not checked agai
   // CRLF-normalized: a Windows checkout with core.autocrlf=true has CRLF line ends (this check failed there, PC1 12-11).
   const s = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8').replace(/\r\n/g, '\n');
   assert.match(s, /if \(\$Update\) \{\s*\$was = .*repos-deny|\$denyVerified/);
-  assert.match(s, /if \(\$was -ne \$denyHash\) \{ throw 'repos-deny\.json changed since it was last checked/);
-  assert.ok(s.indexOf("throw 'repos-deny.json changed") < s.indexOf('Stop-ExistingWorker\n} else {'), 'the check runs before the update switches anything off');
+  // The adopt path (PR #80) adds its own message inside the same branch; the normal -Update message is unchanged.
+  assert.match(s, /if \(\$was -ne \$denyHash\) \{[\s\S]{0,400}?throw 'repos-deny\.json changed since it was last checked/);
+  assert.ok(s.indexOf("throw 'repos-deny.json changed") < s.indexOf("Step 'Update: keep the worker user"), 'the check runs before the update switches anything off');
 });
 
 test('install-safe: unstaged lists are snapshotted and written back, so the installer reads the checked bytes; durable backup kept', { skip }, () => {

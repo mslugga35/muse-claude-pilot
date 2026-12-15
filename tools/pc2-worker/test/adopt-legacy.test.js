@@ -29,7 +29,7 @@ test('adopt only on -Update, no -Isolated task, legacy task runs AS the worker, 
 $u = 'museops-pc1'
 Check 'adopt: all conditions' (Test-AdoptLegacyWorker -Update -IsolatedExists $false -LegacyPrincipal 'museops-pc1' -UserExists $true -User $u)
 Check 'adopt: MACHINE\\user principal' (Test-AdoptLegacyWorker -Update -IsolatedExists $false -LegacyPrincipal 'BOX\\museops-pc1' -UserExists $true -User $u)
-Check 'refused: legacy task runs as the OWNER' (-not (Test-AdoptLegacyWorker -Update -IsolatedExists $false -LegacyPrincipal 'BOX\\mpmmo' -UserExists $true -User $u))
+Check 'refused: legacy task runs as the OWNER' (-not (Test-AdoptLegacyWorker -Update -IsolatedExists $false -LegacyPrincipal 'BOX\\owner' -UserExists $true -User $u))
 Check 'refused: suffix-only principal' (-not (Test-AdoptLegacyWorker -Update -IsolatedExists $false -LegacyPrincipal 'other-museops-pc1' -UserExists $true -User $u))
 Check 'refused: no legacy task' (-not (Test-AdoptLegacyWorker -Update -IsolatedExists $false -LegacyPrincipal '' -UserExists $true -User $u))
 Check 'refused: -Isolated exists' (-not (Test-AdoptLegacyWorker -Update -IsolatedExists $true -LegacyPrincipal 'museops-pc1' -UserExists $true -User $u))

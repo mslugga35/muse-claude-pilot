@@ -244,7 +244,7 @@ test('A wiring: the worker uses the map and never the serve status; the owner ha
 });
 
 // Bug class "comma-return wrapped again by @()" (PR #75): a function that returns ,$array must never be called inside @().
-const COMMA_FUNCS = ['Get-LoopbackMachineTargets', 'Get-LoopbackTargets', 'Get-LoopbackPlan', 'ConvertFrom-TailscaleServeStatus', 'Read-LoopbackAllowlist'];
+const COMMA_FUNCS = ['Get-LoopbackMachineTargets', 'Get-LoopbackTargets', 'Get-LoopbackPlan', 'ConvertFrom-TailscaleServeStatus', 'Read-LoopbackAllowlist', 'Compare-TreeHashes'];
 test('bug class: no comma-return function is wrapped in @() anywhere in tools/pc2-worker', async () => {
   const { readdirSync: ls } = await import('node:fs');
   const dir = join(here, '..');

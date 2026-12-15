@@ -259,7 +259,7 @@ $denyVerified = Join-Path $base 'repos-deny.verified'
 if ($Update) {
   $was = if (Test-Path -LiteralPath $denyVerified) { ([IO.File]::ReadAllText($denyVerified)).Trim() } else { 'none' }
   if ($was -ne $denyHash) {
-    if ($adoptLegacy) { throw 'This legacy worker''s GitHub token was never checked against a deny list. Move repos-deny.json out of  and %LOCALAPPDATA%\muse-ops-worker, run the adopt update with -NoDenyList (nothing was changed), then check the token as the worker.' }
+    if ($adoptLegacy) { throw ("This legacy worker's GitHub token was never checked against a deny list. Move repos-deny.json out of {0} and {1}, run the adopt update with -NoDenyList (nothing was changed), then check the token as the worker." -f $base, (Split-Path $seedDeny -Parent)) }
     throw 'repos-deny.json changed since it was last checked against the worker''s GitHub token. Run a full install (without -Update) so the token is checked against it.'
   }
 }
@@ -343,20 +343,27 @@ try {
   Step "Read-only code, config and instructions in $base"
   if ($adoptLegacy) {
     New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
-    Export-ScheduledTask -TaskName $task -TaskPath '\' | Set-Content -Encoding Unicode (Join-Path $bakDir "before-adopt-$(Get-Date -Format yyyyMMdd-HHmmss).xml")
-    $baseBackup = Backup-WorkerBase $base (Join-Path $bakDir "base-before-adopt-$(Get-Date -Format yyyyMMdd-HHmmss)") $sid
+    $stamp = Get-Date -Format yyyyMMdd-HHmmss
+    $taskXml = Export-ScheduledTask -TaskName $task -TaskPath '\'
+    try { $null = [xml]$taskXml } catch { $taskXml = $null }
+    if (-not $taskXml) { throw "The definition of $task could not be exported as valid XML; nothing was changed." }
+    $xmlFile = Join-Path $bakDir "before-adopt-$stamp.xml"
+    $taskXml | Set-Content -Encoding Unicode $xmlFile
+    $baseBackup = Backup-WorkerBase $base (Join-Path $bakDir "base-before-adopt-$stamp") $sid
+    Add-Content -LiteralPath (Join-Path "$($baseBackup.Dir).meta" 'SHA256SUMS.txt') -Value "$((Get-FileHash -LiteralPath $xmlFile -Algorithm SHA256).Hash)  task:$(Split-Path $xmlFile -Leaf)"
     Write-Host "  legacy task $task adopted; backup of $base ($($baseBackup.Count) files, checked) in $($baseBackup.Dir)"
   }
   # drive.json (the worker's Drive account settings, written by hand) is not part of the code: it survives an -Update.
   $driveKeep = if ($Update -and (Test-Path -LiteralPath (Join-Path $base 'drive.json'))) { [IO.File]::ReadAllBytes((Join-Path $base 'drive.json')) } else { $null }
   if (Test-Path $base) { Remove-Item -Recurse -Force $base }
   foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
+  # Written back at once, so it is never only in memory while the code is copied.
+  if ($null -ne $driveKeep) { [IO.File]::WriteAllBytes((Join-Path $base 'drive.json'), $driveKeep); Write-Host '  drive.json kept' }
   New-Item -ItemType Directory -Force -Path (Join-Path $base 'setup') | Out-Null
   Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'names.js'), (Join-Path $PSScriptRoot 'harness-names.json'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'board-headers.ps1'), (Join-Path $PSScriptRoot 'gh-file.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js'), (Join-Path $PSScriptRoot 'suite-client.js'), (Join-Path $PSScriptRoot 'auth-health.js'), (Join-Path $PSScriptRoot 'drive-client.js'), (Join-Path $PSScriptRoot 'drive-auth.ps1') (Join-Path $app 'pc2-worker')
   Copy-Item -Force (Join-Path $tools 'wake-poller\lib.js'), (Join-Path $tools 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
   Copy-Item -Force (Join-Path $PSScriptRoot 'run-worker.ps1'), (Join-Path $PSScriptRoot 'worker-gate.ps1') $app
   Copy-Item -Force (Join-Path $PSScriptRoot 'identity-child.ps1'), (Join-Path $PSScriptRoot 'identity-proof.ps1'), (Join-Path $PSScriptRoot 'proof-lib.ps1') (Join-Path $base 'setup')
-  if ($null -ne $driveKeep) { [IO.File]::WriteAllBytes((Join-Path $base 'drive.json'), $driveKeep); Write-Host '  drive.json kept' }
   @{ machine = $Machine } | ConvertTo-Json -Compress | Set-Content -Encoding ascii (Join-Path $app 'pc2-worker\profile.json')
   '{ "type": "module", "private": true }' | Set-Content -Encoding ascii (Join-Path $app 'package.json')
   [IO.File]::WriteAllText((Join-Path $base 'worker-prompt.md'), $prompt)
