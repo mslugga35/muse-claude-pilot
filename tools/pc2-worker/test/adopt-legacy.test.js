@@ -102,3 +102,19 @@ test('worker-identity: the adopt path checks the task action and re-enables the 
   assert.match(blk, /if \(\$adoptLegacy\) \{[\s\S]*New-WorkerTaskDefinition \$app[\s\S]*does not run the installer's own action/);
   assert.match(blk, /try \{ Stop-ExistingWorker \}\s*catch \{ Enable-ScheduledTask -TaskName \$task \| Out-Null; Start-ScheduledTask -TaskName \$task; throw/);
 });
+
+test('ACL compare ignores the ORDER of identical ACEs but not a changed ACE or protection flag', { skip }, () => {
+  run(`
+$a = 'D:AI(A;ID;0x1200a9;;;S-1-5-21-1-2-3-1008)(A;ID;FA;;;SY)(A;ID;FA;;;BA)'
+$b = 'D:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;0x1200a9;;;S-1-5-21-1-2-3-1008)'
+Check 'same set, other order = equal' ((ConvertTo-NormalSddl $a) -eq (ConvertTo-NormalSddl $b))
+Check 'changed right differs' ((ConvertTo-NormalSddl $a) -ne (ConvertTo-NormalSddl ($a -replace '0x1200a9', 'FA')))
+Check 'extra ACE differs' ((ConvertTo-NormalSddl $a) -ne (ConvertTo-NormalSddl ($a + '(A;;FA;;;WD)')))
+Check 'allow turned deny differs' ((ConvertTo-NormalSddl $a) -ne (ConvertTo-NormalSddl ($a.Replace('D:AI(A;', 'D:AI(D;'))))
+Check 'inheritance flag changed differs' ((ConvertTo-NormalSddl $a) -ne (ConvertTo-NormalSddl ($a.Replace('(A;ID;FA;;;SY)', '(A;OICIID;FA;;;SY)'))))
+Check 'dropped duplicate differs' ((ConvertTo-NormalSddl 'D:(A;;FA;;;SY)(A;;FA;;;SY)') -ne (ConvertTo-NormalSddl 'D:(A;;FA;;;SY)'))
+Check 'protection flag differs' ((ConvertTo-NormalSddl 'D:PAI(A;;FA;;;SY)') -ne (ConvertTo-NormalSddl 'D:AI(A;;FA;;;SY)'))
+$m = ConvertTo-NormalAclMap @{ '.' = $a; 'x' = $b }
+Check 'map: both keys normalized alike' ($m['.'] -eq $m['x'])
+`);
+});
