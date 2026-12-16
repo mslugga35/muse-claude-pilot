@@ -243,7 +243,12 @@ if ($prompt -notmatch 'Employer isolation' -or $prompt -notmatch 'Dedicated iden
 # The code folder is deleted and rewritten below. A junction in it could send that delete outside it: refuse (12-16 review F3).
 # Unattended (started by the update task, not the owner at the keyboard): every item there and in the status folder must also
 # be owned by Administrators, SYSTEM or TrustedInstaller, because an owner can rewrite an item's ACL.
-$unsafe = @(Get-UnsafeTreeItems $base) + @(if ($Unattended) { Get-UnsafeTreeItems $statusDir })
+# The status folder is the owner's by design (the daily check writes into it) and nothing elevated walks it: the folder itself only.
+$unsafe = @(Get-UnsafeTreeItems $base) + @(if ($Unattended) { Get-UnsafeTreeItems $statusDir -TopOnly })
+# Unattended, Claude Code must be the native install: the npm branch grants the worker read on a tree under %APPDATA%, which
+# the owner's normal account controls, with an elevated icacls /T (12-16 review N4).
+if ($Unattended -and -not $native) { throw "Unattended update refused: $npmExe exists (npm install of Claude Code). Run the update by hand." }
+if ($Unattended -and -not $env:USERPROFILE) { throw 'Unattended update refused: USERPROFILE is not set.' }
 if (-not $Unattended) { $unsafe = @($unsafe | Where-Object { $_ -like 'reparse point:*' }) }
 if ($unsafe.Count) { throw "Unsafe items under $base or $statusDir (nothing was changed): $(($unsafe | Select-Object -First 5) -join '; ')$(if ($unsafe.Count -gt 5) { " (+$($unsafe.Count - 5) more)" })" }
 
@@ -390,7 +395,9 @@ try {
     Copy-Item -Force $nativeExe $claudeExe
   }
   # No /T: with it, icacls leaves every FILE with an empty ACL (nobody can read it). Set on the top folder, everything inherits.
-  icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" /Q | Out-Null
+  # OWNER RIGHTS read-control only: whoever owns an item here (the elevated owner's token makes the owner's account the owner)
+  # gets no implicit right to rewrite its ACL (12-16 review N2).
+  icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" '*S-1-3-4:(OI)(CI)(RC)' /Q | Out-Null
   # The owner may edit the project list without an admin window; the worker can only read it.
   [IO.File]::WriteAllText($live, $repos)
   icacls $live /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
@@ -451,7 +458,7 @@ try {
     Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
   }
   $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
-  icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" /Q | Out-Null
+  icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" '*S-1-3-4:(RC)' /Q | Out-Null
   Write-Host "  worker profile: $wProfile"
 
   Step 'Isolation proof (as the worker)'

@@ -31,15 +31,21 @@ test('F1: the installer fetches only when it was not handed a config repo, and r
   assert.doesNotMatch(wiText, /Get-GitShowUtf8 \(Join-Path \$ownerProfile '\.claude'\)/);
 });
 
+test('N1/N4: status folder checked at the top only; unattended refuses an npm install of Claude Code', () => {
+  assert.match(wiText, /Get-UnsafeTreeItems \$statusDir -TopOnly/);
+  assert.match(wiText, /if \(\$Unattended -and -not \$native\) \{ throw/);
+  assert.match(wiText, /'\*S-1-3-4:\(OI\)\(CI\)\(RC\)'/);
+});
+
 test('F3: the unsafe-tree check runs before the code folder is deleted', () => {
   const check = wiText.indexOf('$unsafe = @(Get-UnsafeTreeItems $base)');
   const del = wiText.indexOf('if (Test-Path $base) { Remove-Item -Recurse -Force $base }');
   assert.ok(check > 0 && del > 0 && check < del, 'check before delete');
 });
 
-test('Get-TrustedTool: only the four names, only under Program Files, with a git test seam', { skip }, () => {
+test('Get-TrustedTool: only the listed names, only under Program Files, with a git test seam', { skip }, () => {
   const r = ps(`. $env:PROOF_LIB
-$bad = $false; try { $null = Get-TrustedTool 'docker' } catch { $bad = $true }
+$bad = $false; try { $null = Get-TrustedTool 'curl' } catch { $bad = $true }
 if (-not $bad) { 'NO-VALIDATION'; exit 0 }
 $saved = $env:ProgramFiles; $env:ProgramFiles = $env:EMPTY_DIR
 'tailscale=' + [string](Get-TrustedTool 'tailscale'); 'git=' + [string](Get-TrustedTool 'git')
@@ -106,7 +112,15 @@ test('update task wrapper: clean PATH/TEMP/modules, no credential helper or safe
   assert.match(w, /\$MinGapMinutes = 15/);
   // The owner's claude-config clone is only ever an object store (alternates) and a commit id: no git -C into it.
   assert.doesNotMatch(w, /-C \$ownerCfg|-C \(Join-Path \$env:USERPROFILE/);
-  assert.match(w, /\$unsafe = @\(Get-UnsafeTreeItems \$Repo\) \+ @\(Get-UnsafeTreeItems \$CfgRepo\)/);
+  // N3: the check is the wrapper's own (admin-owned), not the clone's proof-lib.
+  assert.match(w, /\$unsafe = @\(Get-UnsafeItems \$Repo\) \+ @\(Get-UnsafeItems \$CfgRepo\)/);
+  assert.doesNotMatch(w, /\. \(Join-Path \$Repo/);
+  // Forward-only, hash-verified claude-config.
+  assert.match(w, /merge-base --is-ancestor \$prevSha \$sha/);
+  assert.match(w, /repack -a -d -q[\s\S]*Remove-Item -LiteralPath \(Join-Path \$CfgRepo 'objects\\info\\alternates'\)[\s\S]*fsck --strict/);
+  // N6: the stamp is written only right before the installer starts.
+  const stamp = w.indexOf("Set-Content -LiteralPath $LastRun"), run = w.indexOf('Log "RUN worker-identity.ps1'), unsafe = w.indexOf('$unsafe = @(Get-UnsafeItems');
+  assert.ok(unsafe < stamp && stamp < run, 'stamp after the checks, before the run');
 });
 
 test('update task registration: refuses an existing folder, run-only task ACL for the owner, S4U highest', () => {
@@ -118,4 +132,27 @@ test('update task registration: refuses an existing folder, run-only task ACL fo
   assert.match(r, /\$di\.Create\(\$sec\)/);
   // logs and tmp: the owner account reads; BUILTIN\\Users (and so the worker) gets nothing.
   assert.match(r, /New-SecureDir \(Join-Path \$Root \$d\) @\(@\('S-1-5-32-544', 'FullControl'\), @\('S-1-5-18', 'FullControl'\), @\(\$Sid, 'ReadAndExecute'\), \$ownerRightsReadControl\)/);
+});
+
+test('Get-UnsafeTreeItems: an OWNER RIGHTS read-control entry makes a non-admin owner acceptable; -TopOnly skips children', { skip: process.platform !== 'win32' ? 'Windows ACLs' : skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'orights-'));
+  try {
+    mkdirSync(join(d, 'sub')); writeFileSync(join(d, 'sub', 'f.txt'), 'x');
+    const r = ps(`. $env:PROOF_LIB
+$f = Join-Path $env:D 'sub\\f.txt'
+$own = (Get-Acl -LiteralPath $f).GetOwner([Security.Principal.SecurityIdentifier]).Value
+if (@('S-1-5-32-544', 'S-1-5-18') -contains $own) { 'ADMIN-OWNED'; exit 0 }
+'before=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })
+'top=' + @(Get-UnsafeTreeItems $env:D -TopOnly | Where-Object { $_ -like '*f.txt' }).Count
+icacls $f /grant '*S-1-3-4:(RC)' /Q | Out-Null
+'after=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })
+icacls $f /grant '*S-1-3-4:(WDAC)' /Q | Out-Null
+'wdac=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })`, { D: d });
+    assert.equal(r.status, 0, r.stderr);
+    if (/ADMIN-OWNED/.test(r.stdout)) return; // runner creates admin-owned files: nothing to show here
+    assert.match(r.stdout, /before=True/);
+    assert.match(r.stdout, /top=0/);
+    assert.match(r.stdout, /after=False/);
+    assert.match(r.stdout, /wdac=True/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });

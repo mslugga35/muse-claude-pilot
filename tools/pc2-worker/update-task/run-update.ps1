@@ -14,6 +14,7 @@ $CfgRepo  = Join-Path $Root 'claude-config.git'
 $LogDir   = Join-Path $Root 'logs'
 $TmpDir   = Join-Path $Root 'tmp'
 $LastRun  = Join-Path $Root 'last-run.txt'
+$Accepted = Join-Path $Root 'claude-config-accepted.txt'
 $Origin   = 'https://github.com/mslugga35/muse-claude-pilot.git'
 $Git      = Join-Path $env:ProgramFiles 'Git\cmd\git.exe'
 $PS       = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -49,6 +50,26 @@ for ($i = 0; $i -lt $overrides.Count; $i++) {
   Set-Item "env:GIT_CONFIG_KEY_$i" $k
   Set-Item "env:GIT_CONFIG_VALUE_$i" $v
 }
+# Reparse points anywhere, and items whose owner could rewrite the ACL (owner not Administrators/SYSTEM/TrustedInstaller and
+# no OWNER RIGHTS entry capping it). Kept here, in the admin-owned script, so the check is not defined by the clone it checks.
+function Get-UnsafeItems([string]$Path) {
+  $okOwners = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+  $out = New-Object Collections.Generic.List[string]
+  if (-not (Test-Path -LiteralPath $Path)) { return @() }
+  $todo = New-Object Collections.Generic.Stack[string]; $todo.Push($Path); $all = New-Object Collections.Generic.List[string]; $all.Add($Path)
+  while ($todo.Count) { foreach ($c in [IO.Directory]::EnumerateFileSystemEntries($todo.Pop())) {
+    $all.Add($c)
+    $a = [IO.File]::GetAttributes($c)
+    if (($a -band [IO.FileAttributes]::Directory) -and -not ($a -band [IO.FileAttributes]::ReparsePoint)) { $todo.Push($c) } } }
+  foreach ($e in $all) {
+    if ([IO.File]::GetAttributes($e) -band [IO.FileAttributes]::ReparsePoint) { $out.Add("reparse point: $e"); continue }
+    $acl = Get-Acl -LiteralPath $e; $o = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+    if ($okOwners -contains $o) { continue }
+    $capped = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -eq 'S-1-3-4' -and $_.AccessControlType -eq 'Allow' -and -not ($_.FileSystemRights -band ([Security.AccessControl.FileSystemRights]'ChangePermissions,TakeOwnership')) }).Count
+    if (-not $capped) { $out.Add("owner ${o}: $e") }
+  }
+  return @($out)
+}
 function G([string]$Dir) { & $Git -C $Dir @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed ($LASTEXITCODE)" } }
 
 $exit = 1
@@ -59,13 +80,16 @@ try {
   if (-not $admin) { throw 'not elevated' }
   if (-not (Test-Path -LiteralPath $Git -PathType Leaf)) { throw "git not found at $Git" }
 
-  # At most one update per $MinGapMinutes: an agent cannot keep restarting the worker with this task.
+  # At most one installer run per $MinGapMinutes: an agent cannot keep restarting the worker with this task. The stamp is
+  # written only when the installer is about to start; an unreadable stamp counts as old.
   if (Test-Path -LiteralPath $LastRun) {
-    $prev = [datetime]::Parse((Get-Content -LiteralPath $LastRun -Raw).Trim(), [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind)
-    $age = (Get-Date).ToUniversalTime() - $prev.ToUniversalTime()
-    if ($age.TotalMinutes -lt $MinGapMinutes) { throw "last run started $([int]$age.TotalMinutes) min ago; minimum gap is $MinGapMinutes min" }
+    $prev = $null
+    try { $prev = [datetime]::Parse((Get-Content -LiteralPath $LastRun -Raw).Trim(), [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) } catch { Log 'last-run stamp unreadable; treated as old' }
+    if ($prev) {
+      $age = (Get-Date).ToUniversalTime() - $prev.ToUniversalTime()
+      if ($age.TotalMinutes -lt $MinGapMinutes) { throw "last installer run started $([int]$age.TotalMinutes) min ago; minimum gap is $MinGapMinutes min" }
+    }
   }
-  Set-Content -LiteralPath $LastRun -Value ((Get-Date).ToUniversalTime().ToString('o')) -Encoding ASCII
 
   # 1. muse-claude-pilot at origin/main in the admin-owned clone.
   if (-not (Test-Path -LiteralPath (Join-Path $Repo '.git'))) {
@@ -100,22 +124,37 @@ try {
   }
   if ($sha -notmatch '^[0-9a-f]{40}$') { throw 'claude-config origin/main commit id not found or malformed' }
   G $CfgRepo update-ref refs/remotes/origin/main $sha
-  G $CfgRepo cat-file -e "$sha^{commit}"
-  Log "CLAUDE-CONFIG origin/main $sha ($("$(& $Git -C $CfgRepo log -1 --format=%cI $sha)".Trim()))"
+  # Only forward: the new commit must descend from the last one this task accepted (no rollback or swap to an unrelated history).
+  $prevSha = if (Test-Path -LiteralPath $Accepted) { (Get-Content -LiteralPath $Accepted -Raw).Trim() } else { '' }
+  if ($prevSha) {
+    & $Git -C $CfgRepo merge-base --is-ancestor $prevSha $sha
+    if ($LASTEXITCODE -ne 0) { throw "claude-config origin/main $sha does not descend from the last accepted $prevSha" }
+  }
+  # Copy the objects in, stop borrowing, and verify every object's hash: content filed under a wrong id is rejected.
+  G $CfgRepo update-ref refs/accepted/last $sha
+  G $CfgRepo repack -a -d -q
+  Remove-Item -LiteralPath (Join-Path $CfgRepo 'objects\info\alternates') -Force
+  G $CfgRepo fsck --strict --no-dangling --no-progress
+  $promptSha = (& $Git -C $CfgRepo rev-parse "$($sha):machine/muse-worker/worker-prompt.$Machine.md")
+  Log "CLAUDE-CONFIG origin/main $sha ($("$(& $Git -C $CfgRepo log -1 --format=%cI $sha)".Trim())); prompt blob $promptSha; previous $(if ($prevSha) { $prevSha } else { 'none' })"
+  if ($prevSha -and $prevSha -ne $sha) { Log "PROMPT CHANGE: $("$(& $Git -C $CfgRepo diff --stat $prevSha $sha -- "machine/muse-worker/worker-prompt.$Machine.md")".Trim())" }
+  # Residual (accepted, review 12-16): the owner's account, or an agent running as it, can still move that clone's origin/main
+  # forward to a commit it made itself; only signed commits would close that. The worker is less privileged than that account.
 
-  # 3. Everything this task will run from must be admin-owned with no links (same check the installer applies to its folders).
-  . (Join-Path $Repo 'tools\pc2-worker\proof-lib.ps1')
-  $unsafe = @(Get-UnsafeTreeItems $Repo) + @(Get-UnsafeTreeItems $CfgRepo)
+  # 3. Everything this task runs from: no links, and no owner who could rewrite an ACL.
+  $unsafe = @(Get-UnsafeItems $Repo) + @(Get-UnsafeItems $CfgRepo)
   if ($unsafe.Count) { throw "unsafe items: $(($unsafe | Select-Object -First 5) -join '; ')" }
 
   # 4. The installer, unattended.
   $installer = Join-Path $Repo 'tools\pc2-worker\worker-identity.ps1'
   if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw 'installer missing at origin/main' }
+  Set-Content -LiteralPath $LastRun -Value ((Get-Date).ToUniversalTime().ToString('o')) -Encoding ASCII
   Log "RUN worker-identity.ps1 -Machine $Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo $CfgRepo"
   & $PS -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -Machine $Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo $CfgRepo *>&1 |
     ForEach-Object { Add-Content -LiteralPath $log -Value "$_" -Encoding UTF8 }
   $exit = $LASTEXITCODE
   Log "END installer exit=$exit commit=$head claude-config=$sha"
+  if ($exit -eq 0) { Set-Content -LiteralPath $Accepted -Value $sha -Encoding ASCII }
 } catch {
   Log "REFUSED/FAILED: $($_.Exception.Message)"
   $exit = 1

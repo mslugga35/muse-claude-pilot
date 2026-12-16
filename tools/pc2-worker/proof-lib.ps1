@@ -496,9 +496,9 @@ $CredentialEnvVars = @('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHU
 
 # Absolute, admin-owned install paths for the tools the installer runs (never a PATH lookup, which a user-writable folder
 # earlier in PATH could hijack while the window is elevated). $null when not installed there.
-function Get-TrustedTool([ValidateSet('node', 'gh', 'git', 'tailscale')][string]$Name) {
+function Get-TrustedTool([ValidateSet('node', 'gh', 'git', 'tailscale', 'docker')][string]$Name) {
   if ($Name -eq 'git' -and $script:GitExeOverride) { return $script:GitExeOverride }
-  $rel = @{ node = 'nodejs\node.exe'; gh = 'GitHub CLI\gh.exe'; git = 'Git\cmd\git.exe'; tailscale = 'Tailscale\tailscale.exe' }[$Name]
+  $rel = @{ node = 'nodejs\node.exe'; gh = 'GitHub CLI\gh.exe'; git = 'Git\cmd\git.exe'; tailscale = 'Tailscale\tailscale.exe'; docker = 'Docker\Docker\resources\bin\docker.exe' }[$Name]
   if (-not $env:ProgramFiles) { return $null }
   $p = Join-Path $env:ProgramFiles $rel
   if (Test-Path -LiteralPath $p -PathType Leaf) { $p } else { $null }
@@ -509,9 +509,16 @@ $script:GhExeOverride = $null
 $script:GitExeOverride = $null
 
 # Problems that make an elevated delete or rewrite of $Path unsafe (12-16 review F3): a reparse point (junction or link) anywhere
-# in the tree, which Remove-Item -Recurse could follow out of it, or an item not owned by Administrators, SYSTEM or
-# TrustedInstaller (an owner can rewrite its ACL). The walk never descends into a reparse point. A missing path: none.
-function Get-UnsafeTreeItems([string]$Path) {
+# in the tree, which Remove-Item -Recurse could follow out of it, or an item whose owner could rewrite its ACL: owned by
+# someone other than Administrators, SYSTEM or TrustedInstaller AND without an OWNER RIGHTS (S-1-3-4) entry that takes the
+# owner's implicit ACL rights away. The walk never descends into a reparse point. A missing path: none. -TopOnly: $Path itself.
+function Test-OwnerRightsCapped($Acl) {
+  foreach ($r in $Acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($r.IdentityReference.Value -eq 'S-1-3-4' -and $r.AccessControlType -eq 'Allow' -and -not ($r.FileSystemRights -band ([Security.AccessControl.FileSystemRights]'ChangePermissions,TakeOwnership'))) { return $true }
+  }
+  return $false
+}
+function Get-UnsafeTreeItems([string]$Path, [switch]$TopOnly) {
   $okOwners = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
   if (-not (Test-Path -LiteralPath $Path)) { return @() }
   if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { return @("reparse point: $Path") }
@@ -519,16 +526,17 @@ function Get-UnsafeTreeItems([string]$Path) {
   $todo = New-Object Collections.Generic.Stack[string]; $todo.Push((Get-Item -LiteralPath $Path -Force).FullName)
   $first = $true
   while ($todo.Count) {
+    if ($TopOnly -and -not $first) { break }
     $d = $todo.Pop()
     $entries = New-Object Collections.Generic.List[string]
     if ($first) { $entries.Add($d) }
     $first = $false
-    if ([IO.Directory]::Exists($d)) { foreach ($c in [IO.Directory]::EnumerateFileSystemEntries($d)) { $entries.Add($c) } }
+    if (-not $TopOnly -and [IO.Directory]::Exists($d)) { foreach ($c in [IO.Directory]::EnumerateFileSystemEntries($d)) { $entries.Add($c) } }
     foreach ($e in $entries) {
       $attr = [IO.File]::GetAttributes($e)
       if ($attr -band [IO.FileAttributes]::ReparsePoint) { $out.Add("reparse point: $e"); continue }
-      try { $o = (Get-Acl -LiteralPath $e).GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { $o = '<unreadable>' }
-      if ($okOwners -notcontains $o) { $out.Add("owner ${o}: $e") }
+      try { $acl = Get-Acl -LiteralPath $e; $o = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { $acl = $null; $o = '<unreadable>' }
+      if ($okOwners -notcontains $o -and -not ($acl -and (Test-OwnerRightsCapped $acl))) { $out.Add("owner ${o}: $e") }
       if ($e -ne $d -and ($attr -band [IO.FileAttributes]::Directory)) { $todo.Push($e) }
     }
   }
@@ -1692,7 +1700,7 @@ function Invoke-WorkerCli([string]$Name, [string]$Exe, [string[]]$CliArgs, [int]
 }
 function Test-WorkerCli {
   $sys = Join-Path $env:SystemRoot 'System32\wsl.exe'
-  $docker = (Get-Command docker -ErrorAction SilentlyContinue).Source
+  $docker = Get-TrustedTool 'docker'
   Invoke-WorkerCli 'wsl-l' $sys @('-l')
   Invoke-WorkerCli 'wsl-e' $sys @('-e', 'true')
   if ($docker) { Invoke-WorkerCli 'docker' $docker @('version') } else { 'WSL-CLI-DENIED docker not-found' }
