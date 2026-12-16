@@ -108,6 +108,8 @@ export function boardOpenRows(out) {
   }
   // Raw response size, before cleanup, so duplicates or malformed rows can't hide a capped response.
   if (arr('for_you').length + arr('open').length + arr('waiting').length >= BOARD_ROW_CAP) rows.truncated = true;
+  // The board pages by its own budget too (set_aside rows and token budget count): a next page means more rows (12-16, dl958e).
+  if (out && out.next_cursor !== undefined && out.next_cursor !== null) rows.truncated = true;
   return rows;
 }
 
