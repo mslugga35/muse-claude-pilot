@@ -18,6 +18,8 @@
 #      no password needed). After a successful install it stays disabled, as a zero-password way back.
 # Usage (ADMIN Windows PowerShell, from the muse-claude-pilot checkout that has this file):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove] [-RestoreOld]
+# -OwnerProfile <dir>: the owner's profile folder when this runs as another account (the update task runs as SYSTEM, lesson
+# L-025: never S4U as the owner). Used only as data: scanned, read, copied FROM into the worker's area, never run or imported.
 # -ClaudeConfigRepo <dir>: read the worker instructions from this admin-owned repository's origin/main and never fetch (the
 # MuseOps-<PC>-Update task prepares it). -Unattended: set by that task; also refuses unless the code and status folders are
 # owned by Administrators/SYSTEM/TrustedInstaller. Without them the owner runs it as before.
@@ -41,7 +43,7 @@
 # once), never on the command line, in a file or in a log. -ResultFile: on failure the reason (no key material) is written there,
 # so the wrapper can show the real cause next to its rollback.
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld,
-  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList, [string]$ClaudeConfigRepo, [switch]$Unattended)
+  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList, [string]$ClaudeConfigRepo, [switch]$Unattended, [string]$OwnerProfile)
 $ErrorActionPreference = 'Stop'
 # Text to SecureString without binding the text to a cmdlet parameter (ConvertTo-SecureString -AsPlainText would put it in
 # PowerShell module logging / the event log where that is enabled).
@@ -75,8 +77,8 @@ $user = "museops-$($Machine.ToLower())"
 $task = "MuseOps-${Machine}Worker-Isolated"   # = (Get-WorkerTaskNames $Machine).Worker in proof-lib.ps1
 $ownerTask = "MuseOps-${Machine}Worker"       # the owner's own task: only ever disabled / enabled here, never removed
 $tools = Split-Path $PSScriptRoot -Parent
-$ownerProfile = $env:USERPROFILE
-$claudeDir = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code'
+$ownerProfile = if ($OwnerProfile) { $OwnerProfile.TrimEnd('\') } else { $env:USERPROFILE }
+$claudeDir = Join-Path $(if ($OwnerProfile) { Join-Path $ownerProfile 'AppData\Roaming' } else { $env:APPDATA }) 'npm\node_modules\@anthropic-ai\claude-code'
 $npmExe = Join-Path $claudeDir 'bin\claude.exe'
 $nativeExe = Join-Path $ownerProfile '.local\bin\claude.exe'
 # npm install: the worker gets read access to that one package folder. Native install: the single claude.exe is copied into
@@ -248,7 +250,14 @@ $unsafe = @(Get-UnsafeTreeItems $base) + @(if ($Unattended) { Get-UnsafeTreeItem
 # Unattended, Claude Code must be the native install: the npm branch grants the worker read on a tree under %APPDATA%, which
 # the owner's normal account controls, with an elevated icacls /T (12-16 review N4).
 if ($Unattended -and -not $native) { throw "Unattended update refused: $npmExe exists (npm install of Claude Code). Run the update by hand." }
-if ($Unattended -and -not $env:USERPROFILE) { throw 'Unattended update refused: USERPROFILE is not set.' }
+if ($Unattended) {
+  # The profile must be a real local user profile (not a system one), and adoption (which writes backups into it) is not done.
+  if (-not $OwnerProfile) { throw 'Unattended update refused: -OwnerProfile is required.' }
+  $prof = @(Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special -and $_.LocalPath -ieq $ownerProfile })
+  if ($prof.Count -ne 1) { throw "Unattended update refused: $ownerProfile is not a local user profile." }
+  if ((Get-Item -LiteralPath $ownerProfile -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unattended update refused: $ownerProfile is a link." }
+  if ($adoptLegacy) { throw 'Unattended update refused: adopting the legacy task writes into the owner profile; run that update by hand.' }
+}
 if (-not $Unattended) { $unsafe = @($unsafe | Where-Object { $_ -like 'reparse point:*' }) }
 if ($unsafe.Count) { throw "Unsafe items under $base or $statusDir (nothing was changed): $(($unsafe | Select-Object -First 5) -join '; ')$(if ($unsafe.Count -gt 5) { " (+$($unsafe.Count - 5) more)" })" }
 
@@ -400,10 +409,13 @@ try {
   icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" '*S-1-3-4:(OI)(CI)(RC)' /Q | Out-Null
   # The owner may edit the project list without an admin window; the worker can only read it.
   [IO.File]::WriteAllText($live, $repos)
-  icacls $live /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+  # The owner's account (from the profile, so it is right also when this runs as SYSTEM), not whoever runs this.
+  $listOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile } | ForEach-Object SID)[0]
+  if (-not $listOwner) { throw "Could not find the owner's account for $ownerProfile (needed for the project list)." }
+  icacls $live /grant "*${listOwner}:(M)" /Q | Out-Null
   if ($null -ne $reposDeny) {
     [IO.File]::WriteAllText($liveDeny, $reposDeny)
-    icacls $liveDeny /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+    icacls $liveDeny /grant "*${listOwner}:(M)" /Q | Out-Null
   }
   # Admin-only: protected DACL (Administrators + SYSTEM), set before the content is written; the worker's inherited read on
   # $base does not reach it. Checked here with the strict effective-access test, and again by the worker's own read probe.

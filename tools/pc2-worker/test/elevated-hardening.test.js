@@ -111,7 +111,8 @@ test('update task wrapper: clean PATH/TEMP/modules, no credential helper or safe
   assert.doesNotMatch(w, /safe\.directory/);
   assert.doesNotMatch(w, /auth git-credential/);
   assert.doesNotMatch(w, /Get-Command/);
-  assert.match(w, /-File \$installer -Machine \$Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo \$CfgRepo/);
+  assert.match(w, /-File \$installer -Machine \$Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo \$CfgRepo -OwnerProfile \$OwnerProfile/);
+  assert.doesNotMatch(w, /\$env:USERPROFILE/, 'the wrapper runs as SYSTEM: the owner profile comes from the task arguments');
   assert.match(w, /\$MinGapMinutes = 15/);
   // The owner's claude-config clone is only ever an object store (alternates) and a commit id: no git -C into it.
   assert.doesNotMatch(w, /-C \$ownerCfg|-C \(Join-Path \$env:USERPROFILE/);
@@ -126,12 +127,15 @@ test('update task wrapper: clean PATH/TEMP/modules, no credential helper or safe
   assert.ok(unsafe < stamp && stamp < run, 'stamp after the checks, before the run');
 });
 
-test('update task registration: refuses an existing folder, run-only task ACL for the owner, S4U highest', () => {
+test('update task registration: refuses an existing folder, run-only task ACL for the owner, SYSTEM never S4U (L-025)', () => {
   const r = readFileSync(join(here, '..', 'update-task', 'register-update-task.ps1'), 'utf8');
   assert.match(r, /if \(Test-Path -LiteralPath \$Root\) \{ throw/);
   assert.match(r, /\$sddl = "O:BAG:BAD:P\(A;;FA;;;BA\)\(A;;FA;;;SY\)\(A;;FRFX;;;\$Sid\)"/);
-  assert.match(r, /LogonType = 2/);
-  assert.match(r, /RunLevel = 1/);
+  assert.match(r, /Principal\.UserId = 'S-1-5-18'/);
+  assert.match(r, /LogonType = 5 /);
+  assert.doesNotMatch(r, /LogonType = 2\b/, 'S4U (2) is never used for this task');
+  assert.match(r, /RegisterTaskDefinition\(\$TaskName, \$def, 6, 'SYSTEM', \$null, 5, \$sddl\)/);
+  assert.match(r, /\$check\.Principal\.LogonType -eq 'S4U'/);
   assert.match(r, /\$di\.Create\(\$sec\)/);
   // S3: the first accepted claude-config commit is one the owner checked, not whatever the clone says.
   assert.match(r, /\[ValidatePattern\('\^\[0-9a-f\]\{40\}\$'\)\]\[string\]\$TrustedClaudeConfigCommit/);
@@ -170,4 +174,30 @@ icacls $sub /grant '*S-1-3-4:(OI)(CI)(IO)(RC)' /Q | Out-Null
     assert.match(r.stdout, /wdac=True/);
     assert.match(r.stdout, /inheritonly=True/);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+// Coordinator rule for the SYSTEM design (12-16): SYSTEM never executes or imports anything from a user-writable path. The owner
+// profile (and anything derived from it) is data only: scanned, read, or copied FROM into the worker's own area.
+test('the owner profile is never run, imported or put on PATH by the elevated installer or the wrapper', () => {
+  const w = readFileSync(join(here, '..', 'update-task', 'run-update.ps1'), 'utf8');
+  const derived = ['\\$ownerProfile', '\\$OwnerProfile', '\\$nativeExe', '\\$npmExe', '\\$claudeDir', '\\$seed\\w*', '\\$remList', '\\$ownerCfg'];
+  const exec = [/^\s*&\s*\$(ownerProfile|OwnerProfile|nativeExe|npmExe|claudeDir|ownerCfg)\b/, /^\s*\.\s+\(?\s*(Join-Path\s+)?\$(ownerProfile|OwnerProfile|ownerCfg)/,
+    /Import-Module[^\n]*\$(ownerProfile|OwnerProfile)/, /FileName\s*=\s*\$(nativeExe|npmExe|claudeExe)/, /Start-Process[^\n]*\$(nativeExe|npmExe|ownerProfile|OwnerProfile)/,
+    /\$env:PATH[^\n]*\$(ownerProfile|OwnerProfile)/, /\$env:PSModulePath[^\n]*\$(ownerProfile|OwnerProfile)/];
+  for (const [name, text] of [['worker-identity.ps1', wiText], ['run-update.ps1', w]]) {
+    text.split(/\r?\n/).forEach((line, i) => {
+      if (/^\s*#/.test(line)) return;
+      for (const re of exec) assert.doesNotMatch(line, re, `${name}:${i + 1} runs or imports from the owner profile: ${line.trim()}`);
+    });
+  }
+  // claude.exe from the owner profile is only COPIED into the admin-owned base; the worker (not SYSTEM) runs that copy.
+  assert.match(wiText, /Copy-Item -Force \$nativeExe \$claudeExe/);
+  assert.ok(derived.length);
+});
+
+test('unattended: -OwnerProfile required, must be a real local profile and not a link; legacy adoption refused', () => {
+  assert.match(wiText, /if \(-not \$OwnerProfile\) \{ throw 'Unattended update refused: -OwnerProfile is required\.' \}/);
+  assert.match(wiText, /-not \$_\.Special -and \$_\.LocalPath -ieq \$ownerProfile/);
+  assert.match(wiText, /if \(\$adoptLegacy\) \{ throw 'Unattended update refused/);
+  assert.doesNotMatch(wiText, /GetCurrent\(\)\.User\.Value\):\(M\)/, 'project lists are granted to the owner account, not whoever runs this');
 });

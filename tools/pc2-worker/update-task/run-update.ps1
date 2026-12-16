@@ -1,10 +1,11 @@
 # MuseOps-<PC>-Update action script (owner approval v132, 2026-12-16). register-update-task.ps1 copies it to
 # C:\ProgramData\MuseOps\<PC>-Update\run-update.ps1 (Administrators/SYSTEM write; Users read) and creates the task, which runs
-# it elevated as the owner (S4U, no stored password). Agents start it with `schtasks /run`; a run cannot pass arguments.
+# it as SYSTEM (never S4U as the owner: lesson L-025, that damaged the owner's saved logins). The owner's profile folder is fixed in
+# the task's own arguments at registration. Agents start it with `schtasks /run`; a run cannot pass arguments.
 # It runs exactly one thing: worker-identity.ps1 -Machine <PC> -Update -NoDenyList -Unattended, from an admin-owned clone at
 # origin/main of muse-claude-pilot, reading the worker instructions from an admin-owned claude-config repository.
 # Nothing in the owner's profile is executed, and no git command runs inside a folder the owner's normal account can change.
-param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine)
+param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [Parameter(Mandatory)][string]$OwnerProfile)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
 
@@ -130,7 +131,10 @@ try {
   # 2. claude-config: an admin-owned bare repository that borrows the object store of the owner's clone (alternates) and
   # takes only its origin/main commit id. Objects are content-addressed data; nothing of that clone's config, hooks or
   # credential helpers is ever read or run. The owner's clone is fetched by a normal (non-elevated) session beforehand.
-  $ownerCfg = Join-Path $env:USERPROFILE '.claude\.git'
+  # The owner's profile is data only here: an object store and a commit id are read from it; nothing in it is run.
+  $prof = @(Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special -and $_.LocalPath -ieq $OwnerProfile.TrimEnd('\') })
+  if ($prof.Count -ne 1) { throw "$OwnerProfile is not a local user profile" }
+  $ownerCfg = Join-Path $OwnerProfile '.claude\.git'
   if (-not (Test-Path -LiteralPath (Join-Path $ownerCfg 'objects') -PathType Container)) { throw "no claude-config clone at $ownerCfg" }
   if (-not (Test-Path -LiteralPath (Join-Path $CfgRepo 'HEAD'))) { & $Git init --quiet --bare $CfgRepo; if ($LASTEXITCODE -ne 0) { throw 'init of the claude-config mirror failed' } }
   [IO.File]::WriteAllText((Join-Path $CfgRepo 'objects\info\alternates'), (Join-Path $ownerCfg 'objects') + "`n")
@@ -168,8 +172,8 @@ try {
   $installer = Join-Path $Repo 'tools\pc2-worker\worker-identity.ps1'
   if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw 'installer missing at origin/main' }
   Set-Content -LiteralPath $LastRun -Value ((Get-Date).ToUniversalTime().ToString('o')) -Encoding ASCII
-  Log "RUN worker-identity.ps1 -Machine $Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo $CfgRepo"
-  & $PS -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -Machine $Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo $CfgRepo *>&1 |
+  Log "RUN worker-identity.ps1 -Machine $Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo $CfgRepo -OwnerProfile $OwnerProfile"
+  & $PS -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -Machine $Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo $CfgRepo -OwnerProfile $OwnerProfile *>&1 |
     ForEach-Object { Add-Content -LiteralPath $log -Value "$_" -Encoding UTF8 }
   $exit = $LASTEXITCODE
   Log "END installer exit=$exit commit=$head claude-config=$sha"
