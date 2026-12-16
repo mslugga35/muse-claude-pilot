@@ -215,6 +215,21 @@ export class Crosswalk {
     return !r?.isError;
   }
 
+  /** A run's result from the worker's outbox. Board, link and key shape are fixed here; the key is what makes a re-send harmless. */
+  async postResult({ taskId, brief, body, key, to = '' }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId) || !/^pc\d{1,2}-harness-[a-z0-9]{6}-result-[0-9a-f]{8}$/.test(key) || !String(brief).trim()) return false;
+    const args = { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), task: taskId, idempotency_key: key, ...(to ? { for: to } : {}) };
+    const r = await this.rpc('tools/call', { name: 'post', arguments: args });
+    return !r?.isError;
+  }
+  /** Closes the worker's own task after a DONE result, with the claim token the run was given (when the board gave one). Already done = nothing to do. */
+  async closeTask({ taskId, claim = '', note }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId)) return false;
+    if ((await this.getTask(taskId))?.status === 'done') return true;
+    await this.fixedWrite('tasks', { action: 'done', id: taskId, ...(claim ? { claim } : {}), note: String(note).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300) });
+    return true;
+  }
+
   async fixedWrite(name, args) {
     const r = await this.rpc('tools/call', { name, arguments: args });
     if (r?.isError) throw new Error(`crosswalk ${name} refused`);

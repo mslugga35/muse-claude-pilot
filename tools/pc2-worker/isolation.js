@@ -155,7 +155,23 @@ function postBlock(input, taskId, { replyTo, self, otherIds }) {
   if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && (POST_FOR.test(n) || (replyTo && n.trim().toLowerCase() === replyTo.toLowerCase())))) return 'posts may only be addressed to Muse, Pilot Harness or whoever assigned this task';
   return null;
 }
-function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [], results = '' } = {}) {
+/** The one file a run may write (owner v137): its own result outbox file, named exactly. Same file only: no \.., 8.3, trailing dot or stream form equals it. */
+export function sameOutboxFile(file, outbox) {
+  if (typeof file !== 'string' || typeof outbox !== 'string' || !outbox || !path.win32.isAbsolute(file) || !path.win32.isAbsolute(outbox)) return false;
+  return path.win32.resolve(file).toLowerCase() === path.win32.resolve(outbox).toLowerCase();
+}
+/**
+ * Why a result file from the outbox may not be posted, or null. The same checks as for a post the AI makes itself (postBlock and the
+ * employer words), run by the worker before it posts the file for the run.
+ */
+export function outboxBlock(post, taskId, { replyTo = '', self = '', otherIds = [] } = {}) {
+  const input = { crosswalk: 'museclaudepilot', brief: post.brief, body: post.body, task: taskId, idempotency_key: post.idempotency_key, ...(post.for ? { for: post.for } : {}) };
+  const why = postBlock(input, taskId, { replyTo: replyTarget(replyTo), self, otherIds: otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId) });
+  if (why) return why;
+  if (mentionsEmployer(JSON.stringify({ ...input, body: withoutQuotedPatterns(input.body) }))) return 'employer-isolated text';
+  return null;
+}
+function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [], results = '', outbox = '' } = {}) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
     if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
@@ -165,7 +181,9 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
     const target = /^read$/i.test(tool) ? input.file_path : input.path;
     if (!results || typeof target !== 'string' || !path.win32.isAbsolute(target) || !readsInside(tool, input, results)) return 'this run may only read its own saved tool results; read repository files with the gh-file.js command';
   }
-  if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed';
+  // The one exception: Write of the run's own result file (named by the worker), nothing else in the call, and not in a development run.
+  const outboxWrite = /^write$/i.test(tool) && !devRoot && sameOutboxFile(input.file_path, outbox) && !!taskId && path.win32.basename(outbox).toLowerCase() === `${taskId}.json`.toLowerCase() && typeof input.content === 'string' && input.content.length <= 60000 && Object.keys(input).every((k) => ['file_path', 'content'].includes(k));
+  if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !outboxWrite && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed (the result file is the one other file a run may write)';
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
   if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, block or finish its own task';
   if (tool === 'mcp__crosswalk__post') {
@@ -182,7 +200,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
 /** Hook decision for one PreToolUse payload: { block: bool, reason }. */
 // legacy = the worker still runs as Matt (no dedicated identity yet): it posts through the account's crosswalk connector.
 // taskId = the run's own board task (dedicated identity); without it no task can be claimed or changed.
-export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '', replyTo = '', self = '', otherIds = [] } = {}) {
+export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', repo = '', replyTo = '', self = '', otherIds = [], outbox = '' } = {}) {
   let p;
   try { p = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { block: true, reason: 'isolation-guard: unreadable hook input (fail closed)' }; }
   if (!p || typeof p !== 'object') return { block: true, reason: 'isolation-guard: empty hook input (fail closed)' };
@@ -192,7 +210,7 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', 
   const board = legacy ? /^mcp__(claude_ai_)?crosswalk__/i : /^mcp__crosswalk__/i;
   if (/^mcp__/i.test(tool) && !board.test(tool)) return { block: true, reason: 'isolation-guard: only the board (crosswalk) MCP tools are allowed in worker runs' };
   if (!legacy) {
-    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo, { replyTo: replyTarget(replyTo), self, otherIds: otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId), results: ownResults(p) });
+    const why = reviewBlock(tool, p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {}, taskId, devRoot, repo, { replyTo: replyTarget(replyTo), self, otherIds: otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId), results: ownResults(p), outbox });
     if (why) return { block: true, reason: `isolation-guard: ${why}` };
     // Nothing that opens the worker's own sign-ins. File tools only: a review may mention these words in its post.
     if (/^(bash|read|glob|grep)$/i.test(tool) && /changes-key|muse-ops-worker[\\/]+(drive-|auth-health|push-check)|MuseOps[\\/]+PC\d[\\/]+drive\.json|~\d+[\\/]|GitHub CLI|hosts\.yml|\.git-credentials|\.credentials\.json/i.test(blob)) return { block: true, reason: 'isolation-guard: sign-ins and tokens are off limits' };
