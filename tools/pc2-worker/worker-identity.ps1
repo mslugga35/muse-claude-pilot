@@ -235,6 +235,9 @@ if ($prompt -notmatch 'Employer isolation' -or $prompt -notmatch 'Dedicated iden
 # The code folder's contents are deleted and rewritten below. A junction in it could send that delete outside it, and a junction
 # in place of the status folder would redirect the elevated icacls on it: refuse both (12-16 review F3, S1).
 $unsafe = @(@(Get-UnsafeTreeItems $base) + @(Get-UnsafeTreeItems $statusDir -TopOnly) | Where-Object { $_ -like 'reparse point:*' })
+# The owner's account, looked up now (before anything changes) so a failed lookup never leaves the worker switched off.
+$listOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
+if (-not $listOwner) { throw "Could not find the owner's account for $ownerProfile (nothing was changed)." }
 if ($unsafe.Count) { throw "Unsafe items under $base or $statusDir (nothing was changed): $(($unsafe | Select-Object -First 5) -join '; ')$(if ($unsafe.Count -gt 5) { " (+$($unsafe.Count - 5) more)" })" }
 
 $live = Join-Path $base 'repos.json'
@@ -395,8 +398,6 @@ try {
   # The owner may edit the project list without an admin window; the worker can only read it.
   [IO.File]::WriteAllText($live, $repos)
   # The owner's account (from the profile, so it is right also when this runs as SYSTEM), not whoever runs this.
-  $listOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile } | ForEach-Object SID)[0]
-  if (-not $listOwner) { throw "Could not find the owner's account for $ownerProfile (needed for the project list)." }
   icacls $live /grant "*${listOwner}:(M)" /Q | Out-Null
   if ($null -ne $reposDeny) {
     [IO.File]::WriteAllText($liveDeny, $reposDeny)
@@ -449,6 +450,8 @@ try {
     $gateOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
     if (-not $gateOwner) { throw "Could not find the owner's account for $ownerProfile (needed for the worker gate status folder)." }
     New-Item -ItemType Directory -Force -Path $statusDir | Out-Null
+    # Checked again right before the elevated icacls: the old ACL let the owner delete this folder (first run after 12-16 only).
+    if (@(Get-UnsafeTreeItems $statusDir -TopOnly | Where-Object { $_ -like 'reparse point:*' }).Count) { throw "$statusDir became a link during the install." }
     # The owner writes files here (Modify on what is INSIDE), but on the folder itself only list, read, create and traverse: no
     # delete and no ACL change, so the folder cannot be swapped for a junction that a later elevated icacls would follow
     # (12-16 review S1). OWNER RIGHTS read-control on the folder caps whoever owns it.
