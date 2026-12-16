@@ -1,6 +1,8 @@
-// 12-16 security review of the MuseOps-PC1-Update task (owner v132): while the installer runs elevated it must not
-// (F1) run git inside a folder the owner's normal account can change, (F2) find a tool through PATH, or (F3) delete a
-// code folder that holds a junction or, when unattended, one whose items a non-admin owns.
+// 12-16 security reviews (PR #89). The installer runs elevated, so it must not (F2) find a tool through PATH, (F3) delete
+// through a junction or re-create its code folder (a junction could be planted in the gap), (S1) leave the owner able to swap
+// the status folder, or install a claude.exe that is not validly signed by Anthropic.
+// The agent-startable update task (v132) was DROPPED after 4 review rounds: an attended installer does not become safe
+// agent-triggered SYSTEM code by patching (lesson L-045).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -26,24 +28,12 @@ test('F2: no PATH lookup of git, gh, node or tailscale in the elevated installer
   }
 });
 
-test('F1: the installer fetches only when it was not handed a config repo, and reads the prompt from $cfgRepo', () => {
-  assert.match(wiText, /if \(-not \$ClaudeConfigRepo\) \{\s*& \(Get-TrustedTool 'git'\) -C \$cfgRepo fetch --quiet origin main/);
-  assert.doesNotMatch(wiText, /Get-GitShowUtf8 \(Join-Path \$ownerProfile '\.claude'\)/);
-});
-
-test('N1/N4: status folder checked at the top only; unattended refuses an npm install of Claude Code', () => {
-  assert.match(wiText, /Get-UnsafeTreeItems \$statusDir -TopOnly/);
-  assert.match(wiText, /if \(\$Unattended -and -not \$native\) \{ throw/);
+test('S1/F3: a junction at the status folder or in the code folder refuses; owner cannot delete or re-ACL the status folder', () => {
+  assert.match(wiText, /@\(Get-UnsafeTreeItems \$base\) \+ @\(Get-UnsafeTreeItems \$statusDir -TopOnly\) \| Where-Object \{ \$_ -like 'reparse point:\*' \}/);
   assert.match(wiText, /'\*S-1-3-4:\(OI\)\(CI\)\(RC\)'/);
   // S1: on the status folder itself the owner gets no delete and no ACL change; Modify only on what is inside.
   assert.match(wiText, /"\*\$\{gateOwner\}:\(OI\)\(CI\)\(IO\)M" "\*\$\{gateOwner\}:\(RD,RA,REA,X,WD,AD,S,RC\)"/);
   assert.doesNotMatch(wiText, /"\*\$\{gateOwner\}:\(OI\)\(CI\)M"/);
-});
-
-test('F3: the unsafe-tree check runs before the code folder is deleted', () => {
-  const check = wiText.indexOf('$unsafe = @(Get-UnsafeTreeItems $base)');
-  const del = wiText.indexOf('if (Test-Path $base) { Remove-Item -Recurse -Force $base }');
-  assert.ok(check > 0 && del > 0 && check < del, 'check before delete');
 });
 
 test('Get-TrustedTool: only the listed names, only under Program Files, with a git test seam', { skip }, () => {
@@ -101,49 +91,6 @@ $items = @(Get-UnsafeTreeItems $env:D)
   }
 });
 
-test('update task wrapper: clean PATH/TEMP/modules, no credential helper or safe.directory, fixed installer arguments, rate limit', () => {
-  const w = readFileSync(join(here, '..', 'update-task', 'run-update.ps1'), 'utf8');
-  assert.match(w, /\$env:PATH = @\(/);
-  assert.match(w, /\$env:TEMP = \$TmpDir; \$env:TMP = \$TmpDir/);
-  assert.match(w, /\$env:PSModulePath = @\(/);
-  assert.match(w, /\$env:GIT_CONFIG_GLOBAL\s+= 'NUL'/);
-  assert.match(w, /'credential\.helper='/);
-  assert.doesNotMatch(w, /safe\.directory/);
-  assert.doesNotMatch(w, /auth git-credential/);
-  assert.doesNotMatch(w, /Get-Command/);
-  assert.match(w, /-File \$installer -Machine \$Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo \$CfgRepo -OwnerProfile \$OwnerProfile/);
-  assert.doesNotMatch(w, /\$env:USERPROFILE/, 'the wrapper runs as SYSTEM: the owner profile comes from the task arguments');
-  assert.match(w, /\$MinGapMinutes = 15/);
-  // The owner's claude-config clone is only ever an object store (alternates) and a commit id: no git -C into it.
-  assert.doesNotMatch(w, /-C \$ownerCfg|-C \(Join-Path \$env:USERPROFILE/);
-  // N3: the check is the wrapper's own (admin-owned), not the clone's proof-lib.
-  assert.match(w, /\$unsafe = @\(Get-UnsafeItems \$Repo\) \+ @\(Get-UnsafeItems \$CfgRepo\)/);
-  assert.doesNotMatch(w, /\. \(Join-Path \$Repo/);
-  // Forward-only, hash-verified claude-config.
-  assert.match(w, /merge-base --is-ancestor \$prevSha \$sha/);
-  assert.match(w, /repack -a -d -q[\s\S]*Remove-Item -LiteralPath \(Join-Path \$CfgRepo 'objects\\info\\alternates'\)[\s\S]*fsck --strict/);
-  // N6: the stamp is written only right before the installer starts.
-  const stamp = w.indexOf("Set-Content -LiteralPath $LastRun"), run = w.indexOf('Log "RUN worker-identity.ps1'), unsafe = w.indexOf('$unsafe = @(Get-UnsafeItems');
-  assert.ok(unsafe < stamp && stamp < run, 'stamp after the checks, before the run');
-});
-
-test('update task registration: refuses an existing folder, run-only task ACL for the owner, SYSTEM never S4U (L-025)', () => {
-  const r = readFileSync(join(here, '..', 'update-task', 'register-update-task.ps1'), 'utf8');
-  assert.match(r, /if \(Test-Path -LiteralPath \$Root\) \{ throw/);
-  assert.match(r, /\$sddl = "O:BAG:BAD:P\(A;;FA;;;BA\)\(A;;FA;;;SY\)\(A;;FRFX;;;\$Sid\)"/);
-  assert.match(r, /Principal\.UserId = 'S-1-5-18'/);
-  assert.match(r, /LogonType = 5 /);
-  assert.doesNotMatch(r, /LogonType = 2\b/, 'S4U (2) is never used for this task');
-  assert.match(r, /RegisterTaskDefinition\(\$TaskName, \$def, 6, 'SYSTEM', \$null, 5, \$sddl\)/);
-  assert.match(r, /\$check\.Principal\.LogonType -eq 'S4U'/);
-  assert.match(r, /\$di\.Create\(\$sec\)/);
-  // S3: the first accepted claude-config commit is one the owner checked, not whatever the clone says.
-  assert.match(r, /\[ValidatePattern\('\^\[0-9a-f\]\{40\}\$'\)\]\[string\]\$TrustedClaudeConfigCommit/);
-  assert.match(r, /claude-config-accepted\.txt'\) -Value \$TrustedClaudeConfigCommit/);
-  // logs and tmp: the owner account reads; BUILTIN\\Users (and so the worker) gets nothing.
-  assert.match(r, /New-SecureDir \(Join-Path \$Root \$d\) @\(@\('S-1-5-32-544', 'FullControl'\), @\('S-1-5-18', 'FullControl'\), @\(\$Sid, 'ReadAndExecute'\), \$ownerRightsReadControl\)/);
-});
-
 test('Get-UnsafeTreeItems: an OWNER RIGHTS read-control entry makes a non-admin owner acceptable; -TopOnly skips children', { skip: process.platform !== 'win32' ? 'Windows ACLs' : skip }, () => {
   const d = mkdtempSync(join(tmpdir(), 'orights-'));
   try {
@@ -178,26 +125,26 @@ icacls $sub /grant '*S-1-3-4:(OI)(CI)(IO)(RC)' /Q | Out-Null
 
 // Coordinator rule for the SYSTEM design (12-16): SYSTEM never executes or imports anything from a user-writable path. The owner
 // profile (and anything derived from it) is data only: scanned, read, or copied FROM into the worker's own area.
-test('the owner profile is never run, imported or put on PATH by the elevated installer or the wrapper', () => {
-  const w = readFileSync(join(here, '..', 'update-task', 'run-update.ps1'), 'utf8');
-  const derived = ['\\$ownerProfile', '\\$OwnerProfile', '\\$nativeExe', '\\$npmExe', '\\$claudeDir', '\\$seed\\w*', '\\$remList', '\\$ownerCfg'];
-  const exec = [/^\s*&\s*\$(ownerProfile|OwnerProfile|nativeExe|npmExe|claudeDir|ownerCfg)\b/, /^\s*\.\s+\(?\s*(Join-Path\s+)?\$(ownerProfile|OwnerProfile|ownerCfg)/,
-    /Import-Module[^\n]*\$(ownerProfile|OwnerProfile)/, /FileName\s*=\s*\$(nativeExe|npmExe|claudeExe)/, /Start-Process[^\n]*\$(nativeExe|npmExe|ownerProfile|OwnerProfile)/,
-    /\$env:PATH[^\n]*\$(ownerProfile|OwnerProfile)/, /\$env:PSModulePath[^\n]*\$(ownerProfile|OwnerProfile)/];
-  for (const [name, text] of [['worker-identity.ps1', wiText], ['run-update.ps1', w]]) {
-    text.split(/\r?\n/).forEach((line, i) => {
-      if (/^\s*#/.test(line)) return;
-      for (const re of exec) assert.doesNotMatch(line, re, `${name}:${i + 1} runs or imports from the owner profile: ${line.trim()}`);
-    });
-  }
-  // claude.exe from the owner profile is only COPIED into the admin-owned base; the worker (not SYSTEM) runs that copy.
-  assert.match(wiText, /Copy-Item -Force \$nativeExe \$claudeExe/);
-  assert.ok(derived.length);
+
+test('F3: the junction check runs before the code folder is emptied, and the folder itself is never deleted', () => {
+  const check = wiText.indexOf("$unsafe = @(@(Get-UnsafeTreeItems $base)");
+  const empty = wiText.indexOf('Get-ChildItem -LiteralPath $base -Force | Remove-Item -Recurse -Force');
+  assert.ok(check > 0 && empty > 0 && check < empty, 'check before emptying');
+  assert.doesNotMatch(wiText, /if \(Test-Path \$base\) \{ Remove-Item -Recurse -Force \$base \}/, 'no delete-and-recreate of the code folder');
 });
 
-test('unattended: -OwnerProfile required, must be a real local profile and not a link; legacy adoption refused', () => {
-  assert.match(wiText, /if \(-not \$OwnerProfile\) \{ throw 'Unattended update refused: -OwnerProfile is required\.' \}/);
-  assert.match(wiText, /-not \$_\.Special -and \$_\.LocalPath -ieq \$ownerProfile/);
-  assert.match(wiText, /if \(\$adoptLegacy\) \{ throw 'Unattended update refused/);
-  assert.doesNotMatch(wiText, /GetCurrent\(\)\.User\.Value\):\(M\)/, 'project lists are granted to the owner account, not whoever runs this');
+test('claude.exe: only a copy validly signed by Anthropic, PBC is installed', () => {
+  const i = wiText.indexOf('Copy-Item -Force $nativeExe $claudeExe');
+  const sig = wiText.indexOf('Get-AuthenticodeSignature -LiteralPath $claudeExe');
+  assert.ok(i > 0 && sig > i, 'signature checked on the installed copy');
+  assert.match(wiText, /\$sig\.Status -ne 'Valid' -or "\$\(\$sig\.SignerCertificate\.Subject\)" -notmatch '\(\^\|, \)O="\?Anthropic, PBC"\?\(,\|\$\)'/);
+  const re = /(^|, )O="?Anthropic, PBC"?(,|$)/;
+  assert.ok(re.test('CN="Anthropic, PBC", O="Anthropic, PBC", L=San Francisco, C=US'));
+  assert.ok(!re.test('CN=Evil, O="Not Anthropic, PBC Ltd", C=US'));
+  assert.ok(!re.test('CN="Anthropic, PBC", O=Evil Corp, C=US'), 'the CN alone does not count');
+});
+
+test('the dropped update task leaves no installer parameters behind', () => {
+  assert.doesNotMatch(wiText, /\$ClaudeConfigRepo|\$Unattended|\$OwnerProfile/);
+  assert.match(wiText, /& \(Get-TrustedTool 'git'\) -C \$cfgRepo fetch --quiet origin main/);
 });

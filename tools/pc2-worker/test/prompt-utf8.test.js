@@ -36,6 +36,6 @@ if (-not $threw) { exit 3 }`;
 test('worker-identity reads the prompt through Get-GitShowUtf8, not through the console', () => {
   const wi = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
   assert.match(wi, /\$prompt = Get-GitShowUtf8 \$cfgRepo "origin\/main:machine\/muse-worker\/worker-prompt\.\$Machine\.md"/);
-  assert.match(wi, /\$cfgRepo = if \(\$ClaudeConfigRepo\) \{ \$ClaudeConfigRepo \} else \{ Join-Path \$ownerProfile '\.claude' \}/);
+  assert.match(wi, /\$cfgRepo = Join-Path \$ownerProfile '\.claude'/);
   assert.doesNotMatch(wi, /\$prompt = \(& git /);
 });

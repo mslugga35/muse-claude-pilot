@@ -18,11 +18,6 @@
 #      no password needed). After a successful install it stays disabled, as a zero-password way back.
 # Usage (ADMIN Windows PowerShell, from the muse-claude-pilot checkout that has this file):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove] [-RestoreOld]
-# -OwnerProfile <dir>: the owner's profile folder when this runs as another account (the update task runs as SYSTEM, lesson
-# L-025: never S4U as the owner). Used only as data: scanned, read, copied FROM into the worker's area, never run or imported.
-# -ClaudeConfigRepo <dir>: read the worker instructions from this admin-owned repository's origin/main and never fetch (the
-# MuseOps-<PC>-Update task prepares it). -Unattended: set by that task; also refuses unless the code and status folders are
-# owned by Administrators/SYSTEM/TrustedInstaller. Without them the owner runs it as before.
 # -Remove: full undo. Deletes the worker task (and its stored logon), the worker user, its profile, C:\ProgramData\MuseOps\<PC>,
 # its batch-logon right and its ACL grants (by SID). -RestoreOld also switches the owner's own task MuseOps-<PC>Worker back on
 # (it runs as the OWNER); only if that task no longer exists is the oldest-known XML backup offered.
@@ -43,7 +38,7 @@
 # once), never on the command line, in a file or in a log. -ResultFile: on failure the reason (no key material) is written there,
 # so the wrapper can show the real cause next to its rollback.
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld,
-  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList, [string]$ClaudeConfigRepo, [switch]$Unattended, [string]$OwnerProfile)
+  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList)
 $ErrorActionPreference = 'Stop'
 # Text to SecureString without binding the text to a cmdlet parameter (ConvertTo-SecureString -AsPlainText would put it in
 # PowerShell module logging / the event log where that is enabled).
@@ -77,8 +72,8 @@ $user = "museops-$($Machine.ToLower())"
 $task = "MuseOps-${Machine}Worker-Isolated"   # = (Get-WorkerTaskNames $Machine).Worker in proof-lib.ps1
 $ownerTask = "MuseOps-${Machine}Worker"       # the owner's own task: only ever disabled / enabled here, never removed
 $tools = Split-Path $PSScriptRoot -Parent
-$ownerProfile = if ($OwnerProfile) { $OwnerProfile.TrimEnd('\') } else { $env:USERPROFILE }
-$claudeDir = Join-Path $(if ($OwnerProfile) { Join-Path $ownerProfile 'AppData\Roaming' } else { $env:APPDATA }) 'npm\node_modules\@anthropic-ai\claude-code'
+$ownerProfile = $env:USERPROFILE
+$claudeDir = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code'
 $npmExe = Join-Path $claudeDir 'bin\claude.exe'
 $nativeExe = Join-Path $ownerProfile '.local\bin\claude.exe'
 # npm install: the worker gets read access to that one package folder. Native install: the single claude.exe is copied into
@@ -92,10 +87,7 @@ $statusDir = Join-Path $env:ProgramData "MuseOps\$Machine-status"
 $statusFile = Join-Path $statusDir 'drift-status.json'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
-# Where the worker instructions come from. Default: the owner's claude-config clone, fetched here. -ClaudeConfigRepo: an
-# admin-owned repository prepared by the caller (the MuseOps-<PC>-Update task, owner v132), which this script reads but never
-# fetches, so no elevated git ever runs inside a folder the owner's normal account can change (12-16 review F1).
-$cfgRepo = if ($ClaudeConfigRepo) { $ClaudeConfigRepo } else { Join-Path $ownerProfile '.claude' }
+$cfgRepo = Join-Path $ownerProfile '.claude'
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 # Legacy adoption (see the header): decided once, before anything changes. Fails closed: no match keeps $task as it is, and
@@ -235,30 +227,14 @@ foreach ($c in 'node', 'git', 'gh') { if (-not (Get-TrustedTool $c)) { throw "$c
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
 foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'worker-gate.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
-if (-not $ClaudeConfigRepo) {
-  & (Get-TrustedTool 'git') -C $cfgRepo fetch --quiet origin main
-  if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
-}
+& (Get-TrustedTool 'git') -C $cfgRepo fetch --quiet origin main
+if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
 # Read as UTF-8 bytes, never through the console code page (12-15: every em dash came out as three wrong characters).
 $prompt = Get-GitShowUtf8 $cfgRepo "origin/main:machine/muse-worker/worker-prompt.$Machine.md"
 if ($prompt -notmatch 'Employer isolation' -or $prompt -notmatch 'Dedicated identity') { throw 'origin/main has no worker instructions with the isolation rules.' }
-# The code folder is deleted and rewritten below. A junction in it could send that delete outside it: refuse (12-16 review F3).
-# Unattended (started by the update task, not the owner at the keyboard): every item there and in the status folder must also
-# be owned by Administrators, SYSTEM or TrustedInstaller, because an owner can rewrite an item's ACL.
-# The status folder is the owner's by design (the daily check writes into it) and nothing elevated walks it: the folder itself only.
-$unsafe = @(Get-UnsafeTreeItems $base) + @(if ($Unattended) { Get-UnsafeTreeItems $statusDir -TopOnly })
-# Unattended, Claude Code must be the native install: the npm branch grants the worker read on a tree under %APPDATA%, which
-# the owner's normal account controls, with an elevated icacls /T (12-16 review N4).
-if ($Unattended -and -not $native) { throw "Unattended update refused: $npmExe exists (npm install of Claude Code). Run the update by hand." }
-if ($Unattended) {
-  # The profile must be a real local user profile (not a system one), and adoption (which writes backups into it) is not done.
-  if (-not $OwnerProfile) { throw 'Unattended update refused: -OwnerProfile is required.' }
-  $prof = @(Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special -and $_.LocalPath -ieq $ownerProfile })
-  if ($prof.Count -ne 1) { throw "Unattended update refused: $ownerProfile is not a local user profile." }
-  if ((Get-Item -LiteralPath $ownerProfile -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unattended update refused: $ownerProfile is a link." }
-  if ($adoptLegacy) { throw 'Unattended update refused: adopting the legacy task writes into the owner profile; run that update by hand.' }
-}
-if (-not $Unattended) { $unsafe = @($unsafe | Where-Object { $_ -like 'reparse point:*' }) }
+# The code folder's contents are deleted and rewritten below. A junction in it could send that delete outside it, and a junction
+# in place of the status folder would redirect the elevated icacls on it: refuse both (12-16 review F3, S1).
+$unsafe = @(@(Get-UnsafeTreeItems $base) + @(Get-UnsafeTreeItems $statusDir -TopOnly) | Where-Object { $_ -like 'reparse point:*' })
 if ($unsafe.Count) { throw "Unsafe items under $base or $statusDir (nothing was changed): $(($unsafe | Select-Object -First 5) -join '; ')$(if ($unsafe.Count -gt 5) { " (+$($unsafe.Count - 5) more)" })" }
 
 $live = Join-Path $base 'repos.json'
@@ -386,7 +362,9 @@ try {
   }
   # drive.json (the worker's Drive account settings, written by hand) is not part of the code: it survives an -Update.
   $driveKeep = if ($Update -and (Test-Path -LiteralPath (Join-Path $base 'drive.json'))) { [IO.File]::ReadAllBytes((Join-Path $base 'drive.json')) } else { $null }
-  if (Test-Path $base) { Remove-Item -Recurse -Force $base }
+  # Empty the folder but keep it: deleting and re-creating it would leave a moment in which another account could create a junction
+  # by that name in C:\ProgramData\MuseOps (Users may create folders there). Nothing inside is a link (checked above).
+  if (Test-Path -LiteralPath $base) { Get-ChildItem -LiteralPath $base -Force | Remove-Item -Recurse -Force }
   foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
   # Written back at once, so it is never only in memory while the code is copied.
   if ($null -ne $driveKeep) { [IO.File]::WriteAllBytes((Join-Path $base 'drive.json'), $driveKeep); Write-Host '  drive.json kept' }
@@ -402,6 +380,13 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $base 'bin') | Out-Null
     $claudeExe = Join-Path $base 'bin\claude.exe'
     Copy-Item -Force $nativeExe $claudeExe
+    # The source sits in the owner's profile, which any program running as the owner can change. The worker runs this copy with
+    # its keys, so only a copy validly signed by Anthropic is kept (12-16 review).
+    $sig = Get-AuthenticodeSignature -LiteralPath $claudeExe
+    if ($sig.Status -ne 'Valid' -or "$($sig.SignerCertificate.Subject)" -notmatch '(^|, )O="?Anthropic, PBC"?(,|$)') {
+      Remove-Item -LiteralPath $claudeExe -Force
+      throw "claude.exe at $nativeExe is not validly signed by Anthropic ($($sig.Status)); nothing was installed from it."
+    }
   }
   # No /T: with it, icacls leaves every FILE with an empty ACL (nobody can read it). Set on the top folder, everything inherits.
   # OWNER RIGHTS read-control only: whoever owns an item here (the elevated owner's token makes the owner's account the owner)

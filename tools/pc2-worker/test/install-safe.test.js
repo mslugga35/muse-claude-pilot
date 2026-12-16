@@ -642,7 +642,7 @@ test('identity-child.ps1 / worker-identity.ps1: a missing deny list fails unless
   assert.match(c, /param\(\[switch\]\$NoDenyList\)/);
   assert.match(c, /else \{ throw 'no repos-deny\.json next to repos\.json/);
   const w = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
-  assert.match(w, /\[switch\]\$NoDenyList, \[string\]\$ClaudeConfigRepo, \[switch\]\$Unattended\)/);
+  assert.match(w, /\[switch\]\$NoDenyList\)/);
   assert.match(w, /else \{ throw "No repos-deny\.json/);
   assert.match(w, /As-Worker \(Join-Path \$base 'setup\\identity-child\.ps1'\) @\(if \(\$NoDenyList\) \{ '-NoDenyList' \}\)/);
 });
