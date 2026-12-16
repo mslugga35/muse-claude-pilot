@@ -1,0 +1,121 @@
+// 12-16 security review of the MuseOps-PC1-Update task (owner v132): while the installer runs elevated it must not
+// (F1) run git inside a folder the owner's normal account can change, (F2) find a tool through PATH, or (F3) delete a
+// code folder that holds a junction or, when unattended, one whose items a non-admin owns.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const lib = join(here, '..', 'proof-lib.ps1');
+const wiText = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
+const libText = readFileSync(lib, 'utf8');
+const shell = ['powershell', 'pwsh'].find((s) => spawnSync(s, ['-NoProfile', '-Command', 'exit 0']).status === 0);
+const skip = shell ? false : 'no PowerShell on this runner';
+const ps = (script, env = {}) => spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, PROOF_LIB: lib, ...env }, encoding: 'utf8' });
+
+test('F2: no PATH lookup of git, gh, node or tailscale in the elevated installer or its library', () => {
+  for (const [name, text] of [['worker-identity.ps1', wiText], ['proof-lib.ps1', libText]]) {
+    assert.doesNotMatch(text, /Get-Command\s+(git|gh|node|tailscale)\b/, `${name}: Get-Command lookup`);
+    assert.doesNotMatch(text, /Get-Command \$c\b/, `${name}: Get-Command over a tool list`);
+    assert.doesNotMatch(text, /FileName = 'git'/, `${name}: bare git`);
+    assert.doesNotMatch(text, /^\s*& git /m, `${name}: bare git call`);
+  }
+});
+
+test('F1: the installer fetches only when it was not handed a config repo, and reads the prompt from $cfgRepo', () => {
+  assert.match(wiText, /if \(-not \$ClaudeConfigRepo\) \{\s*& \(Get-TrustedTool 'git'\) -C \$cfgRepo fetch --quiet origin main/);
+  assert.doesNotMatch(wiText, /Get-GitShowUtf8 \(Join-Path \$ownerProfile '\.claude'\)/);
+});
+
+test('F3: the unsafe-tree check runs before the code folder is deleted', () => {
+  const check = wiText.indexOf('$unsafe = @(Get-UnsafeTreeItems $base)');
+  const del = wiText.indexOf('if (Test-Path $base) { Remove-Item -Recurse -Force $base }');
+  assert.ok(check > 0 && del > 0 && check < del, 'check before delete');
+});
+
+test('Get-TrustedTool: only the four names, only under Program Files, with a git test seam', { skip }, () => {
+  const r = ps(`. $env:PROOF_LIB
+$bad = $false; try { $null = Get-TrustedTool 'docker' } catch { $bad = $true }
+if (-not $bad) { 'NO-VALIDATION'; exit 0 }
+$saved = $env:ProgramFiles; $env:ProgramFiles = $env:EMPTY_DIR
+'tailscale=' + [string](Get-TrustedTool 'tailscale'); 'git=' + [string](Get-TrustedTool 'git')
+$script:GitExeOverride = 'C:\\fake\\git.exe'; 'override=' + (Get-TrustedTool 'git')
+$env:ProgramFiles = $saved`, { EMPTY_DIR: mkdtempSync(join(tmpdir(), 'pf-')) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /NO-VALIDATION/);
+  assert.match(r.stdout, /tailscale=\r?\n/);
+  assert.match(r.stdout, /git=\r?\n/);
+  assert.match(r.stdout, /override=C:\\fake\\git\.exe/);
+});
+
+test('Get-UnsafeTreeItems: missing path is clean; owners outside BA/SYSTEM/TrustedInstaller are listed', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'tree-'));
+  try {
+    mkdirSync(join(d, 'sub')); writeFileSync(join(d, 'sub', 'f.txt'), 'x');
+    const r = ps(`. $env:PROOF_LIB
+'missing=' + @(Get-UnsafeTreeItems (Join-Path $env:D 'nope')).Count
+$own = (Get-Acl -LiteralPath (Join-Path $env:D 'sub\\f.txt')).GetOwner([Security.Principal.SecurityIdentifier]).Value
+$ok = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464') -contains $own
+$items = @(Get-UnsafeTreeItems $env:D)
+'expectFlag=' + (-not $ok); 'flagged=' + [bool]($items | Where-Object { $_ -like '*f.txt' })`, { D: d });
+    if (process.platform !== 'win32') return; // ownership SIDs are a Windows concept
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /missing=0/);
+    const expect = /expectFlag=(True|False)/.exec(r.stdout)[1];
+    assert.match(r.stdout, new RegExp(`flagged=${expect}`));
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('Get-UnsafeTreeItems: a junction is listed and never walked into', { skip: process.platform !== 'win32' ? 'junctions are Windows only' : skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'junc-'));
+  const target = mkdtempSync(join(tmpdir(), 'jt-'));
+  try {
+    writeFileSync(join(target, 'outside.txt'), 'x');
+    const mk = spawnSync('cmd', ['/c', 'mklink', '/J', join(d, 'link'), target], { encoding: 'utf8' });
+    assert.equal(mk.status, 0, mk.stdout + mk.stderr);
+    const r = ps(`. $env:PROOF_LIB
+$items = @(Get-UnsafeTreeItems $env:D)
+'junction=' + [bool]($items | Where-Object { $_ -like 'reparse point:*link' })
+'walked=' + [bool]($items | Where-Object { $_ -like '*outside.txt' })
+'root=' + (@(Get-UnsafeTreeItems (Join-Path $env:D 'link')) -join '|')`, { D: d });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /junction=True/);
+    assert.match(r.stdout, /walked=False/);
+    assert.match(r.stdout, /root=reparse point:/);
+  } finally {
+    if (existsSync(join(d, 'link'))) spawnSync('cmd', ['/c', 'rmdir', join(d, 'link')]);
+    rmSync(d, { recursive: true, force: true }); rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('update task wrapper: clean PATH/TEMP/modules, no credential helper or safe.directory, fixed installer arguments, rate limit', () => {
+  const w = readFileSync(join(here, '..', 'update-task', 'run-update.ps1'), 'utf8');
+  assert.match(w, /\$env:PATH = @\(/);
+  assert.match(w, /\$env:TEMP = \$TmpDir; \$env:TMP = \$TmpDir/);
+  assert.match(w, /\$env:PSModulePath = @\(/);
+  assert.match(w, /\$env:GIT_CONFIG_GLOBAL\s+= 'NUL'/);
+  assert.match(w, /'credential\.helper='/);
+  assert.doesNotMatch(w, /safe\.directory/);
+  assert.doesNotMatch(w, /auth git-credential/);
+  assert.doesNotMatch(w, /Get-Command/);
+  assert.match(w, /-File \$installer -Machine \$Machine -Update -NoDenyList -Unattended -ClaudeConfigRepo \$CfgRepo/);
+  assert.match(w, /\$MinGapMinutes = 15/);
+  // The owner's claude-config clone is only ever an object store (alternates) and a commit id: no git -C into it.
+  assert.doesNotMatch(w, /-C \$ownerCfg|-C \(Join-Path \$env:USERPROFILE/);
+  assert.match(w, /\$unsafe = @\(Get-UnsafeTreeItems \$Repo\) \+ @\(Get-UnsafeTreeItems \$CfgRepo\)/);
+});
+
+test('update task registration: refuses an existing folder, run-only task ACL for the owner, S4U highest', () => {
+  const r = readFileSync(join(here, '..', 'update-task', 'register-update-task.ps1'), 'utf8');
+  assert.match(r, /if \(Test-Path -LiteralPath \$Root\) \{ throw/);
+  assert.match(r, /\$sddl = "O:BAG:BAD:P\(A;;FA;;;BA\)\(A;;FA;;;SY\)\(A;;FRFX;;;\$Sid\)"/);
+  assert.match(r, /LogonType = 2/);
+  assert.match(r, /RunLevel = 1/);
+  assert.match(r, /\$di\.Create\(\$sec\)/);
+  // logs and tmp: the owner account reads; BUILTIN\\Users (and so the worker) gets nothing.
+  assert.match(r, /New-SecureDir \(Join-Path \$Root \$d\) @\(@\('S-1-5-32-544', 'FullControl'\), @\('S-1-5-18', 'FullControl'\), @\(\$Sid, 'ReadAndExecute'\), \$ownerRightsReadControl\)/);
+});

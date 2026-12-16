@@ -496,12 +496,44 @@ $CredentialEnvVars = @('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHU
 
 # Absolute, admin-owned install paths for the tools the installer runs (never a PATH lookup, which a user-writable folder
 # earlier in PATH could hijack while the window is elevated). $null when not installed there.
-function Get-TrustedTool([ValidateSet('node', 'gh')][string]$Name) {
-  $p = if ($Name -eq 'node') { Join-Path $env:ProgramFiles 'nodejs\node.exe' } else { Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe' }
+function Get-TrustedTool([ValidateSet('node', 'gh', 'git', 'tailscale')][string]$Name) {
+  if ($Name -eq 'git' -and $script:GitExeOverride) { return $script:GitExeOverride }
+  $rel = @{ node = 'nodejs\node.exe'; gh = 'GitHub CLI\gh.exe'; git = 'Git\cmd\git.exe'; tailscale = 'Tailscale\tailscale.exe' }[$Name]
+  if (-not $env:ProgramFiles) { return $null }
+  $p = Join-Path $env:ProgramFiles $rel
   if (Test-Path -LiteralPath $p -PathType Leaf) { $p } else { $null }
 }
 # TEST SEAM (F8): tests set $script:GhExeOverride to a fake gh after dot-sourcing this file. No production script sets it.
 $script:GhExeOverride = $null
+# TEST SEAM: tests on runners without Git under Program Files set the git to use. No production script sets it.
+$script:GitExeOverride = $null
+
+# Problems that make an elevated delete or rewrite of $Path unsafe (12-16 review F3): a reparse point (junction or link) anywhere
+# in the tree, which Remove-Item -Recurse could follow out of it, or an item not owned by Administrators, SYSTEM or
+# TrustedInstaller (an owner can rewrite its ACL). The walk never descends into a reparse point. A missing path: none.
+function Get-UnsafeTreeItems([string]$Path) {
+  $okOwners = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+  if (-not (Test-Path -LiteralPath $Path)) { return @() }
+  if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { return @("reparse point: $Path") }
+  $out = New-Object Collections.Generic.List[string]
+  $todo = New-Object Collections.Generic.Stack[string]; $todo.Push((Get-Item -LiteralPath $Path -Force).FullName)
+  $first = $true
+  while ($todo.Count) {
+    $d = $todo.Pop()
+    $entries = New-Object Collections.Generic.List[string]
+    if ($first) { $entries.Add($d) }
+    $first = $false
+    if ([IO.Directory]::Exists($d)) { foreach ($c in [IO.Directory]::EnumerateFileSystemEntries($d)) { $entries.Add($c) } }
+    foreach ($e in $entries) {
+      $attr = [IO.File]::GetAttributes($e)
+      if ($attr -band [IO.FileAttributes]::ReparsePoint) { $out.Add("reparse point: $e"); continue }
+      try { $o = (Get-Acl -LiteralPath $e).GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { $o = '<unreadable>' }
+      if ($okOwners -notcontains $o) { $out.Add("owner ${o}: $e") }
+      if ($e -ne $d -and ($attr -band [IO.FileAttributes]::Directory)) { $todo.Push($e) }
+    }
+  }
+  return @($out)
+}
 
 # One gh call as its own process: the gh at its admin-owned install path (Get-TrustedTool), github.com pinned (GH_HOST and
 # enterprise tokens removed from the child's environment), prompts off, stdout and stderr captured separately, hard time limit.
@@ -620,7 +652,10 @@ function Get-SelfTestVerdict($Events) {
 # A failing git (missing object, no repo) throws with git's exit code and no output.
 function Get-GitShowUtf8([string]$Repo, [string]$Spec) {
   $psi = New-Object Diagnostics.ProcessStartInfo
-  $psi.FileName = 'git'; $psi.Arguments = "-C `"$Repo`" show `"$Spec`""
+  # Never a PATH lookup: the installer runs elevated, and a user-writable folder earlier in PATH could hold a fake git (12-16 review).
+  $git = Get-TrustedTool 'git'
+  if (-not $git) { throw "git is not installed at $(Join-Path $env:ProgramFiles 'Git\cmd\git.exe')" }
+  $psi.FileName = $git; $psi.Arguments = "-C `"$Repo`" show `"$Spec`""
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
   $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding $false
   $p = [Diagnostics.Process]::Start($psi)
@@ -781,9 +816,9 @@ function Get-LoopbackListeners([int[]]$Ports = $LoopbackPorts) {
 
 # `tailscale serve status --json` as text: '{}' when tailscale is not installed, '<unreadable>' when it is but cannot be read.
 function Get-TailscaleServeStatusJson {
-  $exe = (Get-Command tailscale -ErrorAction SilentlyContinue).Source
-  if (-not $exe) { $exe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe' }
-  if (-not (Test-Path -LiteralPath $exe)) { return '{}' }
+  # Only the admin-owned install path: this runs elevated, and PATH on PC1 holds a user-writable folder before Tailscale (12-16).
+  $exe = Get-TrustedTool 'tailscale'
+  if (-not $exe) { return '{}' }
   try { $t = (& $exe serve status --json 2>$null | Out-String); if ($LASTEXITCODE -ne 0) { return '<unreadable>' }; if (-not $t.Trim()) { return '{}' }; return $t } catch { return '<unreadable>' }
 }
 

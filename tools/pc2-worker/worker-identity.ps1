@@ -18,6 +18,9 @@
 #      no password needed). After a successful install it stays disabled, as a zero-password way back.
 # Usage (ADMIN Windows PowerShell, from the muse-claude-pilot checkout that has this file):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\worker-identity.ps1 -Machine PC1 [-Update | -DryRun | -Remove] [-RestoreOld]
+# -ClaudeConfigRepo <dir>: read the worker instructions from this admin-owned repository's origin/main and never fetch (the
+# MuseOps-<PC>-Update task prepares it). -Unattended: set by that task; also refuses unless the code and status folders are
+# owned by Administrators/SYSTEM/TrustedInstaller. Without them the owner runs it as before.
 # -Remove: full undo. Deletes the worker task (and its stored logon), the worker user, its profile, C:\ProgramData\MuseOps\<PC>,
 # its batch-logon right and its ACL grants (by SID). -RestoreOld also switches the owner's own task MuseOps-<PC>Worker back on
 # (it runs as the OWNER); only if that task no longer exists is the oldest-known XML backup offered.
@@ -38,7 +41,7 @@
 # once), never on the command line, in a file or in a log. -ResultFile: on failure the reason (no key material) is written there,
 # so the wrapper can show the real cause next to its rollback.
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine, [switch]$DryRun, [switch]$Remove, [switch]$Update, [switch]$RestoreOld,
-  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList)
+  [switch]$KeysFromStdin, [string]$ResultFile, [switch]$NoDenyList, [string]$ClaudeConfigRepo, [switch]$Unattended)
 $ErrorActionPreference = 'Stop'
 # Text to SecureString without binding the text to a cmdlet parameter (ConvertTo-SecureString -AsPlainText would put it in
 # PowerShell module logging / the event log where that is enabled).
@@ -87,6 +90,10 @@ $statusDir = Join-Path $env:ProgramData "MuseOps\$Machine-status"
 $statusFile = Join-Path $statusDir 'drift-status.json'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
+# Where the worker instructions come from. Default: the owner's claude-config clone, fetched here. -ClaudeConfigRepo: an
+# admin-owned repository prepared by the caller (the MuseOps-<PC>-Update task, owner v132), which this script reads but never
+# fetches, so no elevated git ever runs inside a folder the owner's normal account can change (12-16 review F1).
+$cfgRepo = if ($ClaudeConfigRepo) { $ClaudeConfigRepo } else { Join-Path $ownerProfile '.claude' }
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 # Legacy adoption (see the header): decided once, before anything changes. Fails closed: no match keeps $task as it is, and
@@ -217,19 +224,28 @@ if ($Remove) {
 
 Step 'Plan'
 Write-Host "  user $user (standard, hidden) | task $task | code+config $base (read-only for the worker) | owner profile $ownerProfile (worker: no access)"
-Write-Host "  claude $claudeExe | node $((Get-Command node -ErrorAction SilentlyContinue).Source) | git $((Get-Command git -ErrorAction SilentlyContinue).Source) | gh $((Get-Command gh -ErrorAction SilentlyContinue).Source)"
+Write-Host "  claude $claudeExe | node $(Get-TrustedTool 'node') | git $(Get-TrustedTool 'git') | gh $(Get-TrustedTool 'gh')"
 Write-Host "  user exists: $([bool](Get-LocalUser $user -ErrorAction SilentlyContinue)) | worker task $($task): $(if ($t0 = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue) { "$($t0.Principal.UserId) / $($t0.Principal.LogonType) / $($t0.State)" } else { 'none' }) | owner task $($ownerTask): $(if ($o0 = Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue) { "$($o0.Principal.UserId) / $($o0.Principal.LogonType) / $($o0.State) (only ever disabled/enabled)" } else { 'none' })"
 if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
-foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
+# Only the admin-owned install paths count (Get-TrustedTool): a PATH lookup could find a planted copy while this runs elevated.
+foreach ($c in 'node', 'git', 'gh') { if (-not (Get-TrustedTool $c)) { throw "$c is not installed for all users under $env:ProgramFiles. Install it, then run again." } }
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
 foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'worker-gate.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
-& git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
-if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
+if (-not $ClaudeConfigRepo) {
+  & (Get-TrustedTool 'git') -C $cfgRepo fetch --quiet origin main
+  if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
+}
 # Read as UTF-8 bytes, never through the console code page (12-15: every em dash came out as three wrong characters).
-$prompt = Get-GitShowUtf8 (Join-Path $ownerProfile '.claude') "origin/main:machine/muse-worker/worker-prompt.$Machine.md"
+$prompt = Get-GitShowUtf8 $cfgRepo "origin/main:machine/muse-worker/worker-prompt.$Machine.md"
 if ($prompt -notmatch 'Employer isolation' -or $prompt -notmatch 'Dedicated identity') { throw 'origin/main has no worker instructions with the isolation rules.' }
+# The code folder is deleted and rewritten below. A junction in it could send that delete outside it: refuse (12-16 review F3).
+# Unattended (started by the update task, not the owner at the keyboard): every item there and in the status folder must also
+# be owned by Administrators, SYSTEM or TrustedInstaller, because an owner can rewrite an item's ACL.
+$unsafe = @(Get-UnsafeTreeItems $base) + @(if ($Unattended) { Get-UnsafeTreeItems $statusDir })
+if (-not $Unattended) { $unsafe = @($unsafe | Where-Object { $_ -like 'reparse point:*' }) }
+if ($unsafe.Count) { throw "Unsafe items under $base or $statusDir (nothing was changed): $(($unsafe | Select-Object -First 5) -join '; ')$(if ($unsafe.Count -gt 5) { " (+$($unsafe.Count - 5) more)" })" }
 
 $live = Join-Path $base 'repos.json'
 $seed = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos.json'
