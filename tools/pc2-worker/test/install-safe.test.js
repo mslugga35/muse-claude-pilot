@@ -382,7 +382,8 @@ test('installer key prompts: no second prompt in the wrapper path; typed-ahead k
   assert.match(s, /RedirectStandardInput = \$true/);
   // Keys never bound to a cmdlet parameter (module logging would record them); the stdin keys are read before anything runs.
   for (const [name, src] of [['worker-identity', w], ['preflight', p], ['install-safe', s]]) assert.doesNotMatch(src, /ConvertTo-SecureString\s+\S+\s+-AsPlainText/, `${name} uses ConvertTo-SecureString -AsPlainText`);
-  assert.ok(w.indexOf('[Console]::In.ReadLine()') < w.indexOf('& git '), 'worker-identity reads the stdin keys before any git call');
+  const firstGit = w.indexOf("& (Get-TrustedTool 'git')");
+  assert.ok(firstGit > 0 && w.indexOf('[Console]::In.ReadLine()') < firstGit, 'worker-identity reads the stdin keys before any git call');
   assert.ok(p.indexOf('[Console]::In.ReadLine()') < p.indexOf('try {'), 'preflight reads the stdin keys first');
   assert.match(w, /function Save-FailureReason[^\n]*Hide-Secrets/);
   assert.doesNotMatch(w, /Write-Host "FAILED: \$failure"/, 'console FAILED lines must mask keys');

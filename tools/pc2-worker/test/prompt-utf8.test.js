@@ -22,6 +22,7 @@ test('Get-GitShowUtf8: an em dash and other non-ASCII text survive; LF line ends
     writeFileSync(join(d, 'p.md'), text, 'utf8');
     git('add', 'p.md'); git('commit', '-q', '-m', 'x');
     const script = `$ErrorActionPreference = 'Stop'; . $env:PROOF_LIB
+$script:GitExeOverride = (Get-Command git).Source
 $out = Get-GitShowUtf8 $env:D 'HEAD:p.md'
 [IO.File]::WriteAllText((Join-Path $env:D 'out.txt'), $out)
 $threw = $false; try { $null = Get-GitShowUtf8 $env:D 'HEAD:missing.md' } catch { $threw = $true }
@@ -34,6 +35,7 @@ if (-not $threw) { exit 3 }`;
 
 test('worker-identity reads the prompt through Get-GitShowUtf8, not through the console', () => {
   const wi = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
-  assert.match(wi, /\$prompt = Get-GitShowUtf8 \(Join-Path \$ownerProfile '\.claude'\) "origin\/main:machine\/muse-worker\/worker-prompt\.\$Machine\.md"/);
+  assert.match(wi, /\$prompt = Get-GitShowUtf8 \$cfgRepo "origin\/main:machine\/muse-worker\/worker-prompt\.\$Machine\.md"/);
+  assert.match(wi, /\$cfgRepo = Join-Path \$ownerProfile '\.claude'/);
   assert.doesNotMatch(wi, /\$prompt = \(& git /);
 });

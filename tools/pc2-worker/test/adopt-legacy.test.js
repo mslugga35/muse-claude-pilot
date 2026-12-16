@@ -80,7 +80,7 @@ test('worker-identity: adoption is decided before any change and never resets th
   assert.ok(full > 0 && wi.indexOf('Set-LocalUser -Name $user -Password') > full, 'password reset outside the full-install block');
   // The backup comes before the base folder is replaced.
   const bk = wi.indexOf('$baseBackup = Backup-WorkerBase');
-  const wipe = wi.indexOf('if (Test-Path $base) { Remove-Item -Recurse -Force $base }');
+  const wipe = wi.indexOf('Get-ChildItem -LiteralPath $base -Force | Remove-Item -Recurse -Force');
   assert.ok(bk > 0 && wipe > bk, 'backup must come before the base folder is replaced');
   // drive.json survives every -Update.
   assert.match(wi, /\$driveKeep = if \(\$Update -and/);

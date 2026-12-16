@@ -87,6 +87,7 @@ $statusDir = Join-Path $env:ProgramData "MuseOps\$Machine-status"
 $statusFile = Join-Path $statusDir 'drift-status.json'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
+$cfgRepo = Join-Path $ownerProfile '.claude'
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
 # Legacy adoption (see the header): decided once, before anything changes. Fails closed: no match keeps $task as it is, and
@@ -217,19 +218,27 @@ if ($Remove) {
 
 Step 'Plan'
 Write-Host "  user $user (standard, hidden) | task $task | code+config $base (read-only for the worker) | owner profile $ownerProfile (worker: no access)"
-Write-Host "  claude $claudeExe | node $((Get-Command node -ErrorAction SilentlyContinue).Source) | git $((Get-Command git -ErrorAction SilentlyContinue).Source) | gh $((Get-Command gh -ErrorAction SilentlyContinue).Source)"
+Write-Host "  claude $claudeExe | node $(Get-TrustedTool 'node') | git $(Get-TrustedTool 'git') | gh $(Get-TrustedTool 'gh')"
 Write-Host "  user exists: $([bool](Get-LocalUser $user -ErrorAction SilentlyContinue)) | worker task $($task): $(if ($t0 = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue) { "$($t0.Principal.UserId) / $($t0.Principal.LogonType) / $($t0.State)" } else { 'none' }) | owner task $($ownerTask): $(if ($o0 = Get-ScheduledTask -TaskName $ownerTask -TaskPath '\' -ErrorAction SilentlyContinue) { "$($o0.Principal.UserId) / $($o0.Principal.LogonType) / $($o0.State) (only ever disabled/enabled)" } else { 'none' })"
 if ($DryRun) { Write-Host 'DRY RUN: nothing changed.'; return }
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
-foreach ($c in 'node', 'git', 'gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c is not installed for all users. Install it, then run again." } }
+# Only the admin-owned install paths count (Get-TrustedTool): a PATH lookup could find a planted copy while this runs elevated.
+foreach ($c in 'node', 'git', 'gh') { if (-not (Get-TrustedTool $c)) { throw "$c is not installed for all users under $env:ProgramFiles. Install it, then run again." } }
 if (-not (Test-Path $claudeExe)) { throw "Claude Code not found at $npmExe or $nativeExe" }
 foreach ($f in 'lib.js', 'worker.js', 'names.js', 'harness-names.json', 'isolation.js', 'guard.js', 'board-headers.ps1', 'run-worker.ps1', 'worker-gate.ps1', 'identity-child.ps1', 'identity-proof.ps1', 'proof-lib.ps1', 'logon-right.ps1') { if (-not (Test-Path (Join-Path $PSScriptRoot $f))) { throw "This checkout is missing $f. Fetch the worker branch, then run again." } }
 # Worker instructions straight from claude-config origin/main (fetch only: the local branch and its changes are not touched).
-& git -C (Join-Path $ownerProfile '.claude') fetch --quiet origin main
+& (Get-TrustedTool 'git') -C $cfgRepo fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { throw 'Could not fetch claude-config origin/main.' }
 # Read as UTF-8 bytes, never through the console code page (12-15: every em dash came out as three wrong characters).
-$prompt = Get-GitShowUtf8 (Join-Path $ownerProfile '.claude') "origin/main:machine/muse-worker/worker-prompt.$Machine.md"
+$prompt = Get-GitShowUtf8 $cfgRepo "origin/main:machine/muse-worker/worker-prompt.$Machine.md"
 if ($prompt -notmatch 'Employer isolation' -or $prompt -notmatch 'Dedicated identity') { throw 'origin/main has no worker instructions with the isolation rules.' }
+# The code folder's contents are deleted and rewritten below. A junction in it could send that delete outside it, and a junction
+# in place of the status folder would redirect the elevated icacls on it: refuse both (12-16 review F3, S1).
+$unsafe = @(@(Get-UnsafeTreeItems $base) + @(Get-UnsafeTreeItems $statusDir -TopOnly) | Where-Object { $_ -like 'reparse point:*' })
+# The owner's account, looked up now (before anything changes) so a failed lookup never leaves the worker switched off.
+$listOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
+if (-not $listOwner) { throw "Could not find the owner's account for $ownerProfile (nothing was changed)." }
+if ($unsafe.Count) { throw "Unsafe items under $base or $statusDir (nothing was changed): $(($unsafe | Select-Object -First 5) -join '; ')$(if ($unsafe.Count -gt 5) { " (+$($unsafe.Count - 5) more)" })" }
 
 $live = Join-Path $base 'repos.json'
 $seed = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\repos.json'
@@ -356,7 +365,9 @@ try {
   }
   # drive.json (the worker's Drive account settings, written by hand) is not part of the code: it survives an -Update.
   $driveKeep = if ($Update -and (Test-Path -LiteralPath (Join-Path $base 'drive.json'))) { [IO.File]::ReadAllBytes((Join-Path $base 'drive.json')) } else { $null }
-  if (Test-Path $base) { Remove-Item -Recurse -Force $base }
+  # Empty the folder but keep it: deleting and re-creating it would leave a moment in which another account could create a junction
+  # by that name in C:\ProgramData\MuseOps (Users may create folders there). Nothing inside is a link (checked above).
+  if (Test-Path -LiteralPath $base) { Get-ChildItem -LiteralPath $base -Force | Remove-Item -Recurse -Force }
   foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
   # Written back at once, so it is never only in memory while the code is copied.
   if ($null -ne $driveKeep) { [IO.File]::WriteAllBytes((Join-Path $base 'drive.json'), $driveKeep); Write-Host '  drive.json kept' }
@@ -372,15 +383,25 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $base 'bin') | Out-Null
     $claudeExe = Join-Path $base 'bin\claude.exe'
     Copy-Item -Force $nativeExe $claudeExe
+    # The source sits in the owner's profile, which any program running as the owner can change. The worker runs this copy with
+    # its keys, so only a copy validly signed by Anthropic is kept (12-16 review).
+    $sig = Get-AuthenticodeSignature -LiteralPath $claudeExe
+    if ($sig.Status -ne 'Valid' -or "$($sig.SignerCertificate.Subject)" -notmatch '(^|, )O="?Anthropic, PBC"?(,|$)') {
+      Remove-Item -LiteralPath $claudeExe -Force
+      throw "claude.exe at $nativeExe is not validly signed by Anthropic ($($sig.Status)); nothing was installed from it."
+    }
   }
   # No /T: with it, icacls leaves every FILE with an empty ACL (nobody can read it). Set on the top folder, everything inherits.
-  icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" /Q | Out-Null
+  # OWNER RIGHTS read-control only: whoever owns an item here (the elevated owner's token makes the owner's account the owner)
+  # gets no implicit right to rewrite its ACL (12-16 review N2).
+  icacls $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX" '*S-1-3-4:(OI)(CI)(RC)' /Q | Out-Null
   # The owner may edit the project list without an admin window; the worker can only read it.
   [IO.File]::WriteAllText($live, $repos)
-  icacls $live /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+  # The owner's account (from the profile, so it is right also when this runs as SYSTEM), not whoever runs this.
+  icacls $live /grant "*${listOwner}:(M)" /Q | Out-Null
   if ($null -ne $reposDeny) {
     [IO.File]::WriteAllText($liveDeny, $reposDeny)
-    icacls $liveDeny /grant "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(M)" /Q | Out-Null
+    icacls $liveDeny /grant "*${listOwner}:(M)" /Q | Out-Null
   }
   # Admin-only: protected DACL (Administrators + SYSTEM), set before the content is written; the worker's inherited read on
   # $base does not reach it. Checked here with the strict effective-access test, and again by the worker's own read probe.
@@ -429,13 +450,18 @@ try {
     $gateOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
     if (-not $gateOwner) { throw "Could not find the owner's account for $ownerProfile (needed for the worker gate status folder)." }
     New-Item -ItemType Directory -Force -Path $statusDir | Out-Null
-    icacls $statusDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${gateOwner}:(OI)(CI)M" "*${sid}:(OI)(CI)RX" /Q | Out-Null
+    # Checked again right before the elevated icacls: the old ACL let the owner delete this folder (first run after 12-16 only).
+    if (@(Get-UnsafeTreeItems $statusDir -TopOnly | Where-Object { $_ -like 'reparse point:*' }).Count) { throw "$statusDir became a link during the install." }
+    # The owner writes files here (Modify on what is INSIDE), but on the folder itself only list, read, create and traverse: no
+    # delete and no ACL change, so the folder cannot be swapped for a junction that a later elevated icacls would follow
+    # (12-16 review S1). OWNER RIGHTS read-control on the folder caps whoever owns it.
+    icacls $statusDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${gateOwner}:(OI)(CI)(IO)M" "*${gateOwner}:(RD,RA,REA,X,WD,AD,S,RC)" "*${sid}:(OI)(CI)RX" '*S-1-3-4:(RC)' /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "could not set the ACL on $statusDir (icacls exit $LASTEXITCODE)" }
     $cfgOut.driftStatus = $statusFile
     Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
   }
   $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
-  icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" /Q | Out-Null
+  icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" '*S-1-3-4:(RC)' /Q | Out-Null
   Write-Host "  worker profile: $wProfile"
 
   Step 'Isolation proof (as the worker)'
