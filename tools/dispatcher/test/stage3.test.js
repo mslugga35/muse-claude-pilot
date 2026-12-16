@@ -113,7 +113,7 @@ test('ACK: a board claim or the agent\'s own IN PROGRESS post also counts', asyn
   await k.run(0);
   k.setOpen(task('ack2', { status: 'claimed', claimed_by: PC1, claimed_at: '2026-12-04T15:00:30Z' }));
   assert.deepEqual([(await k.run(1)).d.type, k.ledger.assignment('ack2').state], ['ACKED', 'ACKED']);
-  const harnessPost = [{ author: 'you', via_number: '1111-8527-2703-8497', brief: '[HARNESS] IN PROGRESS ack3', when: '2026-12-04T15:01:00Z' }];
+  const harnessPost = [{ author: 'you', via_number: '1111-8527-2703-8497', via: 'pilot harness (claude code pc2)', brief: '[HARNESS] IN PROGRESS ack3', when: '2026-12-04T15:01:00Z' }];
   assert.equal(route({ task: task('ack3', { for: PC2 }), roster: ROSTER, rows: harnessPost, now: at(2) }).type, 'ACKED');
 });
 
