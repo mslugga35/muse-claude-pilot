@@ -452,7 +452,10 @@ try {
     $gateOwner = @(Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -ieq $ownerProfile.TrimEnd('\') } | ForEach-Object SID)[0]
     if (-not $gateOwner) { throw "Could not find the owner's account for $ownerProfile (needed for the worker gate status folder)." }
     New-Item -ItemType Directory -Force -Path $statusDir | Out-Null
-    icacls $statusDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${gateOwner}:(OI)(CI)M" "*${sid}:(OI)(CI)RX" /Q | Out-Null
+    # The owner writes files here (Modify on what is INSIDE), but on the folder itself only list, read, create and traverse: no
+    # delete and no ACL change, so the folder cannot be swapped for a junction that a later elevated icacls would follow
+    # (12-16 review S1). OWNER RIGHTS read-control on the folder caps whoever owns it.
+    icacls $statusDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${gateOwner}:(OI)(CI)(IO)M" "*${gateOwner}:(RD,RA,REA,X,WD,AD,S,RC)" "*${sid}:(OI)(CI)RX" '*S-1-3-4:(RC)' /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "could not set the ACL on $statusDir (icacls exit $LASTEXITCODE)" }
     $cfgOut.driftStatus = $statusFile
     Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"

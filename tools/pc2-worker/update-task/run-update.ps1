@@ -53,7 +53,6 @@ for ($i = 0; $i -lt $overrides.Count; $i++) {
 # Reparse points anywhere, and items whose owner could rewrite the ACL (owner not Administrators/SYSTEM/TrustedInstaller and
 # no OWNER RIGHTS entry capping it). Kept here, in the admin-owned script, so the check is not defined by the clone it checks.
 function Get-UnsafeItems([string]$Path) {
-  $okOwners = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
   $out = New-Object Collections.Generic.List[string]
   if (-not (Test-Path -LiteralPath $Path)) { return @() }
   $todo = New-Object Collections.Generic.Stack[string]; $todo.Push($Path); $all = New-Object Collections.Generic.List[string]; $all.Add($Path)
@@ -63,12 +62,32 @@ function Get-UnsafeItems([string]$Path) {
     if (($a -band [IO.FileAttributes]::Directory) -and -not ($a -band [IO.FileAttributes]::ReparsePoint)) { $todo.Push($c) } } }
   foreach ($e in $all) {
     if ([IO.File]::GetAttributes($e) -band [IO.FileAttributes]::ReparsePoint) { $out.Add("reparse point: $e"); continue }
-    $acl = Get-Acl -LiteralPath $e; $o = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
-    if ($okOwners -contains $o) { continue }
-    $capped = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -eq 'S-1-3-4' -and $_.AccessControlType -eq 'Allow' -and -not ($_.FileSystemRights -band ([Security.AccessControl.FileSystemRights]'ChangePermissions,TakeOwnership')) }).Count
-    if (-not $capped) { $out.Add("owner ${o}: $e") }
+    $acl = Get-Acl -LiteralPath $e
+    if (-not (Test-AclOwnerSafe $acl)) { $out.Add("acl not safe (owner $($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value)): $e") }
   }
   return @($out)
+}
+# An ACL is safe against its owner when (a) no Allow entry outside Administrators, SYSTEM, TrustedInstaller and OWNER RIGHTS
+# carries ChangePermissions or TakeOwnership (FullControl includes both), and (b) the owner is one of those three accounts, or an
+# OWNER RIGHTS (S-1-3-4) Allow entry that applies to the item itself (not inherit-only) grants at most read-control, read
+# attributes and synchronize, which takes the owner's implicit right to rewrite the ACL away (12-16 review S2).
+function Test-AclOwnerSafe($Acl) {
+  $trusted = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+  $danger = [Security.AccessControl.FileSystemRights]'ChangePermissions,TakeOwnership'
+  $readOnly = [int]([Security.AccessControl.FileSystemRights]'ReadPermissions,ReadAttributes,Synchronize')
+  $rules = @($Acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' })
+  foreach ($r in $rules) {
+    $sid = $r.IdentityReference.Value
+    if ($trusted -contains $sid -or $sid -eq 'S-1-3-4') { continue }
+    if ($r.FileSystemRights -band $danger) { return $false }
+  }
+  if ($trusted -contains $Acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) { return $true }
+  foreach ($r in $rules) {
+    if ($r.IdentityReference.Value -ne 'S-1-3-4') { continue }
+    if ($r.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+    if (([int]$r.FileSystemRights -band (-bnot $readOnly)) -eq 0) { return $true }
+  }
+  return $false
 }
 function G([string]$Dir) { & $Git -C $Dir @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed ($LASTEXITCODE)" } }
 

@@ -8,8 +8,13 @@
 #   task MuseOps-<PC>-Update             runs run-update.ps1 -Machine <PC> as the owner, S4U (no stored password), highest run
 #     level, one instance, 60 min cap. Task ACL: Administrators + SYSTEM full; the owner account may read and run it only
 #     (no write: a non-elevated session cannot change what it runs).
+# -TrustedClaudeConfigCommit: the claude-config main commit checked against GitHub (for example `gh api
+#   repos/<owner>/claude-config/commits/main --jq .sha`). The task accepts only that commit and its descendants (12-16 review S3).
+#   Reset later (only after checking the new commit on GitHub), elevated:
+#   Set-Content C:\ProgramData\MuseOps\<PC>-Update\claude-config-accepted.txt <sha> -Encoding ASCII
 # Undo: Unregister-ScheduledTask MuseOps-<PC>-Update; then delete the folder.
-param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine)
+param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
+  [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$TrustedClaudeConfigCommit)
 $ErrorActionPreference = 'Stop'
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) { throw 'Open Windows PowerShell as Administrator, then run this again.' }
@@ -40,6 +45,7 @@ foreach ($d in 'logs', 'tmp') {
   New-SecureDir (Join-Path $Root $d) @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @($Sid, 'ReadAndExecute'), $ownerRightsReadControl)
 }
 Copy-Item -LiteralPath $Src -Destination (Join-Path $Root 'run-update.ps1')
+Set-Content -LiteralPath (Join-Path $Root 'claude-config-accepted.txt') -Value $TrustedClaudeConfigCommit -Encoding ASCII
 $o = (Get-Acl -LiteralPath (Join-Path $Root 'run-update.ps1')).GetOwner([Security.Principal.SecurityIdentifier]).Value
 if ($o -ne 'S-1-5-32-544') { throw "run-update.ps1 is owned by $o, expected Administrators" }
 

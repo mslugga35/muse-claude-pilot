@@ -512,14 +512,29 @@ $script:GitExeOverride = $null
 # in the tree, which Remove-Item -Recurse could follow out of it, or an item whose owner could rewrite its ACL: owned by
 # someone other than Administrators, SYSTEM or TrustedInstaller AND without an OWNER RIGHTS (S-1-3-4) entry that takes the
 # owner's implicit ACL rights away. The walk never descends into a reparse point. A missing path: none. -TopOnly: $Path itself.
-function Test-OwnerRightsCapped($Acl) {
-  foreach ($r in $Acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
-    if ($r.IdentityReference.Value -eq 'S-1-3-4' -and $r.AccessControlType -eq 'Allow' -and -not ($r.FileSystemRights -band ([Security.AccessControl.FileSystemRights]'ChangePermissions,TakeOwnership'))) { return $true }
+# An ACL is safe against its owner when (a) no Allow entry outside Administrators, SYSTEM, TrustedInstaller and OWNER RIGHTS
+# carries ChangePermissions or TakeOwnership (FullControl includes both), and (b) the owner is one of those three accounts, or an
+# OWNER RIGHTS (S-1-3-4) Allow entry that applies to the item itself (not inherit-only) grants at most read-control, read
+# attributes and synchronize, which takes the owner's implicit right to rewrite the ACL away (12-16 review S2).
+function Test-AclOwnerSafe($Acl) {
+  $trusted = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+  $danger = [Security.AccessControl.FileSystemRights]'ChangePermissions,TakeOwnership'
+  $readOnly = [int]([Security.AccessControl.FileSystemRights]'ReadPermissions,ReadAttributes,Synchronize')
+  $rules = @($Acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' })
+  foreach ($r in $rules) {
+    $sid = $r.IdentityReference.Value
+    if ($trusted -contains $sid -or $sid -eq 'S-1-3-4') { continue }
+    if ($r.FileSystemRights -band $danger) { return $false }
+  }
+  if ($trusted -contains $Acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) { return $true }
+  foreach ($r in $rules) {
+    if ($r.IdentityReference.Value -ne 'S-1-3-4') { continue }
+    if ($r.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+    if (([int]$r.FileSystemRights -band (-bnot $readOnly)) -eq 0) { return $true }
   }
   return $false
 }
 function Get-UnsafeTreeItems([string]$Path, [switch]$TopOnly) {
-  $okOwners = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
   if (-not (Test-Path -LiteralPath $Path)) { return @() }
   if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { return @("reparse point: $Path") }
   $out = New-Object Collections.Generic.List[string]
@@ -536,7 +551,7 @@ function Get-UnsafeTreeItems([string]$Path, [switch]$TopOnly) {
       $attr = [IO.File]::GetAttributes($e)
       if ($attr -band [IO.FileAttributes]::ReparsePoint) { $out.Add("reparse point: $e"); continue }
       try { $acl = Get-Acl -LiteralPath $e; $o = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { $acl = $null; $o = '<unreadable>' }
-      if ($okOwners -notcontains $o -and -not ($acl -and (Test-OwnerRightsCapped $acl))) { $out.Add("owner ${o}: $e") }
+      if (-not ($acl -and (Test-AclOwnerSafe $acl))) { $out.Add("acl not safe (owner ${o}): $e") }
       if ($e -ne $d -and ($attr -band [IO.FileAttributes]::Directory)) { $todo.Push($e) }
     }
   }

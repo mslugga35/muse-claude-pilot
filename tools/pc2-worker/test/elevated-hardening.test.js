@@ -35,6 +35,9 @@ test('N1/N4: status folder checked at the top only; unattended refuses an npm in
   assert.match(wiText, /Get-UnsafeTreeItems \$statusDir -TopOnly/);
   assert.match(wiText, /if \(\$Unattended -and -not \$native\) \{ throw/);
   assert.match(wiText, /'\*S-1-3-4:\(OI\)\(CI\)\(RC\)'/);
+  // S1: on the status folder itself the owner gets no delete and no ACL change; Modify only on what is inside.
+  assert.match(wiText, /"\*\$\{gateOwner\}:\(OI\)\(CI\)\(IO\)M" "\*\$\{gateOwner\}:\(RD,RA,REA,X,WD,AD,S,RC\)"/);
+  assert.doesNotMatch(wiText, /"\*\$\{gateOwner\}:\(OI\)\(CI\)M"/);
 });
 
 test('F3: the unsafe-tree check runs before the code folder is deleted', () => {
@@ -130,6 +133,9 @@ test('update task registration: refuses an existing folder, run-only task ACL fo
   assert.match(r, /LogonType = 2/);
   assert.match(r, /RunLevel = 1/);
   assert.match(r, /\$di\.Create\(\$sec\)/);
+  // S3: the first accepted claude-config commit is one the owner checked, not whatever the clone says.
+  assert.match(r, /\[ValidatePattern\('\^\[0-9a-f\]\{40\}\$'\)\]\[string\]\$TrustedClaudeConfigCommit/);
+  assert.match(r, /claude-config-accepted\.txt'\) -Value \$TrustedClaudeConfigCommit/);
   // logs and tmp: the owner account reads; BUILTIN\\Users (and so the worker) gets nothing.
   assert.match(r, /New-SecureDir \(Join-Path \$Root \$d\) @\(@\('S-1-5-32-544', 'FullControl'\), @\('S-1-5-18', 'FullControl'\), @\(\$Sid, 'ReadAndExecute'\), \$ownerRightsReadControl\)/);
 });
@@ -142,17 +148,26 @@ test('Get-UnsafeTreeItems: an OWNER RIGHTS read-control entry makes a non-admin 
 $f = Join-Path $env:D 'sub\\f.txt'
 $own = (Get-Acl -LiteralPath $f).GetOwner([Security.Principal.SecurityIdentifier]).Value
 if (@('S-1-5-32-544', 'S-1-5-18') -contains $own) { 'ADMIN-OWNED'; exit 0 }
+icacls $f /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*$($own):R" /Q | Out-Null
 'before=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })
 'top=' + @(Get-UnsafeTreeItems $env:D -TopOnly | Where-Object { $_ -like '*f.txt' }).Count
 icacls $f /grant '*S-1-3-4:(RC)' /Q | Out-Null
 'after=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })
+icacls $f /grant '*S-1-5-32-545:F' /Q | Out-Null
+'usersfull=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })
+icacls $f /remove:g '*S-1-5-32-545' /Q | Out-Null
 icacls $f /grant '*S-1-3-4:(WDAC)' /Q | Out-Null
-'wdac=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })`, { D: d });
+'wdac=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*f.txt' })
+$sub = Join-Path $env:D 'sub'
+icacls $sub /grant '*S-1-3-4:(OI)(CI)(IO)(RC)' /Q | Out-Null
+'inheritonly=' + [bool](@(Get-UnsafeTreeItems $env:D) | Where-Object { $_ -like '*\\sub' })`, { D: d });
     assert.equal(r.status, 0, r.stderr);
     if (/ADMIN-OWNED/.test(r.stdout)) return; // runner creates admin-owned files: nothing to show here
     assert.match(r.stdout, /before=True/);
     assert.match(r.stdout, /top=0/);
     assert.match(r.stdout, /after=False/);
+    assert.match(r.stdout, /usersfull=True/);
     assert.match(r.stdout, /wdac=True/);
+    assert.match(r.stdout, /inheritonly=True/);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
