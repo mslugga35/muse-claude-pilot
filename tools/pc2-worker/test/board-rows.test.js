@@ -47,3 +47,12 @@ test('a board response at the 100-row cap is flagged as truncated', () => {
   assert.equal(rows.truncated, true);
   assert.equal(boardOpenRows({ open: open.slice(0, 50) }).truncated, undefined);
 });
+
+// Live 12-16: the board answered 21 for_you + 52 open + 1 waiting (+ set_aside) with next_cursor "100", under the row cap.
+// The newest task (dl958e) was on the next page and the worker never read it.
+test('a next_cursor marks the response as truncated even below the row cap', () => {
+  const open = Array.from({ length: 52 }, (_, i) => row(`o${i}`));
+  assert.equal(boardOpenRows({ for_you: [row('f1')], open, waiting: [row('w1')], next_cursor: '100' }).truncated, true);
+  assert.equal(boardOpenRows({ open, next_cursor: 0 }).truncated, true);
+  assert.equal(boardOpenRows({ open, next_cursor: null }).truncated, undefined);
+});
