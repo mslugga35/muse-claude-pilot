@@ -195,7 +195,7 @@ export class Crosswalk {
     if (typeof id !== 'string' || !/^[a-z0-9]{6}$/.test(id)) return { notFound: true };
     const r = await this.rpc('tools/call', { name: 'tasks', arguments: { agent: this.agent, action: 'get', id } });
     const text = (r?.content || []).find((c) => c.type === 'text')?.text || '';
-    if (r?.isError) { if (/not[ _-]?found|no such task|does not exist|unknown task/i.test(text)) return { notFound: true }; throw new Error('crosswalk tasks get refused'); }
+    if (r?.isError) { if (/\bNo task #[a-z0-9]+\b/i.test(text) || /not[ _-]?found|no such task|does not exist|unknown task/i.test(text)) return { notFound: true }; throw new Error('crosswalk tasks get refused'); }
     let t; try { t = JSON.parse(text)?.task; } catch { throw new Error('crosswalk tasks get unreadable'); }
     if (!t || t.id !== id) throw new Error('crosswalk tasks get unreadable');
     return { task: t };

@@ -324,3 +324,9 @@ test('F10: ids hidden with zero-width or full-width characters are stripped from
   const b = composeBrief('PC1', { taskId: 'abc123', status: 'DONE', brief: 'see d\u200bef456 and \uff44\uff45\uff46\uff14\uff15\uff16 and def456' }, ['def456']);
   assert.equal(b, '[HARNESS PC1] DONE abc123 - see [other task] and [other task] and [other task]');
 });
+
+test('F3: the board\'s real not-found reply ("No task #... in a crosswalk of yours") means notFound', async () => {
+  const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' });
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'No task #zz9zz9 in a crosswalk of yours (tasks list shows them).' }] });
+  assert.deepEqual(await cw.taskState('zz9zz9'), { notFound: true });
+});
