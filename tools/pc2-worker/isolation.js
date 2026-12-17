@@ -157,6 +157,7 @@ function postBlock(input, taskId, { replyTo, self, otherIds }) {
 }
 export const OUTBOX_STATUS = Object.freeze(['READY FOR REVIEW', 'BLOCKED', 'DONE']);
 const OUTBOX_KEYS = ['taskId', 'status', 'brief', 'body', 'for'];
+export const OUTBOX_MAX_BYTES = 64 * 1024; // one limit for the guard (bytes written) and the worker (bytes read)
 /**
  * The one shape of a result file (owner v137), checked by the guard when the run writes it AND by the worker when it reads it back, so a
  * file the run was allowed to write is a file the worker accepts. Reasons are fixed words: no file content in them.
@@ -204,7 +205,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
   // The one exception: Write of the run's own result file (named by the worker), nothing else in the call, and not in a development run.
   const outboxWrite = /^write$/i.test(tool) && !devRoot && sameOutboxFile(input.file_path, outbox) && !!taskId && path.win32.basename(outbox).toLowerCase() === `${taskId}.json`.toLowerCase();
   if (outboxWrite) {
-    if (typeof input.content !== 'string' || input.content.length > 60000 || Object.keys(input).some((k) => !['file_path', 'content'].includes(k))) return 'the result file takes only file_path and content (at most 60000 characters)';
+    if (typeof input.content !== 'string' || Buffer.byteLength(input.content) > OUTBOX_MAX_BYTES || Object.keys(input).some((k) => !['file_path', 'content'].includes(k))) return 'the result file takes only file_path and content (at most 64 KB)';
     const p = parseOutbox(input.content, taskId);
     if (!p.ok) return `the result file is rejected: ${p.reason}. This refusal is not final: correct the file and write it again`;
   }
