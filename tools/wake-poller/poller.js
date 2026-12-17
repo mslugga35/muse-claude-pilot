@@ -190,6 +190,17 @@ export class Crosswalk {
     return t && t.id === id ? t : null;
   }
 
+  /** A task by id for a decision that must not guess: { task }, { notFound: true } when the board says there is no such task (a dropped task is deleted), and a throw for anything else (transport, refusal). */
+  async taskState(id) {
+    if (typeof id !== 'string' || !/^[a-z0-9]{6}$/.test(id)) return { notFound: true };
+    const r = await this.rpc('tools/call', { name: 'tasks', arguments: { agent: this.agent, action: 'get', id } });
+    const text = (r?.content || []).find((c) => c.type === 'text')?.text || '';
+    if (r?.isError) { if (new RegExp(`\\bNo task #${id}\\b`, 'i').test(text)) return { notFound: true }; /* the board's verified reply, for THIS id only: any other error must not discard a result */ throw new Error('crosswalk tasks get refused'); }
+    let t; try { t = JSON.parse(text)?.task; } catch { throw new Error('crosswalk tasks get unreadable'); }
+    if (!t || t.id !== id) throw new Error('crosswalk tasks get unreadable');
+    return { task: t };
+  }
+
   /** One page of a board's OPEN tasks (read-only: action and status are fixed here). The plain read of <board>/tasks ignores cursor (checked 2026-12-12), so only this call can page. */
   async taskPage(crosswalk, cursor) {
     const args = { agent: this.agent, action: 'list', crosswalk, status: 'open', limit: 100 };
@@ -213,6 +224,33 @@ export class Crosswalk {
     const brief = `[${kind} ${machine}] ${taskId}: ${String(text).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300)}`;
     const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief, body: 'Posted by the worker itself, not by the AI run.', fyi: true, task: taskId, idempotency_key: `worker-${machine}-${taskId}-${run}-${kind.toLowerCase()}` } });
     return !r?.isError;
+  }
+
+  /** A run's result from the worker's outbox. Board, link and key shape are fixed here; the key is what makes a re-send harmless. */
+  async postResult({ taskId, brief, body, key, to = '' }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId) || !/^pc\d{1,2}-harness-[a-z0-9]{6}-result-[0-9a-f]{16}$/.test(key) || !String(brief).trim()) return false;
+    const args = { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), task: taskId, idempotency_key: key, ...(to ? { for: to } : {}) };
+    const r = await this.rpc('tools/call', { name: 'post', arguments: args });
+    return !!r && !r.isError; // the board answers a repeated idempotency_key with the first call's result as a success; any error is a failure
+  }
+  /** One write on the worker's own task, with its claim when it has one. 'lost' = the board says the claim is no longer this worker's: final, never retried. Anything else that fails throws. */
+  async ownWrite(args) {
+    const r = await this.rpc('tools/call', { name: 'tasks', arguments: args });
+    if (!r?.isError) return 'ok';
+    if (/claim[_ ]lost/i.test((r?.content || []).map((c) => c.text || '').join(' '))) return 'lost';
+    throw new Error('crosswalk tasks refused');
+  }
+  /** Closes the worker's own task after a DONE result. Already done = nothing to do. The claim comes from the worker's own record, never from the run. */
+  async closeTask({ taskId, claim = '', note }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId)) return 'lost';
+    if ((await this.getTask(taskId))?.status === 'done') return 'ok';
+    return this.ownWrite({ action: 'done', id: taskId, ...(claim ? { claim } : {}), note: String(note).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300) });
+  }
+  /** Blocks the worker's own task (a BLOCKED result, or a result file that could not be used), so it is not run again by itself. */
+  async blockClaimed({ taskId, claim = '', note }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId)) return 'lost';
+    if ((await this.getTask(taskId))?.blocked) return 'ok'; // already blocked (an earlier try whose answer was lost)
+    return this.ownWrite({ action: 'block', id: taskId, ...(claim ? { claim } : {}), note: String(note).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300) });
   }
 
   async fixedWrite(name, args) {

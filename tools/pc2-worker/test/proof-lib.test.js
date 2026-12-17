@@ -167,9 +167,18 @@ Check 'two triggers' ($d.Triggers.Count -eq 2)
 Check 'repeat every 3 min' ($d.Triggers[0].Repetition.Interval -eq 'PT3M')
 Check 'startup trigger' ($d.Triggers[1].CimClass.CimClassName -eq 'MSFT_TaskBootTrigger')
 Check 'startup delay 2 min' ($d.Triggers[1].Delay -eq 'PT2M')
-Check 'startup repeats too' ($d.Triggers[1].Repetition.Interval -eq 'PT3M')
+Check 'startup fires once, no repetition' ([string]::IsNullOrEmpty($d.Triggers[1].Repetition.Interval))
 Check 'runs run-worker.ps1 headless' ($d.Action.Execute -like '*conhost.exe' -and $d.Action.Arguments -like '--headless*run-worker.ps1*')
 `);
+});
+
+test('worker task triggers (static): the boot trigger sets no Repetition, the every-3-minutes trigger keeps its own', () => {
+  const src = readFileSync(lib, 'utf8');
+  const fn = /function New-WorkerTaskDefinition[\s\S]*?\r?\n}/.exec(src)[0];
+  assert.match(fn, /\$every = New-ScheduledTaskTrigger -Once -At \$Start -RepetitionInterval \(New-TimeSpan -Minutes 3\)/);
+  assert.match(fn, /\$boot = New-ScheduledTaskTrigger -AtStartup; \$boot\.Delay = 'PT2M'\s*\r?\n/);
+  assert.doesNotMatch(fn.replace(/#.*$/gm, ''), /\$boot\.Repetition/, 'a copied Repetition made a second 3-minute series');
+  assert.match(fn, /Triggers = @\(\$every, \$boot\)/);
 });
 
 test('self-test verdict: only a real board CHECK or a run start passes', { skip }, () => {

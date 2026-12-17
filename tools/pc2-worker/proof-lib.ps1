@@ -642,13 +642,15 @@ function Get-ExtraRepos([string[]]$Visible, [string[]]$Allowed, [string]$Owner =
 function Test-HostsPlaintext([string]$Text) { return [bool]($Text -match '(?m)^\s*oauth_token:\s*\S') }
 
 # The worker task's action, triggers and settings (registered by worker-identity.ps1; unit-tested). Every 3 minutes, and 2 minutes
-# after every restart; never two at once (IgnoreNew); 75-minute limit = lib.js taskTimeLimitMinutes.
+# after a restart (once); never two at once (IgnoreNew); 75-minute limit = lib.js taskTimeLimitMinutes.
 function New-WorkerTaskDefinition([string]$App, [datetime]$Start = (Get-Date).AddMinutes(3)) {
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
   $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$App\run-worker.ps1`"" -WorkingDirectory $App
   $every = New-ScheduledTaskTrigger -Once -At $Start -RepetitionInterval (New-TimeSpan -Minutes 3)
-  $boot = New-ScheduledTaskTrigger -AtStartup; $boot.Delay = 'PT2M'; $boot.Repetition = $every.Repetition
+  # The boot trigger fires once, 2 minutes after startup. It has no Repetition of its own: copying $every's gave a second 3-minute series
+  # next to $every (owner v129 item 2). $every keeps the repetition.
+  $boot = New-ScheduledTaskTrigger -AtStartup; $boot.Delay = 'PT2M'
   $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 75) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10) -Hidden
   return @{ Action = $action; Triggers = @($every, $boot); Settings = $settings }

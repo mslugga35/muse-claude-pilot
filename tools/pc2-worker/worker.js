@@ -7,10 +7,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock, ownerDead } from '../wake-poller/poller.js';
-import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget } from './isolation.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget, outboxBlock, parseOutbox, OUTBOX_MAX_BYTES } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
 import { runTests } from './suite-client.js';
@@ -251,6 +252,175 @@ export async function checkWatches({ home, now, key, fetchImpl = fetch, rows = n
   return { hits: hits.length };
 }
 
+/**
+ * Result outbox (owner v137). The run writes its final result to <home>\outbox\<taskId>.json instead of posting it; the worker posts it.
+ * A post that fails (network down) leaves the file, which is posted again with the SAME key on the next check, and the task is not
+ * picked again meanwhile: delivery is retried, the work is not redone. Folders: sent, blocked (isolation rules, never posted), bad
+ * (unusable file), stale (the worker no longer holds the task), failed (given up 24 h after the first failed delivery). The worker never
+ * reads a claim token from the file: it keeps its own record of the claim (claims\<id>.json) and checks the board against it first.
+ */
+export const outboxDir = (home) => path.join(home, 'outbox');
+const OUTBOX_GIVE_UP_MS = 24 * 3600 * 1000; export const OUTBOX_MAX_FILES = 10; const OUTBOX_MAX_MS = 60000;
+const collapse = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+// The same normalisation the isolation rules use for a post's first line (NFKC, invisible format characters out), so an id cannot hide in it.
+const plain = (s) => String(s ?? '').normalize('NFKC').replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ').trim();
+/** Idempotency key: same task, status, brief and body = same key (a re-send is harmless); a corrected result = a new key. 64 bits of sha256 over an unambiguous encoding. */
+export function resultKey(machine, e) {
+  const h = createHash('sha256').update(JSON.stringify([String(e.taskId), String(e.status), collapse(e.brief), String(e.body)])).digest('hex').slice(0, 16);
+  return `${String(machine).toLowerCase()}-harness-${e.taskId}-result-${h}`;
+}
+/** The brief the board gets: the worker's own prefix, the run's text normalised, and no other open task's id in it. */
+export function composeBrief(machine, e, otherIds = []) {
+  let text = plain(e.brief).replace(new RegExp(`^\\[HARNESS[^\\]]*\\]\\s*(?:READY FOR REVIEW|BLOCKED|DONE)?\\s*(?:${e.taskId})?\\s*[-\\u2013\\u2014:]*\\s*`, 'i'), '');
+  for (const id of otherIds) if (/^[a-z0-9]{6}$/.test(id) && id !== e.taskId) text = text.replace(new RegExp(`(^|[^a-z0-9])${id}(?![a-z0-9])`, 'gi'), '$1[other task]');
+  text = text.replace(/T-\d{8}-\d{2}/gi, '[task]');
+  return `[HARNESS ${machine}] ${e.status} ${e.taskId} - ${text}`.slice(0, 600);
+}
+/**
+ * Why the worker no longer holds the task ('' = it does), from the board's task and the worker's own claim record. An allowlist: the board
+ * shows "open" for a task that can still be worked (a blocked one stays open with a blocked field); "done" (also a failed one) and
+ * anything unknown is not ours to deliver to.
+ */
+export function claimLostReason(task, rec) {
+  if (!rec) return 'NO_CLAIM_RECORD';
+  if (String(task?.status || '').toLowerCase() !== 'open') return 'TASK_NOT_OPEN';
+  const token = validClaimToken(task?.claimed_at);
+  if (rec.claimToken) return token === rec.claimToken ? '' : 'CLAIM_CHANGED';
+  if (token) return 'CLAIM_CHANGED'; // taken by name before: a claim now shown is someone else's
+  if (!rec.for) return 'NO_ASSIGNEE_RECORD'; // nothing to compare a by-name task with
+  return String(task?.for || '').toLowerCase() === String(rec.for).toLowerCase() ? '' : 'ASSIGNEE_CHANGED';
+}
+/** The worker's own record of the claim it took before a run, one small file per task, written whole (temp file, fsync, rename). A damaged state.json cannot wipe them; the run cannot write them (the guard allows one path). */
+const claimFile = (home, id) => path.join(home, 'claims', `${id}.json`);
+function writeClaim(home, taskId, rec) {
+  const dir = path.join(home, 'claims'); fs.mkdirSync(dir, { recursive: true });
+  const f = claimFile(home, taskId); const tmp = `${f}.${process.pid}.tmp`;
+  const fd = fs.openSync(tmp, 'w'); try { fs.writeFileSync(fd, JSON.stringify(rec)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, f);
+  for (const old of fs.readdirSync(dir)) { try { const p = path.join(dir, old); if (Date.now() - fs.statSync(p).mtimeMs > 7 * 86400000) fs.unlinkSync(p); } catch { /* next time */ } }
+}
+function claimRecord(home, taskId) {
+  try { const r = JSON.parse(fs.readFileSync(claimFile(home, taskId), 'utf8')); return r && typeof r === 'object' && !Array.isArray(r) ? r : null; } catch { return null; }
+}
+
+const SYSTEM_SID = 'S-1-5-18';
+/** Windows: the account's SID, the folder's owner, its protected flag, reparse flag and every ACE, from .NET (one PowerShell call). */
+function readAcl(dir) {
+  const ps = "$ErrorActionPreference='Stop';$a=Get-Acl -LiteralPath $env:OUTBOX_DIR;$i=Get-Item -LiteralPath $env:OUTBOX_DIR -Force;"
+    + "$o=@(('ME='+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value),('PROT='+$a.AreAccessRulesProtected),('OWNER='+$a.GetOwner([Security.Principal.SecurityIdentifier]).Value),('REPARSE='+[bool]($i.Attributes -band [IO.FileAttributes]::ReparsePoint)));"
+    + "foreach($r in $a.Access){$o+=('ACE='+$r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value+'|'+$r.IsInherited+'|'+$r.AccessControlType)};$o -join ';'";
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { env: { ...process.env, OUTBOX_DIR: dir }, timeout: 30000, windowsHide: true, encoding: 'utf8' }).trim().split(';');
+  const val = (k) => (out.find((x) => x.startsWith(`${k}=`)) || '').slice(k.length + 1);
+  return { me: val('ME'), owner: val('OWNER'), reparse: val('REPARSE') !== 'False', protectedAcl: val('PROT') === 'True',
+    aces: out.filter((x) => x.startsWith('ACE=')).map((x) => { const [sid, inherited, type] = x.slice(4).split('|'); return { sid, inherited: inherited === 'True', type }; }) };
+}
+function applyAcl(dir, me) {
+  if (!/^S-1-5-\d+(-\d+)*$/.test(me)) throw new Error('worker account unknown');
+  // An elevated token creates folders owned by Administrators; aclGood needs the worker (or SYSTEM) as owner, so take ownership first.
+  execFileSync('icacls', [dir, '/setowner', `*${me}`, '/Q'], { timeout: 30000, windowsHide: true, stdio: 'ignore' });
+  execFileSync('icacls', [dir, '/inheritance:r', '/grant:r', `*${me}:(OI)(CI)F`, `*${SYSTEM_SID}:(OI)(CI)F`, '/Q'], { timeout: 30000, windowsHide: true, stdio: 'ignore' });
+}
+/** Only the worker's own account and SYSTEM, owned by one of them, inheritance off, nothing denied, not a reparse point. */
+export function aclGood(s) {
+  return !!s && /^S-1-5-/.test(s.me) && s.protectedAcl && !s.reparse && [s.me, SYSTEM_SID].includes(s.owner) && s.aces.length > 0
+    && s.aces.every((a) => !a.inherited && a.type === 'Allow' && [s.me, SYSTEM_SID].includes(a.sid)) && s.aces.some((a) => a.sid === s.me);
+}
+/**
+ * The outbox folder: a real directory (no symlink or junction), with its ACL verified on EVERY call and set again when wrong. Done in
+ * code, not by the installer, because the worker creates its home under its own profile at run time. Still wrong, or not readable
+ * = null: fail closed, the run gets no outbox and does not start.
+ */
+export function ensureOutbox(home, { win32 = process.platform === 'win32', read = readAcl, fix = applyAcl, onAclError = () => {} } = {}) {
+  const dir = outboxDir(home);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const st = fs.lstatSync(dir);
+    if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('outbox is not a plain folder');
+    if (!win32) return dir;
+    let s = read(dir);
+    if (!aclGood(s)) { fix(dir, s.me); s = read(dir); }
+    if (aclGood(s)) return dir;
+    throw new Error('ACL is not worker and SYSTEM only');
+  } catch (e) { onAclError(e); return null; }
+}
+/** Task ids with a result file waiting in the outbox: these tasks are not picked again. */
+export function pendingOutbox(home) {
+  try { return new Set(fs.readdirSync(outboxDir(home)).map((f) => /^([a-z0-9]{6})\.json$/.exec(f)?.[1]).filter(Boolean)); } catch { return new Set(); }
+}
+function moveOutbox(home, id, sub, name) {
+  const dir = path.join(outboxDir(home), sub); fs.mkdirSync(dir, { recursive: true });
+  let to = path.join(dir, name); if (fs.existsSync(to)) to = path.join(dir, `${Date.now()}-${name}`);
+  fs.renameSync(path.join(outboxDir(home), `${id}.json`), to);
+}
+/**
+ * Posts the files in the outbox, at most OUTBOX_MAX_FILES or 60 s per check. Never throws. Per file, in this order: read it (a regular
+ * file, 64 KB at most, the same shape the guard enforced), ask the board whether this worker still holds the task (not, or gone: stale,
+ * nothing posted), apply the isolation rules to the brief the worker composes, post with the key, then close (DONE) or block (BLOCKED)
+ * the task with the worker's own claim. A file that cannot be used is reported by the worker itself and the task is blocked, so it is not
+ * run again in silence, but only while the worker still holds the task. A board that cannot be read = the file waits; 24 h after the
+ * first failed attempt the file is given up whatever the board says. rows = open task rows.
+ */
+export async function deliverOutbox({ home, board, machine, now = new Date(), rows = [], otherIds = [], self = '', maxFiles = OUTBOX_MAX_FILES, maxMs = OUTBOX_MAX_MS, ensure = ensureOutbox }) {
+  let files; try { files = fs.readdirSync(outboxDir(home)).filter((f) => /^[a-z0-9]{6}\.json$/.test(f)).sort(); } catch { return { sent: 0, left: 0 }; }
+  if (!files.length) return { sent: 0, left: 0 };
+  if (!ensure(home, { onAclError: (e) => log(home, 'OUTBOX_ACL_FAILED', { error: String(e.message).slice(0, 80) }) })) return { sent: 0, left: files.length }; // not a safe folder: nothing is read from it
+  const others = [...new Set([...otherIds, ...rows.map((t) => String(t?.id || ''))])].filter((x) => /^[a-z0-9]{6}$/.test(x));
+  const started = Date.now(); let sent = 0; let left = 0; let cw = null;
+  for (const [n, f] of files.entries()) {
+    if (n >= maxFiles || Date.now() - started > maxMs) { left += files.length - n; log(home, 'OUTBOX_CAP', { delivered: n, waiting: files.length - n }); break; }
+    const id = f.slice(0, 6); const file = path.join(outboxDir(home), f);
+    let rec = claimRecord(home, id);
+    // The first failed attempt starts the 24 h clock (a pause of a day does not use it up); a file with no record can only be dated by itself.
+    const retry = (err, extra = {}) => {
+      left += 1; log(home, 'OUTBOX_RETRY', { taskId: id, ...extra, error: String(err?.message ?? err).slice(0, 80) });
+      if (rec && !rec.firstFailedAt) { rec = { ...rec, firstFailedAt: new Date().toISOString() }; try { writeClaim(home, id, rec); } catch { /* the next failure tries again */ } }
+    };
+    const aside = (sub, event, data) => { try { moveOutbox(home, id, sub, f); } catch { /* left in place */ } log(home, event, { taskId: id, ...data }); };
+    // Not usable: the worker says so itself (no content) and blocks the task, but only after it has checked that the task is still its own.
+    // force = the 24 h give-up: whatever the board does, the file leaves the folder.
+    const reject = async (sub, why, force = false) => {
+      let target = sub; let reason = why;
+      try {
+        cw ||= await board();
+        const t = await cw.taskState(id);
+        const lost = t.notFound ? 'TASK_GONE' : claimLostReason(t.task, rec);
+        if (lost) { target = 'stale'; reason = lost; } else {
+          await cw.postNotice({ kind: 'ENDED', machine, taskId: id, run: `rej-${Math.floor(fs.statSync(file).mtimeMs)}`, text: `result file rejected: ${why}` });
+          if ((await cw.blockClaimed({ taskId: id, claim: rec?.claimToken || '', note: `The result file of this run was rejected (${why}). The worker does not run this task again by itself.` })) === 'lost') { target = 'stale'; reason = 'CLAIM_LOST_ON_BLOCK'; }
+        }
+      } catch (err) { if (!force) return retry(err, { rejecting: why }); }
+      aside(target, target === 'stale' ? 'OUTBOX_STALE' : sub === 'blocked' ? 'OUTBOX_BLOCKED' : sub === 'failed' ? 'OUTBOX_FAILED' : 'OUTBOX_BAD', { reason });
+    };
+    let st; try { st = fs.lstatSync(file); } catch { continue; }
+    const since = rec?.firstFailedAt ? Date.parse(rec.firstFailedAt) : rec ? NaN : st.mtimeMs;
+    if (Date.now() - since > OUTBOX_GIVE_UP_MS) { await reject('failed', 'not delivered within 24 hours', true); continue; } // a refusal that never ends
+    if (!st.isFile() || st.size > OUTBOX_MAX_BYTES) { await reject('bad', 'not a regular file or larger than 64 KB'); continue; }
+    let parsed; try { parsed = parseOutbox(fs.readFileSync(file, 'utf8'), id); } catch { parsed = { ok: false, reason: 'unreadable file' }; }
+    if (!parsed.ok) { await reject('bad', parsed.reason); continue; }
+    const e = parsed.e; const key = resultKey(machine, e);
+    try {
+      cw ||= await board();
+      const t = await cw.taskState(id); // throws on a board that cannot be reached: hold, never guess
+      const lost = t.notFound ? 'TASK_GONE' : claimLostReason(t.task, rec);
+      if (lost) { aside('stale', 'OUTBOX_STALE', { reason: lost }); continue; }
+    } catch (err) { retry(err); continue; }
+    const brief = composeBrief(machine, e, others); let to = e.for || '';
+    const check = () => outboxBlock({ brief, body: e.body, idempotency_key: key, ...(to ? { for: to } : {}) }, id, { replyTo: rows.find((t) => t?.id === id)?.via, self, otherIds: others });
+    let why = check();
+    if (why && to && /addressed/.test(why)) { to = ''; why = check(); } // an address nobody may use is dropped, the result still goes out
+    if (why) { await reject('blocked', 'it breaks the worker\'s isolation or post rules'); continue; }
+    try {
+      if (!(await cw.postResult({ taskId: id, brief, body: e.body, key, to }))) throw new Error('post refused');
+      const fin = e.status === 'DONE' ? await cw.closeTask({ taskId: id, claim: rec.claimToken || '', note: `result posted, key ${key}` })
+        : e.status === 'BLOCKED' ? await cw.blockClaimed({ taskId: id, claim: rec.claimToken || '', note: `blocked, see the result post, key ${key}` }) : 'ok';
+      if (fin === 'lost') { aside('stale', 'OUTBOX_STALE', { reason: 'CLAIM_LOST_ON_FINISH', key }); continue; }
+    } catch (err) { retry(err, { key }); continue; }
+    try { moveOutbox(home, id, 'sent', `${id}-${key.slice(-16)}.json`); } catch { /* the same key makes a second post harmless */ }
+    sent += 1; log(home, 'OUTBOX_SENT', { taskId: id, key, status: e.status, run: rec.startedAt });
+  }
+  return { sent, left };
+}
+
 export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   const cfg = loadCfg(home, profile);
@@ -267,12 +437,18 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   const beat = (busy) => Promise.resolve().then(() => devImpl.heartbeat?.({ home, configDir: configDir(home), machine: profile.machine, busy })).catch(() => log(home, 'HEARTBEAT', { outcome: 'FAILED' }));
   const beating = cfg.reviewOnly && !running && !dryRun ? { now: beat(false), timer: setInterval(() => { beating.now = beat(true); }, 10 * 60000) } : null;
   let openRows = []; let boardRows = null; let boardIds = [];
+  // Results the runs wrote to the outbox: posted after every run and at the start of every check, before any new work is picked.
+  const deliver = async (rows) => {
+    if (!cfg.reviewOnly || running || dryRun || paused || !env.CROSSWALK_POLLER_KEY) return; // a pause means nothing goes out
+    try { await deliverOutbox({ home, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), machine: profile.machine, now, rows, otherIds: boardIds, self: WORKER_VIA[profile.machine] }); } catch (e) { log(home, 'OUTBOX_ERROR', { error: String(e.message).slice(0, 80) }); }
+  };
   try {
     if (!paused && !running) {
       if (!env.CROSSWALK_POLLER_KEY) { log(home, 'CHECK', { outcome: 'CONFIG_ERROR', reason: 'key missing from environment' }); return { outcome: 'CONFIG_ERROR' }; }
       try { const r = await readTasks({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }); if (Array.isArray(r)) openRows = r; else { openRows = r.open; boardRows = r.rows; } } catch (e) {
-        log(home, 'CHECK', { outcome: 'BOARD_READ_FAILED', error: String(e.message).slice(0, 120) }); return { outcome: 'BOARD_READ_FAILED' };
+        log(home, 'CHECK', { outcome: 'BOARD_READ_FAILED', error: String(e.message).slice(0, 120) }); return { outcome: 'BOARD_READ_FAILED' }; // nothing is delivered while the board cannot be read
       }
+      await deliver(openRows);
       if (openRows && openRows.truncated) log(home, 'BOARD_LIST_TRUNCATED', { rows: openRows.length, cap: BOARD_ROW_CAP, note: 'newer tasks may be hidden; board needs closing of finished/stale tasks' });
       // A watch failure is logged and never blocks task work.
       try { await checkWatches({ home, now, key: env.CROSSWALK_POLLER_KEY, fetchImpl, rows: boardRows, readRows: readWatchRows, dryRun }); } catch (e) {
@@ -306,6 +482,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       if (r.hidden.length) log(home, 'REVIEW_UNREACHABLE', { tasks: r.hidden, note: 'GitHub does not show this worker the pull request; checked again next time' });
       if (r.slow.length) log(home, 'REVIEW_CHECK_TIMEOUT', { tasks: r.slow, note: 'GitHub lookup did not finish in time (PC busy); access unknown, checked again next time' });
     }
+    // A task whose result is waiting in the outbox is never picked again: its delivery is retried, its work is not redone.
+    const pend = cfg.reviewOnly ? pendingOutbox(home) : new Set();
+    if (pend.size) { const held = openRows.filter((t) => pend.has(t?.id)).map((t) => t.id); openRows = openRows.filter((t) => !pend.has(t?.id)); if (held.length) log(home, 'OUTBOX_HOLD', { tasks: held }); }
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
@@ -358,6 +537,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         // the token it takes back as claim on done/block. A task assigned by name shows no claimed_at (12-15 o0c802): still held, no token.
         const task = await cw.getTask(d.taskId);
         claimToken = validClaimToken(task?.claimed_at);
+        if (!task) throw new Error('task unreadable after the claim'); // no record to check a result against: no run (released below when unassigned)
+        writeClaim(home, d.taskId, { claimToken, for: String(task.for ?? row.for ?? ''), startedAt: now.toISOString() }); // the worker's own record: the run's result file is checked against it, never against what the run says
         if (dev) {
           const details = `${dev.title}\n\n${task?.details || ''}`;
           if (mentionsEmployer(details)) throw new Error(ISOLATED);
@@ -415,6 +596,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         else if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
+    await deliver(openRows); // before the end notice, so it states the board's task state after a DONE result closed it
     const endState = await notices?.ended(res);
     // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
     if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
@@ -519,11 +701,11 @@ export function writeBoardMcpConfig(home) {
 }
 
 /** Settings file for the headless run: the isolation guard as a PreToolUse hook on every tool (matcher "*"). */
-export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '', replyTo = '', self = '', otherIds = []) {
+export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '', replyTo = '', self = '', otherIds = [], outbox = '') {
   const ids = otherIds.filter((x) => /^[a-z0-9]{6}$/.test(x) && x !== taskId).slice(-700); // oldest first on the board: past the limit the newest stay
   const guard = fileURLToPath(new URL('./guard.js', import.meta.url));
   if (!fs.existsSync(guard) || !fs.existsSync(fileURLToPath(new URL('./isolation.js', import.meta.url)))) throw new Error('isolation guard missing');
-  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') + (replyTarget(replyTo) ? ` --reply-to "${replyTarget(replyTo)}"` : '') + (/^[\w ()]{1,40}$/.test(self) ? ` --self "${self}"` : '') + (ids.length ? ` --other-tasks ${ids.join(',')}` : '') : ' --legacy'}`, timeout: 15 }] }] } };
+  const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `"${process.execPath}" "${guard}"${process.env.CROSSWALK_WORKER_KEY ? (/^\w{2,20}$/.test(taskId) ? ` --task ${taskId}` : '') + (devRoot ? ` --dev "${devRoot}"` : '') + (/^[A-Za-z0-9][\w.-]*$/.test(repo) ? ` --repo ${repo}` : '') + (replyTarget(replyTo) ? ` --reply-to "${replyTarget(replyTo)}"` : '') + (/^[\w ()]{1,40}$/.test(self) ? ` --self "${self}"` : '') + (ids.length ? ` --other-tasks ${ids.join(',')}` : '') + (outbox && !devRoot && /^\w{2,20}$/.test(taskId) && /^[^"\r\n]+$/.test(outbox) ? ` --outbox "${outbox}"` : '') : ' --legacy'}`, timeout: 15 }] }] } };
   const file = path.join(home, 'isolation-settings.json');
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   return file;
@@ -536,10 +718,12 @@ export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '
  * allows by itself (git status, cat...); guard.js blocks those too, with exact command forms.
  */
 export const reviewReader = reviewReaderPath;
-export function reviewToolArgs() {
+export function reviewToolArgs(outbox = false) {
   const allowed = ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__post',
     'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`];
-  return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Bash,ToolSearch', '--allowedTools', allowed.join(',')];
+  // Write only for the result file: guard.js refuses every other path (isolation.js sameOutboxFile), so this grant cannot reach any other file.
+  if (outbox) allowed.push('Write');
+  return ['--permission-mode', 'default', '--tools', `Read,Glob,Grep,Bash,ToolSearch${outbox ? ',Write' : ''}`, '--allowedTools', allowed.join(',')];
 }
 
 /** Average CPU use of the whole PC over about 4 seconds, in percent. */
@@ -587,9 +771,16 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
   if (!fs.existsSync(promptFile)) return Promise.resolve({ outcome: 'NO_PROMPT_FILE', code: null, seconds: 0 });
   // Employer isolation in code: every tool call of the run passes guard.js as a PreToolUse hook (exit 2 = blocked).
   let settingsFile;
-  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken, held } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
-    ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs() : ['--permission-mode', 'auto']),
+  // Review and general runs of a dedicated identity write their result to the outbox (owner v137); a development run has no board and no outbox.
+  let outbox = null;
+  if (cfg.reviewOnly && !dev && /^[a-z0-9]{6}$/.test(taskId)) {
+    const dir = ensureOutbox(home, { onAclError: (e) => log(home, 'OUTBOX_ACL_FAILED', { taskId, error: String(e.message).slice(0, 80) }) });
+    if (!dir) return Promise.resolve({ outcome: 'NO_OUTBOX', code: null, seconds: 0 }); // fail closed: no safe place for the result, no run
+    outbox = { file: path.join(dir, `${taskId}.json`) };
+  }
+  try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds, outbox?.file); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken, held, outbox } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+    ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs(!!outbox) : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
   // Only the worker's own user settings (never settings files inside the repos it works on), and only the board MCP server.

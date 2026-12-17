@@ -7,6 +7,6 @@ process.on('uncaughtException', () => deny('isolation-guard: internal error (fai
 let raw = '';
 try { raw = fs.readFileSync(0, 'utf8'); } catch { deny('isolation-guard: no input (fail closed)'); }
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? String(process.argv[i + 1] || '') : ''; };
-const d = guardDecision(raw, { legacy: process.argv.includes('--legacy'), taskId: arg('--task'), devRoot: arg('--dev'), repo: arg('--repo'), replyTo: arg('--reply-to'), self: arg('--self'), otherIds: arg('--other-tasks').split(',') });
+const d = guardDecision(raw, { legacy: process.argv.includes('--legacy'), taskId: arg('--task'), devRoot: arg('--dev'), repo: arg('--repo'), replyTo: arg('--reply-to'), self: arg('--self'), otherIds: arg('--other-tasks').split(','), outbox: arg('--outbox') });
 if (d.block) deny(d.reason);
 process.exit(0);
