@@ -155,6 +155,26 @@ function postBlock(input, taskId, { replyTo, self, otherIds }) {
   if (input.for !== undefined && ![].concat(input.for).every((n) => typeof n === 'string' && (POST_FOR.test(n) || (replyTo && n.trim().toLowerCase() === replyTo.toLowerCase())))) return 'posts may only be addressed to Muse, Pilot Harness or whoever assigned this task';
   return null;
 }
+export const OUTBOX_STATUS = Object.freeze(['READY FOR REVIEW', 'BLOCKED', 'DONE']);
+const OUTBOX_KEYS = ['taskId', 'status', 'brief', 'body', 'for'];
+/**
+ * The one shape of a result file (owner v137), checked by the guard when the run writes it AND by the worker when it reads it back, so a
+ * file the run was allowed to write is a file the worker accepts. Reasons are fixed words: no file content in them.
+ */
+export function parseOutbox(raw, taskId) {
+  let e; try { e = JSON.parse(String(raw).replace(/^\uFEFF/, '')); } catch { return { ok: false, reason: 'not valid JSON' }; }
+  const no = (reason) => ({ ok: false, reason });
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return no('not a JSON object');
+  if (Object.keys(e).some((k) => !OUTBOX_KEYS.includes(k))) return no('unknown field (allowed: taskId, status, brief, body, for)');
+  if (e.taskId !== taskId) return no('taskId is not this task');
+  if (!OUTBOX_STATUS.includes(e.status)) return no('status must be READY FOR REVIEW, BLOCKED or DONE');
+  if (typeof e.brief !== 'string' || !e.brief.replace(/\s+/g, ' ').trim()) return no('brief is empty');
+  if (e.brief.length > 500) return no('brief is longer than 500 characters');
+  if (typeof e.body !== 'string') return no('body must be text');
+  if (e.body.length > 15000) return no('body is longer than 15000 characters');
+  if (e.for !== undefined && (typeof e.for !== 'string' || e.for.length > 80)) return no('for must be a short text');
+  return { ok: true, e };
+}
 /** The one file a run may write (owner v137): its own result outbox file, named exactly. Same file only: no \.., 8.3, trailing dot or stream form equals it. */
 export function sameOutboxFile(file, outbox) {
   if (typeof file !== 'string' || typeof outbox !== 'string' || !outbox || !path.win32.isAbsolute(file) || !path.win32.isAbsolute(outbox)) return false;
@@ -182,7 +202,12 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
     if (!results || typeof target !== 'string' || !path.win32.isAbsolute(target) || !readsInside(tool, input, results)) return 'this run may only read its own saved tool results; read repository files with the gh-file.js command';
   }
   // The one exception: Write of the run's own result file (named by the worker), nothing else in the call, and not in a development run.
-  const outboxWrite = /^write$/i.test(tool) && !devRoot && sameOutboxFile(input.file_path, outbox) && !!taskId && path.win32.basename(outbox).toLowerCase() === `${taskId}.json`.toLowerCase() && typeof input.content === 'string' && input.content.length <= 60000 && Object.keys(input).every((k) => ['file_path', 'content'].includes(k));
+  const outboxWrite = /^write$/i.test(tool) && !devRoot && sameOutboxFile(input.file_path, outbox) && !!taskId && path.win32.basename(outbox).toLowerCase() === `${taskId}.json`.toLowerCase();
+  if (outboxWrite) {
+    if (typeof input.content !== 'string' || input.content.length > 60000 || Object.keys(input).some((k) => !['file_path', 'content'].includes(k))) return 'the result file takes only file_path and content (at most 60000 characters)';
+    const p = parseOutbox(input.content, taskId);
+    if (!p.ok) return `the result file is rejected: ${p.reason}. This refusal is not final: correct the file and write it again`;
+  }
   if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !outboxWrite && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed (the result file is the one other file a run may write)';
   if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
   if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, block or finish its own task';

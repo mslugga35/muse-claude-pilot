@@ -1,42 +1,49 @@
 // Result outbox (owner v137): a run writes its result to <home>\outbox\<taskId>.json; the worker posts it, retries a failed post with the
-// same key, and never runs the task again because a post failed.
+// same key, and never runs the task again because a post failed. The worker checks its own claim record, never what the file says.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { resolveProfile, runPrompt } from '../lib.js';
+import { resolveProfile, runPrompt, boardSkip, WORKER_VIA } from '../lib.js';
 import { guardDecision } from '../isolation.js';
-import { checkOnce, deliverOutbox, pendingOutbox, resultKey, outboxDir, ensureOutbox, reviewToolArgs, writeIsolationSettings } from '../worker.js';
+import { checkOnce, deliverOutbox, pendingOutbox, resultKey, composeBrief, claimLostReason, outboxDir, ensureOutbox, aclGood, reviewToolArgs, writeIsolationSettings } from '../worker.js';
+import { Crosswalk } from '../../wake-poller/poller.js';
 
 const T0 = Date.parse('2026-12-16T15:00:00Z');
 const at = (m) => new Date(T0 + m * 60000);
+const TOKEN = '2026-12-16T14:59:00.000+00:00';
 const row = (id) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: `Check item ${id}`, details: 'Read only.', created_at: '2026-12-16T14:30:00Z', updated_at: '2026-12-16T14:30:00Z' });
-const result = (id, o = {}) => ({ taskId: id, status: 'DONE', brief: `[HARNESS PC1] DONE ${id} - all good`, body: 'Evidence: nothing found.', runId: '1', claimToken: '2026-12-16T14:59:00.000+00:00', ...o });
+const result = (id, o = {}) => ({ taskId: id, status: 'DONE', brief: 'all good', body: 'Evidence: nothing found.', ...o });
 const put = (home, id, e) => { fs.mkdirSync(outboxDir(home), { recursive: true }); fs.writeFileSync(path.join(outboxDir(home), `${id}.json`), typeof e === 'string' ? e : JSON.stringify(e)); };
 const files = (home, sub = '') => { try { return fs.readdirSync(path.join(outboxDir(home), sub)).filter((f) => f.endsWith('.json')).sort(); } catch { return []; } };
+const seed = (home, id, rec = { claimToken: TOKEN, for: 'Claude Code PC1', startedAt: at(0).toISOString() }) => {
+  const f = path.join(home, 'state.json'); let s = { runs: [], attempts: {} }; try { s = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* new */ }
+  fs.writeFileSync(f, JSON.stringify({ ...s, claims: { ...(s.claims || {}), [id]: rec } }));
+};
 
-function rig({ failPosts = 0 } = {}) {
+function rig({ failPosts = 0, task = {}, closeResult = 'ok' } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'outbox-'));
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]');
-  const posts = []; const closes = []; const ran = []; let fails = failPosts;
+  const posts = []; const closes = []; const blocks = []; const notices = []; const ran = []; let fails = failPosts;
   const board = {
-    claimTask: async () => true, getTask: async (id) => ({ id, status: 'open', claimed_at: '2026-12-16T14:59:00.000+00:00' }), postNotice: async () => true,
+    claimTask: async () => true, getTask: async (id) => ({ id, status: 'open', for: 'Claude Code PC1', claimed_at: TOKEN, ...task }), postNotice: async (n) => { notices.push(n); return true; },
     postResult: async (p) => { posts.push(p); if (fails > 0) { fails -= 1; throw new Error('network down'); } return true; },
-    closeTask: async (c) => { closes.push(c); return true; },
+    closeTask: async (c) => { closes.push(c); return closeResult; }, blockClaimed: async (c) => { blocks.push(c); return 'ok'; },
   };
-  const check = (minute, rows, write) => checkOnce({ home, now: at(minute), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => rows, freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
+  const check = (minute, rows, write, { readTasks } = {}) => checkOnce({ home, now: at(minute), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: readTasks || (async () => rows), freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
     canSee: async () => true, profile: resolveProfile('PC1'), postDaily: async () => false, devImpl: { board: async () => board },
     spawnImpl: (_exe, a) => { const id = a[1].match(/task id is (\w+)/)[1]; ran.push(id); if (write) write(id, a); const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setTimeout(() => c.emit('exit', 0, null), 5); return c; } });
-  return { home, board, posts, closes, ran, check, log: () => fs.readFileSync(path.join(home, 'worker.log'), 'utf8') };
+  const deliver = (o = {}) => deliverOutbox({ home, board: async () => board, machine: 'PC1', ...o });
+  return { home, board, posts, closes, blocks, notices, ran, check, deliver, log: () => fs.readFileSync(path.join(home, 'worker.log'), 'utf8') };
 }
 async function withEnv(home, fn) {
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try { await fn(); } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
 }
 
-test('the post fails: the file stays, the next check posts it again with the SAME key, and the task is not run again', async () => {
+test('the post fails: the file stays, the next check posts it again with the SAME key, the task is not run again, DONE closes with the worker\'s own claim', async () => {
   const r = rig({ failPosts: 2 });
   await withEnv(r.home, async () => {
     assert.equal((await r.check(0, [row('abc123')], (id) => put(r.home, id, result(id)))).outcome, 'EXITED_OK');
@@ -47,50 +54,158 @@ test('the post fails: the file stays, the next check posts it again with the SAM
     assert.match(r.log(), /"event":"OUTBOX_HOLD"/);
     await r.check(60, [row('abc123')]); // the board is back
     assert.deepEqual(r.posts.map((p) => p.key), Array(3).fill(r.posts[0].key));
-    assert.match(r.posts[0].key, /^pc1-harness-abc123-result-[0-9a-f]{8}$/);
-    assert.deepEqual([files(r.home), files(r.home, 'sent').length, r.closes.length], [[], 1, 1], 'a DONE result closes the task with the claim token');
-    assert.equal(r.closes[0].claim, '2026-12-16T14:59:00.000+00:00');
+    assert.match(r.posts[0].key, /^pc1-harness-abc123-result-[0-9a-f]{16}$/);
+    assert.deepEqual([files(r.home), files(r.home, 'sent').length, r.closes.length, r.closes[0].claim], [[], 1, 1, TOKEN], 'the claim is the one the worker recorded when it took the task');
     assert.match(r.log(), /"event":"OUTBOX_SENT"/);
   });
 });
 
-test('the key is sha8 of task+status+brief+body: an identical re-send repeats it, a corrected body gets a new one', async () => {
-  const r = rig();
+test('M1/M2: the worker checks its own record and the board BEFORE posting: another claim, an ended task, a changed assignee or no record = stale, nothing posted or closed', async () => {
+  for (const [name, task, rec, reason] of [
+    ['claim taken over', { claimed_at: '2026-12-16T15:10:00.000+00:00' }, undefined, 'CLAIM_CHANGED'],
+    ['task already done', { status: 'done' }, undefined, 'TASK_NOT_OPEN'],
+    ['no record', {}, null, 'NO_CLAIM_RECORD'],
+    ['by name: another assignee', { claimed_at: undefined, for: 'Muse' }, { claimToken: '', for: 'Claude Code PC1', startedAt: at(0).toISOString() }, 'ASSIGNEE_CHANGED'],
+    ['by name: someone claimed it since', { claimed_at: TOKEN }, { claimToken: '', for: 'Claude Code PC1', startedAt: at(0).toISOString() }, 'CLAIM_CHANGED'],
+  ]) {
+    const r = rig({ task });
+    if (rec !== null) seed(r.home, 'abc123', rec);
+    put(r.home, 'abc123', result('abc123'));
+    await r.deliver();
+    assert.deepEqual([r.posts.length, r.closes.length, r.blocks.length, files(r.home), files(r.home, 'stale').length], [0, 0, 0, [], 1], name);
+    assert.match(r.log(), new RegExp(`"event":"OUTBOX_STALE","taskId":"abc123","reason":"${reason}"`), name);
+  }
+  assert.equal(claimLostReason({ status: 'open', for: 'claude code pc1' }, { claimToken: '', for: 'Claude Code PC1' }), '', 'a task assigned by name (L-044) is still held');
+  // the file cannot name its own token: a runId or claimToken field is refused
+  const r = rig(); seed(r.home, 'abc123'); put(r.home, 'abc123', { ...result('abc123'), claimToken: 'x' });
+  await r.deliver(); assert.deepEqual([r.posts.length, r.closes.length, files(r.home, 'bad')], [0, 0, ['abc123.json']]);
+});
+
+test('M2: a close the board refuses as claim_lost is final: the file goes to stale at once', async () => {
+  const r = rig({ closeResult: 'lost' }); seed(r.home, 'abc123'); put(r.home, 'abc123', result('abc123'));
+  await r.deliver();
+  assert.deepEqual([r.posts.length, files(r.home), files(r.home, 'stale').length], [1, [], 1]);
+  assert.match(r.log(), /CLAIM_LOST_ON_FINISH/);
+  const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' });
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'error: claim_lost, another holder' }] });
+  assert.equal(await cw.blockClaimed({ taskId: 'abc123', claim: TOKEN, note: 'n' }), 'lost');
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'rate limited' }] });
+  await assert.rejects(() => cw.blockClaimed({ taskId: 'abc123', note: 'n' }), /refused/);
+});
+
+test('M3: the worker composes the brief and closes or blocks the task itself; READY FOR REVIEW and BLOCKED both park the task (boardSkip)', async () => {
+  const rows = (brief) => [{ author: 'you', via_number: '1111-6179-2148-1664', via: WORKER_VIA.PC1, brief, when: 'Today, Wed, Dec 16, 10:05am EST' }];
+  for (const status of ['READY FOR REVIEW', 'BLOCKED', 'DONE']) {
+    const r = rig(); seed(r.home, 'abc123');
+    put(r.home, 'abc123', result('abc123', { status, brief: `[HARNESS PC9] DONE abc123 -   fine\n and also def456 and T-20261201-05 ` }));
+    await r.deliver({ rows: [row('abc123'), row('def456')] });
+    const brief = r.posts[0].brief;
+    assert.equal(brief, `[HARNESS PC1] ${status} abc123 - fine and also [other task] and [task]`);
+    assert.deepEqual([r.closes.length, r.blocks.length], [status === 'DONE' ? 1 : 0, status === 'BLOCKED' ? 1 : 0], status);
+    if (status !== 'DONE') assert.equal(boardSkip({ id: 'abc123', title: 'x' }, rows(brief), at(5)), 'AWAITING_REVIEW', status);
+  }
+  assert.equal(composeBrief('PC1', { taskId: 'abc123', status: 'DONE', brief: 'x'.repeat(500) }).length <= 600, true);
+});
+
+test('M4: other open task ids come from the open rows (nothing else is passed); an unreadable board delivers nothing', async () => {
+  const r = rig(); seed(r.home, 'abc123'); put(r.home, 'abc123', result('abc123', { brief: 'see def456 first' }));
+  await r.deliver({ rows: [row('def456')] }); // otherIds not given
+  assert.equal(r.posts[0].brief, '[HARNESS PC1] DONE abc123 - see [other task] first');
+  const q = rig(); seed(q.home, 'abc123'); put(q.home, 'abc123', result('abc123'));
+  await withEnv(q.home, async () => {
+    const out = await q.check(0, null, null, { readTasks: async () => { throw new Error('board down'); } });
+    assert.deepEqual([out.outcome, q.posts.length, files(q.home)], ['BOARD_READ_FAILED', 0, ['abc123.json']]);
+  });
+  const u = rig(); seed(u.home, 'abc123'); put(u.home, 'abc123', result('abc123')); u.board.getTask = async () => null;
+  assert.equal((await u.deliver()).left, 1); assert.deepEqual([u.posts.length, files(u.home)], [0, ['abc123.json']]);
+});
+
+test('M5: the guard refuses a result file the worker would reject, with the reason, so the run can correct it', () => {
+  const outbox = 'C:\\w\\outbox\\abc123.json';
+  const g = (content, o = {}) => guardDecision(JSON.stringify({ tool_name: 'Write', tool_input: { file_path: outbox, content: typeof content === 'string' ? content : JSON.stringify(content) } }), { taskId: 'abc123', repo: 'x', outbox, ...o });
+  assert.equal(g(result('abc123')).block, false);
+  assert.equal(g(result('abc123', { for: 'Muse' })).block, false);
+  for (const [bad, why] of [['{"taskId": "abc', /not valid JSON/], [result('def456'), /taskId is not this task/], [result('abc123', { status: 'FINISHED' }), /status must be/],
+    [result('abc123', { brief: 'x'.repeat(501) }), /brief is longer/], [result('abc123', { brief: '  ' }), /brief is empty/], [result('abc123', { body: 'x'.repeat(15001) }), /body is longer/],
+    [{ ...result('abc123'), runId: '1' }, /unknown field/], [['x'], /not a JSON object/]]) {
+    const d = g(bad); assert.equal(d.block, true, why); assert.match(d.reason, why); assert.match(d.reason, /not final/);
+  }
+});
+
+test('M5: a file that still turns out unusable is reported by the worker itself (no content) and the task is blocked, not re-run in silence', async () => {
+  const r = rig(); seed(r.home, 'abc123'); put(r.home, 'abc123', '{"taskId": "abc12');
+  put(r.home, 'def456', result('def456', { body: 'I read the SharePoint list.' })); seed(r.home, 'def456');
+  await r.deliver();
+  assert.deepEqual([r.posts.length, files(r.home), files(r.home, 'bad'), files(r.home, 'blocked')], [0, [], ['abc123.json'], ['def456.json']]);
+  assert.deepEqual(r.notices.map((n) => [n.kind, n.taskId, n.text]), [['ENDED', 'abc123', 'result file rejected: not valid JSON'], ['ENDED', 'def456', 'result file rejected: it breaks the worker\'s isolation or post rules']]);
+  assert.equal(r.blocks.length, 2); assert.equal(r.blocks[0].claim, TOKEN);
+  assert.ok(!JSON.stringify(r.notices).includes('SharePoint'));
+});
+
+test('m1: the key hashes an unambiguous encoding (64 bits); identical = same, changed body = new; a duplicate-key answer counts as delivered', async () => {
   const e = result('abc123', { status: 'READY FOR REVIEW' });
-  const send = async (x) => { put(r.home, 'abc123', x); await deliverOutbox({ home: r.home, board: async () => r.board, machine: 'PC1' }); };
-  await send(e); await send({ ...e, runId: '2' }); await send({ ...e, body: 'Corrected evidence.' });
-  const [a, b, c] = r.posts.map((p) => p.key);
-  assert.equal(a, b); assert.notEqual(a, c);
-  const { createHash } = await import('node:crypto');
-  assert.equal(a, `pc1-harness-abc123-${'result'}-${createHash('sha256').update('abc123' + e.status + e.brief + e.body).digest('hex').slice(0, 8)}`);
-  assert.equal(resultKey('PC2', e).startsWith('pc2-harness-abc123-result-'), true);
-  assert.equal(r.closes.length, 0, 'READY FOR REVIEW leaves the task to the reviewer');
+  assert.notEqual(resultKey('PC1', { ...e, brief: 'x', body: 'yz' }), resultKey('PC1', { ...e, brief: 'xy', body: 'z' }));
+  assert.equal(resultKey('PC1', e), resultKey('PC1', { ...e, brief: ` ${e.brief}\n` }), 'whitespace is not a different result');
+  assert.notEqual(resultKey('PC1', e), resultKey('PC1', { ...e, body: 'Corrected.' }));
+  assert.notEqual(resultKey('PC1', e), resultKey('PC1', { ...e, status: 'DONE' }));
+  const r = rig(); seed(r.home, 'abc123');
+  for (const x of [e, { ...e, body: 'Corrected.' }, e]) { put(r.home, 'abc123', x); await r.deliver(); }
+  const [a, b, c] = r.posts.map((p) => p.key); assert.deepEqual([a === c, a === b], [true, false]);
   assert.equal(files(r.home, 'sent').length, 3, 'three sends, three files: none overwritten');
+  const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const k = a;
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'Duplicate idempotency_key: post already exists' }] });
+  assert.equal(await cw.postResult({ taskId: 'abc123', brief: 'b', body: 'c', key: k }), true);
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'rate limited' }] });
+  assert.equal(await cw.postResult({ taskId: 'abc123', brief: 'b', body: 'c', key: k }), false);
+  assert.equal(await cw.postResult({ taskId: 'abc123', brief: 'b', body: 'c', key: 'pc1-harness-abc123-result-12345678' }), false, 'the old 32-bit key shape is refused');
 });
 
-test('employer text is blocked before posting and moved to blocked', async () => {
-  const r = rig();
-  put(r.home, 'abc123', result('abc123', { body: 'I read the SharePoint list.' }));
-  put(r.home, 'def456', result('def456', { brief: '[HARNESS PC1] DONE def456 - the WJG form' }));
-  put(r.home, 'ghi789', result('ghi789', { brief: '[ENDED PC1] DONE ghi789 - imitates a worker notice' }));
-  await deliverOutbox({ home: r.home, board: async () => r.board, machine: 'PC1' });
-  assert.deepEqual([r.posts.length, files(r.home), files(r.home, 'blocked')], [0, [], ['abc123.json', 'def456.json', 'ghi789.json']]);
-  assert.equal((r.log().match(/OUTBOX_BLOCKED/g) || []).length, 3);
+test('m2: a file the board never takes is given up after 24 hours: failed folder, a worker notice, the task blocked', async () => {
+  const r = rig({ failPosts: 99 }); seed(r.home, 'abc123'); put(r.home, 'abc123', result('abc123'));
+  assert.equal((await r.deliver()).left, 1);
+  const old = new Date(Date.now() - 25 * 3600 * 1000); fs.utimesSync(path.join(outboxDir(r.home), 'abc123.json'), old, old);
+  await r.deliver();
+  assert.deepEqual([files(r.home), files(r.home, 'failed'), r.notices.length, r.blocks.length], [[], ['abc123.json'], 1, 1]);
+  assert.match(r.log(), /OUTBOX_FAILED/);
 });
 
-test('a corrupt file is quarantined in bad and the check goes on with the rest', async () => {
-  const r = rig();
-  put(r.home, 'abc123', '{"taskId": "abc123", "sta');
-  put(r.home, 'def456', result('def456', { taskId: 'zzz999' })); // names another task than its file
-  put(r.home, 'ghi789', result('ghi789', { status: 'FINISHED' }));
-  put(r.home, 'jkl012', result('jkl012'));
-  const out = await deliverOutbox({ home: r.home, board: async () => r.board, machine: 'PC1' });
-  assert.deepEqual([out.sent, files(r.home, 'bad'), r.posts.map((p) => p.taskId)], [1, ['abc123.json', 'def456.json', 'ghi789.json'], ['jkl012']]);
-  assert.match(r.log(), /OUTBOX_BAD/);
+test('m3: the ACL is verified on every call, set again when wrong, and a folder that stays wrong fails closed (no outbox)', () => {
+  const me = 'S-1-5-21-1-2-3-1001'; const ace = (sid, o = {}) => ({ sid, inherited: false, type: 'Allow', ...o });
+  const good = { me, protectedAcl: true, aces: [ace(me), ace('S-1-5-18')] };
+  assert.equal(aclGood(good), true);
+  for (const bad of [{ ...good, protectedAcl: false }, { ...good, aces: [...good.aces, ace('S-1-5-32-545')] }, { ...good, aces: [ace(me, { inherited: true }), ace('S-1-5-18')] }, { ...good, aces: [ace('S-1-5-18')] }, { ...good, aces: [ace(me), ace('S-1-5-18', { type: 'Deny' })] }, { me: '', protectedAcl: true, aces: [] }]) assert.equal(aclGood(bad), false, JSON.stringify(bad));
+  const mk = (states) => { const h = fs.mkdtempSync(path.join(os.tmpdir(), 'outbox-')); const calls = { fix: 0, errs: [] }; let i = 0;
+    return { h, calls, run: () => ensureOutbox(h, { win32: true, read: () => states[Math.min(i++, states.length - 1)], fix: () => { calls.fix += 1; }, onAclError: (e) => calls.errs.push(e.message) }) }; };
+  let t = mk([good]); assert.equal(t.run(), outboxDir(t.h)); assert.equal(t.calls.fix, 0, 'right already: untouched, but looked at');
+  t = mk([{ ...good, protectedAcl: false }, good]); assert.equal(t.run(), outboxDir(t.h)); assert.equal(t.calls.fix, 1);
+  t = mk([{ ...good, protectedAcl: false }]); assert.equal(t.run(), null); assert.deepEqual([t.calls.fix, t.calls.errs.length], [1, 1]);
+  t = mk([]); t.run = () => ensureOutbox(t.h, { win32: true, read: () => { throw new Error('no powershell'); }, onAclError: (e) => t.calls.errs.push(e.message) }); assert.equal(t.run(), null);
+  const real = fs.mkdtempSync(path.join(os.tmpdir(), 'outbox-'));
+  if (process.platform === 'win32') { assert.equal(ensureOutbox(real), outboxDir(real)); assert.equal(ensureOutbox(real), outboxDir(real), 'the real ACL passes its own check, every time'); }
+});
+
+test('m4/m6: only a regular file up to 64 KB is read; at most 10 files per check, the rest wait', async () => {
+  const r = rig(); seed(r.home, 'abc123'); seed(r.home, 'def456');
+  fs.mkdirSync(path.join(outboxDir(r.home), 'abc123.json'), { recursive: true }); // a folder where a file should be
+  put(r.home, 'def456', result('def456', { body: 'x'.repeat(70000) }));
+  await r.deliver();
+  assert.deepEqual([r.posts.length, files(r.home, 'bad').length, fs.existsSync(path.join(outboxDir(r.home), 'bad', 'abc123.json'))], [0, 2, true]);
+  const big = rig(); const ids = Array.from({ length: 12 }, (_, i) => `t0000${String.fromCharCode(97 + i)}`);
+  for (const id of ids) { seed(big.home, id); put(big.home, id, result(id)); }
+  const out = await big.deliver();
+  assert.deepEqual([out.sent, big.posts.length, files(big.home).length], [10, 10, 2]);
+  assert.match(big.log(), /OUTBOX_CAP/);
+  assert.equal((await big.deliver()).sent, 2);
+});
+
+test('m5: while the worker is paused nothing is delivered', async () => {
+  const r = rig(); seed(r.home, 'abc123'); put(r.home, 'abc123', result('abc123')); fs.writeFileSync(path.join(r.home, 'PAUSE'), '');
+  await withEnv(r.home, async () => { await r.check(0, [row('abc123')]); });
+  assert.deepEqual([r.posts.length, r.ran, files(r.home)], [0, [], ['abc123.json']]);
 });
 
 test('a pending file keeps its task from being picked; other tasks still run', async () => {
-  const r = rig({ failPosts: 99 });
+  const r = rig({ failPosts: 99 }); seed(r.home, 'abc123');
   put(r.home, 'abc123', result('abc123'));
   await withEnv(r.home, async () => {
     assert.deepEqual([...pendingOutbox(r.home)], ['abc123']);
@@ -99,39 +214,30 @@ test('a pending file keeps its task from being picked; other tasks still run', a
   });
 });
 
-test('a pending file with a failing board does not stop the check from reaching the end', async () => {
-  const r = rig();
-  put(r.home, 'abc123', result('abc123'));
-  r.board.postResult = async () => { throw new Error('x'); };
-  const out = await deliverOutbox({ home: r.home, board: async () => { throw new Error('board down'); }, machine: 'PC1' });
-  assert.deepEqual([out, files(r.home)], [{ sent: 0, left: 1 }, ['abc123.json']]);
-});
-
 test('guard: a run may write only <outbox>\\<its own task>.json', () => {
-  const outbox = 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\abc123.json';
+  const outbox = 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\abc123.json'; const ok = JSON.stringify(result('abc123'));
   const g = (tool, input, o = {}) => guardDecision(JSON.stringify({ tool_name: tool, tool_input: input }), { taskId: 'abc123', repo: 'x', outbox, ...o }).block;
-  assert.equal(g('Write', { file_path: outbox, content: '{}' }), false);
-  assert.equal(g('Write', { file_path: outbox.toUpperCase(), content: '{}' }), false, 'Windows paths ignore case');
+  assert.equal(g('Write', { file_path: outbox, content: ok }), false);
+  assert.equal(g('Write', { file_path: outbox.toUpperCase(), content: ok }), false, 'Windows paths ignore case');
   for (const p of ['C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\def456.json', 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\abc123.json.', 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\sent\\abc123.json',
-    'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\..\\state.json', 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\abc123.json:x', 'C:\\Users\\w\\notes.txt', 'outbox\\abc123.json']) assert.equal(g('Write', { file_path: p, content: '{}' }), true, p);
+    'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\..\\state.json', 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\abc123.json:x', 'C:\\Users\\w\\notes.txt', 'outbox\\abc123.json']) assert.equal(g('Write', { file_path: p, content: ok }), true, p);
   assert.equal(g('Edit', { file_path: outbox, old_string: 'a', new_string: 'b' }), true, 'Write only');
-  assert.equal(g('Write', { file_path: outbox, content: '{}', extra: 1 }), true);
-  assert.equal(g('Write', { file_path: outbox, content: '{}' }, { outbox: 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\def456.json' }), true, 'the outbox must be this task\'s own file');
-  assert.equal(g('Write', { file_path: outbox, content: '{}' }, { outbox: '' }), true, 'no outbox given: no writes, as before');
-  assert.equal(g('Write', { file_path: outbox, content: 'open the SharePoint list' }), true, 'employer text is still refused');
-  assert.equal(g('Write', { file_path: outbox, content: '{}' }, { devRoot: 'C:\\dev\\x' }), true, 'a development run has no outbox');
+  assert.equal(g('Write', { file_path: outbox, content: ok, extra: 1 }), true);
+  assert.equal(g('Write', { file_path: outbox, content: ok }, { outbox: 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\outbox\\def456.json' }), true, 'the outbox must be this task\'s own file');
+  assert.equal(g('Write', { file_path: outbox, content: ok }, { outbox: '' }), true, 'no outbox given: no writes, as before');
+  assert.equal(g('Write', { file_path: outbox, content: JSON.stringify(result('abc123', { body: 'open the SharePoint list' })) }), true, 'employer text is still refused');
+  assert.equal(g('Write', { file_path: outbox, content: ok }, { devRoot: 'C:\\dev\\x' }), true, 'a development run has no outbox');
   assert.equal(g('Write', { file_path: 'C:\\Users\\w\\AppData\\Local\\muse-ops-worker\\guard.js', content: '' }), true);
 });
 
-test('the run is told the path, runId and claim token; the hook gets --outbox; Write is granted only with an outbox', () => {
+test('the run is told the path and the shape (no runId or claimToken); the hook gets --outbox; Write is granted only with an outbox', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'outbox-'));
   const file = path.join(ensureOutbox(home), 'abc123.json');
   assert.ok(fs.statSync(outboxDir(home)).isDirectory());
-  const ob = { file, runId: '1765897200000' };
   for (const opts of [{ general: { repo: '' } }, { reviewReader: 'r.js' }]) {
-    const p = runPrompt('abc123', { reviewReader: 'r.js', ...opts, held: true, claimToken: '2026-12-16T14:59:00.000+00:00', outbox: ob });
-    assert.ok(p.includes(file) && p.includes('"runId": "1765897200000"') && p.includes('"claimToken": "2026-12-16T14:59:00.000+00:00"'), p);
-    assert.match(p, /Never post the result yourself/);
+    const p = runPrompt('abc123', { reviewReader: 'r.js', ...opts, held: true, claimToken: TOKEN, outbox: { file } });
+    assert.ok(p.includes(file) && /Fields, and only these/.test(p) && /never call tasks done or tasks block/.test(p), p);
+    assert.ok(!/runId|claimToken/.test(p), 'the run is not given values to copy');
   }
   assert.doesNotMatch(runPrompt('abc123', { reviewReader: 'r.js', general: { repo: '' } }), /outbox|Never post the result yourself/, 'without an outbox the old text');
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy' });
@@ -139,12 +245,4 @@ test('the run is told the path, runId and claim token; the hook gets --outbox; W
   assert.ok(!reviewToolArgs().join(' ').includes('Write'));
   const a = reviewToolArgs(true);
   assert.deepEqual([a[a.indexOf('--tools') + 1].split(',').at(-1), a[a.indexOf('--allowedTools') + 1].split(',').at(-1)], ['Write', 'Write']);
-});
-
-test('ensureOutbox sets the ACL once, on creation; a failure is reported and never stops the check', () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'outbox-'));
-  const seen = []; const errs = [];
-  ensureOutbox(home, { aclImpl: (d) => { seen.push(d); throw new Error('no icacls'); }, onAclError: (e) => errs.push(e.message) });
-  ensureOutbox(home, { aclImpl: (d) => seen.push(d) });
-  assert.deepEqual([seen, errs], [[outboxDir(home)], ['no icacls']]);
 });

@@ -217,17 +217,29 @@ export class Crosswalk {
 
   /** A run's result from the worker's outbox. Board, link and key shape are fixed here; the key is what makes a re-send harmless. */
   async postResult({ taskId, brief, body, key, to = '' }) {
-    if (!/^[a-z0-9]{6}$/.test(taskId) || !/^pc\d{1,2}-harness-[a-z0-9]{6}-result-[0-9a-f]{8}$/.test(key) || !String(brief).trim()) return false;
+    if (!/^[a-z0-9]{6}$/.test(taskId) || !/^pc\d{1,2}-harness-[a-z0-9]{6}-result-[0-9a-f]{16}$/.test(key) || !String(brief).trim()) return false;
     const args = { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), task: taskId, idempotency_key: key, ...(to ? { for: to } : {}) };
     const r = await this.rpc('tools/call', { name: 'post', arguments: args });
-    return !r?.isError;
+    // The same key again is a post already delivered (a lost answer, a retry): never a failure.
+    return !r?.isError || /duplicate|already|idempoten/i.test((r?.content || []).map((c) => c.text || '').join(' '));
   }
-  /** Closes the worker's own task after a DONE result, with the claim token the run was given (when the board gave one). Already done = nothing to do. */
+  /** One write on the worker's own task, with its claim when it has one. 'lost' = the board says the claim is no longer this worker's: final, never retried. Anything else that fails throws. */
+  async ownWrite(args) {
+    const r = await this.rpc('tools/call', { name: 'tasks', arguments: args });
+    if (!r?.isError) return 'ok';
+    if (/claim[_ ]lost/i.test((r?.content || []).map((c) => c.text || '').join(' '))) return 'lost';
+    throw new Error('crosswalk tasks refused');
+  }
+  /** Closes the worker's own task after a DONE result. Already done = nothing to do. The claim comes from the worker's own record, never from the run. */
   async closeTask({ taskId, claim = '', note }) {
-    if (!/^[a-z0-9]{6}$/.test(taskId)) return false;
-    if ((await this.getTask(taskId))?.status === 'done') return true;
-    await this.fixedWrite('tasks', { action: 'done', id: taskId, ...(claim ? { claim } : {}), note: String(note).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300) });
-    return true;
+    if (!/^[a-z0-9]{6}$/.test(taskId)) return 'lost';
+    if ((await this.getTask(taskId))?.status === 'done') return 'ok';
+    return this.ownWrite({ action: 'done', id: taskId, ...(claim ? { claim } : {}), note: String(note).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300) });
+  }
+  /** Blocks the worker's own task (a BLOCKED result, or a result file that could not be used), so it is not run again by itself. */
+  async blockClaimed({ taskId, claim = '', note }) {
+    if (!/^[a-z0-9]{6}$/.test(taskId)) return 'lost';
+    return this.ownWrite({ action: 'block', id: taskId, ...(claim ? { claim } : {}), note: String(note).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300) });
   }
 
   async fixedWrite(name, args) {
