@@ -195,7 +195,7 @@ export class Crosswalk {
     if (typeof id !== 'string' || !/^[a-z0-9]{6}$/.test(id)) return { notFound: true };
     const r = await this.rpc('tools/call', { name: 'tasks', arguments: { agent: this.agent, action: 'get', id } });
     const text = (r?.content || []).find((c) => c.type === 'text')?.text || '';
-    if (r?.isError) { if (/\bNo task #[a-z0-9]+\b/i.test(text) || /not[ _-]?found|no such task|does not exist|unknown task/i.test(text)) return { notFound: true }; throw new Error('crosswalk tasks get refused'); }
+    if (r?.isError) { if (new RegExp(`\\bNo task #${id}\\b`, 'i').test(text)) return { notFound: true }; /* the board's verified reply, for THIS id only: any other error must not discard a result */ throw new Error('crosswalk tasks get refused'); }
     let t; try { t = JSON.parse(text)?.task; } catch { throw new Error('crosswalk tasks get unreadable'); }
     if (!t || t.id !== id) throw new Error('crosswalk tasks get unreadable');
     return { task: t };
@@ -231,7 +231,7 @@ export class Crosswalk {
     if (!/^[a-z0-9]{6}$/.test(taskId) || !/^pc\d{1,2}-harness-[a-z0-9]{6}-result-[0-9a-f]{16}$/.test(key) || !String(brief).trim()) return false;
     const args = { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), task: taskId, idempotency_key: key, ...(to ? { for: to } : {}) };
     const r = await this.rpc('tools/call', { name: 'post', arguments: args });
-    return !r?.isError; // the board answers a repeated idempotency_key with the first call's result as a success; any error is a failure
+    return !!r && !r.isError; // the board answers a repeated idempotency_key with the first call's result as a success; any error is a failure
   }
   /** One write on the worker's own task, with its claim when it has one. 'lost' = the board says the claim is no longer this worker's: final, never retried. Anything else that fails throws. */
   async ownWrite(args) {

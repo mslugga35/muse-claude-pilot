@@ -316,6 +316,8 @@ function readAcl(dir) {
 }
 function applyAcl(dir, me) {
   if (!/^S-1-5-\d+(-\d+)*$/.test(me)) throw new Error('worker account unknown');
+  // An elevated token creates folders owned by Administrators; aclGood needs the worker (or SYSTEM) as owner, so take ownership first.
+  execFileSync('icacls', [dir, '/setowner', `*${me}`, '/Q'], { timeout: 30000, windowsHide: true, stdio: 'ignore' });
   execFileSync('icacls', [dir, '/inheritance:r', '/grant:r', `*${me}:(OI)(CI)F`, `*${SYSTEM_SID}:(OI)(CI)F`, '/Q'], { timeout: 30000, windowsHide: true, stdio: 'ignore' });
 }
 /** Only the worker's own account and SYSTEM, owned by one of them, inheritance off, nothing denied, not a reparse point. */

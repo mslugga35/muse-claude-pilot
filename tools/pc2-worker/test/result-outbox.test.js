@@ -269,7 +269,12 @@ test('F3/F6: not-found is stale at once; a board that cannot be read holds; a re
   const g = rig(); seed(g.home, 'abc123'); put(g.home, 'abc123', result('abc123')); g.board.gone = true;
   await g.deliver(); assert.deepEqual([g.posts.length, files(g.home, 'stale').length], [0, 1]); assert.match(g.log(), /"reason":"TASK_GONE"/);
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' });
-  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'Task not found' }] }); assert.deepEqual(await cw.taskState('abc123'), { notFound: true });
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'No task #abc123 in a crosswalk of yours (tasks list shows them).' }] }); assert.deepEqual(await cw.taskState('abc123'), { notFound: true });
+  // round 3: only the board's reply for THIS id is not-found; a loose "not found" (e.g. an agent) or another id's reply must hold the file
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'agent not found' }] }); await assert.rejects(() => cw.taskState('abc123'), /refused/);
+  cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'No task #zzz999 in a crosswalk of yours' }] }); await assert.rejects(() => cw.taskState('abc123'), /refused/);
+  // round 3: a missing or empty response is never a delivered post
+  cw.rpc = async () => undefined; assert.equal(await cw.postResult({ taskId: 'abc123', brief: 'b', body: 'x', key: 'pc1-harness-abc123-result-0123456789abcdef' }), false);
   cw.rpc = async () => ({ isError: true, content: [{ type: 'text', text: 'rate limited' }] }); await assert.rejects(() => cw.taskState('abc123'), /refused/);
   cw.rpc = async () => { throw new Error('crosswalk tools/call HTTP 502'); }; await assert.rejects(() => cw.taskState('abc123'), /502/);
   cw.rpc = async () => ({ content: [{ type: 'text', text: JSON.stringify({ task: { id: 'abc123', status: 'open' } }) }] }); assert.equal((await cw.taskState('abc123')).task.status, 'open');
