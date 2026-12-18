@@ -55,7 +55,7 @@ $sys = Join-Path $env:SystemRoot 'System32'
 $evDir = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 if (-not $NodeExe) { $NodeExe = Join-Path $env:ProgramFiles 'nodejs\node.exe' }
 # What the sandbox runner (exec-runner.js, run-exec.ps1) needs in app\: all of it must exist in this checkout.
-$runnerFiles = 'run-exec.ps1', 'exec-runner.js', 'suite-runner.js', 'suite-job.ps1', 'suite-ports.cjs', 'dev-run.js', 'isolation.js'
+$runnerFiles = 'run-exec.ps1', 'exec-runner.js', 'exec-claude-job.ps1', 'exec-token-child.ps1', 'suite-runner.js', 'suite-job.ps1', 'suite-ports.cjs', 'dev-run.js', 'isolation.js'
 $appFiles = @('exec-proof.ps1', 'exec-wsl-probe.ps1', 'exec-com-deny.ps1', 'proof-lib.ps1') + $runnerFiles
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 # Every change goes through here: with -DryRun it is printed and nothing happens.
@@ -463,8 +463,16 @@ try {
     throw 'the proof FAILED'
   }
   [IO.File]::WriteAllText((Join-Path $base 'setup\passed.txt'), (Get-Date -Format o))
+  # N5: record the proof's sha256 in app\exec.json; the runner's start gate (run-exec.ps1 + exec-runner.js proofMatches) requires it.
+  $proofSha = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $base 'setup\passed.txt')).Hash.ToLowerInvariant()
+  $execJson = Join-Path $app 'exec.json'
+  $execCfg = [IO.File]::ReadAllText($execJson) | ConvertFrom-Json
+  $execCfg | Add-Member -NotePropertyName proofSha256 -NotePropertyValue $proofSha -Force
+  [IO.File]::WriteAllText($execJson, ($execCfg | ConvertTo-Json))
   if ($ClaudeToken) { Enable-LocalUser $user; Enable-ScheduledTask -TaskName $task | Out-Null; $passed = $true; Unregister-ScheduledTask -TaskName $guard -Confirm:$false -ErrorAction SilentlyContinue; Write-Host "PROOF PASSED. $task is enabled; stop it with: Disable-ScheduledTask -TaskName $task" -ForegroundColor Green }
   else { Write-Host "PROOF PASSED, but no token was set: $task stays DISABLED. Run again with -ClaudeToken." -ForegroundColor Yellow }
+  # Integrated review item 3: nothing turns the broker on by itself. The operator adds exactly these five keys to the worker's config.json.
+  Write-Host "  Broker side stays OFF until the worker's config.json gets: `"exec`": { `"enabled`": true, `"base`": `"$base`", `"task`": `"$task`", `"limitMinutes`": $LimitMinutes, `"budgetUsd`": $BudgetUsd } (any other key = exec off)." -ForegroundColor Cyan
 } catch {
   Write-Host "STOPPED: $($_.Exception.Message)" -ForegroundColor Red
   Write-Host "  The execution account and its task are switched off. Changed before it stopped: $(if ($done.Count) { $done -join '; ' } else { 'nothing' })." -ForegroundColor Red

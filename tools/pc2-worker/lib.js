@@ -175,7 +175,7 @@ export const isExecTask = (t, cfg) => execActive(cfg) && !!t && isExecKind(t) &&
 export function execTasks(openRows, cfg = WORKER_DEFAULTS) {
   if (!execActive(cfg)) return [];
   return (openRows || [])
-    .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
+    .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^[a-z0-9]{6}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => isExecTask(t, cfg))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isSessionTask(t))

@@ -194,7 +194,21 @@ test('integration with the runner: base64 DPAPI token file, exec.json, runner fi
   for (const k of ['claudePath', 'nodePath', 'tokenFile', 'limitMinutes', 'budgetUsd']) assert.match(SC, new RegExp(`${k} = `), k);
   assert.match(SC, /Join-Path \$app 'exec\.json'|\(Join-Path \$app 'exec\.json'\)/);
   assert.ok(SC.indexOf("'exec.json'") < SC.indexOf("Step 'Proof"), 'exec.json exists before the proof');
-  assert.match(SC, /\$runnerFiles = 'run-exec\.ps1', 'exec-runner\.js', 'suite-runner\.js', 'suite-job\.ps1', 'suite-ports\.cjs', 'dev-run\.js', 'isolation\.js'/);
+  // Integrated review B2: the copy list is DERIVED from what the runner and setup actually load, not a fixed string.
+  const listed = new Set([...(/\$runnerFiles = ([^\r\n]+)/.exec(SC)[1] + (/\$appFiles = @\(([^)]*)\)/.exec(SC)[1])).matchAll(/'([\w.-]+\.(?:ps1|js|cjs))'/g)].map((m) => m[1]));
+  const RUNNER = read('exec-runner.js'); const RUNPS = read('run-exec.ps1');
+  const needed = new Set([
+    ...[...RUNNER.matchAll(/from '\.\/([\w.-]+\.(?:js|cjs))'/g)].map((m) => m[1]),
+    ...[...RUNNER.matchAll(/'([\w.-]+\.ps1)'/g)].map((m) => m[1]),
+    ...[...RUNPS.matchAll(/(?:\$PSScriptRoot|\$here|\$app)[\\'", ]+([\w.-]+\.(?:ps1|js|cjs))(?![\w])/gi)].map((m) => m[1]),
+    ...[...SC.matchAll(/\$app\\([\w.-]+\.(?:ps1|js|cjs))(?![\w])/g)].map((m) => m[1]),
+  ]);
+  assert.ok(needed.has('exec-claude-job.ps1') && needed.has('exec-token-child.ps1'), 'the derivation finds the two files the review named');
+  for (const f of needed) assert.ok(listed.has(f), `app\\ copy list misses ${f}`);
+  // N5: proofSha256 is recorded from passed.txt, before the task is enabled.
+  assert.match(SC, /Get-FileHash -Algorithm SHA256 -LiteralPath \(Join-Path \$base 'setup\\passed\.txt'\)/);
+  assert.match(SC, /-NotePropertyName proofSha256/);
+  assert.ok(SC.indexOf('proofSha256') < SC.indexOf('Enable-ScheduledTask -TaskName $task'), 'proofSha256 before the task is enabled');
   assert.match(SC, /foreach \(\$f in \$appFiles\) \{ Copy-Item/);
   assert.match(SC, /Merge the runner branch first/);
   assert.match(SC, /Join-Path \$base 'setup\\passed\.txt'/);                  // run-exec.ps1 looks for $base\setup\passed.txt
