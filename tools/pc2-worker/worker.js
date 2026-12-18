@@ -13,12 +13,13 @@ import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock, ownerDead } from '../wake-poller/poller.js';
 import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget, outboxBlock, parseOutbox, OUTBOX_MAX_BYTES } from './isolation.js';
 import { dailyPost } from './daily-report.js';
-import { prepare, publish, ensureKey, ALREADY } from './dev-run.js';
+import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
 import { runTests } from './suite-client.js';
+import { prepareExec, runExec, execOutboxDir } from './exec-broker.js';
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit } from './lib.js';
+import { WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -61,7 +62,7 @@ export function readProfile(dir = path.dirname(fileURLToPath(import.meta.url))) 
 }
 /** Read-only config + instructions folder: C:\ProgramData\MuseOps\<PC> for a dedicated identity (set by run-worker.ps1), else the home. */
 export function configDir(home) { return process.env.MUSE_WORKER_CONFIG_DIR || home; }
-function loadCfg(home, profile) {
+function loadCfg(home, profile, env = process.env) {
   let over = {};
   try { over = JSON.parse(fs.readFileSync(path.join(configDir(home), 'config.json'), 'utf8')); } catch { /* defaults */ }
   for (const k of Object.keys(over)) if (/key|token|secret|password|harnessNames|trusted/i.test(k)) throw new Error(`config.json may not set ${k}`);
@@ -70,7 +71,10 @@ function loadCfg(home, profile) {
   let repos = []; try { repos = readRepos(fs.readFileSync(path.join(process.env.MUSE_WORKER_CONFIG_DIR, 'repos.json'), 'utf8')); } catch { /* no list, no work */ }
   // Profile wins over config.json for its own fields (incl. machine, which the assignee-name matcher needs).
   // A dedicated identity runs reviews only (owner v52); config.json cannot change that.
-  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly: !!process.env.CROSSWALK_WORKER_KEY, repos };
+  const reviewOnly = !!process.env.CROSSWALK_WORKER_KEY;
+  // Execution role (P0-1218 Phase B): only for a dedicated identity, with its own exec board key, and a valid admin-only exec object. Else off.
+  const exec = reviewOnly && env.CROSSWALK_EXEC_KEY ? execConfig(over.exec, profile.machine) : null;
+  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -330,8 +334,7 @@ export function aclGood(s) {
  * code, not by the installer, because the worker creates its home under its own profile at run time. Still wrong, or not readable
  * = null: fail closed, the run gets no outbox and does not start.
  */
-export function ensureOutbox(home, { win32 = process.platform === 'win32', read = readAcl, fix = applyAcl, onAclError = () => {} } = {}) {
-  const dir = outboxDir(home);
+export function ensureOutbox(home, { win32 = process.platform === 'win32', read = readAcl, fix = applyAcl, onAclError = () => {}, dir = outboxDir(home) } = {}) {
   try {
     fs.mkdirSync(dir, { recursive: true });
     const st = fs.lstatSync(dir);
@@ -344,13 +347,13 @@ export function ensureOutbox(home, { win32 = process.platform === 'win32', read 
   } catch (e) { onAclError(e); return null; }
 }
 /** Task ids with a result file waiting in the outbox: these tasks are not picked again. */
-export function pendingOutbox(home) {
-  try { return new Set(fs.readdirSync(outboxDir(home)).map((f) => /^([a-z0-9]{6})\.json$/.exec(f)?.[1]).filter(Boolean)); } catch { return new Set(); }
+export function pendingOutbox(home, dir = outboxDir(home)) {
+  try { return new Set(fs.readdirSync(dir).map((f) => /^([a-z0-9]{6})\.json$/.exec(f)?.[1]).filter(Boolean)); } catch { return new Set(); }
 }
-function moveOutbox(home, id, sub, name) {
-  const dir = path.join(outboxDir(home), sub); fs.mkdirSync(dir, { recursive: true });
+function moveOutbox(box, id, sub, name) {
+  const dir = path.join(box, sub); fs.mkdirSync(dir, { recursive: true });
   let to = path.join(dir, name); if (fs.existsSync(to)) to = path.join(dir, `${Date.now()}-${name}`);
-  fs.renameSync(path.join(outboxDir(home), `${id}.json`), to);
+  fs.renameSync(path.join(box, `${id}.json`), to);
 }
 /**
  * Posts the files in the outbox, at most OUTBOX_MAX_FILES or 60 s per check. Never throws. Per file, in this order: read it (a regular
@@ -360,22 +363,23 @@ function moveOutbox(home, id, sub, name) {
  * run again in silence, but only while the worker still holds the task. A board that cannot be read = the file waits; 24 h after the
  * first failed attempt the file is given up whatever the board says. rows = open task rows.
  */
-export async function deliverOutbox({ home, board, machine, now = new Date(), rows = [], otherIds = [], self = '', maxFiles = OUTBOX_MAX_FILES, maxMs = OUTBOX_MAX_MS, ensure = ensureOutbox }) {
-  let files; try { files = fs.readdirSync(outboxDir(home)).filter((f) => /^[a-z0-9]{6}\.json$/.test(f)).sort(); } catch { return { sent: 0, left: 0 }; }
+export async function deliverOutbox({ home, board, machine, now = new Date(), rows = [], otherIds = [], self = '', maxFiles = OUTBOX_MAX_FILES, maxMs = OUTBOX_MAX_MS, ensure = ensureOutbox, dir: box = outboxDir(home) }) {
+  // box: the review role's outbox (default) or the exec broker's own one (exec-broker.js execOutboxDir), each delivered with its own board key.
+  let files; try { files = fs.readdirSync(box).filter((f) => /^[a-z0-9]{6}\.json$/.test(f)).sort(); } catch { return { sent: 0, left: 0 }; }
   if (!files.length) return { sent: 0, left: 0 };
-  if (!ensure(home, { onAclError: (e) => log(home, 'OUTBOX_ACL_FAILED', { error: String(e.message).slice(0, 80) }) })) return { sent: 0, left: files.length }; // not a safe folder: nothing is read from it
+  if (!ensure(home, { dir: box, onAclError: (e) => log(home, 'OUTBOX_ACL_FAILED', { error: String(e.message).slice(0, 80) }) })) return { sent: 0, left: files.length }; // not a safe folder: nothing is read from it
   const others = [...new Set([...otherIds, ...rows.map((t) => String(t?.id || ''))])].filter((x) => /^[a-z0-9]{6}$/.test(x));
   const started = Date.now(); let sent = 0; let left = 0; let cw = null;
   for (const [n, f] of files.entries()) {
     if (n >= maxFiles || Date.now() - started > maxMs) { left += files.length - n; log(home, 'OUTBOX_CAP', { delivered: n, waiting: files.length - n }); break; }
-    const id = f.slice(0, 6); const file = path.join(outboxDir(home), f);
+    const id = f.slice(0, 6); const file = path.join(box, f);
     let rec = claimRecord(home, id);
     // The first failed attempt starts the 24 h clock (a pause of a day does not use it up); a file with no record can only be dated by itself.
     const retry = (err, extra = {}) => {
       left += 1; log(home, 'OUTBOX_RETRY', { taskId: id, ...extra, error: String(err?.message ?? err).slice(0, 80) });
       if (rec && !rec.firstFailedAt) { rec = { ...rec, firstFailedAt: new Date().toISOString() }; try { writeClaim(home, id, rec); } catch { /* the next failure tries again */ } }
     };
-    const aside = (sub, event, data) => { try { moveOutbox(home, id, sub, f); } catch { /* left in place */ } log(home, event, { taskId: id, ...data }); };
+    const aside = (sub, event, data) => { try { moveOutbox(box, id, sub, f); } catch { /* left in place */ } log(home, event, { taskId: id, ...data }); };
     // Not usable: the worker says so itself (no content) and blocks the task, but only after it has checked that the task is still its own.
     // force = the 24 h give-up: whatever the board does, the file leaves the folder.
     const reject = async (sub, why, force = false) => {
@@ -415,15 +419,18 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
         : e.status === 'BLOCKED' ? await cw.blockClaimed({ taskId: id, claim: rec.claimToken || '', note: `blocked, see the result post, key ${key}` }) : 'ok';
       if (fin === 'lost') { aside('stale', 'OUTBOX_STALE', { reason: 'CLAIM_LOST_ON_FINISH', key }); continue; }
     } catch (err) { retry(err, { key }); continue; }
-    try { moveOutbox(home, id, 'sent', `${id}-${key.slice(-16)}.json`); } catch { /* the same key makes a second post harmless */ }
+    try { moveOutbox(box, id, 'sent', `${id}-${key.slice(-16)}.json`); } catch { /* the same key makes a second post harmless */ }
     sent += 1; log(home, 'OUTBOX_SENT', { taskId: id, key, status: e.status, run: rec.startedAt });
   }
   return { sent, left };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {} } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
-  const cfg = loadCfg(home, profile);
+  const cfg = loadCfg(home, profile, env);
+  const ex = { prepare: prepareExec, run: runExec, tool: gitTool, pollMs: 5000, ...execImpl };
+  // The exec role's own board key (claims, notices, results and triage of [EXEC] tasks); the review role keeps the poller key.
+  const execBoard = () => devImpl.board({ key: env.CROSSWALK_EXEC_KEY, fetchImpl });
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
   if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
   // Lock held for the whole run, so two runs can never overlap. Stale only after the longer of the run timeout and the
@@ -441,6 +448,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   const deliver = async (rows) => {
     if (!cfg.reviewOnly || running || dryRun || paused || !env.CROSSWALK_POLLER_KEY) return; // a pause means nothing goes out
     try { await deliverOutbox({ home, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), machine: profile.machine, now, rows, otherIds: boardIds, self: WORKER_VIA[profile.machine] }); } catch (e) { log(home, 'OUTBOX_ERROR', { error: String(e.message).slice(0, 80) }); }
+    // Exec results go out with the exec key, also after exec was switched off (a written result is never dropped).
+    if (env.CROSSWALK_EXEC_KEY) try { await deliverOutbox({ home, dir: execOutboxDir(home), board: execBoard, machine: profile.machine, now, rows, otherIds: boardIds, self: WORKER_VIA[profile.machine] }); } catch (e) { log(home, 'OUTBOX_ERROR', { error: String(e.message).slice(0, 80), role: 'exec' }); }
   };
   try {
     if (!paused && !running) {
@@ -483,7 +492,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       if (r.slow.length) log(home, 'REVIEW_CHECK_TIMEOUT', { tasks: r.slow, note: 'GitHub lookup did not finish in time (PC busy); access unknown, checked again next time' });
     }
     // A task whose result is waiting in the outbox is never picked again: its delivery is retried, its work is not redone.
-    const pend = cfg.reviewOnly ? pendingOutbox(home) : new Set();
+    const pend = cfg.reviewOnly ? new Set([...pendingOutbox(home), ...pendingOutbox(home, execOutboxDir(home))]) : new Set();
     if (pend.size) { const held = openRows.filter((t) => pend.has(t?.id)).map((t) => t.id); openRows = openRows.filter((t) => !pend.has(t?.id)); if (held.length) log(home, 'OUTBOX_HOLD', { tasks: held }); }
     const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
     if (d.action !== 'RUN') {
@@ -513,7 +522,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         return { outcome: 'CPU_BUSY' };
       }
     }
-    if (cfg.reviewOnly && !dryRun && !parseDevTask(d.title, cfg.repos) && devImpl.signInFast && !(await devImpl.signInFast())) {
+    const execRow = openRows.find((t) => t?.id === d.taskId);
+    const isExec = isExecTask(execRow, cfg); // the exec role: the broker starts no Claude run itself, so no board sign-in check
+    if (cfg.reviewOnly && !dryRun && !isExec && !parseDevTask(d.title, cfg.repos) && devImpl.signInFast && !(await devImpl.signInFast())) {
       log(home, 'CHECK', { outcome: 'BOARD_SIGNIN_SLOW', open: d.open, note: 'the PC is too busy to sign Claude in to the board in time; checked again next time' });
       try { saveState(home, recordSkip(loadState(home), 'BOARD_SIGNIN_SLOW', now)); } catch { /* reporting only */ }
       return { outcome: 'BOARD_SIGNIN_SLOW' };
@@ -523,15 +534,17 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const resumed = Boolean(lastReal && !lastReal.outcome); // the last try died: this one continues its work
     saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
-    let dev = cfg.reviewOnly ? parseDevTask(d.title, cfg.repos) : null;
+    let dev = cfg.reviewOnly && !isExec ? parseDevTask(d.title, cfg.repos) : null;
+    let prep = null; // the exec job (exec-broker.js prepareExec)
     let claimToken = ''; let held = false; // the harness's own claim: held = it succeeded; the token (claimed_at) when the board shows one
     const row = openRows.find((t) => t?.id === d.taskId);
-    const scope = cfg.reviewOnly && row ? taskScope(row, cfg.repos) : null;
+    const scope = isExec ? { kind: 'exec' } : cfg.reviewOnly && row ? taskScope(row, cfg.repos) : null;
+    const roleBoard = isExec ? execBoard : () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
     if (cfg.reviewOnly && row) {
       try {
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
-        const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
-        if (!(await cw.claimTask(d.taskId, cfg.runTimeoutMinutes + 45))) throw new Error(LOST);
+        const cw = await roleBoard();
+        if (!(await cw.claimTask(d.taskId, (isExec ? cfg.exec.limitMinutes : cfg.runTimeoutMinutes) + 45))) throw new Error(LOST);
         held = true;
         // The board's task JSON carries claimed_at for a task taken from the shared queue (live 12-15: "2026-12-15T14:29:42.143+00:00"),
         // the token it takes back as claim on done/block. A task assigned by name shows no claimed_at (12-15 o0c802): still held, no token.
@@ -544,26 +557,33 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           if (mentionsEmployer(details)) throw new Error(ISOLATED);
           dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
         }
+        if (isExec) {
+          if (mentionsEmployer(`${task.title || ''}\n${task.details || ''}`)) throw new Error(ISOLATED);
+          prep = await ex.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), base: cfg.exec.base, taskId: d.taskId, task: { title: task.title ?? row.title, details: task.details ?? '' }, repos: cfg.repos, machine: profile.machine, exec: cfg.exec, prepare: devImpl.prepare, run: ex.tool, now });
+          log(home, 'EXEC_JOB', { taskId: d.taskId, repo: prep.job.repo || undefined });
+        }
       } catch (e) {
         // Someone else has it: not a run of ours. It costs no attempt and no waiting time, and the next check takes another task.
         if (e.message === LOST) { saveState(home, recordClaimLost(loadState(home), state, d.taskId, now, cfg)); log(home, 'CLAIM_LOST', { taskId: d.taskId, passedOverMinutes: cfg.claimLostMinutes }); return { outcome: 'CLAIM_LOST', taskId: d.taskId }; }
         const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
         try { // a refused task is blocked; any other trouble gives the task back to the shared queue
-          const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
+          const cw = await roleBoard();
           if ([ALREADY, ISOLATED].includes(e.message)) await cw.blockTask(d.taskId, e.message);
           else if (isUnassigned(row)) await cw.releaseTask(d.taskId); // never for an assigned task: release drops its assignee
         } catch { /* the lease runs out by itself */ }
         return { outcome: 'DEV_PREPARE_FAILED', taskId: d.taskId };
       }
     }
-    const notices = cfg.reviewOnly && row ? runNotices({ board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
+    const notices = cfg.reviewOnly && row ? runNotices({ board: roleBoard, role: isExec ? 'exec' : '', home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
     // Posted first, but a slow board may hold the work up by 5 seconds at most.
-    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
-    const res = await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken, held,
+    await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run${isExec ? ' (role exec)' : ''}. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
+    const res = isExec ? await ex.run({ home, base: cfg.exec.base, exec: cfg.exec, machine: profile.machine, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, task: row, prep,
+      priorFailures: consecutiveFailures({ runs: (state.runs || []).filter((r) => r.taskId === d.taskId) }, d.taskId, now, cfg), unassigned: isUnassigned(row), board: execBoard, publish: devImpl.publish, run: ex.tool,
+      pollMs: ex.pollMs, sleep: ex.sleep, clock: ex.clock, log: (e, data) => log(home, e, data) }) : await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken, held,
       onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
-    if (cfg.reviewOnly && !dev && res.outcome === 'EXITED_OK' && boardMissing(res.outFile)) res.outcome = 'NO_BOARD';
+    if (cfg.reviewOnly && !dev && !isExec && res.outcome === 'EXITED_OK' && boardMissing(res.outFile)) res.outcome = 'NO_BOARD';
     // Stop anything the run left behind (dev servers, previews) so it can't eat memory; only its own descendants.
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
@@ -571,7 +591,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // Stopped to give the owner his memory back: not a failed try, so no retry delay (the daily per-task cap still applies).
     if (res.outcome === 'STOPPED_LOW_MEMORY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
-    if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...runStats(res.outFile) });
+    if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...(isExec ? { role: 'exec', execStatus: res.status, finished: res.finished } : runStats(res.outFile)) });
     // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage
     // status). Keep the latest: the next check pauses on a refusal until the reset, and never runs with extra usage on.
     let reading = null; try { reading = readingFromStream(fs.readFileSync(res.outFile, 'utf8')); } catch { /* no output */ }
@@ -600,7 +620,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const endState = await notices?.ended(res);
     // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
     if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
-    log(home, 'RUN_END', { taskId: d.taskId, outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
+    log(home, 'RUN_END', { taskId: d.taskId, ...(isExec ? { role: 'exec', execStatus: res.status } : {}), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
     if (lock) lock(); // acquireLock returns its release function
@@ -744,14 +764,15 @@ const waitedMinutes = (t, now) => Math.max(0, Math.round((now - (Date.parse(t.up
  * code, so they arrive even when the AI run fails, and the end notice states what the BOARD says, not what the run claims.
  * Best effort: a notice that cannot be posted is logged and never stops the work.
  */
-export function runNotices({ board, home, machine, taskId, startedAt, everyMs }) {
+export function runNotices({ board, home, machine, taskId, startedAt, everyMs, role = '' }) {
+  const who = role === 'exec' ? 'exec run (role exec) ' : ''; // the exec role's notices say so; the review role's text is unchanged
   const run = String(startedAt);
   const say = async (kind, text, key = run) => {
     try { if (!(await (await board()).postNotice({ kind, machine, taskId, run: key, text }))) throw new Error('refused'); } catch (e) { log(home, 'NOTICE_FAILED', { taskId, kind, error: String(e.message).slice(0, 80) }); }
   };
   const minutes = () => Math.round((Date.now() - startedAt) / 60000);
   let n = 0;
-  const timer = everyMs > 0 ? setInterval(() => { n += 1; say('PROGRESS', `still running after ${minutes()} min`, `${run}-${n}`); }, everyMs) : null;
+  const timer = everyMs > 0 ? setInterval(() => { n += 1; say('PROGRESS', `${who}still running after ${minutes()} min`, `${run}-${n}`); }, everyMs) : null;
   timer?.unref?.();
   return {
     ack: (text) => say('ACK', text),
@@ -760,7 +781,7 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs })
       let code = 'UNKNOWN';
       try { const t = await (await board()).getTask(taskId); if (t) code = t.status === 'done' ? 'CLOSED' : t.blocked ? 'BLOCKED' : 'OPEN'; } catch { /* said so */ }
       const state = { CLOSED: 'task closed', BLOCKED: 'task blocked, see its note', OPEN: 'task still OPEN, not finished', UNKNOWN: 'task state could not be read' }[code];
-      await say('ENDED', `run ${String(res.outcome).toLowerCase().replace(/_/g, ' ')} after ${res.seconds ?? 0} s; ${state}`);
+      await say('ENDED', `${who || 'run '}${String(who ? res.status || res.outcome : res.outcome).toLowerCase().replace(/_/g, ' ')} after ${res.seconds ?? 0} s; ${state}`);
       return code;
     },
   };
@@ -792,7 +813,7 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
     // shell: false and the real executable, so the prompt argument can never be re-parsed by a shell.
     // Board keys in the environment are for the pre-check only: never inherited by the headless run.
     const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
-    for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
+    for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER|EXEC)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: dev ? dev.clone.dir : cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     try { if (Number.isInteger(child.pid)) onStart(child.pid); } catch { /* without it a crash only waits longer */ }
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, cfg.runTimeoutMinutes * 60 * 1000);
