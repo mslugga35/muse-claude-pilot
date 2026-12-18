@@ -98,6 +98,35 @@ export async function prepare({ home, workDir, taskId, repo, details = '', machi
 
 const clean = (s, n) => String(s || '').replace(/[@<>`]/g, '').replace(/[^\x20-\x7E]/g, ' ').slice(0, n).trim();
 
+/**
+ * Exec results (P0-1218 Phase B): summary.md + files/** of one exec run, already validated by exec-broker.js, saved on worker-changes
+ * ref results/<pc>/<taskId> (never pc[12]/<id>: apply --auto reads those, and they hold one <repo>.patch only). Same key and SAFE git config
+ * as publish(). The content comes from memory, so nothing on disk is followed. Returns { sha, ref }.
+ */
+export async function publishResults({ home, workDir, taskId, machine, summary = '', files = [], run = tool }) {
+  if (!/^PC[12]$/.test(machine) || !/^[a-z0-9]{6}$/.test(taskId)) throw new Error('bad results request');
+  const ref = `results/${machine.toLowerCase()}/${taskId}`;
+  if (!/^results\/pc[12]\/[a-z0-9]{6}$/.test(ref)) throw new Error('bad results ref');
+  const dir = path.join(workDir, 'results', taskId);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const write = (rel, text) => {
+    if (forbiddenPath(rel) || rel.split('/').some((p) => p === '..' || p === '.')) throw new Error('bad results path');
+    const to = path.join(dir, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, text, { flag: 'wx' });
+  };
+  write('summary.md', String(summary || '(no summary)'));
+  for (const f of files) write(`files/${f.rel}`, f.content);
+  const save = (...a) => run('git', [...changesGit(home), '-c', 'core.autocrlf=false', ...AUTHOR, '-C', dir, ...a]);
+  await save('init', '--quiet', '-b', 'result');
+  await save('add', '--all');
+  await save('commit', '--quiet', '--no-verify', '-m', `exec result ${machine} ${taskId}`);
+  const sha = (await save('rev-parse', 'HEAD')).trim();
+  await save('push', '--quiet', `git@github.com:${CHANGES}.git`, `HEAD:refs/heads/${ref}`);
+  return { sha, ref };
+}
+
 /** Checks the edits and saves them as <repo>.patch on this task's branch of worker-changes. Returns { sha } or { refused: reason }. */
 export async function publish({ clone, taskId, repo, title, run = tool }) {
   const { home, dir, base, head } = clone;

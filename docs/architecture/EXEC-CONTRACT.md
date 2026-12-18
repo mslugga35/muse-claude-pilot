@@ -80,3 +80,38 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
   Windows modules folder for claude and the token read. The result is written through a `wx` temp file; one retry, then exit code 5 (no crash loop).
   **The installer must write `proofSha256` (sha256 hex of `setup\passed.txt`) into `app\exec.json` when the proof passes;** the start gate (both
   run-exec.ps1 and exec-runner.js) fails `start gate: proof` on a missing value, a missing file or a different content.
+## Broker implementation notes (B4a, binding for both sides)
+- **Board key:** no new key. The exec role claims, posts and closes with the EXISTING worker key (owner scope: "all board/GitHub/publish actions
+  via the existing worker as broker"). An optional `creds\crosswalk-exec-key.bin` is used instead when present. Exec posts carry `[EXEC PC1]` /
+  `[EXEC PC2]`: results as `[HARNESS PCn] <status> <id> - [EXEC PCn] ...`, notices as `[ACK PCn] [EXEC PCn] <id>: ...`. With the shared key the
+  posts come from a HARNESS_NUMBERS number with a worker label, so the worker never reads them as feedback (tested).
+- **Exec outbox:** the broker writes results to `<worker home>\outbox-exec\<id>.json` (parseOutbox shape); the existing deliverOutbox posts
+  and closes/blocks them with the worker's claim record.
+- **Not answered yet, never ERROR:** the broker cannot delete `out\` (sandbox-owned), so an `out\<id>.json` from an earlier job of the same
+  task stays there until the runner replaces it. A result counts only when `nonce` matches AND `runStartedAt` (ISO, Z, written by the runner
+  before it spawns claude) is at or after the time the broker wrote that job's `job.json` (kept in `progress.json` as `jobAt`). Otherwise
+  the broker keeps waiting until limit + 5 min (TIMED_OUT).
+- **Result fields:** `stats` and any other unknown field are ignored (stats tool counts are logged). The result file may be up to 16 KB.
+- **looksSecret on a patch:** added lines (and file names) only; context lines are the project's own text and trip the random-string rule.
+  `changeProblem` re-checks the patch when the existing dev publish saves it.
+- **Protected names:** the broker rejects the WHOLE result (ERROR) when any `files\` path fails `forbiddenPath` (`.env*`, `CLAUDE.md`,
+  `.github`, `.git`, `node_modules`, ...). The runner must DROP such files (and say so in `reason`) instead of copying them.
+- **Health precheck:** before any exec task can be claimed: `base`, `in\` (writable: probe file) and `out\` (readable) are real folders and
+  `schtasks /Query /TN \<task>` succeeds. Otherwise exec is off for that check (EXEC_NOT_INSTALLED, logged at most hourly). Never claim-then-fail.
+- **Failures:** first FAILED/TIMED_OUT/ERROR = nothing posted, the claim is released only for a shared-queue task (release drops an assignee),
+  retried once under the normal backoff. Second failure in a row = BLOCKED via the outbox + one Muse triage task (idempotent by title).
+- **Approvals export for apply (B2):** at most every 5 min, when `C:\ProgramData\MuseOps\<PC>-apply` exists (sibling of the worker's config
+  folder), the broker writes `board-posts.json` atomically: `{ exportedAt, posts: [{ id, via_number, when, text }] }`, newest first, at most
+  500 in all, posts whose first line is exactly `Position APPROVE <40-hex sha> <6-char id>`, or that contain `REVISION REQUIRED` and a 6-char id,
+  or that contain `blob/<40-hex sha>/` (the writer posts: "Change for <repo> saved for review", an exec result with its patch link in the
+  first line), so apply can tell the patch writer and a same-PC reviewer never approves its own PC's patch.
+  `via_number` is the board's own field.
+- **One job at a time; the broker owns in\:** the runner purges `out\` before each job, so the broker keeps exactly one job in `in\`: before
+  writing a job it removes every other entry there (a job left by a crashed check), and it deletes `in\<id>\` (job.json + src) as soon as it
+  has consumed that job's result or given up on it (timeout, schtasks error, rejected result).
+- **No-follow reads (runner review N1):** every path the sandbox wrote is lstat-ed first: `out\`, `out\<id>.json`, `out\<id>\`, every
+  subfolder and file. Any symlink or junction, any file with nlink > 1, or a file whose fd fstat (dev, ino, size, nlink) differs from its lstat
+  = the result is ERROR at once and nothing is published. An oversized `out\<id>.json` is ERROR too (not "waiting").
+- **Writer line (SAVED):** every saved patch, DEV or exec, gets one fixed board post from the worker key, idempotent by
+  `pc<n>-harness-<id>-saved-<sha16>`, first line `[HARNESS PC<n>] SAVED <id> <repo> blob/<sha>/<repo>.patch <full patch URL>` (the form
+  apply-change accepts: `^\[HARNESS PC[12]\] SAVED [a-z0-9]{6} \S+ blob/<sha>/`). The exec path posts it before its DONE result.
