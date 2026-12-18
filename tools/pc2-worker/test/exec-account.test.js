@@ -71,12 +71,12 @@ test('the reparse-point check runs before the first icacls call, and again right
 
 test('the folders get protected ACLs with the approved roles', () => {
   for (const f of ['$base', '$app', '"$base\\in"', '"$base\\out"', '"$base\\work"']) assert.ok(SC.includes(`Invoke-AclStep (@(${f}, '/inheritance:r', '/grant:r')`), f);
-  assert.match(SC, /\$app, '\/inheritance:r'[\s\S]*?\$\{S\}:\(OI\)\(CI\)RX/);                       // app: exec RX
+  assert.match(SC, /\$app, '\/inheritance:r'[\s\S]*?\$\{execGrant\}:\(OI\)\(CI\)RX/);                       // app: exec RX
   const inLine = SC.split('\n').find((l) => l.includes('"$base\\in", \'/inheritance:r\''));
-  assert.match(inLine, /\$\{W\}:\(RX,WD,AD\)/); assert.match(inLine, /\$\{W\}:\(OI\)\(CI\)\(IO\)\(M\)/); assert.match(inLine, /\$\{S\}:\(OI\)\(CI\)RX/);   // in: broker write, exec read
-  assert.match(SC, /"\$base\\out"[\s\S]*?\$\{S\}:\(RX,WD,AD\)[\s\S]*?\$\{W\}:\(OI\)\(CI\)RX/);       // out: exec write, broker read
-  assert.match(SC, /"\$base\\work"[\s\S]*?\$\{S\}:\(OI\)\(CI\)M/);                                   // work: exec only (plus admins)
-  assert.doesNotMatch(SC.slice(SC.indexOf('"$base\\work"'), SC.indexOf('"$base\\work"') + 200), /\$\{W\}/);
+  assert.match(inLine, /\$\{brokerGrant\}:\(RX,WD,AD\)/); assert.match(inLine, /\$\{brokerGrant\}:\(OI\)\(CI\)\(IO\)\(M\)/); assert.match(inLine, /\$\{execGrant\}:\(OI\)\(CI\)RX/);   // in: broker write, exec read
+  assert.match(SC, /"\$base\\out"[\s\S]*?\$\{execGrant\}:\(RX,WD,AD\)[\s\S]*?\$\{brokerGrant\}:\(OI\)\(CI\)RX/);       // out: exec write, broker read
+  assert.match(SC, /"\$base\\work"[\s\S]*?\$\{execGrant\}:\(OI\)\(CI\)M/);                                   // work: exec only (plus admins)
+  assert.doesNotMatch(SC.slice(SC.indexOf('"$base\\work"'), SC.indexOf('"$base\\work"') + 200), /\$\{brokerGrant\}/);
 });
 
 test('the task is a Password logon with the password kept in memory only; the broker may start it, nothing more', () => {
@@ -326,7 +326,7 @@ test('M3: the account SID is recorded admin-only; -Remove always restores WSL an
   assert.match(rm, /foreach \(\$x in \$sids\) \{ Undo "remove the network filters of \$x"/);
   assert.match(SC, /function Get-RecordedSids/);
   const setup = SC.slice(SC.indexOf('$wu = Get-LocalUser $broker'));
-  assert.match(setup, /\$oldSids = @\(Get-RecordedSids\)[\s\S]*?Remove-Exec[\s\S]*?foreach \(\$x in \$oldSids\) \{ Apply "remove the network filters of the earlier account/);
+  assert.match(setup, /\$oldSids = @\(Get-RecordedSids\)[\s\S]*?Remove-Exec[\s\S]*?foreach \(\$oldSid in \$oldSids\) \{ Apply "remove the network filters of the earlier account/);
 });
 
 test('M4: IPv6 must be BLOCKED, DNS (UDP/53) must be ALLOWED and documented, one probe address in each private range the PC uses', () => {
@@ -476,4 +476,23 @@ test('PR #75 bug class at run time: an empty and a two-item result count 0 and 2
     const r = run(ids); assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, new RegExp(`^COUNT ${n}\\s*$`, 'm'), `ids "${ids}" -> ${n}: ${r.stdout}`);
   }
+});
+
+// Install-time finding 2026-12-18 (PC1 setup run 2): PowerShell variables are case-insensitive. A script-level loop
+// `foreach ($x in $oldSids)` overwrote `$X` (the admin/SYSTEM grants), so the folder ACL step ran icacls with a bare old SID and no
+// admin grants (it failed closed with "Invalid parameter"; it only happens when an earlier account exists, so the dry run missed it).
+test('setup-exec-account.ps1: no variable is spelled in two capitalizations, except function parameters ($Sid, $Act) that shadow inside their function', () => {
+  const src = read('setup-exec-account.ps1').replace(/^\s*#.*$/gm, '');
+  const AUTO = new Set(['true', 'false', 'null', 'env', 'psscriptroot', 'lastexitcode', 'erroractionpreference', 'args', 'input', '_', 'this', 'matches', 'script', 'using']);
+  const seen = new Map();
+  for (const m of src.matchAll(/\$(?:script:|using:)?([A-Za-z_][A-Za-z0-9_]*)/g)) {
+    const k = m[1].toLowerCase(); if (AUTO.has(k)) continue;
+    if (!seen.has(k)) seen.set(k, new Set()); seen.get(k).add(m[1]);
+  }
+  const clash = [...seen].filter(([, s]) => s.size > 1).map(([k]) => k).sort();
+  assert.deepEqual(clash, ['act', 'sid'], `case-variant variables: ${clash.join(', ')}`);
+  for (const p of ['Sid', 'Act']) assert.match(src, new RegExp(`function [\\w-]+\\([^)]*\\[(?:string|scriptblock)\\]\\$${p}\\b`), `$${p} is a parameter`);
+  assert.doesNotMatch(src, /foreach \(\$x in \$oldSids\)/);
+  const resets = [...src.matchAll(/'\/grant:r'\) \+ (\$\w+)/g)].map((m) => m[1]);
+  assert.ok(resets.length >= 6 && resets.every((v) => v === '$adminGrants'), `every /grant:r reset keeps the admin grants: ${resets.join(' ')}`);
 });
