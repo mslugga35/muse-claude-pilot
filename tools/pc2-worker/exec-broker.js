@@ -261,9 +261,9 @@ export function execUsage(u) {
   const has = (o, k) => Object.hasOwn(o, k);
   const str = (v) => typeof v === 'string' && v.length <= 40; const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const out = {};
-  for (const k of ['status', 'rateLimitType', 'overageStatus']) if (has(u, k)) { if (!str(u[k])) return null; out[k] = u[k]; }
+  for (const k of ['status', 'rateLimitType', 'overageStatus', 'overageDisabledReason', 'apiKeySource']) if (has(u, k)) { if (!str(u[k])) return null; out[k] = u[k]; }
   if (has(u, 'resetsAt')) { if (!num(u.resetsAt)) return null; out.resetsAt = u.resetsAt; }
-  for (const k of ['overageEnabled', 'isUsingOverage']) if (has(u, k)) { if (typeof u[k] !== 'boolean') return null; out[k] = u[k]; }
+  for (const k of ['overageEnabled', 'isUsingOverage', 'limitMessage']) if (has(u, k)) { if (typeof u[k] !== 'boolean') return null; out[k] = u[k]; }
   if (has(u, 'unifiedWindows')) {
     const w = u.unifiedWindows; if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
     out.unifiedWindows = {};
@@ -279,13 +279,18 @@ export function execUsage(u) {
   return out;
 }
 const toMsAt = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? (n < 1e11 ? n * 1000 : n) : null; };
-/** The latest future reset of a refused window in a validated usage (ms), or null: the subscription limit was reached during the run. */
+/**
+ * When the subscription limit was reached during the run (ms), or null. A refused window with a future reset = that reset (the latest). H2: a
+ * limit message (limitMessage) or a refusal without a usable reset = a conservative 5 h from now. The worker caps any of these at 5 h (M4).
+ */
+export const LIMIT_FALLBACK_MS = 5 * 3600000;
 export function limitReachedUntil(usage, nowMs) {
   if (!usage) return null;
-  let until = null;
+  let until = usage.limitMessage === true ? nowMs + LIMIT_FALLBACK_MS : null;
   for (const w of [{ status: usage.status, resetsAt: usage.resetsAt }, ...Object.values(usage.unifiedWindows || {})]) {
+    if (!/rejected/.test(String(w.status || ''))) continue;
     const at = toMsAt(w.resetsAt);
-    if (/rejected/.test(String(w.status || '')) && at && nowMs < at) until = Math.max(until || 0, at);
+    until = Math.max(until || 0, at && nowMs < at ? at : nowMs + LIMIT_FALLBACK_MS);
   }
   return until;
 }

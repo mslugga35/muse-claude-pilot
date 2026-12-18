@@ -358,18 +358,30 @@ test('EXEC_LIMITED: the subscription limit was reached and the job did not finis
   assert.ok(a.logs.some(([e]) => e === 'EXEC_LIMITED')); assert.equal(a.logs.some(([e]) => e === 'EXEC_RETRY_LATER' || e === 'EXEC_TRIAGE'), false);
   const b = await exec({ raw: ok({ status: 'BLOCKED', reason: 'needs: see summary.md', usage }), unassigned: false });
   assert.deepEqual([b.res.outcome, b.entry, b.b.released], ['EXEC_LIMITED', null, []], 'an assigned task keeps its claim (release drops the assignee)');
-  // DONE is DONE, and a reset in the past is no limit: the normal paths.
+  // DONE is DONE, and a failure with nothing about a limit is a normal failure.
   const c = await exec({ raw: ok({ files: ['report.md'], usage }), out: { summary: 's', files: { 'report.md': '# r' } } });
   assert.deepEqual([c.res.outcome, c.entry.status], ['EXITED_OK', 'DONE']);
-  const d = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { ...usage, resetsAt: 1000, unifiedWindows: {} } }), unassigned: true });
+  const d = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'allowed', apiKeySource: 'none' } }), unassigned: true });
   assert.equal(d.res.outcome, 'EXITED_ERROR');
+});
+
+test('H2: a limit message, or a refusal without a usable reset, is EXEC_LIMITED with a conservative 5 h', async () => {
+  const before = Date.now();
+  const a = await exec({ raw: ok({ status: 'FAILED', reason: 'claude ended with an error (exit 1)', usage: { apiKeySource: 'none', limitMessage: true } }), unassigned: true });
+  assert.deepEqual([a.res.outcome, a.entry, a.b.released, a.b.triage], ['EXEC_LIMITED', null, [ID], []]);
+  const until = Date.parse(a.res.until); assert.ok(until >= before + 5 * 3600000 - 5000 && until <= Date.now() + 5 * 3600000 + 5000);
+  const b = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected' } }) });
+  assert.equal(b.res.outcome, 'EXEC_LIMITED', 'refused without a reset time');
+  const c = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected', resetsAt: 1000 } }) });
+  assert.equal(c.res.outcome, 'EXEC_LIMITED', 'refused with a reset in the past');
 });
 
 test('usage from the sandbox is validated strictly: unknown keys dropped, a wrong type drops it all (= unknown)', async () => {
   const { execUsage } = await import('../exec-broker.js');
   assert.deepEqual(execUsage({ status: 'allowed', overageStatus: 'rejected', isUsingOverage: false, evil: 'x', unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1, status: 'allowed', x: 1 }, other: {} } }),
     { status: 'allowed', overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1, status: 'allowed' } } });
-  for (const bad of [{ status: 'x'.repeat(41) }, { resetsAt: Infinity }, { resetsAt: '1' }, { isUsingOverage: 'false' }, { unifiedWindows: [] }, { unifiedWindows: { seven_day: 'x' } }, { unifiedWindows: { five_hour: { utilization: null } } }, 'x', [], null]) {
+  assert.deepEqual(execUsage({ apiKeySource: 'none', limitMessage: true, overageDisabledReason: 'org_level_disabled' }), { apiKeySource: 'none', limitMessage: true, overageDisabledReason: 'org_level_disabled' });
+  for (const bad of [{ apiKeySource: 7 }, { apiKeySource: 'k'.repeat(41) }, { limitMessage: 'yes' }, { overageDisabledReason: null }, { status: 'x'.repeat(41) }, { resetsAt: Infinity }, { resetsAt: '1' }, { isUsingOverage: 'false' }, { unifiedWindows: [] }, { unifiedWindows: { seven_day: 'x' } }, { unifiedWindows: { five_hour: { utilization: null } } }, 'x', [], null]) {
     assert.equal(execUsage(bad), null, JSON.stringify(bad));
   }
   const r = await exec({ raw: ok({ files: ['report.md'], usage: { isUsingOverage: 'no' } }), out: { summary: 's', files: { 'report.md': '# r' } } });
@@ -452,7 +464,7 @@ async function withEnv(home, fn) {
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try { await fn(); } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
 }
-function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready', sandboxUsage = { status: 'allowed', overageStatus: 'rejected', isUsingOverage: false } } = {}) {
+function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready', sandboxUsage = { status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, apiKeySource: 'none' } } = {}) {
   const home = tmp(); const base = sandbox();
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config));
   const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] write the report', details: 'Write a short report.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };

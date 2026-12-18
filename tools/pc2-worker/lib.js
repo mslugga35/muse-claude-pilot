@@ -89,6 +89,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   // this worker's own Claude said extra usage is off within this many minutes; unknown or older = stop (fail closed) until a billing probe.
   billingMaxAgeMinutes: 60,
   billingProbeMinMinutes: 30, // at most one billing probe this often, and only with work waiting
+  untrustedProbeMinutes: 180, // a stop only the sandbox reported: a trusted probe may clear it at most this often (M4)
 });
 
 const MIN = 60 * 1000;
@@ -460,7 +461,7 @@ export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
     .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes);
   return {
     fuseHit: hit('FUSE'), usageCeilingHit: hit('USAGE_CEILING'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
-    overageGuardHit: hit('OVERAGE_GUARD'), billingUnknownHit: hit('BILLING_UNKNOWN'), billingStaleHit: hit('BILLING_STALE'), limitPauseHit: hit('LIMIT_PAUSE'),
+    overageGuardHit: hit('OVERAGE_GUARD'), apiBillingHit: hit('API_BILLING'), billingUnknownHit: hit('BILLING_UNKNOWN'), billingStaleHit: hit('BILLING_STALE'), limitPauseHit: hit('LIMIT_PAUSE'),
     aheadOfBudgetMinutes: inactivitySummary(state, date, cfg).minutesByReason.AHEAD_OF_BUDGET || 0,
     lowMemoryLongestMinutes: lowMem.length ? Math.max(...lowMem) : 0,
     lowMemoryStreak: lowMem.some((m) => m >= cfg.lowMemoryAlertMinutes),
@@ -468,35 +469,62 @@ export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
   };
 }
 
-// ---- Subscription usage (T-20261125-05) ----
+// ---- Subscription usage (T-20261125-05; subscription only, owner 2026-12-18) ----
 /**
- * Parse Claude Code stream-json output (one JSON object per line) into the latest usage reading, or null.
- * Uses only the rate_limit_event lines: { status, resetsAt (unix s), rateLimitType, utilization (0..1),
- * unifiedWindows: { seven_day|five_hour: { utilization, resetsAt, status } }, overageEnabled, isUsingOverage }.
+ * Billing states, worst last: 'off' (subscription only, confirmed), 'unknown', 'on' (paid extra usage on or in use), 'api' (the run was
+ * authenticated by an API key, helper or cloud provider: billed by the API, never the subscription). Both 'on' and 'api' stop every run.
+ */
+const RANK = Object.freeze({ off: 0, unknown: 1, on: 2, api: 3 });
+export const worseBilling = (a, b) => ((RANK[a] ?? 1) >= (RANK[b] ?? 1) ? (a in RANK ? a : 'unknown') : (b in RANK ? b : 'unknown'));
+/** Reasons for disabled extra usage that count as "off". Any other reason is 'unknown' (logged as overageReason, extended deliberately). */
+export const OFF_REASONS = Object.freeze(['org_level_disabled']);
+/** A failed run's result text that says the subscription limit was reached (H2). */
+export const LIMIT_TEXT = /usage limit|rate limit|limit (reached|exceeded)|out of (usage|credits)|quota/i;
+/** Conservative pause when a limit was hit but no usable reset time came with it, and the cap on any pause an untrusted (exec) report sets. */
+export const LIMIT_FALLBACK_MS = 5 * 3600000;
+
+/**
+ * Parse Claude Code stream-json output (one JSON object per line) into one usage reading, or null when it has neither a rate_limit_event nor
+ * an init event. Every rate_limit_event counts and the WORST wins (billing on > unknown > off, the highest utilization, any refusal with the
+ * later reset). The init event's apiKeySource says how the run was authenticated: "none" = the subscription (OAuth); anything else = API
+ * billing ('api'); no init or no apiKeySource = 'unknown'. No rate_limit_event = 'unknown' too. Only ever parsed from this worker's OWN Claude
+ * (review / dev runs, the billing probe): a trusted reading.
  */
 export function readingFromStream(text, observedAt = new Date()) {
-  let ev = null;
+  const infos = []; const sources = [];
   for (const line of String(text || '').split(/\r?\n/)) {
-    if (!line.includes('"rate_limit_event"')) continue;
-    try { const o = JSON.parse(line); if (o.type === 'rate_limit_event' && o.rate_limit_info) ev = o.rate_limit_info; } catch { /* partial line */ }
+    if (!line.includes('"rate_limit_event"') && !line.includes('"init"')) continue;
+    let o; try { o = JSON.parse(line); } catch { continue; } // partial line
+    if (o && o.type === 'rate_limit_event' && o.rate_limit_info && typeof o.rate_limit_info === 'object') infos.push(o.rate_limit_info);
+    if (o && o.type === 'system' && o.subtype === 'init' && Object.hasOwn(o, 'apiKeySource')) sources.push(o.apiKeySource);
   }
-  // Only ever parsed from this worker's OWN Claude output (its review runs and its billing probe): a trusted reading.
-  return ev ? readingFromInfo(ev, observedAt, true) : null;
+  if (!infos.length && !sources.length) return null;
+  const api = sources.length ? sources.map(apiBillingOf).reduce(worseBilling) : 'unknown';
+  const r = (infos.length ? infos : [{}]).map((ev) => readingFromInfo(ev, observedAt, true, api)).reduce(worstReading);
+  r.sawEvent = infos.length > 0;
+  if (sources.length) r.apiKeySource = sources.map((s) => String(s).slice(0, 40)).find((s) => s !== 'none') || 'none';
+  if (r.billing === 'off') r.billingOffAt = r.observedAt; else delete r.billingOffAt;
+  return r;
+}
+/** 'off' for apiKeySource "none" (subscription), 'api' for any other value, 'unknown' when it is missing. */
+export function apiBillingOf(source) {
+  if (typeof source !== 'string' || !source) return 'unknown';
+  return source === 'none' ? 'off' : 'api';
 }
 
 /**
- * Extra-usage (separately billed) state from one rate_limit_info. 'on' when anything says it is on or allowed; 'off' only when the event
- * says it is not in use AND it is refused or disabled (the real event: isUsingOverage false, overageStatus 'rejected'); anything else
- * 'unknown'. A missing field is never read as "off" (the old code did: fail open by accident).
+ * Extra-usage (separately billed) state from one rate_limit_info. 'on' when anything says it is on or allowed. 'off' only when it is not in
+ * use AND refused AND the reason is on OFF_REASONS (the real event: isUsingOverage false, overageStatus 'rejected', overageDisabledReason
+ * 'org_level_disabled'). Anything else, overageEnabled false alone included, is 'unknown'.
  */
 export function billingOf(ev) {
   const status = typeof ev?.overageStatus === 'string' ? ev.overageStatus : '';
   if (ev?.isUsingOverage === true || ev?.overageEnabled === true || /^allowed/i.test(status)) return 'on';
-  if (ev?.isUsingOverage === false && (status === 'rejected' || ev?.overageEnabled === false)) return 'off';
+  if (ev?.isUsingOverage === false && status === 'rejected' && OFF_REASONS.includes(ev?.overageDisabledReason)) return 'off';
   return 'unknown';
 }
 
-function readingFromInfo(ev, observedAt, trusted) {
+function readingFromInfo(ev, observedAt, trusted, api = apiBillingOf(ev.apiKeySource)) {
   const windows = {};
   const put = (name, w) => {
     if (!w || !Number.isFinite(Number(w.utilization))) return;
@@ -504,33 +532,96 @@ function readingFromInfo(ev, observedAt, trusted) {
   };
   for (const [name, w] of Object.entries(ev.unifiedWindows || {})) put(name, w);
   if (ev.rateLimitType && !windows[ev.rateLimitType]) put(ev.rateLimitType, ev);
-  const billing = billingOf(ev);
+  const billing = worseBilling(billingOf(ev), api);
   const at = new Date(observedAt).toISOString();
   return {
     observedAt: at, status: String(ev.status || ''), resetsAt: Number(ev.resetsAt) * 1000 || null,
     windows, overageEnabled: billing === 'on', isUsingOverage: ev.isUsingOverage === true, billing, trusted,
+    ...(typeof ev.overageDisabledReason === 'string' ? { overageReason: ev.overageDisabledReason.slice(0, 40) } : {}),
     // The only source of billingOffAt: a trusted reading that said "off". The gate needs it fresh (cfg.billingMaxAgeMinutes).
     ...(trusted && billing === 'off' ? { billingOffAt: at } : {}),
   };
+}
+const rejected = (s) => /rejected/.test(String(s || ''));
+/** The worse of two readings of the SAME run (L3): billing, utilization, refusals and their later reset. */
+function worstReading(a, b) {
+  const out = { ...b, windows: { ...a.windows } };
+  out.billing = worseBilling(a.billing, b.billing);
+  out.overageEnabled = out.billing === 'on'; out.isUsingOverage = a.isUsingOverage || b.isUsingOverage;
+  if (!b.overageReason && a.overageReason) out.overageReason = a.overageReason;
+  if (rejected(a.status) || rejected(b.status)) {
+    const at = [a, b].filter((x) => rejected(x.status)).map((x) => toMs(x.resetsAt) || 0);
+    out.status = rejected(b.status) ? b.status : a.status; out.resetsAt = Math.max(...at) || null;
+  }
+  for (const [name, w] of Object.entries(b.windows)) {
+    const p = out.windows[name];
+    out.windows[name] = !p ? w : { utilization: Math.max(p.utilization, w.utilization), resetsAt: Math.max(toMs(p.resetsAt) || 0, toMs(w.resetsAt) || 0) || null,
+      status: rejected(w.status) ? w.status : rejected(p.status) ? p.status : w.status };
+  }
+  return out;
+}
+
+/**
+ * H2: a failed run that hit the subscription limit without a usable reset time. errored = the run itself ended in error; the stream's final
+ * result line counts too. True when its result text reads like a usage / rate limit message, or a refusal carries no future reset.
+ */
+export function lastResult(text) {
+  let res = { text: '', isError: false };
+  for (const line of String(text || '').split(/\r?\n/)) {
+    if (!line.includes('"result"')) continue;
+    try { const o = JSON.parse(line); if (o && o.type === 'result') res = { text: typeof o.result === 'string' ? o.result : '', isError: !!o.is_error }; } catch { /* partial */ }
+  }
+  return res;
+}
+export function limitFailure({ text, reading, now, errored = false }) {
+  const res = lastResult(text);
+  if (!errored && !res.isError) return false;
+  if (LIMIT_TEXT.test(res.text)) return true;
+  if (!reading) return false;
+  return [{ status: reading.status, resetsAt: reading.resetsAt }, ...Object.values(reading.windows || {})].some((w) => rejected(w.status) && !(toMs(w.resetsAt) > +now));
+}
+/** The reading with a refusal until untilMs (or the later live one it already has): the gate then says LIMIT_PAUSE until that time. */
+export function pauseUntil(limits, untilMs) {
+  const base = limits && typeof limits === 'object' ? limits : { observedAt: new Date(untilMs - LIMIT_FALLBACK_MS).toISOString(), windows: {}, billing: 'unknown', trusted: false };
+  const cur = rejected(base.status) ? toMs(base.resetsAt) || 0 : 0;
+  return { ...base, status: 'rejected', resetsAt: Math.max(cur, untilMs) };
+}
+/**
+ * H1b: after a TRUSTED run (review / dev). A stream with a rate_limit_event is the new reading. Without one (or with no init apiKeySource,
+ * which readingFromStream already makes 'unknown'), the old reading stops counting as "off": billing becomes 'unknown' (or stays the worse
+ * 'on' / 'api'), and billingOffAt goes, so no run starts before a trusted probe.
+ */
+export function afterTrustedRun(prev, reading, now) {
+  if (reading && reading.sawEvent) return reading;
+  const base = prev && typeof prev === 'object' ? { ...prev } : { observedAt: new Date(now).toISOString(), status: '', resetsAt: null, windows: {}, overageEnabled: false, isUsingOverage: false, trusted: true };
+  const kept = base.billing === 'on' || base.billing === 'api' ? base.billing : 'unknown';
+  base.billing = worseBilling(kept, reading ? reading.billing : 'unknown');
+  if (reading && reading.billing === 'api') delete base.billingSource; // this worker's own run said API: a trusted stop
+  if (reading && reading.apiKeySource) base.apiKeySource = reading.apiKeySource;
+  delete base.billingOffAt;
+  return base;
 }
 
 const BILLING_WAIT = new Set(['BILLING_UNKNOWN', 'BILLING_STALE']);
 /**
  * Gate from the latest usage reading. Fails CLOSED (owner 2026-12-18: subscription only, never separately billed usage). Returns null (go)
- * or a skip { reason, until? }, in this order:
- *  BILLING_UNKNOWN (no reading at all), OVERAGE_GUARD: paid extra usage is on or in use, never spent without approval.
+ * or a skip { reason, until?, untrusted? }, in this order:
+ *  BILLING_UNKNOWN (no reading at all); API_BILLING / OVERAGE_GUARD from a TRUSTED reading: billed by the API, or paid extra usage on.
  *  LIMIT_PAUSE: the subscription refused calls; resume automatically after the reported reset time.
  *  USAGE_CEILING: a window (five_hour / seven_day) is at or above cfg.usageCeiling; hold new runs until it resets.
- *  (Both hold a future reset, so they come before the two below: no billing probe is spent while waiting for a reset.)
+ *  (Both hold a future reset, so they come before the ones below: no billing probe is spent while waiting for a reset.)
+ *  API_BILLING / OVERAGE_GUARD with untrusted: true: only the sandbox said so; a trusted probe may clear it (decideRun, M4).
  *  BILLING_UNKNOWN: the reading does not say extra usage is off. BILLING_STALE: the last trusted "off" is older than billingMaxAgeMinutes.
  */
 export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
   if (!reading) return { reason: 'BILLING_UNKNOWN' };
-  if (reading.billing === 'on' || reading.overageEnabled || reading.isUsingOverage) return { reason: 'OVERAGE_GUARD' };
+  const stop = reading.billing === 'api' ? 'API_BILLING' : reading.billing === 'on' || reading.overageEnabled || reading.isUsingOverage ? 'OVERAGE_GUARD' : null;
+  const untrusted = !!stop && reading.billingSource === 'exec';
+  if (stop && !untrusted) return { reason: stop };
   const refusals = [{ status: reading.status, resetsAt: reading.resetsAt }, ...Object.values(reading.windows || {})];
   for (const w of refusals) {
     const at = toMs(w && w.resetsAt);
-    if (/rejected/.test(String((w && w.status) || '')) && at && now < at) return { reason: 'LIMIT_PAUSE', until: new Date(at).toISOString() };
+    if (rejected(w && w.status) && at && now < at) return { reason: 'LIMIT_PAUSE', until: new Date(at).toISOString() };
   }
   // Usage ceiling (before the subscription refuses): any window at or above its threshold holds new runs until it resets.
   // A reading whose window already reset is stale and ignored (the next run refreshes it).
@@ -541,6 +632,7 @@ export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
       return { reason: 'USAGE_CEILING', window: name, utilization: w.utilization, until: new Date(at).toISOString() };
     }
   }
+  if (stop) return { reason: stop, untrusted: true };
   if (reading.billing !== 'off') return { reason: 'BILLING_UNKNOWN' };
   const off = typeof reading.billingOffAt === 'string' ? Date.parse(reading.billingOffAt) : NaN;
   const age = +now - off;
@@ -552,26 +644,26 @@ export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
 
 /**
  * Merges the usage an EXEC (sandbox) run reported into the worker's reading, TIGHTEN-ONLY: the sandbox's Claude is not trusted, so its
- * report can only stop or pause work, never allow it. Billing: 'on' wins, then 'unknown' (missing or invalid usage = unknown, which forces a
- * trusted probe before the next run); 'off' changes nothing and never refreshes billingOffAt. Windows: the higher utilization, a refusal and
- * the later reset win; a reset more than 8 days ahead is cut to 8 days. Pure.
+ * report can only stop or pause work, never allow it. Billing: the worse of the two ('api' > 'on' > 'unknown' > 'off'; missing or invalid
+ * usage = unknown, which forces a trusted probe before the next run); 'off' changes nothing and never refreshes billingOffAt. A stop that
+ * comes only from the sandbox is marked billingSource 'exec' (M4: a trusted probe may clear it). Windows: the higher utilization, a refusal
+ * and the later reset win; any reset it sets is cut to LIMIT_FALLBACK_MS (5 h) from now. Pure.
  */
 export function mergeExecUsage(limits, usage, now) {
   const prev = limits && typeof limits === 'object' ? limits : null;
   const ex = usage && typeof usage === 'object' && !Array.isArray(usage) ? readingFromInfo(usage, now, false) : null;
   const out = prev ? { ...prev, windows: { ...(prev.windows || {}) } }
     : { observedAt: new Date(now).toISOString(), status: '', resetsAt: null, windows: {}, overageEnabled: false, isUsingOverage: false, billing: 'unknown', trusted: false };
-  const rank = { off: 0, unknown: 1, on: 2 };
-  const prevBilling = prev && (prev.billing === 'on' || prev.overageEnabled || prev.isUsingOverage) ? 'on' : prev && prev.billing === 'off' ? 'off' : 'unknown';
+  const prevBilling = !prev ? 'unknown' : prev.billing === 'api' ? 'api' : prev.billing === 'on' || prev.overageEnabled || prev.isUsingOverage ? 'on' : prev.billing === 'off' ? 'off' : 'unknown';
   const exBilling = ex ? ex.billing : 'unknown';
-  out.billing = rank[exBilling] > rank[prevBilling] ? exBilling : prevBilling;
+  out.billing = worseBilling(prevBilling, exBilling);
+  if (RANK[exBilling] > RANK[prevBilling] && (exBilling === 'on' || exBilling === 'api')) out.billingSource = 'exec';
   if (out.billing === 'on') out.overageEnabled = true;
   if (ex && ex.isUsingOverage) out.isUsingOverage = true;
   if (!ex) return out;
-  const cap = +now + 8 * 24 * 3600000;
+  const cap = +now + LIMIT_FALLBACK_MS;
   const clamp = (v) => { const t = toMs(v); return t ? Math.min(t, cap) : null; };
   const live = (v) => { const t = toMs(v); return !!t && +now < t; };
-  const rejected = (s) => /rejected/.test(String(s || ''));
   if (rejected(ex.status) && live(clamp(ex.resetsAt))) {
     const at = clamp(ex.resetsAt);
     out.resetsAt = rejected(out.status) && live(out.resetsAt) ? Math.max(toMs(out.resetsAt), at) : at;
@@ -583,7 +675,8 @@ export function mergeExecUsage(limits, usage, now) {
     if (!p || !live(p.resetsAt)) { out.windows[name] = mine; continue; }
     out.windows[name] = {
       utilization: Math.max(Number.isFinite(p.utilization) ? p.utilization : 0, mine.utilization),
-      resetsAt: Math.max(toMs(p.resetsAt), mine.resetsAt || 0),
+      // A refusal only the sandbox reports keeps its own (capped) reset: an untrusted pause never outlasts LIMIT_FALLBACK_MS.
+      resetsAt: rejected(mine.status) && !rejected(p.status) ? mine.resetsAt : Math.max(toMs(p.resetsAt), mine.resetsAt || 0),
       status: rejected(mine.status) ? mine.status : p.status,
     };
   }
@@ -759,12 +852,13 @@ export function decideRun(args) {
   const { now, state, cfg = WORKER_DEFAULTS } = args;
   const gate = usageGate(state.limits, now, cfg);
   if (!gate) return decideCore(args);
-  if (!BILLING_WAIT.has(gate.reason)) return { action: 'SKIP', ...gate };
+  if (!BILLING_WAIT.has(gate.reason) && !gate.untrusted) return { action: 'SKIP', ...gate };
   // Billing unknown or stale: what would run with a fresh "off"? Nothing (any other skip) = that reason, and no probe is due. A real task =
   // skip with probe: true (the worker may spend one billing probe, then decide again). The idle check never earns a probe.
+  // M4: a stop only the sandbox reported (untrusted) stays the reason, but a trusted probe may clear it, at most every untrustedProbeMinutes.
   const inner = decideCore(args);
-  if (inner.action !== 'RUN') return inner;
-  return { action: 'SKIP', ...gate, open: inner.open, ...(inner.taskId !== 'IDLE' ? { probe: true } : {}) };
+  if (inner.action !== 'RUN') return gate.untrusted ? { action: 'SKIP', ...gate } : inner;
+  return { action: 'SKIP', ...gate, open: inner.open, ...(inner.taskId !== 'IDLE' ? { probe: true, probeMinMinutes: gate.untrusted ? cfg.untrustedProbeMinutes ?? WORKER_DEFAULTS.untrustedProbeMinutes : cfg.billingProbeMinMinutes } : {}) };
 }
 function decideCore({ now, openRows, state, running, paused, boardRows = null, freeMemoryMB = Infinity, cfg = WORKER_DEFAULTS }) {
   if (paused) return { action: 'SKIP', reason: 'PAUSED' };

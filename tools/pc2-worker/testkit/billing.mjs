@@ -2,6 +2,10 @@
 // "extra usage off" reading never runs. Tests about something else get that reading here, the way the worker would have it; the gate
 // itself is never weakened. Tests about the guard use the real event and lib.js directly (usage-guard.test.js).
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 // A REAL rate_limit_event of this account (2026-12): extra usage disabled at org level, not in use.
 export const REAL_INFO = Object.freeze({ status: 'allowed', resetsAt: 1796835600, rateLimitType: 'seven_day', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled',
   isUsingOverage: false, unifiedWindows: { seven_day: { utilization: 0.45, resetsAt: 1796835600, status: 'allowed' } } });
@@ -22,6 +26,20 @@ export function withBilling(state, now) {
 export const billed = (decideRun) => (o) => decideRun({ ...o, state: withBilling(o.state, o.now) });
 /** A billing probe that answers "extra usage off" with the real event's billing fields (no windows: they would move the pace tests' numbers). */
 export const OFF_INFO = Object.freeze({ status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false });
-export const probeOff = async () => `${realEvent(OFF_INFO)}\n{"type":"result","result":"OK"}\n`;
-/** checkOnce with that probe, unless the test passes its own. */
-export const probed = (checkOnce) => (o = {}) => checkOnce({ probeImpl: probeOff, ...o });
+/** The init event of a subscription run on this PC: apiKeySource "none" = authenticated by the Claude subscription (OAuth). */
+export const INIT_LINE = JSON.stringify({ type: 'system', subtype: 'init', apiKeySource: 'none' });
+/** A subscription run's usage lines: init, then the usage event. */
+export const subStream = (info = OFF_INFO) => `${INIT_LINE}\n${realEvent(info)}\n`;
+export const probeOff = async () => `${subStream()}{"type":"result","result":"OK"}\n`;
+/**
+ * checkOnce as a real subscription worker sees it, unless the test passes its own: the probe answers "off"; every review / dev run's output
+ * also carries the init + usage lines a real subscription run prints (appended after the fake's own lines); the worker user's Claude settings
+ * folder is an empty one (the machine running the tests is not the worker).
+ */
+const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-cfg-'));
+export const subscriptionRun = (spawnImpl) => (cmd, args, opts) => {
+  const child = spawnImpl(cmd, args, opts);
+  if (opts && Array.isArray(opts.stdio) && Number.isInteger(opts.stdio[1])) fs.writeSync(opts.stdio[1], subStream());
+  return child;
+};
+export const probed = (checkOnce) => (o = {}) => checkOnce({ probeImpl: probeOff, claudeConfigDir: emptyDir, ...o, ...(o.spawnImpl ? { spawnImpl: subscriptionRun(o.spawnImpl) } : {}) });

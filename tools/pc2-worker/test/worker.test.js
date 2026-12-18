@@ -333,7 +333,7 @@ const EV = (info) => JSON.stringify({ type: 'rate_limit_event', rate_limit_info:
 const OK_EVENT = EV({ status: 'allowed_warning', resetsAt: 1795626000, rateLimitType: 'seven_day', utilization: 0.78, overageStatus: 'rejected',
   overageDisabledReason: 'org_level_disabled', isUsingOverage: false, surpassedThreshold: 0.75,
   unifiedWindows: { seven_day: { utilization: 0.78, resetsAt: 1795626000, status: 'allowed_warning', surpassedThreshold: 0.75 } }, overageEnabled: false });
-const REFUSED = EV({ status: 'rejected', resetsAt: 1795640400, rateLimitType: 'five_hour', utilization: 1, isUsingOverage: false, overageEnabled: false,
+const REFUSED = EV({ status: 'rejected', resetsAt: 1795640400, rateLimitType: 'five_hour', utilization: 1, isUsingOverage: false, overageEnabled: false, overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled',
   unifiedWindows: { five_hour: { utilization: 1, resetsAt: 1795640400, status: 'rejected' } } }); // resets 21:00Z
 
 test('usage reading: parsed from the stream, newest event wins, junk ignored', () => {
@@ -346,10 +346,11 @@ test('usage reading: parsed from the stream, newest event wins, junk ignored', (
 });
 
 test('usage gate: work at any utilization; pause on refusal until the reset, then resume by itself', () => {
-  const ok = readingFromStream(OK_EVENT, NOON);
+  const INIT = JSON.stringify({ type: 'system', subtype: 'init', apiKeySource: 'none' }); // a subscription run's init line (H1)
+  const ok = readingFromStream(`${INIT}\n${OK_EVENT}`, NOON);
   assert.equal(usageGate(ok, NOON), null, '78% weekly: keep working (owner: if I hit the limit I hit it)');
   assert.equal(usageGate(null, NOON).reason, 'BILLING_UNKNOWN', 'no reading yet: fail closed (owner 2026-12-18), a billing probe comes first');
-  const refused = readingFromStream(REFUSED, NOON);
+  const refused = readingFromStream(`${INIT}\n${REFUSED}`, NOON);
   const g = usageGate(refused, T('2026-11-25T18:00:00Z'));
   assert.deepEqual([g.reason, g.until], ['LIMIT_PAUSE', '2026-11-25T21:00:00.000Z']);
   assert.equal(usageGate(refused, T('2026-11-25T21:00:01Z')).reason, 'BILLING_STALE', 'after the reset: the 17:00 billing reading is too old, so a probe first');
@@ -508,8 +509,8 @@ test('G6 owner-visible alerts: fuse hit, breaker opened, daily ceiling hit and b
   for (const r of ['FUSE', 'CIRCUIT_OPEN', 'TASK_DAILY_CEILING']) st = recordSkip(st, r, NOON);
   st.blocked = { a1: { since: NOON.toISOString(), failures: 3 } };
   const u = usageSummary(st, '2026-11-25');
-  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, overageGuardHit: false, billingUnknownHit: false, billingStaleHit: false, limitPauseHit: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
-  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, overageGuardHit: false, billingUnknownHit: false, billingStaleHit: false, limitPauseHit: false, blockedTasks: [] });
+  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, overageGuardHit: false, apiBillingHit: false, billingUnknownHit: false, billingStaleHit: false, limitPauseHit: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
+  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, overageGuardHit: false, apiBillingHit: false, billingUnknownHit: false, billingStaleHit: false, limitPauseHit: false, blockedTasks: [] });
 });
 
 test('checkOnce: a blocked task is logged once as TASK_BLOCKED and listed in usage-summary.json; repeated failures stop retries', async () => {

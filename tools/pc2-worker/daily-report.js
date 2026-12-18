@@ -62,7 +62,7 @@ export function pcSection(summary, machine, { finished = summary?.finished ?? nu
     weeklyLeftPct: usedPct === null ? null : Math.max(0, 100 - usedPct),
     resetsAt,
     usageObservedAt: reading ? reading.observedAt || null : null,
-    overage: !!(reading && (reading.overageEnabled || reading.isUsingOverage || reading.billing === 'on')),
+    overage: !!(reading && (reading.overageEnabled || reading.isUsingOverage || reading.billing === 'on' || reading.billing === 'api')),
     alerts: summary.alerts || {},
   };
 }
@@ -112,7 +112,7 @@ export function renderReport(sections, { date, generatedAt = new Date().toISOStr
     if (Object.keys(s.blockedBy).length) lines.push(`  Blocked by: ${Object.entries(s.blockedBy).map(([r, m]) => `${r} ${round1(m / 60)} h`).join(', ')}`);
     const a = s.alerts || {};
     const flags = [a.fuseHit && 'daily run cap reached', a.usageCeilingHit && 'weekly ceiling reached', a.circuitOpened && 'repeated failures paused it', a.lowMemoryStreak && 'long low-memory stretch', s.overage && 'PAID EXTRA USAGE ON',
-      a.overageGuardHit && 'runs stopped: paid extra usage on', a.billingUnknownHit && 'runs stopped: billing status unknown', a.billingStaleHit && 'runs stopped: billing status not confirmed recently',
+      a.overageGuardHit && 'runs stopped: paid extra usage on', a.apiBillingHit && 'runs stopped: API billing detected', a.billingUnknownHit && 'runs stopped: billing status unknown', a.billingStaleHit && 'runs stopped: billing status not confirmed recently',
       a.limitPauseHit && 'subscription limit reached, waited for the reset'].filter(Boolean);
     if (flags.length) lines.push(`  Alerts: ${flags.join(', ')}`);
     lines.push('');

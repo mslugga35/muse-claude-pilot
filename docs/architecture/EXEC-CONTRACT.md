@@ -59,12 +59,18 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
   (`{tools:{name:count}, claudeSeconds}`). The broker rejects a result whose `runStartedAt` is missing or older than its job write (M5).
 - **`usage` (owner 2026-12-18, subscription only):** every result written after claude ran carries `usage`, the LAST `rate_limit_event`'s
   `rate_limit_info` of the stream, whitelisted and nothing else of the stream: `status`, `resetsAt`, `rateLimitType`, `overageStatus`,
-  `overageEnabled`, `isUsingOverage`, `unifiedWindows.{five_hour,seven_day}.{utilization,resetsAt,status}`; strings at most 40 characters,
-  finite numbers, booleans (anything else is left out by the runner). The broker validates it strictly: unknown keys are dropped, a value of
-  the wrong type drops the whole `usage`. The worker merges it TIGHTEN-ONLY (it is untrusted): extra usage on = no more runs
-  (OVERAGE_GUARD); missing, invalid or unknown = billing unknown (no run before a trusted billing probe by the review worker's own Claude);
-  "off" never counts as a fresh "off". A refused window with a future reset in a result that is not DONE = outcome `EXEC_LIMITED`: nothing
-  posted as a failure, no attempt counted, the claim of a shared-queue task released, the run record removed; runs wait (LIMIT_PAUSE) until the reset.
+  `overageDisabledReason`, `overageEnabled`, `isUsingOverage`, `unifiedWindows.{five_hour,seven_day}.{utilization,resetsAt,status}`, plus
+  `apiKeySource` from the stream's `system`/`init` event and `limitMessage: true` when the run failed with a usage / rate-limit message;
+  strings at most 40 characters, finite numbers, booleans (anything else is left out by the runner). The broker validates it strictly: unknown
+  keys are dropped, a value of the wrong type drops the whole `usage`. The worker merges it TIGHTEN-ONLY (it is untrusted): `apiKeySource`
+  other than `none` = API billing (API_BILLING), extra usage on = OVERAGE_GUARD (a stop only the sandbox reported may be cleared by a trusted
+  probe at most every 3 h, with work waiting); missing `apiKeySource`, missing, invalid or unknown usage = billing unknown (no run before a
+  trusted billing probe by the review worker's own Claude); "off" needs overageStatus `rejected` with an allowlisted overageDisabledReason and
+  never counts as a fresh "off". A refused window (future reset, or none usable) or `limitMessage` in a result that is not DONE = outcome
+  `EXEC_LIMITED`: nothing posted as a failure, no attempt counted, the claim of a shared-queue task released, the run record removed; runs wait
+  (LIMIT_PAUSE) until the reset, at most 5 h ahead (an untrusted pause; a refusal without a usable reset = 5 h).
+- **Claude config (M2):** the sandbox's `CLAUDE_CONFIG_DIR` is `work\<id>-cfg`, created after the source copy and outside it; top-level
+  `.claude*` and `.exec` entries of the source copy are removed before the run and never part of the patch.
 - **One job at a time (M5):** the runner deletes every `out\*.json` and `out\<x>\` before it starts a job. The broker must not enqueue a second job
   until it has consumed the first result. A job already answered must be removed from `in\` by the broker, or a later run can pick it up again.
 - **Outputs (H2, M2):** every output (summary, each file, change.patch, reason) is scanned for the real token (raw, reversed, base64, base64url, hex,
