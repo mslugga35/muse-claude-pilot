@@ -29,12 +29,16 @@ export function machineTags(name) {
  *  'other'   names this machine but belongs to another agent there (an interactive session, Codex, a relay): not claimed
  *  null      not ours. Any OTHER machine's tag always lands here, whatever else the name says.
  */
+// The execution role's names (P0-1218 Phase B, EXEC-CONTRACT.md), as words, so no punctuation variant of one reaches the review role.
+const EXEC_WORDS = Object.values(NAMES.machines).map((m) => m.exec).filter((n) => typeof n === 'string' && n).map((n) => nameWords(n).join(' '));
 export function matchName(name, cfg) {
   if (typeof name !== 'string') return null; // a malformed board row must never stop the check
   const words = nameWords(name);
   const tags = machineTags(name);
   const own = NAMES.machines[cfg.machine].tags;
   if (tags.some((t) => !own.includes(t))) return null;
+  // An exec name of this machine belongs to its execution role: never 'exact', 'variant' or 'unknown' for the review role.
+  if (EXEC_WORDS.includes(words.join(' '))) return 'other';
   if (cfg.harnessNames.includes(name.trim().toLowerCase())) return 'exact';
   if (cfg.harnessNames.some((n) => nameWords(n).join(' ') === words.join(' '))) return 'variant';
   if (!tags.length) return null;
@@ -43,3 +47,11 @@ export function matchName(name, cfg) {
 }
 
 export const isOurs = (name, cfg) => ['exact', 'variant', 'unknown'].includes(matchName(name, cfg));
+
+/** This machine's execution-role board name ('Exec Worker PC1'), or ''. */
+export const execName = (machine) => (typeof NAMES.machines[machine]?.exec === 'string' ? NAMES.machines[machine].exec : '');
+/** The execution role matches its own name EXACTLY (case and outer spaces aside): no variants, no tags, no other machine's name. */
+export function isExecName(name, cfg) {
+  const own = execName(cfg.machine);
+  return typeof name === 'string' && !!own && name.trim().toLowerCase() === own.toLowerCase();
+}

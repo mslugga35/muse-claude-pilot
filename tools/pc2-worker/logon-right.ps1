@@ -1,8 +1,8 @@
 # Grants (or with -Remove, takes away) ONE Windows right for ONE account: "Log on as a batch job", which Task Scheduler needs to
 # run a task as a standard user. Uses the LSA API so every other account's rights stay untouched. Needs Administrator.
-# -Right: another of the rights below. The SeDeny ones take a way of signing in AWAY from the account (setup-test-account.ps1).
+# -Right: another of the rights below. The SeDeny ones take a way of signing in AWAY from the account (setup-test-account.ps1, setup-exec-account.ps1).
 param([Parameter(Mandatory)][string]$Sid, [switch]$Remove,
-  [ValidateSet('SeBatchLogonRight', 'SeDenyNetworkLogonRight', 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight')][string]$Right = 'SeBatchLogonRight')
+  [ValidateSet('SeBatchLogonRight', 'SeDenyNetworkLogonRight', 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight', 'SeDenyServiceLogonRight')][string]$Right = 'SeBatchLogonRight')
 $ErrorActionPreference = 'Stop'
 if (-not ('MuseLsa' -as [type])) {
   Add-Type -TypeDefinition @'

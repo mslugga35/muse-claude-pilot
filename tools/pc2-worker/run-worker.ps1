@@ -42,6 +42,8 @@ try {
     $env:CROSSWALK_POLLER_KEY = & $sec 'crosswalk-key'
     $env:CROSSWALK_WORKER_KEY = $env:CROSSWALK_POLLER_KEY
     $env:CLAUDE_CODE_OAUTH_TOKEN = & $sec 'claude-token'
+    # Execution role (P0-1218 Phase B): OPTIONAL separate board key for the broker. Without it the exec role uses the worker key above.
+    if (Test-Path (Join-Path $own 'crosswalk-exec-key.bin')) { $env:CROSSWALK_EXEC_KEY = & $sec 'crosswalk-exec-key' }
     # Read-only config + instructions live next to the code (C:\ProgramData\MuseOps\<PC>), not in the writable profile.
     $cfgDir = Split-Path $PSScriptRoot -Parent
     if (Test-Path (Join-Path $cfgDir 'worker-prompt.md')) { $env:MUSE_WORKER_CONFIG_DIR = $cfgDir }
@@ -59,5 +61,5 @@ try {
   Add-Content -Path (Join-Path $home_ 'worker.log') -Value $line
   exit 1
 } finally {
-  foreach ($v in 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'MUSE_WORKER_CONFIG_DIR') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in 'CROSSWALK_POLLER_KEY', 'CROSSWALK_WORKER_KEY', 'CROSSWALK_EXEC_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'MUSE_WORKER_CONFIG_DIR') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 }
