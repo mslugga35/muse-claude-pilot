@@ -563,3 +563,22 @@ test('proof evaluation: n1 lines have their own branch; the group allowlist adds
   assert.match(PROBE, /return "WSL-STARTED-NONZERO \$Tag \(exit \$\(\$p\.ExitCode\)\) said: \$said"/);
   assert.match(SC, /\$_ -like 'WSL-STARTED-NONZERO \*'/, 'setup still counts it as RAN');
 });
+
+// PC1 setup run 5: the copy of bash.exe was named bash-copy.exe, so it behaved as wsl.exe ("Invalid command line argument: -c") and
+// never reached the WSL service. A copy must keep the original file name, so it behaves exactly like the program it copies.
+test('Invoke-WslProbe: each copy keeps the original file name, in its own folder per target (child PowerShell, real copy, fake launch)', { skip: shell && process.platform === 'win32' ? false : 'needs Windows PowerShell' }, () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'wslcopy-'));
+  const script = [
+    `. '${path.join(dir, 'exec-wsl-probe.ps1')}'`,
+    "function Test-WslOne([string]$Tag, [string]$Exe, [string]$Arguments) { \"SEEN $Tag|$Exe|$(Test-Path -LiteralPath $Exe)\" }",
+    "$t = @([pscustomobject]@{ Tag = 'bash'; Path = (Join-Path $env:SystemRoot 'System32\\whoami.exe'); Args = '-c true' })",
+    "Invoke-WslProbe -Targets $t -CopyDir $env:WORK",
+  ].join('\n');
+  const r = spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, WORK: path.join(work, 'probe') }, encoding: 'utf8' });
+  fs.rmSync(work, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  const copy = /^SEEN bash-copy\|(.+)\|(True|False)\s*$/m.exec(r.stdout);
+  assert.ok(copy, r.stdout);
+  assert.match(copy[1], /[\\/]bash-copy[\\/]whoami\.exe$/i, 'the copy has the original name in a per-target folder');
+  assert.equal(copy[2], 'True', 'the copy existed when it was launched');
+});

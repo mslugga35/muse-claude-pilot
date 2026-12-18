@@ -40,11 +40,15 @@ function Invoke-WslProbe([Parameter(Mandatory)][object[]]$Targets, [Parameter(Ma
   New-Item -ItemType Directory -Force -Path $CopyDir | Out-Null
   foreach ($t in $Targets) {
     Test-WslOne $t.Tag $t.Path $t.Args
-    $c = Join-Path $CopyDir "$($t.Tag)-copy.exe"
-    try { Copy-Item -LiteralPath $t.Path -Destination $c -Force -ErrorAction Stop }
+    # The copy keeps the ORIGINAL file name, in its own folder per target: the WSL launchers choose their behaviour from their own name
+    # (PC1 setup run 4/5: bash.exe copied as bash-copy.exe acted as wsl.exe and refused '-c true' before ever calling the WSL service,
+    # so that try proved nothing).
+    $cd = Join-Path $CopyDir "$($t.Tag)-copy"
+    $c = Join-Path $cd (Split-Path -Leaf $t.Path)
+    try { New-Item -ItemType Directory -Force -Path $cd | Out-Null; Copy-Item -LiteralPath $t.Path -Destination $c -Force -ErrorAction Stop }
     catch { if ((Get-ProbeInnerException $_.Exception) -is [UnauthorizedAccessException]) { "WSL-FAILED $($t.Tag)-copy" } else { "WSL-ERROR $($t.Tag)-copy (copy failed)" }; continue }
     Test-WslOne "$($t.Tag)-copy" $c $t.Args
-    Remove-Item -LiteralPath $c -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $c -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $cd -Force -ErrorAction SilentlyContinue
   }
   Remove-Item -LiteralPath $CopyDir -Force -ErrorAction SilentlyContinue
 }
