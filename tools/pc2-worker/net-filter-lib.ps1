@@ -65,12 +65,12 @@ public static class MuseNet {
     Swap(g, 0, 3); Swap(g, 1, 2); Swap(g, 4, 5); Swap(g, 6, 7);
     return new Guid(g);
   }
-  /// Canonical form of an account SID (L2). Refuses everyone, SYSTEM, local/network service and the built-in groups (L1).
+  /// Canonical form of an account SID (L2). Refuses everyone, authenticated users, interactive, SYSTEM, local/network service and the built-in groups (L1).
   public static string CheckSid(string sid) {
     string s = (sid ?? "").Trim().ToUpperInvariant();
     if (!Regex.IsMatch(s, @"^S-1-\d+(-\d+)+$")) throw new ArgumentException("not a SID: " + sid);
     string c; try { c = new SecurityIdentifier(s).Value; } catch (Exception ex) { throw new ArgumentException("not a SID: " + sid, ex); }
-    if (c == "S-1-1-0" || c == "S-1-5-18" || c == "S-1-5-19" || c == "S-1-5-20" || c.StartsWith("S-1-5-32-")) throw new ArgumentException("not an account SID (well-known or built-in group): " + c);
+    if (c == "S-1-1-0" || c == "S-1-5-18" || c == "S-1-5-19" || c == "S-1-5-20" || c == "S-1-5-11" || c == "S-1-5-4" || c.StartsWith("S-1-5-32-")) throw new ArgumentException("not an account SID (well-known or built-in group): " + c);
     return c;
   }
   /// The key of filter number i of this account: UUID v5 over "SID|filter|i".
@@ -150,7 +150,7 @@ public static class MuseNet {
   }
   static int CondCount(Item t) { return 1 + (t.Flags != 0 ? 1 : 0) + (t.PortHi > 0 ? 1 : 0) + (t.Ports != null ? t.Ports.Length : 0) + (t.Net != null ? 1 : 0); }
   /// What a read-back filter looked like.
-  public class Found { public int Index; public Guid Layer, Sub; public uint Action, NumConds; public long Weight; }
+  public class Found { public int Index; public Guid Layer, Sub; public uint Action, NumConds; public long Weight; public string[] Conds; }
   /// H1: compares the plan with what Windows holds. Missing index, extra index, missing sublayer, and layer/sublayer/action/weight/condition count
   /// of every planned filter. Empty result = the account's filters are exactly the plan.
   public static string[] Diff(string sid, List<Item> plan, List<Found> found, bool subExists) {
@@ -165,6 +165,9 @@ public static class MuseNet {
       if (f.Action != (t.Permit ? 0x1002u : 0x1001u)) p.Add("index " + t.Index + ": wrong action");
       if (f.Weight != (t.Permit ? 15L : 1L)) p.Add("index " + t.Index + ": wrong weight " + f.Weight);
       if (f.NumConds != (uint)CondCount(t)) p.Add("index " + t.Index + ": " + f.NumConds + " conditions, expected " + CondCount(t));
+      string[] ex = ExpectedConds(s, t); string[] fo = f.Conds == null ? new string[0] : (string[])f.Conds.Clone();
+      Array.Sort(ex, StringComparer.Ordinal); Array.Sort(fo, StringComparer.Ordinal);
+      if (string.Join("\n", ex) != string.Join("\n", fo)) p.Add("index " + t.Index + ": conditions differ (expected " + string.Join(" ; ", ex) + " / found " + string.Join(" ; ", fo) + ")");
     }
     foreach (Found f in found) if (!want.ContainsKey(f.Index)) p.Add("extra index " + f.Index + " (" + KindOf(f.Index) + ")");
     return p.ToArray();
@@ -183,14 +186,32 @@ public static class MuseNet {
     return null;
   }
 
+  static void NetParts(string net, out uint addr, out uint mask) {
+    string[] p = net.Split('/'); string[] o = p[0].Split('.');
+    addr = (uint.Parse(o[0]) << 24) | (uint.Parse(o[1]) << 16) | (uint.Parse(o[2]) << 8) | uint.Parse(o[3]); mask = 0xffffffffu << (32 - int.Parse(p[1]));
+  }
+  static string CV(Guid f, uint m, uint t, string v) { return f.ToString() + "|" + m + "|" + t + "|" + v; }
+  /// H1/round 2: what each condition of this plan item must be, as "field|match|type|value" (value: sid, u32, u16, range, net as hex addr/mask).
+  public static string[] ExpectedConds(string sid, Item t) {
+    List<string> l = new List<string>();
+    l.Add(CV(CondUser, 0, 14, "sid:" + CheckSid(sid)));
+    if (t.Flags == 1) l.Add(CV(CondFlags, 6, 3, "u32:1")); else if (t.Flags == 2) l.Add(CV(CondFlags, 8, 3, "u32:1"));
+    if (t.PortHi > 0) l.Add(CV(CondPort, 5, 258, "range:" + t.PortLo + "-" + t.PortHi));
+    if (t.Ports != null) foreach (int p in t.Ports) l.Add(CV(CondPort, 0, 2, "u16:" + p));
+    if (t.Net != null) { uint a, m; NetParts(t.Net, out a, out m); l.Add(CV(CondRemote, 0, 256, "net:" + a.ToString("x8") + "/" + m.ToString("x8"))); }
+    return l.ToArray();
+  }
+  /// A security descriptor blob read from Windows memory is never bigger than this (a real one is about 40 bytes).
+  public const int MaxSdBytes = 4096;
+  public static void CheckSdSize(uint size) { if (size == 0 || size > MaxSdBytes) throw new InvalidOperationException("security descriptor size " + size + " is not plausible (limit " + MaxSdBytes + ")"); }
+
   // ---- Windows calls ----
   static Cond Who(string sid) {
     IntPtr sd; uint n; if (!ConvertStringSecurityDescriptorToSecurityDescriptorW("O:LSG:LSD:(A;;CC;;;" + sid + ")", 1, out sd, out n)) throw new Win32Exception();
     Blob b = new Blob(); b.size = n; b.data = sd; return C(CondUser, 0, 14, Put(b));
   }
   static Cond Net(string net) {
-    string[] p = net.Split('/'); string[] o = p[0].Split('.'); V4Mask m = new V4Mask();
-    m.addr = (uint.Parse(o[0]) << 24) | (uint.Parse(o[1]) << 16) | (uint.Parse(o[2]) << 8) | uint.Parse(o[3]); m.mask = 0xffffffffu << (32 - int.Parse(p[1]));
+    V4Mask m = new V4Mask(); NetParts(net, out m.addr, out m.mask);
     return C(CondRemote, 0, 256, Put(m));
   }
   static void Ok(uint r, string what) { if (r != 0) throw new Win32Exception(unchecked((int)r), what + " failed, code 0x" + r.ToString("x8")); }
@@ -231,12 +252,29 @@ public static class MuseNet {
     if (problems.Length > 0) throw new InvalidOperationException("filters installed but verification failed: " + string.Join("; ", problems));
   }
   public static void Remove(string sid) { string s = CheckSid(sid); InTransaction(delegate (IntPtr e) { Clear(e, s); }); }
+  static string[] ReadConds(IntPtr conds, uint n) {
+    List<string> l = new List<string>(); if (n > 64 || conds == IntPtr.Zero) { l.Add("unreadable"); return l.ToArray(); }
+    int sz = Marshal.SizeOf(typeof(Cond));
+    for (uint k = 0; k < n; k++) {
+      Cond c = (Cond)Marshal.PtrToStructure(new IntPtr(conds.ToInt64() + (long)k * sz), typeof(Cond)); string v;
+      switch (c.value.type) {
+        case 3: v = "u32:" + (c.value.v.ToInt64() & 0xffffffffL); break;
+        case 2: v = "u16:" + (c.value.v.ToInt64() & 0xffffL); break;
+        case 14: { try { Blob b = (Blob)Marshal.PtrToStructure(c.value.v, typeof(Blob)); CheckSdSize(b.size); byte[] sd = new byte[b.size]; Marshal.Copy(b.data, sd, 0, (int)b.size); v = "sid:" + SidFromSd(sd); } catch (Exception) { v = "sid:?"; } break; }
+        case 258: { Range r = (Range)Marshal.PtrToStructure(c.value.v, typeof(Range)); v = "range:" + (r.low.v.ToInt64() & 0xffffL) + "-" + (r.high.v.ToInt64() & 0xffffL); break; }
+        case 256: { V4Mask m = (V4Mask)Marshal.PtrToStructure(c.value.v, typeof(V4Mask)); v = "net:" + m.addr.ToString("x8") + "/" + m.mask.ToString("x8"); break; }
+        default: v = "?"; break;
+      }
+      l.Add(CV(c.field, c.match, c.value.type, v));
+    }
+    return l.ToArray();
+  }
   static List<Found> ReadBack(IntPtr e, string sid, out bool subExists) {
     List<Found> l = new List<Found>();
     for (int i = 0; i < IxMax; i++) {
       Guid k = KeyFor(sid, i); IntPtr p;
       if (FwpmFilterGetByKey0(e, ref k, out p) != 0) continue;
-      try { Filter f = (Filter)Marshal.PtrToStructure(p, typeof(Filter)); Found x = new Found(); x.Index = i; x.Layer = f.layer; x.Sub = f.sub; x.Action = f.action.type; x.NumConds = f.n; x.Weight = f.weight.v.ToInt64() & 0xff; l.Add(x); }
+      try { Filter f = (Filter)Marshal.PtrToStructure(p, typeof(Filter)); Found x = new Found(); x.Index = i; x.Layer = f.layer; x.Sub = f.sub; x.Action = f.action.type; x.NumConds = f.n; x.Weight = f.weight.v.ToInt64() & 0xff; x.Conds = ReadConds(f.conds, f.n); l.Add(x); }
       finally { FwpmFreeMemory0(ref p); }
     }
     Guid sk = SubFor(sid); IntPtr sp; subExists = FwpmSubLayerGetByKey0(e, ref sk, out sp) == 0; if (subExists) FwpmFreeMemory0(ref sp);
@@ -283,7 +321,8 @@ public static class MuseNet {
         try {
           Filter f = (Filter)Marshal.PtrToStructure(p, typeof(Filter)); if (f.n < 1) continue;
           Cond c = (Cond)Marshal.PtrToStructure(f.conds, typeof(Cond)); if (c.field != CondUser) continue;
-          Blob b = (Blob)Marshal.PtrToStructure(c.value.v, typeof(Blob)); byte[] sd = new byte[b.size]; Marshal.Copy(b.data, sd, 0, (int)b.size);
+          Blob b = (Blob)Marshal.PtrToStructure(c.value.v, typeof(Blob)); CheckSdSize(b.size); // never trust a size read from memory
+          byte[] sd = new byte[b.size]; Marshal.Copy(b.data, sd, 0, (int)b.size);
           return SidFromSd(sd);
         } finally { FwpmFreeMemory0(ref p); }
       }
@@ -310,6 +349,7 @@ function Get-MuseNetDynamic([string[]]$NetshText) {
   [int[]]@($pairs)
 }
 function Install-MuseNetAccount([Parameter(Mandatory)][string]$Sid, [int]$Low = 8900, [int]$High = 8999, [int[]]$ExtraSmtp = @(), [string[]]$Listed, [switch]$RequireBlockList, [string[]]$NetshText) {
+  Resolve-MuseNetSid $Sid -MustBeLocalUser | Out-Null # must be an existing local USER account, checked here too (not only by the caller)
   [MuseNet]::Install($Sid, $Low, $High, $ExtraSmtp, $Listed, [bool]$RequireBlockList, (Get-MuseNetDynamic $NetshText)) # ends with Verify; throws on mismatch
 }
 
@@ -317,14 +357,23 @@ function Install-MuseNetAccount([Parameter(Mandatory)][string]$Sid, [int]$Low = 
 function Resolve-MuseNetSid([Parameter(Mandatory)][string]$Name, [switch]$MustBeLocalUser) {
   $raw = if ($Name -match '^S-1-') { $Name } else { (New-Object Security.Principal.NTAccount($Name)).Translate([Security.Principal.SecurityIdentifier]).Value }
   $sid = [MuseNet]::CheckSid($raw)
-  if ($MustBeLocalUser -and -not (Get-LocalUser -SID (New-Object Security.Principal.SecurityIdentifier $sid) -ErrorAction SilentlyContinue)) { throw "$Name is not an existing local user account" }
+  if ($MustBeLocalUser -and (Get-MuseNetAccountState $sid) -ne 'exists') { throw "$Name is not an existing local user account" }
   $sid
+}
+# "absent" (the lookup ran and found no such local user) is NOT the same as a lookup that failed: a failure throws, and callers refuse.
+function Get-MuseNetAccountState([Parameter(Mandatory)][string]$Sid, [scriptblock]$Lookup = { param($s) Get-LocalUser -SID (New-Object Security.Principal.SecurityIdentifier $s) -ErrorAction Stop }) {
+  $c = [MuseNet]::CheckSid($Sid)
+  try { $r = & $Lookup $c } catch {
+    if ($_.Exception.GetType().Name -eq 'UserNotFoundException') { return 'absent' }
+    throw "account lookup for $c failed (not the same as 'no such account'): $($_.Exception.Message)"
+  }
+  if ($r) { 'exists' } else { 'absent' }
 }
 
 # M2: may this recorded SID be used to remove filters for $ExpectedUser? Yes when no account has the SID any more, or the account is $ExpectedUser.
-function Test-MuseNetRecordedSid([Parameter(Mandatory)][string]$Sid, [Parameter(Mandatory)][string]$ExpectedUser, [scriptblock]$Lookup = { param($s) try { (New-Object Security.Principal.SecurityIdentifier $s).Translate([Security.Principal.NTAccount]).Value } catch { $null } }) {
+function Test-MuseNetRecordedSid([Parameter(Mandatory)][string]$Sid, [Parameter(Mandatory)][string]$ExpectedUser, [scriptblock]$Lookup = { param($s) try { (New-Object Security.Principal.SecurityIdentifier $s).Translate([Security.Principal.NTAccount]).Value } catch [Security.Principal.IdentityNotMappedException] { $null } }) {
   $c = [MuseNet]::CheckSid($Sid)
-  $name = & $Lookup $c
+  try { $name = & $Lookup $c } catch { throw "account lookup for $c failed, so the record is not used: $($_.Exception.Message)" } # a lookup ERROR is not "no such account"
   if (-not $name) { return $true }
   (Split-Path $name -Leaf) -ieq $ExpectedUser
 }
@@ -347,8 +396,40 @@ function Read-MuseNetBlockJson([Parameter(Mandatory)][string]$Path) {
   $items = if ($j -is [array]) { $j } elseif ($j.PSObject.Properties['block']) { $j.block } else { throw 'BlockFile: expected a JSON array or {"block": [...]}' }
   @($items | ForEach-Object { [MuseNet]::ParseNet("$_") } | Select-Object -Unique)
 }
+# Pure: the folders whose ACL decides who can replace the file: its own folder, then every ancestor strictly below $StopDir
+# (ProgramData, or the drive root for a path outside it; those two grant everyone "create folder" by design and cannot replace a child).
+function Get-MuseNetAncestorDirs([Parameter(Mandatory)][string]$FilePath, [Parameter(Mandatory)][string]$StopDir) {
+  $stop = $StopDir.TrimEnd('\'); $d = [IO.Path]::GetDirectoryName($FilePath); $first = $true
+  while ($d) {
+    $t = $d.TrimEnd('\')
+    if (-not $first -and ($t -ieq $stop -or -not [IO.Path]::GetDirectoryName($d))) { break } # stop dir, or the drive root
+    $d; $first = $false
+    $d = [IO.Path]::GetDirectoryName($d)
+  }
+}
 function Get-MuseNetBlockList([Parameter(Mandatory)][string]$Path) {
-  $p = @(Get-MuseNetPathProblems $Path "BlockFile $Path") + @(Get-MuseNetPathProblems (Split-Path -Parent (Resolve-Path -LiteralPath $Path).Path) 'the BlockFile folder')
+  $full = (Resolve-Path -LiteralPath $Path).Path
+  $p = @(Get-MuseNetPathProblems $full "BlockFile $full")
+  foreach ($d in Get-MuseNetAncestorDirs $full $env:ProgramData) {
+    $p += @(Get-MuseNetPathProblems $d "folder $d")
+    if ((Get-Item -LiteralPath $d -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { $p += "folder $d is a reparse point" }
+  }
   if ($p.Count) { throw "BlockFile refused (a non-administrator could change it): $($p -join '; ')" }
   Read-MuseNetBlockJson $Path
+}
+
+# M2 (round 3): the folder that holds the saved SID. Pure core: what is wrong with it, given what was found.
+function Get-MuseNetDirProblems([bool]$Exists, [bool]$Reparse, [string]$OwnerSid, [bool]$MustExist) {
+  if (-not $Exists) { if ($MustExist) { 'the folder is missing' }; return }
+  if ($Reparse) { 'the folder is a reparse point (junction or symbolic link)' }
+  if (-not $OwnerSid -or $OwnerSid -notin $script:MuseNetTrusted) { "the folder is owned by $OwnerSid, not by Administrators, SYSTEM or TrustedInstaller" }
+}
+# Call before creating the folder (an existing one must be ours and not a link), and again after the owner and ACL are set (-MustExist).
+function Assert-MuseNetRecordDir([Parameter(Mandatory)][string]$Dir, [switch]$MustExist) {
+  $exists = Test-Path -LiteralPath $Dir; $reparse = $false; $owner = $null
+  if ($exists) { $reparse = [bool]((Get-Item -LiteralPath $Dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint); $owner = (Get-Acl -LiteralPath $Dir).GetOwner([Security.Principal.SecurityIdentifier]).Value }
+  $parent = Split-Path -Parent $Dir
+  $p = @(Get-MuseNetDirProblems $exists $reparse $owner ([bool]$MustExist))
+  if ((Test-Path -LiteralPath $parent) -and ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { $p += "the parent folder $parent is a reparse point" }
+  if ($p.Count) { throw "Refusing to use ${Dir}: $($p -join '; ')" }
 }

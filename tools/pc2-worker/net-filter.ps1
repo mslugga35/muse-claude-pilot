@@ -42,7 +42,7 @@ if ($Status -or $Install -or $Remove -or $RemoveLegacy) {
     $lsid = [MuseNet]::LegacySid()
     if (-not $lsid) { Write-Host 'No old shared filters present.' }
     else {
-      $exists = [bool](Get-LocalUser -SID (New-Object Security.Principal.SecurityIdentifier $lsid) -ErrorAction SilentlyContinue)
+      $exists = (Get-MuseNetAccountState $lsid) -eq 'exists' # a lookup that FAILS throws here: refuse, never treat as "no account"
       $problems = if ($exists) { [string[]][MuseNet]::Verify($lsid, [MuseNet]::Plan($TestPortLow, $TestPortHigh, $SmtpPorts, [string[]]$list)) } else { [string[]]@() }
       $d = [MuseNet]::LegacyDecision($problems, $exists, [bool]$Force)
       if ($d -eq 'refuse') { throw "Refused: the old filters protect $lsid and its own per-account set is not complete ($($problems -join '; ')). Install it first, or use -Force." }

@@ -190,7 +190,7 @@ test('bad input is refused: addresses, prefixes, windows, SMTP ports, SIDs, too 
 });
 
 test('L1/L2: well-known and group SIDs are refused; SIDs are canonicalised', { skip }, () => {
-  const bad = ['S-1-1-0', 'S-1-5-18', 'S-1-5-19', 'S-1-5-20', 'S-1-5-32-544', 'S-1-5-32-545', 's-1-5-32-546', 'S-1-5-32-9999', 'Everyone', ''];
+  const bad = ['S-1-1-0', 'S-1-5-18', 'S-1-5-19', 'S-1-5-20', 'S-1-5-11', 'S-1-5-4', 'S-1-5-32-544', 'S-1-5-32-545', 's-1-5-32-546', 'S-1-5-32-9999', 'Everyone', ''];
   const body = bad.map((b) => `try { [MuseNet]::CheckSid('${b}') | Out-Null; 'ACCEPTED' } catch { 'REFUSED' }`).join('\n') +
     `\n[MuseNet]::CheckSid('  ${SID_A.toLowerCase()}  ')\n"$([MuseNet]::KeyFor('  ${SID_A.toLowerCase()} ', 3))"`;
   const r = ps(body);
@@ -237,6 +237,7 @@ function Mk($mod) {
     $f = New-Object 'MuseNet+Found'; $f.Index = $t.Index; $f.Layer = $LAY[$t.Layer]; $f.Sub = [MuseNet]::SubFor($sid)
     $f.Action = $(if ($t.Permit) { 0x1002 } else { 0x1001 }); $f.Weight = $(if ($t.Permit) { 15 } else { 1 })
     $n = 1; if ($t.Flags -ne 0) { $n++ }; if ($t.PortHi -gt 0) { $n++ }; if ($t.Ports) { $n += $t.Ports.Count }; if ($t.Net) { $n++ }; $f.NumConds = $n
+    $f.Conds = [MuseNet]::ExpectedConds($sid, $t)
     & $mod $f $l
   }
   ,$l
@@ -250,10 +251,15 @@ D (Mk { param($f, $l) if ($f.Index -eq 2) { $f.Action = 0x1002 }; $l.Add($f) })
 D (Mk { param($f, $l) if ($f.Index -eq 4) { $f.Layer = $LAY.connect4 }; $l.Add($f) })
 D (Mk { param($f, $l) if ($f.Index -eq 5) { $f.Sub = [MuseNet]::SubFor('${SID_B}') }; $l.Add($f) })
 D (Mk { param($f, $l) if ($f.Index -eq 20) { $f.NumConds = 1 }; $l.Add($f) })
+D (Mk { param($f, $l) if ($f.Index -eq 20) { $f.Conds = [string[]]@($f.Conds | ForEach-Object { $_ -replace 'u16:25$', 'u16:26' }) }; $l.Add($f) })
+D (Mk { param($f, $l) if ($f.Index -eq 7) { $f.Conds = [string[]]@($f.Conds | ForEach-Object { $_ -replace 'net:0a000000', 'net:0a000001' }) }; $l.Add($f) })
+D (Mk { param($f, $l) if ($f.Index -eq 5) { $f.Conds = [string[]]@($f.Conds | ForEach-Object { $_ -replace '^632ce23b-5167-435c-86d7-e903684aa80c', 'b235ae9a-1d64-49b8-a44c-5ff3d9095045' }) }; $l.Add($f) })
+D (Mk { param($f, $l) if ($f.Index -eq 0) { $f.Conds = [string[]]@($f.Conds | ForEach-Object { $_ -replace '${SID_A}', '${SID_B}' }) }; $l.Add($f) })
+D (Mk { param($f, $l) if ($f.Index -eq 3) { $f.Conds = $null }; $l.Add($f) })
 D (Mk { param($f, $l) $l.Add($f) }) $false
 'count ' + $plan.Count`);
   assert.equal(r.status, 0, r.err);
-  const [ok, missing, extra, weight, action, layer, sub, conds, nosub, count] = r.out;
+  const [ok, missing, extra, weight, action, layer, sub, conds, cPort, cNet, cField, cSid, cNull, nosub, count] = r.out;
   assert.equal(ok, '[]', 'an exact match is clean');
   assert.match(missing, /^missing index 7 \(block-private-net\)$/);
   assert.match(extra, /^extra index 40 \(block-listed-ip\)$/);
@@ -262,6 +268,11 @@ D (Mk { param($f, $l) $l.Add($f) }) $false
   assert.match(layer, /index 4: wrong layer/);
   assert.match(sub, /index 5: wrong sublayer/);
   assert.match(conds, /index 20: 1 conditions, expected 5/);
+  assert.match(cPort, /^index 20: conditions differ .*u16:25.*u16:26/);
+  assert.match(cNet, /^index 7: conditions differ .*net:0a000000\/ff000000.*net:0a000001\/ff000000/);
+  assert.match(cField, /^index 5: conditions differ/);
+  assert.match(cSid, /^index 0: conditions differ .*sid:S-1-5-21-1111111111-2222222222-3333333333-1002/);
+  assert.match(cNull, /^index 3: conditions differ/);
   assert.equal(nosub, 'sublayer missing');
   assert.equal(count, 'count 22');
   // Status reports expected vs found
@@ -325,7 +336,7 @@ $f = Join-Path $env:TEMP ('nf-acl-' + [guid]::NewGuid().ToString('N') + '.json')
 try { Get-MuseNetBlockList $f; 'ACCEPTED' } catch { if ($_.Exception.Message -like 'BlockFile refused*') { 'REFUSED' } else { 'OTHER: ' + $_.Exception.Message } } finally { Remove-Item -LiteralPath $f -Force }`);
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(r.out, ['0', '1', '1', '1', '1', '1', '0', '1', '0', 'REFUSED']);
-  assert.match(src, /Get-MuseNetPathProblems \(Split-Path -Parent/, 'the folder is checked too');
+  assert.match(src, /foreach \(\$d in Get-MuseNetAncestorDirs \$full \$env:ProgramData\)/, 'the folders are checked too');
 });
 
 test('-BlockFile content reader accepts an array or {"block": []} and validates entries', { skip }, () => {
@@ -360,3 +371,109 @@ test('no private address, host name or user path is hard-coded in the scripts', 
     '192.0.0.0/24', '192.0.2.0/24', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '192.88.99.0/24', '127.0.0.1']);
   for (const ip of ips) assert.ok(allowed.has(ip), `unexpected address in the scripts: ${ip}`);
 });
+
+test('H1 round 3: ExpectedConds gives the exact field, match, type and value of every condition', { skip }, () => {
+  const r = ps(`$plan = [MuseNet]::Plan(8950, 8999, [int[]]@(2526), [string[]]@('203.0.113.7'))
+foreach ($i in 0, 2, 5, 7, 20, 21) { ($plan | Where-Object { $_.Index -eq $i } | ForEach-Object { [MuseNet]::ExpectedConds('${SID_A}', $_) }) -join ' ; ' }`);
+  assert.equal(r.status, 0, r.err);
+  const U = `af043a0a-b34d-4f86-979c-c90371af6e66|0|14|sid:${SID_A}`, F = '632ce23b-5167-435c-86d7-e903684aa80c', P = 'c35a604d-d22b-4e1a-91b4-68f674ee674b', N = 'b235ae9a-1d64-49b8-a44c-5ff3d9095045';
+  assert.equal(r.out[0], `${U} ; ${F}|6|3|u32:1 ; ${P}|5|258|range:8950-8999`);
+  assert.equal(r.out[1], `${U} ; ${F}|8|3|u32:1`);
+  assert.equal(r.out[2], `${U} ; ${F}|6|3|u32:1`);
+  assert.equal(r.out[3], `${U} ; ${N}|0|256|net:0a000000/ff000000`);
+  assert.equal(r.out[4], `${U} ; ${P}|0|2|u16:25 ; ${P}|0|2|u16:465 ; ${P}|0|2|u16:587 ; ${P}|0|2|u16:2525 ; ${P}|0|2|u16:2526`);
+  assert.equal(r.out[5], `${U} ; ${N}|0|256|net:cb007107/ffffffff`);
+  // the read-back path produces the same notation
+  assert.match(member('static string[] ReadConds('), /u16:|u32:|range:|net:|sid:/);
+  assert.match(member('static List<Found> ReadBack('), /x\.Conds = ReadConds\(f\.conds, f\.n\)/);
+});
+
+test('round 3 (1): the SID record folder is refused when a link or foreign-owned; owner is set before the ACL', { skip }, () => {
+  const r = ps(`$a = 'S-1-5-32-544'; $sys = 'S-1-5-18'; $ti = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'; $me = '${SID_A}'
+function Pr($e, $l, $o, $m = $false) { @(Get-MuseNetDirProblems $e $l $o $m).Count }
+Pr $false $false $null            # does not exist yet: fine
+Pr $false $false $null $true      # but it must exist after creation
+Pr $true $false $a
+Pr $true $false $sys
+Pr $true $false $ti
+Pr $true $true $a                 # a junction, even one owned by admins
+Pr $true $false $me               # pre-existing and owned by someone else
+Pr $true $false $null
+$d = Join-Path $env:TEMP ('nf-dir-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $d | Out-Null
+try { Assert-MuseNetRecordDir $d; 'ACCEPTED' } catch { 'REFUSED' }   # owned by the current user, not an administrator group
+try { Assert-MuseNetRecordDir (Join-Path $d 'new'); 'ACCEPTED' } catch { 'REFUSED' }
+try { Assert-MuseNetRecordDir (Join-Path $d 'new') -MustExist; 'ACCEPTED' } catch { 'REFUSED' }
+Remove-Item -LiteralPath $d -Recurse -Force`);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.out.slice(0, 8), ['0', '1', '0', '0', '0', '1', '1', '1']);
+  // a non-elevated user owns their temp folder; an elevated one owns it as Administrators. Either way a non-existent child is fine
+  assert.ok(['REFUSED', 'ACCEPTED'].includes(r.out[8]));
+  assert.ok(['REFUSED', 'ACCEPTED'].includes(r.out[9]));
+  assert.equal(r.out[10], 'REFUSED', 'must exist after creation');
+  const s = readFileSync(setup, 'utf8');
+  const at = (x) => s.indexOf(x);
+  const iAssert1 = at('Assert-MuseNetRecordDir $nfDir #'), iNew = at('New-Item -ItemType Directory -Force -Path $nfDir'), iOwner = at("'/setowner', '*S-1-5-32-544'"), iAcl = at("'/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18"), iAssert2 = at('Assert-MuseNetRecordDir $nfDir -MustExist');
+  assert.ok(iAssert1 > 0 && iAssert1 < iNew && iNew < iOwner && iOwner < iAcl && iAcl < iAssert2, 'check, create, setowner, protected ACL, re-check');
+  assert.match(member2('function Assert-MuseNetRecordDir'), /ReparsePoint/);
+});
+
+test('round 3 (2): "no such account" is told apart from a lookup error; an error refuses', { skip }, () => {
+  const r = ps(`function T($b) { try { Get-MuseNetAccountState '${SID_A}' $b } catch { 'ERROR' } }
+T { param($s) [pscustomobject]@{ Name = 'x' } }
+T { param($s) $null }
+T { param($s) throw 'RPC server unavailable' }
+try { Test-MuseNetRecordedSid '${SID_A}' 'museops-pc1t' { param($s) throw 'lookup service down' }; 'ACCEPTED' } catch { 'ERROR' }
+# the real lookup, a SID no machine has: absent, and not an error
+Get-MuseNetAccountState 'S-1-5-21-4000000001-4000000002-4000000003-1999'`);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.out, ['exists', 'absent', 'ERROR', 'ERROR', 'absent']);
+  assert.match(src, /UserNotFoundException/);
+  assert.match(src, /catch \[Security\.Principal\.IdentityNotMappedException\] \{ \$null \}/);
+  assert.match(cli, /\$exists = \(Get-MuseNetAccountState \$lsid\) -eq 'exists'/);
+  assert.doesNotMatch(cli, /Get-LocalUser[^\n]*SilentlyContinue/);
+});
+
+test('round 3 (3): the BlockFile check covers every ancestor folder below ProgramData / the drive root', { skip }, () => {
+  const r = ps(`function A($f, $stop) { (Get-MuseNetAncestorDirs $f $stop) -join '|' }
+A 'C:\\ProgramData\\MuseOps\\PC1\\cfg\\block.json' 'C:\\ProgramData'
+A 'C:\\ProgramData\\block.json' 'C:\\ProgramData'
+A 'C:\\ProgramData\\MuseOps\\block.json' 'C:\\ProgramData\\'
+A 'D:\\x\\y\\z\\block.json' 'C:\\ProgramData'
+A 'D:\\block.json' 'C:\\ProgramData'`);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.out, [
+    'C:\\ProgramData\\MuseOps\\PC1\\cfg|C:\\ProgramData\\MuseOps\\PC1|C:\\ProgramData\\MuseOps',
+    'C:\\ProgramData',
+    'C:\\ProgramData\\MuseOps',
+    'D:\\x\\y\\z|D:\\x\\y|D:\\x',
+    'D:\\',
+  ]);
+  assert.match(src, /ReparsePoint\) \{ \$p \+= "folder \$d is a reparse point"/);
+});
+
+test('round 3 (5): Install-MuseNetAccount checks the local user itself, before any filter call', { skip }, () => {
+  const r = ps(`try { Install-MuseNetAccount '${SID_A}' 8900 8999 -NetshText @("Start Port : 49152\`nNumber of Ports : 16384", "Start Port : 49152\`nNumber of Ports : 16384"); 'ACCEPTED' } catch { $_.Exception.Message }
+try { Install-MuseNetAccount 'S-1-5-11' } catch { $_.Exception.Message }`);
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out[0], /is not an existing local user account/);
+  assert.match(r.out[1], /not an account SID/);
+  assert.ok(member2('function Install-MuseNetAccount').indexOf('Resolve-MuseNetSid $Sid -MustBeLocalUser') < member2('function Install-MuseNetAccount').indexOf('[MuseNet]::Install('));
+});
+
+test('round 3 (6): LegacySid caps the descriptor size it reads from memory at 4096 bytes', { skip }, () => {
+  const r = ps(`foreach ($n in 0, 1, 40, 4096, 4097, 4294967295) { try { [MuseNet]::CheckSdSize([uint32]$n); 'OK' } catch { 'REFUSED' } }`);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.out, ['REFUSED', 'OK', 'OK', 'OK', 'REFUSED', 'REFUSED']);
+  const m = member('public static string LegacySid()');
+  assert.ok(m.indexOf('CheckSdSize(b.size)') > 0 && m.indexOf('CheckSdSize(b.size)') < m.indexOf('new byte[b.size]'), 'checked before the buffer is allocated');
+});
+
+/** Text of one PowerShell function of the library. */
+function member2(sig) {
+  const lines = src.split('\n');
+  const start = lines.findIndex((l) => l.startsWith(sig));
+  assert.ok(start >= 0, `function not found: ${sig}`);
+  let end = start + 1;
+  while (end < lines.length && !/^(function |# )/.test(lines[end])) end++;
+  return lines.slice(start, end).join('\n');
+}

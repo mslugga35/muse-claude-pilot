@@ -122,8 +122,11 @@ try {
   $sid = $tester.SID.Value
   # The network is closed before anything can run as this account.
   Step 'Network filters'
+  Assert-MuseNetRecordDir $nfDir # refuses a reparse point, or a folder that already exists and is not owned by Administrators/SYSTEM/TrustedInstaller
   New-Item -ItemType Directory -Force -Path $nfDir | Out-Null
+  Invoke-Acl @($nfDir, '/setowner', '*S-1-5-32-544', '/Q')
   Invoke-Acl @($nfDir, '/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', '/Q') # Administrators and SYSTEM only
+  Assert-MuseNetRecordDir $nfDir -MustExist
   [IO.File]::WriteAllText($sidFile, $sid)
   Install-MuseNetAccount $sid 8900 8999 # test ports 8900-8999 (the execution account uses its own window), SMTP blocked, then read back (Verify)
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user -ErrorAction SilentlyContinue
