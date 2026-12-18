@@ -263,7 +263,7 @@ export function execUsage(u) {
   const out = {};
   for (const k of ['status', 'rateLimitType', 'overageStatus', 'overageDisabledReason', 'apiKeySource']) if (has(u, k)) { if (!str(u[k])) return null; out[k] = u[k]; }
   if (has(u, 'resetsAt')) { if (!num(u.resetsAt)) return null; out.resetsAt = u.resetsAt; }
-  for (const k of ['overageEnabled', 'isUsingOverage', 'limitMessage']) if (has(u, k)) { if (typeof u[k] !== 'boolean') return null; out[k] = u[k]; }
+  for (const k of ['overageEnabled', 'isUsingOverage']) if (has(u, k)) { if (typeof u[k] !== 'boolean') return null; out[k] = u[k]; }
   if (has(u, 'unifiedWindows')) {
     const w = u.unifiedWindows; if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
     out.unifiedWindows = {};
@@ -280,13 +280,13 @@ export function execUsage(u) {
 }
 const toMsAt = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? (n < 1e11 ? n * 1000 : n) : null; };
 /**
- * When the subscription limit was reached during the run (ms), or null. A refused window with a future reset = that reset (the latest). H2: a
- * limit message (limitMessage) or a refusal without a usable reset = a conservative 5 h from now. The worker caps any of these at 5 h (M4).
+ * When the subscription limit was reached during the run (ms), or null. Only a refused window counts (N2: never the run's text, which the model
+ * writes): a future reset = that reset (the latest); no usable reset = a conservative 5 h from now. The worker caps any of these at 5 h (M4).
  */
 export const LIMIT_FALLBACK_MS = 5 * 3600000;
 export function limitReachedUntil(usage, nowMs) {
   if (!usage) return null;
-  let until = usage.limitMessage === true ? nowMs + LIMIT_FALLBACK_MS : null;
+  let until = null;
   for (const w of [{ status: usage.status, resetsAt: usage.resetsAt }, ...Object.values(usage.unifiedWindows || {})]) {
     if (!/rejected/.test(String(w.status || ''))) continue;
     const at = toMsAt(w.resetsAt);
@@ -349,7 +349,7 @@ const idle = (s) => !!s && !/^Running$/i.test(s);
  * After the time limit a still-running sandbox task is ended (schtasks /End on its own exec task only, never earlier).
  * H1: out\ is read only while the sandbox task is NOT running, and only through a broker-owned copy (validateExecResult, copyOutput).
  */
-export async function runExec({ home, base, exec, machine, workDir, taskId, task, prep, priorFailures = 0, unassigned = false, board, publish, run = tool, publishResultsImpl = publishResults, io = {},
+export async function runExec({ home, base, exec, machine, workDir, taskId, task, prep, priorFailures = 0, unassigned = false, allowLimited = true, board, publish, run = tool, publishResultsImpl = publishResults, io = {},
   sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms); }), pollMs = 5000, clock = Date.now, log = () => {}, env = process.env, status: taskStatus = () => sandboxTaskStatus({ task: exec.task, run }) }) {
   const started = clock();
   const step = (s) => writeProgress(home, taskId, s, new Date(clock()));
@@ -405,7 +405,8 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   // The subscription limit was reached during the run (a refused window with a future reset) and the job did not finish: not a failure of the
   // task. Nothing is posted or published, no triage, the claim of a shared-queue task is given back; the worker counts no attempt and waits
   // for the reset (its merged reading gives LIMIT_PAUSE), so the job is not retried before then.
-  const limitedUntil = status !== 'DONE' ? limitReachedUntil(usage, clock()) : null;
+  // N2: allowLimited false = this task was LIMITED maxLimitedInARow times in a row: now a normal failure.
+  const limitedUntil = status !== 'DONE' && allowLimited ? limitReachedUntil(usage, clock()) : null;
   if (limitedUntil) {
     try { if (unassigned) await (await board()).releaseTask(taskId); } catch { /* the lease runs out by itself */ }
     log('EXEC_LIMITED', { taskId, status, until: new Date(limitedUntil).toISOString(), released: unassigned });

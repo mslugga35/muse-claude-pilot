@@ -199,8 +199,8 @@ test('exec usage is tighten-only: a sandbox "off" never refreshes billingOffAt, 
   const later = mergeExecUsage(trusted, execUsage(SUB), at(50));
   assert.deepEqual([later.billing, later.billingOffAt], ['off', iso(T0)], 'the sandbox\'s off is not a fresh off');
   assert.deepEqual(usageGate(later, at(61)), { reason: 'BILLING_STALE' }, 'so the trusted one still ages out');
-  assert.deepEqual(usageGate(mergeExecUsage(trusted, execUsage({ ...OFF_INFO, overageStatus: 'allowed' }), at(1)), at(1)), { reason: 'OVERAGE_GUARD', untrusted: true });
-  assert.deepEqual(usageGate(mergeExecUsage(trusted, execUsage({ isUsingOverage: true }), at(1)), at(1)), { reason: 'OVERAGE_GUARD', untrusted: true });
+  assert.deepEqual(usageGate(mergeExecUsage(trusted, execUsage({ ...OFF_INFO, overageStatus: 'allowed' }), at(1)), at(1)), { reason: 'OVERAGE_GUARD' });
+  assert.deepEqual(usageGate(mergeExecUsage(trusted, execUsage({ isUsingOverage: true }), at(1)), at(1)), { reason: 'OVERAGE_GUARD' });
   for (const garbage of [undefined, null, 'x', { isUsingOverage: 'no' }, { unifiedWindows: 7 }]) {
     const m = mergeExecUsage(trusted, execUsage(garbage), at(1));
     assert.deepEqual([m.billing, usageGate(m, at(1)).reason], ['unknown', 'BILLING_UNKNOWN'], JSON.stringify(garbage));
@@ -237,7 +237,7 @@ test('EXEC_LIMITED end to end: no failure post, no attempt, no run record; LIMIT
   const probes = []; const runs = [];
   const results = [
     { status: 'LIMITED', outcome: 'EXEC_LIMITED', seconds: 60, code: null, finished: 0, links: {}, outbox: null, outboxWritten: true, until: iso(reset),
-      usage: { status: 'rejected', resetsAt: reset / 1000, overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { five_hour: { utilization: 1, resetsAt: reset / 1000, status: 'rejected' } } } },
+      usage: { status: 'rejected', resetsAt: reset / 1000, overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, apiKeySource: 'none', unifiedWindows: { five_hour: { utilization: 1, resetsAt: reset / 1000, status: 'rejected' } } } },
     { status: 'DONE', outcome: 'EXITED_OK', seconds: 60, code: null, finished: 1, links: {}, outbox: null, outboxWritten: true, usage: { ...OFF_INFO, apiKeySource: 'none' } },
   ];
   const check = (now) => checkOnce({ home, now, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => ({ open: [row], rows: [] }), freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 1,
@@ -310,7 +310,7 @@ test('H1a: the init apiKeySource decides API billing: "none" = subscription, any
   const both = readingFromStream(`${JSON.stringify({ type: 'system', subtype: 'init', apiKeySource: 'x' })}\n${evOnly({ ...OFF_INFO, status: 'rejected', resetsAt: (+T0 + H) / 1000 })}`, T0);
   assert.equal(usageGate(both, T0).reason, 'API_BILLING');
   // Exec: the sandbox's apiKeySource counts the same way (untrusted), missing = unknown.
-  assert.deepEqual(usageGate(mergeExecUsage(offReading(T0), execUsage({ ...OFF_INFO, apiKeySource: 'ANTHROPIC_API_KEY' }), T0), T0), { reason: 'API_BILLING', untrusted: true });
+  assert.deepEqual(usageGate(mergeExecUsage(offReading(T0), execUsage({ ...OFF_INFO, apiKeySource: 'ANTHROPIC_API_KEY' }), T0), T0), { reason: 'API_BILLING' });
   assert.equal(mergeExecUsage(offReading(T0), execUsage(OFF_INFO), T0).billing, 'unknown', 'no apiKeySource from the sandbox = unknown');
   assert.equal(mergeExecUsage({ ...offReading(T0), billing: 'unknown' }, execUsage({ ...OFF_INFO, apiKeySource: 'none' }), T0).billing, 'unknown');
 });
@@ -387,33 +387,67 @@ test('H2: a failed run with a limit message, or a refusal without a usable reset
   assert.equal(p.probes.length, 1);
 });
 
-test('M4: a stop only the sandbox reported may be cleared by a trusted probe, at most every 3 h, only with work waiting; a trusted stop stays', async () => {
-  const merged = mergeExecUsage(offReading(T0), execUsage({ ...OFF_INFO, overageStatus: 'allowed', apiKeySource: 'none' }), T0);
-  assert.deepEqual([merged.billing, merged.billingSource], ['on', 'exec']);
-  const d = decideRun({ now: at(1), openRows: [task('a1')], state: { ...empty(), limits: merged } });
-  assert.deepEqual([d.reason, d.untrusted, d.probe, d.probeMinMinutes], ['OVERAGE_GUARD', true, true, 180]);
-  assert.deepEqual([decideRun({ now: at(1), openRows: [], state: { ...empty(), limits: merged }, cfg: { ...D, idleCheckPerDay: false } }).reason], ['OVERAGE_GUARD'], 'idle: still the stop, no probe');
-  const trustedOn = readingFromStream(ev({ ...OFF_INFO, overageStatus: 'allowed' }), T0);
-  assert.deepEqual(decideRun({ now: at(1), openRows: [task('a1')], state: { ...empty(), limits: trustedOn } }), { action: 'SKIP', reason: 'OVERAGE_GUARD' }, 'a trusted on: no probe clears it');
-  // During a pause the untrusted stop waits too (no probe).
-  const pausedOn = { ...merged, status: 'rejected', resetsAt: +T0 + H };
-  assert.equal(decideRun({ now: at(1), openRows: [task('a1')], state: { ...empty(), limits: pausedOn } }).reason, 'LIMIT_PAUSE');
-  // End to end: probes at most every 3 h; a trusted "off" clears it.
-  const r = rig({ probe: (n) => (n === 1 ? `${ev({ ...OFF_INFO, overageStatus: 'allowed' })}\n` : OFF_STREAM) });
-  fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify({ ...empty(), limits: merged }));
-  assert.equal((await r.check(at(1))).outcome, 'OVERAGE_GUARD', 'the probe confirmed it (now trusted)');
-  assert.equal(r.state().limits.billingSource, undefined);
+test('N1: a sandbox report of ACTUAL paid or API use is sticky: no probe clears it; only a sandbox "unknown" is probed, at most every 3 h', async () => {
+  for (const [u, fields] of [[{ ...OFF_INFO, overageStatus: 'allowed', apiKeySource: 'none' }, ['overageStatus']], [{ ...OFF_INFO, isUsingOverage: true, apiKeySource: 'none' }, ['isUsingOverage']],
+    [{ ...OFF_INFO, overageEnabled: true, apiKeySource: 'none' }, ['overageEnabled']], [{ ...OFF_INFO, apiKeySource: 'ANTHROPIC_API_KEY' }, ['apiKeySource']]]) {
+    const m = mergeExecUsage(offReading(T0), execUsage(u), T0);
+    assert.deepEqual([m.billingSticky, m.billingSource], [fields, undefined], JSON.stringify(u));
+    assert.deepEqual(decideRun({ now: at(1), openRows: [task('a1')], state: { ...empty(), limits: m } }), { action: 'SKIP', reason: m.billing === 'api' ? 'API_BILLING' : 'OVERAGE_GUARD' }, 'no probe');
+  }
+  // End to end: the sandbox shows paid use; hours later, work waiting, still no probe and no run; the log names the field only.
+  const r = rig({ probe: () => OFF_STREAM });
+  fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify({ ...empty(), limits: mergeExecUsage(offReading(T0), execUsage({ ...OFF_INFO, isUsingOverage: true, apiKeySource: 'none' }), T0) }));
+  for (const m of [1, 200, 600]) assert.equal((await r.check(at(m))).outcome, 'OVERAGE_GUARD');
+  assert.deepEqual([r.probes.length, r.runs.length], [0, 0]);
+  // A sandbox 'unknown' (missing fields, other reason): probed, at most every 3 h.
+  const unk = mergeExecUsage(offReading(T0), execUsage({ ...OFF_INFO, overageDisabledReason: 'other_reason', apiKeySource: 'none' }), T0);
+  const d = decideRun({ now: at(1), openRows: [task('a1')], state: { ...empty(), limits: unk } });
+  assert.deepEqual([unk.billing, unk.billingSource, unk.billingSticky, d.reason, d.untrusted, d.probe, d.probeMinMinutes], ['unknown', 'exec', undefined, 'BILLING_UNKNOWN', true, true, 180]);
   const r2 = rig({ probe: () => OFF_STREAM });
-  fs.writeFileSync(path.join(r2.home, 'state.json'), JSON.stringify({ ...empty(), limits: merged, billingProbeAt: iso(at(-60)) }));
-  assert.equal((await r2.check(at(1))).outcome, 'OVERAGE_GUARD', 'probed an hour ago: not again within 3 h');
+  fs.writeFileSync(path.join(r2.home, 'state.json'), JSON.stringify({ ...empty(), limits: unk, billingProbeAt: iso(at(-60)) }));
+  assert.equal((await r2.check(at(1))).outcome, 'BILLING_UNKNOWN', 'probed an hour ago: not again within 3 h');
   assert.equal(r2.probes.length, 0);
   assert.equal((await r2.check(at(121))).outcome, 'EXITED_OK', '3 h after the last probe: a trusted off clears it');
   assert.equal(r2.probes.length, 1);
 });
 
-test('L1: a billingProbeAt in the future counts as just probed: no probe', async () => {
+test('N1 in the worker: the merge that makes it sticky is logged with the field names only', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ug-s-'));
+  fs.writeFileSync(path.join(home, 'repos.json'), '["x"]');
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ exec: { enabled: true, base: 'C:\\ProgramData\\MuseOps\\PC1-exec', task: 'MuseOps-PC1Exec', limitMinutes: 45, budgetUsd: 5 } }));
+  const row = { id: 'stk001', status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] x', details: 'x', created_at: '2026-12-18T14:00:00Z' };
+  const board = { claimTask: async () => true, getTask: async (id) => ({ ...row, id }), postNotice: async () => true, postResult: async () => true, releaseTask: async () => {}, blockTask: async () => {}, boardRows: async () => [] };
+  Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
+  try {
+    await checkOnce({ home, now: T0, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => ({ open: [row], rows: [] }), freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 1, canSee: async () => true,
+      profile: resolveProfile('PC1'), postDaily: async () => false, devImpl: { board: async () => board }, spawnImpl: () => { throw new Error('no'); }, probeImpl: async () => OFF_STREAM,
+      execImpl: { health: async () => ({ ok: true }), prepare: async () => ({ job: { repo: '' } }), run: async () => ({ status: 'DONE', outcome: 'EXITED_OK', seconds: 1, code: null, finished: 1, links: {}, outbox: null, outboxWritten: true, usage: { ...OFF_INFO, apiKeySource: 'sk-ant-should-not-appear' } }) } });
+    const log = fs.readFileSync(path.join(home, 'worker.log'), 'utf8');
+    assert.match(log, /"event":"EXEC_BILLING_STICKY","taskId":"stk001","fields":\["apiKeySource"\]/);
+    assert.doesNotMatch(log, /sk-ant-should-not-appear/);
+  } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
+});
+
+test('N2: only the CLI\'s own error result can say "limit"; assistant text never does; at most 3 LIMITED in a row per task', async () => {
+  const assistant = '{"type":"assistant","message":{"content":[{"type":"text","text":"usage limit reached"}]}}\n{"type":"result","is_error":false,"result":"I hit the usage limit, honest"}';
+  assert.equal(limitFailure({ text: assistant, reading: null, now: T0, errored: true }), false, 'a failed run whose text (not a CLI error) mentions the limit');
+  assert.equal(limitFailure({ text: '{"type":"result","subtype":"error_during_execution","result":"rate limit exceeded"}', reading: null, now: T0 }), true, 'an error subtype counts');
+  const msg = '{"type":"result","is_error":true,"result":"Claude AI usage limit reached|1796835600"}\n';
+  const r = rig({ probe: () => OFF_STREAM, runCode: 1, runOut: () => msg });
+  const outs = [];
+  for (const m of [0, 301, 602, 903]) { const s = r.state ? (() => { try { return r.state(); } catch { return null; } })() : null; if (s) { s.limits = offReading(at(m)); fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify(s)); } outs.push((await r.check(at(m), [task('a1')])).outcome); }
+  assert.deepEqual(outs, ['LIMITED', 'LIMITED', 'LIMITED', 'EXITED_ERROR'], 'the 4th in a row is a normal failure');
+  assert.match(fs.readFileSync(path.join(r.home, 'worker.log'), 'utf8'), /"event":"LIMITED_CAP"/);
+  assert.equal(r.state().attempts.a1.count, 1, 'the failure counts an attempt');
+});
+
+test('N4: a billingProbeAt in the future: within one interval = just probed; further = invalid, probe allowed', async () => {
   const r = rig({ probe: () => OFF_STREAM });
-  fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify({ ...empty(), billingProbeAt: iso(at(600)) }));
+  fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify({ ...empty(), billingProbeAt: iso(at(20)) }));
   assert.equal((await r.check(T0)).outcome, 'BILLING_UNKNOWN');
   assert.equal(r.probes.length, 0);
+  const r2 = rig({ probe: () => OFF_STREAM });
+  fs.writeFileSync(path.join(r2.home, 'state.json'), JSON.stringify({ ...empty(), billingProbeAt: iso(at(600)) }));
+  assert.equal((await r2.check(T0)).outcome, 'EXITED_OK');
+  assert.equal(r2.probes.length, 1);
 });

@@ -276,7 +276,7 @@ test('results go to results/<pc>/<id> with summary.md + files/, never to a pc[12
 });
 
 // ---------- one run ----------
-async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = false, task = { title: '[EXEC] write the report', details: 'd' }, publishResult = { sha: PSHA }, clock, failSchtasks = false, stale = false, io = {}, before = () => {}, state, pre = null, sleep = async () => {}, prepared = () => {} } = {}) {
+async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = false, allowLimited = true, task = { title: '[EXEC] write the report', details: 'd' }, publishResult = { sha: PSHA }, clock, failSchtasks = false, stale = false, io = {}, before = () => {}, state, pre = null, sleep = async () => {}, prepared = () => {} } = {}) {
   const base = sandbox(); const home = tmp(); const b = fakeBoard(); const published = []; const logs = [];
   const save = b.postSaved; b.postSaved = async (x) => { b.outboxAtSave = outbox(home); return save(x); };
   const clone = repo ? { dir: path.join(tmp(), 'clone'), base: 'c0', head: `pc1/${ID}`, config: '' } : null;
@@ -286,7 +286,7 @@ async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = 
   if (stale === 'early') answer(base, ok({ status: 'ERROR', runStartedAt: '2026-12-18T14:00:00.000Z' }));
   prepared(base, home);
   const t = fakeTool({ failSchtasks, state, onSchtasks: () => { if (raw) answer(base, raw, out); before(); } });
-  const res = await runExec({ home, base, exec: EXEC, machine: 'PC1', workDir: tmp(), taskId: ID, task, prep: { nonce: NONCE, jobAt: JOB_AT, job: job(repo), clone, pre: typeof pre === 'function' ? pre(base) : pre }, priorFailures, unassigned,
+  const res = await runExec({ home, base, exec: EXEC, machine: 'PC1', workDir: tmp(), taskId: ID, task, prep: { nonce: NONCE, jobAt: JOB_AT, job: job(repo), clone, pre: typeof pre === 'function' ? pre(base) : pre }, priorFailures, unassigned, allowLimited,
     board: async () => b, publish: async (o) => { published.push(o); return publishResult; }, run: t.run, pollMs: 1, sleep, clock, log: (e, d) => logs.push([e, d]), env: {}, io });
   return { res, base, home, b, t, published, logs, entry: outbox(home), progress: JSON.parse(fs.readFileSync(path.join(home, 'exec', 'progress.json'), 'utf8')) };
 }
@@ -365,23 +365,27 @@ test('EXEC_LIMITED: the subscription limit was reached and the job did not finis
   assert.equal(d.res.outcome, 'EXITED_ERROR');
 });
 
-test('H2: a limit message, or a refusal without a usable reset, is EXEC_LIMITED with a conservative 5 h', async () => {
+test('H2/N2: a refusal without a usable reset is EXEC_LIMITED with a conservative 5 h; text alone (limitMessage) never is; allowLimited false = a normal failure', async () => {
   const before = Date.now();
-  const a = await exec({ raw: ok({ status: 'FAILED', reason: 'claude ended with an error (exit 1)', usage: { apiKeySource: 'none', limitMessage: true } }), unassigned: true });
+  const t = await exec({ raw: ok({ status: 'FAILED', reason: 'claude ended with an error (exit 1)', usage: { apiKeySource: 'none', limitMessage: true } }), unassigned: true });
+  assert.deepEqual([t.res.outcome, t.res.usage], ['EXITED_ERROR', { apiKeySource: 'none' }], 'a claimed limit message is dropped: normal failure');
+  const a = await exec({ raw: ok({ status: 'FAILED', reason: 'claude ended with an error (exit 1)', usage: { apiKeySource: 'none', status: 'rejected' } }), unassigned: true });
   assert.deepEqual([a.res.outcome, a.entry, a.b.released, a.b.triage], ['EXEC_LIMITED', null, [ID], []]);
   const until = Date.parse(a.res.until); assert.ok(until >= before + 5 * 3600000 - 5000 && until <= Date.now() + 5 * 3600000 + 5000);
   const b = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected' } }) });
   assert.equal(b.res.outcome, 'EXEC_LIMITED', 'refused without a reset time');
   const c = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected', resetsAt: 1000 } }) });
   assert.equal(c.res.outcome, 'EXEC_LIMITED', 'refused with a reset in the past');
+  const capped = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected' } }), allowLimited: false, priorFailures: 1 });
+  assert.deepEqual([capped.res.outcome, capped.entry.status], ['EXITED_ERROR', 'BLOCKED'], 'the 4th LIMITED in a row is a normal (second) failure');
 });
 
 test('usage from the sandbox is validated strictly: unknown keys dropped, a wrong type drops it all (= unknown)', async () => {
   const { execUsage } = await import('../exec-broker.js');
   assert.deepEqual(execUsage({ status: 'allowed', overageStatus: 'rejected', isUsingOverage: false, evil: 'x', unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1, status: 'allowed', x: 1 }, other: {} } }),
     { status: 'allowed', overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1, status: 'allowed' } } });
-  assert.deepEqual(execUsage({ apiKeySource: 'none', limitMessage: true, overageDisabledReason: 'org_level_disabled' }), { apiKeySource: 'none', limitMessage: true, overageDisabledReason: 'org_level_disabled' });
-  for (const bad of [{ apiKeySource: 7 }, { apiKeySource: 'k'.repeat(41) }, { limitMessage: 'yes' }, { overageDisabledReason: null }, { status: 'x'.repeat(41) }, { resetsAt: Infinity }, { resetsAt: '1' }, { isUsingOverage: 'false' }, { unifiedWindows: [] }, { unifiedWindows: { seven_day: 'x' } }, { unifiedWindows: { five_hour: { utilization: null } } }, 'x', [], null]) {
+  assert.deepEqual(execUsage({ apiKeySource: 'none', limitMessage: true, overageDisabledReason: 'org_level_disabled' }), { apiKeySource: 'none', overageDisabledReason: 'org_level_disabled' }, 'limitMessage is not a usage field (N2)');
+  for (const bad of [{ apiKeySource: 7 }, { apiKeySource: 'k'.repeat(41) }, { overageDisabledReason: null }, { status: 'x'.repeat(41) }, { resetsAt: Infinity }, { resetsAt: '1' }, { isUsingOverage: 'false' }, { unifiedWindows: [] }, { unifiedWindows: { seven_day: 'x' } }, { unifiedWindows: { five_hour: { utilization: null } } }, 'x', [], null]) {
     assert.equal(execUsage(bad), null, JSON.stringify(bad));
   }
   const r = await exec({ raw: ok({ files: ['report.md'], usage: { isUsingOverage: 'no' } }), out: { summary: 's', files: { 'report.md': '# r' } } });

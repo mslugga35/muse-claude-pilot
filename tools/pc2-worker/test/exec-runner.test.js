@@ -89,7 +89,7 @@ test('usage: the LAST rate_limit_event of the stream, whitelisted, goes into the
   assert.equal(Object.hasOwn(r2, 'usage'), false);
 });
 
-test('H1/H2: the init apiKeySource joins the usage; a failed run whose text says the limit was reached carries limitMessage', async () => {
+test('H1/N2: the init apiKeySource joins the usage; a failed run\'s text never becomes a limit signal', async () => {
   const stream = (lines, code = 0) => () => {
     const child = new EventEmitter(); child.stdout = new PassThrough(); child.pid = 1; child.kill = () => child.emit('close', null);
     setImmediate(() => { for (const l of lines) child.stdout.write(`${JSON.stringify(l)}\n`); child.stdout.end(); child.emit('close', code); });
@@ -100,7 +100,7 @@ test('H1/H2: the init apiKeySource joins the usage; a failed run whose text says
   assert.deepEqual(r.usage, { status: 'allowed', apiKeySource: 'none' });
   const b = layout();
   const r2 = await runExec({ base: b.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: stream([{ type: 'system', subtype: 'init', apiKeySource: 'ANTHROPIC_API_KEY' }, { type: 'result', result: 'Claude AI usage limit reached|1796835600', is_error: true }], 1) });
-  assert.deepEqual([r2.status, r2.usage], ['FAILED', { apiKeySource: 'ANTHROPIC_API_KEY', limitMessage: true }]);
+  assert.deepEqual([r2.status, r2.usage], ['FAILED', { apiKeySource: 'ANTHROPIC_API_KEY' }], 'no limitMessage: the text is the model\'s');
   const c = layout();
   const r3 = await runExec({ base: c.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: stream([{ type: 'result', result: 'quota mentioned but the run is fine\nSTATUS: DONE' }]) });
   assert.equal(Object.hasOwn(r3, 'usage'), false, 'a successful run is never a limit failure');

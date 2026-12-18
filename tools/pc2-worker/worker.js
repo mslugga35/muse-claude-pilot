@@ -569,7 +569,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // once per d.probeMinMinutes. A probe time in the future counts as just probed (L1).
     if (d.probe && !running && !paused && !dryRun) {
       const age = +now - Date.parse(state.billingProbeAt || '');
-      if (Number.isNaN(age) || age >= (d.probeMinMinutes ?? cfg.billingProbeMinMinutes) * 60000) {
+      // N4: a stored time more than one interval in the future is invalid (probe allowed); within one interval it counts as just probed.
+      const every = (d.probeMinMinutes ?? cfg.billingProbeMinMinutes) * 60000;
+      if (Number.isNaN(age) || age >= every || age < -every) {
         state.billingProbeAt = now.toISOString();
         let text = ''; try { text = String(await probeImpl({ cfg, home, now }) || ''); } catch { text = ''; }
         const reading = readingFromStream(text, clockNow());
@@ -663,8 +665,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const notices = cfg.reviewOnly && row ? runNotices({ board: roleBoard, role: isExec ? 'exec' : '', home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
     // Posted first, but a slow board may hold the work up by 5 seconds at most.
     await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run${isExec ? ' (role exec)' : ''}. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
+    const limitedStreak = Number(state.limitedStreak?.[d.taskId]) || 0; // N2: LIMITED outcomes of this task in a row
     const res = isExec ? await ex.run({ home, base: cfg.exec.base, exec: cfg.exec, machine: profile.machine, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, task: row, prep,
-      priorFailures: consecutiveFailures({ runs: (state.runs || []).filter((r) => r.taskId === d.taskId) }, d.taskId, now, cfg), unassigned: isUnassigned(row), board: execBoard, publish: devImpl.publish, run: ex.tool,
+      allowLimited: limitedStreak < cfg.maxLimitedInARow, priorFailures: consecutiveFailures({ runs: (state.runs || []).filter((r) => r.taskId === d.taskId) }, d.taskId, now, cfg), unassigned: isUnassigned(row), board: execBoard, publish: devImpl.publish, run: ex.tool,
       pollMs: ex.pollMs, sleep: ex.sleep, clock: ex.clock, log: (e, data) => log(home, e, data) }) : await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken, held,
       onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
@@ -683,6 +686,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     let fallbackPause = false;
     if (!isExec && res.outcome === 'EXITED_ERROR' && reading && usageGate(reading, clockNow(), cfg)?.reason === 'LIMIT_PAUSE') res.outcome = 'LIMITED';
     else if (!isExec && res.outcome === 'EXITED_ERROR' && limitFailure({ text: runText, reading, now: clockNow(), errored: true })) { res.outcome = 'LIMITED'; fallbackPause = true; }
+    // N2: at most maxLimitedInARow LIMITED outcomes in a row per task; the next one counts as a normal failure (the exec broker got allowLimited).
+    if (res.outcome === 'LIMITED' && limitedStreak >= cfg.maxLimitedInARow) { res.outcome = 'EXITED_ERROR'; fallbackPause = false; log(home, 'LIMITED_CAP', { taskId: d.taskId, inARow: limitedStreak }); }
     // Stopped to give the owner his memory back, or by the subscription limit: not a failed try, so no retry delay (the daily per-task cap still applies).
     if (['STOPPED_LOW_MEMORY', 'EXEC_BUSY', 'EXEC_LIMITED', 'LIMITED'].includes(res.outcome)) { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
@@ -698,8 +703,16 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (!isExec && res.outFile) s2.limits = afterTrustedRun(s2.limits, reading, clockNow());
     if (fallbackPause) s2.limits = pauseUntil(s2.limits, +clockNow() + LIMIT_FALLBACK_MS);
     // A busy sandbox ran no Claude, so it reported nothing. Any other exec outcome is merged: missing or invalid usage = billing unknown.
+    const wasSticky = !!s2.limits?.billingSticky;
     if (isExec && res.outcome !== 'EXEC_BUSY') s2.limits = mergeExecUsage(s2.limits, res.usage, clockNow());
-    // EXEC_LIMITED: wait until the reset the broker found, at most 5 h ahead (an untrusted pause, M4); a limit message alone gives 5 h.
+    // N1: the sandbox showed actual paid or API use: no probe clears that, only the owner (field names only, never values).
+    if (isExec && s2.limits?.billingSticky && !wasSticky) log(home, 'EXEC_BILLING_STICKY', { taskId: d.taskId, fields: s2.limits.billingSticky });
+    if (res.outcome !== 'EXEC_BUSY') {
+      const streaks = { ...(s2.limitedStreak || {}) };
+      if (res.outcome === 'LIMITED' || res.outcome === 'EXEC_LIMITED') streaks[d.taskId] = limitedStreak + 1; else delete streaks[d.taskId];
+      s2.limitedStreak = streaks;
+    }
+    // EXEC_LIMITED: wait until the reset the broker found, at most 5 h ahead (an untrusted pause, M4); a refusal without a usable reset gives 5 h.
     if (isExec && res.outcome === 'EXEC_LIMITED') { const cap = +clockNow() + LIMIT_FALLBACK_MS; const u = Date.parse(res.until); s2.limits = pauseUntil(s2.limits, Number.isFinite(u) ? Math.min(u, cap) : cap); }
     saveState(home, s2);
     if (dev && res.outcome === 'EXITED_OK') {
