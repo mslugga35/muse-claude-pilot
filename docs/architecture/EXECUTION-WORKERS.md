@@ -69,7 +69,7 @@ exists, general tasks are no longer claimed by anyone. They wait, visible, for r
 2. **Claim → execute → artifact → review → close** as in section 5. A task is done only with an artifact commit. Self-reports never count.
 3. **Apply.** `apply-change.js --auto` creates a DRAFT PR only when (a) the review worker's APPROVE for that exact sha is recorded (fixed-form
    post from a review-worker number), and (b) the extended `eligible()` passes: no Actions secrets, environments, webhooks, self-hosted
-   runners, non-Actions status contexts, and a dated owner attestation of no host (Vercel/Cloudflare/Netlify) integration for `worker/*`.
+   runners, non-Actions status contexts, no deployments, and no host config file (vercel.json, netlify.toml, wrangler.*, .vercel) at the repo root. The approver must not be the change writer, and the board export must be under 30 minutes old.
    Otherwise the review task says an interactive session applies it. One version bump per task is allowed after a revision.
 4. **Merge/deploy.** Unchanged owner gates.
 
