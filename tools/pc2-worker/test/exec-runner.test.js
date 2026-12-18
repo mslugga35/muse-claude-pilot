@@ -327,7 +327,7 @@ test('M2/M5: out is purged first; the result folder is built privately and renam
   let r; try { r = await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, now, spawnImpl: f.spawnImpl }); } finally { fs.renameSync = realRename; }
   assert.deepEqual(ev.slice(0, 2), ['now', 'spawn']); assert.equal(r.runStartedAt, stamp.toISOString()); assert.equal(resultOf(base, id).runStartedAt, stamp.toISOString());
   assert.deepEqual(fs.readdirSync(path.join(base, 'out')).sort(), [id, `${id}.json`].sort(), 'stale entries gone');
-  const into = renames.find(([, b]) => b === path.join(base, 'out', id)); assert.ok(into, 'renamed into place'); assert.equal(into[0], path.join(base, 'work', `${id}-pub`));
+  const into = renames.find(([, b]) => b === path.join(base, 'out', id)); assert.ok(into, 'renamed into place'); assert.equal(into[0], path.join(base, 'out', `${id}.pub`), 'built inside out (inherits the broker read ACL), then renamed within out');
   assert.equal(read(base, 'out', id, 'files', 'r.md'), 'r');
 });
 
@@ -425,11 +425,11 @@ test('N1: rmQuiet unlinks a junction (also nested) without following it', () => 
   rmQuiet(d); assert.ok(!fs.existsSync(d)); untouched(out);
 });
 
-test('N1: a junction planted at work\\<id>-pub and -ref during the run is neutralised; nothing is written or deleted through it', async () => {
+test('N1: a junction planted at out\\<id>.pub and work\\<id>-ref during the run is neutralised; nothing is written or deleted through it', async () => {
   const { base, id } = layout({ src: { 'a.txt': 'one\n' } }); const out1 = sentinel(); const out2 = sentinel(); let planted = false;
   const f = fakeClaude({ onRun: ({ args, opts }) => {
     const wk = path.dirname(opts.cwd);
-    planted = junction(out1, path.join(wk, `${id}-pub`)) && junction(out2, path.join(wk, `${id}-ref`));
+    planted = junction(out1, path.join(path.dirname(wk), 'out', `${id}.pub`)) && junction(out2, path.join(wk, `${id}-ref`));
     fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'two\n'); fs.writeFileSync(path.join(outDirOf(args), 'r.md'), 'r');
   } });
   const r = await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
