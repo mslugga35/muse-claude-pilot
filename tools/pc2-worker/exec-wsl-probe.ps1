@@ -18,7 +18,7 @@ function Get-WslProbeSet([string]$System32, [string]$PackageDir) {
   $t = @()
   foreach ($x in @(@('stub', 'wsl.exe', '--status'), @('wslhost', 'wslhost.exe', '--status'), @('bash', 'bash.exe', '-c true'))) { $p = Join-Path $System32 $x[1]; if (Test-Path -LiteralPath $p) { $t += @{ Tag = $x[0]; Path = $p; Args = $x[2] } } }
   if ($PackageDir) { foreach ($x in @(@('package', 'wsl.exe', '--status'), @('pkghost', 'wslhost.exe', '--status'))) { $p = Join-Path $PackageDir $x[1]; if (Test-Path -LiteralPath $p) { $t += @{ Tag = $x[0]; Path = $p; Args = $x[2] } } } }
-  return , $t
+  return $t   # flat: the caller wraps in @() (PR #75 bug class)
 }
 function Test-WslOne([string]$Tag, [string]$Exe, [string]$Arguments) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo $Exe
@@ -54,7 +54,7 @@ function Get-WslClsids([string[]]$AppIds) {
   $r = New-Object System.Collections.Generic.List[string]
   $root = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Classes\CLSID')
   if ($root) { foreach ($n in $root.GetSubKeyNames()) { $k = $root.OpenSubKey($n); if ($k) { $a = $k.GetValue('AppID'); $k.Close(); if ($a -and ($AppIds -contains "$a")) { $r.Add($n) } } }; $root.Close() }
-  return , @($r)
+  return $r.ToArray()   # flat: the caller wraps in @() (PR #75 bug class)
 }
 function Copy-RegKeyTree($Src, $Dst) {
   foreach ($v in $Src.GetValueNames()) { $Dst.SetValue($v, $Src.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames), $Src.GetValueKind($v)) }
