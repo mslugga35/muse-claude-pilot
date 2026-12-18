@@ -207,6 +207,8 @@ try {
   Step 'Checks before any change (links in the way)'
   Assert-NoReparse
   Write-Host '  no reparse point on any path'
+  # The BlockFile is checked here too (owner, ACL, folders, content), so a dry run shows a refusal before any change is made.
+  Write-Host "  BlockFile accepted: $(@(Get-ExecNetList).Count) owner address range(s) to block"
   $wslIds = @(Find-WslAppIds)
   if ($wslIds.Count) { Write-Host "  WSL service AppID(s) found: $($wslIds -join ', ')" }
   elseif (Test-Path -LiteralPath (Join-Path $sys 'wsl.exe')) { throw 'REFUSED, nothing was changed: wsl.exe exists but no AppID with LocalService WSLService or LxssManager was found, so WSL cannot be denied per account.' }
@@ -227,20 +229,20 @@ try {
   Set-SafeOwners
   Invoke-AclStep @($parent, '/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-545:(RX)', '/Q')
   $done.Add("parent ACL of $parent (admin/SYSTEM write only)")
-  $X = '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F'; $own = '*S-1-3-4:(OI)(CI)(RC)'
+  $adminGrants = '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F'; $own = '*S-1-3-4:(OI)(CI)(RC)'
   # The install folder and its setup folder exist (admins only) BEFORE the account, so its SID can be recorded at once.
   Apply 'make the install folder and its setup folder' { foreach ($x in $base, "$base\setup") { New-Item -ItemType Directory -Force -Path $x | Out-Null } }
   Assert-NoReparse
   Set-SafeOwners
-  Invoke-AclStep (@($base, '/inheritance:r', '/grant:r') + $X + @('/Q'))
-  Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $X + @('/Q'))
+  Invoke-AclStep (@($base, '/inheritance:r', '/grant:r') + $adminGrants + @('/Q'))
+  Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $adminGrants + @('/Q'))
 
   Step "Account $user"
   # An account from an earlier setup: removed with its tasks, its WSL changes (restored from the backup) and its network filters.
   $oldSids = @(Get-RecordedSids)
   if ($exec) { Remove-Exec }
   Apply 'restore the WSL COM permissions changed by an earlier setup' { [void](Restore-WslComDeny $comBackup) }
-  foreach ($x in $oldSids) { Apply "remove the network filters of the earlier account $x" { Remove-ExecNet $x } }
+  foreach ($oldSid in $oldSids) { Apply "remove the network filters of the earlier account $oldSid" { Remove-ExecNet $oldSid } }
   $sid = 'S-1-5-21-DRYRUN-EXEC'
   Apply "make the standard account $user (disabled, random password in memory only)" {
     $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
@@ -273,13 +275,13 @@ try {
   Apply 'make app, in, out, work, setup' { foreach ($d in $base, $app, "$base\in", "$base\out", "$base\work", "$base\setup") { New-Item -ItemType Directory -Force -Path $d | Out-Null } }
   Assert-NoReparse   # again, right before the ACLs: the folders now exist
   Set-SafeOwners
-  $S = "*$sid"; $W = "*$wsid"
-  Invoke-AclStep (@($base, '/inheritance:r', '/grant:r') + $X + @("${S}:(RX)", "${W}:(RX)", '/Q'))
-  Invoke-AclStep (@($app, '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)RX", $own, '/Q'))
-  Invoke-AclStep (@("$base\in", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)RX", "${W}:(RX,WD,AD)", "${W}:(OI)(CI)(IO)(M)", $own, '/Q'))
-  Invoke-AclStep (@("$base\out", '/inheritance:r', '/grant:r') + $X + @("${S}:(RX,WD,AD)", "${S}:(OI)(CI)(IO)(M)", "${W}:(OI)(CI)RX", '/Q'))
-  Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)RX", $own, '/Q'))   # passed.txt: admins write, the account reads
-  Invoke-AclStep (@("$base\work", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)M", '/Q'))
+  $execGrant = "*$sid"; $brokerGrant = "*$wsid"
+  Invoke-AclStep (@($base, '/inheritance:r', '/grant:r') + $adminGrants + @("${execGrant}:(RX)", "${brokerGrant}:(RX)", '/Q'))
+  Invoke-AclStep (@($app, '/inheritance:r', '/grant:r') + $adminGrants + @("${execGrant}:(OI)(CI)RX", $own, '/Q'))
+  Invoke-AclStep (@("$base\in", '/inheritance:r', '/grant:r') + $adminGrants + @("${execGrant}:(OI)(CI)RX", "${brokerGrant}:(RX,WD,AD)", "${brokerGrant}:(OI)(CI)(IO)(M)", $own, '/Q'))
+  Invoke-AclStep (@("$base\out", '/inheritance:r', '/grant:r') + $adminGrants + @("${execGrant}:(RX,WD,AD)", "${execGrant}:(OI)(CI)(IO)(M)", "${brokerGrant}:(OI)(CI)RX", '/Q'))
+  Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $adminGrants + @("${execGrant}:(OI)(CI)RX", $own, '/Q'))   # passed.txt: admins write, the account reads
+  Invoke-AclStep (@("$base\work", '/inheritance:r', '/grant:r') + $adminGrants + @("${execGrant}:(OI)(CI)M", '/Q'))
   $done.Add("folders in $base")
   Apply 'back up the WSL service COM permissions, then put a deny for the account in front of both' { Set-WslComDeny $script:sid $comBackup }
   $done.Add("WSL COM deny (originals in $comBackup)")
