@@ -646,10 +646,10 @@ test('token check verdict: OK only for a working call on the subscription with e
 
 test('a failed token check deletes the stored token; setup words a limit differently from a bad token', () => {
   const C = code(CHILD);
-  assert.match(C, /if \(\$verdict -ne 'OK'\) \{ Remove-Item -LiteralPath \$file -Force/);
+  assert.match(C, /finally \{[\s\S]{0,160}if \(\$verdict -ne 'OK'\) \{ Remove-Item -LiteralPath \$file -Force/);
   assert.ok(C.indexOf("Remove-Item -LiteralPath $file") < C.indexOf('[Console]::Out.WriteLine("TOKEN-CHECK $verdict")'), 'deleted before the verdict is reported');
   assert.match(C, /\$p\.Kill\(\); \$null = \$p\.WaitForExit\(10000\)/);
-  assert.match(SC, /if \(\$check -eq 'TOKEN-CHECK FAIL limit-reached'\) \{ throw 'the token check hit the subscription''s usage limit/);
+  assert.match(SC, /if \(\$check -eq 'TOKEN-CHECK FAIL limit-reached'\) \{ throw 'the token check hit the subscription''s usage limit, so the token could not be proven and was not kept/);
 });
 
 // Evidence 2026-12-18: the REAL claude.exe with a fake token (cannot sign in, cannot bill) under the check's empty environment starts

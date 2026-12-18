@@ -84,9 +84,12 @@ try {
   [Console]::Out.WriteLine("TOKENFILE=$file")
   [Console]::Out.WriteLine('TOKEN-STORED')
   if ($ClaudeExe) {
-    $verdict = Invoke-TokenCheck $ClaudeExe $v
-    # A token that failed the check is not kept: the runner can never start with it.
-    if ($verdict -ne 'OK') { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    $verdict = 'FAIL no-answer'
+    try { $verdict = Invoke-TokenCheck $ClaudeExe $v }
+    finally {
+      # Only a token that PASSED is kept: a failed, crashed or killed check leaves nothing on disk.
+      if ($verdict -ne 'OK') { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    }
     [Console]::Out.WriteLine("TOKEN-CHECK $verdict")
   }
   $v = $null

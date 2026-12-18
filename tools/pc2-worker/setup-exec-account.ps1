@@ -377,7 +377,7 @@ try {
         if (-not $script:tokenFile) { throw 'the token step did not report where it stored the token' }
         # The token must WORK, on the subscription, with paid extra usage off; anything else stops here and the task stays off.
         $check = ($outLines | Where-Object { $_ -like 'TOKEN-CHECK *' } | Select-Object -Last 1)
-        if ($check -eq 'TOKEN-CHECK FAIL limit-reached') { throw 'the token check hit the subscription''s usage limit (the token itself may be fine): run again with -ClaudeToken after the limit resets.' }
+        if ($check -eq 'TOKEN-CHECK FAIL limit-reached') { throw 'the token check hit the subscription''s usage limit, so the token could not be proven and was not kept: after the limit resets, run again with -ClaudeToken (no need to revoke it).' }
         if ($check -ne 'TOKEN-CHECK OK') { throw "the token check failed: $(if ($check) { $check.Substring(12) } else { 'no answer' }). Revoke this token at claude.ai/settings/claude-code and run again with -ClaudeToken." }
         Write-Host '  TOKEN-CHECK OK: the token works, as the account, on the subscription, with paid extra usage off.' -ForegroundColor Green
       } finally { $tok = $null; Disable-LocalUser $user }
