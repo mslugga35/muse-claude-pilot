@@ -1,0 +1,82 @@
+# P0-1218 Phase B: broker ⇄ sandbox contract (v1, lead-defined; both sides build against this)
+
+Owner-approved scope: OWNER-DECISIONS v142, 2026-12-18 ~8:40 ET (board task wu2i3r).
+Roles: BROKER = the existing worker process (Windows user museops-<pc>, holds every key). SANDBOX = museops-<pc>x, a keyless account whose only
+secret is its own DPAPI-encrypted Claude token; started by task MuseOps-<PC>Exec (LogonType Password, on demand; the broker may START it only).
+Base folder: C:\ProgramData\MuseOps\<PC>-exec\ with app\ (code, admin-only write), in\ (broker write, sandbox read), out\ (sandbox write,
+broker read), work\ (sandbox only). Config: the admin-only config.json gains `"exec": { "enabled": true, "base": "...\\<PC>-exec", "task":
+"MuseOps-<PC>Exec", "limitMinutes": 45, "budgetUsd": 5 }`. Missing or disabled = exec is off (fail closed).
+
+## Board routing (broker side)
+- Exec role board name: exactly `Exec Worker PC1` / `Exec Worker PC2` (harness-names.json `machines.<PC>.exec`). Exact match only, no variants.
+  The REVIEW role must never match an exec name (today "Exec Worker PC1" would be a 'variant' via tag + "worker": fix that).
+- Kind: title starts `[EXEC] ` → kind 'exec'. The exec role takes ONLY kind exec, addressed to its exact name (or unassigned + `[EXEC]`),
+  with the same trust filters as today, and is never offered review/dev/general tasks. Refusal reasons: EXEC_NOT_INSTALLED (exec off), plus the existing ones.
+- Interactive-only title marker, employer isolation: unchanged, they apply first.
+
+## Job (broker → sandbox): in\<id>\
+- `job.json` (written as job.tmp, then renamed): `{ "taskId": "<6 a-z0-9>", "nonce": "<32 hex>", "title": "...", "details": "...", "repo": "<listed repo or ''>",
+  "limitMinutes": 45, "budgetUsd": 5, "createdAt": "<ISO>" }`. title/details are the board text, untrusted.
+- `src\` (only when the task names exactly one listed repo): the broker's fresh shallow copy, files only (git checkout-index), no .git, no credentials.
+
+## Result (sandbox → broker): out\<id>\ then out\<id>.json LAST (written .tmp, then renamed)
+- `out\<id>\summary.md`: at most 8 KB, what was done, for the RESULT post.
+- `out\<id>\files\**`: artifacts. Text extensions only (.md .txt .json .csv .log .html .js .ts .py .ps1 .sh .yml .yaml .xml .sql .css),
+  at most 60 files and 1 MB in total, no links.
+- `out\<id>\change.patch`: only when src\ existed. A unified diff (git diff --no-color --binary is NOT allowed: text only) of the work copy vs src.
+- `out\<id>.json`: `{ "taskId", "nonce" (echo), "status": "DONE"|"BLOCKED"|"FAILED"|"TIMED_OUT"|"ERROR", "reason": "<=200 chars", "seconds", "files": ["rel", ...], "hasPatch": bool }`.
+  BLOCKED = the task needs owner credentials, production or anything outside the scope (the reason names it, `needs: ...`).
+
+## Broker after the result
+1. Validate: nonce match, the size and extension caps, no links, `looksSecret` on every file → any failure = status ERROR, nothing published.
+2. Publish to the private repo mslugga35/worker-changes with the existing key, on ref `results/<pc>/<id>` (NOT `pc[12]/<id>`, which apply --auto reads):
+   summary.md + files/. If hasPatch: ALSO the existing dev publish of change.patch on `pc<n>/<id>` (`<repo>.patch`), so the existing review +
+   apply chain handles code.
+3. Board: write the outbox entry itself (the existing deliverOutbox posts + closes with the claim token). DONE → close with the artifact link(s).
+   BLOCKED → block with the `needs:` note and add one triage task for Muse. FAILED/TIMED_OUT/ERROR → retry once on a later check; a 2nd failure blocks + Muse triage.
+4. Review task: for `[EXEC]` with a patch → the existing review task. Results-only tasks → a review task only when the task text asks for review.
+5. Liveness vs progress: the broker writes `progress.json` (taskId, step, at) at each step; a stale step with a fresh beat = HUNG (log + daily report).
+
+## Sandbox runner (museops-<pc>x): app\run-exec.ps1 → app\exec-runner.js
+1. Reset env: PATH from machine scope only, no NODE_OPTIONS/NODE_PATH/PSModulePath from user scope; absolute node and claude paths from app\exec.json.
+2. Refuse to run when `networkClosed()` (suite-runner.js) is false → result ERROR "network open".
+3. Clean its own leftovers first (reuse suite-runner `leftoversScript` pattern with its own task name).
+4. Take the oldest waiting job (nonce not answered yet). Copy src\ → work\<id>\ (plain copy, no links) and `git init` + commit there to diff later.
+5. Decrypt its own Claude token (DPAPI CurrentUser) into the child env only. Fresh CLAUDE_CONFIG_DIR = work\<id>\.claude-config.
+6. Run `claude -p <prompt> --permission-mode default --tools Bash,Read,Glob,Grep,Edit,Write,WebFetch,WebSearch --allowedTools Bash,Read,Glob,Grep,Edit,Write,WebFetch,WebSearch
+   --max-budget-usd <budget> --setting-sources ''` (no user settings, no MCP), cwd work\<id>\, in a job object (memory and process caps), killed at limitMinutes.
+   The prompt has an untrusted-data header, the task text, and the output rules (write files to the out folder, write summary.md, end with STATUS DONE/BLOCKED + needs).
+7. After: produce change.patch (text diff vs the initial commit) when src existed; enforce the caps; write out\<id>.json last. Clean leftovers again.
+
+## Broker implementation notes (B4a, binding for both sides)
+- **Board key:** no new key. The exec role claims, posts and closes with the EXISTING worker key (owner scope: "all board/GitHub/publish actions
+  via the existing worker as broker"). An optional `creds\crosswalk-exec-key.bin` is used instead when present. Exec posts carry `[EXEC PC1]` /
+  `[EXEC PC2]`: results as `[HARNESS PCn] <status> <id> - [EXEC PCn] ...`, notices as `[ACK PCn] [EXEC PCn] <id>: ...`. With the shared key the
+  posts come from a HARNESS_NUMBERS number with a worker label, so the worker never reads them as feedback (tested).
+- **Exec outbox:** the broker writes results to `<worker home>\outbox-exec\<id>.json` (parseOutbox shape); the existing deliverOutbox posts
+  and closes/blocks them with the worker's claim record.
+- **Not answered yet, never ERROR:** the broker cannot delete `out\` (sandbox-owned), so an `out\<id>.json` from an earlier job of the same
+  task stays there until the runner replaces it. A result counts only when `nonce` matches AND `runStartedAt` (ISO, Z, written by the runner
+  before it spawns claude) is at or after the time the broker wrote that job's `job.json` (kept in `progress.json` as `jobAt`). Otherwise
+  the broker keeps waiting until limit + 5 min (TIMED_OUT).
+- **Result fields:** `stats` and any other unknown field are ignored (stats tool counts are logged). The result file may be up to 16 KB.
+- **looksSecret on a patch:** added lines (and file names) only; context lines are the project's own text and trip the random-string rule.
+  `changeProblem` re-checks the patch when the existing dev publish saves it.
+- **Protected names:** the broker rejects the WHOLE result (ERROR) when any `files\` path fails `forbiddenPath` (`.env*`, `CLAUDE.md`,
+  `.github`, `.git`, `node_modules`, ...). The runner must DROP such files (and say so in `reason`) instead of copying them.
+- **Health precheck:** before any exec task can be claimed: `base`, `in\` (writable: probe file) and `out\` (readable) are real folders and
+  `schtasks /Query /TN \<task>` succeeds. Otherwise exec is off for that check (EXEC_NOT_INSTALLED, logged at most hourly). Never claim-then-fail.
+- **Failures:** first FAILED/TIMED_OUT/ERROR = nothing posted, the claim is released only for a shared-queue task (release drops an assignee),
+  retried once under the normal backoff. Second failure in a row = BLOCKED via the outbox + one Muse triage task (idempotent by title).
+- **Approvals export for apply (B2):** at most every 5 min, when `C:\ProgramData\MuseOps\<PC>-apply` exists (sibling of the worker's config
+  folder), the broker writes `board-posts.json` atomically: `{ exportedAt, posts: [{ id, via_number, when, text }] }`, newest first, at most
+  500 in all, posts whose first line is exactly `Position APPROVE <40-hex sha> <6-char id>`, or that contain `REVISION REQUIRED` and a 6-char id,
+  or that contain `blob/<40-hex sha>/` (the writer posts: "Change for <repo> saved for review", an exec result with its patch link in the
+  first line), so apply can tell the patch writer and a same-PC reviewer never approves its own PC's patch.
+  `via_number` is the board's own field.
+- **One job at a time; the broker owns in\:** the runner purges `out\` before each job, so the broker keeps exactly one job in `in\`: before
+  writing a job it removes every other entry there (a job left by a crashed check), and it deletes `in\<id>\` (job.json + src) as soon as it
+  has consumed that job's result or given up on it (timeout, schtasks error, rejected result).
+- **No-follow reads (runner review N1):** every path the sandbox wrote is lstat-ed first: `out\`, `out\<id>.json`, `out\<id>\`, every
+  subfolder and file. Any symlink or junction, any file with nlink > 1, or a file whose fd fstat (dev, ino, size, nlink) differs from its lstat
+  = the result is ERROR at once and nothing is published. An oversized `out\<id>.json` is ERROR too (not "waiting").

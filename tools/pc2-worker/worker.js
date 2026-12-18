@@ -15,11 +15,11 @@ import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
 import { runTests } from './suite-client.js';
-import { prepareExec, runExec, execOutboxDir } from './exec-broker.js';
+import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals } from './exec-broker.js';
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures } from './lib.js';
+import { WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -72,8 +72,9 @@ function loadCfg(home, profile, env = process.env) {
   // Profile wins over config.json for its own fields (incl. machine, which the assignee-name matcher needs).
   // A dedicated identity runs reviews only (owner v52); config.json cannot change that.
   const reviewOnly = !!process.env.CROSSWALK_WORKER_KEY;
-  // Execution role (P0-1218 Phase B): only for a dedicated identity, with its own exec board key, and a valid admin-only exec object. Else off.
-  const exec = reviewOnly && env.CROSSWALK_EXEC_KEY ? execConfig(over.exec, profile.machine) : null;
+  // Execution role (P0-1218 Phase B): only for a dedicated identity with a valid admin-only exec object. Else off. It uses the worker's own
+  // board key (owner scope: no new key); a separate exec key is optional (CROSSWALK_EXEC_KEY, run-worker.ps1 loads it only if one exists).
+  const exec = reviewOnly ? execConfig(over.exec, profile.machine) : null;
   return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec };
 }
 
@@ -427,10 +428,13 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
 
 export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {} } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
-  const cfg = loadCfg(home, profile, env);
-  const ex = { prepare: prepareExec, run: runExec, tool: gitTool, pollMs: 5000, ...execImpl };
-  // The exec role's own board key (claims, notices, results and triage of [EXEC] tasks); the review role keeps the poller key.
-  const execBoard = () => devImpl.board({ key: env.CROSSWALK_EXEC_KEY, fetchImpl });
+  let cfg = loadCfg(home, profile, env);
+  const ex = { prepare: prepareExec, run: runExec, health: execHealth, tool: gitTool, pollMs: 5000, approvals: exportApprovals,
+    // apply's folder is the sibling of the read-only config folder (C:\ProgramData\MuseOps\<PC> -> <PC>-apply); none without a dedicated identity,
+    // so a test or an owner-run worker never writes the real file.
+    applyDir: process.env.MUSE_WORKER_CONFIG_DIR ? path.join(path.dirname(process.env.MUSE_WORKER_CONFIG_DIR), `${profile.machine}-apply`) : '', ...execImpl };
+  // The exec role's board key: the worker's own (owner scope), or an optional separate exec key when one is installed.
+  const execBoard = () => devImpl.board({ key: env.CROSSWALK_EXEC_KEY || env.CROSSWALK_POLLER_KEY, fetchImpl });
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
   if (cfg.reviewOnly) try { await devImpl.key?.({ home, machine: profile.machine }); } catch { /* development waits; reviews go on */ }
   // Lock held for the whole run, so two runs can never overlap. Stale only after the longer of the run timeout and the
@@ -448,8 +452,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   const deliver = async (rows) => {
     if (!cfg.reviewOnly || running || dryRun || paused || !env.CROSSWALK_POLLER_KEY) return; // a pause means nothing goes out
     try { await deliverOutbox({ home, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }), machine: profile.machine, now, rows, otherIds: boardIds, self: WORKER_VIA[profile.machine] }); } catch (e) { log(home, 'OUTBOX_ERROR', { error: String(e.message).slice(0, 80) }); }
-    // Exec results go out with the exec key, also after exec was switched off (a written result is never dropped).
-    if (env.CROSSWALK_EXEC_KEY) try { await deliverOutbox({ home, dir: execOutboxDir(home), board: execBoard, machine: profile.machine, now, rows, otherIds: boardIds, self: WORKER_VIA[profile.machine] }); } catch (e) { log(home, 'OUTBOX_ERROR', { error: String(e.message).slice(0, 80), role: 'exec' }); }
+    // Exec results go out with the exec role's key, also after exec was switched off (a written result is never dropped).
+    try { await deliverOutbox({ home, dir: execOutboxDir(home), board: execBoard, machine: profile.machine, now, rows, otherIds: boardIds, self: WORKER_VIA[profile.machine] }); } catch (e) { log(home, 'OUTBOX_ERROR', { error: String(e.message).slice(0, 80), role: 'exec' }); }
   };
   try {
     if (!paused && !running) {
@@ -482,6 +486,25 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           const p = dailyPost({ ...usage.today, generatedAt: usage.generatedAt }, profile.machine);
           if (await postDaily({ key: env.CROSSWALK_POLLER_KEY, fetchImpl, machine: profile.machine, date: clock.date, ...p })) { state.dailyPosted = clock.date; saveState(home, state); log(home, 'DAILY_POST', { date: clock.date }); }
         } catch (e) { log(home, 'DAILY_POST_FAILED', { error: String(e.message).slice(0, 100) }); }
+      }
+    }
+    // Approvals export for apply (B2): at most every 5 minutes, only where apply is installed (its folder exists). Never blocks task work.
+    if (cfg.reviewOnly && !paused && !running && !dryRun && ex.applyDir && fs.existsSync(ex.applyDir)) {
+      if (!(now - Date.parse(state.approvalsAt || 0) < 5 * 60000)) {
+        try {
+          const rows = boardRows && boardRows.length ? boardRows : await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).boardRows(POLLER.crosswalk, 3);
+          const r = ex.approvals({ dir: ex.applyDir, rows, now });
+          state.approvalsAt = now.toISOString(); saveState(home, state); log(home, 'APPROVALS_EXPORT', { outcome: r }); // the same object the run path saves later
+        } catch (e) { log(home, 'APPROVALS_EXPORT', { outcome: 'FAILED', error: String(e.message).slice(0, 80) }); }
+      }
+    }
+    // Exec health BEFORE any exec task can be picked (never claim-then-fail): folders and the sandbox task. Unhealthy = exec is off for this
+    // check, its tasks are refused EXEC_NOT_INSTALLED, and the reason is logged at most once an hour.
+    if (cfg.exec && !dryRun && execTasks(openRows, cfg).length) {
+      const h = await ex.health({ base: cfg.exec.base, task: cfg.exec.task, run: ex.tool }).catch(() => ({ ok: false, why: 'health check failed' }));
+      if (!h.ok) {
+        cfg = { ...cfg, exec: null };
+        if (!(now - Date.parse(state.execHealthLoggedAt || 0) < 3600000)) { log(home, 'EXEC_NOT_INSTALLED', { why: h.why }); state.execHealthLoggedAt = now.toISOString(); saveState(home, state); }
       }
     }
     if (cfg.reviewOnly && openRows.length) {
@@ -768,7 +791,7 @@ export function runNotices({ board, home, machine, taskId, startedAt, everyMs, r
   const who = role === 'exec' ? 'exec run (role exec) ' : ''; // the exec role's notices say so; the review role's text is unchanged
   const run = String(startedAt);
   const say = async (kind, text, key = run) => {
-    try { if (!(await (await board()).postNotice({ kind, machine, taskId, run: key, text }))) throw new Error('refused'); } catch (e) { log(home, 'NOTICE_FAILED', { taskId, kind, error: String(e.message).slice(0, 80) }); }
+    try { if (!(await (await board()).postNotice({ kind, machine, taskId, run: key, text, ...(role ? { role } : {}) }))) throw new Error('refused'); } catch (e) { log(home, 'NOTICE_FAILED', { taskId, kind, error: String(e.message).slice(0, 80) }); }
   };
   const minutes = () => Math.round((Date.now() - startedAt) / 60000);
   let n = 0;

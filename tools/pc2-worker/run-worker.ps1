@@ -42,7 +42,7 @@ try {
     $env:CROSSWALK_POLLER_KEY = & $sec 'crosswalk-key'
     $env:CROSSWALK_WORKER_KEY = $env:CROSSWALK_POLLER_KEY
     $env:CLAUDE_CODE_OAUTH_TOKEN = & $sec 'claude-token'
-    # Execution role (P0-1218 Phase B): its own board key, used by the broker only. No file = exec stays off (worker.js loadCfg).
+    # Execution role (P0-1218 Phase B): OPTIONAL separate board key for the broker. Without it the exec role uses the worker key above.
     if (Test-Path (Join-Path $own 'crosswalk-exec-key.bin')) { $env:CROSSWALK_EXEC_KEY = & $sec 'crosswalk-exec-key' }
     # Read-only config + instructions live next to the code (C:\ProgramData\MuseOps\<PC>), not in the writable profile.
     $cfgDir = Split-Path $PSScriptRoot -Parent

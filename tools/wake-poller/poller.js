@@ -219,9 +219,10 @@ export class Crosswalk {
   }
 
   /** Pickup, progress and end notices of a run. Board, marker, link and key are fixed here; addressed to nobody, so they wake nobody. */
-  async postNotice({ kind, machine, taskId, run, text }) {
+  async postNotice({ kind, machine, taskId, run, text, role = '' }) {
     if (!['ACK', 'PROGRESS', 'ENDED'].includes(kind) || !/^PC\d{1,2}$/.test(machine) || !/^[a-z0-9]{6}$/.test(taskId) || !/^[\w-]{1,40}$/.test(run)) return false;
-    const brief = `[${kind} ${machine}] ${taskId}: ${String(text).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300)}`;
+    // The exec role shares the worker's key (owner scope P0-1218): its notices carry [EXEC PCn] after the fixed marker, so they stay worker notices.
+    const brief = `[${kind} ${machine}] ${role === 'exec' ? `[EXEC ${machine}] ` : ''}${taskId}: ${String(text).replace(/[^\w .,:;()/%+-]/g, '').slice(0, 300)}`;
     const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief, body: 'Posted by the worker itself, not by the AI run.', fyi: true, task: taskId, idempotency_key: `worker-${machine}-${taskId}-${run}-${kind.toLowerCase()}` } });
     return !r?.isError;
   }

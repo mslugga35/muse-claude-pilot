@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { prepareExec, readExecResult, validateExecResult, runExec, writeExecOutbox, execOutboxDir, execRepo, EXEC_LIMITS } from '../exec-broker.js';
+import { prepareExec, readExecResult, validateExecResult, runExec, writeExecOutbox, execOutboxDir, execRepo, EXEC_LIMITS, execHealth, approvalPosts, exportApprovals, APPROVALS_MAX, readPlain } from '../exec-broker.js';
 import { publishResults } from '../dev-run.js';
 import { parseOutbox } from '../isolation.js';
-import { resolveProfile } from '../lib.js';
+import { resolveProfile, boardSkip, lastFeedbackAt, HARNESS_NUMBERS } from '../lib.js';
 import { checkOnce, runNotices } from '../worker.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
 
@@ -27,7 +27,8 @@ function answer(base, raw, { summary, files = {}, patch, extra = {} } = {}) {
   for (const [rel, c] of Object.entries(extra)) fs.writeFileSync(path.join(dir, rel), c);
   fs.writeFileSync(path.join(base, 'out', `${raw.taskId || ID}.json`), JSON.stringify(raw));
 }
-const ok = (o = {}) => ({ taskId: ID, nonce: NONCE, status: 'DONE', reason: '', seconds: 12, files: [], hasPatch: false, ...o });
+const JOB_AT = Date.parse('2026-12-18T15:00:00.000Z'); const RUN_AT = '2026-12-18T15:00:01.000Z';
+const ok = (o = {}) => ({ taskId: ID, nonce: NONCE, runStartedAt: RUN_AT, status: 'DONE', reason: '', seconds: 12, files: [], hasPatch: false, ...o });
 const PATCH = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\n';
 /** Fake git/schtasks: records every call; checkout-index writes one file; rev-parse gives a sha; schtasks runs the fake sandbox. */
 function fakeTool({ onSchtasks, emptyCheckout = false, failSchtasks = false } = {}) {
@@ -59,14 +60,15 @@ const outbox = (home) => { try { return JSON.parse(fs.readFileSync(path.join(exe
 test('job.json is written per the contract: exact fields, a 32-hex nonce, renamed from job.tmp; no src\\ when no repo is named', async () => {
   const base = sandbox(); const home = tmp(); const t = fakeTool();
   const p = await prepareExec({ home, workDir: tmp(), base, taskId: ID, task: { title: '[EXEC] write a report', details: 'no repo here' }, repos: ['x'], machine: 'PC1', exec: EXEC,
-    prepare: async () => { throw new Error('no clone without a repo'); }, run: t.run, now: new Date('2026-12-18T15:00:00Z') });
+    prepare: async () => { throw new Error('no clone without a repo'); }, run: t.run, clock: () => JOB_AT });
   const dir = path.join(base, 'in', ID);
   assert.deepEqual(fs.readdirSync(dir), ['job.json'], 'no job.tmp left, no src');
   const j = JSON.parse(fs.readFileSync(path.join(dir, 'job.json'), 'utf8'));
   assert.deepEqual(Object.keys(j), ['taskId', 'nonce', 'title', 'details', 'repo', 'limitMinutes', 'budgetUsd', 'createdAt']);
   assert.match(j.nonce, /^[0-9a-f]{32}$/);
   assert.deepEqual([j.taskId, j.title, j.details, j.repo, j.limitMinutes, j.budgetUsd, j.createdAt], [ID, '[EXEC] write a report', 'no repo here', '', 45, 5, '2026-12-18T15:00:00.000Z']);
-  assert.equal(p.nonce, j.nonce); assert.equal(p.clone, null);
+  assert.equal(p.nonce, j.nonce); assert.equal(p.clone, null); assert.equal(p.jobAt, JOB_AT);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'exec', 'progress.json'), 'utf8')).jobAt, '2026-12-18T15:00:00.000Z', 'the job time is kept in progress.json');
   const q = await prepareExec({ home, workDir: tmp(), base, taskId: ID, task: { title: '[EXEC] again' }, repos: ['x'], machine: 'PC1', exec: EXEC, prepare: async () => null, run: t.run });
   assert.notEqual(q.nonce, p.nonce, 'every job a new nonce');
 });
@@ -87,6 +89,29 @@ test('src\\ only when exactly one listed repo is named: the broker\'s own clone 
   assert.equal(execRepo({ title: '[EXEC] a', details: 'mslugga35/x' }, ['x']), 'x');
 });
 
+test('exactly one job waits: prepareExec clears every other entry in in\\ (a job left by a crashed check) before writing its own', async () => {
+  const base = sandbox();
+  for (const id of ['old111', 'old222']) { fs.mkdirSync(path.join(base, 'in', id, 'src'), { recursive: true }); fs.writeFileSync(path.join(base, 'in', id, 'job.json'), '{}'); }
+  fs.writeFileSync(path.join(base, 'in', 'stray.tmp'), 'x');
+  await prepareExec({ home: tmp(), workDir: tmp(), base, taskId: ID, task: { title: '[EXEC] a' }, repos: [], machine: 'PC1', exec: EXEC, prepare: async () => null, run: fakeTool().run });
+  assert.deepEqual(fs.readdirSync(path.join(base, 'in')), [ID]);
+});
+
+test('in\\<id>\\ (job.json + src) is deleted once the result is consumed, and when the broker gives up (timeout, ERROR, rejected result)', async () => {
+  const cases = [
+    ['DONE consumed', { raw: ok(), out: { summary: 's' } }],
+    ['BLOCKED consumed', { raw: ok({ status: 'BLOCKED', reason: 'needs: x' }) }],
+    ['FAILED consumed', { raw: ok({ status: 'FAILED', reason: 'x' }) }],
+    ['timeout', { raw: null, clock: (() => { let n = 0; return () => { n += 60000; return n; }; })() }],
+    ['schtasks error', { raw: ok(), failSchtasks: true }],
+    ['rejected result', { raw: ok({ files: ['a.exe'] }), out: { files: { 'a.exe': 'MZ' } } }],
+  ];
+  for (const [why, o] of cases) {
+    const r = await exec(o);
+    assert.deepEqual(fs.readdirSync(path.join(r.base, 'in')), [], why);
+  }
+});
+
 test('no in\\ folder = exec not installed; a bad id or machine is refused before anything is written', async () => {
   const opts = { home: tmp(), workDir: tmp(), task: { title: '[EXEC] a' }, repos: [], exec: EXEC, prepare: async () => null, run: fakeTool().run };
   await assert.rejects(prepareExec({ ...opts, base: tmp(), taskId: ID, machine: 'PC1' }), /exec not installed/);
@@ -98,25 +123,37 @@ test('no in\\ folder = exec not installed; a bad id or machine is refused before
 test('a result with another nonce answers an earlier job: not an answer yet; the matching one is', () => {
   const base = sandbox(); const f = path.join(base, 'out', `${ID}.json`);
   answer(base, ok({ nonce: '0'.repeat(32) }));
-  assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE }), null);
+  assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE, jobAt: JOB_AT }), null);
   answer(base, ok());
-  assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE }).status, 'DONE');
+  assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE, jobAt: JOB_AT }).status, 'DONE');
   fs.writeFileSync(f, JSON.stringify({ ...ok(), pad: 'x'.repeat(EXEC_LIMITS.result) }));
-  assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE }), null, 'oversized');
+  assert.deepEqual(readExecResult(f, { taskId: ID, nonce: NONCE, jobAt: JOB_AT }), { unsafe: 'a file over its size limit' }, 'oversized = refused at once, not waited for');
+});
+
+test('runStartedAt: a run started before this job was written, or without a valid time, is not an answer yet, even with the right nonce', () => {
+  const base = sandbox(); const f = path.join(base, 'out', `${ID}.json`);
+  for (const [why, at] of [['earlier run', '2026-12-18T14:59:59.999Z'], ['missing', undefined], ['no zone', '2026-12-18T15:00:01'], ['not a time', 'soon'], ['number', JOB_AT + 5]]) {
+    answer(base, ok({ runStartedAt: at }));
+    assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE, jobAt: JOB_AT }), null, why);
+    assert.equal(validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ runStartedAt: at }), env: {} }).ok, false, why);
+  }
+  answer(base, ok({ runStartedAt: '2026-12-18T15:00:00.000Z' }));
+  assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE, jobAt: JOB_AT }).status, 'DONE', 'the same millisecond counts');
+  assert.equal(readExecResult(f, { taskId: ID, nonce: NONCE }), null, 'no job time = never an answer');
 });
 
 test('validation accepts a good result, the runner\'s stats and unknown fields, and failures with no output folder', () => {
   const base = sandbox();
   answer(base, ok({ files: ['report.md', 'data/t.csv'], stats: { tools: { Bash: 3, Read: 2 }, claudeSeconds: 40 }, futureField: 1 }), { summary: 'did it', files: { 'report.md': '# r', 'data/t.csv': 'a,b' } });
-  const v = validateExecResult({ base, taskId: ID, nonce: NONCE, job: job(), raw: JSON.parse(fs.readFileSync(path.join(base, 'out', `${ID}.json`), 'utf8')), env: {} });
+  const v = validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: JSON.parse(fs.readFileSync(path.join(base, 'out', `${ID}.json`), 'utf8')), env: {} });
   assert.equal(v.ok, true, v.why);
   assert.deepEqual([v.summary, v.files.map((f) => f.rel).sort(), v.stats], ['did it', ['data/t.csv', 'report.md'], { toolCalls: 5, claudeSeconds: 40 }]);
   for (const status of ['FAILED', 'TIMED_OUT', 'ERROR', 'BLOCKED']) {
     const b = sandbox();
-    assert.equal(validateExecResult({ base: b, taskId: ID, nonce: NONCE, job: job(), raw: ok({ status, reason: status === 'BLOCKED' ? 'needs: (not stated)' : 'x' }), env: {} }).ok, true, status);
+    assert.equal(validateExecResult({ base: b, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ status, reason: status === 'BLOCKED' ? 'needs: (not stated)' : 'x' }), env: {} }).ok, true, status);
   }
   const p = sandbox(); answer(p, ok({ hasPatch: true }), { patch: PATCH });
-  assert.equal(validateExecResult({ base: p, taskId: ID, nonce: NONCE, job: job('x'), raw: ok({ hasPatch: true }), env: {} }).patch, PATCH);
+  assert.equal(validateExecResult({ base: p, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job('x'), raw: ok({ hasPatch: true }), env: {} }).patch, PATCH);
 });
 
 const REJECTS = [
@@ -151,23 +188,72 @@ const REJECTS = [
 for (const [why, raw, out] of REJECTS) {
   test(`validation rejects: ${why}`, () => {
     const base = sandbox(); answer(base, raw, out);
-    const v = validateExecResult({ base, taskId: ID, nonce: NONCE, job: job('x'), raw, env: {} });
+    const v = validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job('x'), raw, env: {} });
     assert.equal(v.ok, false); assert.equal(typeof v.why, 'string');
   });
 }
 test('validation rejects a patch when the job had no src\\, and the broker\'s own keys in any file', () => {
   const base = sandbox(); answer(base, ok({ hasPatch: true }), { patch: PATCH });
-  assert.equal(validateExecResult({ base, taskId: ID, nonce: NONCE, job: job(''), raw: ok({ hasPatch: true }), env: {} }).ok, false);
+  assert.equal(validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(''), raw: ok({ hasPatch: true }), env: {} }).ok, false);
   const b = sandbox(); answer(b, ok({ files: ['a.md'] }), { files: { 'a.md': 'the key is board-key-value-1234' } });
-  assert.equal(validateExecResult({ base: b, taskId: ID, nonce: NONCE, job: job(), raw: ok({ files: ['a.md'] }), env: { CROSSWALK_EXEC_KEY: 'board-key-value-1234' } }).ok, false);
+  assert.equal(validateExecResult({ base: b, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ files: ['a.md'] }), env: { CROSSWALK_EXEC_KEY: 'board-key-value-1234' } }).ok, false);
 });
 test('validation rejects links anywhere in the output (lstat, never followed)', (t) => {
   const base = sandbox(); const elsewhere = tmp(); fs.writeFileSync(path.join(elsewhere, 'secret.md'), 'x');
   answer(base, ok({ files: ['a.md'] }), { files: { 'a.md': 'x' } });
   try { fs.symlinkSync(elsewhere, path.join(base, 'out', ID, 'files', 'linked'), 'junction'); } catch { t.skip('no links here'); return; }
-  assert.equal(validateExecResult({ base, taskId: ID, nonce: NONCE, job: job(), raw: ok({ files: ['a.md'] }), env: {} }).ok, false);
+  assert.equal(validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ files: ['a.md'] }), env: {} }).ok, false);
   const b = sandbox(); fs.mkdirSync(path.join(b, 'out', 'real'), { recursive: true }); fs.symlinkSync(path.join(b, 'out', 'real'), path.join(b, 'out', ID), 'junction');
-  assert.equal(validateExecResult({ base: b, taskId: ID, nonce: NONCE, job: job(), raw: ok(), env: {} }).ok, false, 'the output folder itself');
+  assert.equal(validateExecResult({ base: b, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok(), env: {} }).ok, false, 'the output folder itself');
+});
+
+// ---------- N1: lstat first, no reparse points, one link, fd read that matches ----------
+const fakeLink = (target) => (p) => { const st = fs.lstatSync(p); return path.resolve(p) === path.resolve(target) ? Object.assign(Object.create(Object.getPrototypeOf(st)), st, { isSymbolicLink: () => true, isFile: () => false }) : st; };
+test('N1: a hard link (nlink > 1) anywhere in the output, or as the result file, is refused', () => {
+  const base = sandbox(); const outside = path.join(tmp(), 'other-account.md'); fs.writeFileSync(outside, '# someone else');
+  answer(base, ok({ files: ['a.md'] }), { summary: 's' });
+  fs.mkdirSync(path.join(base, 'out', ID, 'files')); fs.linkSync(outside, path.join(base, 'out', ID, 'files', 'a.md'));
+  const v = validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ files: ['a.md'] }), env: {} });
+  assert.deepEqual([v.ok, v.why], [false, 'a file with more than one link']);
+  const b = sandbox(); answer(b, ok(), { summary: 's' }); fs.linkSync(path.join(b, 'out', ID, 'summary.md'), path.join(tmp(), 'x.md'));
+  assert.equal(validateExecResult({ base: b, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok(), env: {} }).ok, false, 'summary with a second link');
+  const c = sandbox(); answer(c, ok()); fs.linkSync(path.join(c, 'out', `${ID}.json`), path.join(tmp(), 'r.json'));
+  assert.deepEqual(readExecResult(path.join(c, 'out', `${ID}.json`), { taskId: ID, nonce: NONCE, jobAt: JOB_AT }), { unsafe: 'a file with more than one link' });
+});
+test('N1: a reparse point at out\\, out\\<id>.json, out\\<id>\\, a file or a subfolder is refused (lstat, never followed)', (t) => {
+  const base = sandbox(); answer(base, ok({ files: ['d/a.md'] }), { summary: 's', files: { 'd/a.md': 'x' } });
+  const res = path.join(base, 'out', `${ID}.json`);
+  assert.deepEqual(readExecResult(res, { taskId: ID, nonce: NONCE, jobAt: JOB_AT }, { lstat: fakeLink(res) }), { unsafe: 'a link or not a plain file in the output' });
+  assert.equal(readExecResult(res, { taskId: ID, nonce: NONCE, jobAt: JOB_AT }, { lstat: fakeLink(path.join(base, 'out')) }).unsafe, 'a link in the output', 'out\\ itself');
+  const v = (target) => validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ files: ['d/a.md'] }), env: {}, io: { lstat: fakeLink(target) } });
+  assert.equal(v(path.join(base, 'out', ID, 'files', 'd', 'a.md')).ok, false, 'a file');
+  assert.equal(v(path.join(base, 'out', ID, 'files', 'd')).ok, false, 'a subfolder');
+  assert.equal(v(path.join(base, 'out', ID, 'files')).ok, false, 'files\\');
+  assert.equal(v(path.join(base, 'out', ID, 'summary.md')).ok, false, 'summary.md');
+  assert.equal(v(path.join(base, 'out', ID)).ok, false, 'the output folder');
+  assert.equal(v(path.join(base, 'out')).ok, false, 'out\\');
+  assert.equal(v(path.join(base, 'nothing')).ok, true, 'and without a link it passes');
+  const real = sandbox(); fs.mkdirSync(path.join(tmp(), 'x'), { recursive: true });
+  answer(real, ok({ files: ['a.md'] }), { files: { 'a.md': 'x' } });
+  try { fs.symlinkSync(tmp(), path.join(real, 'out', ID, 'files', 'sub'), 'junction'); } catch { t.skip('no junctions here'); return; }
+  assert.equal(validateExecResult({ base: real, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ files: ['a.md'] }), env: {} }).ok, false, 'a real junction as a subfolder');
+});
+test('N1: the file read through the fd must be the file that was lstat-ed (dev, ino, size, nlink), else refused', () => {
+  const base = sandbox(); answer(base, ok({ files: ['a.md'] }), { summary: 's', files: { 'a.md': 'x' } });
+  const swapped = { fstat: (fd) => { const st = fs.fstatSync(fd); return Object.assign(Object.create(Object.getPrototypeOf(st)), st, { ino: st.ino + 1 }); } };
+  assert.equal(validateExecResult({ base, taskId: ID, nonce: NONCE, jobAt: JOB_AT, job: job(), raw: ok({ files: ['a.md'] }), env: {}, io: swapped }).why, 'the file changed while it was read');
+  assert.deepEqual(readExecResult(path.join(base, 'out', `${ID}.json`), { taskId: ID, nonce: NONCE, jobAt: JOB_AT }, swapped), { unsafe: 'the file changed while it was read' });
+  const grown = { fstat: (fd) => { const st = fs.fstatSync(fd); return Object.assign(Object.create(Object.getPrototypeOf(st)), st, { size: st.size + 10 }); } };
+  assert.throws(() => readPlain(path.join(base, 'out', ID, 'summary.md'), 100, grown), /changed while it was read/);
+  assert.equal(readPlain(path.join(base, 'out', ID, 'summary.md'), 100).toString(), 's');
+  assert.throws(() => readPlain(path.join(base, 'out', ID, 'summary.md'), 0), /size limit/);
+});
+test('N1 in a run: an unsafe result is ERROR at once (no waiting for the timeout), nothing published, in\\<id>\\ removed', async () => {
+  let linked = false; // the result file becomes a link once the fake sandbox has written it
+  const r = await exec({ raw: ok(), out: { summary: 's' }, io: { lstat: (p) => (linked && p.endsWith(`${ID}.json`) ? fakeLink(p)(p) : fs.lstatSync(p)) }, before: () => { linked = true; } });
+  assert.deepEqual([r.res.status, r.t.pushes(), r.entry], ['ERROR', [], null]);
+  assert.ok(r.logs.some(([e, d]) => e === 'EXEC_REJECTED' && /link/.test(d.why)));
+  assert.deepEqual(fs.readdirSync(path.join(r.base, 'in')), []);
 });
 
 // ---------- publishing ----------
@@ -184,15 +270,16 @@ test('results go to results/<pc>/<id> with summary.md + files/, never to a pc[12
 });
 
 // ---------- one run ----------
-async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = false, task = { title: '[EXEC] write the report', details: 'd' }, publishResult = { sha: PSHA }, clock, failSchtasks = false, stale = false } = {}) {
+async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = false, task = { title: '[EXEC] write the report', details: 'd' }, publishResult = { sha: PSHA }, clock, failSchtasks = false, stale = false, io = {}, before = () => {} } = {}) {
   const base = sandbox(); const home = tmp(); const b = fakeBoard(); const published = []; const logs = [];
   const clone = repo ? { dir: path.join(tmp(), 'clone'), base: 'c0', head: `pc1/${ID}`, config: '' } : null;
   if (clone) fs.mkdirSync(clone.dir);
-  fs.mkdirSync(path.join(base, 'in', ID)); fs.writeFileSync(path.join(base, 'in', ID, 'job.json'), '{}');
+  fs.mkdirSync(path.join(base, 'in', ID, 'src'), { recursive: true }); fs.writeFileSync(path.join(base, 'in', ID, 'job.json'), '{}'); fs.writeFileSync(path.join(base, 'in', ID, 'src', 'f.txt'), 'x');
   if (stale) answer(base, ok({ nonce: '0'.repeat(32), status: 'ERROR' }));
-  const t = fakeTool({ failSchtasks, onSchtasks: () => { if (raw) answer(base, raw, out); } });
-  const res = await runExec({ home, base, exec: EXEC, machine: 'PC1', workDir: tmp(), taskId: ID, task, prep: { nonce: NONCE, job: job(repo), clone }, priorFailures, unassigned,
-    board: async () => b, publish: async (o) => { published.push(o); return publishResult; }, run: t.run, pollMs: 1, sleep: async () => {}, clock, log: (e, d) => logs.push([e, d]), env: {} });
+  if (stale === 'early') answer(base, ok({ status: 'ERROR', runStartedAt: '2026-12-18T14:00:00.000Z' }));
+  const t = fakeTool({ failSchtasks, onSchtasks: () => { if (raw) answer(base, raw, out); before(); } });
+  const res = await runExec({ home, base, exec: EXEC, machine: 'PC1', workDir: tmp(), taskId: ID, task, prep: { nonce: NONCE, jobAt: JOB_AT, job: job(repo), clone }, priorFailures, unassigned,
+    board: async () => b, publish: async (o) => { published.push(o); return publishResult; }, run: t.run, pollMs: 1, sleep: async () => {}, clock, log: (e, d) => logs.push([e, d]), env: {}, io });
   return { res, base, home, b, t, published, logs, entry: outbox(home), progress: JSON.parse(fs.readFileSync(path.join(home, 'exec', 'progress.json'), 'utf8')) };
 }
 
@@ -202,7 +289,7 @@ test('DONE, results only: published to results/, outbox entry parseOutbox accept
   assert.deepEqual(r.t.pushes(), [`HEAD:refs/heads/results/pc1/${ID}`]);
   assert.equal(parseOutbox(JSON.stringify(r.entry), ID).ok, true);
   assert.equal(r.entry.status, 'DONE');
-  assert.match(r.entry.brief, new RegExp(`role exec.*worker-changes/tree/${SHA}`));
+  assert.match(r.entry.brief, new RegExp(`^\\[EXEC PC1\\] exec run done.*worker-changes/tree/${SHA}`));
   assert.match(r.entry.body, /Untrusted output/); assert.match(r.entry.body, /the summary/);
   assert.deepEqual([r.b.reviews, r.b.results, r.b.triage], [[], [], []], 'no review asked, no triage');
   assert.equal(fs.existsSync(path.join(r.base, 'in', ID)), false);
@@ -218,6 +305,7 @@ test('DONE with a patch: applied to the broker\'s clone, saved by the existing d
   assert.deepEqual(r.t.pushes(), [`HEAD:refs/heads/results/pc1/${ID}`], 'the results push is the only one here; pc1/<id> is publish() alone');
   assert.deepEqual(r.b.reviews, [{ machine: 'PC1', taskId: ID, repo: 'x', sha: PSHA, tests: null }]);
   assert.match(r.entry.body, new RegExp(`worker-changes/blob/${PSHA}/x\\.patch`)); assert.match(r.entry.body, /Review task: rev001/);
+  assert.match(r.entry.brief, new RegExp(`Patch: https://github.com/mslugga35/worker-changes/blob/${PSHA}/x\\.patch$`), 'the writer post (first line) carries the patch link for the approvals export');
 });
 
 test('a patch the dev publish refuses: ERROR, nothing published, nothing posted (first failure)', async () => {
@@ -254,7 +342,7 @@ test('first failure (FAILED / TIMED_OUT / ERROR): nothing posted, a shared-queue
 test('second failure in a row: BLOCKED with the failure note and one triage task; nothing published', async () => {
   const r = await exec({ raw: ok({ status: 'ERROR', reason: 'LEFTOVERS' }), priorFailures: 1, unassigned: true });
   assert.deepEqual([r.res.outcome, r.entry.status, r.b.triage.map((x) => x.kind), r.b.released, r.t.pushes()], ['EXITED_ERROR', 'BLOCKED', ['FAILED_TWICE'], [], []]);
-  assert.match(r.entry.brief, /failed twice.*ERROR, LEFTOVERS/);
+  assert.match(r.entry.brief, /^\[EXEC PC1\] exec run failed twice: ERROR, LEFTOVERS/);
   assert.equal(parseOutbox(JSON.stringify(r.entry), ID).ok, true);
 });
 
@@ -270,6 +358,8 @@ test('no answer within limit + 5 min: TIMED_OUT; a stale answer to an earlier jo
   assert.deepEqual([r.res.status, r.entry], ['TIMED_OUT', null]);
   const s = await exec({ raw: ok(), out: { summary: 's' }, stale: true });
   assert.equal(s.res.status, 'DONE', 'the answer to this job replaced the stale one');
+  const e = await exec({ raw: null, clock: (() => { let n = 0; return () => { n += 60000; return n; }; })(), stale: 'early' });
+  assert.equal(e.res.status, 'TIMED_OUT', 'a right-nonce result from a run started before the job is never taken');
   const f = await exec({ raw: ok(), failSchtasks: true });
   assert.equal(f.res.status, 'ERROR');
 });
@@ -310,10 +400,12 @@ test('notices of the exec role say "exec run" and carry the role; the review rol
   await n.ended({ outcome: 'EXITED_OK', status: 'DONE', seconds: 9 });
   assert.match(said.find((x) => x.kind === 'PROGRESS').text, /^exec run \(role exec\) still running after/);
   assert.equal(said.at(-1).text, 'exec run (role exec) done after 9 s; task closed');
+  assert.ok(said.every((x) => x.role === 'exec'), 'the board client gets the role and adds [EXEC PC1]');
   said.length = 0;
   const r = runNotices({ board, home: tmp(), machine: 'PC1', taskId: ID, startedAt: Date.now(), everyMs: 0 });
   await r.ended({ outcome: 'EXITED_OK', seconds: 9 });
   assert.equal(said.at(-1).text, 'run exited ok after 9 s; task closed');
+  assert.equal(said.at(-1).role, undefined, 'review notices unchanged');
 });
 
 // ---------- checkOnce, end to end ----------
@@ -321,7 +413,7 @@ async function withEnv(home, fn) {
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try { await fn(); } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
 }
-function rig({ execKey = 'exec-key', config = { exec: EXEC }, sandboxStatus = 'DONE' } = {}) {
+function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [] } = {}) {
   const home = tmp(); const base = sandbox();
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config));
   const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] write the report', details: 'Write a short report.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
@@ -332,38 +424,40 @@ function rig({ execKey = 'exec-key', config = { exec: EXEC }, sandboxStatus = 'D
       claimTask: async (id, minutes) => { b.claims.push([id, minutes]); return true; }, getTask: async (id) => ({ ...row, id, status: done.has(id) ? 'done' : 'open' }),
       postNotice: async (n) => { b.notices.push(n); return true; }, taskState: async (id) => ({ task: await b.getTask(id) }),
       postResult: async (p) => { b.posts.push(p); return true; }, closeTask: async (c) => { b.closes.push(c); done.add(c.taskId); return 'ok'; }, blockClaimed: async () => 'ok',
-      requestChangeReview: async () => ({ review: '' }), requestResultsReview: async () => '', addExecTriage: async () => 'added', releaseTask: async () => {}, blockTask: async () => {},
+      boardRows: async () => { b.boardReads = (b.boardReads || 0) + 1; return boardRows; }, requestChangeReview: async () => ({ review: '' }), requestResultsReview: async () => '', addExecTriage: async () => 'added', releaseTask: async () => {}, blockTask: async () => {},
     });
     return b;
   };
   const tool = async (exe, args) => {
     if (exe === 'schtasks') {
+      if (args[0] === '/Query') { if (!health) throw new Error('no such task'); return ''; }
       const j = JSON.parse(fs.readFileSync(path.join(base, 'in', ID, 'job.json'), 'utf8')); jobs.push(j);
-      answer(base, { taskId: ID, nonce: j.nonce, status: sandboxStatus, reason: sandboxStatus === 'DONE' ? '' : 'x', seconds: 30, files: ['report.md'], hasPatch: false, stats: { tools: { Write: 2 }, claudeSeconds: 25 } }, { summary: 'Report written.', files: { 'report.md': '# Report' } });
+      answer(base, { taskId: ID, nonce: j.nonce, runStartedAt: new Date().toISOString(), status: sandboxStatus, reason: sandboxStatus === 'DONE' ? '' : 'x', seconds: 30, files: ['report.md'], hasPatch: false, stats: { tools: { Write: 2 }, claudeSeconds: 25 } }, { summary: 'Report written.', files: { 'report.md': '# Report' } });
       return '';
     }
     return args.includes('rev-parse') ? `${SHA}\n` : '';
   };
-  const check = () => checkOnce({ home, now: new Date('2026-12-18T15:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'review-key', ...(execKey ? { CROSSWALK_EXEC_KEY: execKey } : {}) }, readTasks: async () => [row],
+  const check = (now = new Date('2026-12-18T15:00:00Z')) => checkOnce({ home, now, env: { CROSSWALK_POLLER_KEY: 'review-key', ...(execKey ? { CROSSWALK_EXEC_KEY: execKey } : {}) }, readTasks: async () => ({ open: [row], rows: boardRows }),
     freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10, canSee: async () => true, profile: resolveProfile('PC1'), postDaily: async () => false,
     devImpl: { board: async ({ key }) => (boards[key] ||= mk(key)) },
     spawnImpl: () => { spawned.push(1); throw new Error('the broker never spawns Claude for an exec task'); },
-    execImpl: { prepare: (o) => prepareExec({ ...o, base }), run: (o) => runExec({ ...o, base, pollMs: 1, sleep: async () => {} }), tool } });
+    execImpl: { prepare: (o) => prepareExec({ ...o, base }), run: (o) => runExec({ ...o, base, pollMs: 1, sleep: async () => {} }), health: (o) => execHealth({ ...o, base }), tool, applyDir } });
   return { home, base, boards, jobs, spawned, check, log: () => fs.readFileSync(path.join(home, 'worker.log'), 'utf8'), state: () => JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')) };
 }
 
-test('checkOnce: an [EXEC] task is claimed with the exec key, run in the sandbox (never by spawning Claude), published, posted and closed through the outbox', async () => {
+test('checkOnce: an [EXEC] task is claimed with the WORKER key (no new key needed), run in the sandbox (never by spawning Claude), published, posted and closed through the outbox', async () => {
   const r = rig();
   await withEnv(r.home, async () => {
     const res = await r.check();
     assert.deepEqual([res.outcome, res.taskId, r.spawned.length], ['EXITED_OK', ID, 0]);
-    const ex = r.boards['exec-key']; const rev = r.boards['review-key'];
-    assert.deepEqual(ex.claims, [[ID, EXEC.limitMinutes + 45]], 'lease = run limit + 45 min, with the exec key');
-    assert.ok(!rev || rev.claims.length === 0, 'the review key never claims it');
+    const ex = r.boards['review-key'];
+    assert.deepEqual(Object.keys(r.boards), ['review-key'], 'only the worker key');
+    assert.deepEqual(ex.claims, [[ID, EXEC.limitMinutes + 45]], 'lease = run limit + 45 min');
+    assert.ok(ex.notices.every((n) => n.role === 'exec'), 'every notice marked [EXEC PC1] by the board client');
     assert.deepEqual([r.jobs.length, r.jobs[0].title, r.jobs[0].repo, r.jobs[0].budgetUsd], [1, '[EXEC] write the report', '', 5]);
     assert.match(ex.notices.find((n) => n.kind === 'ACK').text, /exec run \(role exec\)/);
     assert.match(ex.notices.find((n) => n.kind === 'ENDED').text, /^exec run \(role exec\) done after \d+ s; task closed$/);
-    assert.equal(ex.posts.length, 1); assert.match(ex.posts[0].brief, new RegExp(`^\\[HARNESS PC1\\] DONE ${ID} - exec run done \\(role exec\\)`));
+    assert.equal(ex.posts.length, 1); assert.match(ex.posts[0].brief, new RegExp(`^\\[HARNESS PC1\\] DONE ${ID} - \\[EXEC PC1\\] exec run done`));
     assert.deepEqual(ex.closes.map((c) => c.taskId), [ID]);
     assert.deepEqual(fs.readdirSync(execOutboxDir(r.home)).filter((f) => f.endsWith('.json')), [], 'delivered and moved to sent/');
     const run = r.state().runs.at(-1);
@@ -376,18 +470,18 @@ test('checkOnce: a first sandbox failure is recorded as a failed run with nothin
   const r = rig({ sandboxStatus: 'FAILED' });
   await withEnv(r.home, async () => {
     assert.equal((await r.check()).outcome, 'EXITED_ERROR');
-    assert.equal(r.boards['exec-key'].posts.length, 0);
+    assert.equal(r.boards['review-key'].posts.length, 0);
     assert.match(r.log(), /EXEC_RETRY_LATER/);
     const s = r.state(); s.runs.at(-1).startedAt = '2026-12-18T00:00:00Z'; s.attempts[ID].lastAt = '2026-12-18T00:00:00.000Z'; fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify(s));
     assert.equal((await r.check()).outcome, 'EXITED_ERROR');
-    assert.equal(r.boards['exec-key'].posts.length, 1);
-    assert.match(r.boards['exec-key'].posts[0].brief, /BLOCKED abc123 - exec run failed twice/);
+    assert.equal(r.boards['review-key'].posts.length, 1);
+    assert.match(r.boards['review-key'].posts[0].brief, /BLOCKED abc123 - \[EXEC PC1\] exec run failed twice/);
     assert.match(r.log(), /"event":"EXEC_TRIAGE","taskId":"abc123","kind":"FAILED_TWICE"/);
   });
 });
 
-test('checkOnce: exec off (no exec key, or no valid exec object) = never claimed, refused EXEC_NOT_INSTALLED', async () => {
-  for (const o of [{ execKey: '' }, { config: {} }, { config: { exec: { ...EXEC, task: 'MuseOps-PC2Exec' } } }]) {
+test('checkOnce: exec off (no valid exec object) = never claimed, refused EXEC_NOT_INSTALLED', async () => {
+  for (const o of [{ config: {} }, { config: { exec: { ...EXEC, task: 'MuseOps-PC2Exec' } } }]) {
     const r = rig(o);
     await withEnv(r.home, async () => {
       const res = await r.check();
@@ -397,4 +491,109 @@ test('checkOnce: exec off (no exec key, or no valid exec object) = never claimed
       assert.deepEqual(r.jobs, []);
     });
   }
+});
+
+test('checkOnce: an optional separate exec key, when installed, is used for the exec role instead of the worker key', async () => {
+  const r = rig({ execKey: 'exec-key' });
+  await withEnv(r.home, async () => {
+    assert.equal((await r.check()).outcome, 'EXITED_OK');
+    assert.deepEqual(r.boards['exec-key'].claims.map((c) => c[0]), [ID]);
+    assert.ok(!r.boards['review-key'] || r.boards['review-key'].claims.length === 0);
+  });
+});
+
+test('exec health before any claim: missing folders or a missing sandbox task = exec off for that check, logged once an hour, never claimed', async () => {
+  const r = rig({ health: false });
+  await withEnv(r.home, async () => {
+    const res = await r.check();
+    assert.notEqual(res.taskId, ID);
+    assert.ok(!Object.values(r.boards).some((b) => b.claims.length), 'never claim-then-fail');
+    assert.match(r.log(), /"event":"EXEC_NOT_INSTALLED","why":"sandbox task missing"/);
+    assert.match(r.log(), /"why":"EXEC_NOT_INSTALLED"/, 'the task is refused with that reason');
+    await r.check(new Date('2026-12-18T15:03:00Z'));
+    assert.equal(r.log().match(/"event":"EXEC_NOT_INSTALLED"/g).length, 1, 'once an hour');
+    await r.check(new Date('2026-12-18T16:01:00Z'));
+    assert.equal(r.log().match(/"event":"EXEC_NOT_INSTALLED"/g).length, 2);
+  });
+  const t = fakeTool();
+  assert.deepEqual(await execHealth({ base: tmp(), task: 'MuseOps-PC1Exec', run: t.run }), { ok: false, why: 'exec folders missing' });
+  const base = sandbox();
+  assert.deepEqual(await execHealth({ base, task: 'MuseOps-PC1Exec', run: t.run }), { ok: true });
+  assert.deepEqual(t.calls.at(-1), ['schtasks', '/Query', '/TN', '\\MuseOps-PC1Exec'], 'query only, never /Run');
+  assert.deepEqual(fs.readdirSync(path.join(base, 'in')), [], 'the probe file is removed');
+});
+
+test('exec posts (shared worker key) are never read as feedback: the run is not repeated because of its own posts', () => {
+  const now = new Date('2026-12-18T15:30:00Z');
+  const post = (brief) => ({ author: 'you', via: 'Claude Code PC1', via_number: HARNESS_NUMBERS[1], brief, when: 'Fri, Dec 18, 10:20am EST' });
+  const t = { id: ID, title: '[EXEC] write the report', details: '' };
+  const rows = [post(`[ENDED PC1] [EXEC PC1] ${ID}: exec run (role exec) failed after 30 s; task still OPEN, not finished`), post(`[ACK PC1] [EXEC PC1] ${ID}: picked up`)];
+  assert.equal(lastFeedbackAt(t, rows.map((r) => ({ ...r, via_number: '1111-0000-0000-0002' })), now)?.toISOString(), '2026-12-18T15:20:00.000Z', 'the same posts from a non-worker number WOULD count (the check is not vacuous)');
+  assert.equal(lastFeedbackAt(t, rows, now), null, 'notices are not feedback');
+  assert.equal(boardSkip(t, rows, now), null, 'notices are not a status');
+  const done = [post(`[HARNESS PC1] DONE ${ID} - [EXEC PC1] exec run done. Results: x`), ...rows];
+  assert.equal(lastFeedbackAt(t, done, now), null);
+  assert.equal(boardSkip(t, done, now), 'AWAITING_REVIEW', 'its own result parks the task like any worker result');
+  const muse = [{ author: 'you', via: 'lilSlug (Muse)', via_number: '1111-0000-0000-0001', brief: `please redo ${ID}`, when: 'Fri, Dec 18, 10:25am EST' }, ...done];
+  assert.ok(lastFeedbackAt(t, muse, now), 'a real answer still counts');
+});
+
+test('postNotice: the exec role\'s notices carry [EXEC PCn] right after the fixed marker; review notices unchanged', async () => {
+  const sent = []; const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' });
+  cw.rpc = async (_m, p) => { sent.push(p.arguments.brief); return {}; };
+  await cw.postNotice({ kind: 'ACK', machine: 'PC1', taskId: ID, run: '1', text: 'picked up', role: 'exec' });
+  await cw.postNotice({ kind: 'ACK', machine: 'PC1', taskId: ID, run: '1', text: 'picked up' });
+  assert.deepEqual(sent, [`[ACK PC1] [EXEC PC1] ${ID}: picked up`, `[ACK PC1] ${ID}: picked up`]);
+});
+
+// ---------- approvals export for apply (B2) ----------
+const P = (id, brief, o = {}) => ({ id, brief, via_number: '1111-2222-3333-4444', when: '2026-12-18T15:00:00Z', author: 'you', via: 'Review Worker PC2', ...o });
+test('approvalPosts: exact APPROVE form or REVISION REQUIRED with a task id; via_number from the board field only; capped at 500', () => {
+  const rows = [
+    P('p1', `Position APPROVE ${SHA} ${ID}`),
+    P('p2', `Position APPROVE ${SHA} ${ID} and more`),
+    P('p3', `Position APPROVE ${SHA.slice(0, 39)} ${ID}`),
+    P('p4', `[REVIEW] x#1: Position REVISION REQUIRED for ${ID}`),
+    P('p5', 'REVISION REQUIRED with no id'),
+    P('p6', `Position APPROVE ${SHA} ${ID}`, { via_number: undefined }),
+    P('p7', `Position APPROVE ${SHA} ${ID} via 1111-9999-9999-9999`),
+    P('p8', `  Position APPROVE ${SHA} ${ID}  `),
+    P('w1', `Change for x saved for review: https://github.com/mslugga35/worker-changes/blob/${PSHA}/x.patch`, { via_number: '1111-6179-2148-1664' }),
+    P('w2', `[HARNESS PC1] DONE ${ID} - [EXEC PC1] exec run done. Results: https://github.com/mslugga35/worker-changes/tree/${SHA} Patch: https://github.com/mslugga35/worker-changes/blob/${PSHA}/x.patch`),
+    P('w3', `results only: https://github.com/mslugga35/worker-changes/tree/${SHA}`),
+    P('w4', `blob/${PSHA.slice(0, 39)}/x.patch`),
+  ];
+  const out = approvalPosts(rows);
+  assert.deepEqual(out.map((p) => p.id), ['p1', 'p4', 'p8', 'w1', 'w2']);
+  assert.equal(out.find((p) => p.id === 'w1').via_number, '1111-6179-2148-1664', 'the writer number from the board field');
+  assert.deepEqual(Object.keys(out[0]), ['id', 'via_number', 'when', 'text']);
+  assert.equal(out[0].via_number, '1111-2222-3333-4444');
+  const many = Array.from({ length: APPROVALS_MAX + 20 }, (_, i) => P(`q${i}`, i % 2 ? `Position APPROVE ${SHA} ${ID}` : `saved: blob/${PSHA}/x.patch`));
+  const capped = approvalPosts(many);
+  assert.equal(capped.length, 500, 'approvals and writer posts share one cap'); assert.deepEqual([capped[0].id, capped[499].id], ['q0', 'q499'], 'newest first, as the board returns them');
+});
+
+test('exportApprovals: written whole into the apply folder; a missing folder is skipped silently', () => {
+  const dir = tmp();
+  assert.equal(exportApprovals({ dir, rows: [P('p1', `Position APPROVE ${SHA} ${ID}`)], now: new Date('2026-12-18T15:00:00Z') }), 'written');
+  assert.deepEqual(fs.readdirSync(dir), ['board-posts.json'], 'no tmp file left');
+  const j = JSON.parse(fs.readFileSync(path.join(dir, 'board-posts.json'), 'utf8'));
+  assert.deepEqual([j.exportedAt, j.posts.length, j.posts[0].text], ['2026-12-18T15:00:00.000Z', 1, `Position APPROVE ${SHA} ${ID}`]);
+  assert.equal(exportApprovals({ dir: path.join(tmp(), 'missing'), rows: [] }), 'skipped');
+});
+
+test('checkOnce exports approvals at most every 5 minutes, from the board rows it already read, only where apply is installed', async () => {
+  const applyDir = tmp();
+  const r = rig({ applyDir, config: {}, rows: [P('p1', `Position APPROVE ${SHA} ${ID}`)] });
+  await withEnv(r.home, async () => {
+    await r.check(new Date('2026-12-18T15:00:00Z'));
+    const first = JSON.parse(fs.readFileSync(path.join(applyDir, 'board-posts.json'), 'utf8'));
+    assert.deepEqual([first.exportedAt, first.posts.map((p) => p.id)], ['2026-12-18T15:00:00.000Z', ['p1']]);
+    await r.check(new Date('2026-12-18T15:03:00Z'));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(applyDir, 'board-posts.json'), 'utf8')).exportedAt, first.exportedAt, 'not again within 5 min');
+    await r.check(new Date('2026-12-18T15:06:00Z'));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(applyDir, 'board-posts.json'), 'utf8')).exportedAt, '2026-12-18T15:06:00.000Z');
+  });
+  const none = rig({ applyDir: path.join(tmp(), 'not-installed'), config: {} });
+  await withEnv(none.home, async () => { await none.check(); assert.doesNotMatch(none.log(), /APPROVALS_EXPORT/); });
 });
