@@ -11,7 +11,7 @@ import { checkOnce } from '../worker.js';
 
 const T0 = Date.parse('2026-12-13T05:10:00Z');
 const at = (m) => new Date(T0 + m * 60000);
-const task = (id, created, more = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: `Check item ${id}`, details: 'Read only.', created_at: created, updated_at: created, ...more });
+const task = (id, created, more = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: `[REVIEW] mslugga35/x#1 @abcdef1 item ${id}`, details: 'Read only.', created_at: created, updated_at: created, ...more });
 const ROWS = [task('held01', '2026-12-13T04:30:00Z'), task('free02', '2026-12-13T04:40:00Z')];
 
 function rig(holds) {
@@ -66,8 +66,11 @@ test('claimLostSkip: expired, future or broken times never hide a task; old entr
   assert.deepEqual(Object.keys(recordClaimLost(s, {}, 'eeeeee', at(45)).claimLost), ['eeeeee']);
 });
 
-test('refused tasks carry the reason: only SENDER is about trust', () => {
+test('refused tasks carry the reason: only SENDER is about trust; no OLD reason, NEEDS_EXEC and INTERACTIVE_ONLY are new', () => {
   const old = '2026-12-01T00:00:00Z'; const c = { ...WORKER_DEFAULTS, ...resolveProfile('PC1'), reviewOnly: true, repos: ['dawnbrief'] };
-  const why = Object.fromEntries(refusedTasks([task('senderx', ROWS[0].created_at, { via: 'Grok Bot' }), task('oldone', old), task('foreign', ROWS[0].created_at, { title: '[REVIEW] someone/else#1' })], c).map((t) => [t.id, t.why]));
-  assert.deepEqual(why, { senderx: 'SENDER', oldone: 'OLD', foreign: 'SCOPE' });
+  const rows = [task('senderx', ROWS[0].created_at, { via: 'Grok Bot' }), task('oldone', old, { title: '[REVIEW] mslugga35/dawnbrief#1 @abcdef1' }), task('foreign', ROWS[0].created_at, { title: '[REVIEW] someone/else#1' }),
+    task('general', ROWS[0].created_at, { title: 'Check item general' }), task('inter', ROWS[0].created_at, { title: '[REVIEW] mslugga35/dawnbrief#1 @abcdef1', details: 'INTERACTIVE SESSION ONLY' }),
+    task('emplo', ROWS[0].created_at, { title: '[DEV] mslugga35/dawnbrief: fix the WJG form' })];
+  const why = Object.fromEntries(refusedTasks(rows, c).map((t) => [t.id, t.why]));
+  assert.deepEqual(why, { senderx: 'SENDER', foreign: 'SCOPE', general: 'NEEDS_EXEC', inter: 'INTERACTIVE_ONLY', emplo: 'EMPLOYER' }, 'an old [REVIEW] task by name is taken, so it is not refused');
 });

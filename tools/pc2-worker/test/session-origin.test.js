@@ -21,23 +21,26 @@ test('the PC2 harness also takes a session [DEV]/[REVIEW] task addressed to it, 
   assert.deepEqual(ids(rows, pc2), ['d2']);
 });
 
-test('NOT trusted: another account, a lookalike label, an employer task, an unlisted repo; any title only for a dedicated identity', () => {
+test('NOT trusted: another account, a lookalike label, an employer task, an unlisted repo; a general task is NEEDS_EXEC for the review-only worker', () => {
   const rows = [
     row('a1', '[REVIEW] mslugga35/x#4', { by: 'someone-else' }), // display name alone never suffices
     row('a2', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PC1 session (interactive)' }), // no session key
     row('a3', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PCX session c21bfcd6 (interactive)' }),
     row('a4', '[REVIEW] mslugga35/x#4', { via: 'Claude Code PC1 session c21bfcd6 (interactive) ' + 'x' }),
-    row('a5', 'DEPLOY rv-dump-stations to production'), // sessions may not hand workers anything but [DEV]/[REVIEW]
+    row('a5', 'DEPLOY rv-dump-stations to production'), // general: no tools in the review-only worker
     row('a6', 'Delete the old branch'),
     row('a7', '[DEV] mslugga35/x: update the WJG safety form'), // employer isolation still refuses it
     row('a8', '[DEV] mslugga35/not-listed: something'), // repo restriction still applies (reviewOnly worker)
   ];
-  assert.deepEqual(ids(rows, pc1), []); // a5, a6: written before generalSince
+  assert.deepEqual(ids(rows, pc1), []);
   const now = rows.map((r) => ({ ...r, updated_at: '2026-12-13T05:00:00Z' }));
-  assert.deepEqual(ids(now, pc1), ['a5', 'a6'], 'a dedicated identity takes any title: its run has no tool that could deploy or delete');
-  assert.deepEqual(ids(now.slice(0, 6), pc2), [], 'a worker running as the owner does not');
+  assert.deepEqual(ids(now, pc1), [], 'a5, a6 are general tasks: the review-only worker has no tool for them, whatever their age');
+  assert.deepEqual(ids(now.slice(0, 6), pc2), [], 'a worker running as the owner does not take them');
   assert.deepEqual(ids(rows.slice(0, 6), pc2), [], 'the full harness refuses them too (no trusted origin)');
-  assert.deepEqual(refusedTasks(rows, pc1).map((t) => t.id), ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'], 'every refusal is logged');
+  assert.deepEqual(Object.fromEntries(refusedTasks(rows, pc1).map((t) => [t.id, t.why])),
+    { a1: 'SENDER', a2: 'SENDER', a3: 'SENDER', a4: 'SENDER', a5: 'NEEDS_EXEC', a6: 'NEEDS_EXEC', a7: 'EMPLOYER', a8: 'SCOPE' }, 'every refusal is logged with its reason');
+  assert.deepEqual(ids([row('i1', '[REVIEW] mslugga35/x#4 INTERACTIVE SESSION ONLY')], pc1), []);
+  assert.deepEqual(refusedTasks([row('i1', '[REVIEW] mslugga35/x#4', { details: 'DO NOT CLAIM FROM WORKER' })], pc1).map((t) => t.why), ['INTERACTIVE_ONLY']);
 });
 
 test('PC2 harness: a session [DEV] task with an employer title is refused; repo scope on PC2 is unchanged (none, as before)', () => {
