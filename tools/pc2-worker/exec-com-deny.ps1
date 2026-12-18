@@ -34,7 +34,7 @@ function Find-WslAppIds {
     $ls = (Get-ItemProperty -LiteralPath $k.PSPath -Name LocalService -ErrorAction SilentlyContinue).LocalService
     if ($ls -in 'WSLService', 'LxssManager') { $r += $k.PSChildName }
   }
-  return , @($r)
+  return $r   # flat: every caller wraps in @() (bug class "comma-return wrapped again by @()", PR #75)
 }
 function Read-ComValue([string]$AppId, [string]$Name) {
   $v = (Get-ItemProperty -LiteralPath (Join-Path $ComAppIdRoot $AppId) -Name $Name -ErrorAction Stop).$Name

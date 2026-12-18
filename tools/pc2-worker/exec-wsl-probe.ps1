@@ -54,7 +54,7 @@ function Get-WslClsids([string[]]$AppIds) {
   $r = New-Object System.Collections.Generic.List[string]
   $root = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Classes\CLSID')
   if ($root) { foreach ($n in $root.GetSubKeyNames()) { $k = $root.OpenSubKey($n); if ($k) { $a = $k.GetValue('AppID'); $k.Close(); if ($a -and ($AppIds -contains "$a")) { $r.Add($n) } } }; $root.Close() }
-  return , @($r)
+  return $r.ToArray()   # flat: the caller wraps in @() (PR #75 bug class)
 }
 function Copy-RegKeyTree($Src, $Dst) {
   foreach ($v in $Src.GetValueNames()) { $Dst.SetValue($v, $Src.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames), $Src.GetValueKind($v)) }

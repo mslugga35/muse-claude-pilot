@@ -444,3 +444,30 @@ test('no private path or address is written into the public repo files', () => {
     assert.doesNotMatch(t, /\b(?:192\.168\.(?!0\.1\b)\d+\.\d+|10\.(?!1\.2\.3\b)\d+\.\d+\.\d+|172\.(?!16\.1\.1\b)(?:1[6-9]|2\d|3[01])\.\d+\.\d+)\b/);
   }
 });
+
+// Install-time finding 2026-12-18 (PC1 dry run printed "AppID(s) found: System.Object[]"): Find-WslAppIds and Get-WslClsids used
+// `return , @($r)` while every caller wraps the call in @(), so the result was a 1-element array holding the real array: Count was
+// always 1 (the "wsl.exe exists but no AppID" refusal could never fire) and each loop saw the whole list as one id.
+test('PR #75 bug class: functions whose callers wrap them in @() return a FLAT array (no comma-return)', () => {
+  for (const [file, fn] of [['exec-com-deny.ps1', 'Find-WslAppIds'], ['exec-wsl-probe.ps1', 'Get-WslClsids']]) {
+    const src = read(file); const body = src.slice(src.indexOf(`function ${fn}`), src.indexOf('\n}', src.indexOf(`function ${fn}`)));
+    assert.doesNotMatch(body, /return\s*,/, `${fn} must not comma-return`);
+  }
+  for (const f of ['exec-com-deny.ps1', 'exec-wsl-probe.ps1', 'setup-exec-account.ps1']) {
+    for (const m of read(f).matchAll(/@\((Find-WslAppIds|Get-WslClsids)\b/g)) assert.ok(m, f);
+  }
+});
+
+test('PR #75 bug class at run time: an empty and a two-item result count 0 and 2 through @() (child PowerShell)', { skip: shell && process.platform === 'win32' ? false : 'needs Windows PowerShell' }, () => {
+  const script = [
+    ". $env:COMLIB",
+    "function Get-ChildItem { param([string]$LiteralPath, $ErrorAction) foreach ($n in $env:FAKEIDS -split ',' | Where-Object { $_ }) { [pscustomobject]@{ PSPath = $n; PSChildName = $n } } }",
+    "function Get-ItemProperty { param([string]$LiteralPath, [string]$Name, $ErrorAction) [pscustomobject]@{ LocalService = 'WSLService' } }",
+    "'COUNT ' + @(Find-WslAppIds).Count",
+  ].join('\n');
+  const run = (ids) => spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, COMLIB: path.join(dir, 'exec-com-deny.ps1'), FAKEIDS: ids }, encoding: 'utf8' });
+  for (const [ids, n] of [['', 0], ['{A}', 1], ['{A},{B}', 2]]) {
+    const r = run(ids); assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`^COUNT ${n}\\s*$`, 'm'), `ids "${ids}" -> ${n}: ${r.stdout}`);
+  }
+});
