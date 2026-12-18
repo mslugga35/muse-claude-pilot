@@ -13,20 +13,29 @@ $ErrorActionPreference = 'Stop'
 
 # Pure: the verdict from the stream-json lines of the check call (exported for the tests by dot-sourcing with -ClaudeExe '').
 function Get-TokenCheckVerdict([string[]]$Lines, [int]$ExitCode) {
-  $init = $null; $info = $null; $result = $null
+  # Every usage event counts and the WORST wins (as lib.js readingFromStream): any sign of paid use beats any 'off'.
+  $init = $null; $infos = @(); $result = $null
   foreach ($l in $Lines) {
     if (-not $l -or $l[0] -ne '{') { continue }
     try { $o = $l | ConvertFrom-Json } catch { continue }
     if ($o.type -eq 'system' -and $o.subtype -eq 'init') { $init = $o }
-    elseif ($o.type -eq 'rate_limit_event' -and $o.rate_limit_info) { $info = $o.rate_limit_info }
+    elseif ($o.type -eq 'rate_limit_event' -and $o.rate_limit_info) { $infos += $o.rate_limit_info }
     elseif ($o.type -eq 'result') { $result = $o }
   }
+  if ($init -and "$($init.apiKeySource)" -ne 'none') { return 'FAIL api-billing' }
+  foreach ($i in $infos) { if ($i.isUsingOverage -eq $true -or $i.overageEnabled -eq $true -or "$($i.overageStatus)" -match '^allowed') { return 'FAIL extra-usage' } }
+  # A subscription limit is not a bad token: say so, so nobody revokes a good one.
+  foreach ($i in $infos) { if ("$($i.status)" -match 'rejected') { return 'FAIL limit-reached' } }
   if (-not $result) { return 'FAIL no-result' }
-  if ($result.is_error -eq $true -or $ExitCode -ne 0) { return 'FAIL auth-or-call' }
-  if (-not $init -or "$($init.apiKeySource)" -ne 'none') { return 'FAIL api-billing' }
-  if (-not $info) { return 'FAIL unknown-billing' }
-  if ($info.isUsingOverage -eq $true -or "$($info.overageStatus)" -match '^allowed') { return 'FAIL extra-usage' }
-  if ("$($info.overageStatus)" -ne 'rejected' -or "$($info.overageDisabledReason)" -ne 'org_level_disabled' -or $info.isUsingOverage -ne $false) { return 'FAIL unknown-billing' }
+  if ($result.is_error -eq $true -or $ExitCode -ne 0) {
+    if ($result.subtype -match 'limit' -or "$($result.result)" -match '(?i)usage limit|rate limit|limit (reached|exceeded)') { return 'FAIL limit-reached' }
+    return 'FAIL auth-or-call'
+  }
+  if (-not $init) { return 'FAIL api-billing' }
+  if (-not $infos.Count) { return 'FAIL unknown-billing' }
+  foreach ($i in $infos) {
+    if ("$($i.overageStatus)" -ne 'rejected' -or "$($i.overageDisabledReason)" -ne 'org_level_disabled' -or $i.isUsingOverage -ne $false) { return 'FAIL unknown-billing' }
+  }
   return 'OK'
 }
 
@@ -48,7 +57,7 @@ function Invoke-TokenCheck([string]$Exe, [string]$Token) {
     $p = [System.Diagnostics.Process]::Start($psi)
     $errTask = $p.StandardError.ReadToEndAsync()
     $outTask = $p.StandardOutput.ReadToEndAsync()
-    if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch { }; return 'FAIL timeout' }
+    if (-not $p.WaitForExit(120000)) { try { $p.Kill(); $null = $p.WaitForExit(10000) } catch { }; return 'FAIL timeout' }   # exited before the folder is removed
     $p.WaitForExit()
     $null = $errTask.Result
     return (Get-TokenCheckVerdict (($outTask.Result) -split "`r?`n") $p.ExitCode)
@@ -76,6 +85,8 @@ try {
   [Console]::Out.WriteLine('TOKEN-STORED')
   if ($ClaudeExe) {
     $verdict = Invoke-TokenCheck $ClaudeExe $v
+    # A token that failed the check is not kept: the runner can never start with it.
+    if ($verdict -ne 'OK') { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
     [Console]::Out.WriteLine("TOKEN-CHECK $verdict")
   }
   $v = $null

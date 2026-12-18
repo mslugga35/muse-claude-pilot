@@ -637,6 +637,27 @@ test('token check verdict: OK only for a working call on the subscription with e
   assert.equal(tokenVerdict([INIT, { type: 'rate_limit_event', rate_limit_info: { ...OFF.rate_limit_info, overageDisabledReason: 'out_of_credits' } }, RESULT]), 'FAIL unknown-billing');
   assert.equal(tokenVerdict([INIT, RESULT]), 'FAIL unknown-billing', 'no usage event');
   assert.equal(tokenVerdict([INIT, OFF]), 'FAIL no-result');
+  // Review of #104: same rule as lib.js billingOf (overageEnabled; the WORST event wins) and a limit is not a bad token.
+  assert.equal(tokenVerdict([INIT, { type: 'rate_limit_event', rate_limit_info: { ...OFF.rate_limit_info, overageEnabled: true } }, RESULT]), 'FAIL extra-usage');
+  assert.equal(tokenVerdict([INIT, { type: 'rate_limit_event', rate_limit_info: { ...OFF.rate_limit_info, overageStatus: 'allowed' } }, OFF, RESULT]), 'FAIL extra-usage', 'an earlier paid-use event is not hidden by a later off');
+  assert.equal(tokenVerdict([INIT, { type: 'rate_limit_event', rate_limit_info: { ...OFF.rate_limit_info, status: 'rejected' } }, { ...RESULT, is_error: true }]), 'FAIL limit-reached');
+  assert.equal(tokenVerdict([INIT, { ...RESULT, is_error: true, result: 'Claude usage limit reached. Your limit will reset at 5pm.' }]), 'FAIL limit-reached');
+});
+
+test('a failed token check deletes the stored token; setup words a limit differently from a bad token', () => {
+  const C = code(CHILD);
+  assert.match(C, /if \(\$verdict -ne 'OK'\) \{ Remove-Item -LiteralPath \$file -Force/);
+  assert.ok(C.indexOf("Remove-Item -LiteralPath $file") < C.indexOf('[Console]::Out.WriteLine("TOKEN-CHECK $verdict")'), 'deleted before the verdict is reported');
+  assert.match(C, /\$p\.Kill\(\); \$null = \$p\.WaitForExit\(10000\)/);
+  assert.match(SC, /if \(\$check -eq 'TOKEN-CHECK FAIL limit-reached'\) \{ throw 'the token check hit the subscription''s usage limit/);
+});
+
+// Evidence 2026-12-18: the REAL claude.exe with a fake token (cannot sign in, cannot bill) under the check's empty environment starts
+// (no Git Bash needed), reports apiKeySource none, then exits 1 in a few seconds: exactly the sandbox's failure, and the check says so.
+test('real claude.exe + a fake token: the check runs and answers FAIL auth-or-call (PC1 only: needs the installed sandbox claude.exe)', { skip: winPs && fs.existsSync('C:\\ProgramData\\MuseOps\\PC1-exec\\app\\claude.exe') ? false : 'needs the PC1 sandbox claude.exe' }, () => {
+  const script = [`. '${path.join(dir, 'exec-token-child.ps1')}' -ClaudeExe ''`, `'VERDICT ' + (Invoke-TokenCheck 'C:\\ProgramData\\MuseOps\\PC1-exec\\app\\claude.exe' ('sk-ant-oat01-' + ('x' * 95)))`].join('\n');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { encoding: 'utf8', timeout: 180000 });
+  assert.match(r.stdout, /^VERDICT FAIL auth-or-call\s*$/m, r.stdout + r.stderr);
 });
 
 test('token check call: a fake claude sees ONLY the token and private folders (no API key), and gets the probe arguments (Windows PowerShell 5.1)', { skip: winPs ? false : 'needs Windows PowerShell 5.1' }, () => {
