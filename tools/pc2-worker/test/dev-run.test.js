@@ -118,6 +118,8 @@ test('applying refuses a tampered patch, whatever it was when it was saved', asy
 const REVIEWER = '1111111111111111'; const ST = { review: REVIEWER, other: '2222222222222222' };
 const W = { pc1: '3333333333333333', pc2: '4444444444444444' }; const MUSE = '5555555555555555'; const ALLOWED = [REVIEWER, W.pc1, W.pc2, MUSE];
 const approveText = (sha, id = 'abc123') => `Position APPROVE ${sha} ${id}`;
+/** The broker's own result post for a saved change (its via_number is the writer). */
+const savedPost = (sha, via = W.pc1, repo = 'peteypete-hoodies') => ({ via_number: via, when: '2026-12-18T09:00:00Z', text: `Change for ${repo} saved for review. Not applied to the project. Review task: zzz999 proof https://github.com/mslugga35/worker-changes/blob/${sha}/${repo}.patch` });
 /** What GitHub says for a clean project; each key can be replaced by a failure or an odd shape. */
 const clean = (o = {}) => ({ token: 'read', canApprove: false, deployments: [], tree: [{ path: 'README.md', type: 'blob' }], secrets: 0, envs: 0, hooks: [], runners: 0, branch: 'main', statuses: [], runs: [{ app: { slug: 'github-actions' } }], ...o });
 function ghFake(g, extra = {}) {
@@ -138,7 +140,7 @@ function ghFake(g, extra = {}) {
   };
 }
 
-const make2 = async ({ list = ['peteypete-hoodies'], gh = {}, prs = [], workflow = '', noPr = false, approve = true, posts } = {}) => {
+const make2 = async ({ list = ['peteypete-hoodies'], gh = {}, prs = [], workflow = '', noPr = false, approve = true, posts, prefix = 'pc1', writer = W[prefix], record = true } = {}) => {
   const s = sandbox(workflow); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); const { sha } = await s.finish(c);
   const log = []; let down = false; const stateFile = path.join(s.d, 'state'); const calls = []; const g = clean(gh); const api = ghFake(g);
   const run = (exe, a, o) => {
@@ -146,11 +148,11 @@ const make2 = async ({ list = ['peteypete-hoodies'], gh = {}, prs = [], workflow
     if (a[1] === 'create') { assert.ok(a.includes('--draft')); if (noPr) { noPr = false; return Promise.reject(new Error('gh pr failed')); } return Promise.resolve('PR-7'); }
     if (a[1] === 'list') return Promise.resolve(JSON.stringify(prs));
     if (down) return Promise.reject(new Error('gh api failed'));
-    const j2 = p.includes('matching-refs') ? [{ ref: 'refs/heads/pc1/abc123', object: { sha } }, { ref: 'refs/heads/pcx', object: { sha } }] : p.includes('contents/?') ? [{ name: 'peteypete-hoodies.patch' }] : null;
+    const j2 = p.includes('matching-refs') ? [{ ref: `refs/heads/${prefix}/abc123`, object: { sha } }, { ref: 'refs/heads/pcx', object: { sha } }] : p.includes('contents/?') ? [{ name: 'peteypete-hoodies.patch' }] : null;
     if (j2) return Promise.resolve(JSON.stringify(j2));
     return api(p) || s.owner(exe, a, o);
   };
-  const board = posts || (approve ? [{ via_number: REVIEWER, when: '2026-12-18T10:00:00Z', text: approveText(sha) }] : []);
+  const board = posts || [...(record ? [savedPost(sha, writer)] : []), ...(approve ? [{ via_number: REVIEWER, when: '2026-12-18T10:00:00Z', text: approveText(sha) }] : [])];
   const pass = async () => { await applyAll({ list, stateFile, run, log: (l) => log.push(l), readPosts: async () => board, allowedNumbers: ALLOWED, writerNumbers: W }); return log.splice(0).join('|'); };
   return { s, pass, sha, calls, g, stateFile, set: (v) => { down = v; }, pushed: () => git(s.bare, 'branch', '--list', 'worker/*').trim() };
 };
@@ -196,7 +198,7 @@ test('eligible(): every missing safety guarantee is a refusal with its reason, a
 test('approvalFor: only an allowed poster number, the exact sha and task, the fixed text; a later revision cancels', () => {
   const sha = 'a'.repeat(40); const other = 'b'.repeat(40); const id = 'abc123';
   const post = (text, via = REVIEWER, when = '2026-12-18T10:00:00Z') => ({ via_number: via, when, text });
-  const at = (posts, o = {}) => approvalFor(posts, { sha, taskId: id, allowedNumbers: ALLOWED, writerNumber: W.pc1, ...o });
+  const at = (posts, o = {}) => { const { writer = W.pc1, record = true, ...rest } = o; const prefix = writer === W.pc2 ? 'pc2' : 'pc1'; return approvalFor(Array.isArray(posts) && record ? [savedPost(sha, writer), ...posts] : posts, { sha, taskId: id, allowedNumbers: ALLOWED, writerNumbers: W, prefix, ...rest }); };
   assert.equal(at([post(approveText(sha))]).approved, true, 'right sha');
   assert.equal(at([{ via_number: REVIEWER, when: '2026-12-18T10:00:00+00:00', brief: approveText(sha) }]).approved, true, 'the board brief field and a numeric zone work too');
   for (const when of [undefined, '2026-12-18T10:00:00', '2026-12-18', 'yesterday', 1766052000000]) assert.equal(at([{ via_number: REVIEWER, when, text: approveText(sha) }]).approved, false, `time ${when}: no ISO-8601 time with a zone never counts`);
@@ -210,9 +212,18 @@ test('approvalFor: only an allowed poster number, the exact sha and task, the fi
   assert.equal(at([post(approveText(sha), W.pc1)]).approved, false, 'the PC that wrote the change cannot approve it');
   assert.equal(at([post(approveText(sha), W.pc2)]).approved, true, 'the other PC can');
   assert.equal(at([post(approveText(sha), MUSE)]).approved, true, 'Muse can');
-  assert.equal(at([post(approveText(sha), W.pc2)], { writerNumber: W.pc2 }).approved, false, 'a pc2 change is not approved by pc2');
-  assert.equal(at([post(approveText(sha), W.pc1)], { writerNumber: W.pc2 }).approved, true, 'but by pc1');
-  assert.equal(at([post(approveText(sha), MUSE)], { writerNumber: undefined }).approved, false, 'unknown writer fails closed');
+  assert.equal(at([post(approveText(sha), W.pc2)], { writer: W.pc2 }).approved, false, 'a pc2 change is not approved by pc2');
+  assert.equal(at([post(approveText(sha), W.pc1)], { writer: W.pc2 }).approved, true, 'but by pc1');
+  assert.equal(at([post(approveText(sha), MUSE)], { writerNumbers: undefined }).approved, false, 'unknown writer number fails closed');
+  // H1: the writer comes from the board's record, never from the ref name
+  const forged = at([post(approveText(sha), W.pc2)], { prefix: 'pc2' }); assert.deepEqual([forged.approved, forged.refused, forged.reason], [false, true, 'writer mismatch'], 'a pc2 ref whose saved-post came from the PC1 number');
+  assert.equal(at([post(approveText(sha), MUSE)], { record: false }).reason, 'no writer record'); assert.equal(at([post(approveText(sha), MUSE)], { record: false }).approved, false, 'missing writer post');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, ST.other)]).reason, 'writer mismatch', 'two different writer records for one sha');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(other)]).approved, true, 'a record for another sha is ignored');
+  assert.equal(at([post(approveText(sha), MUSE)], { record: false }).approved, false); assert.equal(approvalFor([savedPost(other, W.pc1), post(approveText(sha), MUSE)], { sha, taskId: id, allowedNumbers: ALLOWED, writerNumbers: W, prefix: 'pc1' }).reason, 'no writer record', 'a record for another sha is no record');
+  assert.equal(at([post(approveText(sha), MUSE), { via_number: ST.other, text: `Change for x saved for review blob/${sha}/x.patch` }], { record: false }).approved, false, 'a writer record from the wrong number: mismatch with pc1');
+  assert.equal(at([post(approveText(sha), MUSE)]).approved, true, 'correct cross approval');
+  assert.equal(at([post(approveText(sha), W.pc1), { via_number: W.pc2, text: approveText(sha), when: '2026-12-18T10:00:00Z' }]).approved, true, 'the other PC approves');
   assert.equal(at([post(approveText(sha), W.pc1), post(`Position REVISION REQUIRED ${sha} ${id}`, W.pc1, '2026-12-18T11:00:00Z')]).approved, false, 'nothing approved at all');
   assert.equal(at([post(`Claude Code PC1 session 1234 (reviewer): ${approveText(sha)}`, ST.other)]).approved, false, 'label spoof: a name in the text is never an identity');
   assert.equal(at([post(`Reviewer: Muse\n${approveText(sha)}`, ST.other), { text: approveText(sha), agent: 'Muse' }]).approved, false, 'label spoof 2');
@@ -248,7 +259,8 @@ test('two versions of one task: the second needs its own recorded approval, a th
     if (p.includes('contents/peteypete-hoodies.patch')) return s.owner(exe, ['api', '--method', 'GET', '-H', 'x', `repos/x/contents/peteypete-hoodies.patch?ref=${v1}`], o);
     return ghFake(clean())(p) || s.owner(exe, a, o);
   };
-  const pass = async () => { await applyAll({ list: ['peteypete-hoodies'], stateFile, run, log: (l) => log.push(l), readPosts: async () => board, allowedNumbers: ALLOWED, writerNumbers: W }); return log.splice(0).join('|'); };
+  const saved = [savedPost(v1), savedPost(v2), savedPost(v3)];
+  const pass = async () => { await applyAll({ list: ['peteypete-hoodies'], stateFile, run, log: (l) => log.push(l), readPosts: async () => [...saved, ...board], allowedNumbers: ALLOWED, writerNumbers: W }); return log.splice(0).join('|'); };
   const post = (sha, when) => ({ via_number: REVIEWER, when, text: approveText(sha) });
   assert.match(await pass(), /no recorded review approval/, 'no approval: refused and logged'); assert.equal(await pass(), '', 'the same refusal is not repeated');
   assert.equal(prs.length, 0);
@@ -310,6 +322,15 @@ test('apply --auto: a check that cannot run is retried (never stored), noted ref
   const c = await make2({ approve: false }); const many = {}; for (let i = 0; i < 600; i += 1) many[`t${String(i).padStart(5, '0')}:${'f'.repeat(40)}`] = 'old';
   fs.writeFileSync(c.stateFile, JSON.stringify({ _noted: many })); assert.match(await c.pass(), /no recorded review approval/);
   const keys = Object.keys(JSON.parse(fs.readFileSync(c.stateFile, 'utf8'))._noted); assert.equal(keys.length, 500); assert.ok(keys.at(-1).startsWith('abc123:'), 'newest kept'); assert.ok(!keys.includes(`t00000:${'f'.repeat(40)}`), 'oldest out');
+  // H1 through applyAll: the writer comes from the board's record, not from the ref name
+  const forged = await make2({ prefix: 'pc2', writer: W.pc1 }); assert.match(await forged.pass(), /refused: writer mismatch/); assert.equal(forged.pushed(), ''); assert.equal(await forged.pass(), '', 'a mismatch is final and logged once');
+  const none = await make2({ record: false }); assert.match(await none.pass(), /no recorded review approval: no writer record/); assert.equal(none.pushed(), '');
+  const cross = await make2({ prefix: 'pc2', writer: W.pc2 }); assert.match(await cross.pass(), /PR-7$/, 'a pc2 change, written by the pc2 number, approved by the review worker'); assert.equal(cross.pushed(), 'worker/abc123');
+  const self = await make2({ prefix: 'pc1', writer: W.pc1, posts: null, approve: false }); assert.match(await self.pass(), /no recorded review approval/);
+  // L3: refs that were never applied are capped too
+  const spam = await make2({ approve: false }); const junk = {}; for (let i = 0; i < 700; i += 1) junk[`s${String(i).padStart(5, '0')}`] = { versions: [] };
+  fs.writeFileSync(spam.stateFile, JSON.stringify({ ...junk, _noted: {} })); await spam.pass();
+  const after = JSON.parse(fs.readFileSync(spam.stateFile, 'utf8')); const empties = Object.keys(after).filter((k) => k !== '_noted'); assert.ok(empties.length <= 500, String(empties.length)); assert.ok(empties.includes('abc123') && !empties.includes('s00000') && empties.includes('s00699'), 'oldest out, newest kept');
   // lock
   const l = await make2(); fs.writeFileSync(`${l.stateFile}.lock`, '1'); assert.equal(await l.pass(), 'another pass is running, nothing done'); assert.equal(l.pushed(), '');
   const old = new Date(Date.now() - 3600000); fs.utimesSync(`${l.stateFile}.lock`, old, old); assert.match(await l.pass(), /PR-7$/, 'a lock left by a dead run is taken over');
@@ -318,7 +339,7 @@ test('apply --auto: a check that cannot run is retried (never stored), noted ref
 
 test('applying: workflows in flow style or calling another repository are refused, folders in workflows are skipped, an existing branch must carry the same change', async () => {
   for (const [t, why] of [['jobs:\n a:\n  runs-on: [ubuntu-latest]\n', /not a plain label/], ['jobs:\n a:\n  runs-on: { group: g }\n', /not a plain label/], ['jobs:\n a:\n  runs-on:\n   - ubuntu-latest\n', /not a plain label/], ['jobs:\n a:\n  runs-on: ${{ matrix.os }}\n', /GitHub-hosted/],
-    ['jobs:\n a:\n  runs-on: my-box\n', /GitHub-hosted/], ['jobs:\n a:\n  uses: org/repo/.github/workflows/x.yml@main\n', /reusable workflow/], ['jobs:\n a:\n  uses: "org/repo/.github/workflows/x.yaml@v1"\n', /reusable workflow/], ['jobs:\n a:\n  uses: ${{ vars.W }}\n', /cannot be read/],
+    ['jobs:\n a:\n  runs-on: my-box\n', /GitHub-hosted/], ['jobs:\n a:\n  { runs-on: my-box }\n', /not a plain label/], ['jobs:\n a:\n  "runs-on": my-box\n', /not a plain label/], ['jobs:\n a: { runs-on: ubuntu-latest }\n', /not a plain label/], ['jobs:\n a:\n  runs-on: ubuntu-latest\n b: {"runs-on": x}\n', /not a plain label/], ['jobs:\n a:\n  runs-on: ubuntu-latest\n  env: [a, \'runs-on\']\n', /not a plain label/], ['jobs:\n a:\n  uses: org/repo/.github/workflows/x.yml@main\n', /reusable workflow/], ['jobs:\n a:\n  uses: "org/repo/.github/workflows/x.yaml@v1"\n', /reusable workflow/], ['jobs:\n a:\n  uses: ${{ vars.W }}\n', /cannot be read/],
     ['jobs:\n a:\n  runs-on: ubuntu-latest\n  steps:\n   - uses: ./.github/workflows/x.yml\n   - uses: org/repo/x.yml\n', /reusable workflow/]]) assert.match(workflowProblem(t), why, t);
   for (const t of ['jobs:\n a:\n  runs-on: ubuntu-22.04\n  steps:\n   - uses: actions/checkout@v4\n   - uses: ./.github/actions/local\n', 'jobs:\n a:\n  uses: ./.github/workflows/x.yml\n  runs-on: "windows-latest" # hosted\n', 'on: push\n']) assert.equal(workflowProblem(t), '', t);
   const automatic = async (workflow, extra) => { const s = sandbox(workflow, extra); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); const r = await s.finish(c); return { s, r, at: (p = {}) => applyChange({ repo: 'peteypete-hoodies', sha: r.sha, taskId: 'abc123', run: s.owner, push: true, auto: true, ...p }) }; };

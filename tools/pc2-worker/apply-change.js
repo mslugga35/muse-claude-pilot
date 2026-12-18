@@ -4,9 +4,11 @@
 //   node apply-change.js --auto <list.json>    no AI, for a scheduled check: a saved change becomes a DRAFT pull request only when ALL hold:
 //     1. its project is in the owner's list (<list.json>, projects.json);
 //     2. an APPROVE for that EXACT full commit sha is recorded: a board post from a poster NUMBER (via_number, set by the board, never read from
-//        the text) on the allowlist in approvers.json AND NOT the number of the worker that wrote the change (writerNumbers, keyed by the ref
-//        prefix pc1 / pc2: nobody approves their own work), whose whole text is `Position APPROVE <40-char sha> <task id>` (approvalFor).
-//        `Position REVISION REQUIRED ...` for it cancels. The posts come from a board export (see approvers.json below), at most 30 minutes old;
+//        the text) on the allowlist in approvers.json AND NOT the number of the worker that wrote the change, whose whole text is `Position APPROVE <40-char sha> <task id>` (approvalFor).
+//        `Position REVISION REQUIRED ...` for it cancels. The WRITER is never taken from the ref name (anything that can name refs could forge
+//        it): it is the via_number of the broker's own "Change for <repo> saved for review" post whose text contains `blob/<this sha>/`. All of:
+//        that post exists in the export (else not approved: 'no writer record'), its via_number equals writerNumbers[ref prefix pc1/pc2] (else
+//        refused: 'writer mismatch'), and the approver is allowed and is not that writer. The posts come from a board export, at most 30 min old;
 //     3. eligible() passes: read-only default token that cannot approve pull requests; no Actions secrets or environments; no webhooks; no
 //        self-hosted runners; no deployments; no vercel.json, netlify.toml, wrangler.toml, wrangler.jsonc or .vercel at the root; and on the
 //        default-branch HEAD no commit statuses and only github-actions check runs (host Git integrations such as Vercel, Cloudflare or Netlify
@@ -21,6 +23,8 @@
 //   "postsFile": "C:\\ProgramData\\MuseOps\\<PC>-apply\\board-posts.json", "maxAgeMinutes": 30 }.
 //   The board export is written by the broker (folder: broker write, owner read, Administrators/SYSTEM full, nobody else) as
 //   { "exportedAt": "<ISO-8601 with zone>", "posts": [ { "via_number": "...", "when": "<ISO-8601 with zone>", "text": "..." } ] }.
+//   THE EXPORT MUST INCLUDE two kinds of post: (1) every post from an allowed number whose text mentions APPROVE or REVISION REQUIRED, and
+//   (2) the broker's "Change for <repo> saved for review" posts, selected by the regex  blob/[0-9a-f]{40}/  in the text (the worker-changes link).
 //   It is COPIED into this folder before it is read. An older or undated export applies nothing. A config in which a PC's changes have no
 //   possible approver other than their own writer applies nothing (logged at start).
 // THE TOKEN (GH_TOKEN, the only sign-in; ONE fine-grained personal access token, resource owner mslugga35):
@@ -53,28 +57,36 @@ const isoMs = (v) => (typeof v === 'string' && ISO_ZONE.test(v) ? Date.parse(v) 
 /**
  * Is there a recorded review APPROVE for exactly this sha? Pure: the posts are handed in (already read from the board by the caller).
  * Record: the whole post text is `Position APPROVE <40-char sha> <task id>`, posted by a poster NUMBER (via_number) on the allowlist that is
- * NOT `writerNumber` (the worker that wrote this change: nobody approves their own work). Never a label written in the text. A post from an
+ * NOT the writer of this change (taken from the board's "saved for review" record for this sha, see the header; nobody approves their own work). Never a label written in the text. A post from an
  * allowed number that says REVISION REQUIRED and names this task and this sha (or no sha) cancels an earlier APPROVE.
  * Order comes from the post timestamps, which must be ISO-8601 with a zone: a post without one never counts as an approval, and if any
  * is missing the order is unknown and then any such revision blocks (fail closed).
  * @returns {{approved: boolean, reason: string}}
  */
-export function approvalFor(posts, { sha, taskId, allowedNumbers, writerNumber } = {}) {
+export function approvalFor(posts, { sha, taskId, allowedNumbers, writerNumbers, prefix } = {}) {
   if (!SHA.test(sha || '') || !/^[a-z0-9]{6}$/.test(taskId || '')) return { approved: false, reason: 'bad sha or task id' };
-  const writer = typeof writerNumber === 'string' ? writerNumber.trim() : '';
-  if (!writer) return { approved: false, reason: 'the writer of this change is not known' };
+  const all = Array.isArray(posts) ? posts.filter((p) => p && typeof p === 'object') : [];
+  const textOf = (p) => String((typeof p.text === 'string' ? p.text : p.brief) ?? '').trim();
+  // The writer: who posted "Change for <repo> saved for review" with this exact sha's link. Never the ref name.
+  const records = [...new Set(all.filter((p) => typeof p.via_number === 'string' && p.via_number.trim() && /\bChange for \S+ saved for review\b/.test(textOf(p)) && textOf(p).includes(`blob/${sha}/`)).map((p) => p.via_number.trim()))];
+  if (!records.length) return { approved: false, reason: 'no writer record' };
+  const expected = writerNumbers && typeof writerNumbers === 'object' && typeof writerNumbers[prefix] === 'string' ? writerNumbers[prefix].trim() : '';
+  if (!expected) return { approved: false, reason: 'the writer number for this ref prefix is not configured' };
+  if (records.length !== 1 || records[0] !== expected) return { approved: false, refused: true, reason: 'writer mismatch' };
+  const writer = records[0];
   const allowed = new Set((Array.isArray(allowedNumbers) ? allowedNumbers : []).map((n) => String(n).trim()).filter((n) => n && n !== writer));
   if (!allowed.size) return { approved: false, reason: 'no approver numbers configured (other than the writer)' };
-  const mine = (Array.isArray(posts) ? posts : []).filter((p) => p && typeof p === 'object' && typeof p.via_number === 'string' && allowed.has(p.via_number.trim()));
+  const approve = new RegExp(`^Position APPROVE ${sha} ${taskId}$`);
+  const isRevision = (text) => /REVISION REQUIRED/.test(text) && text.includes(taskId) && (text.includes(sha) || !/\b[0-9a-f]{40}\b/.test(text));
+  // Only the posts that can change the answer are ordered, so an unrelated post without a time never matters.
+  const mine = all.filter((p) => typeof p.via_number === 'string' && allowed.has(p.via_number.trim()) && (approve.test(textOf(p)) || isRevision(textOf(p))));
   const times = mine.map((p) => isoMs(p.when ?? p.created_at));
   const ordered = times.every((t) => Number.isFinite(t));
   const seq = mine.map((p, i) => ({ p, i, t: times[i] })); if (ordered) seq.sort((x, y) => x.t - y.t || x.i - y.i);
-  const approve = new RegExp(`^Position APPROVE ${sha} ${taskId}$`);
   let approved = false; let revised = false;
   for (const { p, t } of seq) {
-    const text = String((typeof p.text === 'string' ? p.text : p.brief) ?? '').trim();
-    if (approve.test(text)) { if (Number.isFinite(t)) approved = true; }
-    else if (/REVISION REQUIRED/.test(text) && text.includes(taskId) && (text.includes(sha) || !/\b[0-9a-f]{40}\b/.test(text))) { approved = false; revised = true; }
+    const text = textOf(p);
+    if (approve.test(text)) { if (Number.isFinite(t)) approved = true; } else { approved = false; revised = true; }
   }
   if (revised && !ordered) return { approved: false, reason: 'a REVISION REQUIRED is recorded and the post order is unknown' };
   return approved ? { approved: true, reason: '' } : { approved: false, reason: revised ? 'revision required after the approval' : 'no recorded APPROVE for this exact sha' };
@@ -173,6 +185,9 @@ const HOSTED = /^(ubuntu|windows|macos)-[\w.-]+$/;
  * refused), and a `uses:` that points at a reusable workflow (a .yml / .github/workflows path) must be ./-local.
  */
 export function workflowProblem(text) {
+  // Every `runs-on` in the file, however it is quoted or placed, must be one of the plain lines read below (nothing in flow style, quoted or nested).
+  const keys = (text.match(/runs-on/g) || []).length; const lines = (text.match(/^[ \t-]*runs-on\s*:/gm) || []).length;
+  if (keys !== lines || /["'{,][ \t]*runs-on/.test(text)) return 'runs-on is not a plain label';
   for (const m of text.matchAll(/^[ \t-]*runs-on\s*:(.*)$/gm)) {
     const rest = m[1].replace(/\s#.*$/, '').trim();
     if (!rest || /^[[{|>&*!]/.test(rest)) return 'runs-on is not a plain label'; // block, flow style, anchor: not read
@@ -216,7 +231,11 @@ async function pass({ list, stateFile, run, log, readPosts, allowedNumbers, writ
   // Older state: done[task] = { sha, result }. Now: done[task] = { versions: [{ sha, result, pr? }] }; done._noted = { "<task>:<sha>": reason }.
   for (const [k, v] of Object.entries(done)) if (k !== '_noted' && v && !Array.isArray(v.versions)) done[k] = { versions: [{ sha: v.sha, result: v.result, ...(v.result && !/^(needs owner|already has|refused|not exactly)/.test(v.result) ? { pr: true } : {}) }] };
   const noted = (done._noted = done._noted && typeof done._noted === 'object' ? done._noted : {});
-  const save = () => { while (Object.keys(done._noted).length > MAX_NOTED) delete done._noted[Object.keys(done._noted)[0]]; writeAtomic(stateFile, JSON.stringify(done, null, 1)); };
+  const save = () => {
+    while (Object.keys(done._noted).length > MAX_NOTED) delete done._noted[Object.keys(done._noted)[0]];
+    // Refs that were seen but never applied or decided (spam) are capped too, oldest out.
+    const empty = Object.keys(done).filter((k) => k !== '_noted' && !done[k]?.versions?.length); for (const k of empty.slice(0, Math.max(0, empty.length - MAX_NOTED))) delete done[k];
+    writeAtomic(stateFile, JSON.stringify(done, null, 1)); };
   const refs = JSON.parse(await run('gh', ['api', '--method', 'GET', `repos/${CHANGES}/git/matching-refs/heads/pc`]));
   let posts = null;
   for (const { ref, object } of refs) {
@@ -231,7 +250,8 @@ async function pass({ list, stateFile, run, log, readPosts, allowedNumbers, writ
     if (applied >= MAX_VERSIONS) { const r = `needs owner apply: task already had ${MAX_VERSIONS} versions applied`; st.versions.push({ sha, result: r }); save(); log(`${taskId} ${sha.slice(0, 7)} ${r}`); continue; }
     if (typeof readPosts !== 'function') { note('no board reader configured, nothing can be approved'); continue; }
     if (!posts) { try { posts = await readPosts(); } catch (e) { log(`board read failed, nothing applied this pass: ${String(e.message).split('\n')[0].slice(0, 160)}`); return; } }
-    const ap = approvalFor(posts, { sha, taskId, allowedNumbers, writerNumber: writerNumbers[prefix] });
+    const ap = approvalFor(posts, { sha, taskId, allowedNumbers, writerNumbers, prefix });
+    if (ap.refused) { const r = `needs owner apply: ${ap.reason}`; st.versions.push({ sha, result: r }); save(); log(`${taskId} ${sha.slice(0, 7)} refused: ${ap.reason} (the board's record of who saved this change does not match ${prefix})`); continue; }
     if (!ap.approved) { note(`no recorded review approval: ${ap.reason}`); continue; }
     let result; let pr = false;
     try {
