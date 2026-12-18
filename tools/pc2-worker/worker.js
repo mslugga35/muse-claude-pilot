@@ -776,11 +776,18 @@ export function claudeExe(cfg) {
  * usage off?). No tools, no MCP, no settings files, one turn, a 5-cent budget cap, 120 s. Same environment scrub as a review run: no board key
  * reaches it. Resolves with the stream text ('' on any failure); the caller parses it and never logs it.
  */
+/**
+ * Owner rule 2026-12-18: Claude runs on the subscription ONLY. Claude Code prefers an API key / auth token / cloud provider over
+ * CLAUDE_CODE_OAUTH_TOKEN (authentication precedence; in -p mode a present key is always used), so every Claude launch of this worker
+ * removes them: a stray variable can never switch a run to separately billed API usage.
+ */
+export const API_BILLING_VARS = /^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_BASE_URL|CLAUDE_CODE_USE_BEDROCK|CLAUDE_CODE_USE_VERTEX|CLAUDE_CODE_USE_FOUNDRY|AWS_BEARER_TOKEN_BEDROCK)$/i;
+export function subscriptionOnly(env) { for (const k of Object.keys(env)) if (API_BILLING_VARS.test(k)) delete env[k]; return env; }
 export const PROBE_ARGS = Object.freeze(['-p', 'Reply with the single word OK.', '--max-turns', '1', '--tools', '', '--output-format', 'stream-json', '--verbose',
   '--setting-sources', '', '--strict-mcp-config', '--max-budget-usd', '0.05']);
 export function billingProbe({ cfg, home, spawnImpl = spawn, timeoutMs = 120000 }) {
   return new Promise((resolve) => {
-    const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' };
+    const env = subscriptionOnly({ ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' });
     for (const k of Object.keys(env)) if (/CROSSWALK_|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     let out = ''; let done = false; let child = null; let timer = null;
     const finish = (v) => { if (done) return; done = true; clearTimeout(timer); resolve(v); };
@@ -918,7 +925,7 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
   return new Promise((resolve) => {
     // shell: false and the real executable, so the prompt argument can never be re-parsed by a shell.
     // Board keys in the environment are for the pre-check only: never inherited by the headless run.
-    const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
+    const env = subscriptionOnly({ ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }); // tools (Bash...) never see the run's keys
     for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER|EXEC)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: dev ? dev.clone.dir : cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     try { if (Number.isInteger(child.pid)) onStart(child.pid); } catch { /* without it a crash only waits longer */ }

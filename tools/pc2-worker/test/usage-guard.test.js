@@ -9,7 +9,8 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { WORKER_DEFAULTS as D, readingFromStream, billingOf, usageGate, decideRun, recordStart, mergeExecUsage, consecutiveFailures, resolveProfile } from '../lib.js';
 import { execUsage } from '../exec-broker.js';
-import { checkOnce, PROBE_ARGS } from '../worker.js';
+import { checkOnce, PROBE_ARGS, billingProbe, subscriptionOnly } from '../worker.js';
+import { childEnv } from '../exec-runner.js';
 import { REAL_INFO, OFF_INFO, realEvent, offReading } from '../testkit/billing.mjs';
 
 const MIN = 60000; const H = 60 * MIN;
@@ -254,4 +255,24 @@ test('daily report counts the guard reasons like the other safeguards', async ()
   assert.deepEqual([sec.blockedBy.BILLING_UNKNOWN, sec.overage], [30, true]);
   const body = renderReport([sec], { date: '2026-12-18' }).body;
   assert.match(body, /runs stopped: paid extra usage on/); assert.match(body, /runs stopped: billing status unknown/); assert.match(body, /PAID EXTRA USAGE ON/);
+});
+
+// Subscription only: an API key / auth token / cloud-provider switch outranks CLAUDE_CODE_OAUTH_TOKEN in Claude Code, so no Claude
+// launch of either worker may carry one (review runs + billing probe: subscriptionOnly; sandbox: allowlisted env).
+const BILLING_VARS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'AWS_BEARER_TOKEN_BEDROCK'];
+test('subscription only: no API-billing variable reaches the probe, a review-style env, or the sandbox Claude', async () => {
+  const dirty = Object.fromEntries(BILLING_VARS.map((k) => [k, 'x']));
+  const kept = subscriptionOnly({ ...dirty, CLAUDE_CODE_OAUTH_TOKEN: 'sub', PATH: 'p' });
+  for (const k of BILLING_VARS) assert.ok(!(k in kept), k);
+  assert.deepEqual([kept.CLAUDE_CODE_OAUTH_TOKEN, kept.PATH], ['sub', 'p']);
+  const saved = {}; for (const k of BILLING_VARS) { saved[k] = process.env[k]; process.env[k] = 'x'; }
+  try {
+    let seen = null;
+    const spawnImpl = (exe, args, opts) => { seen = opts.env; const c = new EventEmitter(); c.stdout = new EventEmitter(); c.kill = () => {}; setImmediate(() => c.emit('close', 0)); return c; };
+    await billingProbe({ cfg: D, home: os.tmpdir(), spawnImpl, timeoutMs: 5000 });
+    for (const k of BILLING_VARS) assert.ok(seen && !(k in seen), 'probe env has ' + k);
+  } finally { for (const k of BILLING_VARS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } }
+  const sandbox = childEnv({ work: os.tmpdir(), token: 'sub', parentEnv: { ...dirty, SystemRoot: 'C:\\Windows', PATH: 'p' } });
+  for (const k of BILLING_VARS) assert.ok(!(k in sandbox), 'sandbox env has ' + k);
+  assert.equal(sandbox.CLAUDE_CODE_OAUTH_TOKEN, 'sub');
 });
