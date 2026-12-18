@@ -1,0 +1,257 @@
+// Subscription only, never separately billed usage (owner 2026-12-18). The extra-usage guard covers the review worker AND the execution
+// (sandbox) worker, stops work when extra usage is on OR its state cannot be safely determined, and waits for a limit reset without retrying.
+// Fakes only: no real Claude, board or sandbox.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import { WORKER_DEFAULTS as D, readingFromStream, billingOf, usageGate, decideRun, recordStart, mergeExecUsage, consecutiveFailures, resolveProfile } from '../lib.js';
+import { execUsage } from '../exec-broker.js';
+import { checkOnce, PROBE_ARGS } from '../worker.js';
+import { REAL_INFO, OFF_INFO, realEvent, offReading } from '../testkit/billing.mjs';
+
+const MIN = 60000; const H = 60 * MIN;
+const T0 = new Date('2026-12-18T15:00:00Z');
+const at = (m) => new Date(+T0 + m * MIN);
+const iso = (t) => new Date(t).toISOString();
+const ev = (info) => realEvent(info);
+const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`, created_at: '2026-12-17T10:00:00Z', ...extra });
+const empty = () => ({ runs: [], attempts: {} });
+
+// ---------- A. the reading ----------
+test('the REAL event of this account (no overageEnabled field) reads as billing off: trusted, billingOffAt = observedAt', () => {
+  const r = readingFromStream(`{"type":"system"}\n${ev(REAL_INFO)}\n{"type":"result"}`, T0);
+  assert.deepEqual([r.billing, r.trusted, r.billingOffAt, r.overageEnabled, r.isUsingOverage], ['off', true, iso(T0), false, false]);
+  assert.equal(r.windows.seven_day.utilization, 0.45);
+  assert.equal(usageGate(r, at(10)), null, 'fresh off, far from every ceiling: go');
+});
+
+test('billing on: overageStatus allowed / allowed_warning, isUsingOverage true, overageEnabled true; anything not clearly off = unknown', () => {
+  const base = { status: 'allowed', isUsingOverage: false };
+  for (const s of ['allowed', 'allowed_warning', 'Allowed']) assert.equal(billingOf({ ...base, overageStatus: s }), 'on', s);
+  assert.equal(billingOf({ ...base, overageStatus: 'rejected', isUsingOverage: true }), 'on');
+  assert.equal(billingOf({ ...base, overageStatus: 'rejected', overageEnabled: true }), 'on');
+  assert.equal(billingOf({ ...base, overageEnabled: false }), 'off');
+  for (const info of [{ status: 'allowed' }, { overageStatus: 'rejected' }, { isUsingOverage: false }, { isUsingOverage: false, overageStatus: 'unknown' }, { isUsingOverage: 'false', overageStatus: 'rejected' }, {}]) {
+    assert.equal(billingOf(info), 'unknown', JSON.stringify(info));
+  }
+  const on = readingFromStream(ev({ ...base, overageStatus: 'allowed_warning' }), T0);
+  assert.deepEqual([on.billing, on.overageEnabled, on.billingOffAt], ['on', true, undefined], 'an on reading never carries billingOffAt');
+  assert.equal(readingFromStream(ev({ status: 'allowed' }), T0).billingOffAt, undefined);
+});
+
+// ---------- B. the gate ----------
+test('usageGate fails closed: null and unknown = BILLING_UNKNOWN, on = OVERAGE_GUARD, an old trusted off = BILLING_STALE, a fresh off = go', () => {
+  const off = readingFromStream(ev(OFF_INFO), T0);
+  assert.deepEqual(usageGate(null, T0), { reason: 'BILLING_UNKNOWN' });
+  assert.deepEqual(usageGate(readingFromStream(ev({ status: 'allowed' }), T0), T0), { reason: 'BILLING_UNKNOWN' });
+  assert.deepEqual(usageGate(readingFromStream(ev({ ...OFF_INFO, overageStatus: 'allowed' }), T0), T0), { reason: 'OVERAGE_GUARD' });
+  assert.equal(usageGate(off, at(60)), null, 'exactly the max age: still fresh');
+  assert.deepEqual(usageGate(off, at(61)), { reason: 'BILLING_STALE' });
+  assert.deepEqual(usageGate(off, at(-10)), { reason: 'BILLING_STALE' }, 'a billingOffAt well in the future is not trusted');
+  assert.deepEqual(usageGate({ ...off, billingOffAt: undefined }, T0), { reason: 'BILLING_STALE' }, 'off without a trusted time');
+  assert.equal(usageGate(off, at(100), { ...D, billingMaxAgeMinutes: 120 }), null, 'cfg.billingMaxAgeMinutes');
+});
+
+test('decideRun: LIMIT_PAUSE and USAGE_CEILING win over a stale or unknown billing state (no probe while waiting for a reset)', () => {
+  const refused = readingFromStream(ev({ ...OFF_INFO, status: 'rejected', resetsAt: (+T0 + 3 * H) / 1000, unifiedWindows: { five_hour: { utilization: 1, resetsAt: (+T0 + 3 * H) / 1000, status: 'rejected' } } }), T0);
+  const d = decideRun({ now: at(90), openRows: [task('a1')], state: { ...empty(), limits: refused } });
+  assert.deepEqual([d.reason, d.until, d.probe], ['LIMIT_PAUSE', iso(+T0 + 3 * H), undefined]);
+  const unknownRefused = { ...refused, billing: 'unknown', billingOffAt: undefined };
+  assert.equal(decideRun({ now: at(10), openRows: [task('a1')], state: { ...empty(), limits: unknownRefused } }).reason, 'LIMIT_PAUSE');
+  const hot = readingFromStream(ev({ ...OFF_INFO, unifiedWindows: { five_hour: { utilization: 0.95, resetsAt: (+T0 + 2 * H) / 1000, status: 'allowed' } } }), T0);
+  const c = decideRun({ now: at(90), openRows: [task('a1')], state: { ...empty(), limits: hot } });
+  assert.deepEqual([c.reason, c.probe], ['USAGE_CEILING', undefined]);
+  // After the reset: the old "off" is stale, so a probe first.
+  const after = decideRun({ now: at(181), openRows: [task('a1')], state: { ...empty(), limits: refused } });
+  assert.deepEqual([after.action, after.reason, after.probe], ['SKIP', 'BILLING_STALE', true]);
+});
+
+test('decideRun: a probe is due only for a real waiting task; idle, other skips and the idle check never earn one', () => {
+  const stale = { ...empty(), limits: offReading(at(-120)) };
+  const none = decideRun({ now: T0, openRows: [], state: stale, cfg: { ...D, idleCheckPerDay: false } });
+  assert.deepEqual([none.reason, none.probe], ['NO_HARNESS_TASKS', undefined]);
+  const idle = decideRun({ now: T0, openRows: [], state: stale });
+  assert.deepEqual([idle.action, idle.reason, idle.probe], ['SKIP', 'BILLING_STALE', undefined], 'the daily idle check waits for a fresh reading, it never buys a probe');
+  const gap = decideRun({ now: T0, openRows: [task('a1')], state: { ...recordStart(stale, 'b2', at(-1)) } });
+  assert.deepEqual([gap.reason, gap.probe], ['MIN_GAP', undefined]);
+  assert.equal(decideRun({ now: T0, openRows: [task('a1')], state: stale, paused: true }).reason, 'PAUSED');
+  const due = decideRun({ now: T0, openRows: [task('a1')], state: { ...empty() } });
+  assert.deepEqual([due.action, due.reason, due.probe, due.open], ['SKIP', 'BILLING_UNKNOWN', true, 1]);
+  assert.equal(decideRun({ now: T0, openRows: [task('a1')], state: { ...empty(), limits: offReading(at(-5)) } }).action, 'RUN');
+});
+
+// ---------- C. the probe, end to end in checkOnce ----------
+function rig({ probe = null, runOut = () => '', runCode = 0 } = {}) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ug-'));
+  fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x');
+  const probes = []; const runs = [];
+  const spawnImpl = (cmd, args, opts) => {
+    runs.push({ args, opts });
+    fs.writeSync(opts.stdio[1], `${runOut(runs.length)}{"type":"result","num_turns":1,"total_cost_usd":0.1,"permission_denials":[]}\n`);
+    const c = new EventEmitter(); c.pid = 4242; c.kill = () => {}; setImmediate(() => c.emit('exit', runCode, null)); return c;
+  };
+  const check = (now, rows = [task('a1'), task('b2')]) => checkOnce({ home, now, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => rows, freeMemImpl: () => 8e9, cleanupImpl: async () => 0,
+    cpuImpl: async () => 1, profile: resolveProfile('PC2'), postDaily: async () => false, spawnImpl,
+    ...(probe ? { probeImpl: async (o) => { probes.push(o.now); return probe(probes.length); } } : {}) });
+  return { home, probes, runs, check, state: () => JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')), log: () => fs.readFileSync(path.join(home, 'worker.log'), 'utf8') };
+}
+const OFF_STREAM = `${ev(OFF_INFO)}\n{"type":"result","result":"OK"}\n`;
+
+test('probe: never when idle; with work waiting it runs once, its "off" is trusted and the task runs in the same check; raw output never logged', async () => {
+  const r = rig({ probe: () => OFF_STREAM });
+  assert.equal((await r.check(T0, [])).outcome, 'BILLING_UNKNOWN', 'idle check: nothing earns a probe');
+  assert.deepEqual([r.probes.length, r.runs.length], [0, 0]);
+  assert.equal((await r.check(at(1))).outcome, 'EXITED_OK');
+  assert.deepEqual([r.probes.length, r.runs.length], [1, 1]);
+  const s = r.state();
+  assert.deepEqual([s.billingProbeAt, s.limits.billing, s.limits.trusted], [iso(at(1)), 'off', true]);
+  assert.match(r.log(), /"event":"BILLING_PROBE","billing":"off","status":"allowed"/);
+  assert.doesNotMatch(r.log(), /org_level_disabled|"result":"OK"/, 'the probe output itself is never logged');
+});
+
+test('probe: at most once per 30 minutes; a failed probe keeps every run stopped', async () => {
+  const r = rig({ probe: () => '' });
+  assert.equal((await r.check(T0)).outcome, 'BILLING_UNKNOWN');
+  assert.match(r.log(), /BILLING_PROBE_FAILED/);
+  assert.equal((await r.check(at(10))).outcome, 'BILLING_UNKNOWN');
+  assert.equal((await r.check(at(29))).outcome, 'BILLING_UNKNOWN');
+  assert.deepEqual([r.probes.length, r.runs.length], [1, 0], 'no second probe within 30 min, no run');
+  await r.check(at(31));
+  assert.deepEqual([r.probes.length, r.runs.length], [2, 0]);
+  // A probe that answers without the billing fields is not a success either.
+  const u = rig({ probe: () => `${ev({ status: 'allowed' })}\n` });
+  assert.equal((await u.check(T0)).outcome, 'BILLING_UNKNOWN');
+  assert.deepEqual([u.probes.length, u.runs.length, u.state().limits.billing], [1, 0, 'unknown']);
+});
+
+test('probe: extra usage ON stops every run, and no further probe is spent on it', async () => {
+  const r = rig({ probe: () => `${ev({ ...OFF_INFO, overageStatus: 'allowed' })}\n` });
+  assert.equal((await r.check(T0)).outcome, 'OVERAGE_GUARD');
+  assert.equal((await r.check(at(45))).outcome, 'OVERAGE_GUARD');
+  assert.deepEqual([r.probes.length, r.runs.length], [1, 0]);
+});
+
+test('probe: the default runs this worker\'s own Claude with no tools, no MCP, no settings, a 5-cent cap and no board key in its environment', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ug-')); fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x');
+  const calls = [];
+  const spawnImpl = (cmd, args, opts) => {
+    calls.push({ args, opts });
+    const c = new EventEmitter(); c.pid = 7; c.kill = () => {};
+    if (args.includes('--max-turns')) { c.stdout = new EventEmitter(); setImmediate(() => { c.stdout.emit('data', Buffer.from(OFF_STREAM)); c.emit('exit', 0, null); c.emit('close', 0); }); }
+    else { fs.writeSync(opts.stdio[1], '{"type":"result"}\n'); setImmediate(() => c.emit('exit', 0, null)); }
+    return c;
+  };
+  process.env.CROSSWALK_POLLER_KEY = 'k-parent'; process.env.CROSSWALK_EXTRA_X = 'y';
+  try {
+    const r = await checkOnce({ home, now: T0, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [task('a1')], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, profile: resolveProfile('PC2'), postDaily: async () => false, spawnImpl });
+    assert.equal(r.outcome, 'EXITED_OK');
+  } finally { delete process.env.CROSSWALK_EXTRA_X; }
+  assert.equal(calls.length, 2, 'one probe, then the run');
+  const p = calls[0];
+  assert.deepEqual(p.args, [...PROBE_ARGS]);
+  assert.deepEqual(PROBE_ARGS, ['-p', 'Reply with the single word OK.', '--max-turns', '1', '--tools', '', '--output-format', 'stream-json', '--verbose', '--setting-sources', '', '--strict-mcp-config', '--max-budget-usd', '0.05']);
+  assert.equal(p.opts.shell, false);
+  assert.deepEqual(Object.keys(p.opts.env).filter((k) => /CROSSWALK_/i.test(k)), [], 'no CROSSWALK_* key reaches the probe');
+});
+
+// ---------- D. review runs (trusted) ----------
+test('a review run\'s own reading: unknown or on stops the next run; a limit refusal is no failure and waits for the reset', async () => {
+  const week = { seven_day: { utilization: 0, resetsAt: (+T0 + 30 * 24 * H) / 1000, status: 'allowed' } }; // keeps the pace governor out of the way
+  const unknown = rig({ probe: () => OFF_STREAM, runOut: () => `${ev({ status: 'allowed', unifiedWindows: week })}\n` });
+  assert.equal((await unknown.check(T0)).outcome, 'EXITED_OK');
+  assert.equal((await unknown.check(at(15))).outcome, 'BILLING_UNKNOWN', 'its own run said nothing about extra usage: stop');
+  assert.deepEqual([unknown.probes.length, unknown.runs.length], [1, 1], 'within 30 min of the last probe: no new probe');
+  const on = rig({ probe: () => OFF_STREAM, runOut: () => `${ev({ ...OFF_INFO, isUsingOverage: true })}\n` });
+  await on.check(T0);
+  assert.equal((await on.check(at(15))).outcome, 'OVERAGE_GUARD');
+  // Limit reached during a review run that then failed: LIMITED, no attempt, no failure streak; next checks wait, no probe, no retry.
+  const reset = +T0 + 2 * H;
+  const lim = rig({ probe: () => OFF_STREAM, runCode: 1, runOut: () => `${ev({ ...OFF_INFO, status: 'rejected', resetsAt: reset / 1000, rateLimitType: 'five_hour', unifiedWindows: { five_hour: { utilization: 1, resetsAt: reset / 1000, status: 'rejected' } } })}\n` });
+  assert.equal((await lim.check(T0)).outcome, 'LIMITED');
+  const s = lim.state();
+  assert.deepEqual([s.runs.at(-1).outcome, s.attempts.a1, consecutiveFailures(s, 'a1', at(1))], ['LIMITED', undefined, 0]);
+  assert.deepEqual([(await lim.check(at(30))).outcome, (await lim.check(at(119))).outcome], ['LIMIT_PAUSE', 'LIMIT_PAUSE']);
+  assert.deepEqual([lim.probes.length, lim.runs.length], [1, 1]);
+});
+
+// ---------- E. exec runs (untrusted, tighten-only) ----------
+test('exec usage is tighten-only: a sandbox "off" never refreshes billingOffAt, "on" stops, missing or garbage = unknown', () => {
+  const trusted = offReading(T0);
+  const later = mergeExecUsage(trusted, execUsage(OFF_INFO), at(50));
+  assert.deepEqual([later.billing, later.billingOffAt], ['off', iso(T0)], 'the sandbox\'s off is not a fresh off');
+  assert.deepEqual(usageGate(later, at(61)), { reason: 'BILLING_STALE' }, 'so the trusted one still ages out');
+  assert.deepEqual(usageGate(mergeExecUsage(trusted, execUsage({ ...OFF_INFO, overageStatus: 'allowed' }), at(1)), at(1)), { reason: 'OVERAGE_GUARD' });
+  assert.deepEqual(usageGate(mergeExecUsage(trusted, execUsage({ isUsingOverage: true }), at(1)), at(1)), { reason: 'OVERAGE_GUARD' });
+  for (const garbage of [undefined, null, 'x', { isUsingOverage: 'no' }, { unifiedWindows: 7 }]) {
+    const m = mergeExecUsage(trusted, execUsage(garbage), at(1));
+    assert.deepEqual([m.billing, usageGate(m, at(1)).reason], ['unknown', 'BILLING_UNKNOWN'], JSON.stringify(garbage));
+  }
+  assert.equal(mergeExecUsage(trusted, execUsage({ status: 'allowed' }), at(1)).billing, 'unknown', 'no billing fields = unknown');
+  assert.equal(mergeExecUsage({ ...trusted, billing: 'unknown' }, execUsage(OFF_INFO), at(1)).billing, 'unknown', 'off never lifts unknown');
+  assert.equal(mergeExecUsage({ ...trusted, billing: 'on', overageEnabled: true }, execUsage(OFF_INFO), at(1)).billing, 'on', 'off never lifts on');
+  assert.equal(mergeExecUsage(null, execUsage(OFF_INFO), at(1)).billing, 'unknown', 'no trusted reading at all stays unknown');
+});
+
+test('exec usage windows: higher utilization, refusals and later resets win; a reset beyond 8 days is cut', () => {
+  const s = (h) => (+T0 + h * H) / 1000;
+  const prev = offReading(T0, { windows: { seven_day: { utilization: 0.5, resetsAt: +T0 + 48 * H, status: 'allowed' }, five_hour: { utilization: 0.9, resetsAt: +T0 + 2 * H, status: 'allowed' } } });
+  const m = mergeExecUsage(prev, execUsage({ ...OFF_INFO, unifiedWindows: { seven_day: { utilization: 0.3, resetsAt: s(24), status: 'allowed' }, five_hour: { utilization: 0.2, resetsAt: s(3), status: 'rejected' } } }), at(1));
+  assert.deepEqual(m.windows.seven_day, { utilization: 0.5, resetsAt: +T0 + 48 * H, status: 'allowed' });
+  assert.deepEqual(m.windows.five_hour, { utilization: 0.9, resetsAt: +T0 + 3 * H, status: 'rejected' });
+  assert.equal(usageGate(m, at(150)).reason, 'LIMIT_PAUSE');
+  const far = mergeExecUsage(prev, execUsage({ ...OFF_INFO, status: 'rejected', resetsAt: s(24 * 365) }), at(1));
+  assert.equal(far.resetsAt, +at(1) + 8 * 24 * H, 'a lying sandbox can pause work, never for more than 8 days at a time');
+});
+
+test('EXEC_LIMITED end to end: no failure post, no attempt, no run record; LIMIT_PAUSE until the reset with no probe; after it a fresh trusted probe and a run', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ug-x-'));
+  fs.writeFileSync(path.join(home, 'repos.json'), '["x"]');
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ exec: { enabled: true, base: 'C:\\ProgramData\\MuseOps\\PC1-exec', task: 'MuseOps-PC1Exec', limitMinutes: 45, budgetUsd: 5 } }));
+  const ID = 'lim001'; const reset = +T0 + 2 * H;
+  const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] write the report', details: 'Write it.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
+  const board = { claims: [], posts: [], notices: [] };
+  Object.assign(board, { claimTask: async (id) => { board.claims.push(id); return true; }, getTask: async (id) => ({ ...row, id }), postNotice: async (n) => { board.notices.push(n.kind); return true; },
+    postResult: async (p) => { board.posts.push(p); return true; }, releaseTask: async () => {}, blockTask: async () => {}, boardRows: async () => [] });
+  const probes = []; const runs = [];
+  const results = [
+    { status: 'LIMITED', outcome: 'EXEC_LIMITED', seconds: 60, code: null, finished: 0, links: {}, outbox: null, outboxWritten: true, until: iso(reset),
+      usage: { status: 'rejected', resetsAt: reset / 1000, overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { five_hour: { utilization: 1, resetsAt: reset / 1000, status: 'rejected' } } } },
+    { status: 'DONE', outcome: 'EXITED_OK', seconds: 60, code: null, finished: 1, links: {}, outbox: null, outboxWritten: true, usage: { status: 'allowed', overageStatus: 'rejected', isUsingOverage: false } },
+  ];
+  const check = (now) => checkOnce({ home, now, env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => ({ open: [row], rows: [] }), freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 1,
+    canSee: async () => true, profile: resolveProfile('PC1'), postDaily: async () => false, devImpl: { board: async () => board },
+    spawnImpl: () => { throw new Error('no Claude is spawned for an exec task'); },
+    probeImpl: async (o) => { probes.push(o.now); return OFF_STREAM; },
+    execImpl: { health: async () => ({ ok: true }), prepare: async () => ({ job: { repo: '' } }), run: async () => { runs.push(1); return results[runs.length - 1]; } } });
+  Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
+  try {
+    assert.equal((await check(T0)).outcome, 'EXEC_LIMITED');
+    const s = JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8'));
+    const offAt = s.limits.billingOffAt;
+    assert.deepEqual([s.runs.length, s.attempts[ID], s.limits.status, Math.abs(Date.parse(offAt) - +T0) < 5000], [0, undefined, 'rejected', true], 'run taken back, no attempt; the trusted off (from the probe) kept');
+    assert.deepEqual(board.posts, [], 'nothing posted as a failure');
+    for (const m of [10, 60, 119]) assert.equal((await check(at(m))).outcome, 'LIMIT_PAUSE');
+    assert.deepEqual([probes.length, runs.length], [1, 1], 'no retry and no probe before the reset');
+    assert.equal((await check(at(121))).outcome, 'EXITED_OK', 'after the reset: one fresh trusted probe, then the run');
+    assert.deepEqual([probes.length, runs.length, probes[1].toISOString()], [2, 2, iso(at(121))]);
+    const s2 = JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8'));
+    assert.ok(Math.abs(Date.parse(s2.limits.billingOffAt) - +at(121)) < 5000, 'billingOffAt comes from the new trusted probe, never from the sandbox');
+    assert.notEqual(s2.limits.billingOffAt, offAt);
+  } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
+});
+
+test('daily report counts the guard reasons like the other safeguards', async () => {
+  const { alertsFor, recordSkip } = await import('../lib.js');
+  const { renderReport, pcSection } = await import('../daily-report.js');
+  let s = empty();
+  for (const r of ['OVERAGE_GUARD', 'BILLING_UNKNOWN', 'BILLING_STALE', 'LIMIT_PAUSE']) s = recordSkip(s, r, T0);
+  const a = alertsFor(s, '2026-12-18');
+  assert.deepEqual([a.overageGuardHit, a.billingUnknownHit, a.billingStaleHit, a.limitPauseHit], [true, true, true, true]);
+  const sec = pcSection({ date: '2026-12-18', runs: 0, minutes: 0, inactivity: { minutesByReason: { BILLING_UNKNOWN: 30 } }, alerts: a, latestUsageReading: { billing: 'on' }, generatedAt: iso(T0) }, 'PC1');
+  assert.deepEqual([sec.blockedBy.BILLING_UNKNOWN, sec.overage], [30, true]);
+  const body = renderReport([sec], { date: '2026-12-18' }).body;
+  assert.match(body, /runs stopped: paid extra usage on/); assert.match(body, /runs stopped: billing status unknown/); assert.match(body, /PAID EXTRA USAGE ON/);
+});

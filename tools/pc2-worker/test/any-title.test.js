@@ -1,4 +1,5 @@
 // Owner 2026-12-12: which tasks a worker takes depends on who assigned them, to whom, and what the worker can do, not on the title.
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,8 @@ import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, cpuWaitMinutes, recordSkip, harnessTasks, refusedTasks, interactiveOnly, INTERACTIVE_ONLY, boardSkip, lastFeedbackAt, runPrompt, resolveProfile } from '../lib.js';
 import { taskScope, guardDecision } from '../isolation.js';
-import { checkOnce, runNotices, writeIsolationSettings } from '../worker.js';
+import { checkOnce as checkOnceGated, runNotices, writeIsolationSettings } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { Crosswalk } from '../../wake-poller/poller.js';
 
 const repos = ['x', 'muse-claude-pilot'];

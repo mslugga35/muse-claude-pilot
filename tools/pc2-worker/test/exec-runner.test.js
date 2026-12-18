@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
+import { usageInfo, runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
   UNTRUSTED, MAX_FILES, MAX_BYTES } from '../exec-runner.js';
 import { leftoversScript } from '../suite-runner.js';
 // A key-SHAPED test value, built at runtime so secret scanners never see a key literal (it is not a key).
@@ -61,6 +61,32 @@ test('picks up the waiting job and echoes its nonce', async () => {
   assert.equal(resultOf(base, id).nonce, NONCE);
   assert.equal(await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl }), null, 'already answered, nothing waits');
   assert.equal(f.calls.length, 1);
+});
+
+test('usage: the LAST rate_limit_event of the stream, whitelisted, goes into the result as `usage`; nothing else of the stream', async () => {
+  const { base, id } = layout();
+  const first = { status: 'allowed', overageStatus: 'rejected', isUsingOverage: false };
+  const last = { status: 'rejected', resetsAt: 1796835600, rateLimitType: 'five_hour', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, overageEnabled: false,
+    surpassedThreshold: 0.75, note: 'x'.repeat(41), utilization: 1,
+    unifiedWindows: { five_hour: { utilization: 1, resetsAt: 1796835600, status: 'rejected', extra: 'drop' }, seven_day: { utilization: 'high', resetsAt: 1796835600, status: 's'.repeat(41) }, seven_day_opus: { utilization: 0.1 } } };
+  const spawnImpl = () => {
+    const child = new EventEmitter(); child.stdout = new PassThrough(); child.pid = 1; child.kill = () => child.emit('close', null);
+    setImmediate(() => {
+      for (const info of [first, last]) child.stdout.write(`${JSON.stringify({ type: 'rate_limit_event', rate_limit_info: info })}\n`);
+      child.stdout.write(`${JSON.stringify({ type: 'result', result: 'secret words\nSTATUS: DONE', is_error: false })}\n`); child.stdout.end(); child.emit('close', 0);
+    });
+    return child;
+  };
+  const r = await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl });
+  const want = { status: 'rejected', resetsAt: 1796835600, rateLimitType: 'five_hour', overageStatus: 'rejected', isUsingOverage: false, overageEnabled: false,
+    unifiedWindows: { five_hour: { utilization: 1, resetsAt: 1796835600, status: 'rejected' }, seven_day: { resetsAt: 1796835600 } } };
+  assert.deepEqual(r.usage, want);
+  assert.deepEqual(resultOf(base, id).usage, want);
+  assert.doesNotMatch(read(base, 'out', `${id}.json`), /secret words|org_level_disabled|surpassed/);
+  assert.equal(usageInfo('x'), null); assert.deepEqual(usageInfo({ unifiedWindows: [] }), {});
+  // A run that never printed a usage event has no usage field (the broker reads that as billing unknown).
+  const l2 = layout(); const r2 = await runExec({ base: l2.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: fakeClaude().spawnImpl });
+  assert.equal(Object.hasOwn(r2, 'usage'), false);
 });
 
 test('open network: no claude, every waiting job answered ERROR "network open"', async () => {

@@ -1,7 +1,9 @@
 // Feedback first (charter §3a): a review on in-flight work outranks never-attempted tasks inside the same lane.
+import { billed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRun } from '../lib.js';
+import { decideRun as decideRunGated } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
 
 const NOON = new Date('2026-11-25T17:00:00Z');
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`, created_at: '2026-11-25T10:00:00Z', ...extra });

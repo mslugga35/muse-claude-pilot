@@ -1,7 +1,9 @@
 // Board-blocked parking (owner 2026-12-02): tasks waiting on the owner/credentials/decisions are not retried on a timer.
+import { billed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRun, boardBlockedSkip } from '../lib.js';
+import { decideRun as decideRunGated, boardBlockedSkip } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
 
 const T = (s) => new Date(s);
 const NOON = T('2026-11-25T17:00:00Z'); // 12:00 ET

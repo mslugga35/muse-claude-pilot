@@ -19,7 +19,7 @@ import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, write
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -426,8 +426,10 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
   return { sent, left };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {} } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {}, probeImpl = (o) => billingProbe({ ...o, spawnImpl }) } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
+  // "now" moved on by the real time this check has taken: the time a usage reading was observed (now is injected in tests).
+  const t0 = Date.now(); const clockNow = () => new Date(+now + Math.max(0, Date.now() - t0));
   let cfg = loadCfg(home, profile, env);
   const ex = { prepare: prepareExec, run: runExec, health: execHealth, tool: gitTool, pollMs: 5000, approvals: exportApprovals,
     // apply's folder is the sibling of the read-only config folder (C:\ProgramData\MuseOps\<PC> -> <PC>-apply); none without a dedicated identity,
@@ -553,7 +555,21 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // A task whose result is waiting in the outbox is never picked again: its delivery is retried, its work is not redone.
     const pend = cfg.reviewOnly ? new Set([...pendingOutbox(home), ...pendingOutbox(home, execOutboxDir(home))]) : new Set();
     if (pend.size) { const held = openRows.filter((t) => pend.has(t?.id)).map((t) => t.id); openRows = openRows.filter((t) => !pend.has(t?.id)); if (held.length) log(home, 'OUTBOX_HOLD', { tasks: held }); }
-    const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
+    const decideArgs = { now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg };
+    let d = decideRun(decideArgs);
+    // Billing probe (owner 2026-12-18: subscription only). Only when the one thing between a waiting task and a run is an unknown or stale
+    // billing state (d.probe), never idle, never during a limit pause (that reason comes first), at most once per billingProbeMinMinutes.
+    if (d.probe && !running && !paused && !dryRun) {
+      const age = +now - Date.parse(state.billingProbeAt || '');
+      if (!(age >= 0 && age < cfg.billingProbeMinMinutes * 60000)) {
+        state.billingProbeAt = now.toISOString();
+        let reading = null;
+        try { reading = readingFromStream(await probeImpl({ cfg, home, now }), clockNow()); } catch { reading = null; }
+        if (reading) { state.limits = reading; log(home, 'BILLING_PROBE', { billing: reading.billing, status: reading.status }); } else log(home, 'BILLING_PROBE_FAILED', { reason: d.reason });
+        saveState(home, state);
+        d = decideRun(decideArgs);
+      }
+    }
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
@@ -647,21 +663,27 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
     const s2 = loadState(home);
-    // Stopped to give the owner his memory back: not a failed try, so no retry delay (the daily per-task cap still applies).
-    if (res.outcome === 'STOPPED_LOW_MEMORY' || res.outcome === 'EXEC_BUSY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
+    // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage status). A review run
+    // is this worker's own Claude: a TRUSTED reading, kept as the latest (billing 'off' refreshes billingOffAt; 'on' or 'unknown' stops further
+    // runs). An exec run reports through the sandbox: merged tighten-only (mergeExecUsage). No output = the old reading ages out (BILLING_STALE).
+    let reading = null; if (!isExec) try { reading = readingFromStream(fs.readFileSync(res.outFile, 'utf8'), clockNow()); } catch { /* no output */ }
+    // The subscription limit was reached during a review run that then failed: not a failure of the task (no failure streak, no breaker, no
+    // backoff). The next check waits for the reset (LIMIT_PAUSE) instead of retrying.
+    if (!isExec && res.outcome === 'EXITED_ERROR' && reading && usageGate(reading, clockNow(), cfg)?.reason === 'LIMIT_PAUSE') res.outcome = 'LIMITED';
+    // Stopped to give the owner his memory back, or by the subscription limit: not a failed try, so no retry delay (the daily per-task cap still applies).
+    if (['STOPPED_LOW_MEMORY', 'EXEC_BUSY', 'EXEC_LIMITED', 'LIMITED'].includes(res.outcome)) { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
     if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...(isExec ? { role: 'exec', execStatus: res.status, finished: res.finished, ...(res.outbox ? { execOutbox: res.outbox, outboxWritten: !!res.outboxWritten, execLinks: { patch: res.links?.patch, results: res.links?.results } } : {}) } : runStats(res.outFile)) });
-    // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff).
-    if (res.outcome === 'EXEC_BUSY' && last && last.taskId === d.taskId) s2.runs.pop();
+    // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff). A limited exec run is taken back the same way.
+    if ((res.outcome === 'EXEC_BUSY' || res.outcome === 'EXEC_LIMITED') && last && last.taskId === d.taskId) s2.runs.pop();
     if (isExec && res.outbox && !res.outboxWritten) log(home, 'EXEC_UNDELIVERED', { taskId: d.taskId, status: res.outbox, note: 'result published but its board entry could not be written; the task is held, never re-run' });
-    // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage
-    // status). Keep the latest: the next check pauses on a refusal until the reset, and never runs with extra usage on.
-    let reading = null; try { reading = readingFromStream(fs.readFileSync(res.outFile, 'utf8')); } catch { /* no output */ }
     // Weekly utilization before/after this one run (same window only): feeds the pace governor's per-run cost estimate.
     const u7 = (l) => (l && l.windows && l.windows.seven_day && Number.isFinite(l.windows.seven_day.utilization) ? l.windows.seven_day : null);
     const before = u7(s2.limits); const after = u7(reading);
     if (last && before && after && toMs(before.resetsAt) === toMs(after.resetsAt)) Object.assign(last, { utilBefore: before.utilization, utilAfter: after.utilization });
     if (reading) s2.limits = reading;
+    // A busy sandbox ran no Claude, so it reported nothing. Any other exec outcome is merged: missing or invalid usage = billing unknown.
+    if (isExec && res.outcome !== 'EXEC_BUSY') s2.limits = mergeExecUsage(s2.limits, res.usage, clockNow());
     saveState(home, s2);
     if (dev && res.outcome === 'EXITED_OK') {
       let r; try { r = await devImpl.publish({ clone: dev.clone, taskId: d.taskId, repo: dev.repo, title: dev.title }); } catch (e) { r = { refused: String(e.message).slice(0, 80) }; }
@@ -682,7 +704,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const endState = await notices?.ended(res);
     // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
     if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
-    log(home, 'RUN_END', { taskId: d.taskId, ...(isExec ? { role: 'exec', execStatus: res.status } : {}), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
+    log(home, 'RUN_END', { taskId: d.taskId, ...(isExec ? { role: 'exec', execStatus: res.status } : {}), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage, billing: reading.billing } : isExec ? { billing: s2.limits?.billing, status: s2.limits?.status } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
     if (lock) lock(); // acquireLock returns its release function
@@ -747,6 +769,28 @@ export function claudeExe(cfg) {
   if (cfg.claudePath) return cfg.claudePath;
   const exe = path.join(process.env.APPDATA || '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
   return fs.existsSync(exe) ? exe : 'claude';
+}
+
+/**
+ * Billing probe (owner 2026-12-18): the smallest possible call of this worker's own Claude, only to read its rate_limit_event (is paid extra
+ * usage off?). No tools, no MCP, no settings files, one turn, a 5-cent budget cap, 120 s. Same environment scrub as a review run: no board key
+ * reaches it. Resolves with the stream text ('' on any failure); the caller parses it and never logs it.
+ */
+export const PROBE_ARGS = Object.freeze(['-p', 'Reply with the single word OK.', '--max-turns', '1', '--tools', '', '--output-format', 'stream-json', '--verbose',
+  '--setting-sources', '', '--strict-mcp-config', '--max-budget-usd', '0.05']);
+export function billingProbe({ cfg, home, spawnImpl = spawn, timeoutMs = 120000 }) {
+  return new Promise((resolve) => {
+    const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' };
+    for (const k of Object.keys(env)) if (/CROSSWALK_|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
+    let out = ''; let done = false; let child = null; let timer = null;
+    const finish = (v) => { if (done) return; done = true; clearTimeout(timer); resolve(v); };
+    try { child = spawnImpl(claudeExe(cfg), [...PROBE_ARGS], { cwd: home, env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, shell: false }); } catch { finish(''); return; }
+    timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } finish(''); }, timeoutMs);
+    child.stdout?.on('data', (b) => { if (out.length < 1024 * 1024) out += b; });
+    child.on('close', () => finish(out)); // a non-zero exit can still carry the usage event; parsing decides
+    child.on('exit', () => setTimeout(() => finish(out), 2000).unref?.()); // a fake or odd child without 'close'
+    child.on('error', () => finish(''));
+  });
 }
 
 /**

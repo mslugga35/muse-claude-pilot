@@ -1,3 +1,4 @@
+import { billed, probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,8 +8,10 @@ import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
 // Tests must not depend on how much memory the machine running them has free (PC2 is often low): pin it.
 os.freemem = () => 8 * 1024 ** 3;
-import { WORKER_DEFAULTS as D, harnessTasks, decideRun, recordStart, runsToday, runPrompt, readingFromStream, usageGate, recordSkip, inactivitySummary, consecutiveFailures, circuitState, dropDuplicateTitles, usageSummary, alertsFor } from '../lib.js';
-import { checkOnce, noOpenRun } from '../worker.js';
+import { WORKER_DEFAULTS as D, harnessTasks, decideRun as decideRunGated, recordStart, runsToday, runPrompt, readingFromStream, usageGate, recordSkip, inactivitySummary, consecutiveFailures, circuitState, dropDuplicateTitles, usageSummary, alertsFor } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
+import { checkOnce as checkOnceGated, noOpenRun } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { wallClock } from '../../wake-poller/lib.js';
 
 const T = (s) => new Date(s);
@@ -345,14 +348,16 @@ test('usage reading: parsed from the stream, newest event wins, junk ignored', (
 test('usage gate: work at any utilization; pause on refusal until the reset, then resume by itself', () => {
   const ok = readingFromStream(OK_EVENT, NOON);
   assert.equal(usageGate(ok, NOON), null, '78% weekly: keep working (owner: if I hit the limit I hit it)');
-  assert.equal(usageGate(null, NOON), null, 'no reading yet: work');
+  assert.equal(usageGate(null, NOON).reason, 'BILLING_UNKNOWN', 'no reading yet: fail closed (owner 2026-12-18), a billing probe comes first');
   const refused = readingFromStream(REFUSED, NOON);
   const g = usageGate(refused, T('2026-11-25T18:00:00Z'));
   assert.deepEqual([g.reason, g.until], ['LIMIT_PAUSE', '2026-11-25T21:00:00.000Z']);
-  assert.equal(usageGate(refused, T('2026-11-25T21:00:01Z')), null, 'after the reset: resume');
+  assert.equal(usageGate(refused, T('2026-11-25T21:00:01Z')).reason, 'BILLING_STALE', 'after the reset: the 17:00 billing reading is too old, so a probe first');
+  assert.equal(usageGate({ ...refused, billingOffAt: '2026-11-25T20:30:00.000Z' }, T('2026-11-25T21:00:01Z')), null, 'after the reset with a fresh trusted off: resume');
   const st = { ...empty(), limits: refused };
   assert.equal(decideRun({ now: T('2026-11-25T18:00:00Z'), openRows: [task('a1')], state: st }).reason, 'LIMIT_PAUSE');
-  assert.equal(decideRun({ now: T('2026-11-25T21:05:00Z'), openRows: [task('a1')], state: st }).action, 'RUN');
+  assert.deepEqual(['reason', 'probe'].map((k) => decideRun({ now: T('2026-11-25T21:05:00Z'), openRows: [task('a1')], state: st })[k]), ['BILLING_STALE', true]);
+  assert.equal(decideRun({ now: T('2026-11-25T21:05:00Z'), openRows: [task('a1')], state: { ...st, limits: { ...refused, billingOffAt: '2026-11-25T21:04:00.000Z' } } }).action, 'RUN');
 });
 
 test('usage gate: never runs while paid extra usage is on or in use (owner approval required)', () => {
@@ -503,8 +508,8 @@ test('G6 owner-visible alerts: fuse hit, breaker opened, daily ceiling hit and b
   for (const r of ['FUSE', 'CIRCUIT_OPEN', 'TASK_DAILY_CEILING']) st = recordSkip(st, r, NOON);
   st.blocked = { a1: { since: NOON.toISOString(), failures: 3 } };
   const u = usageSummary(st, '2026-11-25');
-  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
-  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, blockedTasks: [] });
+  assert.deepEqual(u.alerts, { fuseHit: true, usageCeilingHit: false, circuitOpened: true, taskDailyCeilingHit: true, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, overageGuardHit: false, billingUnknownHit: false, billingStaleHit: false, limitPauseHit: false, blockedTasks: [{ id: 'a1', since: NOON.toISOString(), failures: 3 }] });
+  assert.deepEqual(usageSummary(withRuns([]), '2026-11-25').alerts, { fuseHit: false, usageCeilingHit: false, circuitOpened: false, taskDailyCeilingHit: false, aheadOfBudgetMinutes: 0, lowMemoryLongestMinutes: 0, lowMemoryStreak: false, overageGuardHit: false, billingUnknownHit: false, billingStaleHit: false, limitPauseHit: false, blockedTasks: [] });
 });
 
 test('checkOnce: a blocked task is logged once as TASK_BLOCKED and listed in usage-summary.json; repeated failures stop retries', async () => {

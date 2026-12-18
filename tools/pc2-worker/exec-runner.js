@@ -240,15 +240,43 @@ export function viaJob({ exe, args, cwd, argsFile }) {
 // Kills the launcher and its tree; the launcher held the only job handle, so Windows ends whatever was detached too.
 const defaultKill = (child) => { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { try { child.kill(); } catch { /* gone */ } } };
 
-/** Runs the program and reads its stream-json from the pipe. Nothing of the stream is stored: only the final text and tool counts. */
+/**
+ * The subscription usage of one rate_limit_event, whitelisted (owner 2026-12-18: the broker stops work when extra usage is on or unknown):
+ * status, resetsAt, rateLimitType, overageStatus, overageEnabled, isUsingOverage and unifiedWindows.{five_hour,seven_day}.{utilization,
+ * resetsAt,status}. Strings at most 40 characters, finite numbers, booleans; any other key or a value of the wrong type is left out.
+ */
+export function usageInfo(info) {
+  if (!info || typeof info !== 'object' || Array.isArray(info)) return null;
+  const str = (v) => typeof v === 'string' && v.length <= 40; const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const out = {};
+  for (const k of ['status', 'rateLimitType', 'overageStatus']) if (str(info[k])) out[k] = info[k];
+  if (num(info.resetsAt)) out.resetsAt = info.resetsAt;
+  for (const k of ['overageEnabled', 'isUsingOverage']) if (typeof info[k] === 'boolean') out[k] = info[k];
+  const w = info.unifiedWindows;
+  if (w && typeof w === 'object' && !Array.isArray(w)) {
+    const wins = {};
+    for (const name of ['five_hour', 'seven_day']) {
+      const x = Object.hasOwn(w, name) ? w[name] : null;
+      if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
+      const y = {};
+      if (num(x.utilization)) y.utilization = x.utilization; if (num(x.resetsAt)) y.resetsAt = x.resetsAt; if (str(x.status)) y.status = x.status;
+      wins[name] = y;
+    }
+    out.unifiedWindows = wins;
+  }
+  return out;
+}
+
+/** Runs the program and reads its stream-json from the pipe. Nothing of the stream is stored: only the final text, tool counts and the LAST usage event (usageInfo). */
 export function runClaude({ exe, args, cwd, env, limitMs, graceMs = 15000, spawnImpl = spawn, kill = defaultKill }) {
   return new Promise((resolve) => {
-    const started = Date.now(); const tools = {}; let resultText = ''; let isError = false; let timedOut = false; let ended = false; let buf = ''; let child; let hard = null;
-    const finish = (code) => { if (ended) return; ended = true; clearTimeout(timer); clearTimeout(hard); resolve({ code, timedOut, resultText, isError, tools, seconds: Math.round((Date.now() - started) / 1000) }); };
+    const started = Date.now(); const tools = {}; let resultText = ''; let isError = false; let timedOut = false; let ended = false; let buf = ''; let child; let hard = null; let usage = null;
+    const finish = (code) => { if (ended) return; ended = true; clearTimeout(timer); clearTimeout(hard); resolve({ code, timedOut, resultText, isError, tools, usage, seconds: Math.round((Date.now() - started) / 1000) }); };
     const line = (l) => {
       let m; try { m = JSON.parse(l); } catch { return; }
       if (m.type === 'assistant') for (const c of m.message?.content || []) if (c?.type === 'tool_use') { const n = TOOLS.split(',').includes(c.name) ? c.name : 'other'; tools[n] = (tools[n] || 0) + 1; }
       if (m.type === 'result') { resultText = typeof m.result === 'string' ? m.result : ''; isError = !!m.is_error; }
+      if (m.type === 'rate_limit_event') usage = usageInfo(m.rate_limit_info);
     };
     const timer = setTimeout(() => {
       timedOut = true; try { kill(child); } catch { /* gone */ }
@@ -288,8 +316,8 @@ export function writeLast(file, obj) {
 export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, spawnImpl, kill, gitRun, settle = () => true, jobLauncher = viaJob, now = () => new Date(), graceMs }) {
   const id = job.taskId; const wk = path.join(base, 'work'); const work = path.join(wk, id); const outDir = path.join(wk, `${id}-out`); const pubTmp = path.join(wk, `${id}-pub`); const priv = path.join(wk, `${id}-ref`);
   const pub = path.join(base, 'out', id); const src = path.join(base, 'in', id, 'src'); const hasSrc = fs.existsSync(src);
-  const started = Date.now(); let runStartedAt = null; const tally = newTally();
-  const result = (status, reason, extra = {}) => ({ taskId: id, nonce: job.nonce, status, reason, seconds: Math.round((Date.now() - started) / 1000), files: [], hasPatch: false, runStartedAt: runStartedAt || now().toISOString(), ...extra });
+  const started = Date.now(); let runStartedAt = null; const tally = newTally(); let usage = null;
+  const result = (status, reason, extra = {}) => ({ taskId: id, nonce: job.nonce, status, reason, seconds: Math.round((Date.now() - started) / 1000), files: [], hasPatch: false, runStartedAt: runStartedAt || now().toISOString(), ...(usage ? { usage } : {}), ...extra });
   const all = [work, outDir, pubTmp, priv];
   try {
     for (const d of all) rmQuiet(d);
@@ -302,6 +330,7 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     const [exe, args] = jobLauncher({ exe: cfg.claudePath, args: claudeArgs({ prompt: buildPrompt({ job, work, outDir }), budgetUsd: budget }), cwd: work, argsFile: path.join(work, '.exec', 'claude-args.json') });
     runStartedAt = now().toISOString(); // BEFORE claude is spawned (M5)
     const run = await runClaude({ exe, args, cwd: work, env: childEnv({ work, token, gitBashPath: cfg.gitBashPath }), limitMs: limit * 60000, graceMs, spawnImpl, kill });
+    usage = run.usage || null; // the subscription's usage as the run saw it (whitelisted): every result after the run carries it
     if (!settle()) return result('ERROR', 'LEFTOVERS'); // H3: before anything of the run is read; no outputs
     if (!rootOk(work) || !rootOk(outDir)) return result('ERROR', 'unsafe folder');
     sweep(work, tally); sweep(outDir, tally);
@@ -387,7 +416,7 @@ export async function runExec({ base, cfg, task, closed = networkClosed, settle,
   const started = Date.now(); let result;
   try { result = await executeJob({ base, job, cfg, readToken, spawnImpl, kill, gitRun, settle: clean, jobLauncher, now, graceMs }); }
   catch { result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: 'runner error', seconds: Math.round((Date.now() - started) / 1000), files: [], hasPatch: false, runStartedAt: now().toISOString() }; }
-  if (!clean()) { rmQuiet(path.join(base, 'out', job.taskId)); result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: 'LEFTOVERS', seconds: result.seconds, files: [], hasPatch: false, runStartedAt: result.runStartedAt }; }
+  if (!clean()) { rmQuiet(path.join(base, 'out', job.taskId)); result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: 'LEFTOVERS', seconds: result.seconds, files: [], hasPatch: false, runStartedAt: result.runStartedAt, ...(result.usage ? { usage: result.usage } : {}) }; }
   if (!writeLast(path.join(base, 'out', `${job.taskId}.json`), result)) onWriteFail(); // LAST: the broker reads nothing before this file exists
   return result;
 }

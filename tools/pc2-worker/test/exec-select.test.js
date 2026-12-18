@@ -1,8 +1,10 @@
 // P0-1218 Phase B, broker side: the execution role's names and task selection (docs/architecture/EXEC-CONTRACT.md, "Board routing").
+import { billed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NAMES, matchName, isOurs, isExecName, execName } from '../names.js';
-import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, reviewTasks, execTasks, refusedTasks, execConfig, execActive, decideRun } from '../lib.js';
+import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, reviewTasks, execTasks, refusedTasks, execConfig, execActive, decideRun as decideRunGated } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
 
 const EXEC = Object.freeze({ enabled: true, base: 'C:\\ProgramData\\MuseOps\\PC1-exec', task: 'MuseOps-PC1Exec', limitMinutes: 45, budgetUsd: 5 });
 const REPOS = ['x', 'muse-claude-pilot'];

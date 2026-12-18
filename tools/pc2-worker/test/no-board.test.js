@@ -1,12 +1,15 @@
 // A run that starts without the board can do nothing, yet Claude ends it "OK" (PC1, 2026-12-14: twice, with the processor at 100%).
+import { billed, probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
-import { decideRun, resolveProfile } from '../lib.js';
-import { boardMissing, checkOnce, signInFast } from '../worker.js';
+import { decideRun as decideRunGated, resolveProfile } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
+import { boardMissing, checkOnce as checkOnceGated, signInFast } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 
 const T0 = new Date('2026-12-14T10:29:00Z');
 const after = (m) => new Date(+T0 + m * 60000);

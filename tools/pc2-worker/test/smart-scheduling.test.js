@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORKER_DEFAULTS as D, decideRun as decideRunRaw, recordStart, usageGate, usageSummary, alertsFor, recordSkip } from '../lib.js';
+import { billed, withBilling } from '../testkit/billing.mjs';
 // The pace tests below check the line itself, so they run with no worker reserve; the reserve has its own tests at the end.
 const NR = { ...D, weeklyPace: { ...D.weeklyPace, workerReserve: 0 } };
-const decideRun = (o) => decideRunRaw({ cfg: NR, ...o });
+const decideRun = billed((o) => decideRunRaw({ cfg: NR, ...o })); // plus a fresh trusted "extra usage off" reading (testkit/billing.mjs)
+const gate = (r, now, cfg) => usageGate(withBilling({ limits: r }, now).limits, now, cfg);
 
 const T = (s) => new Date(s);
 const NOON = T('2026-12-03T17:00:00Z');
@@ -80,9 +82,9 @@ test('usage ceiling: at or above the threshold no new run starts until that wind
   // the window reset since the reading: stale, ignored
   assert.equal(decideRun({ now: new Date(+NOON + 4 * H), openRows: rows, state: hot }).taskId, 'a1');
   // config can lower it; the overage guard keeps priority; an empty map disables the ceiling
-  assert.equal(usageGate(reading({ seven_day: win(0.5) }), NOON, { ...D, usageCeiling: { seven_day: 0.4 } }).reason, 'USAGE_CEILING');
-  assert.equal(usageGate(reading({ seven_day: win(0.95) }, { isUsingOverage: true }), NOON).reason, 'OVERAGE_GUARD');
-  assert.equal(usageGate(reading({ seven_day: win(0.5) }), NOON, { ...D, usageCeiling: {} }), null);
+  assert.equal(gate(reading({ seven_day: win(0.5) }), NOON, { ...D, usageCeiling: { seven_day: 0.4 } }).reason, 'USAGE_CEILING');
+  assert.equal(gate(reading({ seven_day: win(0.95) }, { isUsingOverage: true }), NOON).reason, 'OVERAGE_GUARD');
+  assert.equal(gate(reading({ seven_day: win(0.5) }), NOON, { ...D, usageCeiling: {} }), null);
 });
 
 test('hard fuse is a 60/day runaway backstop: 40 runs do not stop work, the 60th does', () => {
@@ -198,9 +200,9 @@ test('usage ceiling covers every window in the reading, incl. model-specific one
   const r = reading({ five_hour: win(0.2), seven_day: win(0.3), seven_day_opus: win(0.92), seven_day_sonnet: win(0.4) });
   const d = decideRun({ now: NOON, openRows: rows, state: { ...empty(), limits: r } });
   assert.deepEqual([d.reason, d.window], ['USAGE_CEILING', 'seven_day_opus']);
-  assert.equal(usageGate(reading({ seven_day_sonnet: win(0.89) }), NOON), null);
-  assert.equal(usageGate(reading({ future_window: win(0.9) }), NOON).window, 'future_window');
-  assert.equal(usageGate(reading({ seven_day_opus: win(0.5) }), NOON, { ...D, usageCeiling: { seven_day_opus: 0.4, default: 0.9 } }).window, 'seven_day_opus');
+  assert.equal(gate(reading({ seven_day_sonnet: win(0.89) }), NOON), null);
+  assert.equal(gate(reading({ future_window: win(0.9) }), NOON).window, 'future_window');
+  assert.equal(gate(reading({ seven_day_opus: win(0.5) }), NOON, { ...D, usageCeiling: { seven_day_opus: 0.4, default: 0.9 } }).window, 'seven_day_opus');
 });
 
 test('pace: enabled:false restores the old behaviour (no AHEAD_OF_BUDGET, no probe limit, old gap rule)', async () => {
@@ -221,7 +223,7 @@ test('pace: resetsAt in epoch seconds or milliseconds gives the same answer', ()
   }
   // ceiling and LIMIT_PAUSE also read seconds
   const hot = reading({ seven_day: { utilization: 0.95, resetsAt: (+at(60) + H) / 1000, status: 'allowed' } });
-  assert.equal(usageGate(hot, at(60)).until, new Date(+at(60) + H).toISOString());
+  assert.equal(gate(hot, at(60)).until, new Date(+at(60) + H).toISOString());
 });
 
 test('daily report: aheadOfBudgetMinutes and the latest {utilization, target}', () => {
@@ -274,7 +276,7 @@ test('worker reserve (owner 12-04): interactive overspend cannot starve the work
   const { workerWeekUse } = await import('../lib.js');
   // at(60): target 0.36, reserve 0.3 x 0.36 = 0.108. Account at 0.50 (interactive overspent), worker used nothing yet: runs.
   const st = { ...empty(), ...week(0.5) };
-  assert.equal(decideRunRaw({ now: at(60), openRows: rows, state: st }).taskId, 'a1');
+  assert.equal(billed(decideRunRaw)({ now: at(60), openRows: rows, state: st }).taskId, 'a1');
   // the worker's own runs this week: 0.05 + 0.06 measured = 0.11, + estimate > 0.108 -> held, and the skip says why
   const run = (h, b, a) => ({ taskId: 'x', startedAt: at(h).toISOString(), endedAt: at(h).toISOString(), outcome: 'EXITED_OK', utilBefore: b, utilAfter: a });
   const used = { ...st, runs: [run(10, 0.1, 0.15), run(20, 0.2, 0.26), run(-5, 0, 0.5)] }; // the run before the reset does not count
