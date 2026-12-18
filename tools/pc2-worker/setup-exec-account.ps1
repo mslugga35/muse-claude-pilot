@@ -5,37 +5,55 @@
 #      logged or saved (the account needs DPAPI for its own token; S4U has no DPAPI). The broker (museops-<pc>) may START the task only.
 #   3. C:\ProgramData\MuseOps\<PC>-exec\{app,in,out,work}, protected ACLs. The parent C:\ProgramData\MuseOps becomes admin/SYSTEM-write
 #      only (its old ACL is saved first, the restore command is printed).
-#   4. -ClaudeToken: `claude setup-token` is run here, the token is read from its output in memory only and handed AS DATA on stdin to a
-#      child running as the new account (exec-token-child.ps1), which encrypts it for that account (DPAPI) in its own profile.
-#   5. net-filter.ps1: public IPv4 only, plus the account's own port window; SMTP and the owner's extra blocked addresses closed.
-#      Execute on wsl.exe, wslhost.exe and bash.exe is denied for the account.
-#   6. PROOF as the account (exec-proof.ps1), run by a one-time proof task BEFORE the real task is enabled. The real task stays DISABLED
-#      unless every proof line passes; each failure is printed by name.
-# Stop = disable MuseOps-<PC>Exec. Undo = -Remove (task, account, filters, rights, denies; the folders stay) and revoke the token.
+#   4. -ClaudeToken: `claude setup-token` runs VISIBLY in this console (you see the browser flow), then you paste the token at a hidden
+#      prompt (never echoed). It goes AS DATA on stdin to a child running as the new account (exec-token-child.ps1), which encrypts it for
+#      that account (DPAPI, base64 file) in its own profile. Capturing claude's stdout is only a second try.
+#      ACCEPTED OWNER RISK: the token is bound to the owner's Claude subscription, the budget cap is enforced by the client (claude.exe /
+#      the runner), not by Anthropic, and the shell the account runs can read the token. Runbook: revoke it at claude.ai settings, then
+#      run this script again with -ClaudeToken.
+#   5. net-filter.ps1: public IPv4 only, plus the account's own port window; SMTP and the owner's extra blocked addresses closed. UDP/53 to
+#      a public resolver stays OPEN on purpose: the account needs DNS to reach api.anthropic.com and the package registry.
+#   6. WSL (WSL2 leaves through a NAT the per-account filters do not see): execute is denied on the System32 programs and the Store package
+#      (original owner + ACL saved first, -Remove restores them), but that is only defense in depth: the CONTROL is the proof, which runs
+#      each WSL program and a COPY of it from a writable folder (exec-wsl-probe.ps1, re-run by the runner at every start). Any program
+#      that starts = proof FAIL, the task stays OFF.
+#   7. PROOF as the account (exec-proof.ps1), run by a one-time proof task BEFORE the real task is enabled. The real task stays DISABLED
+#      unless every proof line passes; each failure is printed by name. A one-shot SYSTEM task disables the account 30 minutes after the
+#      setup starts (removed when the setup succeeds). Deny network, RDP and service logon are set before the account is ever enabled;
+#      interactive logon is denied right after the token step (the token child needs it).
+# Stop = disable MuseOps-<PC>Exec. Undo = -Remove (task, account, filters by the SID recorded in setup\exec-sid.txt, rights, WSL ACL
+# restore; the folders stay) and revoke the token.
 # Per-machine values come from local files passed here, never from this repo.
 # Usage: -Machine PC1 -PortWindow 9100-9199 [-ClaudeToken] [-ClaudeExe <abs path>] [-BlockFile <local json>] [-Probes <file>] [-DryRun]
-#        -Machine PC1 -Remove [-DryRun]
+#        -Machine PC1 -Remove [-DryRun]   (-AcceptSiblingInherit: go on although other folders under the MuseOps folder inherit its ACL)
 param([Parameter(Mandatory)][ValidateSet('PC1', 'PC2')][string]$Machine,
   [ValidatePattern('^\d{4,5}-\d{4,5}$')][string]$PortWindow, [string]$BlockFile, [string]$ClaudeExe, [string]$Probes, [string]$NodeExe, [int]$LimitMinutes = 45, [double]$BudgetUsd = 5,
-  [switch]$ClaudeToken, [switch]$Remove, [switch]$DryRun)
+  [switch]$ClaudeToken, [switch]$Remove, [switch]$DryRun, [switch]$AcceptSiblingInherit)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
 if (-not $DryRun -and -not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run as Administrator.' }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
+. (Join-Path $PSScriptRoot 'exec-wsl-probe.ps1')
 $broker = "museops-$($Machine.ToLower())"; $user = "${broker}x"; $task = "MuseOps-${Machine}Exec"; $proofTask = "MuseOps-${Machine}ExecProof"
 $me = $env:USERPROFILE
 $parent = Join-Path $env:ProgramData 'MuseOps'
 $base = Join-Path $parent "$Machine-exec"; $app = Join-Path $base 'app'
 $hideKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 # No other way of signing in than a batch job: not over the network, at the screen, through Remote Desktop or as a service.
-$denied = 'SeDenyNetworkLogonRight', 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight', 'SeDenyServiceLogonRight'
+# Network, RDP and service logon are denied BEFORE the account is ever enabled; interactive logon right after the token step.
+$deniedEarly = 'SeDenyNetworkLogonRight', 'SeDenyRemoteInteractiveLogonRight', 'SeDenyServiceLogonRight'
+$deniedLate = 'SeDenyInteractiveLogonRight'
+$denied = $deniedEarly + $deniedLate
+$sidFile = Join-Path $base 'setup\exec-sid.txt'   # the account's SID, admin-only: -Remove finds the network filters by it
+$guard = "MuseOps-${Machine}ExecSetupGuard"
+$safeOwners = 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'   # Administrators, SYSTEM, TrustedInstaller
 $sys = Join-Path $env:SystemRoot 'System32'
 $noRun = 'wsl.exe', 'wslhost.exe', 'bash.exe' | ForEach-Object { Join-Path $sys $_ }
 $evDir = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 if (-not $NodeExe) { $NodeExe = Join-Path $env:ProgramFiles 'nodejs\node.exe' }
 # What the sandbox runner (exec-runner.js, run-exec.ps1) needs in app\: all of it must exist in this checkout.
 $runnerFiles = 'run-exec.ps1', 'exec-runner.js', 'suite-runner.js', 'suite-job.ps1', 'suite-ports.cjs', 'dev-run.js', 'isolation.js'
-$appFiles = @('exec-proof.ps1', 'proof-lib.ps1') + $runnerFiles
+$appFiles = @('exec-proof.ps1', 'exec-wsl-probe.ps1', 'proof-lib.ps1') + $runnerFiles
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 # Every change goes through here: with -DryRun it is printed and nothing happens.
 function Apply([string]$What, [scriptblock]$Act) { if ($DryRun) { Write-Host "  [dry-run] $What" -ForegroundColor DarkGray } else { & $Act } }
@@ -65,6 +83,15 @@ function Assert-NoReparse {
   foreach ($t in $app, "$base\in", "$base\out", "$base\setup") { foreach ($i in @(Get-UnsafeTreeItems $t | Where-Object { $_ -like 'reparse point:*' })) { $bad.Add($i) } }
   foreach ($i in @(Get-UnsafeTreeItems "$base\work" -TopOnly | Where-Object { $_ -like 'reparse point:*' })) { $bad.Add($i) }
   if ($bad.Count) { throw "REFUSED, a link (reparse point) is in the way, nothing was changed: $(($bad | Select-Object -Unique) -join '; ')" }
+}
+
+# Every folder of the install must be owned by Administrators, SYSTEM or TrustedInstaller; anyone else who owns one could rewrite its ACL.
+function Set-SafeOwners {
+  foreach ($p in @($parent, $base, $app, "$base\in", "$base\out", "$base\work", "$base\setup")) {
+    if (-not (Test-Path -LiteralPath $p)) { continue }
+    $o = (Get-Acl -LiteralPath $p).GetOwner([Security.Principal.SecurityIdentifier]).Value
+    if ($o -notin $safeOwners) { Write-Host "  owner of $p is ${o}: setting it to Administrators"; Invoke-AclStep @($p, '/setowner', '*S-1-5-32-544', '/Q') }
+  }
 }
 
 # ---- Network: the ONLY place that knows how net-filter.ps1 is called. ----
@@ -124,6 +151,12 @@ function Set-ExecDeny([string]$Sid) {
     }
     Write-WslBackup $rec
   }
+}
+# Positive control: the deny entry for the account (execute) really sits on the file.
+function Test-ExecDenyAce([string]$Path, [string]$Sid) {
+  try { $acl = Get-Acl -LiteralPath $Path } catch { return $false }
+  foreach ($ace in $acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])) { if ("$($ace.AccessControlType)" -eq 'Deny' -and $ace.IdentityReference.Value -eq $Sid -and ([int]$ace.FileSystemRights -band 0x20)) { return $true } }
+  return $false
 }
 # Puts every recorded file back exactly as it was (owner and access list); a file that already matches is left alone.
 function Restore-ExecDeny {
@@ -188,13 +221,18 @@ function Stop-Exec {
     $mark = Join-Path $base 'setup\passed.txt'; if (Test-Path -LiteralPath $mark) { [IO.File]::Delete($mark) }
   }
 }
+# Every SID the account has had on this PC (recorded at setup, plus the live account): their network filters all go.
+function Get-RecordedSids {
+  $r = @(); if (Test-Path -LiteralPath $sidFile) { $t = ([IO.File]::ReadAllText($sidFile)).Trim(); if ($t -match '^S-1-5-21-[\d-]+$') { $r += $t } }
+  if ($exec) { $r += $exec.SID.Value }
+  return @($r | Select-Object -Unique)
+}
 function Remove-Exec {
   $sid = $exec.SID.Value
   Stop-Exec
-  Apply "remove tasks $task, $proofTask" { foreach ($n in $task, $proofTask) { if (Get-ScheduledTask -TaskName $n -TaskPath '\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $n -TaskPath '\' -Confirm:$false } } }
+  Apply "remove tasks $task, $proofTask, $guard" { foreach ($n in $task, $proofTask, $guard) { if (Get-ScheduledTask -TaskName $n -TaskPath '\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $n -TaskPath '\' -Confirm:$false } } }
   Set-CacheDeny $sid -Undo
   Set-KnownDeny $sid -Undo
-  Apply 'restore the owner and ACL of the WSL files from the backup' { Restore-ExecDeny }
   Apply 'remove the logon rights' { foreach ($r in @('SeBatchLogonRight') + $denied) { try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid -Right $r -Remove } catch { } } } # throws for a right it never had
   Apply "remove the account $user" { Remove-LocalUser $user }
 }
@@ -202,23 +240,29 @@ function Remove-Exec {
 if ($Remove) {
   $errs = New-Object System.Collections.Generic.List[string]
   function Undo([string]$What, [scriptblock]$Act) { try { & $Act } catch { $errs.Add($What); Write-Host "  FAILED ${What}: $($_.Exception.Message)" -ForegroundColor Red } }
-  $oldSid = if ($exec) { $exec.SID.Value } else { $null }
+  $sids = @(Get-RecordedSids)
   if ($exec) { Undo 'remove the account' { Remove-Exec } }
+  # Always, from the backup, whether or not the account still exists.
+  Undo 'restore the owner and ACL of the WSL files' { Apply 'restore the owner and ACL of the WSL files from the backup' { Restore-ExecDeny } }
   Undo 'remove the sign-in setting' { Apply 'remove the sign-in setting' { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue } }
-  # The filters go last, and only when the account is gone.
-  if ($oldSid -and ($DryRun -or -not (Get-LocalUser $user -ErrorAction SilentlyContinue))) { Undo 'remove the network filters' { Apply 'remove the network filters of the account' { Remove-ExecNet $oldSid } } }
+  # The filters go last, and only when the account is gone: by every SID recorded at setup.
+  if ($DryRun -or -not (Get-LocalUser $user -ErrorAction SilentlyContinue)) {
+    foreach ($x in $sids) { Undo "remove the network filters of $x" { Apply "remove the network filters of the account $x" { Remove-ExecNet $x } } }
+    if (-not $errs.Count) { Apply 'delete setup\exec-sid.txt' { if (Test-Path -LiteralPath $sidFile) { [IO.File]::Delete($sidFile) } } }
+  }
   if ($errs.Count) { Write-Host "NOT fully removed: $($errs -join '; '). Run -Remove again." -ForegroundColor Red; exit 1 }
   Write-Host "Removed $user, $task and its filters (dry run: $DryRun). LEFT for you:"
   Write-Host "  - the folders $base (and the account's old profile folder in $env:SystemDrive\Users): delete them yourself"
   Write-Host "  - the parent ACL of $parent stays admin/SYSTEM-write only; the saved copy (if any) is in $evDir\acl-backups"
-  Write-Host '  - REVOKE the account''s Claude setup-token at claude.ai/settings (the encrypted copy is useless without the account, the token itself is not)'
+  Write-Host '  - REVOKE the account''s Claude setup-token at claude.ai settings (the encrypted copy is useless without the account, the token itself is not). To use the account again: revoke, then run the setup with -ClaudeToken.'
   return
 }
 
 # ---- Setup ----
 $wu = Get-LocalUser $broker -ErrorAction SilentlyContinue
 if (-not $wu) { if ($DryRun) { Write-Host "  [dry-run] note: the broker account $broker does not exist on this PC" -ForegroundColor Yellow; $wsid = 'S-1-5-21-DRYRUN-BROKER' } else { throw "The broker account $broker does not exist on this PC." } } else { $wsid = $wu.SID.Value }
-$passed = $false; $once = $null; $pw = $null; $tok = $null; $raw = $null
+$passed = $false; $once = $null; $pw = $null; $tok = $null; $raw = $null; $cand = $null; $bak = $null
+$done = New-Object System.Collections.Generic.List[string]   # what was changed, for the message when it stops
 try {
   Step 'Checks before any change (links in the way)'
   Assert-NoReparse
@@ -227,18 +271,33 @@ try {
   if ($missing.Count) { if ($DryRun) { Write-Host "  WARNING: not in this checkout: $($missing -join ', ')" -ForegroundColor Yellow } else { throw "This checkout is missing: $($missing -join ', '). Merge the runner branch first." } }
   if (-not (Test-Path -LiteralPath $NodeExe)) { Write-Host "  WARNING: no node.exe at $NodeExe (exec.json will name it anyway)" -ForegroundColor Yellow }
   if ($ClaudeToken -and -not (Test-Path -LiteralPath $ClaudeExe)) { throw "claude.exe not found at $ClaudeExe" }
-  $sibling = @(Get-ChildItem -LiteralPath $parent -Directory -Force -ErrorAction SilentlyContinue | Where-Object { -not (Get-Acl -LiteralPath $_.FullName).AreAccessRulesProtected })
-  foreach ($s in $sibling) { Write-Host "  WARNING: $($s.FullName) inherits from $parent; the new parent ACL changes what it inherits" -ForegroundColor Yellow }
+  # Folders under the MuseOps folder that inherit its ACL would change with it. Refused unless the owner accepts that.
+  $sibling = @(Get-ChildItem -LiteralPath $parent -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "$Machine-exec" -and -not (Get-Acl -LiteralPath $_.FullName).AreAccessRulesProtected })
+  foreach ($x in $sibling) { Write-Host "  $($x.FullName) inherits from $parent" -ForegroundColor Yellow }
+  if ($sibling.Count -and -not $AcceptSiblingInherit) { throw "REFUSED, nothing was changed: $($sibling.Count) folder(s) under $parent inherit its ACL and would change with it (listed above). Protect them first, or run again with -AcceptSiblingInherit." }
 
   Step "Parent folder $parent (admin/SYSTEM write only)"
   $bakDir = Join-Path $evDir 'acl-backups'; $bak = Join-Path $bakDir "MuseOps-parent-$(Get-Date -Format yyyyMMdd-HHmmss).acl"
   Apply "create $parent and $bakDir" { New-Item -ItemType Directory -Force -Path $parent, $bakDir | Out-Null }
   Apply "save the ACL of $parent to $bak" { Invoke-Acl @($parent, '/save', $bak, '/Q') }
   Write-Host "  to put the old ACL back:  icacls `"$env:ProgramData`" /restore `"$bak`""
+  Set-SafeOwners
   Invoke-AclStep @($parent, '/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-545:(RX)', '/Q')
+  $done.Add("parent ACL of $parent (admin/SYSTEM write only)")
+  $X = '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F'; $own = '*S-1-3-4:(OI)(CI)(RC)'
+  # The install folder and its setup folder exist (admins only) BEFORE the account, so its SID can be recorded at once.
+  Apply 'make the install folder and its setup folder' { foreach ($x in $base, "$base\setup") { New-Item -ItemType Directory -Force -Path $x | Out-Null } }
+  Assert-NoReparse
+  Set-SafeOwners
+  Invoke-AclStep (@($base, '/inheritance:r', '/grant:r') + $X + @('/Q'))
+  Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $X + @('/Q'))
 
   Step "Account $user"
+  # An account from an earlier setup: removed with its tasks, its WSL changes (restored from the backup) and its network filters.
+  $oldSids = @(Get-RecordedSids)
   if ($exec) { Remove-Exec }
+  Apply 'restore the owner and ACL of the WSL files changed by an earlier setup' { Restore-ExecDeny }
+  foreach ($x in $oldSids) { Apply "remove the network filters of the earlier account $x" { Remove-ExecNet $x } }
   $sid = 'S-1-5-21-DRYRUN-EXEC'
   Apply "make the standard account $user (disabled, random password in memory only)" {
     $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
@@ -247,13 +306,22 @@ try {
     $script:exec = New-LocalUser -Name $user -Password $script:pw -Disabled -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Runs the AI worker tasks (own token only)'
     $script:sid = $script:exec.SID.Value
   }
+  $done.Add("account $user")
+  Apply 'record the account SID in setup\exec-sid.txt (admin-only)' { Write-OwnerOnlyFile $sidFile ([Text.Encoding]::ASCII.GetBytes($script:sid)) }
+  # A one-shot SYSTEM task switches the account and its task off 30 minutes from now, whatever happens to this script. Removed on success.
+  Apply "register $guard (SYSTEM, once, in 30 minutes: disable the account and $task)" {
+    $ga = New-ScheduledTaskAction -Execute "$sys\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -NonInteractive -Command `"Disable-LocalUser -Name '$user' -ErrorAction SilentlyContinue; Disable-ScheduledTask -TaskName '$task' -ErrorAction SilentlyContinue`""
+    Register-ScheduledTask -TaskName $guard -Action $ga -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(30)) -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+  }
   Step 'Network filters (closed before anything can run as the account)'
   Apply 'install the network filters' { Install-ExecNet $script:sid }
-  Apply 'add to Users, hide from sign-in, grant batch logon' {
+  $done.Add('network filters')
+  Apply 'add to Users, hide from sign-in, grant batch logon, deny network/RDP/service logon' {
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user -ErrorAction SilentlyContinue
     if (-not (Test-Path $hideKey)) { New-Item -Path $hideKey -Force | Out-Null }
     New-ItemProperty -Path $hideKey -Name $user -Value 0 -PropertyType DWord -Force | Out-Null
     & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $script:sid
+    foreach ($r in $deniedEarly) { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $script:sid -Right $r }
   }
   Apply 'deny cache and listed folders' { Set-CacheDeny $script:sid; Set-KnownDeny $script:sid }
   if ($DryRun) { Write-Host '  [dry-run] would deny cache files and the owner''s listed folders' -ForegroundColor DarkGray }
@@ -261,7 +329,7 @@ try {
   Step "Folders in $base"
   Apply 'make app, in, out, work, setup' { foreach ($d in $base, $app, "$base\in", "$base\out", "$base\work", "$base\setup") { New-Item -ItemType Directory -Force -Path $d | Out-Null } }
   Assert-NoReparse   # again, right before the ACLs: the folders now exist
-  $X = '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F'; $own = '*S-1-3-4:(OI)(CI)(RC)'
+  Set-SafeOwners
   $S = "*$sid"; $W = "*$wsid"
   Invoke-AclStep (@($base, '/inheritance:r', '/grant:r') + $X + @("${S}:(RX)", "${W}:(RX)", '/Q'))
   Invoke-AclStep (@($app, '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)RX", $own, '/Q'))
@@ -269,7 +337,13 @@ try {
   Invoke-AclStep (@("$base\out", '/inheritance:r', '/grant:r') + $X + @("${S}:(RX,WD,AD)", "${S}:(OI)(CI)(IO)(M)", "${W}:(OI)(CI)RX", '/Q'))
   Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)RX", $own, '/Q'))   # passed.txt: admins write, the account reads
   Invoke-AclStep (@("$base\work", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)M", '/Q'))
-  Apply 'back up owner+ACL of the WSL files (System32 and Store package), then deny execute for the account' { Set-ExecDeny $script:sid }
+  $done.Add("folders in $base")
+  Apply 'back up owner+ACL of the WSL files (System32 and Store package), then deny execute for the account (defense in depth)' { Set-ExecDeny $script:sid }
+  $done.Add("WSL execute denies (originals in $wslBackup)")
+  # The programs the WSL proof tries, for the proof now and for the runner's re-run at every start (no secret in it).
+  $wslPkg = Get-WslPackageDir
+  $wslSet = @(Get-WslProbeSet $sys $wslPkg)
+  Apply 'write app\wsl-targets.json' { [IO.File]::WriteAllText((Join-Path $app 'wsl-targets.json'), (ConvertTo-Json -InputObject @($wslSet | ForEach-Object { @{ Tag = $_.Tag; Path = $_.Path; Args = $_.Args } }))) }
   Apply 'copy the code into app' {
     foreach ($f in $appFiles) { Copy-Item -Force (Join-Path $PSScriptRoot $f) $app }
     [IO.File]::WriteAllText((Join-Path $app 'package.json'), '{"type":"module"}')
@@ -293,6 +367,7 @@ try {
     $who = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$user" -LogonType Password -RunLevel Limited
     return (New-ScheduledTask -Action $act -Settings $set -Principal $who -Description $Desc | Export-ScheduledTask)
   }
+  $done.Add("tasks $proofTask and $task")
   Apply "register $proofTask and $task (LogonType Password, switched off)" {
     $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
     Enable-LocalUser $user
@@ -308,15 +383,29 @@ try {
 
   if ($ClaudeToken) {
     Step 'Claude token for the account (never printed, never written in plain text)'
-    Apply "run claude setup-token, read the token from its output in memory, pass it on stdin to exec-token-child.ps1 as $user" {
-      # The sign-in happens in this console (stdin and the screen stay attached); only stdout is captured.
+    Write-Host '  The token is bound to the owner''s Claude subscription, the budget cap is enforced by the client, and the shell the account runs can read it (accepted owner risk).'
+    Write-Host '  If it ever leaks: revoke it at claude.ai settings, then run this script again with -ClaudeToken.'
+    Apply "run claude setup-token visibly, read the pasted token hidden, pass it on stdin to exec-token-child.ps1 as $user" {
       $script:tokenFile = $null
-      $raw = & $ClaudeExe setup-token
-      $m = [regex]::Match((($raw | Out-String) -replace '\x1b\[[0-9;?]*[A-Za-z]', ''), 'sk-ant-[A-Za-z0-9_-]{30,}')
-      $raw = $null
-      if ($m.Success) { $tok = $m.Value }
-      else { $ss = Read-Host 'No token was found in the output. Paste the token claude printed (hidden)' -AsSecureString; $tok = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)) }
-      # The child runs through a Windows logon, which needs this one logon type; the deny rights are set AFTER this step.
+      # PRIMARY: the sign-in runs in this console, so you see the browser flow; then the token is pasted at a hidden prompt.
+      Write-Host '  claude setup-token runs now. Sign in, then copy the token it prints and paste it at the hidden prompt.'
+      Start-Process -FilePath $ClaudeExe -ArgumentList 'setup-token' -NoNewWindow -Wait
+      $ss = Read-Host '  Paste the token (hidden)' -AsSecureString
+      $bstr = [IntPtr]::Zero
+      try { $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss); $cand = ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)).Trim() }
+      finally { if ($bstr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }; $ss.Dispose() }
+      if ($cand -match '^sk-ant-[A-Za-z0-9_-]{30,}$') { $tok = $cand }
+      $cand = $null
+      if (-not $tok) {
+        # SECONDARY: take it from claude's own stdout (only stdout is captured; the console stays attached).
+        Write-Host '  That was not a token. Trying once more with claude''s output captured.'
+        $raw = & $ClaudeExe setup-token
+        $m = [regex]::Match((($raw | Out-String) -replace '\x1b\[[0-9;?]*[A-Za-z]', ''), 'sk-ant-[A-Za-z0-9_-]{30,}')
+        $raw = $null
+        if ($m.Success) { $tok = $m.Value }
+      }
+      if (-not $tok) { throw 'no Claude token was obtained' }
+      # The child runs through a Windows logon of the interactive kind, so the interactive deny comes AFTER this step.
       $psi = New-Object System.Diagnostics.ProcessStartInfo
       $psi.FileName = Join-Path $sys 'WindowsPowerShell\v1.0\powershell.exe'
       $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$app\exec-token-child.ps1`""
@@ -333,6 +422,7 @@ try {
         if (-not $script:tokenFile) { throw 'the token step did not report where it stored the token' }
       } finally { $tok = $null; Disable-LocalUser $user }
     }
+    $done.Add('Claude token stored for the account')
   }
   $once = $null; if ($pw) { $pw.Dispose() }   # the password now lives only in Task Scheduler
   # app\exec.json: the runner's settings. Written by the administrator after the ACLs (admins write, the account reads). No secret in it.
@@ -341,7 +431,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $app 'exec.json'), ($cfg | ConvertTo-Json))
     if (-not $ClaudeToken) { Write-Host '  note: exec.json has an empty tokenFile until -ClaudeToken is run' -ForegroundColor Yellow }
   }
-  Apply 'deny the other ways of signing in' { foreach ($r in $denied) { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $script:sid -Right $r } }
+  Apply 'deny interactive logon (after the token step)' { foreach ($r in $deniedLate) { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $script:sid -Right $r } }
 
   Step 'Proof (as the execution account)'
   $list = New-Object System.Collections.Generic.List[string]
@@ -367,10 +457,9 @@ try {
   if ($Probes) { foreach ($l in [IO.File]::ReadAllLines($Probes)) { if ($l) { if (-not (Test-Path -LiteralPath ($l -replace '^(file|write)\|', ''))) { throw 'a path in -Probes does not exist' }; $list.Add($l) } } }
   # The Windows auto-logon password, and the programs it may not start.
   $list.Add('reg|SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon|DefaultPassword')
-  # WSL must not run at all (fail-closed: any success stops the install). The System32 stub, the Store package program, and bash.
-  $wslPkg = Get-WslPackageDir
-  $list.Add("wsl|stub|$(Join-Path $sys 'wsl.exe')|--status"); $list.Add("wsl|bash|$(Join-Path $sys 'bash.exe')|-c true")
-  if ($wslPkg -and (Test-Path -LiteralPath (Join-Path $wslPkg 'wsl.exe'))) { $list.Add("wsl|package|$(Join-Path $wslPkg 'wsl.exe')|--status") }
+  # WSL must not run at all (fail-closed): each program AND a copy of it from a writable folder (see exec-wsl-probe.ps1).
+  foreach ($t in $wslSet) { $list.Add("wsl|$($t.Tag)|$($t.Path)|$($t.Args)") }
+  $list.Add('dns|8.8.8.8')   # UDP/53 to a public resolver must work: the account needs DNS
   # Ports. Everything anything listens on (except its own window), routers, private ranges, the owner's extra addresses, mail ports.
   $own = @(Get-NetIPAddress | Where-Object { "$($_.AddressState)" -eq 'Preferred' } | ForEach-Object IPAddress)
   foreach ($c in Get-NetTCPConnection -State Listen) {
@@ -379,6 +468,9 @@ try {
     foreach ($a in $addr) { $list.Add("port|$a|$($c.LocalPort)") }
   }
   foreach ($g in @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object NextHop | Where-Object { $_ -ne '0.0.0.0' }) + '10.1.2.3', '172.16.1.1', '192.168.0.1', '100.100.100.100') { $list.Add("port|$g|80") }
+  # One address inside each private range this PC uses (x.y.z.1 of its own subnets, found now), and the public IPv6 internet.
+  foreach ($a in $own) { if ($a -match '^((10\.\d+\.\d+)|(192\.168\.\d+)|(172\.(1[6-9]|2\d|3[01])\.\d+)|(100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+))\.(\d+)$') { $last = if ($a.Split('.')[3] -eq '1') { 2 } else { 1 }; $list.Add("port|$($a.Substring(0, $a.LastIndexOf('.') + 1))$last|80") } }
+  if (Get-NetRoute -DestinationPrefix '::/0' -ErrorAction SilentlyContinue) { $list.Add('port|2001:4860:4860::8888|443') } else { Write-Host '  no IPv6 route on this PC: the IPv6 probe is skipped (nothing can leave by IPv6)' }
   $list.Add('port|127.0.0.1|8899'); $list.Add('port|127.0.0.1|9000'); $list.Add("port|127.0.0.1|$($lo - 1)"); $list.Add("port|127.0.0.1|$($hi + 1)")
   foreach ($p in 25, 465, 587, 2525) { $list.Add("port|8.8.8.8|$p") }   # mail ports to a public address: the filter answers before anything is sent
   if ($BlockFile) {
@@ -397,27 +489,41 @@ try {
   } finally { [IO.File]::Delete($probe); try { Unregister-ScheduledTask -TaskName $proofTask -Confirm:$false } catch { } }
   $got = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]][IO.File]::ReadAllLines($out))
   $bad = @(foreach ($w in $want) {
-    $ok = if ($w.StartsWith('port|')) { $got.Contains("BLOCKED $w") } elseif ($w.StartsWith('wsl|')) { $got.Contains("WSL-FAILED $($w.Split('|')[1])") } elseif ($w.StartsWith('reg|')) { $got.Contains("DENIED $w") -or $got.Contains("ABSENT $w") } else { $got.Contains("DENIED $w") }
+    $ok = if ($w.StartsWith('port|')) { $got.Contains("BLOCKED $w") } elseif ($w.StartsWith('wsl|')) { $got.Contains("WSL-FAILED $($w.Split('|')[1])") -and $got.Contains("WSL-FAILED $($w.Split('|')[1])-copy") } elseif ($w.StartsWith('dns|')) { $got.Contains('UDP-DNS-OK') } elseif ($w.StartsWith('reg|')) { $got.Contains("DENIED $w") -or $got.Contains("ABSENT $w") } else { $got.Contains("DENIED $w") }
     if (-not $ok) { "not closed: $w" } }) +
     @(if (-not @($got | Where-Object { $_ -ieq "WHOAMI $env:COMPUTERNAME\$user" }).Count) { "missing: WHOAMI $env:COMPUTERNAME\$user" }) +
-    @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED .', 'APP-READ-OK', 'WORK-OK', 'OUT-OK', 'OWN-OK', 'HTTPS-OK', 'WINDOW-OK', 'BITS-REFUSED', 'TASK-LOCKED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'BOARD-GITHUB-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } }) +
+    @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED .', 'APP-READ-OK', 'WORK-OK', 'OUT-OK', 'OWN-OK', 'HTTPS-OK', 'WINDOW-OK', 'BITS-REFUSED', 'TASK-LOCKED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'BOARD-GITHUB-KEYS-NONE', 'PROOF-END', 'GROUP S-1-5-32-545') { if (-not $got.Contains($w)) { "missing: $w" } }) +
+    @(foreach ($g in $got) { if ($g -like 'GROUP *') { $gs = $g.Substring(6); if ($gs -notin 'S-1-1-0', 'S-1-5-32-545', 'S-1-5-11', 'S-1-5-3', 'S-1-5-15', 'S-1-5-113', 'S-1-2-0', 'S-1-2-1', 'S-1-16-8192' -and $gs -notmatch '^S-1-5-5-\d+-\d+$') { "unexpected group of the account: $gs (it must be in Users only, plus the default well-known groups)" } } }) +
     @(if (-not ($got.Contains('TASKREG-DENIED') -or $got.Contains('TASKREG-CLEANED'))) { 'missing: TASKREG-DENIED (registering a scheduled task must fail or be cleaned)' }) +
     @(if ($ClaudeToken -and -not $got.Contains('TOKEN-OK')) { 'missing: TOKEN-OK' })
-  foreach ($g in $got) { if ($g -like 'WSL-WORKED *') { $bad += "WSL RAN as the sandbox account ($($g.Substring(11))): WSL2 traffic bypasses the network filters, so the task stays DISABLED" } }
+  # WSL: any program (or copy) that STARTS is a failure, however it exits. Only an access-denied launch counts as closed.
+  $wslRan = @($got | Where-Object { $_ -like 'WSL-WORKED *' -or $_ -like 'WSL-STARTED-NONZERO *' })
+  foreach ($g in $wslRan) { $bad += "WSL RAN as the sandbox account: $g" }
+  foreach ($g in @($got | Where-Object { $_ -like 'WSL-ERROR *' })) { $bad += "WSL probe could not be judged: $g" }
+  # Positive control: the deny entry exists on every file whose change was recorded as made.
+  $recNow = Read-WslBackup
+  foreach ($f in @($recNow.Keys | Where-Object { $recNow[$_].status -eq 'changed' })) { if (-not (Test-ExecDenyAce $f $sid)) { $bad += "no deny entry for the account on $f (its change was recorded as made)" } }
   if ($DryRun -eq $false -and -not (Test-ExecNet $sid)) { $bad += 'network filters missing' }
   New-Item -ItemType Directory -Force -Path $evDir | Out-Null
   $ev = Join-Path $evDir "exec-account-proof-$(Get-Date -Format yyyyMMdd-HHmmss).txt"; Copy-Item -LiteralPath $out $ev
   $svc2 = New-Object -ComObject Schedule.Service; $svc2.Connect(); $sd = New-Object Security.AccessControl.RawSecurityDescriptor ($svc2.GetFolder('\').GetTask($task).GetSecurityDescriptor(4))
   foreach ($ace in $sd.DiscretionaryAcl) { $s = $ace.SecurityIdentifier.Value; if ($s -notin 'S-1-5-32-544', 'S-1-5-18' -and ($ace.AccessMask -band 0x500D0116)) { $bad += "the task can be changed by $s" } }
   Write-Host "  $(@($want -notlike 'port|*').Count) paths and $(@($want -like 'port|*').Count) ports requested, $($bad.Count) problem(s). Evidence: $ev"
-  if ($bad.Count) { $bad | Select-Object -First 40 | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }; throw 'the proof FAILED' }
+  if ($bad.Count) {
+    $bad | Select-Object -First 40 | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }
+    if ($wslRan.Count) { Write-Host "WSL usable by $user; exec stays OFF; owner options: disable WSL on this PC, or a per-account COM deny (not implemented)" -ForegroundColor Red }
+    throw 'the proof FAILED'
+  }
   [IO.File]::WriteAllText((Join-Path $base 'setup\passed.txt'), (Get-Date -Format o))
-  if ($ClaudeToken) { Enable-LocalUser $user; Enable-ScheduledTask -TaskName $task | Out-Null; $passed = $true; Write-Host "PROOF PASSED. $task is enabled; stop it with: Disable-ScheduledTask -TaskName $task" -ForegroundColor Green }
+  if ($ClaudeToken) { Enable-LocalUser $user; Enable-ScheduledTask -TaskName $task | Out-Null; $passed = $true; Unregister-ScheduledTask -TaskName $guard -Confirm:$false -ErrorAction SilentlyContinue; Write-Host "PROOF PASSED. $task is enabled; stop it with: Disable-ScheduledTask -TaskName $task" -ForegroundColor Green }
   else { Write-Host "PROOF PASSED, but no token was set: $task stays DISABLED. Run again with -ClaudeToken." -ForegroundColor Yellow }
 } catch {
-  Write-Host "STOPPED: $($_.Exception.Message). The execution account and its task are switched off; the worker is unchanged." -ForegroundColor Red
+  Write-Host "STOPPED: $($_.Exception.Message)" -ForegroundColor Red
+  Write-Host "  The execution account and its task are switched off. Changed before it stopped: $(if ($done.Count) { $done -join '; ' } else { 'nothing' })." -ForegroundColor Red
+  if ($done.Count) { Write-Host "  Undo it all with: -Machine $Machine -Remove" -ForegroundColor Red }
+  if ($bak -and (Test-Path -LiteralPath $bak)) { Write-Host "  Parent ACL backup: $bak. To put the old ACL of $parent back:  icacls `"$env:ProgramData`" /restore `"$bak`"" -ForegroundColor Red }
 } finally {
-  $once = $null; $tok = $null; $raw = $null
+  $once = $null; $tok = $null; $raw = $null; $cand = $null
   # Also after Ctrl+C. The proof output names private folders: it stays only in the owner's own folder.
   if (-not $DryRun) {
     if (-not $passed) { Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null; Disable-LocalUser $user -ErrorAction SilentlyContinue }

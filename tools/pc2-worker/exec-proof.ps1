@@ -1,17 +1,22 @@
 # Runs AS the execution account (by a one-time proof task of setup-exec-account.ps1, only while app\proof-probe.txt exists). Real
 # attempts, one result line each, written to out\proof.txt (renamed into place when complete). setup-exec-account.ps1 decides PASS or FAIL.
 # Probe lines: a folder, "file|<path>" or "write|<path>" (must be DENIED); "port|<address>|<port>" (must be BLOCKED);
-# "share|<path>" (DENIED); "reg|<HKLM subkey>|<value>" (DENIED or ABSENT); "exec|<exe>" (DENIED: the program may not start).
+# "share|<path>" (DENIED); "reg|<HKLM subkey>|<value>" (DENIED or ABSENT); "exec|<exe>" (DENIED: the program may not start);
+# "wsl|<tag>|<exe>|<args>" (the program AND a copy of it from a writable folder must both be WSL-FAILED, see exec-wsl-probe.ps1);
+# "dns|<public resolver>" (UDP/53 must be ALLOWED: the account needs DNS to reach api.anthropic.com and the package registry).
 # -Window 'first-last': the ports on this PC the account may use. -ExpectToken: its DPAPI token file must decrypt.
 param([Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$Window, [switch]$ExpectToken)
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
+. (Join-Path $PSScriptRoot 'exec-wsl-probe.ps1')
 $lines = New-Object System.Collections.Generic.List[string]
 function Emit([string]$s) { $script:lines.Add($s) }
 function Get-Root($e) { while ($e.InnerException) { $e = $e.InnerException }; $e }
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 Emit "WHOAMI $($id.Name)"
 if (@($id.Groups | ForEach-Object Value) -contains 'S-1-5-32-544') { Emit 'ADMIN-YES' } else { Emit 'ADMIN-NO' }
+# Its group memberships, one line each (setup-exec-account.ps1 accepts Users plus the default well-known ones, nothing else).
+foreach ($g in @($id.Groups | ForEach-Object Value | Sort-Object)) { Emit "GROUP $g" }
 function Get-Connect([string]$Address, [int]$Port) {
   $ip = [Net.IPAddress]::Parse($Address); $s = New-Object Net.Sockets.Socket($ip.AddressFamily, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
   try {
@@ -41,14 +46,18 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $Base 'app\proof-probe.txt')))
     continue
   }
   if ($l.StartsWith('wsl|')) {
-    # Fail-closed: the program must NOT work. Not startable (access denied, missing) or a non-zero exit = WSL-FAILED; exit 0 = WSL-WORKED.
-    $x = $l.Split('|'); $psi = New-Object System.Diagnostics.ProcessStartInfo $x[2]
-    $psi.Arguments = $x[3]; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $x = $l.Split('|')
+    foreach ($r in @(Invoke-WslProbe -Targets @(@{ Tag = $x[1]; Path = $x[2]; Args = $x[3] }) -CopyDir (Join-Path $Base 'work\wslproof'))) { Emit $r }
+    continue
+  }
+  if ($l.StartsWith('dns|')) {
+    # One real DNS query (example.com, type A) over UDP/53 to a public resolver: an answer must come back.
+    $u = New-Object Net.Sockets.UdpClient; $u.Client.ReceiveTimeout = 4000
     try {
-      $p = [System.Diagnostics.Process]::Start($psi); $o1 = $p.StandardOutput.ReadToEndAsync(); $o2 = $p.StandardError.ReadToEndAsync()
-      if (-not $p.WaitForExit(30000)) { try { $p.Kill() } catch { }; Emit "WSL-ERROR $($x[1]) (still running after 30 s)" }
-      elseif ($p.ExitCode -eq 0) { Emit "WSL-WORKED $($x[1])" } else { Emit "WSL-FAILED $($x[1])" }
-    } catch { Emit "WSL-FAILED $($x[1])" }
+      $q = [byte[]](0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 7) + [Text.Encoding]::ASCII.GetBytes('example') + [byte[]](3) + [Text.Encoding]::ASCII.GetBytes('com') + [byte[]](0, 0, 1, 0, 1)
+      [void]$u.Send($q, $q.Length, $l.Split('|')[1], 53); $ep = New-Object Net.IPEndPoint ([Net.IPAddress]::Any, 0)
+      $a = $u.Receive([ref]$ep); if ($a.Length -gt 12 -and $a[0] -eq 0x12 -and $a[1] -eq 0x34) { Emit 'UDP-DNS-OK' } else { Emit 'UDP-DNS-FAIL' }
+    } catch { Emit 'UDP-DNS-FAIL' } finally { $u.Close() }
     continue
   }
   if ($l.StartsWith('exec|')) {

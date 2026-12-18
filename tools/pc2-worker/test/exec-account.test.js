@@ -60,7 +60,7 @@ test('the reparse-point check runs before the first icacls call, and again right
   const firstAcl = Math.min(...['Invoke-AclStep (', "Invoke-AclStep @($parent", "Invoke-Acl @($parent, '/save'"].map((s) => SC.indexOf(s)).filter((i) => i >= 0));
   assert.ok(firstCheck > 0 && firstCheck < firstAcl, `${firstCheck} < ${firstAcl}`);
   assert.match(SC, /ReparsePoint/); assert.match(SC, /REFUSED, a link/); assert.match(SC, /Get-UnsafeTreeItems/);
-  const folderAcl = SC.indexOf("Invoke-AclStep (@($base, '/inheritance:r'");
+  const folderAcl = SC.lastIndexOf("Invoke-AclStep (@($base, '/inheritance:r'");
   const second = SC.lastIndexOf('Assert-NoReparse', folderAcl);
   assert.ok(second > SC.indexOf('make app, in, out, work'), 'second check after the folders exist, before their ACLs');
   // The parent: backed up first, restore command printed, protected, admin/SYSTEM full.
@@ -92,17 +92,19 @@ test('the task is a Password logon with the password kept in memory only; the br
 });
 
 test('the logon rights: batch granted, network, interactive, RDP and service logon denied, batch never denied', () => {
-  assert.match(SC, /\$denied = 'SeDenyNetworkLogonRight', 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight', 'SeDenyServiceLogonRight'/);
-  assert.match(SC, /foreach \(\$r in \$denied\) \{ & \(Join-Path \$PSScriptRoot 'logon-right\.ps1'\) -Sid \$script:sid -Right \$r \}/);
+  assert.match(SC, /\$deniedEarly = 'SeDenyNetworkLogonRight', 'SeDenyRemoteInteractiveLogonRight', 'SeDenyServiceLogonRight'/);
+  assert.match(SC, /\$deniedLate = 'SeDenyInteractiveLogonRight'/); assert.match(SC, /\$denied = \$deniedEarly \+ \$deniedLate/);
+  assert.match(SC, /foreach \(\$r in \$deniedEarly\) \{ & \(Join-Path \$PSScriptRoot 'logon-right\.ps1'\) -Sid \$script:sid -Right \$r \}/);
+  assert.match(SC, /foreach \(\$r in \$deniedLate\) \{ & \(Join-Path \$PSScriptRoot 'logon-right\.ps1'\) -Sid \$script:sid -Right \$r \}/);
   assert.match(SC, /logon-right\.ps1'\) -Sid \$script:sid\n/);   // the default right = SeBatchLogonRight
   assert.doesNotMatch(SC, /SeDenyBatchLogonRight/);
   assert.match(read('logon-right.ps1'), /'SeDenyServiceLogonRight'/);
   // The token child needs an interactive-type logon: the deny rights come AFTER it.
-  assert.ok(SC.indexOf('exec-token-child.ps1') < SC.indexOf('deny the other ways of signing in'));
+  assert.ok(SC.indexOf('exec-token-child.ps1') < SC.indexOf('deny interactive logon (after the token step)'));
 });
 
 test('the Claude token never reaches output, a file, a command line or a log', () => {
-  const secrets = ['tok', 'raw', 'ss', 'm'];
+  const secrets = ['tok', 'raw', 'ss', 'm', 'cand'];
   for (const [name, text] of [['setup', SC], ['child', code(CHILD)], ['proof', code(PROOF)]]) {
     for (const v of secrets) {
       assert.doesNotMatch(text, new RegExp(`(Write-Host|Write-Output|Write-Warning|Write-Verbose|Write-Debug|Write-Error|Write-Information|Out-File|Set-Content|Add-Content|Tee-Object|Out-String|echo)[^\\n]*\\$${v}\\b(?!\\.Success)`), `${name}: $${v}`);
@@ -120,6 +122,12 @@ test('the Claude token never reaches output, a file, a command line or a log', (
   assert.doesNotMatch(CHILD, /\$env:(TEMP|TMP)|Out-File|Set-Content/);
   assert.match(CHILD, /\$env:LOCALAPPDATA/);
   assert.ok(SC.includes("$tok = $null"));
+  // M6: the PRIMARY path is a visible run of setup-token plus a hidden paste; the BSTR is freed; stdout capture is the secondary try.
+  const vis = SC.indexOf("Start-Process -FilePath $ClaudeExe -ArgumentList 'setup-token' -NoNewWindow -Wait");
+  assert.ok(vis > 0 && vis < SC.indexOf("& $ClaudeExe setup-token"), 'visible run first, capture second');
+  assert.ok(SC.indexOf("Read-Host '  Paste the token (hidden)' -AsSecureString") > vis);
+  assert.match(SC, /ZeroFreeBSTR\(\$bstr\)/); assert.match(SETUP, /# SECONDARY: take it from claude's own stdout/);
+  assert.doesNotMatch(SC, /(Write-Host|Write-Output)[^\n]*\$cand\b/);
 });
 
 test('network: one isolated function, SMTP, the port window and the extra block file are passed on; the WSL programs are denied', () => {
@@ -171,7 +179,7 @@ test('the real task is enabled only after every proof line passed; any failure s
 });
 
 test('-Remove deletes the task, account and filters, keeps the folders and prints what is left', () => {
-  const rm = SC.slice(SC.indexOf('if ($Remove) {'), SC.indexOf('# ---- Setup ----'));
+  const rm = SC.slice(SC.indexOf('if ($Remove) {'), SC.indexOf('$wu = Get-LocalUser $broker'));
   for (const w of ['Remove-Exec', 'Remove-ExecNet', 'LEFT for you', 'REVOKE', 'delete them yourself', 'acl-backups']) assert.ok(rm.includes(w), w);
   assert.doesNotMatch(rm, /Remove-Item -(Recurse|Force)[^\n]*\$base|\brmdir\b|\brd \//);
   assert.match(SC, /Unregister-ScheduledTask -TaskName \$n -TaskPath '\\' -Confirm:\$false/);
@@ -214,14 +222,107 @@ test('WSL: backup before any change, exact restore on -Remove, the Store package
   assert.match(fn, /CHANGED: denied execute/);
   // The ownership change happens after the setup folder exists (the backup has a home), and the proof has all three lines.
   assert.ok(SC.indexOf("{ Set-ExecDeny $script:sid }") > SC.indexOf("Invoke-AclStep (@(\"$base\\setup\""));
-  for (const t of ['stub', 'bash', 'package']) assert.ok(SC.includes(`wsl|${t}|`), t);
-  assert.match(SC, /wsl\|bash\|\$\(Join-Path \$sys 'bash\.exe'\)\|-c true/);
-  assert.match(SC, /\|--status"/);
-  assert.match(SC, /\$got\.Contains\("WSL-FAILED \$\(\$w\.Split\('\|'\)\[1\]\)"\)/);
-  assert.match(SC, /-like 'WSL-WORKED \*'/); assert.match(SC, /the task stays DISABLED/);
-  assert.match(PROOF, /WSL-WORKED/); assert.match(PROOF, /WSL-FAILED/); assert.match(PROOF, /ExitCode -eq 0\) \{ Emit "WSL-WORKED/);
-  // Not startable counts as failed (the catch), a program that runs and exits 0 is a proof failure.
-  assert.match(PROOF, /\} catch \{ Emit "WSL-FAILED/);
+  // The proof lines come from the probe set (stub, bash, package, plus the host programs), each judged on the program AND a copy.
+  const PR = read('exec-wsl-probe.ps1');
+  for (const t of ["'stub', 'wsl.exe'", "'bash', 'bash.exe'", "'package', 'wsl.exe'"]) assert.ok(PR.includes(t), t);
+  assert.match(SC, /foreach \(\$t in \$wslSet\) \{ \$list\.Add\("wsl\|\$\(\$t\.Tag\)\|\$\(\$t\.Path\)\|\$\(\$t\.Args\)"\) \}/);
+  assert.match(SC, /\$got\.Contains\("WSL-FAILED \$\(\$w\.Split\('\|'\)\[1\]\)"\) -and \$got\.Contains\("WSL-FAILED \$\(\$w\.Split\('\|'\)\[1\]\)-copy"\)/);
+  assert.match(PR, /--status/); assert.match(PR, /-c true/);
+});
+
+test('H1: WSL probe is the control: copy test, access-denied-only verdicts, ACE positive control, exact message, reusable file', () => {
+  const PR = read('exec-wsl-probe.ps1');
+  // (a) a copy of each program, started from a writable folder.
+  assert.match(PR, /Copy-Item -LiteralPath \$t\.Path -Destination \$c/); assert.match(PR, /Test-WslOne "\$\(\$t\.Tag\)-copy" \$c/);
+  assert.match(PROOF, /Invoke-WslProbe -Targets[^\n]*-CopyDir \(Join-Path \$Base 'work\\wslproof'\)/);
+  // (b) only Win32 error 5 at launch (or WSL's own "cannot use WSL" text) is FAILED; a non-zero exit of a started program is not a pass.
+  assert.match(PR, /NativeErrorCode -eq 5\) \{ return "WSL-FAILED \$Tag" \}/);
+  assert.match(PR, /return "WSL-STARTED-NONZERO \$Tag/); assert.match(PR, /WSL-WORKED/); assert.match(PR, /return "WSL-ERROR \$Tag \(launch failed/);
+  assert.doesNotMatch(PR.replace(/NativeErrorCode -eq 5\) \{ return "WSL-FAILED \$Tag" \}/, ''), /ExitCode -ne 0\) \{ return "WSL-FAILED/);
+  assert.match(PR, /\$WslDeniedText = /);
+  // (c) the deny entry exists on every file recorded as changed.
+  assert.match(SC, /function Test-ExecDenyAce/); assert.match(SC, /-band 0x20/); assert.match(SC, /Test-ExecDenyAce \$f \$sid/);
+  // (d) any program that STARTS fails the proof, with the exact sentence, and the task stays off.
+  assert.match(SC, /\$_ -like 'WSL-WORKED \*' -or \$_ -like 'WSL-STARTED-NONZERO \*'/);
+  assert.ok(SC.includes('"WSL usable by $user; exec stays OFF; owner options: disable WSL on this PC, or a per-account COM deny (not implemented)"'));
+  assert.ok(SC.indexOf('WSL usable by $user') < SC.indexOf("throw 'the proof FAILED'"));
+  // Reusable by the runner: a library with -Run, a target list the installer writes into app, both copied there.
+  assert.match(PR, /param\(\[switch\]\$Run, \[string\]\$WorkDir\)/); assert.match(PR, /wsl-targets\.json/); assert.match(PR, /exit 4/);
+  assert.match(SC, /'exec-wsl-probe\.ps1'/); assert.match(SC, /app\\wsl-targets\.json/);
+  for (const f of ['Get-WslProbeSet', 'Invoke-WslProbe', 'Test-WslOne']) assert.match(PR, new RegExp(`function ${f}\\b`));
+});
+
+test('M1: unprotected siblings under the MuseOps folder are refused unless -AcceptSiblingInherit; the stop message says what changed and how to restore', () => {
+  assert.match(SETUP, /\[switch\]\$AcceptSiblingInherit/);
+  assert.match(SC, /if \(\$sibling\.Count -and -not \$AcceptSiblingInherit\) \{ throw "REFUSED, nothing was changed/);
+  assert.ok(SC.indexOf('$AcceptSiblingInherit) { throw') < SC.indexOf("'/save'"), 'refused before the parent ACL is touched');
+  assert.doesNotMatch(SC, /the worker is unchanged/);
+  assert.match(SC, /Changed before it stopped:/); assert.match(SC, /Parent ACL backup: \$bak\. To put the old ACL of \$parent back:\s+icacls[^\n]*\/restore/);
+  assert.match(SC, /\$done\.Add\("parent ACL of \$parent/); assert.match(SC, /-Remove/);
+});
+
+test('M2: every folder owner must be Administrators, SYSTEM or TrustedInstaller, else it is set to Administrators first (logged)', () => {
+  assert.match(SC, /\$safeOwners = 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885/);
+  const fn = SC.slice(SC.indexOf('function Set-SafeOwners'), SC.indexOf('# ---- Network'));
+  assert.match(fn, /GetOwner\(\[Security\.Principal\.SecurityIdentifier\]\)/); assert.match(fn, /'\/setowner', '\*S-1-5-32-544'/); assert.match(fn, /Write-Host/);
+  for (const d of ['$parent', '$base', '$app', '"$base\\in"', '"$base\\out"', '"$base\\work"', '"$base\\setup"']) assert.ok(fn.includes(d), d);
+  // It runs right after each reparse check that precedes ACL changes, and before the ACLs of the parent and of the folders.
+  const calls = [...SC.matchAll(/^\s*Set-SafeOwners$/gm)].map((m) => m.index); assert.ok(calls.length >= 3, `${calls.length}`);
+  assert.ok(calls[0] < SC.indexOf("Invoke-AclStep @($parent, '/inheritance:r'"));
+});
+
+test('M3: the account SID is recorded admin-only; -Remove always restores WSL and removes the filters by every recorded SID; re-setup removes the old SID filters', () => {
+  assert.match(SC, /\$sidFile = Join-Path \$base 'setup\\exec-sid\.txt'/); assert.match(SC, /Write-OwnerOnlyFile \$sidFile/);
+  assert.ok(SC.indexOf('Write-OwnerOnlyFile $sidFile') < SC.indexOf("Apply 'install the network filters'"), 'recorded before the filters exist');
+  const rm = SC.slice(SC.indexOf('if ($Remove) {'), SC.indexOf('$wu = Get-LocalUser $broker'));
+  assert.match(rm, /Undo 'restore the owner and ACL of the WSL files' \{[^\n]*Restore-ExecDeny/);
+  assert.ok(rm.indexOf('Restore-ExecDeny') < rm.indexOf('if ($exec)') || !/if \(\$exec\) \{ Undo 'restore/.test(rm), 'not inside the account condition');
+  assert.doesNotMatch(rm, /if \(\$exec\) \{[^\n]*Restore-ExecDeny/);
+  assert.match(rm, /foreach \(\$x in \$sids\) \{ Undo "remove the network filters of \$x"/);
+  assert.match(SC, /function Get-RecordedSids/);
+  const setup = SC.slice(SC.indexOf('$wu = Get-LocalUser $broker'));
+  assert.match(setup, /\$oldSids = @\(Get-RecordedSids\)[\s\S]*?Remove-Exec[\s\S]*?foreach \(\$x in \$oldSids\) \{ Apply "remove the network filters of the earlier account/);
+});
+
+test('M4: IPv6 must be BLOCKED, DNS (UDP/53) must be ALLOWED and documented, one probe address in each private range the PC uses', () => {
+  assert.match(SC, /port\|2001:4860:4860::8888\|443/);
+  assert.match(SC, /\$list\.Add\('dns\|8\.8\.8\.8'\)/); assert.match(SC, /\$got\.Contains\('UDP-DNS-OK'\)/);
+  assert.match(PROOF, /UDP-DNS-OK/); assert.match(PROOF, /\$u\.Send\(\$q, \$q\.Length, \$l\.Split\('\|'\)\[1\], 53\)/);
+  assert.match(SETUP.replace(/\n#\s+/g, ' '), /UDP\/53 to a public resolver stays OPEN on purpose/);
+  assert.match(SC, /100\\\.\(6\[4-9\]/); assert.match(SC, /192\\\.168/); assert.match(SC, /172\\\.\(1\[6-9\]/); assert.match(SC, /\(10\\\.\\d\+/);
+  assert.match(SC, /\$own = @\(Get-NetIPAddress/);
+});
+
+test('M5: the token risks are documented in the header and printed at the token step', () => {
+  const head = SETUP.split('\nparam(')[0].replace(/\n#\s+/g, ' ');
+  assert.match(head, /bound to the owner's Claude subscription/); assert.match(head, /budget cap is enforced by the client/); assert.match(head, /shell the account runs can read the token/);
+  assert.match(head, /revoke it at claude\.ai settings, then run this script again with -ClaudeToken/);
+  assert.match(SC, /bound to the owner''s Claude subscription, the budget cap is enforced by the client/);
+  assert.match(SC, /revoke it at claude\.ai settings, then run this script again with -ClaudeToken/);
+});
+
+test('L1: a one-shot SYSTEM task disables the account 30 minutes after the setup starts; removed on success and by -Remove', () => {
+  assert.match(SC, /\$guard = "MuseOps-\$\{Machine\}ExecSetupGuard"/);
+  assert.match(SC, /New-ScheduledTaskTrigger -Once -At \(Get-Date\)\.AddMinutes\(30\)/); assert.match(SC, /-User 'SYSTEM'/);
+  assert.match(SC, /Disable-LocalUser -Name '\$user'[^\n]*Disable-ScheduledTask -TaskName '\$task'/);
+  assert.ok(SC.indexOf('Register-ScheduledTask -TaskName $guard') < SC.indexOf("Apply 'install the network filters'"), 'registered before anything else of the account is set up');
+  assert.match(SC, /\$passed = \$true; Unregister-ScheduledTask -TaskName \$guard/);
+  assert.match(SC, /foreach \(\$n in \$task, \$proofTask, \$guard\)/);
+});
+
+test('L2: network, RDP and service logon are denied before the account is first enabled; interactive after the token step', () => {
+  const firstEnable = SC.indexOf('Enable-LocalUser $user');
+  assert.ok(SC.indexOf('foreach ($r in $deniedEarly)') > 0 && SC.indexOf('foreach ($r in $deniedEarly)') < firstEnable, 'early denies before any Enable-LocalUser');
+  const late = SC.indexOf('foreach ($r in $deniedLate)');
+  assert.ok(late > SC.indexOf('exec-token-child.ps1') && late < SC.indexOf("Step 'Proof"), 'interactive deny after the token child, before the proof');
+  assert.doesNotMatch(SC.slice(0, SC.indexOf('foreach ($r in $deniedEarly)')), /SeDenyInteractiveLogonRight', 'SeDenyRemote/);
+});
+
+test('L3: the proof lists the account groups: Users must be there, anything beyond the default well-known groups fails', () => {
+  assert.match(PROOF, /foreach \(\$g in @\(\$id\.Groups \| ForEach-Object Value \| Sort-Object\)\) \{ Emit "GROUP \$g" \}/);
+  assert.match(SC, /'GROUP S-1-5-32-545'/); assert.match(SC, /unexpected group of the account/);
+  assert.match(SC, /'S-1-1-0', 'S-1-5-32-545', 'S-1-5-11'/);
+  assert.doesNotMatch(SC.slice(SC.indexOf('unexpected group') - 600, SC.indexOf('unexpected group')), /S-1-5-32-544/);
 });
 
 test('no private path or address is written into the public repo files', () => {
