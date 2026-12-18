@@ -66,7 +66,7 @@ function run(npmCli, args, { cwd, env, log, seconds }) {
   });
 }
 
-function nextJob(base) {
+export function nextJob(base) {
   for (const id of fs.readdirSync(path.join(base, 'in')).filter((n) => ID.test(n)).sort()) {
     try {
       const j = JSON.parse(fs.readFileSync(path.join(base, 'in', id, 'job.json'), 'utf8'));
@@ -146,7 +146,7 @@ export function endLeftovers(task = `MuseOps-${path.basename(path.dirname(HERE))
 
 /** The cleanup script for the test account's own task name (null for any other name). Exported so tests can PARSE it; never run it as yourself. */
 export function leftoversScript(task) {
-  if (!/^MuseOps-PC\d+Tests$/.test(task)) return null;
+  if (!/^MuseOps-PC\d+(Tests|Exec)$/.test(task)) return null;
   return '$all=@(Get-CimInstance Win32_Process); $keep=@{}; $p=$PID; while ($p -and -not $keep[[int]$p]) { $keep[[int]$p]=1; $n=$all | Where-Object { $_.ProcessId -eq $p } | Select-Object -First 1; $p=if ($n) { $n.ParentProcessId } else { 0 } };'
     + '$me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $u=$env:USERNAME;'
     // A standard account gets a full handle only to its own processes; asking Windows for each owner was slow and missed some.

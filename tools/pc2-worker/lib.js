@@ -2,7 +2,7 @@ import { isEmployerTask, parseDevTask, reviewAllowed, taskScope } from './isolat
 // PC2 worker: pure decision logic (no I/O), so every rule is unit-tested.
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
 import { inWakeWindow, wallClock, parseWhen, DEFAULTS as POLLER } from '../wake-poller/lib.js';
-import { NAMES, isOurs, matchName } from './names.js';
+import { NAMES, isOurs, matchName, isExecName } from './names.js';
 
 // Machine profiles (owner 2026-12-01). Fixed at INSTALL time (profile.json written by install-worker.ps1 next to worker.js),
 // never settable from config.json. The names come from harness-names.json (the one shared list; matching rules: names.js).
@@ -129,9 +129,59 @@ function refusalReason(t, cfg) {
 /** Open tasks addressed to the harness that it does not take, each with the reason, so a refusal is logged, never silent (L-017). */
 export function refusedTasks(openRows, cfg = WORKER_DEFAULTS) {
   const kept = new Set(harnessTasks(openRows, cfg).map((t) => t.id));
-  return (openRows || [])
+  const row = (t, why) => ({ id: String(t.id).slice(0, 20), by: String(t.by || '').slice(0, 40), via: String(t.via || '').slice(0, 40), why });
+  return [...(openRows || [])
     .filter((t) => t && t.status === 'open' && isOurs(t.for, cfg) && !kept.has(t.id))
-    .map((t) => ({ id: String(t.id).slice(0, 20), by: String(t.by || '').slice(0, 40), via: String(t.via || '').slice(0, 40), why: refusalReason(t, cfg) }));
+    .map((t) => row(t, refusalReason(t, cfg))),
+  // Addressed to this machine's execution role and not taken: logged with the reason, never silent. The review role never matches these (names.js).
+  ...(openRows || []).filter((t) => t && t.status === 'open' && isExecName(t.for, cfg) && !kept.has(t.id)).map((t) => row(t, execRefusal(t, cfg)))];
+}
+function execRefusal(t, cfg) {
+  const r = refusalReason(t, cfg);
+  if (['EMPLOYER', 'SENDER', 'INTERACTIVE_ONLY'].includes(r)) return r; // these apply first, as for the review role
+  return execActive(cfg) ? 'SCOPE' : 'EXEC_NOT_INSTALLED';
+}
+
+// ---- Execution role (P0-1218 Phase B, docs/architecture/EXEC-CONTRACT.md) ----
+// This worker process is the broker: it claims [EXEC] tasks for its exec board name and hands them to the keyless sandbox account.
+export const EXEC_KIND = /^\s*\[EXEC\] /;
+export const isExecKind = (t) => EXEC_KIND.test(String(t?.title || ''));
+const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];
+/**
+ * The admin-only config.json "exec" object, checked, or null (= exec is off; fail closed). Every field present and sane, nothing else in it,
+ * and base and task are this machine's own: base is an absolute path ending in <PC>-exec, task is MuseOps-<PC>Exec. limitMinutes is at most
+ * 45 (the contract's run limit, security review L6), so the broker's wait (limit + 5 min) plus its own steps stays well inside the worker
+ * task's 75-minute Task Scheduler limit.
+ */
+export function execConfig(raw, machine) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !/^PC\d{1,2}$/.test(String(machine))) return null;
+  if (Object.keys(raw).some((k) => !EXEC_KEYS.includes(k)) || raw.enabled !== true) return null;
+  const base = typeof raw.base === 'string' ? raw.base.replace(/\\+$/, '') : '';
+  if (!/^[A-Za-z]:\\[^"<>|?*\r\n/]+$/.test(base) || base.split('\\').some((p) => p === '..' || p === '.') || !base.toLowerCase().endsWith(`\\${machine.toLowerCase()}-exec`)) return null;
+  if (raw.task !== `MuseOps-${machine}Exec`) return null;
+  if (!Number.isInteger(raw.limitMinutes) || raw.limitMinutes < 5 || raw.limitMinutes > 45) return null;
+  if (typeof raw.budgetUsd !== 'number' || !(raw.budgetUsd > 0) || raw.budgetUsd > 20) return null;
+  return Object.freeze({ enabled: true, base, task: raw.task, limitMinutes: raw.limitMinutes, budgetUsd: raw.budgetUsd });
+}
+/** On only for a dedicated identity whose loaded config carries a valid exec object (loadCfg also requires the exec board key). */
+export const execActive = (cfg) => !!(cfg && cfg.reviewOnly && cfg.exec && cfg.exec.enabled === true);
+/** A task the execution role takes: kind exec, addressed exactly to its name or to nobody. */
+export const isExecTask = (t, cfg) => execActive(cfg) && !!t && isExecKind(t) && (isExecName(t.for, cfg) || isUnassigned(t));
+/**
+ * Tasks for the execution role: ONLY kind exec ("[EXEC] " title), addressed exactly to this machine's exec name or unassigned. The same
+ * trust filters as the review role (account, label, session tasks), the interactive-only marker and employer isolation. Oldest first.
+ * Never a review, dev or general task. Empty when exec is off.
+ */
+export function execTasks(openRows, cfg = WORKER_DEFAULTS) {
+  if (!execActive(cfg)) return [];
+  return (openRows || [])
+    .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^[a-z0-9]{6}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
+    .filter((t) => isExecTask(t, cfg))
+    .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
+    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isSessionTask(t))
+    .filter((t) => !interactiveOnly(t))
+    .filter((t) => !isEmployerTask(t))
+    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
 
 /** Open tasks that name this machine but another agent on it (a session, Codex): not ours to claim, logged so they never stall silently. */
@@ -170,7 +220,15 @@ export const INTERACTIVE_ONLY = /\bINTERACTIVE[ -]SESSIONS? ONLY\b|\bDO NOT CLAI
 export const interactiveOnly = (t) => INTERACTIVE_ONLY.test(String(t?.title || ''));
 /** A task with no assignee (shared queue). A malformed (non-string) assignee is NOT unassigned, and never throws. */
 export const isUnassigned = (t) => t.for == null || (typeof t.for === 'string' && !t.for.trim());
+/** Everything this worker process may take: the review role's tasks, plus the execution role's when it is on. Exec off = reviewTasks exactly. */
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
+  const review = reviewTasks(openRows, cfg);
+  const exec = execTasks(openRows, cfg).filter((t) => !review.includes(t));
+  // A stable sort over the review list (already oldest first) keeps its own order unchanged.
+  return exec.length ? [...review, ...exec].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))) : review;
+}
+/** The review role's tasks, unchanged by the execution role (P0-1218 Phase B). */
+export function reviewTasks(openRows, cfg = WORKER_DEFAULTS) {
   // Shared queue: with no assignee, whichever dedicated worker has room takes it first (the board's claim is atomic).
   const scoped = (t) => cfg.reviewOnly && (reviewAllowed(t.title, cfg.repos) || parseDevTask(t.title, cfg.repos));
   return (openRows || [])
@@ -735,7 +793,7 @@ export function decideRun({ now, openRows, state, running, paused, boardRows = n
   if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedAll };
   if (!(freeMemoryMB >= cfg.minFreeMemoryMB)) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedAll };
   // Which assignee names are in use (logged). An unassigned shared-queue task has no name to report.
-  const match = isUnassigned(pick) ? 'exact' : matchName(pick.for, cfg);
+  const match = isUnassigned(pick) || isExecName(pick.for, cfg) ? 'exact' : matchName(pick.for, cfg);
   const named = match === 'exact' ? undefined : { match, for: String(pick.for).slice(0, 80) };
   return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, blocked: blockedAll, named };
 }
