@@ -73,8 +73,9 @@ function Set-WslComDeny([string]$Sid, [string]$BackupFile) {
       $cur = Read-ComValue $id $n
       if (Test-ComDenyFirst $cur $Sid $ComDenyMask) { Write-Host "  $id $n already denies the account"; continue }
       Set-ItemProperty -LiteralPath $key -Name $n -Value (Add-ComDenyAce $cur $Sid $ComDenyMask) -Type Binary
-      $sddl = Get-ComSddl (Read-ComValue $id $n)
-      if ($sddl -notmatch ('^D:[A-Z]*\(D;;[^;]*;;;' + [regex]::Escape($Sid) + '\)')) { throw "$id $n was written but its entries do not start with a deny for the account: $sddl" }
+      # Read back and parse (the SDDL text starts with O:..G:.. before D:, so a text anchor on ^D: never matched on a real machine).
+      $back = Read-ComValue $id $n
+      if (-not (Test-ComDenyFirst $back $Sid $ComDenyMask)) { throw "$id $n was written but its entries do not start with a deny for the account: $(Get-ComSddl $back)" }
       Write-Host "  CHANGED: $id $n now starts with a deny for the account (COM execute and activate)"
     }
   }
