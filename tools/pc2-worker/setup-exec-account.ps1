@@ -98,15 +98,17 @@ function Set-SafeOwners {
 }
 
 # ---- Network: the ONLY place that knows how net-filter.ps1 is called. ----
-# Interface assumed from the network branch: net-filter.ps1 takes -Sid (the one account), -PortWindow 'first-last', -BlockFile <local json of
-# extra addresses to block>, -BlockSmtp (25, 465, 587 and 2525 to any address), -Remove (only this account's filters) and -Verify (prints True
-# when every filter is in place). Filters of other accounts (the test account) are left alone.
-function Install-ExecNet([string]$Sid) {
-  $a = @{ Sid = $Sid; PortWindow = $PortWindow; BlockSmtp = $true }; if ($BlockFile) { $a.BlockFile = $BlockFile }
-  & (Join-Path $PSScriptRoot 'net-filter.ps1') @a
+# Integration (P0-1218, lead): uses the per-SID library from the network branch (net-filter-lib.ps1, dot-sourced: it has no parameters).
+# Filters are keyed by this account's SID only, so the test account's filters are never touched. SMTP 25/465/587/2525 is a fixed floor in the
+# library. The owner's extra blocked addresses (-BlockFile) are REQUIRED for this account (-RequireBlockList): no list, no install.
+. (Join-Path $PSScriptRoot 'net-filter-lib.ps1')
+function Get-ExecNetList {
+  if (-not $BlockFile) { throw '-BlockFile <local json of the owner''s public addresses> is required for the execution account.' }
+  [string[]](Get-MuseNetBlockList $BlockFile) # refuses a file or folder a non-admin can write
 }
-function Remove-ExecNet([string]$Sid) { & (Join-Path $PSScriptRoot 'net-filter.ps1') -Sid $Sid -Remove }
-function Test-ExecNet([string]$Sid) { return [bool]((& (Join-Path $PSScriptRoot 'net-filter.ps1') -Sid $Sid -Verify) -contains $true) }
+function Install-ExecNet([string]$Sid) { Install-MuseNetAccount -Sid $Sid -Low $lo -High $hi -Listed (Get-ExecNetList) -RequireBlockList } # ends with Verify
+function Remove-ExecNet([string]$Sid) { [MuseNet]::Remove($Sid) }
+function Test-ExecNet([string]$Sid) { return (@([MuseNet]::Verify($Sid, [MuseNet]::Plan($lo, $hi, $null, (Get-ExecNetList), $true))).Count -eq 0) }
 
 # ---- WSL: per-account COM deny (exec-com-deny.ps1: Set-WslComDeny / Restore-WslComDeny), verified by exec-wsl-probe.ps1. ----
 $comBackup = Join-Path $base 'setup\wsl-com-backup.json'

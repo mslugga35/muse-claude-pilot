@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n'); // checkout line endings must not matter
 const SETUP = read('setup-exec-account.ps1');
 const PROOF = read('exec-proof.ps1');
 const CHILD = read('exec-token-child.ps1');
@@ -130,11 +130,14 @@ test('the Claude token never reaches output, a file, a command line or a log', (
   assert.doesNotMatch(SC, /(Write-Host|Write-Output)[^\n]*\$cand\b/);
 });
 
-test('network: one isolated function, SMTP, the port window and the extra block file are passed on', () => {
-  assert.match(SC, /function Install-ExecNet\(\[string\]\$Sid\)[\s\S]*?net-filter\.ps1[\s\S]*?\}\nfunction Remove-ExecNet/);
-  assert.match(SC, /PortWindow = \$PortWindow; BlockSmtp = \$true/);
-  assert.match(SC, /if \(\$BlockFile\) \{ \$a\.BlockFile = \$BlockFile \}/);
-  assert.equal((SC.match(/net-filter\.ps1/g) || []).length, 3, 'only the three wrappers call net-filter.ps1');
+test('network: one isolated set of wrappers over the per-SID library; the block list is required; the window is passed on', () => {
+  assert.match(SC, /\. \(Join-Path \$PSScriptRoot 'net-filter-lib\.ps1'\)/, 'the library is dot-sourced (it has no parameters)');
+  assert.match(SC, /function Install-ExecNet\(\[string\]\$Sid\) \{ Install-MuseNetAccount -Sid \$Sid -Low \$lo -High \$hi -Listed \(Get-ExecNetList\) -RequireBlockList \}/);
+  assert.match(SC, /function Remove-ExecNet\(\[string\]\$Sid\) \{ \[MuseNet\]::Remove\(\$Sid\) \}/);
+  assert.match(SC, /\[MuseNet\]::Verify\(\$Sid, \[MuseNet\]::Plan\(\$lo, \$hi, \$null, \(Get-ExecNetList\), \$true\)\)/);
+  assert.match(SC, /-BlockFile <local json of the owner''s public addresses> is required/);
+  assert.match(SC, /Get-MuseNetBlockList \$BlockFile/, 'the block file ACL check of the library is used');
+  assert.doesNotMatch(SC, /net-filter\.ps1'\) @a|-Sid \$Sid -Verify|BlockSmtp/, 'no call to the old assumed interface is left');
   assert.match(SC, /Overlaps 8900-8999|overlaps 8900-8999/);
 });
 
