@@ -95,6 +95,22 @@ async function testProject({ src, work, npmCli, installSeconds, testSeconds, bus
   return t.timedOut ? { status: 'TIMED_OUT' } : { status: t.code === 0 ? 'PASSED' : 'FAILED', exitCode: t.code };
 }
 
+/**
+ * Answers every waiting job with ERROR and the reason, without running any project code. For a run that must not start jobs (the
+ * cleanup could not end what an earlier job left), so the worker learns it at once instead of waiting out its time limit.
+ */
+export function failWaiting(base, reason) {
+  const done = [];
+  if (!fs.existsSync(path.join(base, 'in'))) return done;
+  for (let job = nextJob(base); job; job = nextJob(base)) {
+    const out = path.join(base, 'out', job.taskId);
+    const result = { taskId: job.taskId, nonce: job.nonce, exitCode: null, status: 'ERROR', reason: String(reason).slice(0, 40), seconds: 0 };
+    fs.writeFileSync(`${out}.json.tmp`, JSON.stringify(result)); fs.renameSync(`${out}.json.tmp`, `${out}.json`);
+    done.push(job.taskId);
+  }
+  return done;
+}
+
 /** Runs the next waiting job. Returns its result, or null when nothing waits. settle() ends what the project left running; false = could not. */
 export async function runJob({ base, work, npmCli, installSeconds = 420, testSeconds = 600, busy = portsInUse, closed = networkClosed, settle = () => endLeftovers() }) {
   const job = nextJob(base); if (!job) return null;
@@ -107,6 +123,15 @@ export async function runJob({ base, work, npmCli, installSeconds = 420, testSec
 }
 
 /**
+ * Windows' OneDrive updater registers tasks for EVERY profile (P0-1218 D1, PC1 2026-12-18). A standard account cannot remove them,
+ * so they made every cleanup fail and every job wait 25 min. A task is spared only when it sits in the top folder, its name ends in
+ * this account's own SID ($me), and every action is a program in the OneDrive install folder, which this account cannot write to.
+ */
+export const OS_ONEDRIVE_PS = '$od=(Join-Path $env:ProgramFiles "Microsoft OneDrive").ToLower() + "\\";'
+  + 'function OsOneDrive($t) { $t.TaskPath -eq "\\" -and $t.TaskName -match ("^OneDrive (Reporting|Startup|Standalone Update) Task-" + [regex]::Escape($me) + "$")'
+  + ' -and @($t.Actions).Count -gt 0 -and -not @($t.Actions | Where-Object { -not ([string]$_.Execute).ToLower().StartsWith($od) -or ([string]$_.Execute).Contains("..") }).Count };';
+
+/**
  * Ends every process and removes every scheduled task a job of this account left behind, except this run. True when nothing is left.
  * Only its own task (exact name, top folder) and the cleaner's own console are spared: a job can imitate a looser match.
  */
@@ -116,7 +141,8 @@ export function endLeftovers(task = `MuseOps-${path.basename(path.dirname(HERE))
     + '$me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $u=$env:USERNAME;'
     // A standard account gets a full handle only to its own processes; asking Windows for each owner was slow and missed some.
     + 'function Left { $mine=@{}; foreach ($q in Get-Process) { try { if ($q.Handle) { $mine[[int]$q.Id]=1 } } catch { } }; @(Get-CimInstance Win32_Process | Where-Object { -not $keep[[int]$_.ProcessId] -and -not ($_.ParentProcessId -eq $PID -and $_.ExecutablePath -eq "$env:SystemRoot\\System32\\conhost.exe") -and $mine[[int]$_.ProcessId] }) };'
-    + 'function Tasks { @(Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -in $u,$me -and -not ($_.TaskPath -eq "\\" -and $_.TaskName -eq "' + task + '") }) };'
+    + OS_ONEDRIVE_PS
+    + 'function Tasks { @(Get-ScheduledTask | Where-Object { $_.Principal.UserId -and (Split-Path $_.Principal.UserId -Leaf) -in $u,$me -and -not ($_.TaskPath -eq "\\" -and $_.TaskName -eq "' + task + '") -and -not (OsOneDrive $_) }) };'
     + 'if (Get-Command Get-BitsTransfer -ErrorAction SilentlyContinue) { Get-BitsTransfer -ErrorAction SilentlyContinue | Remove-BitsTransfer -ErrorAction SilentlyContinue };'
     + 'for ($i=0; $i -lt 4; $i++) { Tasks | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue; $l=Left; if (-not $l.Count) { break }; $l | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 500 };'
     + 'if ((Left).Count -or (Tasks).Count) { exit 1 }; exit 0';
@@ -126,5 +152,7 @@ export function endLeftovers(task = `MuseOps-${path.basename(path.dirname(HERE))
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const work = path.join(process.env.LOCALAPPDATA, 'museops-tests');
   const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  // A failed cleanup used to end the run with no result, so the worker waited its full 25 minutes (P0-1218 D1). Now it says why.
   if (endLeftovers()) for (let n = 0; n < 3 && await runJob({ base: path.dirname(HERE), work, npmCli }); n += 1);
+  else failWaiting(path.dirname(HERE), 'LEFTOVERS');
 }

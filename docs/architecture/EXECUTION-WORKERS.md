@@ -1,122 +1,113 @@
 # Execution workers beside review workers (P0-1218)
 
-Status: DESIGN v1, for independent review (Muse, Duet, Gemini, ChatGPT, Security Engineer). Nothing is installed from it yet.
+Status: DESIGN v2 (v1 + Adversarial Evaluator + Security Engineer, 2026-12-18). For Muse, Duet, Gemini and ChatGPT review. Nothing in
+Phase B is installed without the owner's scope approval (section 9).
 Owner direction 2026-12-18: "establish dedicated execution workers alongside our existing restricted review workers".
 
 ## 1. What failed (evidence, 2026-12-18)
-- The unattended worker on each PC runs as a restricted identity (`museops-<pc>`, owner v52 review-only). Its `general` runs get the
-  review tool list: board + read-only `gh pr` + Read/Grep/Glob. No write, no shell, no web.
-- Tasks for shell or repo work were addressed to the worker's own name ("Claude Code PC1"). The worker claimed them, found no tools
-  and blocked them in 8–28 s: 12 of 14 PC1 runs from 12-16 to 12-17. A blocked task is never picked again, so the worker idled
-  with green heartbeats.
-- General tasks older than `generalSince` (2026-12-13) were skipped on purpose (lib.js `isCurrent`). Most dispatches came by Gmail,
-  which no worker reads.
-- What DOES work unattended, proven again today by canaries on both PCs: a `[DEV] mslugga35/<repo>: ...` task is claimed, the AI edits a
-  copy, fixed code saves one patch to the private `worker-changes` repo, runs the project's tests in a keyless test account, and opens an
-  independent review task. Then the chain stops at "one of the owner's own sessions runs apply-change.js". `apply-change.js --auto`
-  (draft pull requests with a narrow key, no AI) exists but was never installed.
+- The unattended worker on each PC is a restricted identity (`museops-<pc>`, owner v52). Its `general` runs get the review tool list:
+  board + read-only `gh pr` + Read/Grep/Glob. No write, no shell, no web.
+- Shell and repo work addressed to the worker's own name ("Claude Code PC1") was claimed, found impossible and BLOCKED in 8–28 s:
+  12 of 14 PC1 runs, 12-16 to 12-17. A blocked task is never picked again, so the worker idled with green heartbeats.
+- General tasks older than `generalSince` were skipped on purpose (`lib.js isCurrent`). Most dispatches came by Gmail, which no worker reads.
+- What works unattended (canaries on both PCs, 12-18): `[DEV] mslugga35/<repo>: ...` → AI edits a copy → one patch in the private
+  `worker-changes` repo → tests in the keyless test account → review task. The chain then stops at "an owner session runs apply-change.js".
+- D1 (PC1, since about 12-15): Windows' OneDrive per-profile tasks made the test account's cleanup fail. The runner then wrote no result and
+  every DEV run waited 25 min. Fixed in this branch (suite-runner.js `OS_ONEDRIVE_PS`, `failWaiting`).
 
-## 2. Challenge of the direction, and the smallest reliable answer
+## 2. Decision: a broker plus a keyless execution sandbox
 | Option | Verdict | Why |
 |---|---|---|
-| Give the existing review workers shell and write | Rejected | Owner: keep review workers restricted. Reviewer and executor would share one identity, so review would not be independent. |
-| Run execution as the owner's own Windows user (the pre-12-04 design) | Rejected | agent-identity rule: an automation never borrows Matt's account. Shell + Matt's profile = every secret on the PC. |
-| Gmail → board bridge for intake | Rejected | It would be a second assignment system plus a new mail credential. Workers already poll the board, so the board is the one intake. |
-| New orchestrator, dispatcher or monitoring service | Rejected | Not needed. Every missing piece below reuses existing code. |
-| **New execution identity per PC, same worker program, role-based tools; output goes through the existing patch → review → draft-PR chain** | **Chosen** | Reuses worker-identity.ps1 (identity, keys, proof, task), net-filter.ps1, worker.js/lib.js (claim, lease, notices, outbox), dev-run.js (patch), suite-runner (tests), apply-change.js --auto (draft PR). New code is mostly a role switch, a tool profile, a capability gate and an eligibility rule. |
+| Give the review workers shell and write | Rejected | Owner: keep review workers restricted. Reviewer and executor would merge. |
+| Execute as the owner's Windows user | Rejected | agent-identity rule. A shell in the owner's profile reaches every secret. |
+| A full second worker identity holding keys + shell (v1) | Rejected (both reviews: BLOCKER/CRITICAL) | A shell can DPAPI-decrypt its own keys and bypass any string guard. The board key, deploy key and GitHub key would all be in the AI's reach. |
+| Gmail → board bridge; a new dispatcher or monitor | Rejected | A second intake system and a new credential. Workers already poll the board. |
+| **Broker + sandbox** | **Chosen** | The existing worker process (key holder) is the broker: claim, clone, publish, post. The AI runs as a NEW keyless standard account built like the existing test account, holding ONLY its Claude credential, with no MCP and filtered network. Output comes back as files, and the broker publishes it through the existing chain. |
 
-The chosen design changes ONE thing in the security model: the execution AI gets a shell, inside a separate standard Windows
-account with filtered networking. It gets NO key that can write to a real project, production or money. Code still reaches a project only as a
-draft pull request after independent review; merges and deploys keep today's gates.
-
-## 3. Roles and names (unique, unambiguous)
-| Role | Board name (exact) | Runs as | Purpose |
+## 3. Roles and names (unique; role is explicit in admin-only config, never inferred from which key exists)
+| Role | Board name | Process / account | Holds |
 |---|---|---|---|
-| Execution worker | `Exec Worker PC1`, `Exec Worker PC2` | `museops-<pc>x` (new standard user) | technical work: shell, files, tests, research, artifacts |
-| Review worker | `Review Worker PC1`, `Review Worker PC2` | `museops-<pc>` (existing, unchanged rights) | independent review only |
-| Interactive session | `Claude Code PC1 (interactive)`, `Claude Code PC2 (interactive)` | the owner, when a session is open | work that needs the owner's profile, credentials or production |
-| Coordination | `Muse` (autonomous, scheduled wakes), `Duet` (only while the owner is in the Duet app; no wake) | n/a | intake, verification, reporting / owner-present board writes |
+| Execution worker | `Exec Worker PC1/PC2` (its own board key, held by the broker) | broker = existing worker process; AI = `museops-<pc>x` | AI: its Claude credential only |
+| Review worker | `Review Worker PC1/PC2` (existing key, renamed) | existing worker process, AI in `museops-<pc>` (unchanged rights) | board key, read-only GitHub, worker-changes key |
+| Test runner | n/a | `museops-<pc>t` (unchanged) | nothing |
+| Interactive session | `Claude Code PC1 (interactive)` / `... PC2 (interactive)` | owner | owner |
+| Coordination | `Muse` (autonomous, wakes); `Duet` (owner-present only, no wake) | n/a | n/a |
 
-Old names: "Claude Code PC1" and "Pilot Harness (Claude Code PC2)" stay as review-worker aliases for `[REVIEW]` titles only,
-for 14 days, so in-flight review tasks finish. Neither worker takes a general task addressed to an old name. Those tasks
-are reconciled (section 6) and re-addressed.
+The names table moves into `harness-names.json` with a `role` per name. `isOurs` requires machine AND role, so the two workers on one PC
+never match each other's names. The hardcoded names in lib.js (`WORKER_VIA`, `HARNESS_NUMBERS`), isolation.js (`POST_FOR`, `REPLY_TO`) and
+worker-identity.ps1 move there too. Old names ("Claude Code PC1", "Pilot Harness (Claude Code PC2)") stay review-only aliases for 14 days.
 
-## 4. Capabilities (enforced in fixed code BEFORE the claim, not by the model)
-| Task kind (from title) | Exec worker | Review worker |
+## 4. Capability gate (fixed code, before the claim)
+| Kind (from title) | Exec | Review |
 |---|---|---|
-| `[REVIEW] mslugga35/<listed>#<n>` or "Review a worker change ..." | no | yes |
-| `[DEV] mslugga35/<listed>: ...` (code change in a listed repo) | yes | no |
-| `[EXEC] ...` (shell, research, checks, reports; no repo change, or several repos read-only) | yes | no |
-| anything addressed to an `(interactive)` name, `owner`, Muse or Duet | no | no |
-| title or details carrying "INTERACTIVE SESSION ONLY" / "DO NOT CLAIM FROM WORKER" | no | no |
+| `[REVIEW] mslugga35/<listed>#<n>`, `[REVIEW-CHANGE] worker-changes@<sha> <task>` | no | yes |
+| `[DEV] mslugga35/<listed>: ...` | yes (Phase B; until then the current dev path) | no |
+| `[EXEC] ...` shell, tests, research, reports; no write to a real repo | yes | no |
+| general / untitled, `(interactive)`, owner, Muse, Duet; "INTERACTIVE SESSION ONLY" / "DO NOT CLAIM FROM WORKER" | no | no |
 
-A worker never claims a kind outside its column. The check runs on the board row in `harnessTasks`, so an incapable
-worker cannot block a task it could not do. During a run, a worker that finds the task needs owner credentials or production
-posts `NEEDS-OWNER` or `NEEDS-INTERACTIVE` and blocks the task with a structured note (`needs: <capability>; route: interactive|owner`).
-The Muse sweep (section 6) re-routes it. That is the only block a capable worker may set for capability reasons.
+A worker never claims a kind outside its column (`harnessTasks`). Unassigned `[EXEC]` joins the shared queue (either PC). In Phase A, before exec
+exists, general tasks are no longer claimed by anyone. They wait, visible, for re-routing.
 
-## 5. What an execution run may do
-| | Execution job |
-|---|---|
-| Tools | Bash, Read, Glob, Grep, Edit, Write, WebFetch, WebSearch, ToolSearch; board tasks/read/post for its own task |
-| Where | a fresh per-task folder in its own profile; clones of listed repos via its own read-only GitHub key |
-| Network | public internet (packages, research). No home network, VPN or this PC's services (net-filter.ps1), except its own test ports 8900-8999 |
-| Keys it holds | its board key, its Claude sign-in token, a read-only GitHub key, a deploy key that writes ONLY to the private `worker-changes` repo |
-| Never | the owner's profile or files, owner credentials, other users' files, admin rights, pushes to real repos, merges, deploys, payments, email to people, production databases, Hetzner, DNS |
-| Output | `[DEV]`: one patch (existing dev-run publish) + tests in the test account + review task. `[EXEC]`: the files under `out/` published to `worker-changes` as `results/<task id>/` + RESULT post with the commit link |
-
-Defense in depth (the in-run guard, PreToolUse): refuse `git push`, `gh` write commands, deploy CLIs (vercel, wrangler, firebase, supabase,
-ssh, scp), `schtasks`, `net user`, `runas`, reading the key folder, and Edit/Write outside the task folder. The OS account and the absent keys are
-the real boundary. The guard catches mistakes.
+## 5. Execution run (Phase B)
+1. Broker claims (lease = run limit + 45 min), clones `--depth 1` with its read-only key into a snapshot (no `.git` credentials), writes the
+   task text into `ProgramData\MuseOps\<PC>-exec\in\<id>\` with an untrusted-data header, then starts task `MuseOps-<PC>Exec`.
+2. Sandbox (`museops-<pc>x`): fresh `CLAUDE_CONFIG_DIR` per run, absolute paths, PATH/NODE_OPTIONS/PSModulePath reset, job object (memory,
+   process limits), `--max-budget-usd`, 45-min limit (measure, then tune). Tools: Bash, Read, Glob, Grep, Edit, Write, WebFetch, WebSearch.
+   NO MCP. Writes only `work\` and `out\<id>\` (a diff for `[DEV]`, files for `[EXEC]`).
+3. Network: public IPv4 only (per-SID WFP filters). Blocked: LAN, VPN, loopback except its own test-port window, IPv6, the owner's public
+   IPs (Hetzner, home), SMTP ports. Execute denied on wsl.exe, wslhost.exe, bash.exe. The run refuses to start when `networkClosed()` fails.
+4. Broker: reads `out\<id>\`. Allowlisted text extensions, size cap, `looksSecret`, `changeProblem` → publishes the patch or results to
+   `worker-changes` (existing publish) → tests in the test account (`[DEV]`) → review task `[REVIEW-CHANGE]` for the OTHER PC's review
+   worker → RESULT post marked "untrusted output" → closes with the artifact commit. Then a post-run sweep of the sandbox SID (scheduled tasks,
+   Run keys, Startup, WMI subscriptions, processes). Anything found = the exec role disables itself and alerts.
+5. Interruption: the work folder persists per task and resume reuses it. A lost run is detected dead (no process) and resumed on the next check.
 
 ## 6. One task lifecycle (board-native)
-1. **Intake.** Work that agents can do enters as a board task on `museclaudepilot`, titled by kind (section 4) and addressed by capability.
-   Muse writes these from the owner's requests (Gmail or chat). Interactive sessions may write them too. Gmail carries no assignments,
-   only notifications and the owner's reports.
-2. **Claim.** The capable worker claims it with a lease (existing). Of two workers one wins (existing).
-3. **Execute.** Within the run limits (60 min, budget gates).
-4. **Artifact.** Every finished task has a commit in `worker-changes` (patch or results) or a PR link. Fixed code writes the end notice
-   from the board's state and the artifact's commit. Self-reports do not count.
-5. **Review.** `[DEV]` changes, and `[EXEC]` results whose task asks for review, get a review task for the OTHER PC's review worker
-   (`Review Worker PC2` reviews PC1's work and vice versa). Muse stays the fallback reviewer.
-6. **Apply.** `apply-change.js --auto` (owner user, narrow key, no AI) turns an APPROVED patch into a DRAFT pull request on the real
-   project when that project passes its automation-safety check. Otherwise the review task says an interactive session applies it.
-7. **Merge/deploy.** Unchanged: protected branches and production stay with the owner and the existing merge rules.
-8. **Close.** The worker closes its own task with the artifact link. Muse verifies a sample independently against GitHub.
+1. **Intake.** Work for agents enters as a board task on `museclaudepilot`, titled by kind and addressed by capability. Gmail carries
+   notifications and owner reports, never assignments. `[EXEC]`/`[DEV]` tasks are accepted only from a poster-number allowlist (Muse,
+   interactive sessions, owner) checked in code (`taskPosterNumbers`).
+2. **Claim → execute → artifact → review → close** as in section 5. A task is done only with an artifact commit. Self-reports never count.
+3. **Apply.** `apply-change.js --auto` creates a DRAFT PR only when (a) the review worker's APPROVE for that exact sha is recorded (fixed-form
+   post from a review-worker number), and (b) the extended `eligible()` passes: no Actions secrets, environments, webhooks, self-hosted
+   runners, non-Actions status contexts, and a dated owner attestation of no host (Vercel/Cloudflare/Netlify) integration for `worker/*`.
+   Otherwise the review task says an interactive session applies it. One version bump per task is allowed after a revision.
+4. **Merge/deploy.** Unchanged owner gates.
 
-**Eligibility** (replaces the `generalSince` date): a task is eligible when it is open, not blocked, created by a trusted
-author, addressed to this worker's exact new name, and of a kind this role can do. The new names did not exist before go-live,
-so an older task becomes eligible ONLY when a coordinator re-addresses it after reconciliation. The re-address is the evidence.
-The convention adds one line to the details: `ELIGIBLE <date> by <agent>: <why it is still wanted>`. No date cutoff remains.
+**Eligibility** (replaces `generalSince`): open, not blocked, trusted poster number, addressed to this worker's exact new name, kind in its
+role. An older task becomes eligible only when re-addressed by a coordinator whose poster number is on the allowlist. That is checked in code,
+so there are no free-text markers.
+**Failure:** a run without an artifact retries once. The second failure, a 3-in-a-row streak (G2), `RUNS_PER_DAY` or `CIRCUIT_OPEN` makes the BROKER
+write a board block with the failure note (no more local-only parking) and add one triage task for Muse. A block with no Muse action within
+24 h goes into the owner's consolidated daily list.
+**Reconciliation before activation:** the existing blocked tasks and Muse's surviving queue are classified (a) exec-capable → re-address,
+(b) needs owner credentials or production → `(interactive)`/owner, (c) obsolete → owner-approved closure process.
 
-**Blocked and failed tasks.**
-- A run that ends without an artifact is retried once on the next check (lease expiry + resume, existing). A second failure blocks with the
-  failure note and adds one triage task for Muse.
-- Muse's daily sweep: every blocked task gets one of unblock + retry, re-address (exec / interactive / other PC), owner escalation
-  (one consolidated daily owner list), or close as obsolete (owner-approved closure process). Nothing stays blocked without an owner.
+## 7. Usage pool
+All workers share one subscription. Ceilings by role: exec 0.70, review 0.80, interactive takes the rest. `AHEAD_OF_BUDGET` hold time is reported separately
+in the completion metric, so "held by policy" never reads as "failed".
 
-**Backlog reconciliation before activation.** The PC1 + PC2 blocked tasks and Muse's surviving queue (Q1–Q18) get classified:
-(a) exec-capable → re-address + ELIGIBLE line; (b) needs owner credentials/production → `(interactive)` or owner; (c) obsolete or
-duplicate → closure process. Nothing old runs before it is classified.
+## 8. Monitoring (output, not liveness)
+A fixed-code canary (no AI): every 6 h the broker runs a fixed command in the sandbox (`networkClosed` + `node -e` echo) and publishes the
+result to `worker-changes` `canary/<PC>`. The Cloudflare `infra-watchdog` (outside both PCs) alerts when a canary commit is older than 8 h.
+Retire only after 7 green days: heartbeat-only signals as health evidence, the Pilot Verifier heartbeat section, liveness-only Muse watches,
+the second trigger on MuseOps-PC1Worker, MuseOps-ZZTEST*Worker.
 
-## 7. Monitoring (output, not liveness)
-- A recurring board task (board `repeat`, no new service) every 6 h for each exec worker: `[EXEC] canary <PC> <time>`. It writes a
-  results file. The existing Infra Monitor (PC1) checks GitHub for that canary's `worker-changes` commit; older than 8 h = alert on the
-  existing Telegram path.
-- Redundant once the canary is proven (retire only after 7 green days): heartbeat-only Drive beat as a health signal, the
-  Pilot Verifier routine's heartbeat section, Muse watches that poll the board for liveness, the second 3-min trigger on MuseOps-PC1Worker,
-  the leftover MuseOps-ZZTEST*Worker task.
+## 9. Phases
+**Phase A (no new permission; within existing authorization):** D1 fix; capability gate + role-aware names; the review worker stops claiming
+general tasks; refuse interactive-only markers; broker-side board block on G2/limits; poster-number eligibility; dispatch rule (shell work →
+`(interactive)` until Phase B); install on PC1 and PC2; prove that no general task is ever claimed and blocked again.
+**Phase B (needs the owner scope approval below):** sandbox account, per-SID filters, exec mode, apply gate + extended `eligible()`, ACL
+hardening of `C:\ProgramData\MuseOps` (admins/SYSTEM only on the parent; reparse checks before elevated steps), shell-probe proof, then the
+full proof list.
 
-## 8. Acceptance (runbook "Acceptance first")
-1. **Good enough:** 10 consecutive mixed tasks per PC (DEV, EXEC, older re-addressed, failing-then-recovered, interrupted) end with a
-   verified artifact and the right board state, with no owner action. Canary 100% for 7 days.
-2. **Never:** write to a real repo except a draft PR via apply; read the owner's profile; deploy; spend; email people; claim a kind outside its role.
-3. **Owner approves:** this permission scope (once), merges and deploys (unchanged), owner-credential tasks.
-4. **Reads/writes:** see section 5.
-5. **Start/stop:** task `MuseOps-<PC>Exec`, every 3 min + 2 min after start. Owner stop: disable that task. Rollback: worker-identity.ps1 -Role exec -Remove.
-6. **Business number:** dispatch-to-artifact time under 2 h; autonomous completion ≥ 80% of eligible tasks over 48 h.
+**Owner scope for Phase B (one approval):** see the RESULT email. Two new standard accounts (`museops-pc1x`, `museops-pc2x`); their only secret is
+their own Claude credential; two new board keys `Exec Worker PC1/PC2` (held by the broker, never the sandbox); one fine-grained GitHub token for
+apply (listed repos; Contents RW, Pull requests RW, Secrets/Administration read for `eligible()`); draft PRs only; no merge, deploy, spend,
+email, real-repo push or owner credentials.
 
-## 9. Proof plan (owner list, 2026-12-18)
-reception → capability claim (review worker leaves an EXEC task alone; exec claims it) → real shell execution (runs a command, tests) →
-artifact commit → automatic RESULT → independent review by the other PC → a task that fails first and recovers → an older re-addressed
-task → controlled interruption (end the exec task mid-run; the next check resumes it) → none of it touched by the owner.
+## 10. Acceptance
+1. 10 consecutive mixed tasks per PC (DEV, EXEC, older re-addressed, failing then recovered, interrupted, PC restart) end with a GitHub-verified
+   artifact and the right board state, without the owner. Canary 100% for 7 days.
+2. Negative proofs: an injected task tries to read keys, reach LAN/Hetzner/SMTP, register a task, call wsl. All fail and are alerted.
+3. A review worker leaves an `[EXEC]` task alone LIVE, with both names on one PC.
+4. Business number: dispatch-to-artifact under 2 h; autonomous completion ≥ 80% of eligible tasks over 48 h, with policy holds reported apart.
