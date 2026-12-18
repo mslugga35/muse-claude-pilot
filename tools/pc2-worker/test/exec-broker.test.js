@@ -48,6 +48,7 @@ function fakeBoard() {
   Object.assign(b, {
     requestChangeReview: async (r) => { b.reviews.push(r); return { url: 'u', review: 'rev001' }; },
     requestResultsReview: async (r) => { b.results.push(r); return 'rev002'; },
+    postSaved: async (r) => { b.saved = [...(b.saved || []), r]; return true; },
     addExecTriage: async (r) => { b.triage.push(r); return 'added'; },
     releaseTask: async (id) => { b.released.push(id); },
   });
@@ -272,6 +273,7 @@ test('results go to results/<pc>/<id> with summary.md + files/, never to a pc[12
 // ---------- one run ----------
 async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = false, task = { title: '[EXEC] write the report', details: 'd' }, publishResult = { sha: PSHA }, clock, failSchtasks = false, stale = false, io = {}, before = () => {} } = {}) {
   const base = sandbox(); const home = tmp(); const b = fakeBoard(); const published = []; const logs = [];
+  const save = b.postSaved; b.postSaved = async (x) => { b.outboxAtSave = outbox(home); return save(x); };
   const clone = repo ? { dir: path.join(tmp(), 'clone'), base: 'c0', head: `pc1/${ID}`, config: '' } : null;
   if (clone) fs.mkdirSync(clone.dir);
   fs.mkdirSync(path.join(base, 'in', ID, 'src'), { recursive: true }); fs.writeFileSync(path.join(base, 'in', ID, 'job.json'), '{}'); fs.writeFileSync(path.join(base, 'in', ID, 'src', 'f.txt'), 'x');
@@ -291,7 +293,7 @@ test('DONE, results only: published to results/, outbox entry parseOutbox accept
   assert.equal(r.entry.status, 'DONE');
   assert.match(r.entry.brief, new RegExp(`^\\[EXEC PC1\\] exec run done.*worker-changes/tree/${SHA}`));
   assert.match(r.entry.body, /Untrusted output/); assert.match(r.entry.body, /the summary/);
-  assert.deepEqual([r.b.reviews, r.b.results, r.b.triage], [[], [], []], 'no review asked, no triage');
+  assert.deepEqual([r.b.reviews, r.b.results, r.b.triage, r.b.saved], [[], [], [], undefined], 'no review asked, no triage, no SAVED line without a patch');
   assert.equal(fs.existsSync(path.join(r.base, 'in', ID)), false);
   assert.deepEqual([r.progress.taskId, r.progress.step], [ID, 'ended DONE']);
   assert.ok(r.t.calls.some((c) => c[0] === 'schtasks' && c.join(' ') === 'schtasks /Run /TN \\MuseOps-PC1Exec'), 'the broker only STARTS the sandbox task');
@@ -304,6 +306,8 @@ test('DONE with a patch: applied to the broker\'s clone, saved by the existing d
   assert.deepEqual([r.published.length, r.published[0].repo, r.published[0].taskId, r.published[0].title], [1, 'x', ID, 'write the report']);
   assert.deepEqual(r.t.pushes(), [`HEAD:refs/heads/results/pc1/${ID}`], 'the results push is the only one here; pc1/<id> is publish() alone');
   assert.deepEqual(r.b.reviews, [{ machine: 'PC1', taskId: ID, repo: 'x', sha: PSHA, tests: null }]);
+  assert.deepEqual(r.b.saved, [{ machine: 'PC1', taskId: ID, repo: 'x', sha: PSHA }], 'the same fixed SAVED writer line as a DEV change');
+  assert.equal(r.b.outboxAtSave, null, 'posted BEFORE the DONE result exists');
   assert.match(r.entry.body, new RegExp(`worker-changes/blob/${PSHA}/x\\.patch`)); assert.match(r.entry.body, /Review task: rev001/);
   assert.match(r.entry.brief, new RegExp(`Patch: https://github.com/mslugga35/worker-changes/blob/${PSHA}/x\\.patch$`), 'the writer post (first line) carries the patch link for the approvals export');
 });
@@ -555,7 +559,9 @@ test('DEV reportChange also posts the fixed SAVED writer line (worker key, idemp
   assert.deepEqual(order, ['add', 'post', 'done']);
   const a = posts[0].arguments;
   assert.equal(posts[0].name, 'post');
-  assert.equal(a.brief, `[HARNESS PC2] SAVED ${ID} x https://github.com/mslugga35/worker-changes/blob/${PSHA}/x.patch`);
+  assert.equal(a.brief, `[HARNESS PC2] SAVED ${ID} x blob/${PSHA}/x.patch https://github.com/mslugga35/worker-changes/blob/${PSHA}/x.patch`);
+  // apply-change (B2, e44938d) accepts a writer ONLY by this first-line form: the line must match it.
+  assert.match(a.brief, new RegExp(`^\\[HARNESS PC[12]\\] SAVED [a-z0-9]{6} \\S+ blob/${PSHA}/`));
   assert.deepEqual([a.crosswalk, a.task, a.fyi, a.idempotency_key, a.for], ['museclaudepilot', ID, true, `pc2-harness-${ID}-saved-${PSHA.slice(0, 16)}`, undefined]);
   await cw.reportChange({ machine: 'PC2', taskId: ID, repo: 'x', sha: PSHA, tests: null });
   assert.equal(posts[1].arguments.idempotency_key, a.idempotency_key, 'a repeat is the same post');

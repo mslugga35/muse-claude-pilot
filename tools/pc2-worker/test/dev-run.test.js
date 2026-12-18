@@ -228,7 +228,7 @@ test('board reports have a fixed shape', async () => {
   assert.equal(typeof cw.blockChange, 'function');
   assert.equal(await cw.reportChange({ taskId: 'abc123', repo: 'peteypete-hoodies', sha: 'a'.repeat(40) }), 'rev123');
   assert.deepEqual(sent.map(([n, a]) => [n, a.action, a.for]), [['tasks', 'add', 'Muse'], ['post', undefined, undefined], ['tasks', 'done', undefined]], 'the SAVED writer post comes between (P0-1218 B2)');
-  assert.match(sent[1][1].brief, /^\[HARNESS PC1\] SAVED abc123 peteypete-hoodies https:\/\/github\.com\/mslugga35\/worker-changes\/blob\/a{40}\/peteypete-hoodies\.patch$/);
+  assert.match(sent[1][1].brief, /^\[HARNESS PC1\] SAVED abc123 peteypete-hoodies blob\/a{40}\/peteypete-hoodies\.patch https:\/\/github\.com\/mslugga35\/worker-changes\/blob\/a{40}\/peteypete-hoodies\.patch$/);
   await assert.rejects(cw.reportChange({ taskId: 'abc123', repo: 'a/b', sha: 'a'.repeat(40) }));
   assert.equal(await cw.claimTask('abc123', 75), false);
   // Every wording the board gives the holder (read live 2026-12-13): first claim, claim of an assigned task, and a second claim. The last

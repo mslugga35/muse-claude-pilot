@@ -285,7 +285,7 @@ export class Crosswalk {
     return { url, review: (/Task #([a-z0-9]{6})/.exec(add) || [])[1] || '' };
   }
   /**
-   * The WRITER post of a saved DEV change: one fixed line on the board, with the worker's own key, whose first line names the task and the
+   * The WRITER post of a saved change (a DEV run, or an exec run that published a patch): one fixed line on the board, with the worker's own key, whose first line names the task and the
    * patch link (blob/<sha>/). The approvals export carries it, so apply knows which PC wrote the patch and a reviewer on that PC can never
    * approve it. Fixed words only, idempotent by key. A failed post is not retried here and does not stop the task from closing: without
    * this post apply cannot name the writer, so it refuses (fail closed). true = posted.
@@ -294,7 +294,7 @@ export class Crosswalk {
     if (!/^PC[12]$/.test(machine) || !/^[a-z0-9]{6}$/.test(taskId) || !/^[A-Za-z0-9][\w.-]{0,99}$/.test(repo) || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('bad change report');
     const url = `https://github.com/mslugga35/worker-changes/blob/${sha}/${repo}.patch`;
     try {
-      const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief: `[HARNESS ${machine}] SAVED ${taskId} ${repo} ${url}`,
+      const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief: `[HARNESS ${machine}] SAVED ${taskId} ${repo} blob/${sha}/${repo}.patch ${url}`, // apply-change (B2) matches ^...SAVED <id> \S+ blob/<sha>/
         body: 'Posted by the worker itself: a development change was saved for review. Nothing was pushed to the project.', fyi: true, task: taskId,
         idempotency_key: `${machine.toLowerCase()}-harness-${taskId}-saved-${sha.slice(0, 16)}` } });
       return !!r && !r.isError;

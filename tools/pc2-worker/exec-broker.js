@@ -265,7 +265,12 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   if (status === 'DONE') {
     try {
       const b = await board();
-      if (links.patchSha) review = (await b.requestChangeReview({ machine, taskId, repo: prep.job.repo, sha: links.patchSha, tests: null })).review;
+      if (links.patchSha) {
+        review = (await b.requestChangeReview({ machine, taskId, repo: prep.job.repo, sha: links.patchSha, tests: null })).review;
+        // The same fixed SAVED writer line as a DEV change (Crosswalk.postSaved, same key), BEFORE the DONE result: apply-change (B2) accepts
+        // a patch's writer only from that line, so without it an exec patch could never be applied.
+        if (!(await b.postSaved({ machine, taskId, repo: prep.job.repo, sha: links.patchSha }))) log('EXEC_SAVED_POST_FAILED', { taskId });
+      }
       else if (asksReview(task)) review = await b.requestResultsReview({ machine, taskId, sha: links.resultsSha });
     } catch (e) { log('EXEC_REVIEW_FAILED', { taskId, error: String(e.message).slice(0, 80) }); }
     outboxStatus = 'DONE';

@@ -80,3 +80,6 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
 - **No-follow reads (runner review N1):** every path the sandbox wrote is lstat-ed first: `out\`, `out\<id>.json`, `out\<id>\`, every
   subfolder and file. Any symlink or junction, any file with nlink > 1, or a file whose fd fstat (dev, ino, size, nlink) differs from its lstat
   = the result is ERROR at once and nothing is published. An oversized `out\<id>.json` is ERROR too (not "waiting").
+- **Writer line (SAVED):** every saved patch, DEV or exec, gets one fixed board post from the worker key, idempotent by
+  `pc<n>-harness-<id>-saved-<sha16>`, first line `[HARNESS PC<n>] SAVED <id> <repo> blob/<sha>/<repo>.patch <full patch URL>` (the form
+  apply-change accepts: `^\[HARNESS PC[12]\] SAVED [a-z0-9]{6} \S+ blob/<sha>/`). The exec path posts it before its DONE result.
