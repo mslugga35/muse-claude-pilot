@@ -826,6 +826,9 @@ test('N1: a finished exec task that Muse re-addresses AFTER the run runs again (
     rows.push({ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: `${ID} unblocked, retry please`, when: 'Fri, Dec 18, 9:30am EST' });
     await g.check(new Date('2026-12-18T18:00:00Z'));
     assert.equal(g.jobs.length, 1, 'a Muse post older than the run end does not release the hold');
+    rows.unshift({ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: `Position APPROVE ${'a'.repeat(40)} ${ID} retry not needed`, when: 'Fri, Dec 18, 11:00am EST' });
+    await g.check(new Date('2026-12-18T19:30:00Z'));
+    assert.equal(g.jobs.length, 1, 'R3-1: a review verdict that mentions the id never re-runs a DONE job');
     rows.unshift({ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: `${ID} unblocked, retry please`, when: 'Fri, Dec 18, 12:00pm EST' });
     await g.check(new Date('2026-12-18T21:00:00Z'));
     assert.equal(g.jobs.length, 2, 'a newer Muse unblock lets the task run again');

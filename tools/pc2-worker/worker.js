@@ -530,9 +530,16 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       if (fixed) saveState(home, state);
       // A finished run (entry written, or still unwritten) holds its task until Muse unblocks or re-addresses it AFTER that run ended:
       // a lost close never re-runs the job (L5), and the recovery path still works (N1).
-      const lastEnd = new Map();
-      for (const r of state.runs || []) if (r.role === 'exec' && r.execOutbox) lastEnd.set(r.taskId, Math.max(lastEnd.get(r.taskId) || 0, Date.parse(r.endedAt || 0) || 0));
-      const finished = new Set([...lastEnd].filter(([id, end]) => { const t = openRows.find((x) => x?.id === id); const sig = t ? unparkSignalAt(t, boardRows || [], now, cfg) : null; return !(sig && +sig > end); }).map(([id]) => id));
+      // R3-1: a DONE run lifts only on an explicit redo request (retry / re-run / redo), never on a review verdict (Position APPROVE,
+      // REVISION REQUIRED) that merely mentions the id: a finished job is never paid for twice by accident.
+      const lastEnd = new Map(); const lastStatus = new Map();
+      for (const r of state.runs || []) if (r.role === 'exec' && r.execOutbox) { const e = Date.parse(r.endedAt || 0) || 0; if (e >= (lastEnd.get(r.taskId) || 0)) { lastEnd.set(r.taskId, e); lastStatus.set(r.taskId, r.execOutbox); } }
+      const redo = (x) => /\b(retry|re-?run|redo)\b/i.test(String(x?.brief || '')) && !/\bPosition\s+(APPROVE|REJECT)|\bREVISION REQUIRED\b|\bVERDICT\b/i.test(String(x?.brief || ''));
+      const finished = new Set([...lastEnd].filter(([id, end]) => {
+        const t = openRows.find((x) => x?.id === id); if (!t) return true;
+        const rowsFor = lastStatus.get(id) === 'DONE' ? (boardRows || []).filter(redo) : (boardRows || []);
+        const sig = unparkSignalAt(t, rowsFor, now, cfg); return !(sig && +sig > end);
+      }).map(([id]) => id));
       const held = openRows.filter((t) => finished.has(t?.id) && isExecTask(t, cfg)).map((t) => t.id);
       if (held.length) { openRows = openRows.filter((t) => !held.includes(t?.id)); log(home, 'EXEC_DONE_HOLD', { tasks: held }); }
     }
