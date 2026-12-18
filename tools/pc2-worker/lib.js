@@ -162,11 +162,12 @@ export function isSessionTask(t) {
   return SESSION_VIA.test(String(t.via || '').trim().toLowerCase());
 }
 /**
- * Marked by its author for an interactive session only. No worker ever claims it (P0-1218: md1ikp and bmarw0 carried this text and
- * were claimed and blocked anyway).
+ * Marked by its author for an interactive session only. No worker ever claims it (P0-1218: md1ikp and bmarw0 carried this marker in
+ * their titles and were claimed and blocked anyway). The marker is the UPPERCASE form in the TITLE, as dispatchers write it: prose or a
+ * quote in the details ("review the change that adds DO NOT CLAIM...") must not refuse a legitimate task (review 2026-12-18, MAJOR-2).
  */
-export const INTERACTIVE_ONLY = /\binteractive\s+session\s+only\b|\bdo\s+not\s+claim\s+from\s+(the\s+)?worker\b|\bnot\s+(the\s+)?worker\s+harness\b/i;
-export const interactiveOnly = (t) => INTERACTIVE_ONLY.test(`${t?.title || ''}\n${t?.details || ''}`);
+export const INTERACTIVE_ONLY = /\bINTERACTIVE[ -]SESSIONS? ONLY\b|\bDO NOT CLAIM FROM (THE )?WORKER\b/;
+export const interactiveOnly = (t) => INTERACTIVE_ONLY.test(String(t?.title || ''));
 /** A task with no assignee (shared queue). A malformed (non-string) assignee is NOT unassigned, and never throws. */
 export const isUnassigned = (t) => t.for == null || (typeof t.for === 'string' && !t.for.trim());
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {

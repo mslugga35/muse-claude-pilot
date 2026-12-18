@@ -29,20 +29,21 @@ test('a review-only worker takes [REVIEW]/[DEV] tasks assigned to it by name, no
   assert.deepEqual(harnessTasks([task()], { ...cfg, reviewOnly: false }).map((x) => x.id), ['abc123'], 'the legacy owner-run worker still takes any title');
 });
 
-test('interactiveOnly matches the three markers (case-insensitive, title or details) and nothing looser', () => {
-  for (const m of ['INTERACTIVE SESSION ONLY', 'do not claim from worker', 'Not worker harness', 'interactive  session  only', 'DO NOT CLAIM FROM THE WORKER', 'NOT the worker harness']) {
-    assert.equal(interactiveOnly({ title: `x ${m} y` }), true, `title: ${m}`);
-    assert.equal(interactiveOnly({ title: 'x', details: `see ${m}.` }), true, `details: ${m}`);
-  }
-  for (const t of ['interactive', 'session', 'an interactive tool', 'session only', 'interactive only', 'claim from worker', 'worker harness']) {
-    assert.equal(interactiveOnly({ title: t, details: t }), false, t);
-  }
+test('interactiveOnly: the UPPERCASE marker in the TITLE, as dispatchers write it; prose and quotes never refuse a task', () => {
+  // The two real P0-1218 titles that were claimed and blocked anyway:
+  for (const m of ['[CC-FEATURES-1215-R2] INTERACTIVE SESSION ONLY — DO NOT CLAIM FROM WORKER HARNESS',
+    '[PR-CHALLENGE-LEGACY-1216] INTERACTIVE SESSION ONLY (run as Matt, home folder — NOT worker harness): push legacy site',
+    'x INTERACTIVE SESSIONS ONLY y', 'x INTERACTIVE-SESSION ONLY y', 'x DO NOT CLAIM FROM THE WORKER y']) assert.equal(interactiveOnly({ title: m }), true, m);
+  // Review MAJOR-2: prose or a quote must not refuse a legitimate task.
+  for (const t of ['this is not the worker harness bug', 'review PR that adds the string do not claim from worker', 'Interactive Session Only',
+    'interactive', 'session only', 'worker harness', 'NOT worker harness']) assert.equal(interactiveOnly({ title: t }), false, t);
+  assert.equal(interactiveOnly({ title: '[REVIEW] mslugga35/x#1', details: 'Quote under review: "INTERACTIVE SESSION ONLY — DO NOT CLAIM FROM WORKER"' }), false, 'details never count');
   assert.equal(interactiveOnly({}), false); assert.equal(interactiveOnly(undefined), false);
-  assert.equal(INTERACTIVE_ONLY.test('Interactive Session Only'), true);
+  assert.equal(INTERACTIVE_ONLY.test('interactive session only'), false, 'lowercase prose is not the marker');
 });
 
 test('interactive-only tasks are never claimed, by any worker, and are refused with INTERACTIVE_ONLY', () => {
-  const marked = [task({ id: 'm1', title: REV + ' INTERACTIVE SESSION ONLY' }), task({ id: 'm2', title: REV, details: 'DO NOT CLAIM FROM WORKER' }), task({ id: 'm3', title: '[DEV] mslugga35/x: y', details: 'NOT worker harness' })];
+  const marked = [task({ id: 'm1', title: REV + ' INTERACTIVE SESSION ONLY' }), task({ id: 'm2', title: REV + ' DO NOT CLAIM FROM WORKER' }), task({ id: 'm3', title: '[DEV] mslugga35/x: y INTERACTIVE SESSION ONLY' })];
   assert.deepEqual(harnessTasks(marked, cfg), []);
   assert.deepEqual(harnessTasks(marked, { ...cfg, reviewOnly: false }), [], 'the legacy worker refuses them too');
   assert.deepEqual(refusedTasks(marked, cfg).map((t) => t.why), ['INTERACTIVE_ONLY', 'INTERACTIVE_ONLY', 'INTERACTIVE_ONLY']);

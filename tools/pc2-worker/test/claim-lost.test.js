@@ -69,7 +69,7 @@ test('claimLostSkip: expired, future or broken times never hide a task; old entr
 test('refused tasks carry the reason: only SENDER is about trust; no OLD reason, NEEDS_EXEC and INTERACTIVE_ONLY are new', () => {
   const old = '2026-12-01T00:00:00Z'; const c = { ...WORKER_DEFAULTS, ...resolveProfile('PC1'), reviewOnly: true, repos: ['dawnbrief'] };
   const rows = [task('senderx', ROWS[0].created_at, { via: 'Grok Bot' }), task('oldone', old, { title: '[REVIEW] mslugga35/dawnbrief#1 @abcdef1' }), task('foreign', ROWS[0].created_at, { title: '[REVIEW] someone/else#1' }),
-    task('general', ROWS[0].created_at, { title: 'Check item general' }), task('inter', ROWS[0].created_at, { title: '[REVIEW] mslugga35/dawnbrief#1 @abcdef1', details: 'INTERACTIVE SESSION ONLY' }),
+    task('general', ROWS[0].created_at, { title: 'Check item general' }), task('inter', ROWS[0].created_at, { title: '[REVIEW] mslugga35/dawnbrief#1 @abcdef1 INTERACTIVE SESSION ONLY' }),
     task('emplo', ROWS[0].created_at, { title: '[DEV] mslugga35/dawnbrief: fix the WJG form' })];
   const why = Object.fromEntries(refusedTasks(rows, c).map((t) => [t.id, t.why]));
   assert.deepEqual(why, { senderx: 'SENDER', foreign: 'SCOPE', general: 'NEEDS_EXEC', inter: 'INTERACTIVE_ONLY', emplo: 'EMPLOYER' }, 'an old [REVIEW] task by name is taken, so it is not refused');

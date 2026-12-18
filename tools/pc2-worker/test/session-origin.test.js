@@ -40,7 +40,7 @@ test('NOT trusted: another account, a lookalike label, an employer task, an unli
   assert.deepEqual(Object.fromEntries(refusedTasks(rows, pc1).map((t) => [t.id, t.why])),
     { a1: 'SENDER', a2: 'SENDER', a3: 'SENDER', a4: 'SENDER', a5: 'NEEDS_EXEC', a6: 'NEEDS_EXEC', a7: 'EMPLOYER', a8: 'SCOPE' }, 'every refusal is logged with its reason');
   assert.deepEqual(ids([row('i1', '[REVIEW] mslugga35/x#4 INTERACTIVE SESSION ONLY')], pc1), []);
-  assert.deepEqual(refusedTasks([row('i1', '[REVIEW] mslugga35/x#4', { details: 'DO NOT CLAIM FROM WORKER' })], pc1).map((t) => t.why), ['INTERACTIVE_ONLY']);
+  assert.deepEqual(refusedTasks([row('i1', '[REVIEW] mslugga35/x#4 DO NOT CLAIM FROM WORKER')], pc1).map((t) => t.why), ['INTERACTIVE_ONLY']);
 });
 
 test('PC2 harness: a session [DEV] task with an employer title is refused; repo scope on PC2 is unchanged (none, as before)', () => {

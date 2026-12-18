@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { failWaiting, runJob, OS_ONEDRIVE_PS } from '../suite-runner.js';
+import { failWaiting, runJob, OS_ONEDRIVE_PS, leftoversScript } from '../suite-runner.js';
 import { readResult } from '../suite-client.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'd1-'));
@@ -58,4 +58,24 @@ test('only Windows-made OneDrive tasks of this very account are spared by the cl
   assert.equal(spared(own, []), false, 'no action, no exception');
   assert.equal(spared(own, [path.join(od, 'OneDriveStandaloneUpdater.exe')], '\\Sub\\'), false, 'not in the top folder');
   assert.equal(spared('My OneDrive Reporting Task-S-1-5-21-1-2-3-1015', [path.join(od, 'x.exe')]), false, 'a look-alike name');
+  // Security review MEDIUM-1: only the two programs Windows registers, never any other binary of the folder.
+  assert.equal(spared(own, [path.join(od, 'OneDrive.exe')]), false, 'another OneDrive program');
+  assert.equal(spared(own, [path.join(od, 'sub', 'OneDriveLauncher.exe')]), false, 'not a version folder');
+  assert.equal(spared(own, [path.join(od, 'OneDriveLauncher.exe.evil.exe')]), false, 'a longer name');
+  assert.equal(spared(`${own}\n`, [path.join(od, 'OneDriveStandaloneUpdater.exe')]), false, 'a trailing newline in the name (\\z, not $)');
+});
+
+test('the whole cleanup script is valid PowerShell: parsed, never run (it deletes every task of the account that runs it)', { skip: !ps }, () => {
+  const script = leftoversScript('MuseOps-PC1Tests');
+  assert.equal(leftoversScript('MuseOps-PC1Tests; Remove-Item x'), null, 'only the test task name');
+  for (const fn of ['function AllTasks', 'function Tasks', 'function OsOneDrive', 'function Left']) assert.ok(script.includes(fn), fn);
+  assert.match(script, /AllTasks \| Unregister-ScheduledTask/, 'delete-first: every task is tried, OneDrive ones included');
+  assert.match(script, /\(Tasks\)\.Count/, 'what survives is judged by Tasks, which spares only OS OneDrive tasks');
+  const file = path.join(tmp(), 'cleanup.ps1'); fs.writeFileSync(file, script);
+  const check = `$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('${file.replace(/'/g, "''")}', [ref]$null, [ref]$e); if ($e.Count) { $e | ForEach-Object { $_.Message }; exit 1 }; 'PARSED'`;
+  const r = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-Command', check], { encoding: 'utf8' });
+  assert.equal(r.stdout.trim(), 'PARSED', r.stdout + r.stderr);
+  // Every function the script calls is defined in it (the BLOCKER class: a half-done rename left a call to a missing function).
+  const defined = new Set([...script.matchAll(/function (\w+)/g)].map((m) => m[1]));
+  for (const used of ['Left', 'Tasks', 'AllTasks', 'OsOneDrive']) assert.ok(defined.has(used), `${used} is defined`);
 });
