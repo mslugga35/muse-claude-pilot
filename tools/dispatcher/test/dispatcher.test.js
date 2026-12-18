@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { Ledger } from '../ledger.js';
 import { check, format } from '../message.js';
 import { tick, scorecard } from '../shadow.js';
+import { withBilling } from '../../pc2-worker/testkit/billing.mjs';
 
 const T0 = new Date('2026-12-04T15:00:00Z');
 const at = (m) => new Date(+T0 + m * 60000);
@@ -122,7 +123,7 @@ const row = (id, o = {}) => ({ id, status: 'open', for: 'Pilot Harness (Claude C
 const board = (...open) => async () => ({ open, rows: [] });
 const base = (t) => {
   const s = setup(t);
-  return { ledger: s.ledger(), home: s.home, workerState: { runs: [], attempts: {} }, readTasks: board(row('abc123')), now: T0, freeMemoryMB: 4000 };
+  return { ledger: s.ledger(), home: s.home, workerState: withBilling({ runs: [], attempts: {} }, T0), readTasks: board(row('abc123')), now: T0, freeMemoryMB: 4000 };
 };
 
 test('tick: the stop flag wins before the board is read', async (t) => {
@@ -145,8 +146,9 @@ test('tick: picks what the worker would pick and claims nothing; held, untrusted
   assert.equal(o.ledger.get('abc123'), undefined);
   const outcome = async (x) => (await tick({ ...o, ...x })).outcome;
   assert.equal(await outcome({ readTasks: board(row('abc123', { by: 'stranger' })) }), 'NO_HARNESS_TASKS');
-  assert.equal(await outcome({ workerState: { runs: [{ taskId: 'zz9', startedAt: at(-5).toISOString() }] } }), 'RUN_IN_PROGRESS');
+  assert.equal(await outcome({ workerState: withBilling({ runs: [{ taskId: 'zz9', startedAt: at(-5).toISOString() }] }, T0) }), 'RUN_IN_PROGRESS');
   assert.equal(await outcome({ freeMemoryMB: 100 }), 'LOW_MEMORY');
+  assert.equal(await outcome({ workerState: { runs: [], attempts: {} } }), 'BILLING_UNKNOWN', 'no usage reading = would not run (fail closed)');
   assert.equal(await outcome({ readTasks: async () => { throw new Error('down'); } }), 'BOARD_READ_FAILED');
   o.ledger.claim('abc123', 'PC1', T0);
   assert.equal(await outcome({}), 'NO_HARNESS_TASKS');
