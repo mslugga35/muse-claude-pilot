@@ -582,3 +582,31 @@ test('Invoke-WslProbe: each copy keeps the original file name, in its own folder
   assert.match(copy[1], /[\\/]bash-copy[\\/]whoami\.exe$/i, 'the copy has the original name in a per-target folder');
   assert.equal(copy[2], 'True', 'the copy existed when it was launched');
 });
+
+// PC1 exec canary xbfg76 (2026-12-18): the sandbox refused every job with 'start gate: wsl'. Get-ExecWslVerdict read wsl-targets.json with
+// @(... | ConvertFrom-Json): Windows PowerShell 5.1 emits a JSON array as ONE object, so the targets nested, Invoke-WslProbe threw, and
+// Test-ExecWsl (any error = usable) failed every start. This runs the START-GATE path for real: a real targets file next to the real
+// probe, the real file read, Get-ExecWslVerdict and Test-ExecWsl; only the WSL launches and registry lines are faked.
+test('start gate end to end: a real two-target wsl-targets.json gives a good verdict and Test-ExecWsl false (Windows PowerShell 5.1)', { skip: process.platform === 'win32' && spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0']).status === 0 ? false : 'needs Windows PowerShell 5.1' }, () => {
+  const app = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-'));
+  for (const f of ['exec-wsl-probe.ps1', 'exec-com-deny.ps1']) fs.copyFileSync(path.join(dir, f), path.join(app, f));
+  const sys = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+  fs.writeFileSync(path.join(app, 'wsl-targets.json'), JSON.stringify([
+    { Tag: 'stub', Path: path.join(sys, 'whoami.exe'), Args: '--status' }, { Tag: 'bash', Path: path.join(sys, 'where.exe'), Args: '-c true' }]));
+  const script = [
+    `. '${path.join(app, 'exec-wsl-probe.ps1')}'`,
+    "function Test-WslOne([string]$Tag, [string]$Exe, [string]$Arguments) { \"WSL-FAILED $Tag\" }",
+    "function Get-WslComDenyLine([string]$Sid) { 'WSL-COM-DENY-OK' }",
+    "function Get-WslAppIdWriteLines { 'APPID-WRITE-DENIED {X}' }",
+    "function Invoke-WslOverrideProbe([string]$Exe, [string]$Arguments) { 'WSL-FAILED n1-override'; 'WSL-N1-CLEANED' }",
+    "try { $v = Get-ExecWslVerdict (Join-Path $env:TEMP ('gate-' + [guid]::NewGuid())); 'GOOD ' + $v.Good; 'LINES ' + @($v.Lines).Count } catch { 'THREW ' + $_.Exception.Message }",
+    "'USABLE ' + (Test-ExecWsl (Join-Path $env:TEMP ('gate-' + [guid]::NewGuid())))",
+  ].join('\n');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { encoding: 'utf8' });
+  fs.rmSync(app, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /THREW/, r.stdout);
+  assert.match(r.stdout, /^GOOD True\s*$/m, r.stdout);
+  assert.match(r.stdout, /^LINES 8\s*$/m, `com + appid + 2 n1 + 2 targets x (program + copy): ${r.stdout}`);
+  assert.match(r.stdout, /^USABLE False\s*$/m, r.stdout);
+});

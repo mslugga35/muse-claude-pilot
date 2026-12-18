@@ -87,7 +87,7 @@ function Invoke-WslOverrideProbe([string]$Exe, [string]$Arguments) {
 }
 # The whole verdict, as the account: used by -Run (the setup proof) AND by run-exec.ps1's start gate (Test-ExecWsl), so they never differ.
 function Get-ExecWslVerdict([string]$Dir) {
-  $targets = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'wsl-targets.json') -Raw | ConvertFrom-Json)
+  $targets = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'wsl-targets.json') -Raw | ConvertFrom-Json | ForEach-Object { $_ })   # PS 5.1 emits a JSON array as ONE object: unroll it (PC1 exec canary: start gate 'wsl')
   if (-not $Dir) { $Dir = Join-Path $env:LOCALAPPDATA 'muse-ops-exec\wslprobe' }
   $com = Get-WslComDenyLine ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
   $lines = @(Invoke-WslProbe -Targets $targets -CopyDir $Dir)
