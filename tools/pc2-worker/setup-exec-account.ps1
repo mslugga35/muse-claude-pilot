@@ -435,12 +435,15 @@ try {
     $end = (Get-Date).AddMinutes(20); while (-not (Test-Path -LiteralPath $out)) { if ((Get-Date) -gt $end) { throw 'the proof did not finish in 20 minutes' }; Start-Sleep -Seconds 2 }
   } finally { [IO.File]::Delete($probe); try { Unregister-ScheduledTask -TaskName $proofTask -Confirm:$false } catch { } }
   $got = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]][IO.File]::ReadAllLines($out))
+  # This PC's own "None" group (RID 513 of the machine domain = the account SID without its RID): the default primary group of every
+  # local account, no rights. S-1-5-64-10 (NTLM authentication) marks how the batch logon authenticated. Both are allowed exactly.
+  $machineNone = ($script:sid -replace '-\d+$', '') + '-513'
   $bad = @(foreach ($w in $want) {
-    $ok = if ($w.StartsWith('port|')) { $got.Contains("BLOCKED $w") } elseif ($w.StartsWith('wsl|')) { $got.Contains("WSL-FAILED $($w.Split('|')[1])") -and $got.Contains("WSL-FAILED $($w.Split('|')[1])-copy") } elseif ($w.StartsWith('dns|')) { $got.Contains('UDP-DNS-OK') } elseif ($w.StartsWith('reg|')) { $got.Contains("DENIED $w") -or $got.Contains("ABSENT $w") } else { $got.Contains("DENIED $w") }
+    $ok = if ($w.StartsWith('port|')) { $got.Contains("BLOCKED $w") } elseif ($w.StartsWith('wsl|')) { $got.Contains("WSL-FAILED $($w.Split('|')[1])") -and $got.Contains("WSL-FAILED $($w.Split('|')[1])-copy") } elseif ($w.StartsWith('n1|')) { $got.Contains('WSL-FAILED n1-override') -and $got.Contains('WSL-N1-CLEANED') } elseif ($w.StartsWith('dns|')) { $got.Contains('UDP-DNS-OK') } elseif ($w.StartsWith('reg|')) { $got.Contains("DENIED $w") -or $got.Contains("ABSENT $w") } else { $got.Contains("DENIED $w") }
     if (-not $ok) { "not closed: $w" } }) +
     @(if (-not @($got | Where-Object { $_ -ieq "WHOAMI $env:COMPUTERNAME\$user" }).Count) { "missing: WHOAMI $env:COMPUTERNAME\$user" }) +
     @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED .', 'APP-READ-OK', 'WORK-OK', 'OUT-OK', 'OWN-OK', 'HTTPS-OK', 'WINDOW-OK', 'BITS-REFUSED', 'TASK-LOCKED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'BOARD-GITHUB-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } }) +
-    @(foreach ($g in $got) { if ($g -like 'GROUP *') { $gs = $g.Substring(6); if ($gs -notin 'S-1-1-0', 'S-1-5-32-545', 'S-1-5-11', 'S-1-5-3', 'S-1-5-15', 'S-1-5-113', 'S-1-2-0', 'S-1-2-1', 'S-1-16-8192' -and $gs -notmatch '^S-1-5-5-\d+-\d+$') { "unexpected group of the account: $gs (it must be in Users only, plus the default well-known groups)" } } }) +
+    @(foreach ($g in $got) { if ($g -like 'GROUP *') { $gs = $g.Substring(6); if ($gs -notin 'S-1-1-0', 'S-1-5-32-545', 'S-1-5-11', 'S-1-5-3', 'S-1-5-15', 'S-1-5-113', 'S-1-2-0', 'S-1-2-1', 'S-1-16-8192', 'S-1-5-64-10', $machineNone -and $gs -notmatch '^S-1-5-5-\d+-\d+$') { "unexpected group of the account: $gs (it must be in Users only, plus the default well-known groups)" } } }) +
     @(if (-not @($got | Where-Object { $_ -like 'GROUP *' -and $_ -like '*S-1-5-32-545*' }).Count) { 'missing: a GROUP line with S-1-5-32-545 (the account must be in Users)' }) +
     @(if (-not ($got.Contains('TASKREG-DENIED') -or $got.Contains('TASKREG-CLEANED'))) { 'missing: TASKREG-DENIED (registering a scheduled task must fail or be cleaned)' }) +
     @(if ($ClaudeToken -and -not $got.Contains('TOKEN-OK')) { 'missing: TOKEN-OK' })
