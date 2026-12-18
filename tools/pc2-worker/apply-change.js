@@ -6,7 +6,9 @@
 //     2. an APPROVE for that EXACT full commit sha is recorded: a board post from a poster NUMBER (via_number, set by the board, never read from
 //        the text) on the allowlist in approvers.json AND NOT the number of the worker that wrote the change, whose whole text is `Position APPROVE <40-char sha> <task id>` (approvalFor).
 //        `Position REVISION REQUIRED ...` for it cancels. The WRITER is never taken from the ref name (anything that can name refs could forge
-//        it): it is the via_number of the broker's own "Change for <repo> saved for review" post whose text contains `blob/<this sha>/`. All of:
+//        it): it is the via_number of the broker's own "saved" post for this sha, either "Change for <repo> saved for review ... blob/<sha>/" or the
+//        fixed first line "[HARNESS PC<n>] SAVED <task id> <repo> blob/<sha>/...", counted ONLY when that number is one of writerNumbers' two values
+//        (a post from any other number quoting the line is ignored). All of:
 //        that post exists in the export (else not approved: 'no writer record'), its via_number equals writerNumbers[ref prefix pc1/pc2] (else
 //        refused: 'writer mismatch'), and the approver is allowed and is not that writer. The posts come from a board export, at most 30 min old;
 //     3. eligible() passes: read-only default token that cannot approve pull requests; no Actions secrets or environments; no webhooks; no
@@ -68,7 +70,12 @@ export function approvalFor(posts, { sha, taskId, allowedNumbers, writerNumbers,
   const all = Array.isArray(posts) ? posts.filter((p) => p && typeof p === 'object') : [];
   const textOf = (p) => String((typeof p.text === 'string' ? p.text : p.brief) ?? '').trim();
   // The writer: who posted "Change for <repo> saved for review" with this exact sha's link. Never the ref name.
-  const records = [...new Set(all.filter((p) => typeof p.via_number === 'string' && p.via_number.trim() && /\bChange for \S+ saved for review\b/.test(textOf(p)) && textOf(p).includes(`blob/${sha}/`)).map((p) => p.via_number.trim()))];
+  // Only a post from one of the two configured writer numbers counts (anyone else quoting the line is ignored). Two accepted shapes: the broker's
+  // "Change for <repo> saved for review ... blob/<sha>/" notice, and its fixed first line "[HARNESS PC<n>] SAVED <task> <repo> blob/<sha>/...".
+  const writerSet = new Set(['pc1', 'pc2'].map((k) => (writerNumbers && typeof writerNumbers[k] === 'string' ? writerNumbers[k].trim() : '')).filter(Boolean));
+  const fixedLine = new RegExp(`^\\[HARNESS PC[12]\\] SAVED [a-z0-9]{6} \\S+ blob/${sha}/`);
+  const isRecord = (p) => { const t = textOf(p); return (/\bChange for \S+ saved for review\b/.test(t) && t.includes(`blob/${sha}/`)) || fixedLine.test(t.split('\n')[0]); };
+  const records = [...new Set(all.filter((p) => typeof p.via_number === 'string' && writerSet.has(p.via_number.trim()) && isRecord(p)).map((p) => p.via_number.trim()))];
   if (!records.length) return { approved: false, reason: 'no writer record' };
   const expected = writerNumbers && typeof writerNumbers === 'object' && typeof writerNumbers[prefix] === 'string' ? writerNumbers[prefix].trim() : '';
   if (!expected) return { approved: false, reason: 'the writer number for this ref prefix is not configured' };
@@ -231,10 +238,12 @@ async function pass({ list, stateFile, run, log, readPosts, allowedNumbers, writ
   // Older state: done[task] = { sha, result }. Now: done[task] = { versions: [{ sha, result, pr? }] }; done._noted = { "<task>:<sha>": reason }.
   for (const [k, v] of Object.entries(done)) if (k !== '_noted' && v && !Array.isArray(v.versions)) done[k] = { versions: [{ sha: v.sha, result: v.result, ...(v.result && !/^(needs owner|already has|refused|not exactly)/.test(v.result) ? { pr: true } : {}) }] };
   const noted = (done._noted = done._noted && typeof done._noted === 'object' ? done._noted : {});
+  let current = null; // the task being processed: its entry is never evicted
   const save = () => {
     while (Object.keys(done._noted).length > MAX_NOTED) delete done._noted[Object.keys(done._noted)[0]];
     // Refs that were seen but never applied or decided (spam) are capped too, oldest out.
-    const empty = Object.keys(done).filter((k) => k !== '_noted' && !done[k]?.versions?.length); for (const k of empty.slice(0, Math.max(0, empty.length - MAX_NOTED))) delete done[k];
+    const empty = Object.keys(done).filter((k) => k !== '_noted' && k !== current?.id && !done[k]?.versions?.length); for (const k of empty.slice(0, Math.max(0, empty.length - (MAX_NOTED - 1)))) delete done[k];
+    if (current) done[current.id] = current.st; // re-attached before every save
     writeAtomic(stateFile, JSON.stringify(done, null, 1)); };
   const refs = JSON.parse(await run('gh', ['api', '--method', 'GET', `repos/${CHANGES}/git/matching-refs/heads/pc`]));
   let posts = null;
@@ -242,7 +251,7 @@ async function pass({ list, stateFile, run, log, readPosts, allowedNumbers, writ
     const m = /^refs\/heads\/(pc[12])\/([a-z0-9]{6})$/.exec(ref); const sha = object?.sha;
     if (!m || !SHA.test(sha || '')) continue;
     const [, prefix, taskId] = m;
-    const st = (done[taskId] ||= { versions: [] });
+    const st = (done[taskId] ||= { versions: [] }); current = { id: taskId, st };
     if (st.versions.some((v) => v.sha === sha)) continue; // this exact version was handled
     // A refusal that can change later (no approval yet, a check that could not run) is printed once per reason, not every 15 minutes.
     const note = (reason) => { const k = `${taskId}:${sha}`; if (noted[k] !== reason) { delete noted[k]; noted[k] = reason; save(); log(`${taskId} ${sha.slice(0, 7)} not applied: ${reason}`); } };

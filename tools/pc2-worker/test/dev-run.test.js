@@ -218,10 +218,20 @@ test('approvalFor: only an allowed poster number, the exact sha and task, the fi
   // H1: the writer comes from the board's record, never from the ref name
   const forged = at([post(approveText(sha), W.pc2)], { prefix: 'pc2' }); assert.deepEqual([forged.approved, forged.refused, forged.reason], [false, true, 'writer mismatch'], 'a pc2 ref whose saved-post came from the PC1 number');
   assert.equal(at([post(approveText(sha), MUSE)], { record: false }).reason, 'no writer record'); assert.equal(at([post(approveText(sha), MUSE)], { record: false }).approved, false, 'missing writer post');
-  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, ST.other)]).reason, 'writer mismatch', 'two different writer records for one sha');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, W.pc2)]).reason, 'writer mismatch', 'two different writer records for one sha');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, ST.other)]).approved, true, 'a record quoted by a number that is not a writer is ignored (no griefing)');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, MUSE), savedPost(sha, REVIEWER)]).approved, true, 'approvers quoting the line are ignored too');
   assert.equal(at([post(approveText(sha), MUSE), savedPost(other)]).approved, true, 'a record for another sha is ignored');
   assert.equal(at([post(approveText(sha), MUSE)], { record: false }).approved, false); assert.equal(approvalFor([savedPost(other, W.pc1), post(approveText(sha), MUSE)], { sha, taskId: id, allowedNumbers: ALLOWED, writerNumbers: W, prefix: 'pc1' }).reason, 'no writer record', 'a record for another sha is no record');
-  assert.equal(at([post(approveText(sha), MUSE), { via_number: ST.other, text: `Change for x saved for review blob/${sha}/x.patch` }], { record: false }).approved, false, 'a writer record from the wrong number: mismatch with pc1');
+  assert.equal(at([post(approveText(sha), MUSE), { via_number: ST.other, text: `Change for x saved for review blob/${sha}/x.patch` }], { record: false }).reason, 'no writer record', 'a record from a number that is not a writer is no record');
+  // the broker's fixed line
+  const harness = (via, text = `[HARNESS PC1] SAVED abc123 peteypete-hoodies blob/${sha}/peteypete-hoodies.patch`) => ({ via_number: via, text });
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1)], { record: false }).approved, true, 'the fixed [HARNESS PCn] SAVED line');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `[HARNESS PC2] SAVED abc123 peteypete-hoodies blob/${sha}/x.patch`)], { record: false }).approved, true, 'either PC label, the number decides');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `note\n[HARNESS PC1] SAVED abc123 peteypete-hoodies blob/${sha}/x.patch`)], { record: false }).reason, 'no writer record', 'anchored on the first line');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `[HARNESS PC1] SAVED abc123 peteypete-hoodies blob/${other}/x.patch`)], { record: false }).reason, 'no writer record', 'another sha');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `[HARNESS PC3] SAVED abc123 peteypete-hoodies blob/${sha}/x.patch`), harness(W.pc1, `[HARNESS PC1] SAVED ABC123 x blob/${sha}/x.patch`)], { record: false }).reason, 'no writer record', 'only the fixed shape');
+  const mism = at([post(approveText(sha), MUSE), harness(W.pc2)], { record: false, prefix: 'pc1' }); assert.deepEqual([mism.refused, mism.reason], [true, 'writer mismatch'], 'a record from the OTHER PC writer number is a final mismatch');
   assert.equal(at([post(approveText(sha), MUSE)]).approved, true, 'correct cross approval');
   assert.equal(at([post(approveText(sha), W.pc1), { via_number: W.pc2, text: approveText(sha), when: '2026-12-18T10:00:00Z' }]).approved, true, 'the other PC approves');
   assert.equal(at([post(approveText(sha), W.pc1), post(`Position REVISION REQUIRED ${sha} ${id}`, W.pc1, '2026-12-18T11:00:00Z')]).approved, false, 'nothing approved at all');
@@ -331,6 +341,11 @@ test('apply --auto: a check that cannot run is retried (never stored), noted ref
   const spam = await make2({ approve: false }); const junk = {}; for (let i = 0; i < 700; i += 1) junk[`s${String(i).padStart(5, '0')}`] = { versions: [] };
   fs.writeFileSync(spam.stateFile, JSON.stringify({ ...junk, _noted: {} })); await spam.pass();
   const after = JSON.parse(fs.readFileSync(spam.stateFile, 'utf8')); const empties = Object.keys(after).filter((k) => k !== '_noted'); assert.ok(empties.length <= 500, String(empties.length)); assert.ok(empties.includes('abc123') && !empties.includes('s00000') && empties.includes('s00699'), 'oldest out, newest kept');
+  // L3: the entry of the task being processed is never evicted, even when it is the oldest
+  const keep = await make2({ approve: false }); const junk2 = {}; for (let i = 0; i < 700; i += 1) junk2[`k${String(i).padStart(5, '0')}`] = { versions: [] };
+  fs.writeFileSync(keep.stateFile, JSON.stringify({ abc123: { versions: [] }, ...junk2, _noted: {} })); await keep.pass();
+  const kept = JSON.parse(fs.readFileSync(keep.stateFile, 'utf8')); const ks = Object.keys(kept).filter((k) => k !== '_noted'); assert.ok(ks.includes('abc123'), 'the current task survives'); assert.ok(ks.length <= 500, String(ks.length)); assert.ok(!ks.includes('k00000') && ks.includes('k00699'));
+  assert.ok(Object.keys(kept._noted).some((k) => k.startsWith('abc123:')), 'and its note was saved');
   // lock
   const l = await make2(); fs.writeFileSync(`${l.stateFile}.lock`, '1'); assert.equal(await l.pass(), 'another pass is running, nothing done'); assert.equal(l.pushed(), '');
   const old = new Date(Date.now() - 3600000); fs.utimesSync(`${l.stateFile}.lock`, old, old); assert.match(await l.pass(), /PR-7$/, 'a lock left by a dead run is taken over');
