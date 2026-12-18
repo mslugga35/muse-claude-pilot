@@ -376,6 +376,7 @@ test('writeExecOutbox refuses an entry parseOutbox would refuse', () => {
 test('Crosswalk: one triage task per title (idempotent), fixed words; requestChangeReview keeps reportChange\'s review text and done step', async () => {
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const writes = []; let pages = [];
   cw.taskPage = async () => ({ open: pages }); cw.fixedWrite = async (name, args) => { writes.push(args); return 'Task #rev123 added'; };
+  cw.rpc = async () => ({}); // the SAVED post (tested below)
   assert.equal(await cw.addExecTriage({ machine: 'PC1', taskId: ID, kind: 'BLOCKED', reason: 'needs: <b>owner</b> login' }), 'added');
   assert.deepEqual([writes.length, writes[0].for, writes[0].title], [1, 'Muse', `[TRIAGE] PC1 exec run of ${ID} blocked`]);
   assert.doesNotMatch(writes[0].details, /[<>]/);
@@ -544,6 +545,30 @@ test('postNotice: the exec role\'s notices carry [EXEC PCn] right after the fixe
   await cw.postNotice({ kind: 'ACK', machine: 'PC1', taskId: ID, run: '1', text: 'picked up', role: 'exec' });
   await cw.postNotice({ kind: 'ACK', machine: 'PC1', taskId: ID, run: '1', text: 'picked up' });
   assert.deepEqual(sent, [`[ACK PC1] [EXEC PC1] ${ID}: picked up`, `[ACK PC1] ${ID}: picked up`]);
+});
+
+test('DEV reportChange also posts the fixed SAVED writer line (worker key, idempotent key, patch link in the first line), before closing', async () => {
+  const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const order = []; const posts = [];
+  cw.fixedWrite = async (_n, args) => { order.push(args.action); return 'Task #rev123 added'; };
+  cw.rpc = async (_m, p) => { order.push('post'); posts.push(p); return {}; };
+  assert.equal(await cw.reportChange({ machine: 'PC2', taskId: ID, repo: 'x', sha: PSHA, tests: null }), 'rev123');
+  assert.deepEqual(order, ['add', 'post', 'done']);
+  const a = posts[0].arguments;
+  assert.equal(posts[0].name, 'post');
+  assert.equal(a.brief, `[HARNESS PC2] SAVED ${ID} x https://github.com/mslugga35/worker-changes/blob/${PSHA}/x.patch`);
+  assert.deepEqual([a.crosswalk, a.task, a.fyi, a.idempotency_key, a.for], ['museclaudepilot', ID, true, `pc2-harness-${ID}-saved-${PSHA.slice(0, 16)}`, undefined]);
+  await cw.reportChange({ machine: 'PC2', taskId: ID, repo: 'x', sha: PSHA, tests: null });
+  assert.equal(posts[1].arguments.idempotency_key, a.idempotency_key, 'a repeat is the same post');
+  // the board row it becomes is a writer post in the approvals export, with the server's number
+  const out = approvalPosts([{ id: 'sv1', brief: a.brief, via_number: '1111-0139-1590-9565', when: 'Fri, Dec 18, 10:20am EST' }]);
+  assert.deepEqual(out.map((p) => [p.id, p.via_number]), [['sv1', '1111-0139-1590-9565']]);
+  // a failed post never stops the task from closing (apply then has no writer and refuses: fail closed)
+  const cw2 = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const order2 = [];
+  cw2.fixedWrite = async (_n, args) => { order2.push(args.action); return 'Task #rev124 added'; };
+  cw2.rpc = async () => { throw new Error('board down'); };
+  await cw2.reportChange({ machine: 'PC1', taskId: ID, repo: 'x', sha: PSHA, tests: null });
+  assert.deepEqual(order2, ['add', 'done']);
+  await assert.rejects(cw2.postSaved({ machine: 'PC1', taskId: ID, repo: '../x', sha: PSHA }), /bad change report/);
 });
 
 // ---------- approvals export for apply (B2) ----------

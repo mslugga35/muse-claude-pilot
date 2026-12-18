@@ -227,7 +227,8 @@ test('board reports have a fixed shape', async () => {
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a', fetchImpl: async (u, { body }) => { const m = JSON.parse(body); sent.push([m.params.name, m.params.arguments]); return { status: 200, headers: new Map(), text: async () => JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text }] } }) }; } });
   assert.equal(typeof cw.blockChange, 'function');
   assert.equal(await cw.reportChange({ taskId: 'abc123', repo: 'peteypete-hoodies', sha: 'a'.repeat(40) }), 'rev123');
-  assert.deepEqual(sent.map(([n, a]) => [n, a.action, a.for]), [['tasks', 'add', 'Muse'], ['tasks', 'done', undefined]]);
+  assert.deepEqual(sent.map(([n, a]) => [n, a.action, a.for]), [['tasks', 'add', 'Muse'], ['post', undefined, undefined], ['tasks', 'done', undefined]], 'the SAVED writer post comes between (P0-1218 B2)');
+  assert.match(sent[1][1].brief, /^\[HARNESS PC1\] SAVED abc123 peteypete-hoodies https:\/\/github\.com\/mslugga35\/worker-changes\/blob\/a{40}\/peteypete-hoodies\.patch$/);
   await assert.rejects(cw.reportChange({ taskId: 'abc123', repo: 'a/b', sha: 'a'.repeat(40) }));
   assert.equal(await cw.claimTask('abc123', 75), false);
   // Every wording the board gives the holder (read live 2026-12-13): first claim, claim of an assigned task, and a second claim. The last
