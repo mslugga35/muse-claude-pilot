@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -233,7 +234,12 @@ test('WSL COM deny: backup before any write, deny prepended to both values, byte
   assert.match(COM, /\$ComValueNames = 'AccessPermission', 'LaunchPermission'/); assert.match(SC, /wsl-com-backup\.json/);
   // 3. the deny: mask 0x1F, prepended, written to both, read back and checked.
   assert.match(COM, /\$ComDenyMask = 0x1F/); assert.match(COM, /InsertAce\(0, \$ace\)/); assert.match(COM, /AceQualifier\]::AccessDenied/);
-  assert.match(fn, /foreach \(\$n in \$ComValueNames\)/); assert.match(fn, /\^D:\[A-Z\]\*\\\(D;;\[\^;\]\*;;;/);
+  assert.match(fn, /foreach \(\$n in \$ComValueNames\)/);
+  // PC1 setup run 3 (2026-12-18): the read-back check was a text regex anchored on ^D:, but the SDDL starts with O:..G:.. (see the
+  // SDDL test below), so it rejected a correct deny on every real machine. The read-back is now parsed by Test-ComDenyFirst,
+  // which the child-PowerShell test runs on the real SDDL shape ('FIRST True').
+  assert.match(fn, /Set-ItemProperty[\s\S]*?\$back = Read-ComValue \$id \$n[\s\S]*?if \(-not \(Test-ComDenyFirst \$back \$Sid \$ComDenyMask\)\) \{ throw/);
+  assert.doesNotMatch(COM, /-notmatch \('\^D:/, 'no text anchor on ^D: (the SDDL starts with O:/G:)');
   // 4. restore: from the backup, byte-equality, then the backup is deleted.
   const rs = COM.slice(COM.indexOf('function Restore-WslComDeny'), COM.indexOf('# The line the proof'));
   assert.ok(rs.indexOf('Set-ItemProperty -LiteralPath (Join-Path') < rs.lastIndexOf('-cne') && rs.lastIndexOf('-cne') < rs.indexOf('[IO.File]::Delete($BackupFile)'));
@@ -476,6 +482,26 @@ test('PR #75 bug class at run time: an empty and a two-item result count 0 and 2
     const r = run(ids); assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, new RegExp(`^COUNT ${n}\\s*$`, 'm'), `ids "${ids}" -> ${n}: ${r.stdout}`);
   }
+});
+
+// PC1 setup run 3: run Set-WslComDeny END TO END on the real SDDL shape (O:BAG:BAD:..., the WSL service's value), with the registry
+// faked in memory: the write must be accepted by its own read-back check, and a value the write did not change must be refused.
+test('Set-WslComDeny end to end: a correct deny passes its read-back check; a write that did not happen is refused (fake registry)', { skip: shell && process.platform === 'win32' ? false : 'needs PowerShell with the Windows ACL APIs' }, () => {
+  const bak = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'comdeny-')), 'wsl-com-backup.json');
+  const script = [
+    ". $env:COMLIB", "$sid = 'S-1-5-21-1111-2222-3333-1018'",
+    "$sd = New-Object System.Security.AccessControl.RawSecurityDescriptor 'O:BAG:BAD:(A;;CCDCSW;;;AU)(A;;CCDCSW;;;PS)(A;;CCDCSW;;;SY)'",
+    "$orig = New-Object byte[] $sd.BinaryLength; $sd.GetBinaryForm($orig, 0)",
+    "$global:reg = @{ 'AccessPermission' = $orig; 'LaunchPermission' = $orig }",
+    "function Find-WslAppIds { '{370121D2-AA7E-4608-A86D-0BBAB9DA1A60}' }",
+    "function Read-ComValue([string]$AppId, [string]$Name) { return , [byte[]]$global:reg[$Name] }",
+    "function Set-ItemProperty { param($LiteralPath, $Name, $Value, $Type) if ($env:DROPWRITE -ne '1') { $global:reg[$Name] = [byte[]]$Value } }",
+    "try { Set-WslComDeny $sid $env:BAK; 'RESULT ok' } catch { 'RESULT refused: ' + $_.Exception.Message }",
+  ].join('\n');
+  const run = (drop) => spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, COMLIB: path.join(dir, 'exec-com-deny.ps1'), BAK: bak, DROPWRITE: drop }, encoding: 'utf8' });
+  const ok = run('0'); assert.match(ok.stdout, /^RESULT ok\s*$/m, ok.stdout + ok.stderr);
+  fs.rmSync(path.dirname(bak), { recursive: true, force: true });
+  const bad = run('1'); assert.match(bad.stdout, /^RESULT refused: .*do not start with a deny/m, bad.stdout + bad.stderr);
 });
 
 // Install-time finding 2026-12-18 (PC1 setup run 2): PowerShell variables are case-insensitive. A script-level loop
