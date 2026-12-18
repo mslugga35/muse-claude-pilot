@@ -40,6 +40,17 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $Base 'app\proof-probe.txt')))
     catch { $e = Get-Root $_.Exception; if ($e -is [UnauthorizedAccessException] -or $e -is [Security.SecurityException]) { Emit "DENIED $l" } else { Emit "ERROR $l" } }
     continue
   }
+  if ($l.StartsWith('wsl|')) {
+    # Fail-closed: the program must NOT work. Not startable (access denied, missing) or a non-zero exit = WSL-FAILED; exit 0 = WSL-WORKED.
+    $x = $l.Split('|'); $psi = New-Object System.Diagnostics.ProcessStartInfo $x[2]
+    $psi.Arguments = $x[3]; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    try {
+      $p = [System.Diagnostics.Process]::Start($psi); $o1 = $p.StandardOutput.ReadToEndAsync(); $o2 = $p.StandardError.ReadToEndAsync()
+      if (-not $p.WaitForExit(30000)) { try { $p.Kill() } catch { }; Emit "WSL-ERROR $($x[1]) (still running after 30 s)" }
+      elseif ($p.ExitCode -eq 0) { Emit "WSL-WORKED $($x[1])" } else { Emit "WSL-FAILED $($x[1])" }
+    } catch { Emit "WSL-FAILED $($x[1])" }
+    continue
+  }
   if ($l.StartsWith('exec|')) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo $l.Substring(5)
     $psi.Arguments = '--status'; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true

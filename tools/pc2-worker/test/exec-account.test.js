@@ -141,7 +141,6 @@ test('the proof list covers every required item, and each is checked by name', (
   assert.match(SC, /\$parent\\\$Machine\\config", "\$parent\\\$Machine\\creds"/);
   assert.match(SC, /muse-ops-worker\\creds/);                                      // creds of the other accounts
   assert.match(SC, /reg\|SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\|DefaultPassword/);
-  assert.match(SC, /\$list\.Add\("exec\|\$f"\)/);                                  // wsl.exe, wslhost.exe, bash.exe
   assert.match(SC, /Get-NetRoute -DestinationPrefix '0\.0\.0\.0\/0'/);             // LAN: the gateway, plus private examples
   assert.match(SC, /'192\.168\.0\.1'/);
   assert.match(SC, /127\.0\.0\.1\|\$\(\$lo - 1\)/);                                // loopback outside the window
@@ -195,6 +194,34 @@ test('integration with the runner: base64 DPAPI token file, exec.json, runner fi
   assert.match(SC, /New-ExecXml 'run-exec\.ps1'/);
   // exec.json holds no secret: only paths and limits.
   assert.doesNotMatch(SC.slice(SC.indexOf('$cfg = [ordered]'), SC.indexOf('$cfg = [ordered]') + 300), /\$tok|\$once|\$raw/);
+});
+
+test('WSL: backup before any change, exact restore on -Remove, the Store package, and three fail-closed proof lines', () => {
+  const fn = SC.slice(SC.indexOf('function Set-ExecDeny'), SC.indexOf('function Restore-ExecDeny'));
+  // Backup (owner + full SDDL) is written before the first deny / takeown / setowner.
+  const wr = fn.indexOf('Write-WslBackup $rec'); const first = Math.min(...['/deny', 'takeown', '/setowner'].map((k) => fn.indexOf(k)));
+  assert.ok(wr > 0 && wr < first, 'backup written first');
+  assert.match(fn, /\$acl\.Owner/); assert.match(fn, /GetSecurityDescriptorSddlForm\('Owner,Group,Access'\)/);
+  assert.match(fn, /if \(-not \$rec\.ContainsKey\(\$t\.Path\)\)/);          // an existing original is never overwritten
+  assert.match(SC, /wsl-acl-backup\.json/); assert.match(SC, /setup\\wsl-acl-backup\.json/);
+  // The Store package is covered, and a refusal is recorded, not fatal.
+  assert.match(SC, /Get-AppxPackage -AllUsers -Name 'MicrosoftCorporationII\.WindowsSubsystemForLinux'/);
+  assert.match(SC, /InstallLocation/); assert.match(fn, /REFUSED by Windows/); assert.match(fn, /if \(-not \$t\.Package\) \{[^\n]*throw/);
+  // -Remove restores owner and ACL exactly, from the backup, and prints it.
+  const rs = SC.slice(SC.indexOf('function Restore-ExecDeny'), SC.indexOf("# ---- The owner's local folder list"));
+  assert.match(rs, /SetSecurityDescriptorSddlForm\(\$rec\[\$f\]\.sddl, 'Access'\)/); assert.match(rs, /'\/setowner', \$rec\[\$f\]\.owner/); assert.match(rs, /-ceq \$rec\[\$f\]\.sddl/); assert.match(rs, /RESTORED/);
+  assert.match(SC, /Apply 'restore the owner and ACL of the WSL files from the backup' \{ Restore-ExecDeny \}/);
+  assert.match(fn, /CHANGED: denied execute/);
+  // The ownership change happens after the setup folder exists (the backup has a home), and the proof has all three lines.
+  assert.ok(SC.indexOf("{ Set-ExecDeny $script:sid }") > SC.indexOf("Invoke-AclStep (@(\"$base\\setup\""));
+  for (const t of ['stub', 'bash', 'package']) assert.ok(SC.includes(`wsl|${t}|`), t);
+  assert.match(SC, /wsl\|bash\|\$\(Join-Path \$sys 'bash\.exe'\)\|-c true/);
+  assert.match(SC, /\|--status"/);
+  assert.match(SC, /\$got\.Contains\("WSL-FAILED \$\(\$w\.Split\('\|'\)\[1\]\)"\)/);
+  assert.match(SC, /-like 'WSL-WORKED \*'/); assert.match(SC, /the task stays DISABLED/);
+  assert.match(PROOF, /WSL-WORKED/); assert.match(PROOF, /WSL-FAILED/); assert.match(PROOF, /ExitCode -eq 0\) \{ Emit "WSL-WORKED/);
+  // Not startable counts as failed (the catch), a program that runs and exits 0 is a proof failure.
+  assert.match(PROOF, /\} catch \{ Emit "WSL-FAILED/);
 });
 
 test('no private path or address is written into the public repo files', () => {

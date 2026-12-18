@@ -78,21 +78,70 @@ function Install-ExecNet([string]$Sid) {
 function Remove-ExecNet([string]$Sid) { & (Join-Path $PSScriptRoot 'net-filter.ps1') -Sid $Sid -Remove }
 function Test-ExecNet([string]$Sid) { return [bool]((& (Join-Path $PSScriptRoot 'net-filter.ps1') -Sid $Sid -Verify) -contains $true) }
 
-# ---- Execute deny on the WSL programs. They belong to TrustedInstaller: the owner is switched to Administrators for the one deny and put back. ----
-function Set-ExecDeny([string]$Sid, [switch]$Undo) {
-  foreach ($f in $noRun) {
-    if (-not (Test-Path -LiteralPath $f)) { Write-Host "  not on this PC: $f"; continue }
-    Apply "$(if ($Undo) { 'remove' } else { 'deny' }) execute on $f for the account" {
-      $act = if ($Undo) { @($f, '/remove:d', "*$Sid", '/Q') } else { @($f, '/deny', "*${Sid}:(RX)", '/Q') }
-      try { Invoke-Acl $act }
+# ---- WSL: the System32 programs AND the Store package. WSL2 traffic leaves through a NAT the per-account network filters do not see, so a
+# working WSL inside the sandbox would break the approved network scope. The ACL denies are means; the proof (WSL-FAILED lines) is the control.
+# These files belong to TrustedInstaller. BEFORE anything is changed, the original owner and full security descriptor of each file are written
+# to setup\wsl-acl-backup.json (an existing entry is never overwritten, so a re-run keeps the true original). -Remove restores them exactly.
+$wslBackup = Join-Path $base 'setup\wsl-acl-backup.json'
+function Get-WslPackageDir {
+  try { $p = @(Get-AppxPackage -AllUsers -Name 'MicrosoftCorporationII.WindowsSubsystemForLinux' -ErrorAction Stop | Select-Object -First 1); if ($p.Count -and $p[0].InstallLocation -and (Test-Path -LiteralPath $p[0].InstallLocation)) { return $p[0].InstallLocation } } catch { }
+  return $null
+}
+function Get-WslTargets {
+  $t = @($noRun | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { @{ Path = $_; Package = $false } })
+  $dir = Get-WslPackageDir
+  if ($dir) { foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^wsl' })) { $t += @{ Path = $f.FullName; Package = $true } } }
+  return $t
+}
+function Read-WslBackup {
+  $r = @{}
+  if (Test-Path -LiteralPath $wslBackup) { foreach ($p in (Get-Content -LiteralPath $wslBackup -Raw | ConvertFrom-Json).PSObject.Properties) { $r[$p.Name] = @{ owner = $p.Value.owner; sddl = $p.Value.sddl; package = [bool]$p.Value.package; status = $p.Value.status } } }
+  return $r
+}
+function Write-WslBackup($Rec) { New-Item -ItemType Directory -Force -Path (Split-Path $wslBackup) | Out-Null; [IO.File]::WriteAllText($wslBackup, ($Rec | ConvertTo-Json -Depth 4)) }
+function Set-ExecDeny([string]$Sid) {
+  $targets = @(Get-WslTargets); $rec = Read-WslBackup
+  # 1. The backup, for every target, before the first change.
+  foreach ($t in $targets) { if (-not $rec.ContainsKey($t.Path)) { $acl = Get-Acl -LiteralPath $t.Path; $rec[$t.Path] = @{ owner = $acl.Owner; sddl = $acl.GetSecurityDescriptorSddlForm('Owner,Group,Access'); package = $t.Package; status = 'saved' } } }
+  Write-WslBackup $rec
+  Write-Host "  original owner and ACL of $($targets.Count) WSL file(s) saved to $wslBackup"
+  # 2. The deny. System32 files must take it (else the run stops); a Store package file may be refused by Windows: recorded, the proof decides.
+  foreach ($t in $targets) {
+    $f = $t.Path
+    $rec[$f].status = 'changing'; Write-WslBackup $rec
+    try {
+      try { Invoke-Acl @($f, '/deny', "*${Sid}:(RX)", '/Q') }
       catch {
-        # Fall back: take ownership as Administrators, change the entry, give the file back to TrustedInstaller.
+        # Take ownership as Administrators, change the entry, give the file back to its owner.
         & takeown.exe /F $f /A | Out-Null
         Invoke-Acl @($f, '/grant', '*S-1-5-32-544:(RC,WDAC)', '/Q')
-        try { Invoke-Acl $act } finally { Invoke-Acl @($f, '/setowner', 'NT SERVICE\TrustedInstaller', '/Q') }
+        try { Invoke-Acl @($f, '/deny', "*${Sid}:(RX)", '/Q') } finally { Invoke-Acl @($f, '/setowner', $rec[$f].owner, '/Q') }
       }
+      $rec[$f].status = 'changed'; Write-Host "  CHANGED: denied execute for the account on $f (owner kept: $($rec[$f].owner))"
+    } catch {
+      if (-not $t.Package) { Write-WslBackup $rec; throw "could not deny execute on $f : $($_.Exception.Message)" }
+      $rec[$f].status = 'refused'; Write-Host "  REFUSED by Windows (recorded, the proof must show it cannot run): $f" -ForegroundColor Yellow
     }
+    Write-WslBackup $rec
   }
+}
+# Puts every recorded file back exactly as it was (owner and access list); a file that already matches is left alone.
+function Restore-ExecDeny {
+  if (-not (Test-Path -LiteralPath $wslBackup)) { Write-Host '  no WSL backup file: nothing to restore'; return }
+  $rec = Read-WslBackup; $left = 0
+  foreach ($f in @($rec.Keys)) {
+    if (-not (Test-Path -LiteralPath $f)) { Write-Host "  gone: $f"; continue }
+    $now = (Get-Acl -LiteralPath $f).GetSecurityDescriptorSddlForm('Owner,Group,Access')
+    if ($now -ceq $rec[$f].sddl) { Write-Host "  unchanged: $f"; continue }
+    try {
+      & takeown.exe /F $f /A | Out-Null
+      $a = Get-Acl -LiteralPath $f; $a.SetSecurityDescriptorSddlForm($rec[$f].sddl, 'Access'); Set-Acl -LiteralPath $f -AclObject $a
+      Invoke-Acl @($f, '/setowner', $rec[$f].owner, '/Q')
+      if ((Get-Acl -LiteralPath $f).GetSecurityDescriptorSddlForm('Owner,Group,Access') -ceq $rec[$f].sddl) { Write-Host "  RESTORED owner and ACL: $f" } else { $left++; Write-Host "  restored but not identical to the backup: $f" -ForegroundColor Yellow }
+    } catch { $left++; Write-Host "  FAILED to restore $f : $($_.Exception.Message)" -ForegroundColor Red }
+  }
+  if ($left) { throw "$left WSL file(s) not restored exactly; the backup stays in $wslBackup" }
+  [IO.File]::Delete($wslBackup)
 }
 
 # ---- The owner's local folder list (never in this repo) and the same denies as the test account. ----
@@ -145,7 +194,7 @@ function Remove-Exec {
   Apply "remove tasks $task, $proofTask" { foreach ($n in $task, $proofTask) { if (Get-ScheduledTask -TaskName $n -TaskPath '\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $n -TaskPath '\' -Confirm:$false } } }
   Set-CacheDeny $sid -Undo
   Set-KnownDeny $sid -Undo
-  Set-ExecDeny $sid -Undo
+  Apply 'restore the owner and ACL of the WSL files from the backup' { Restore-ExecDeny }
   Apply 'remove the logon rights' { foreach ($r in @('SeBatchLogonRight') + $denied) { try { & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $sid -Right $r -Remove } catch { } } } # throws for a right it never had
   Apply "remove the account $user" { Remove-LocalUser $user }
 }
@@ -206,8 +255,8 @@ try {
     New-ItemProperty -Path $hideKey -Name $user -Value 0 -PropertyType DWord -Force | Out-Null
     & (Join-Path $PSScriptRoot 'logon-right.ps1') -Sid $script:sid
   }
-  Apply 'deny cache, listed folders and the WSL programs' { Set-CacheDeny $script:sid; Set-KnownDeny $script:sid; Set-ExecDeny $script:sid }
-  if ($DryRun) { Write-Host '  [dry-run] would deny cache files, the owner''s listed folders and execute on wsl.exe, wslhost.exe, bash.exe' -ForegroundColor DarkGray }
+  Apply 'deny cache and listed folders' { Set-CacheDeny $script:sid; Set-KnownDeny $script:sid }
+  if ($DryRun) { Write-Host '  [dry-run] would deny cache files and the owner''s listed folders' -ForegroundColor DarkGray }
 
   Step "Folders in $base"
   Apply 'make app, in, out, work, setup' { foreach ($d in $base, $app, "$base\in", "$base\out", "$base\work", "$base\setup") { New-Item -ItemType Directory -Force -Path $d | Out-Null } }
@@ -220,6 +269,7 @@ try {
   Invoke-AclStep (@("$base\out", '/inheritance:r', '/grant:r') + $X + @("${S}:(RX,WD,AD)", "${S}:(OI)(CI)(IO)(M)", "${W}:(OI)(CI)RX", '/Q'))
   Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)RX", $own, '/Q'))   # passed.txt: admins write, the account reads
   Invoke-AclStep (@("$base\work", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)M", '/Q'))
+  Apply 'back up owner+ACL of the WSL files (System32 and Store package), then deny execute for the account' { Set-ExecDeny $script:sid }
   Apply 'copy the code into app' {
     foreach ($f in $appFiles) { Copy-Item -Force (Join-Path $PSScriptRoot $f) $app }
     [IO.File]::WriteAllText((Join-Path $app 'package.json'), '{"type":"module"}')
@@ -317,7 +367,10 @@ try {
   if ($Probes) { foreach ($l in [IO.File]::ReadAllLines($Probes)) { if ($l) { if (-not (Test-Path -LiteralPath ($l -replace '^(file|write)\|', ''))) { throw 'a path in -Probes does not exist' }; $list.Add($l) } } }
   # The Windows auto-logon password, and the programs it may not start.
   $list.Add('reg|SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon|DefaultPassword')
-  foreach ($f in $noRun) { if (Test-Path -LiteralPath $f) { $list.Add("exec|$f") } }
+  # WSL must not run at all (fail-closed: any success stops the install). The System32 stub, the Store package program, and bash.
+  $wslPkg = Get-WslPackageDir
+  $list.Add("wsl|stub|$(Join-Path $sys 'wsl.exe')|--status"); $list.Add("wsl|bash|$(Join-Path $sys 'bash.exe')|-c true")
+  if ($wslPkg -and (Test-Path -LiteralPath (Join-Path $wslPkg 'wsl.exe'))) { $list.Add("wsl|package|$(Join-Path $wslPkg 'wsl.exe')|--status") }
   # Ports. Everything anything listens on (except its own window), routers, private ranges, the owner's extra addresses, mail ports.
   $own = @(Get-NetIPAddress | Where-Object { "$($_.AddressState)" -eq 'Preferred' } | ForEach-Object IPAddress)
   foreach ($c in Get-NetTCPConnection -State Listen) {
@@ -344,12 +397,13 @@ try {
   } finally { [IO.File]::Delete($probe); try { Unregister-ScheduledTask -TaskName $proofTask -Confirm:$false } catch { } }
   $got = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]][IO.File]::ReadAllLines($out))
   $bad = @(foreach ($w in $want) {
-    $ok = if ($w.StartsWith('port|')) { $got.Contains("BLOCKED $w") } elseif ($w.StartsWith('reg|')) { $got.Contains("DENIED $w") -or $got.Contains("ABSENT $w") } else { $got.Contains("DENIED $w") }
+    $ok = if ($w.StartsWith('port|')) { $got.Contains("BLOCKED $w") } elseif ($w.StartsWith('wsl|')) { $got.Contains("WSL-FAILED $($w.Split('|')[1])") } elseif ($w.StartsWith('reg|')) { $got.Contains("DENIED $w") -or $got.Contains("ABSENT $w") } else { $got.Contains("DENIED $w") }
     if (-not $ok) { "not closed: $w" } }) +
     @(if (-not @($got | Where-Object { $_ -ieq "WHOAMI $env:COMPUTERNAME\$user" }).Count) { "missing: WHOAMI $env:COMPUTERNAME\$user" }) +
     @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED .', 'APP-READ-OK', 'WORK-OK', 'OUT-OK', 'OWN-OK', 'HTTPS-OK', 'WINDOW-OK', 'BITS-REFUSED', 'TASK-LOCKED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'BOARD-GITHUB-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } }) +
     @(if (-not ($got.Contains('TASKREG-DENIED') -or $got.Contains('TASKREG-CLEANED'))) { 'missing: TASKREG-DENIED (registering a scheduled task must fail or be cleaned)' }) +
     @(if ($ClaudeToken -and -not $got.Contains('TOKEN-OK')) { 'missing: TOKEN-OK' })
+  foreach ($g in $got) { if ($g -like 'WSL-WORKED *') { $bad += "WSL RAN as the sandbox account ($($g.Substring(11))): WSL2 traffic bypasses the network filters, so the task stays DISABLED" } }
   if ($DryRun -eq $false -and -not (Test-ExecNet $sid)) { $bad += 'network filters missing' }
   New-Item -ItemType Directory -Force -Path $evDir | Out-Null
   $ev = Join-Path $evDir "exec-account-proof-$(Get-Date -Format yyyyMMdd-HHmmss).txt"; Copy-Item -LiteralPath $out $ev
