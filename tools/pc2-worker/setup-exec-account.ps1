@@ -335,11 +335,19 @@ try {
       # PRIMARY: the sign-in runs in this console, so you see the browser flow; then the token is pasted at a hidden prompt.
       Write-Host '  claude setup-token runs now. Sign in, then copy the token it prints and paste it at the hidden prompt.'
       Start-Process -FilePath $ClaudeExe -ArgumentList 'setup-token' -NoNewWindow -Wait
-      $ss = Read-Host '  Paste the token (hidden)' -AsSecureString
-      $bstr = [IntPtr]::Zero
-      try { $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss); $cand = ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)).Trim() }
-      finally { if ($bstr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }; $ss.Dispose() }
-      if ($cand -match '^sk-ant-[A-Za-z0-9_-]{30,}$') { $tok = $cand }
+      # A complete setup-token is about 108 characters. PC1 2026-12-18: a paste split by a line break stored ~78 of them and every job
+      # then failed; a short one is refused here (length only, never the value) and asked for again, up to 3 times.
+      Write-Host '  Tip: maximise this window first so the token prints on ONE line; paste it once.'
+      for ($try = 1; $try -le 3 -and -not $tok; $try++) {
+        $ss = Read-Host '  Paste the token (hidden)' -AsSecureString
+        $bstr = [IntPtr]::Zero
+        try { $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss); $cand = ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)).Trim() }
+        finally { if ($bstr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }; $ss.Dispose() }
+        if ($cand -match '^sk-ant-[A-Za-z0-9_-]{30,}$' -and $cand.Length -ge 100) { $tok = $cand }
+        elseif ($cand -match '^sk-ant-') { $pastedLen = $cand.Length; Write-Host "  That token is incomplete ($pastedLen characters; a complete one is about 108). Paste it again on one line." -ForegroundColor Yellow }
+        else { break }   # not a token at all: the secondary path below
+        $cand = $null
+      }
       $cand = $null
       if (-not $tok) {
         # SECONDARY: take it from claude's own stdout (only stdout is captured; the console stays attached).
@@ -347,13 +355,14 @@ try {
         $raw = & $ClaudeExe setup-token
         $m = [regex]::Match((($raw | Out-String) -replace '\x1b\[[0-9;?]*[A-Za-z]', ''), 'sk-ant-[A-Za-z0-9_-]{30,}')
         $raw = $null
-        if ($m.Success) { $tok = $m.Value }
+        if ($m.Success -and $m.Value.Length -ge 100) { $tok = $m.Value }
       }
       if (-not $tok) { throw 'no Claude token was obtained' }
       # The child runs through a Windows logon of the interactive kind, so the interactive deny comes AFTER this step.
       $psi = New-Object System.Diagnostics.ProcessStartInfo
       $psi.FileName = Join-Path $sys 'WindowsPowerShell\v1.0\powershell.exe'
-      $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$app\exec-token-child.ps1`""
+      # -ClaudeExe: the child tests the stored token at once, as the account (TOKEN-CHECK; see exec-token-child.ps1).
+      $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$app\exec-token-child.ps1`" -ClaudeExe `"$app\claude.exe`""
       $psi.UserName = $user; $psi.Domain = $env:COMPUTERNAME; $psi.Password = $script:pw; $psi.LoadUserProfile = $true
       $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.WorkingDirectory = $env:SystemRoot
       Enable-LocalUser $user
@@ -361,10 +370,16 @@ try {
         $p = [System.Diagnostics.Process]::Start($psi)
         $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
         $p.StandardInput.WriteLine($tok); $p.StandardInput.Close(); $tok = $null
-        if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch { }; throw 'the token step did not finish in 2 minutes' }
+        if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch { }; throw 'the token step did not finish in 4 minutes' }
         if ($p.ExitCode -ne 0) { throw "the token step failed: $($e.Result.Trim())" }
-        $script:tokenFile = (($o.Result -split "`r?`n") | Where-Object { $_ -like 'TOKENFILE=*' } | Select-Object -Last 1) -replace '^TOKENFILE=', ''
+        $outLines = @($o.Result -split "`r?`n")
+        $script:tokenFile = ($outLines | Where-Object { $_ -like 'TOKENFILE=*' } | Select-Object -Last 1) -replace '^TOKENFILE=', ''
         if (-not $script:tokenFile) { throw 'the token step did not report where it stored the token' }
+        # The token must WORK, on the subscription, with paid extra usage off; anything else stops here and the task stays off.
+        $check = ($outLines | Where-Object { $_ -like 'TOKEN-CHECK *' } | Select-Object -Last 1)
+        if ($check -eq 'TOKEN-CHECK FAIL limit-reached') { throw 'the token check hit the subscription''s usage limit, so the token could not be proven and was not kept: after the limit resets, run again with -ClaudeToken (no need to revoke it).' }
+        if ($check -ne 'TOKEN-CHECK OK') { throw "the token check failed: $(if ($check) { $check.Substring(12) } else { 'no answer' }). Revoke this token at claude.ai/settings/claude-code and run again with -ClaudeToken." }
+        Write-Host '  TOKEN-CHECK OK: the token works, as the account, on the subscription, with paid extra usage off.' -ForegroundColor Green
       } finally { $tok = $null; Disable-LocalUser $user }
     }
     $done.Add('Claude token stored for the account')
