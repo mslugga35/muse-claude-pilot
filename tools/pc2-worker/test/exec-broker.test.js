@@ -468,7 +468,7 @@ async function withEnv(home, fn) {
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try { await fn(); } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
 }
-function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready', sandboxStats = { tools: { Write: 2 }, claudeSeconds: 25 }, sandboxUsage = { status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, apiKeySource: 'none' } } = {}) {
+function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready', sandboxStats = { tools: { Write: 2 }, claudeSeconds: 25 }, sandboxReason = 'x', sandboxUsage = { status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, apiKeySource: 'none' } } = {}) {
   const home = tmp(); const base = sandbox();
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config));
   const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] write the report', details: 'Write a short report.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
@@ -487,7 +487,7 @@ function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', he
     if (exe === 'schtasks') {
       if (args[0] === '/Query') { if (!health) throw new Error('no such task'); return `Status: ${sandboxState()}\r\n`; }
       const j = JSON.parse(fs.readFileSync(path.join(base, 'in', ID, 'job.json'), 'utf8')); jobs.push(j);
-      answer(base, { taskId: ID, nonce: j.nonce, runStartedAt: new Date().toISOString(), status: sandboxStatus, reason: sandboxStatus === 'DONE' ? '' : 'x', seconds: 30, files: ['report.md'], hasPatch: false, ...(sandboxStats ? { stats: sandboxStats } : {}), ...(sandboxUsage ? { usage: sandboxUsage } : {}) }, { summary: 'Report written.', files: { 'report.md': '# Report' } });
+      answer(base, { taskId: ID, nonce: j.nonce, runStartedAt: new Date().toISOString(), status: sandboxStatus, reason: sandboxStatus === 'DONE' ? '' : sandboxReason, seconds: 30, files: ['report.md'], hasPatch: false, ...(sandboxStats ? { stats: sandboxStats } : {}), ...(sandboxUsage ? { usage: sandboxUsage } : {}) }, { summary: 'Report written.', files: { 'report.md': '# Report' } });
       return '';
     }
     return args.includes('rev-parse') ? `${SHA}\n` : '';
@@ -906,7 +906,7 @@ test('L6: no exec run is longer than 45 min, even when handed a longer limit', a
 // nothing billed: the billing reading is left alone. A result where Claude ran but sent no usage still turns billing 'unknown'.
 test('exec billing merge: no stats (Claude never started) leaves billing alone; stats without usage = unknown', async () => {
   const before = (g) => { const s = g.state(); return s.limits && s.limits.billing; };
-  const gate = rig({ sandboxStatus: 'ERROR', sandboxStats: null, sandboxUsage: null });
+  const gate = rig({ sandboxStatus: 'ERROR', sandboxStats: null, sandboxUsage: null, sandboxReason: 'start gate: wsl' });
   await withEnv(gate.home, async () => {
     await gate.check();
     assert.equal(gate.jobs.length, 1, 'the job ran');
@@ -917,4 +917,14 @@ test('exec billing merge: no stats (Claude never started) leaves billing alone; 
     await ran.check();
     assert.equal(before(ran), 'unknown', 'Claude ran but reported no usage: unknown (tighten-only)');
   });
+  // Review of #103: early runner returns AFTER Claude ran (LEFTOVERS, unsafe folder...) carry usage but no stats; a job could trigger one on
+  // purpose. Only the start-gate refusal with no stats AND no usage is skipped; everything else is merged.
+  const hidden = rig({ sandboxStatus: 'ERROR', sandboxStats: null, sandboxReason: 'LEFTOVERS', sandboxUsage: { status: 'allowed', overageStatus: 'allowed', isUsingOverage: true, apiKeySource: 'none' } });
+  await withEnv(hidden.home, async () => {
+    await hidden.check();
+    const l = hidden.state().limits;
+    assert.equal(l.billing, 'on', 'paid use reported on an early return is merged'); assert.ok(l.billingSticky, 'and is sticky');
+  });
+  const noUsage = rig({ sandboxStatus: 'ERROR', sandboxStats: null, sandboxUsage: null, sandboxReason: 'unsafe folder' });
+  await withEnv(noUsage.home, async () => { await noUsage.check(); assert.equal(before(noUsage), 'unknown', 'no stats, no usage, not a start-gate refusal: unknown'); });
 });

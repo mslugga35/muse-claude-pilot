@@ -482,7 +482,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
     log('EXEC_RETRY_LATER', { taskId, status, released: unassigned });
   }
   step(`ended ${status}`);
-  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: checked ? !!checked.stats : null };
+  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || '')) ? false : (checked ? true : null) };
 }
 
 /**
