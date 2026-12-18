@@ -399,15 +399,15 @@ test('N1: a sandbox report of ACTUAL paid or API use is sticky: no probe clears 
   fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify({ ...empty(), limits: mergeExecUsage(offReading(T0), execUsage({ ...OFF_INFO, isUsingOverage: true, apiKeySource: 'none' }), T0) }));
   for (const m of [1, 200, 600]) assert.equal((await r.check(at(m))).outcome, 'OVERAGE_GUARD');
   assert.deepEqual([r.probes.length, r.runs.length], [0, 0]);
-  // A sandbox 'unknown' (missing fields, other reason): probed, at most every 3 h.
+  // A sandbox 'unknown' (missing fields, other reason): probed, at most every untrustedProbeMinutes (30; was 3 h, which froze all work).
   const unk = mergeExecUsage(offReading(T0), execUsage({ ...OFF_INFO, overageDisabledReason: 'other_reason', apiKeySource: 'none' }), T0);
   const d = decideRun({ now: at(1), openRows: [task('a1')], state: { ...empty(), limits: unk } });
-  assert.deepEqual([unk.billing, unk.billingSource, unk.billingSticky, d.reason, d.untrusted, d.probe, d.probeMinMinutes], ['unknown', 'exec', undefined, 'BILLING_UNKNOWN', true, true, 180]);
+  assert.deepEqual([unk.billing, unk.billingSource, unk.billingSticky, d.reason, d.untrusted, d.probe, d.probeMinMinutes], ['unknown', 'exec', undefined, 'BILLING_UNKNOWN', true, true, 30]);
   const r2 = rig({ probe: () => OFF_STREAM });
-  fs.writeFileSync(path.join(r2.home, 'state.json'), JSON.stringify({ ...empty(), limits: unk, billingProbeAt: iso(at(-60)) }));
-  assert.equal((await r2.check(at(1))).outcome, 'BILLING_UNKNOWN', 'probed an hour ago: not again within 3 h');
+  fs.writeFileSync(path.join(r2.home, 'state.json'), JSON.stringify({ ...empty(), limits: unk, billingProbeAt: iso(at(-10)) }));
+  assert.equal((await r2.check(at(1))).outcome, 'BILLING_UNKNOWN', 'probed 11 min ago: not again within 30 min');
   assert.equal(r2.probes.length, 0);
-  assert.equal((await r2.check(at(121))).outcome, 'EXITED_OK', '3 h after the last probe: a trusted off clears it');
+  assert.equal((await r2.check(at(21))).outcome, 'EXITED_OK', '31 min after the last probe: a trusted off clears it');
   assert.equal(r2.probes.length, 1);
 });
 

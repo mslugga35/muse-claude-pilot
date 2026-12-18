@@ -89,7 +89,9 @@ export const WORKER_DEFAULTS = Object.freeze({
   // this worker's own Claude said extra usage is off within this many minutes; unknown or older = stop (fail closed) until a billing probe.
   billingMaxAgeMinutes: 60,
   billingProbeMinMinutes: 30, // at most one billing probe this often, and only with work waiting
-  untrustedProbeMinutes: 180, // billing 'unknown' only the sandbox reported: a trusted probe may clear it at most this often (M4, N1)
+  // billing 'unknown' only the sandbox reported: a trusted probe may clear it at most this often (M4, N1). 30, not 180 (PC1 2026-12-18:
+  // a sandbox run that died without a usage report froze ALL work 3 h; the probe is one tiny subscription call, only with work waiting).
+  untrustedProbeMinutes: 30,
   maxLimitedInARow: 3, // N2: LIMITED outcomes in a row per task; the next one counts as a normal failure
 });
 
