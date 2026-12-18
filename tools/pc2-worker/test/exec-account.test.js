@@ -610,3 +610,61 @@ test('start gate end to end: a real two-target wsl-targets.json gives a good ver
   assert.match(r.stdout, /^LINES 8\s*$/m, `com + appid + 2 n1 + 2 targets x (program + copy): ${r.stdout}`);
   assert.match(r.stdout, /^USABLE False\s*$/m, r.stdout);
 });
+
+// PC1 2026-12-18: a token pasted across a line break was stored cut in two (~78 of ~108 characters); the sandbox then failed every job
+// after 6 s and nobody could tell for 6 h. Setup now refuses a short token and TESTS the stored one at once, as the account.
+const tokenVerdict = (lines, exit = 0) => {
+  const script = [`. '${path.join(dir, 'exec-token-child.ps1')}' -ClaudeExe ''`,
+    `$l = @(Get-Content -LiteralPath $env:LINES_FILE)`, `'VERDICT ' + (Get-TokenCheckVerdict $l ${exit})`].join('\n');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-')), 'lines.txt'); fs.writeFileSync(f, lines.map((o) => JSON.stringify(o)).join('\n'));
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { env: { ...process.env, LINES_FILE: f }, encoding: 'utf8' });
+  fs.rmSync(path.dirname(f), { recursive: true, force: true });
+  return (/^VERDICT (.+)$/m.exec(r.stdout) || [])[1]?.trim() || `ERR ${r.stderr}`;
+};
+const INIT = { type: 'system', subtype: 'init', apiKeySource: 'none' };
+const OFF = { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false } };
+const RESULT = { type: 'result', subtype: 'success', is_error: false, result: 'OK' };
+const winPs = process.platform === 'win32' && spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0']).status === 0;
+
+test('token check verdict: OK only for a working call on the subscription with extra usage off (Windows PowerShell 5.1)', { skip: winPs ? false : 'needs Windows PowerShell 5.1' }, () => {
+  assert.equal(tokenVerdict([INIT, OFF, RESULT]), 'OK');
+  assert.equal(tokenVerdict([INIT, OFF, { ...RESULT, is_error: true, subtype: 'error_during_execution' }]), 'FAIL auth-or-call', 'a cut token: the call fails');
+  assert.equal(tokenVerdict([INIT, OFF, RESULT], 1), 'FAIL auth-or-call');
+  assert.equal(tokenVerdict([{ ...INIT, apiKeySource: 'ANTHROPIC_API_KEY' }, OFF, RESULT]), 'FAIL api-billing');
+  assert.equal(tokenVerdict([OFF, RESULT]), 'FAIL api-billing', 'no init = not proven subscription');
+  assert.equal(tokenVerdict([INIT, { type: 'rate_limit_event', rate_limit_info: { ...OFF.rate_limit_info, overageStatus: 'allowed' } }, RESULT]), 'FAIL extra-usage');
+  assert.equal(tokenVerdict([INIT, { type: 'rate_limit_event', rate_limit_info: { ...OFF.rate_limit_info, isUsingOverage: true } }, RESULT]), 'FAIL extra-usage');
+  assert.equal(tokenVerdict([INIT, { type: 'rate_limit_event', rate_limit_info: { ...OFF.rate_limit_info, overageDisabledReason: 'out_of_credits' } }, RESULT]), 'FAIL unknown-billing');
+  assert.equal(tokenVerdict([INIT, RESULT]), 'FAIL unknown-billing', 'no usage event');
+  assert.equal(tokenVerdict([INIT, OFF]), 'FAIL no-result');
+});
+
+test('token check call: a fake claude sees ONLY the token and private folders (no API key), and gets the probe arguments (Windows PowerShell 5.1)', { skip: winPs ? false : 'needs Windows PowerShell 5.1' }, () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'tcall-'));
+  const report = path.join(work, 'seen.json').replace(/\\/g, '/');
+  const lines = [INIT, OFF, RESULT].map((o) => JSON.stringify(o));
+  fs.writeFileSync(path.join(work, 'fake.js'), [`const fs = require('fs');`,
+    `fs.writeFileSync(${JSON.stringify(report)}, JSON.stringify({ env: Object.keys(process.env), token: process.env.CLAUDE_CODE_OAUTH_TOKEN, args: process.argv.slice(2) }));`,
+    `process.stdout.write(${JSON.stringify(lines.join('\n') + '\n')});`].join('\n'));
+  fs.writeFileSync(path.join(work, 'claude.cmd'), `@"${process.execPath}" "%~dp0fake.js" %*\r\n`);
+  const script = [`. '${path.join(dir, 'exec-token-child.ps1')}' -ClaudeExe ''`, `'VERDICT ' + (Invoke-TokenCheck '${path.join(work, 'claude.cmd')}' 'sk-ant-oat01-${'x'.repeat(95)}')`].join('\n');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+    { env: { ...process.env, ANTHROPIC_API_KEY: 'stray', ANTHROPIC_AUTH_TOKEN: 'stray', CLAUDE_CODE_USE_BEDROCK: '1', LOCALAPPDATA: work }, encoding: 'utf8' });
+  assert.match(r.stdout, /^VERDICT OK\s*$/m, r.stdout + r.stderr);
+  const seen = JSON.parse(fs.readFileSync(path.join(work, 'seen.json'), 'utf8'));
+  fs.rmSync(work, { recursive: true, force: true });
+  for (const k of seen.env) assert.doesNotMatch(k, /^(ANTHROPIC_|CLAUDE_CODE_USE_|AWS_)/i, `the check call inherited ${k}`);
+  assert.equal(seen.token, `sk-ant-oat01-${'x'.repeat(95)}`);
+  assert.deepEqual(seen.args.slice(0, 2), ['-p', 'Reply with the single word OK.']);
+  for (const a of ['--max-turns', '--tools', '--setting-sources', '--strict-mcp-config', '--max-budget-usd']) assert.ok(seen.args.includes(a), a);
+  assert.equal(seen.args[seen.args.indexOf('--max-budget-usd') + 1], '0.05');
+});
+
+test('setup: a short pasted token is refused and asked again; the stored token must pass TOKEN-CHECK OK or setup stops', () => {
+  assert.match(SC, /\$cand\.Length -ge 100\) \{ \$tok = \$cand \}/);
+  assert.match(SC, /for \(\$try = 1; \$try -le 3 -and -not \$tok; \$try\+\+\)/);
+  assert.match(SC, /exec-token-child\.ps1`" -ClaudeExe `"\$app\\claude\.exe`"/);
+  assert.match(SC, /if \(\$check -ne 'TOKEN-CHECK OK'\) \{ throw/);
+  assert.match(code(CHILD), /if \(\$v\.Length -lt 100\) \{ throw/);
+  assert.match(code(CHILD), /\$psi\.EnvironmentVariables\.Clear\(\)/);
+});
