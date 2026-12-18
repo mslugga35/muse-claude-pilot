@@ -1,3 +1,4 @@
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { resolveProfile } from '../lib.js';
-import { checkOnce, cpuPercent } from '../worker.js';
+import { checkOnce as checkOnceGated, cpuPercent } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 
 const GB = 1024 ** 3;
 const task = { id: 'a1', title: 't', status: 'open', by: 'you', via: 'Claude', for: 'Claude Code PC1', created_at: '2026-12-04T10:00:00Z' };

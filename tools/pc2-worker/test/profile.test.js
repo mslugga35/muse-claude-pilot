@@ -1,11 +1,14 @@
+import { billed, probed, offReading } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 os.freemem = () => 8 * 1024 ** 3;
-import { MACHINE_PROFILES, WORKER_DEFAULTS as D, resolveProfile, harnessTasks, decideRun } from '../lib.js';
-import { checkOnce, readProfile } from '../worker.js';
+import { MACHINE_PROFILES, WORKER_DEFAULTS as D, resolveProfile, harnessTasks, decideRun as decideRunGated } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
+import { checkOnce as checkOnceGated, readProfile } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 
 const NOON = new Date('2026-11-25T17:00:00Z');
 const task = (id, forName) => ({ id, status: 'open', by: 'you', via: 'Muse', for: forName, title: `t ${id}`, created_at: '2026-11-24T10:00:00Z' });
@@ -52,15 +55,17 @@ test('readProfile: missing file = PC2; profile.json picks PC1; garbage or unknow
 });
 
 test('checkOnce with the PC1 profile ignores PC2 tasks; config.json cannot override the profile', async () => {
-  const h = tmp(); const env = { CROSSWALK_POLLER_KEY: 'k' };
+  // A dry run never spends a billing probe: these homes start with a fresh trusted "extra usage off" reading, so the profile decides.
+  const billedHome = (d = tmp()) => { fs.writeFileSync(path.join(d, 'state.json'), JSON.stringify({ runs: [], attempts: {}, limits: offReading(NOON) })); return d; };
+  const h = billedHome(); const env = { CROSSWALK_POLLER_KEY: 'k' };
   const readTasks = async () => [task('a1', 'Pilot Harness (Claude Code PC2)'), task('b2', 'Claude')];
   const r = await checkOnce({ cpuImpl: async () => 10, home: h, now: NOON, env, readTasks, dryRun: true, profile: MACHINE_PROFILES.PC1 });
   assert.notEqual(r.outcome, 'DRY_RUN_WOULD_RUN');
-  const r2 = await checkOnce({ cpuImpl: async () => 10, home: tmp(), now: NOON, env, readTasks: async () => [task('z9', 'Claude Code PC1')], dryRun: true, profile: MACHINE_PROFILES.PC1 });
+  const r2 = await checkOnce({ cpuImpl: async () => 10, home: billedHome(), now: NOON, env, readTasks: async () => [task('z9', 'Claude Code PC1')], dryRun: true, profile: MACHINE_PROFILES.PC1 });
   assert.equal(r2.outcome, 'DRY_RUN_WOULD_RUN'); assert.equal(r2.taskId, 'z9');
   const h2 = tmp(); fs.writeFileSync(path.join(h2, 'config.json'), JSON.stringify({ harnessNames: ['claude'] }));
   await assert.rejects(checkOnce({ cpuImpl: async () => 10, home: h2, now: NOON, env, readTasks, profile: MACHINE_PROFILES.PC1 }), /may not set harnessNames/);
-  const h3 = tmp(); fs.writeFileSync(path.join(h3, 'config.json'), JSON.stringify({ machine: 'PC2', idleCheckPerDay: true }));
+  const h3 = billedHome(); fs.writeFileSync(path.join(h3, 'config.json'), JSON.stringify({ machine: 'PC2', idleCheckPerDay: true }));
   const r3 = await checkOnce({ cpuImpl: async () => 10, home: h3, now: NOON, env, readTasks: async () => [], dryRun: true, profile: MACHINE_PROFILES.PC1 });
   assert.notEqual(r3.outcome, 'DRY_RUN_WOULD_RUN', 'profile wins over config.json');
 });

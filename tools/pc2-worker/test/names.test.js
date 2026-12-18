@@ -1,3 +1,4 @@
+import { billed, probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,8 +7,10 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 os.freemem = () => 8 * 1024 ** 3;
 import { NAMES, matchName } from '../names.js';
-import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, refusedTasks, elsewhereTasks, boardSkip, HARNESS_NUMBERS, decideRun, runPrompt } from '../lib.js';
-import { checkOnce } from '../worker.js';
+import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, refusedTasks, elsewhereTasks, boardSkip, HARNESS_NUMBERS, decideRun as decideRunGated, runPrompt } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
+import { checkOnce as checkOnceGated } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 
 const PC1 = { ...D, ...MACHINE_PROFILES.PC1 }; const PC2 = { ...D, ...MACHINE_PROFILES.PC2 };
 const NOON = new Date('2026-11-25T17:00:00Z');

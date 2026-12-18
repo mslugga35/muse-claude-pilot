@@ -19,7 +19,7 @@ import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, write
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -426,8 +426,10 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
   return { sent, left };
 }
 
-export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {} } = {}) {
+export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {}, probeImpl = (o) => billingProbe({ ...o, spawnImpl }), claudeConfigDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude') } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
+  // "now" moved on by the real time this check has taken: the time a usage reading was observed (now is injected in tests).
+  const t0 = Date.now(); const clockNow = () => new Date(+now + Math.max(0, Date.now() - t0));
   let cfg = loadCfg(home, profile, env);
   const ex = { prepare: prepareExec, run: runExec, health: execHealth, tool: gitTool, pollMs: 5000, approvals: exportApprovals,
     // apply's folder is the sibling of the read-only config folder (C:\ProgramData\MuseOps\<PC> -> <PC>-apply); none without a dedicated identity,
@@ -553,7 +555,33 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // A task whose result is waiting in the outbox is never picked again: its delivery is retried, its work is not redone.
     const pend = cfg.reviewOnly ? new Set([...pendingOutbox(home), ...pendingOutbox(home, execOutboxDir(home))]) : new Set();
     if (pend.size) { const held = openRows.filter((t) => pend.has(t?.id)).map((t) => t.id); openRows = openRows.filter((t) => !pend.has(t?.id)); if (held.length) log(home, 'OUTBOX_HOLD', { tasks: held }); }
-    const d = decideRun({ now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg });
+    const decideArgs = { now, openRows, state, running, paused, boardRows, freeMemoryMB: freeMemImpl() / 1048576, cfg };
+    let d = decideRun(decideArgs);
+    // H1d preflight: before this worker launches its own Claude (a probe, a review or dev run; the exec sandbox has its own account), its
+    // user settings and the --settings file must not switch Claude to API billing. Read every check, nothing persisted: fixed = runs again.
+    const ownClaude = (x) => x.probe || (x.action === 'RUN' && !isExecTask(openRows.find((t) => t?.id === x.taskId), cfg));
+    if (ownClaude(d) && !running && !paused) {
+      const why = billingConfigProblem([...claudeSettingsFiles(claudeConfigDir), path.join(home, 'isolation-settings.json')]);
+      if (why) { log(home, 'BILLING_CONFIG_UNSAFE', { why }); d = { action: 'SKIP', reason: 'API_BILLING', open: d.open }; }
+    }
+    // Billing probe (owner 2026-12-18: subscription only). Only when the one thing between a waiting task and a run is an unknown or stale
+    // billing state, or a stop only the sandbox reported (d.probe); never idle, never during a limit pause (that reason comes first), at most
+    // once per d.probeMinMinutes. A probe time in the future counts as just probed (L1).
+    if (d.probe && !running && !paused && !dryRun) {
+      const age = +now - Date.parse(state.billingProbeAt || '');
+      // N4: a stored time more than one interval in the future is invalid (probe allowed); within one interval it counts as just probed.
+      const every = (d.probeMinMinutes ?? cfg.billingProbeMinMinutes) * 60000;
+      if (Number.isNaN(age) || age >= every || age < -every) {
+        state.billingProbeAt = now.toISOString();
+        let text = ''; try { text = String(await probeImpl({ cfg, home, now }) || ''); } catch { text = ''; }
+        const reading = readingFromStream(text, clockNow());
+        if (reading) { state.limits = afterTrustedRun(state.limits, reading, clockNow()); log(home, 'BILLING_PROBE', { billing: state.limits.billing, status: reading.status, apiKeySource: reading.apiKeySource, overageReason: reading.overageReason }); } else log(home, 'BILLING_PROBE_FAILED', { reason: d.reason });
+        // H2: the probe itself was refused with no usable reset time: wait 5 h instead of probing again and again.
+        if (limitFailure({ text, reading, now: clockNow() })) { state.limits = pauseUntil(state.limits, +clockNow() + LIMIT_FALLBACK_MS); log(home, 'BILLING_PROBE_LIMITED', {}); }
+        saveState(home, state);
+        d = decideRun(decideArgs);
+      }
+    }
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
@@ -637,8 +665,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const notices = cfg.reviewOnly && row ? runNotices({ board: roleBoard, role: isExec ? 'exec' : '', home, machine: profile.machine, taskId: d.taskId, startedAt: Date.now(), everyMs: cfg.progressMinutes * 60000 }) : null;
     // Posted first, but a slow board may hold the work up by 5 seconds at most.
     await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run${isExec ? ' (role exec)' : ''}. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
+    const limitedStreak = Number(state.limitedStreak?.[d.taskId]) || 0; // N2: LIMITED outcomes of this task in a row
     const res = isExec ? await ex.run({ home, base: cfg.exec.base, exec: cfg.exec, machine: profile.machine, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, task: row, prep,
-      priorFailures: consecutiveFailures({ runs: (state.runs || []).filter((r) => r.taskId === d.taskId) }, d.taskId, now, cfg), unassigned: isUnassigned(row), board: execBoard, publish: devImpl.publish, run: ex.tool,
+      allowLimited: limitedStreak < cfg.maxLimitedInARow, priorFailures: consecutiveFailures({ runs: (state.runs || []).filter((r) => r.taskId === d.taskId) }, d.taskId, now, cfg), unassigned: isUnassigned(row), board: execBoard, publish: devImpl.publish, run: ex.tool,
       pollMs: ex.pollMs, sleep: ex.sleep, clock: ex.clock, log: (e, data) => log(home, e, data) }) : await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken, held,
       onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
@@ -647,21 +676,44 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const cleaned = res.pid ? await cleanupImpl(res.pid, res.startedAt) : 0;
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
     const s2 = loadState(home);
-    // Stopped to give the owner his memory back: not a failed try, so no retry delay (the daily per-task cap still applies).
-    if (res.outcome === 'STOPPED_LOW_MEMORY' || res.outcome === 'EXEC_BUSY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
+    // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage status). A review run
+    // is this worker's own Claude: a TRUSTED reading, kept as the latest (billing 'off' refreshes billingOffAt; 'on' or 'unknown' stops further
+    // runs). An exec run reports through the sandbox: merged tighten-only (mergeExecUsage). No output = the old reading ages out (BILLING_STALE).
+    let reading = null; let runText = ''; if (!isExec) try { runText = fs.readFileSync(res.outFile, 'utf8'); reading = readingFromStream(runText, clockNow()); } catch { /* no output */ }
+    // The subscription limit was reached during a review run that then failed: not a failure of the task (no failure streak, no breaker, no
+    // backoff). The next check waits for the reset (LIMIT_PAUSE) instead of retrying.
+    // H2: the same when the run failed with a limit message, or a refusal without a usable reset time: a conservative 5 h pause.
+    let fallbackPause = false;
+    if (!isExec && res.outcome === 'EXITED_ERROR' && reading && usageGate(reading, clockNow(), cfg)?.reason === 'LIMIT_PAUSE') res.outcome = 'LIMITED';
+    else if (!isExec && res.outcome === 'EXITED_ERROR' && limitFailure({ text: runText, reading, now: clockNow(), errored: true })) { res.outcome = 'LIMITED'; fallbackPause = true; }
+    // N2: at most maxLimitedInARow LIMITED outcomes in a row per task; the next one counts as a normal failure (the exec broker got allowLimited).
+    if (res.outcome === 'LIMITED' && limitedStreak >= cfg.maxLimitedInARow) { res.outcome = 'EXITED_ERROR'; fallbackPause = false; log(home, 'LIMITED_CAP', { taskId: d.taskId, inARow: limitedStreak }); }
+    // Stopped to give the owner his memory back, or by the subscription limit: not a failed try, so no retry delay (the daily per-task cap still applies).
+    if (['STOPPED_LOW_MEMORY', 'EXEC_BUSY', 'EXEC_LIMITED', 'LIMITED'].includes(res.outcome)) { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
     if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...(isExec ? { role: 'exec', execStatus: res.status, finished: res.finished, ...(res.outbox ? { execOutbox: res.outbox, outboxWritten: !!res.outboxWritten, execLinks: { patch: res.links?.patch, results: res.links?.results } } : {}) } : runStats(res.outFile)) });
-    // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff).
-    if (res.outcome === 'EXEC_BUSY' && last && last.taskId === d.taskId) s2.runs.pop();
+    // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff). A limited exec run is taken back the same way.
+    if ((res.outcome === 'EXEC_BUSY' || res.outcome === 'EXEC_LIMITED') && last && last.taskId === d.taskId) s2.runs.pop();
     if (isExec && res.outbox && !res.outboxWritten) log(home, 'EXEC_UNDELIVERED', { taskId: d.taskId, status: res.outbox, note: 'result published but its board entry could not be written; the task is held, never re-run' });
-    // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage
-    // status). Keep the latest: the next check pauses on a refusal until the reset, and never runs with extra usage on.
-    let reading = null; try { reading = readingFromStream(fs.readFileSync(res.outFile, 'utf8')); } catch { /* no output */ }
     // Weekly utilization before/after this one run (same window only): feeds the pace governor's per-run cost estimate.
     const u7 = (l) => (l && l.windows && l.windows.seven_day && Number.isFinite(l.windows.seven_day.utilization) ? l.windows.seven_day : null);
     const before = u7(s2.limits); const after = u7(reading);
     if (last && before && after && toMs(before.resetsAt) === toMs(after.resetsAt)) Object.assign(last, { utilBefore: before.utilization, utilAfter: after.utilization });
-    if (reading) s2.limits = reading;
+    // H1b: a trusted run without a usage event or without its init apiKeySource leaves billing unknown (no run before a trusted probe).
+    if (!isExec && res.outFile) s2.limits = afterTrustedRun(s2.limits, reading, clockNow());
+    if (fallbackPause) s2.limits = pauseUntil(s2.limits, +clockNow() + LIMIT_FALLBACK_MS);
+    // A busy sandbox ran no Claude, so it reported nothing. Any other exec outcome is merged: missing or invalid usage = billing unknown.
+    const wasSticky = !!s2.limits?.billingSticky;
+    if (isExec && res.outcome !== 'EXEC_BUSY') s2.limits = mergeExecUsage(s2.limits, res.usage, clockNow());
+    // N1: the sandbox showed actual paid or API use: no probe clears that, only the owner (field names only, never values).
+    if (isExec && s2.limits?.billingSticky && !wasSticky) log(home, 'EXEC_BILLING_STICKY', { taskId: d.taskId, fields: s2.limits.billingSticky });
+    if (res.outcome !== 'EXEC_BUSY') {
+      const streaks = { ...(s2.limitedStreak || {}) };
+      if (res.outcome === 'LIMITED' || res.outcome === 'EXEC_LIMITED') streaks[d.taskId] = limitedStreak + 1; else delete streaks[d.taskId];
+      s2.limitedStreak = streaks;
+    }
+    // EXEC_LIMITED: wait until the reset the broker found, at most 5 h ahead (an untrusted pause, M4); a refusal without a usable reset gives 5 h.
+    if (isExec && res.outcome === 'EXEC_LIMITED') { const cap = +clockNow() + LIMIT_FALLBACK_MS; const u = Date.parse(res.until); s2.limits = pauseUntil(s2.limits, Number.isFinite(u) ? Math.min(u, cap) : cap); }
     saveState(home, s2);
     if (dev && res.outcome === 'EXITED_OK') {
       let r; try { r = await devImpl.publish({ clone: dev.clone, taskId: d.taskId, repo: dev.repo, title: dev.title }); } catch (e) { r = { refused: String(e.message).slice(0, 80) }; }
@@ -682,7 +734,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     const endState = await notices?.ended(res);
     // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
     if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
-    log(home, 'RUN_END', { taskId: d.taskId, ...(isExec ? { role: 'exec', execStatus: res.status } : {}), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage } : null });
+    log(home, 'RUN_END', { taskId: d.taskId, ...(isExec ? { role: 'exec', execStatus: res.status } : {}), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage, billing: reading.billing, apiKeySource: reading.apiKeySource, overageReason: reading.overageReason } : isExec ? { billing: s2.limits?.billing, status: s2.limits?.status } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
     if (lock) lock(); // acquireLock returns its release function
@@ -747,6 +799,66 @@ export function claudeExe(cfg) {
   if (cfg.claudePath) return cfg.claudePath;
   const exe = path.join(process.env.APPDATA || '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
   return fs.existsSync(exe) ? exe : 'claude';
+}
+
+/**
+ * Billing probe (owner 2026-12-18): the smallest possible call of this worker's own Claude, only to read its rate_limit_event (is paid extra
+ * usage off?). No tools, no MCP, no settings files, one turn, a 5-cent budget cap, 120 s. Same environment scrub as a review run: no board key
+ * reaches it. Resolves with the stream text ('' on any failure); the caller parses it and never logs it.
+ */
+/**
+ * Owner rule 2026-12-18: Claude runs on the subscription ONLY. Claude Code prefers an API key / auth token / cloud provider over
+ * CLAUDE_CODE_OAUTH_TOKEN (authentication precedence; in -p mode a present key is always used), so every Claude launch of this worker
+ * removes them: a stray variable can never switch a run to separately billed API usage.
+ */
+export const API_BILLING_VARS = /^(ANTHROPIC_|CLAUDE_CODE_USE_|AWS_|GOOGLE_APPLICATION_CREDENTIALS$|AZURE_)/i; // prefix deny (L2); CLAUDE_CODE_OAUTH_TOKEN is kept
+export function subscriptionOnly(env) { for (const k of Object.keys(env)) if (API_BILLING_VARS.test(k)) delete env[k]; return env; }
+/**
+ * H1c: the settings choices every Claude launch of this worker makes, shared by the review / dev run builder and the billing probe, so the
+ * probe measures the configuration the runs use. Always an explicit --setting-sources user (never project or local settings, also without
+ * a dedicated identity, H1d), the isolation --settings file, and for a dedicated identity --strict-mcp-config (its board MCP config is added
+ * by the run builder only).
+ */
+export function launchSettingsArgs({ settingsFile, dedicated = !!process.env.CROSSWALK_WORKER_KEY }) {
+  return ['--settings', settingsFile, '--setting-sources', 'user', ...(dedicated ? ['--strict-mcp-config'] : [])];
+}
+export function probeArgs({ settingsFile, dedicated = !!process.env.CROSSWALK_WORKER_KEY }) {
+  return ['-p', 'Reply with the single word OK.', '--max-turns', '1', '--tools', '', ...launchSettingsArgs({ settingsFile, dedicated }),
+    '--max-budget-usd', '0.05', '--output-format', 'stream-json', '--verbose'];
+}
+/** The worker user's own Claude settings files (H1d preflight). */
+export const claudeSettingsFiles = (dir) => [path.join(dir, 'settings.json'), path.join(dir, 'settings.local.json')];
+/**
+ * H1d: '' when no settings file can switch Claude to API billing, else fixed words naming the key (never a value). A file that exists but
+ * cannot be read or parsed fails closed. Checked: apiKeyHelper, forceLoginMethod other than 'claudeai', env keys matching API_BILLING_VARS.
+ */
+export function billingConfigProblem(files) {
+  for (const f of files) {
+    const name = path.basename(f);
+    let raw; try { raw = fs.readFileSync(f, 'utf8'); } catch (e) { if (e.code === 'ENOENT') continue; return `${name} unreadable`; }
+    let o; try { o = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch { return `${name} not valid JSON`; }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) continue;
+    if (Object.hasOwn(o, 'apiKeyHelper')) return `apiKeyHelper in ${name}`;
+    if (Object.hasOwn(o, 'forceLoginMethod') && o.forceLoginMethod !== 'claudeai') return `forceLoginMethod in ${name}`;
+    const bad = o.env && typeof o.env === 'object' ? Object.keys(o.env).filter((k) => API_BILLING_VARS.test(k)) : [];
+    if (bad.length) return `env ${bad.join(',')} in ${name}`.slice(0, 160);
+  }
+  return '';
+}
+export function billingProbe({ cfg, home, spawnImpl = spawn, timeoutMs = 120000 }) {
+  return new Promise((resolve) => {
+    const env = subscriptionOnly({ ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' });
+    for (const k of Object.keys(env)) if (/CROSSWALK_|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
+    let out = ''; let done = false; let child = null; let timer = null;
+    const finish = (v) => { if (done) return; done = true; clearTimeout(timer); resolve(v); };
+    let args; try { args = probeArgs({ settingsFile: writeIsolationSettings(home) }); } catch { finish(''); return; }
+    try { child = spawnImpl(claudeExe(cfg), args, { cwd: home, env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, shell: false }); } catch { finish(''); return; }
+    timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } finish(''); }, timeoutMs);
+    child.stdout?.on('data', (b) => { if (out.length < 1024 * 1024) out += b; });
+    child.on('close', () => finish(out)); // a non-zero exit can still carry the usage event; parsing decides
+    child.on('exit', () => setTimeout(() => finish(out), 2000).unref?.()); // a fake or odd child without 'close'
+    child.on('error', () => finish(''));
+  });
 }
 
 /**
@@ -862,19 +974,20 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
     outbox = { file: path.join(dir, `${taskId}.json`) };
   }
   try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds, outbox?.file); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken, held, outbox } : { unknownName, resumed }), '--append-system-prompt-file', promptFile, '--settings', settingsFile,
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken, held, outbox } : { unknownName, resumed }), '--append-system-prompt-file', promptFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs(!!outbox) : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
   // Only the worker's own user settings (never settings files inside the repos it works on), and only the board MCP server.
-  if (process.env.CROSSWALK_WORKER_KEY) args.push('--setting-sources', 'user', ...(dev ? [] : ['--mcp-config', writeBoardMcpConfig(home)]), '--strict-mcp-config');
+  const dedicated = !!process.env.CROSSWALK_WORKER_KEY;
+  args.push(...launchSettingsArgs({ settingsFile, dedicated }), ...(dedicated && !dev ? ['--mcp-config', writeBoardMcpConfig(home)] : []));
   const started = Date.now();
   const outFile = path.join(home, 'runs', `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${taskId}.jsonl`);
   const out = fs.openSync(outFile, 'w');
   return new Promise((resolve) => {
     // shell: false and the real executable, so the prompt argument can never be re-parsed by a shell.
     // Board keys in the environment are for the pre-check only: never inherited by the headless run.
-    const env = { ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }; // tools (Bash...) never see the run's keys
+    const env = subscriptionOnly({ ...process.env, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' }); // tools (Bash...) never see the run's keys
     for (const k of Object.keys(env)) if (/CROSSWALK_(POLLER|WORKER|EXEC)_KEY|ROUTINE_FIRE_TOKEN/i.test(k)) delete env[k];
     const child = spawnImpl(claudeExe(cfg), args, { cwd: dev ? dev.clone.dir : cfg.workDir || process.env.USERPROFILE, env, stdio: ['ignore', out, out], windowsHide: true, shell: false });
     try { if (Number.isInteger(child.pid)) onStart(child.pid); } catch { /* without it a crash only waits longer */ }

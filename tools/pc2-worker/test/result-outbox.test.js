@@ -1,5 +1,6 @@
 // Result outbox (owner v137): a run writes its result to <home>\outbox\<taskId>.json; the worker posts it, retries a failed post with the
 // same key, and never runs the task again because a post failed. The worker checks its own claim record, never what the file says.
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -8,7 +9,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { resolveProfile, runPrompt, boardSkip, WORKER_VIA } from '../lib.js';
 import { guardDecision } from '../isolation.js';
-import { checkOnce, deliverOutbox, pendingOutbox, resultKey, composeBrief, claimLostReason, outboxDir, ensureOutbox, aclGood, reviewToolArgs, writeIsolationSettings } from '../worker.js';
+import { checkOnce as checkOnceGated, deliverOutbox, pendingOutbox, resultKey, composeBrief, claimLostReason, outboxDir, ensureOutbox, aclGood, reviewToolArgs, writeIsolationSettings } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { Crosswalk } from '../../wake-poller/poller.js';
 
 const T0 = Date.parse('2026-12-16T15:00:00Z');

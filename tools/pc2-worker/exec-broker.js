@@ -251,6 +251,50 @@ export function validateExecResult({ base, taskId, nonce, jobAt, job, raw, env =
   if (patch && !job?.repo) return no('a patch without a source copy');
   return { ...head, summary, files: found, patch };
 }
+/**
+ * The sandbox's `usage` (EXEC-CONTRACT "usage"), validated strictly: only the whitelisted keys are kept (unknown keys dropped); a known key with
+ * a value of the wrong type (string over 40 characters, a number that is not finite, a non-boolean flag, a window that is not an object)
+ * drops the WHOLE usage: null, which the worker treats as billing unknown. Missing = null too.
+ */
+export function execUsage(u) {
+  if (!u || typeof u !== 'object' || Array.isArray(u)) return null;
+  const has = (o, k) => Object.hasOwn(o, k);
+  const str = (v) => typeof v === 'string' && v.length <= 40; const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const out = {};
+  for (const k of ['status', 'rateLimitType', 'overageStatus', 'overageDisabledReason', 'apiKeySource']) if (has(u, k)) { if (!str(u[k])) return null; out[k] = u[k]; }
+  if (has(u, 'resetsAt')) { if (!num(u.resetsAt)) return null; out.resetsAt = u.resetsAt; }
+  for (const k of ['overageEnabled', 'isUsingOverage']) if (has(u, k)) { if (typeof u[k] !== 'boolean') return null; out[k] = u[k]; }
+  if (has(u, 'unifiedWindows')) {
+    const w = u.unifiedWindows; if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
+    out.unifiedWindows = {};
+    for (const name of ['five_hour', 'seven_day']) {
+      if (!has(w, name)) continue;
+      const x = w[name]; if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+      const y = {};
+      for (const k of ['utilization', 'resetsAt']) if (has(x, k)) { if (!num(x[k])) return null; y[k] = x[k]; }
+      if (has(x, 'status')) { if (!str(x.status)) return null; y.status = x.status; }
+      out.unifiedWindows[name] = y;
+    }
+  }
+  return out;
+}
+const toMsAt = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? (n < 1e11 ? n * 1000 : n) : null; };
+/**
+ * When the subscription limit was reached during the run (ms), or null. Only a refused window counts (N2: never the run's text, which the model
+ * writes): a future reset = that reset (the latest); no usable reset = a conservative 5 h from now. The worker caps any of these at 5 h (M4).
+ */
+export const LIMIT_FALLBACK_MS = 5 * 3600000;
+export function limitReachedUntil(usage, nowMs) {
+  if (!usage) return null;
+  let until = null;
+  for (const w of [{ status: usage.status, resetsAt: usage.resetsAt }, ...Object.values(usage.unifiedWindows || {})]) {
+    if (!/rejected/.test(String(w.status || ''))) continue;
+    const at = toMsAt(w.resetsAt);
+    until = Math.max(until || 0, at && nowMs < at ? at : nowMs + LIMIT_FALLBACK_MS);
+  }
+  return until;
+}
+
 /** Fixed numbers only from the runner's stats (logged, never posted). */
 function statsOf(s) {
   if (!s || typeof s !== 'object') return undefined;
@@ -300,15 +344,17 @@ const idle = (s) => !!s && !/^Running$/i.test(s);
  * failed runs in a row BEFORE this one. First failure: nothing is posted, the claim is given back (shared-queue task only: release drops an
  * assignee) and a later check retries once under the normal backoff. Second failure in a row: BLOCKED with the failure note + one triage.
  * M4: the sandbox task already running (a hung run, a manual start) = outcome EXEC_BUSY: nothing started, posted, released or blocked.
+ * usage: the sandbox's validated usage report (execUsage; null = missing or invalid), returned for the worker's tighten-only merge. A run that
+ * reached the subscription limit and is not DONE = outcome EXEC_LIMITED (see below).
  * After the time limit a still-running sandbox task is ended (schtasks /End on its own exec task only, never earlier).
  * H1: out\ is read only while the sandbox task is NOT running, and only through a broker-owned copy (validateExecResult, copyOutput).
  */
-export async function runExec({ home, base, exec, machine, workDir, taskId, task, prep, priorFailures = 0, unassigned = false, board, publish, run = tool, publishResultsImpl = publishResults, io = {},
+export async function runExec({ home, base, exec, machine, workDir, taskId, task, prep, priorFailures = 0, unassigned = false, allowLimited = true, board, publish, run = tool, publishResultsImpl = publishResults, io = {},
   sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms); }), pollMs = 5000, clock = Date.now, log = () => {}, env = process.env, status: taskStatus = () => sandboxTaskStatus({ task: exec.task, run }) }) {
   const started = clock();
   const step = (s) => writeProgress(home, taskId, s, new Date(clock()));
   // reason: fixed broker words, or the sandbox's own (checked.reason, only for the category word). note: what may be posted.
-  let status; let reason = ''; let note = ''; let checked = null;
+  let status; let reason = ''; let note = ''; let checked = null; let usage = null; // usage: the sandbox's own report, validated (execUsage); null = unknown
   const limit = Math.min(exec.limitMinutes, EXEC_MAX_MINUTES);
   try {
     step('starting');
@@ -341,6 +387,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
       } else if (raw.unsafe) {
         status = 'ERROR'; note = reason = `result rejected: ${raw.unsafe}`; log('EXEC_REJECTED', { taskId, why: raw.unsafe });
       } else {
+        usage = execUsage(raw.usage);
         step('validating');
         checked = validateExecResult({ base, taskId, nonce: prep.nonce, jobAt: prep.jobAt, job: prep.job, raw, env, io });
         if (!checked.ok) { status = 'ERROR'; note = reason = `result rejected: ${checked.why}`; log('EXEC_REJECTED', { taskId, why: checked.why }); checked = null; } else {
@@ -353,6 +400,18 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   } finally {
     // Consumed, timed out or failed: the job leaves in\ at once (job.json + src), so an answered job never looks waiting again.
     try { fs.rmSync(path.join(base, 'in', taskId), { recursive: true, force: true }); } catch { /* the next prepareExec clears in\ */ }
+  }
+
+  // The subscription limit was reached during the run (a refused window with a future reset) and the job did not finish: not a failure of the
+  // task. Nothing is posted or published, no triage, the claim of a shared-queue task is given back; the worker counts no attempt and waits
+  // for the reset (its merged reading gives LIMIT_PAUSE), so the job is not retried before then.
+  // N2: allowLimited false = this task was LIMITED maxLimitedInARow times in a row: now a normal failure.
+  const limitedUntil = status !== 'DONE' && allowLimited ? limitReachedUntil(usage, clock()) : null;
+  if (limitedUntil) {
+    try { if (unassigned) await (await board()).releaseTask(taskId); } catch { /* the lease runs out by itself */ }
+    log('EXEC_LIMITED', { taskId, status, until: new Date(limitedUntil).toISOString(), released: unassigned });
+    step('limited');
+    return { status: 'LIMITED', outcome: 'EXEC_LIMITED', seconds: Math.round((clock() - started) / 1000), code: null, finished: 0, links: {}, outbox: null, outboxWritten: true, usage, until: new Date(limitedUntil).toISOString() };
   }
 
   const links = {}; let review = '';
@@ -423,7 +482,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
     log('EXEC_RETRY_LATER', { taskId, status, released: unassigned });
   }
   step(`ended ${status}`);
-  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten };
+  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,8 @@ import { EventEmitter } from 'node:events';
 import { prepare, publish, looksSecret, ALREADY, tool } from '../dev-run.js';
 import { guardDecision, forbiddenPath, editableFile, parseDevTask, readRepos, repoOk } from '../isolation.js';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, resolveProfile } from '../lib.js';
-import { checkOnce, devToolArgs } from '../worker.js';
+import { checkOnce as checkOnceGated, devToolArgs } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { applyChange, applyAll, approvalFor, approversProblem, eligible, loadExport, workflowProblem } from '../apply-change.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
 

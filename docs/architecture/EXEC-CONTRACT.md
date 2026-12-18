@@ -24,7 +24,7 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
 - `out\<id>\files\**`: artifacts. Text extensions only (.md .txt .json .csv .log .html .js .ts .py .ps1 .sh .yml .yaml .xml .sql .css),
   at most 60 files and 1 MB in total, no links.
 - `out\<id>\change.patch`: only when src\ existed. A unified diff (git diff --no-color --binary is NOT allowed: text only) of the work copy vs src.
-- `out\<id>.json`: `{ "taskId", "nonce" (echo), "status": "DONE"|"BLOCKED"|"FAILED"|"TIMED_OUT"|"ERROR", "reason": "<=200 chars", "seconds", "files": ["rel", ...], "hasPatch": bool }`.
+- `out\<id>.json`: `{ "taskId", "nonce" (echo), "status": "DONE"|"BLOCKED"|"FAILED"|"TIMED_OUT"|"ERROR", "reason": "<=200 chars", "seconds", "files": ["rel", ...], "hasPatch": bool, "usage"?: {...} }` (`usage`: see Result fields below).
   BLOCKED = the task needs owner credentials, production or anything outside the scope (the reason names it, `needs: ...`).
 
 ## Broker after the result
@@ -57,6 +57,21 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
   excluded", "1 files dropped: looks secret"). Nothing the AI wrote is echoed. The free-text `needs:` is in summary.md (`Needs: ...`).
 - **Result fields:** `out\<id>.json` also has `runStartedAt` (ISO, recorded BEFORE claude is spawned; refusals carry it too) and `stats`
   (`{tools:{name:count}, claudeSeconds}`). The broker rejects a result whose `runStartedAt` is missing or older than its job write (M5).
+- **`usage` (owner 2026-12-18, subscription only):** every result written after claude ran carries `usage`, the LAST `rate_limit_event`'s
+  `rate_limit_info` of the stream, whitelisted and nothing else of the stream: `status`, `resetsAt`, `rateLimitType`, `overageStatus`,
+  `overageDisabledReason`, `overageEnabled`, `isUsingOverage`, `unifiedWindows.{five_hour,seven_day}.{utilization,resetsAt,status}`, plus
+  `apiKeySource` from the stream's `system`/`init` event (never anything from the run's text: N2);
+  strings at most 40 characters, finite numbers, booleans (anything else is left out by the runner). The broker validates it strictly: unknown
+  keys are dropped, a value of the wrong type drops the whole `usage`. The worker merges it TIGHTEN-ONLY (it is untrusted): `apiKeySource`
+  other than `none` = API billing (API_BILLING), extra usage on = OVERAGE_GUARD; both are STICKY (N1: the review worker's probe measures
+  another credential, so only the owner clears them; logged EXEC_BILLING_STICKY with the field names); missing `apiKeySource`, missing,
+  invalid or unknown usage = billing unknown (a trusted billing probe by the review worker's own Claude may clear it, at most every 3 h); "off" needs overageStatus `rejected` with an allowlisted overageDisabledReason and
+  never counts as a fresh "off". A refused window (future reset, or none usable) in a result that is not DONE = outcome
+  `EXEC_LIMITED`: nothing posted as a failure, no attempt counted, the claim of a shared-queue task released, the run record removed; runs wait
+  (LIMIT_PAUSE) until the reset, at most 5 h ahead (an untrusted pause; a refusal without a usable reset = 5 h). After 3 LIMITED outcomes
+  in a row for one task the next one is a normal failure (N2).
+- **Claude config (M2):** the sandbox's `CLAUDE_CONFIG_DIR` is `work\<id>-cfg`, created after the source copy and outside it; top-level
+  `.claude*` and `.exec` entries of the source copy are removed before the run and never part of the patch.
 - **One job at a time (M5):** the runner deletes every `out\*.json` and `out\<x>\` before it starts a job. The broker must not enqueue a second job
   until it has consumed the first result. A job already answered must be removed from `in\` by the broker, or a later run can pick it up again.
 - **Outputs (H2, M2):** every output (summary, each file, change.patch, reason) is scanned for the real token (raw, reversed, base64, base64url, hex,

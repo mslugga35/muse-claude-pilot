@@ -1,7 +1,9 @@
 // Scheduled checkpoints via NOT-BEFORE (owner 2026-12-02): run by the existing worker, survive session closures.
+import { billed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRun, notBeforeSkip, harnessTasks } from '../lib.js';
+import { decideRun as decideRunGated, notBeforeSkip, harnessTasks } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
 
 const NOON = new Date('2026-11-25T17:00:00Z');
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`, created_at: '2026-11-25T10:00:00Z', ...extra });

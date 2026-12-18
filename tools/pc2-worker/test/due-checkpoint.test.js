@@ -1,7 +1,9 @@
 // Charter §3.2: a due NOT-BEFORE checkpoint runs at the first poll at/after its time, ahead of reviews in its lane.
+import { billed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRun, dueCheckpoint, recordStart, WORKER_DEFAULTS, strictTime, attemptAt } from '../lib.js';
+import { decideRun as decideRunGated, dueCheckpoint, recordStart, WORKER_DEFAULTS, strictTime, attemptAt } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
 
 const LATE = new Date('2026-11-26T17:00:00Z');
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`, created_at: '2026-11-25T10:00:00Z', ...extra });

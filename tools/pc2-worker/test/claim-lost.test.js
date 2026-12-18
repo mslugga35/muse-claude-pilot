@@ -1,5 +1,6 @@
 // One task held by another agent must not keep the rest of the queue waiting (PC2, 2026-12-13: the oldest task was held by a
 // session; every check lost the claim, waited the long gap and asked for the same task again).
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -7,7 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WORKER_DEFAULTS, claimLostSkip, recordClaimLost, recordStart, refusedTasks, resolveProfile } from '../lib.js';
-import { checkOnce } from '../worker.js';
+import { checkOnce as checkOnceGated } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 
 const T0 = Date.parse('2026-12-13T05:10:00Z');
 const at = (m) => new Date(T0 + m * 60000);

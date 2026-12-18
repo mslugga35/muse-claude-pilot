@@ -1,3 +1,4 @@
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, runPrompt, resolveProfile } from '../lib.js';
-import { checkOnce, reviewToolArgs, reviewReader, taskPointers, readOpenTasks, hideUnreachable, ghVerdict } from '../worker.js';
+import { checkOnce as checkOnceGated, reviewToolArgs, reviewReader, taskPointers, readOpenTasks, hideUnreachable, ghVerdict } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { guardDecision, reviewRepo, reviewReaderPath } from '../isolation.js';
 import { ghArgs } from '../gh-file.js';
 import { Crosswalk } from '../../wake-poller/poller.js';

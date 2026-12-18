@@ -1,7 +1,9 @@
 // Review verdicts on in-flight work outrank general feedback (measured 12-02: 13 of 31 tasks had some newer post).
+import { billed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRun, reviewVerdictAt } from '../lib.js';
+import { decideRun as decideRunGated, reviewVerdictAt } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
 
 const LATE = new Date('2026-11-26T17:00:00Z');
 const task = (id, extra = {}) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Pilot Harness (Claude Code PC2)', title: `t ${id}`, created_at: '2026-11-25T10:00:00Z', ...extra });

@@ -1,10 +1,12 @@
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { resolveProfile } from '../lib.js';
-import { checkOnce, finishedTasks } from '../worker.js';
+import { checkOnce as checkOnceGated, finishedTasks } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { parseDailyPost } from '../daily-report.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
 

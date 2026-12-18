@@ -1,13 +1,16 @@
 // A run that died without an outcome (PC crash, reboot, killed worker) resumes after crashResumeMinutes, once.
 // Before: it waited retryAfterHours (6 h) like an ordinary failure (measured by the POC-004 rehearsal, sc0zmc).
+import { billed, probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
-import { decideRun, recordStart } from '../lib.js';
-import { checkOnce } from '../worker.js';
+import { decideRun as decideRunGated, recordStart } from '../lib.js';
+const decideRun = billed(decideRunGated); // a fresh trusted "extra usage off" reading (testkit/billing.mjs)
+import { checkOnce as checkOnceGated } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 
 const T0 = new Date('2026-11-25T14:00:00Z');
 const after = (minutes) => new Date(+T0 + minutes * 60000);

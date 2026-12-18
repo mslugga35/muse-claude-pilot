@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
+import { usageInfo, runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
   UNTRUSTED, MAX_FILES, MAX_BYTES } from '../exec-runner.js';
 import { leftoversScript } from '../suite-runner.js';
 // A key-SHAPED test value, built at runtime so secret scanners never see a key literal (it is not a key).
@@ -61,6 +61,68 @@ test('picks up the waiting job and echoes its nonce', async () => {
   assert.equal(resultOf(base, id).nonce, NONCE);
   assert.equal(await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl }), null, 'already answered, nothing waits');
   assert.equal(f.calls.length, 1);
+});
+
+test('usage: the LAST rate_limit_event of the stream, whitelisted, goes into the result as `usage`; nothing else of the stream', async () => {
+  const { base, id } = layout();
+  const first = { status: 'allowed', overageStatus: 'rejected', isUsingOverage: false };
+  const last = { status: 'rejected', resetsAt: 1796835600, rateLimitType: 'five_hour', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, overageEnabled: false,
+    surpassedThreshold: 0.75, note: 'x'.repeat(41), utilization: 1,
+    unifiedWindows: { five_hour: { utilization: 1, resetsAt: 1796835600, status: 'rejected', extra: 'drop' }, seven_day: { utilization: 'high', resetsAt: 1796835600, status: 's'.repeat(41) }, seven_day_opus: { utilization: 0.1 } } };
+  const spawnImpl = () => {
+    const child = new EventEmitter(); child.stdout = new PassThrough(); child.pid = 1; child.kill = () => child.emit('close', null);
+    setImmediate(() => {
+      for (const info of [first, last]) child.stdout.write(`${JSON.stringify({ type: 'rate_limit_event', rate_limit_info: info })}\n`);
+      child.stdout.write(`${JSON.stringify({ type: 'result', result: 'secret words\nSTATUS: DONE', is_error: false })}\n`); child.stdout.end(); child.emit('close', 0);
+    });
+    return child;
+  };
+  const r = await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl });
+  const want = { status: 'rejected', resetsAt: 1796835600, rateLimitType: 'five_hour', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, overageEnabled: false,
+    unifiedWindows: { five_hour: { utilization: 1, resetsAt: 1796835600, status: 'rejected' }, seven_day: { resetsAt: 1796835600 } } };
+  assert.deepEqual(r.usage, want);
+  assert.deepEqual(resultOf(base, id).usage, want);
+  assert.doesNotMatch(read(base, 'out', `${id}.json`), /secret words|surpassed/);
+  assert.equal(usageInfo('x'), null); assert.deepEqual(usageInfo({ unifiedWindows: [] }), {});
+  // A run that never printed a usage event has no usage field (the broker reads that as billing unknown).
+  const l2 = layout(); const r2 = await runExec({ base: l2.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: fakeClaude().spawnImpl });
+  assert.equal(Object.hasOwn(r2, 'usage'), false);
+});
+
+test('H1/N2: the init apiKeySource joins the usage; a failed run\'s text never becomes a limit signal', async () => {
+  const stream = (lines, code = 0) => () => {
+    const child = new EventEmitter(); child.stdout = new PassThrough(); child.pid = 1; child.kill = () => child.emit('close', null);
+    setImmediate(() => { for (const l of lines) child.stdout.write(`${JSON.stringify(l)}\n`); child.stdout.end(); child.emit('close', code); });
+    return child;
+  };
+  const a = layout();
+  const r = await runExec({ base: a.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: stream([{ type: 'system', subtype: 'init', apiKeySource: 'none' }, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } }, { type: 'result', result: 'ok\nSTATUS: DONE' }]) });
+  assert.deepEqual(r.usage, { status: 'allowed', apiKeySource: 'none' });
+  const b = layout();
+  const r2 = await runExec({ base: b.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: stream([{ type: 'system', subtype: 'init', apiKeySource: 'ANTHROPIC_API_KEY' }, { type: 'result', result: 'Claude AI usage limit reached|1796835600', is_error: true }], 1) });
+  assert.deepEqual([r2.status, r2.usage], ['FAILED', { apiKeySource: 'ANTHROPIC_API_KEY' }], 'no limitMessage: the text is the model\'s');
+  const c = layout();
+  const r3 = await runExec({ base: c.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: stream([{ type: 'result', result: 'quota mentioned but the run is fine\nSTATUS: DONE' }]) });
+  assert.equal(Object.hasOwn(r3, 'usage'), false, 'a successful run is never a limit failure');
+});
+
+test('M2: the source tree cannot supply Claude\'s config folder or the helper folders; they are not part of the patch', async () => {
+  const { base, id } = layout({ src: { 'a.txt': 'old', '.claude-config/settings.json': '{"apiKeyHelper":"x"}', '.claude/settings.json': '{}', '.claude-x/y.txt': 'y', '.exec/tmp/z.txt': 'z' } });
+  let seen = null;
+  const f = fakeClaude({ onRun: ({ opts }) => {
+    const work = opts.cwd;
+    seen = { cfg: opts.env.CLAUDE_CONFIG_DIR, cfgFiles: fs.readdirSync(opts.env.CLAUDE_CONFIG_DIR), top: fs.readdirSync(work).sort(), execTmp: fs.readdirSync(path.join(work, '.exec', 'tmp')) };
+    fs.writeFileSync(path.join(work, 'a.txt'), 'new');
+  } });
+  const r = await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
+  assert.equal(seen.cfg, path.join(base, 'work', `${id}-cfg`));
+  assert.deepEqual(seen.cfgFiles, [], 'a fresh, empty config folder outside the copy');
+  assert.ok(!seen.top.some((n) => /^\.claude/i.test(n)), 'no .claude* entry from the source in the work copy');
+  assert.deepEqual(seen.execTmp, [], 'the helper folders are the runner\'s own, not the source\'s');
+  assert.equal(r.status, 'DONE'); assert.equal(r.hasPatch, true);
+  const patch = read(base, 'out', id, 'change.patch');
+  assert.match(patch, /a\.txt/); assert.doesNotMatch(patch, /\.claude|\.exec/, 'no deletion of the skipped names');
+  assert.equal(fs.existsSync(path.join(base, 'work', `${id}-cfg`)), false, 'removed after the run');
 });
 
 test('open network: no claude, every waiting job answered ERROR "network open"', async () => {
@@ -122,7 +184,7 @@ test('the token is only in the child env: never in args, files, results', async 
   await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
   const c = f.calls[0];
   assert.equal(c.opts.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN); assert.equal(c.opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
-  assert.equal(c.opts.env.CLAUDE_CONFIG_DIR, path.join(base, 'work', 'abc123', '.claude-config'));
+  assert.equal(c.opts.env.CLAUDE_CONFIG_DIR, path.join(base, 'work', 'abc123-cfg'), 'M2: outside the copied work tree');
   assert.ok(!JSON.stringify(c.args).includes(TOKEN));
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   for (const file of [...walk(path.join(base, 'out')), ...walk(path.join(base, 'in'))]) assert.ok(!fs.readFileSync(file, 'utf8').includes(TOKEN), file);

@@ -1,10 +1,12 @@
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { activeWatches, watchHits, watchWindowDays } from '../lib.js';
-import { checkWatches, checkOnce } from '../worker.js';
+import { checkWatches, checkOnce as checkOnceGated } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { DEFAULTS as POLLER } from '../../wake-poller/lib.js';
 
 const NOW = new Date('2026-11-26T12:00:00Z');

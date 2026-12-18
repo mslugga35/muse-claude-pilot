@@ -1,5 +1,6 @@
 // P0-1218 Phase B, broker side (docs/architecture/EXEC-CONTRACT.md): the job, the result checks, publishing, the outbox entry, triage and
 // the whole checkOnce path for an [EXEC] task. Fakes only: no network, no real schtasks, git or board.
+import { probed } from '../testkit/billing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +11,8 @@ import { prepareExec, readExecResult, validateExecResult, runExec, writeExecOutb
 import { publishResults, windowsBadName } from '../dev-run.js';
 import { parseOutbox } from '../isolation.js';
 import { resolveProfile, boardSkip, lastFeedbackAt, HARNESS_NUMBERS } from '../lib.js';
-import { checkOnce, runNotices } from '../worker.js';
+import { checkOnce as checkOnceGated, runNotices } from '../worker.js';
+const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
 import { Crosswalk } from '../../wake-poller/poller.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'exec-'));
@@ -274,7 +276,7 @@ test('results go to results/<pc>/<id> with summary.md + files/, never to a pc[12
 });
 
 // ---------- one run ----------
-async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = false, task = { title: '[EXEC] write the report', details: 'd' }, publishResult = { sha: PSHA }, clock, failSchtasks = false, stale = false, io = {}, before = () => {}, state, pre = null, sleep = async () => {}, prepared = () => {} } = {}) {
+async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = false, allowLimited = true, task = { title: '[EXEC] write the report', details: 'd' }, publishResult = { sha: PSHA }, clock, failSchtasks = false, stale = false, io = {}, before = () => {}, state, pre = null, sleep = async () => {}, prepared = () => {} } = {}) {
   const base = sandbox(); const home = tmp(); const b = fakeBoard(); const published = []; const logs = [];
   const save = b.postSaved; b.postSaved = async (x) => { b.outboxAtSave = outbox(home); return save(x); };
   const clone = repo ? { dir: path.join(tmp(), 'clone'), base: 'c0', head: `pc1/${ID}`, config: '' } : null;
@@ -284,7 +286,7 @@ async function exec({ raw, out = {}, repo = '', priorFailures = 0, unassigned = 
   if (stale === 'early') answer(base, ok({ status: 'ERROR', runStartedAt: '2026-12-18T14:00:00.000Z' }));
   prepared(base, home);
   const t = fakeTool({ failSchtasks, state, onSchtasks: () => { if (raw) answer(base, raw, out); before(); } });
-  const res = await runExec({ home, base, exec: EXEC, machine: 'PC1', workDir: tmp(), taskId: ID, task, prep: { nonce: NONCE, jobAt: JOB_AT, job: job(repo), clone, pre: typeof pre === 'function' ? pre(base) : pre }, priorFailures, unassigned,
+  const res = await runExec({ home, base, exec: EXEC, machine: 'PC1', workDir: tmp(), taskId: ID, task, prep: { nonce: NONCE, jobAt: JOB_AT, job: job(repo), clone, pre: typeof pre === 'function' ? pre(base) : pre }, priorFailures, unassigned, allowLimited,
     board: async () => b, publish: async (o) => { published.push(o); return publishResult; }, run: t.run, pollMs: 1, sleep, clock, log: (e, d) => logs.push([e, d]), env: {}, io });
   return { res, base, home, b, t, published, logs, entry: outbox(home), progress: JSON.parse(fs.readFileSync(path.join(home, 'exec', 'progress.json'), 'utf8')) };
 }
@@ -345,6 +347,49 @@ test('first failure (FAILED / TIMED_OUT / ERROR): nothing posted, a shared-queue
   const b = await exec({ raw: ok({ status: 'TIMED_OUT', reason: 'time limit' }), unassigned: false });
   assert.deepEqual([b.entry, b.b.released], [null, []], 'release would drop the assignee');
   assert.ok(b.logs.some(([e]) => e === 'EXEC_RETRY_LATER'));
+});
+
+test('EXEC_LIMITED: the subscription limit was reached and the job did not finish = nothing posted or published, no triage, a shared-queue claim given back; even as a second failure', async () => {
+  const reset = Math.floor(Date.now() / 1000) + 3600; // an hour after the broker's clock
+  const usage = { status: 'rejected', resetsAt: reset, rateLimitType: 'five_hour', overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { five_hour: { utilization: 1, resetsAt: reset, status: 'rejected' } } };
+  const a = await exec({ raw: ok({ status: 'FAILED', reason: 'claude ended with an error (exit 1)', usage }), out: { summary: 'partial' }, unassigned: true, priorFailures: 1 });
+  assert.deepEqual([a.res.status, a.res.outcome, a.res.until, a.entry, a.b.released, a.b.triage, a.t.pushes()], ['LIMITED', 'EXEC_LIMITED', new Date(reset * 1000).toISOString(), null, [ID], [], []]);
+  assert.deepEqual(a.res.usage, usage, 'the validated usage goes back to the worker');
+  assert.ok(a.logs.some(([e]) => e === 'EXEC_LIMITED')); assert.equal(a.logs.some(([e]) => e === 'EXEC_RETRY_LATER' || e === 'EXEC_TRIAGE'), false);
+  const b = await exec({ raw: ok({ status: 'BLOCKED', reason: 'needs: see summary.md', usage }), unassigned: false });
+  assert.deepEqual([b.res.outcome, b.entry, b.b.released], ['EXEC_LIMITED', null, []], 'an assigned task keeps its claim (release drops the assignee)');
+  // DONE is DONE, and a failure with nothing about a limit is a normal failure.
+  const c = await exec({ raw: ok({ files: ['report.md'], usage }), out: { summary: 's', files: { 'report.md': '# r' } } });
+  assert.deepEqual([c.res.outcome, c.entry.status], ['EXITED_OK', 'DONE']);
+  const d = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'allowed', apiKeySource: 'none' } }), unassigned: true });
+  assert.equal(d.res.outcome, 'EXITED_ERROR');
+});
+
+test('H2/N2: a refusal without a usable reset is EXEC_LIMITED with a conservative 5 h; text alone (limitMessage) never is; allowLimited false = a normal failure', async () => {
+  const before = Date.now();
+  const t = await exec({ raw: ok({ status: 'FAILED', reason: 'claude ended with an error (exit 1)', usage: { apiKeySource: 'none', limitMessage: true } }), unassigned: true });
+  assert.deepEqual([t.res.outcome, t.res.usage], ['EXITED_ERROR', { apiKeySource: 'none' }], 'a claimed limit message is dropped: normal failure');
+  const a = await exec({ raw: ok({ status: 'FAILED', reason: 'claude ended with an error (exit 1)', usage: { apiKeySource: 'none', status: 'rejected' } }), unassigned: true });
+  assert.deepEqual([a.res.outcome, a.entry, a.b.released, a.b.triage], ['EXEC_LIMITED', null, [ID], []]);
+  const until = Date.parse(a.res.until); assert.ok(until >= before + 5 * 3600000 - 5000 && until <= Date.now() + 5 * 3600000 + 5000);
+  const b = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected' } }) });
+  assert.equal(b.res.outcome, 'EXEC_LIMITED', 'refused without a reset time');
+  const c = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected', resetsAt: 1000 } }) });
+  assert.equal(c.res.outcome, 'EXEC_LIMITED', 'refused with a reset in the past');
+  const capped = await exec({ raw: ok({ status: 'FAILED', reason: 'x', usage: { status: 'rejected' } }), allowLimited: false, priorFailures: 1 });
+  assert.deepEqual([capped.res.outcome, capped.entry.status], ['EXITED_ERROR', 'BLOCKED'], 'the 4th LIMITED in a row is a normal (second) failure');
+});
+
+test('usage from the sandbox is validated strictly: unknown keys dropped, a wrong type drops it all (= unknown)', async () => {
+  const { execUsage } = await import('../exec-broker.js');
+  assert.deepEqual(execUsage({ status: 'allowed', overageStatus: 'rejected', isUsingOverage: false, evil: 'x', unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1, status: 'allowed', x: 1 }, other: {} } }),
+    { status: 'allowed', overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1, status: 'allowed' } } });
+  assert.deepEqual(execUsage({ apiKeySource: 'none', limitMessage: true, overageDisabledReason: 'org_level_disabled' }), { apiKeySource: 'none', overageDisabledReason: 'org_level_disabled' }, 'limitMessage is not a usage field (N2)');
+  for (const bad of [{ apiKeySource: 7 }, { apiKeySource: 'k'.repeat(41) }, { overageDisabledReason: null }, { status: 'x'.repeat(41) }, { resetsAt: Infinity }, { resetsAt: '1' }, { isUsingOverage: 'false' }, { unifiedWindows: [] }, { unifiedWindows: { seven_day: 'x' } }, { unifiedWindows: { five_hour: { utilization: null } } }, 'x', [], null]) {
+    assert.equal(execUsage(bad), null, JSON.stringify(bad));
+  }
+  const r = await exec({ raw: ok({ files: ['report.md'], usage: { isUsingOverage: 'no' } }), out: { summary: 's', files: { 'report.md': '# r' } } });
+  assert.deepEqual([r.res.outcome, r.res.usage], ['EXITED_OK', null], 'invalid usage never fails the job itself; the worker reads it as unknown');
 });
 
 test('second failure in a row: BLOCKED with the failure note and one triage task; nothing published', async () => {
@@ -423,7 +468,7 @@ async function withEnv(home, fn) {
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try { await fn(); } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
 }
-function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready' } = {}) {
+function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready', sandboxUsage = { status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, apiKeySource: 'none' } } = {}) {
   const home = tmp(); const base = sandbox();
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config));
   const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] write the report', details: 'Write a short report.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
@@ -442,7 +487,7 @@ function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', he
     if (exe === 'schtasks') {
       if (args[0] === '/Query') { if (!health) throw new Error('no such task'); return `Status: ${sandboxState()}\r\n`; }
       const j = JSON.parse(fs.readFileSync(path.join(base, 'in', ID, 'job.json'), 'utf8')); jobs.push(j);
-      answer(base, { taskId: ID, nonce: j.nonce, runStartedAt: new Date().toISOString(), status: sandboxStatus, reason: sandboxStatus === 'DONE' ? '' : 'x', seconds: 30, files: ['report.md'], hasPatch: false, stats: { tools: { Write: 2 }, claudeSeconds: 25 } }, { summary: 'Report written.', files: { 'report.md': '# Report' } });
+      answer(base, { taskId: ID, nonce: j.nonce, runStartedAt: new Date().toISOString(), status: sandboxStatus, reason: sandboxStatus === 'DONE' ? '' : 'x', seconds: 30, files: ['report.md'], hasPatch: false, stats: { tools: { Write: 2 }, claudeSeconds: 25 }, ...(sandboxUsage ? { usage: sandboxUsage } : {}) }, { summary: 'Report written.', files: { 'report.md': '# Report' } });
       return '';
     }
     return args.includes('rev-parse') ? `${SHA}\n` : '';
