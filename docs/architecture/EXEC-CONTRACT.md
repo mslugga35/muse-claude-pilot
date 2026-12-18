@@ -74,3 +74,9 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
   exec-wsl-probe.ps1; true = some WSL path usable = fail; missing file or error = fail); exec-runner.js then checks `networkClosed()` and that the token
   decrypts to more than 20 characters (never printed). A failure answers the waiting jobs ERROR `start gate: wsl|proof|network|token` and exits 4.
 - **Protected names:** result files and patch paths that hit isolation.js `forbiddenPath` are dropped ("N files dropped: protected name"; a patch touching one is dropped whole).
+- **Round 3 (N1-N5):** after the cleanup succeeds the runner removes `work\<id>-pub` and `-ref` again (a junction is unlinked, never followed),
+  re-sweeps `out\`, creates both folders fresh and non-recursively and checks them with lstat; `out\<id>` is lstat-checked before and after the
+  rename. Every path segment of a collected file is scanned for the token and capped (100 per name, 200 per path). PSModulePath is fixed to the
+  Windows modules folder for claude and the token read. The result is written through a `wx` temp file; one retry, then exit code 5 (no crash loop).
+  **The installer must write `proofSha256` (sha256 hex of `setup\passed.txt`) into `app\exec.json` when the proof passes;** the start gate (both
+  run-exec.ps1 and exec-runner.js) fails `start gate: proof` on a missing value, a missing file or a different content.

@@ -37,7 +37,12 @@ function Start-Node([string]$more) {
 }
 function Fail-Gate([string]$which, [int]$code) { [void](Start-Node " --gate-fail $which"); exit $code }
 # (4) no job runs without a passed access proof, also after a restart
-if (-not (Test-Path -LiteralPath (Join-Path $base 'setup\passed.txt'))) { Fail-Gate 'proof' 3 }
+$passed = Join-Path $base 'setup\passed.txt'
+$want = [string]$cfg.proofSha256
+$got = ''
+try { $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $passed -ErrorAction Stop).Hash } catch { $got = '' }
+# the installer records the sha256 of passed.txt as proofSha256 in exec.json; a missing file, a missing value or a mismatch fails the gate
+if ($want -notmatch '^[0-9a-fA-F]{64}$' -or $got -ne $want.ToUpperInvariant()) { Fail-Gate 'proof' 3 }
 # (1) WSL probe: Test-ExecWsl is true when ANY WSL path is usable, which fails the gate; a missing probe file or any error also fails it
 $wslUsable = $true
 try { . (Join-Path $PSScriptRoot 'exec-wsl-probe.ps1'); $wslUsable = ((Test-ExecWsl) -eq $true) } catch { $wslUsable = $true }

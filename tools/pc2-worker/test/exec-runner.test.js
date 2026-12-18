@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate,
+import { runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
   UNTRUSTED, MAX_FILES, MAX_BYTES } from '../exec-runner.js';
 import { leftoversScript } from '../suite-runner.js';
 
@@ -346,4 +346,95 @@ test('start gate: proof, network, token (length > 20) fail closed; all good = op
   const src = fs.readFileSync(path.join(HERE, '..', 'run-exec.ps1'), 'utf8');
   for (const n of ['Test-ExecWsl', 'exec-wsl-probe.ps1', '--gate-fail', "'wsl'", "'proof'"]) assert.ok(src.includes(n), n);
   assert.ok(src.indexOf("Fail-Gate 'proof'") < src.indexOf('Start-Node \'\''), 'the gate comes before the runner starts');
+});
+
+// ---- round 3 (N1-N5) ----
+const junction = (target, at) => { try { fs.symlinkSync(target, at, 'junction'); return true; } catch { return false; } };
+const sentinel = () => { const d = mk(); fs.writeFileSync(path.join(d, 'keep.txt'), 'outside'); return d; };
+const untouched = (d) => assert.deepEqual(fs.readdirSync(d), ['keep.txt']) || assert.equal(fs.readFileSync(path.join(d, 'keep.txt'), 'utf8'), 'outside');
+
+test('N1: rmQuiet unlinks a junction (also nested) without following it', () => {
+  const out = sentinel(); const d = mk(); fs.mkdirSync(path.join(d, 'sub'));
+  if (!junction(out, path.join(d, 'sub', 'j')) || !junction(out, path.join(d, 'top'))) return;
+  rmQuiet(path.join(d, 'top')); assert.ok(!fs.existsSync(path.join(d, 'top'))); untouched(out);
+  rmQuiet(d); assert.ok(!fs.existsSync(d)); untouched(out);
+});
+
+test('N1: a junction planted at work\\<id>-pub and -ref during the run is neutralised; nothing is written or deleted through it', async () => {
+  const { base, id } = layout({ src: { 'a.txt': 'one\n' } }); const out1 = sentinel(); const out2 = sentinel(); let planted = false;
+  const f = fakeClaude({ onRun: ({ args, opts }) => {
+    const wk = path.dirname(opts.cwd);
+    planted = junction(out1, path.join(wk, `${id}-pub`)) && junction(out2, path.join(wk, `${id}-ref`));
+    fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'two\n'); fs.writeFileSync(path.join(outDirOf(args), 'r.md'), 'r');
+  } });
+  const r = await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
+  if (!planted) return;
+  assert.equal(r.status, 'DONE'); untouched(out1); untouched(out2);
+  assert.equal(read(base, 'out', id, 'files', 'r.md'), 'r'); assert.ok(rootOk(path.join(base, 'out', id))); assert.match(read(base, 'out', id, 'change.patch'), /\+two/);
+});
+
+test('N1/N4: planted out\\<id>.json folder, out\\<id> junction and out\\<id>.json.tmp junction: result is still a plain file and nothing is written through', async () => {
+  const { base, id } = layout(); const o1 = sentinel(); const o2 = sentinel(); let planted = false;
+  const f = fakeClaude({ onRun: ({ args }) => {
+    const o = path.join(path.dirname(path.dirname(outDirOf(args))), 'out');
+    fs.mkdirSync(path.join(o, `${id}.json`)); fs.writeFileSync(path.join(o, `${id}.json`, 'x'), 'x');
+    planted = junction(o1, path.join(o, id)) && junction(o2, path.join(o, `${id}.json.tmp`));
+    fs.writeFileSync(path.join(outDirOf(args), 'r.md'), 'r');
+  } });
+  const r = await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
+  assert.equal(r.status, 'DONE'); assert.ok(fs.lstatSync(path.join(base, 'out', `${id}.json`)).isFile()); assert.equal(resultOf(base, id).status, 'DONE');
+  if (planted) { untouched(o1); untouched(o2); assert.ok(rootOk(path.join(base, 'out', id))); assert.equal(read(base, 'out', id, 'files', 'r.md'), 'r'); }
+});
+
+test('N1: after the rename the published folder is verified as a real folder (rootOk used on out\\<id>)', () => {
+  const src = fs.readFileSync(path.join(HERE, '..', 'exec-runner.js'), 'utf8');
+  assert.match(src, /renameSync\(pubTmp, pub\);[^\n]*\n\s*if \(!rootOk\(pub\)\)/); assert.ok(!/existsSync\(pub\)/.test(src));
+  assert.match(src, /fs\.mkdirSync\(pubTmp\); fs\.mkdirSync\(priv\)/, 'non-recursive: fails when it exists');
+});
+
+test('N2: every path segment is scanned for the token and capped (100 per name, 200 per path)', () => {
+  const from = mk(); const chunk = TOKEN.slice(10, 22);
+  fs.writeFileSync(path.join(from, `x-${chunk}.txt`), 'a'); fs.mkdirSync(path.join(from, `dir-${b64(TOKEN)}`)); fs.writeFileSync(path.join(from, `dir-${b64(TOKEN)}`, 'ok.txt'), 'b');
+  fs.writeFileSync(path.join(from, `${'n'.repeat(101)}.txt`), 'c'); fs.writeFileSync(path.join(from, `${'m'.repeat(96)}.txt`), 'd');
+  const deep = path.join(from, 'a'.repeat(90), 'b'.repeat(90)); fs.mkdirSync(deep, { recursive: true }); fs.writeFileSync(path.join(deep, `${'c'.repeat(40)}.txt`), 'e');
+  fs.writeFileSync(path.join(from, 'good.txt'), 'g');
+  const r = collectOut(from, mk(), { needles: tokenNeedles(TOKEN) });
+  assert.deepEqual(r.files.sort(), [`${'m'.repeat(96)}.txt`, 'good.txt'].sort());
+  assert.equal(r.tally.secret, 2); assert.equal(r.tally.odd, 2); assert.match(countsReason(r.tally).join('; '), /2 files dropped: looks secret/);
+});
+
+test('N3: PSModulePath is the Windows modules folder in the claude env and in the token read', () => {
+  const env = childEnv({ work: 'W:\\w', token: TOKEN, parentEnv: { SystemRoot: 'C:\\Windows', PATH: 'C:\\m', PSModulePath: 'C:\\evil' } });
+  assert.equal(env.PSModulePath, path.join('C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'Modules'));
+  assert.match(fs.readFileSync(path.join(HERE, '..', 'exec-runner.js'), 'utf8'), /windir: SYS, PSModulePath: path\.join\(SYS, 'System32', 'WindowsPowerShell', 'v1\.0', 'Modules'\), EXEC_TOKEN_FILE/);
+});
+
+test('N4: writeLast never writes through a .tmp link, recovers from a folder in the way, and reports failure instead of throwing', () => {
+  const d = mk(); const o = sentinel(); const file = path.join(d, 'abc123.json');
+  if (junction(o, `${file}.tmp`)) { assert.equal(writeLast(file, { a: 1 }), true); untouched(o); }
+  fs.rmSync(file, { force: true }); fs.mkdirSync(file); fs.writeFileSync(path.join(file, 'x'), 'x');
+  assert.equal(writeLast(file, { a: 2 }), true); assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 2 });
+  assert.equal(writeLast(path.join(d, 'no', 'such', 'abc123.json'), { a: 3 }), false);
+});
+
+test('N4: when the result cannot be written the runner does not throw and reports it once (onWriteFail)', async () => {
+  const { base } = layout(); let fails = 0;
+  const f = fakeClaude({ onRun: ({ opts }) => { const o = path.join(path.dirname(path.dirname(opts.cwd)), 'out'); fs.rmSync(o, { recursive: true, force: true }); fs.writeFileSync(o, 'a file where the folder was'); } });
+  await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl, onWriteFail: () => { fails += 1; } });
+  assert.equal(fails, 1);
+});
+
+test('N5: the proof marker must match the sha256 the installer recorded in exec.json (proofSha256); the gate fails closed', async () => {
+  const base = mk(); fs.mkdirSync(path.join(base, 'setup')); fs.writeFileSync(path.join(base, 'setup', 'passed.txt'), 'PASSED 2026-12-18\n');
+  const sha = (await import('node:crypto')).createHash('sha256').update('PASSED 2026-12-18\n').digest('hex');
+  assert.equal(proofMatches(base, sha), true); assert.equal(proofMatches(base, sha.toUpperCase()), true);
+  assert.equal(proofMatches(base, 'f'.repeat(64)), false); assert.equal(proofMatches(base, undefined), false); assert.equal(proofMatches(base, 'abc'), false);
+  const gate = { base, closed: async () => true, readToken: () => TOKEN };
+  assert.equal(await startGate({ ...gate, cfg: { ...cfg, proofSha256: sha } }), null);
+  assert.equal(await startGate({ ...gate, cfg: { ...cfg, proofSha256: 'f'.repeat(64) } }), 'proof');
+  assert.equal(await startGate({ ...gate, cfg }), 'proof', 'no proofSha256 recorded = fail');
+  fs.writeFileSync(path.join(base, 'setup', 'passed.txt'), 'edited'); assert.equal(await startGate({ ...gate, cfg: { ...cfg, proofSha256: sha } }), 'proof', 'content changed');
+  fs.rmSync(path.join(base, 'setup', 'passed.txt')); assert.equal(proofMatches(base, sha), false);
+  const ps1 = fs.readFileSync(path.join(HERE, '..', 'run-exec.ps1'), 'utf8'); assert.ok(ps1.includes('proofSha256') && ps1.includes('Get-FileHash'));
+  assert.ok(fs.readFileSync(path.join(HERE, '..', 'exec.json.example'), 'utf8').includes('proofSha256'));
 });

@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { nextJob, copyPlain, cleanEnv, networkClosed, endLeftovers } from './suite-runner.js';
 import { looksSecret, SAFE, AUTHOR } from './dev-run.js';
 import { forbiddenPath } from './isolation.js';
@@ -36,7 +37,7 @@ export function loadConfig(file) {
   for (const k of ['claudePath', 'nodePath', 'tokenFile']) if (typeof c[k] !== 'string' || !path.isAbsolute(c[k])) throw new Error(`exec.json: ${k} must be an absolute path`);
   if (c.gitBashPath !== undefined && (typeof c.gitBashPath !== 'string' || !path.isAbsolute(c.gitBashPath))) throw new Error('exec.json: gitBashPath must be an absolute path');
   for (const k of ['limitMinutes', 'budgetUsd']) if (!(Number(c[k]) > 0)) throw new Error(`exec.json: ${k} must be a positive number`);
-  return { claudePath: c.claudePath, nodePath: c.nodePath, tokenFile: c.tokenFile, gitBashPath: c.gitBashPath, limitMinutes: Number(c.limitMinutes), budgetUsd: Number(c.budgetUsd) };
+  return { claudePath: c.claudePath, nodePath: c.nodePath, tokenFile: c.tokenFile, gitBashPath: c.gitBashPath, proofSha256: typeof c.proofSha256 === 'string' ? c.proofSha256 : undefined, limitMinutes: Number(c.limitMinutes), budgetUsd: Number(c.budgetUsd) };
 }
 
 /** The AI run's prompt: untrusted-data header and the rules FIRST, the board text last, inside a fenced block. */
@@ -73,6 +74,7 @@ export function childEnv({ work, token, parentEnv = process.env, gitBashPath }) 
   env.npm_config_cache = path.join(work, '.exec', 'npm');
   if (parentEnv.PATH) env.PATH = `${env.PATH}${path.delimiter}${parentEnv.PATH}`;
   if (gitBashPath) env.CLAUDE_CODE_GIT_BASH_PATH = gitBashPath; // from exec.json only, never inherited
+  env.PSModulePath = path.join(parentEnv.SystemRoot || SYS, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules');
   env.CLAUDE_CONFIG_DIR = path.join(work, '.claude-config');
   env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1'; // tools (Bash...) never see the token
   env.CLAUDE_CODE_OAUTH_TOKEN = token;
@@ -91,7 +93,7 @@ export function readTokenDpapi(file) {
   const ps = 'Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String((Get-Content -Raw -LiteralPath $env:EXEC_TOKEN_FILE).Trim());'
     + '[Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser))';
   try {
-    const out = execFileSync(PS, ['-NoProfile', '-NonInteractive', '-Command', ps], { env: { SystemRoot: SYS, windir: SYS, EXEC_TOKEN_FILE: file }, encoding: 'utf8', timeout: 30000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const out = execFileSync(PS, ['-NoProfile', '-NonInteractive', '-Command', ps], { env: { SystemRoot: SYS, windir: SYS, PSModulePath: path.join(SYS, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules'), EXEC_TOKEN_FILE: file }, encoding: 'utf8', timeout: 30000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     const t = out.trim(); if (!t) throw new Error('empty');
     return t;
   } catch { throw new Error('token could not be read'); } // fixed text: never the output or the path
@@ -209,6 +211,9 @@ export function collectOut(from, to, { needles = [], tally = newTally() } = {}) 
       let st; try { st = fs.lstatSync(p); } catch { continue; }
       if (st.isSymbolicLink() || (!st.isFile() && !st.isDirectory())) { tally.links += 1; continue; }
       if (st.isDirectory()) { walk(r); continue; }
+      const segs = r.split('/');
+      if (r.length > 200 || segs.some((x) => x.length > 100)) { tally.odd += 1; continue; } // N2: name caps
+      if (tokenHit(r, needles) || segs.some((x) => bad(x, needles))) { tally.secret += 1; continue; } // N2: every path segment is scanned
       if (r === 'summary.md') { summary = readChecked(p, MAX_BYTES); if (!summary) tally.changed += 1; continue; }
       if (!/^[\w.\-/ ]+$/.test(r) || r.split('/').includes('..')) { tally.odd += 1; continue; }
       if (forbiddenPath(r)) { tally.protectedName += 1; continue; }
@@ -256,8 +261,25 @@ export function runClaude({ exe, args, cwd, env, limitMs, graceMs = 15000, spawn
   });
 }
 
-const writeLast = (file, obj) => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(obj)); fs.renameSync(`${file}.tmp`, file); };
-const rmQuiet = (p) => { try { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* best effort */ } };
+/** Removes a path without ever following a link: a link (symlink or junction) is unlinked itself; a folder is swept of links first. */
+export function rmQuiet(p) {
+  let st; try { st = fs.lstatSync(p); } catch { return; }
+  if (st.isSymbolicLink()) { try { fs.unlinkSync(p); } catch { try { fs.rmdirSync(p); } catch { /* left */ } } return; }
+  if (st.isDirectory()) sweep(p);
+  try { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* best effort */ }
+}
+/** N4: writes the result via a never-existing .tmp ('wx') and a rename. Returns false when it could not (after one retry that first removes both names). */
+export function writeLast(file, obj) {
+  const tmp = `${file}.tmp`;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      rmQuiet(tmp);
+      if (attempt) rmQuiet(file); else { try { if (!fs.lstatSync(file).isFile()) rmQuiet(file); } catch { /* none */ } }
+      fs.writeFileSync(tmp, JSON.stringify(obj), { flag: 'wx' }); fs.renameSync(tmp, file); return true;
+    } catch { rmQuiet(tmp); }
+  }
+  return false;
+}
 
 /**
  * One job, start to finish. Builds out\<id>\ in a private folder AFTER the run and renames it into place (M2); returns the result object, which the
@@ -288,7 +310,12 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     else if (run.code === null) st = { status: 'FAILED', reason: 'claude did not start', needs: '' };
     else if (run.isError || run.code !== 0) st = { status: 'FAILED', reason: `claude ended with an error (exit ${Number(run.code) || 1})`, needs: '' };
     else st = parseStatus(run.resultText);
-    fs.mkdirSync(pubTmp, { recursive: true }); let hasPatch = false; const extra = [];
+    // N1: the staging folders are removed again (a link is unlinked, never followed), created fresh and non-recursively, and checked with lstat
+    for (const d of [pubTmp, priv]) rmQuiet(d);
+    purgeOut(base); // N4: nothing may sit in out\ now (a link, or a folder named <id>.json)
+    try { fs.mkdirSync(pubTmp); fs.mkdirSync(priv); } catch { return result('ERROR', 'unsafe folder'); }
+    if (!rootOk(pubTmp) || !rootOk(priv)) return result('ERROR', 'unsafe folder');
+    let hasPatch = false; const extra = [];
     if (hasSrc) {
       try {
         fs.mkdirSync(path.join(priv, 'home'), { recursive: true }); fs.mkdirSync(path.join(priv, 'tmp'), { recursive: true });
@@ -309,8 +336,9 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     if (text || needsLine) fs.writeFileSync(path.join(pubTmp, 'summary.md'), text + needsLine);
     const reason = [st.reason, ...countsReason(tally), ...extra].filter(Boolean).join('; ').slice(0, 200);
     if (tokenHit(reason, needles)) return result('ERROR', 'token found in output');
-    if (fs.existsSync(pub)) return result('ERROR', 'out folder exists'); // never write through an existing path
+    try { fs.lstatSync(pub); return result('ERROR', 'out folder exists'); } catch { /* absent, as it must be */ } // lstat: never write through an existing path or a link
     fs.renameSync(pubTmp, pub); // M2
+    if (!rootOk(pub)) { rmQuiet(pub); return result('ERROR', 'unsafe folder'); }
     return result(st.status, reason, { files: c.files, hasPatch, stats: { tools: run.tools, claudeSeconds: run.seconds } });
   } finally { for (const d of all) rmQuiet(d); } // M3
 }
@@ -318,15 +346,20 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
 function answerWaiting(base, reason, now) {
   if (!fs.existsSync(path.join(base, 'in'))) return;
   for (let job = nextJob(base); job; job = nextJob(base)) {
-    writeLast(path.join(base, 'out', `${job.taskId}.json`), { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason, seconds: 0, files: [], hasPatch: false, runStartedAt: now().toISOString() });
+    if (!writeLast(path.join(base, 'out', `${job.taskId}.json`), { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason, seconds: 0, files: [], hasPatch: false, runStartedAt: now().toISOString() })) return; // else the same job would be taken again forever
   }
 }
 
+/** N5: setup\passed.txt must hold exactly the content whose sha256 the installer recorded in app\exec.json (`proofSha256`). Missing either = false. */
+export function proofMatches(base, sha) {
+  if (!/^[0-9a-f]{64}$/i.test(sha || '')) return false;
+  try { return createHash('sha256').update(fs.readFileSync(path.join(base, 'setup', 'passed.txt'))).digest('hex') === sha.toLowerCase(); } catch { return false; }
+}
 /**
  * START GATE, JS half (run-exec.ps1 does the WSL probe and the proof marker first). Returns null when open, else the failed check: 'proof', 'network' or 'token'.
  * The token is decrypted only to check its length (> 20) and is discarded; nothing is returned or logged.
  */
-export async function startGate({ base, cfg, closed = networkClosed, readToken = readTokenDpapi, proofPresent = () => fs.existsSync(path.join(base, 'setup', 'passed.txt')) }) {
+export async function startGate({ base, cfg, closed = networkClosed, readToken = readTokenDpapi, proofPresent = () => proofMatches(base, cfg.proofSha256) }) {
   if (!proofPresent()) return 'proof';
   try { if (!await closed()) return 'network'; } catch { return 'network'; }
   try { const t = readToken(cfg.tokenFile); if (typeof t !== 'string' || t.trim().length <= 20) return 'token'; } catch { return 'token'; }
@@ -345,7 +378,7 @@ export function purgeOut(base) {
  * The whole run. Injected: closed (networkClosed), settle (endLeftovers for MuseOps-<PC>Exec), readToken, spawnImpl, kill, jobLauncher, now.
  * Returns the result, or null when nothing waited or the run refused (refusals answer the waiting jobs with ERROR).
  */
-export async function runExec({ base, cfg, task, closed = networkClosed, settle, readToken, spawnImpl, kill, gitRun, jobLauncher, now = () => new Date(), graceMs }) {
+export async function runExec({ base, cfg, task, closed = networkClosed, settle, readToken, spawnImpl, kill, gitRun, jobLauncher, now = () => new Date(), graceMs, onWriteFail = () => { process.exitCode = 5; } }) {
   const clean = settle || (() => endLeftovers(task));
   if (!await closed()) { answerWaiting(base, 'network open', now); return null; }
   if (!clean()) { answerWaiting(base, 'LEFTOVERS', now); return null; }
@@ -355,7 +388,7 @@ export async function runExec({ base, cfg, task, closed = networkClosed, settle,
   try { result = await executeJob({ base, job, cfg, readToken, spawnImpl, kill, gitRun, settle: clean, jobLauncher, now, graceMs }); }
   catch { result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: 'runner error', seconds: Math.round((Date.now() - started) / 1000), files: [], hasPatch: false, runStartedAt: now().toISOString() }; }
   if (!clean()) { rmQuiet(path.join(base, 'out', job.taskId)); result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: 'LEFTOVERS', seconds: result.seconds, files: [], hasPatch: false, runStartedAt: result.runStartedAt }; }
-  writeLast(path.join(base, 'out', `${job.taskId}.json`), result); // LAST: the broker reads nothing before this file exists
+  if (!writeLast(path.join(base, 'out', `${job.taskId}.json`), result)) onWriteFail(); // LAST: the broker reads nothing before this file exists
   return result;
 }
 

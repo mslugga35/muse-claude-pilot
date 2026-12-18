@@ -3,6 +3,7 @@
   "nodePath": "<absolute path to node.exe>",
   "tokenFile": "<absolute path to this account's DPAPI-protected token file (base64)>",
   "gitBashPath": "<absolute path to Git Bash bash.exe (optional; the only source of CLAUDE_CODE_GIT_BASH_PATH)>",
+  "proofSha256": "<sha256 hex of setup\\passed.txt, written by the installer when the proof passes>",
   "limitMinutes": 45,
   "budgetUsd": 5
 }
