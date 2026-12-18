@@ -70,9 +70,15 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
   retried once under the normal backoff. Second failure in a row = BLOCKED via the outbox + one Muse triage task (idempotent by title).
 - **Approvals export for apply (B2):** at most every 5 min, when `C:\ProgramData\MuseOps\<PC>-apply` exists (sibling of the worker's config
   folder), the broker writes `board-posts.json` atomically: `{ exportedAt, posts: [{ id, via_number, when, text }] }`, newest first, at most
-  500 in all, posts whose first line is exactly `Position APPROVE <40-hex sha> <6-char id>`, or that contain `REVISION REQUIRED` and a 6-char id,
-  or that contain `blob/<40-hex sha>/` (the writer posts: "Change for <repo> saved for review", an exec result with its patch link in the
-  first line), so apply can tell the patch writer and a same-PC reviewer never approves its own PC's patch.
+  500 in all, posts whose first line is exactly `Position APPROVE <40-hex sha> <6-char id>`, or whose FIRST LINE contains `REVISION REQUIRED`
+  and a 6-char id, or whose first line is the fixed SAVED writer line (`^\[HARNESS PC[12]\] SAVED [a-z0-9]{6} \S+ blob/<40-hex>/`), so apply
+  can tell the patch writer and a same-PC reviewer never approves its own PC's patch. Text below the first line never matches.
+- **Security review round (2026-12-18):** out\ is read only while the sandbox task is not Running (`schtasks /Query /FO LIST /V`; unknown =
+  running), and only through a broker-owned copy (bigint lstat at every component, realpath under `<base>\out` after each open, at most 8 deep,
+  200 folders, 200 entries per folder, no Windows device names). A sandbox task already Running = EXEC_BUSY (nothing claimed or recorded); after
+  limit + 5 min a still-running task is ended with `schtasks /End` (the broker's only other schtasks call). An `out\<id>.json` already there
+  when the job was written is never a verdict. No sandbox text in briefs or triage (a fixed needs word); the summary only in the body, fenced,
+  1500 chars, links and @ removed. limitMinutes at most 45.
   `via_number` is the board's own field.
 - **One job at a time; the broker owns in\:** the runner purges `out\` before each job, so the broker keeps exactly one job in `in\`: before
   writing a job it removes every other entry there (a job left by a crashed check), and it deletes `in\<id>\` (job.json + src) as soon as it

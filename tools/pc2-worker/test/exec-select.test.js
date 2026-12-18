@@ -57,7 +57,7 @@ test('execConfig: valid = frozen copy; missing, disabled, extra keys, wrong mach
     ['extra key', { ...EXEC, claudePath: 'x' }, 'PC1'], ['other machine', EXEC, 'PC2'], ['other machine base', { ...EXEC, base: 'C:\\ProgramData\\MuseOps\\PC2-exec' }, 'PC1'],
     ['relative base', { ...EXEC, base: 'MuseOps\\PC1-exec' }, 'PC1'], ['dotdot base', { ...EXEC, base: 'C:\\x\\..\\PC1-exec' }, 'PC1'], ['unc base', { ...EXEC, base: '\\\\srv\\PC1-exec' }, 'PC1'],
     ['wrong task', { ...EXEC, task: 'MuseOps-PC1Tests' }, 'PC1'], ['task of PC2', { ...EXEC, task: 'MuseOps-PC2Exec' }, 'PC1'],
-    ['limit too long', { ...EXEC, limitMinutes: 61 }, 'PC1'], ['limit not integer', { ...EXEC, limitMinutes: 4.5 }, 'PC1'], ['budget zero', { ...EXEC, budgetUsd: 0 }, 'PC1'], ['budget high', { ...EXEC, budgetUsd: 50 }, 'PC1'],
+    ['limit too long', { ...EXEC, limitMinutes: 61 }, 'PC1'], ['L6: limit over 45 min', { ...EXEC, limitMinutes: 46 }, 'PC1'], ['limit not integer', { ...EXEC, limitMinutes: 4.5 }, 'PC1'], ['budget zero', { ...EXEC, budgetUsd: 0 }, 'PC1'], ['budget high', { ...EXEC, budgetUsd: 50 }, 'PC1'],
     ['missing field', { enabled: true, base: EXEC.base, task: EXEC.task, limitMinutes: 45 }, 'PC1']]) {
     assert.equal(execConfig(raw, m), null, why);
   }

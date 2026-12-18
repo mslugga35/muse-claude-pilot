@@ -505,7 +505,19 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       if (!h.ok) {
         cfg = { ...cfg, exec: null };
         if (!(now - Date.parse(state.execHealthLoggedAt || 0) < 3600000)) { log(home, 'EXEC_NOT_INSTALLED', { why: h.why }); state.execHealthLoggedAt = now.toISOString(); saveState(home, state); }
+      } else if (h.busy) {
+        // M4: the sandbox task is still running (a hung run, a manual start). Its tasks wait, unclaimed: not refused, not blocked, no attempt.
+        const busy = execTasks(openRows, cfg).map((t) => t.id);
+        openRows = openRows.filter((t) => !busy.includes(t?.id));
+        log(home, 'EXEC_BUSY', { tasks: busy });
       }
+    }
+    // L5: an exec task whose run ended with a result for the board (DONE, BLOCKED, failed twice) is never run again, also when that entry
+    // could not be written or delivered: the job is finished, a second run would redo it. Recorded in state right after the run.
+    if (cfg.exec) {
+      const finished = new Set((state.runs || []).filter((r) => r.role === 'exec' && r.execOutbox).map((r) => r.taskId));
+      const held = openRows.filter((t) => finished.has(t?.id) && isExecTask(t, cfg)).map((t) => t.id);
+      if (held.length) { openRows = openRows.filter((t) => !held.includes(t?.id)); log(home, 'EXEC_DONE_HOLD', { tasks: held }); }
     }
     if (cfg.reviewOnly && openRows.length) {
       boardIds = openRows.map((t) => String(t?.id || '')); // all of them, also the reviews hidden below
@@ -612,9 +624,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (cleaned) log(home, 'CLEANUP', { taskId: d.taskId, stopped: cleaned });
     const s2 = loadState(home);
     // Stopped to give the owner his memory back: not a failed try, so no retry delay (the daily per-task cap still applies).
-    if (res.outcome === 'STOPPED_LOW_MEMORY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
+    if (res.outcome === 'STOPPED_LOW_MEMORY' || res.outcome === 'EXEC_BUSY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
-    if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...(isExec ? { role: 'exec', execStatus: res.status, finished: res.finished } : runStats(res.outFile)) });
+    if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...(isExec ? { role: 'exec', execStatus: res.status, finished: res.finished, ...(res.outbox ? { execOutbox: res.outbox, outboxWritten: !!res.outboxWritten } : {}) } : runStats(res.outFile)) });
+    // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff).
+    if (res.outcome === 'EXEC_BUSY' && last && last.taskId === d.taskId) s2.runs.pop();
+    if (isExec && res.outbox && !res.outboxWritten) log(home, 'EXEC_UNDELIVERED', { taskId: d.taskId, status: res.outbox, note: 'result published but its board entry could not be written; the task is held, never re-run' });
     // The run's own output carries the subscription's live usage (weekly / 5-hour utilization, reset time, extra-usage
     // status). Keep the latest: the next check pauses on a refusal until the reset, and never runs with extra usage on.
     let reading = null; try { reading = readingFromStream(fs.readFileSync(res.outFile, 'utf8')); } catch { /* no output */ }

@@ -97,6 +97,14 @@ export async function prepare({ home, workDir, taskId, repo, details = '', machi
 }
 
 const clean = (s, n) => String(s || '').replace(/[@<>`]/g, '').replace(/[^\x20-\x7E]/g, ' ').slice(0, n).trim();
+/**
+ * A path segment Windows treats as a device or rewrites (L2): CON, PRN, AUX, NUL, COM0-9, LPT0-9 (also the superscript digits), CONIN$,
+ * CONOUT$, CLOCK$, with or without an extension, and any name that ends in a dot or a space (Windows drops those, so two names meet).
+ */
+export const windowsBadName = (seg) => {
+  const s = String(seg);
+  return !s || /[. ]$/.test(s) || /^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]|conin\$|conout\$|clock\$)$/i.test(s.split('.')[0].trimEnd());
+};
 
 /**
  * Exec results (P0-1218 Phase B): summary.md + files/** of one exec run, already validated by exec-broker.js, saved on worker-changes
@@ -111,7 +119,7 @@ export async function publishResults({ home, workDir, taskId, machine, summary =
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const write = (rel, text) => {
-    if (forbiddenPath(rel) || rel.split('/').some((p) => p === '..' || p === '.')) throw new Error('bad results path');
+    if (forbiddenPath(rel) || rel.split('/').some((p) => p === '..' || p === '.' || windowsBadName(p))) throw new Error('bad results path');
     const to = path.join(dir, ...rel.split('/'));
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.writeFileSync(to, text, { flag: 'wx' });
@@ -123,7 +131,12 @@ export async function publishResults({ home, workDir, taskId, machine, summary =
   await save('add', '--all');
   await save('commit', '--quiet', '--no-verify', '-m', `exec result ${machine} ${taskId}`);
   const sha = (await save('rev-parse', 'HEAD')).trim();
-  await save('push', '--quiet', `git@github.com:${CHANGES}.git`, `HEAD:refs/heads/${ref}`);
+  // Retry-safe (L4): a retry of the same task makes a new root commit, which a plain push refuses as non-fast-forward. The push replaces
+  // the ref only when it still holds what ls-remote saw just now (or is absent), and only this worker's own results/pc<n>/<id> ref
+  // (checked above): never a pc[12]/ patch ref, never another worker's ref.
+  const seen = (await save('ls-remote', '--heads', `git@github.com:${CHANGES}.git`, `refs/heads/${ref}`)).trim().split(/\s+/)[0] || '';
+  if (seen && !/^[0-9a-f]{40}$/.test(seen)) throw new Error('bad results ref state');
+  await save('push', '--quiet', `--force-with-lease=refs/heads/${ref}:${seen}`, `git@github.com:${CHANGES}.git`, `HEAD:refs/heads/${ref}`);
   return { sha, ref };
 }
 

@@ -150,7 +150,8 @@ const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];
 /**
  * The admin-only config.json "exec" object, checked, or null (= exec is off; fail closed). Every field present and sane, nothing else in it,
  * and base and task are this machine's own: base is an absolute path ending in <PC>-exec, task is MuseOps-<PC>Exec. limitMinutes is at most
- * 60 so the broker's wait (limit + 5 min) plus its own steps stays inside the worker task's 75-minute Task Scheduler limit.
+ * 45 (the contract's run limit, security review L6), so the broker's wait (limit + 5 min) plus its own steps stays well inside the worker
+ * task's 75-minute Task Scheduler limit.
  */
 export function execConfig(raw, machine) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !/^PC\d{1,2}$/.test(String(machine))) return null;
@@ -158,7 +159,7 @@ export function execConfig(raw, machine) {
   const base = typeof raw.base === 'string' ? raw.base.replace(/\\+$/, '') : '';
   if (!/^[A-Za-z]:\\[^"<>|?*\r\n/]+$/.test(base) || base.split('\\').some((p) => p === '..' || p === '.') || !base.toLowerCase().endsWith(`\\${machine.toLowerCase()}-exec`)) return null;
   if (raw.task !== `MuseOps-${machine}Exec`) return null;
-  if (!Number.isInteger(raw.limitMinutes) || raw.limitMinutes < 5 || raw.limitMinutes > 60) return null;
+  if (!Number.isInteger(raw.limitMinutes) || raw.limitMinutes < 5 || raw.limitMinutes > 45) return null;
   if (typeof raw.budgetUsd !== 'number' || !(raw.budgetUsd > 0) || raw.budgetUsd > 20) return null;
   return Object.freeze({ enabled: true, base, task: raw.task, limitMinutes: raw.limitMinutes, budgetUsd: raw.budgetUsd });
 }
