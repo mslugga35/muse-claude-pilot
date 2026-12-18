@@ -325,7 +325,9 @@ export function writeLast(file, obj) {
  * caller writes as out\<id>.json after the final cleanup. work\<id>* is always removed (M3).
  */
 export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, spawnImpl, kill, gitRun, settle = () => true, jobLauncher = viaJob, now = () => new Date(), graceMs }) {
-  const id = job.taskId; const wk = path.join(base, 'work'); const work = path.join(wk, id); const outDir = path.join(wk, `${id}-out`); const pubTmp = path.join(wk, `${id}-pub`); const priv = path.join(wk, `${id}-ref`);
+  const id = job.taskId; const wk = path.join(base, 'work'); const work = path.join(wk, id); const outDir = path.join(wk, `${id}-out`); const pubTmp = path.join(base, 'out', `${id}.pub`); const priv = path.join(wk, `${id}-ref`);
+  // pubTmp is built INSIDE out\ so it inherits out's ACL (broker read). PC1 2026-12-18: built in work\ and then renamed into out\, it kept
+  // work's ACL (sandbox only) and the broker's read failed with EPERM. A rename within out\ keeps out's inherited ACL.
   const cfgDir = path.join(wk, `${id}-cfg`); // M2: Claude's config folder, outside the copied tree, made after the copy
   const pub = path.join(base, 'out', id); const src = path.join(base, 'in', id, 'src'); const hasSrc = fs.existsSync(src);
   const started = Date.now(); let runStartedAt = null; const tally = newTally(); let usage = null;
