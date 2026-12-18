@@ -33,7 +33,6 @@ export const WORKER_DEFAULTS = Object.freeze({
   // Only tasks created from the owner's own account count (Crosswalk marks them by: 'you'; Muse and the owner both post
   // from it). A task added by any other board member is never worked, whatever it is addressed to.
   trustedBy: ['you'],
-  generalSince: '2026-12-13T04:00:00Z', // see isCurrent
   // Exact agent labels of the owner's own account. Muse posts as 'lilSlug (Muse)' and the PC1 session as 'Claude' since
   // 2026-11-25; without them 7 of 9 harness tasks were silently dropped for a day (L-017).
   trustedVia: ['muse', 'lilslug (muse)', 'claude', 'owner', 'mpmmorales', ''],
@@ -114,15 +113,17 @@ export function circuitState(state, now, cfg = WORKER_DEFAULTS) {
 
 /**
  * Why an open task addressed to this worker is not taken. SENDER = the trust filter (account or label). The others are not about
- * trust: EMPLOYER = isolation, SCOPE = its kind or repository is outside this worker's tools, OLD = a general task last changed
- * before the worker could take any title (changing it hands it over).
+ * trust: EMPLOYER = isolation, INTERACTIVE_ONLY = its author reserved it for an interactive session, NEEDS_EXEC = a general task this
+ * review-only identity has no tools for (P0-1218: route it to an execution worker or an interactive session), SCOPE = its kind or
+ * repository is outside this worker's tools.
  */
 function refusalReason(t, cfg) {
   if (isEmployerTask(t)) return 'EMPLOYER';
   const by = cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase());
   const via = cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t);
   if (!by || !via) return 'SENDER';
-  return cfg.reviewOnly && taskScope(t, cfg.repos)?.kind === 'general' && !isCurrent(t, cfg) ? 'OLD' : 'SCOPE';
+  if (interactiveOnly(t)) return 'INTERACTIVE_ONLY';
+  return cfg.reviewOnly && taskScope(t, cfg.repos)?.kind === 'general' ? 'NEEDS_EXEC' : 'SCOPE';
 }
 
 /** Open tasks addressed to the harness that it does not take, each with the reason, so a refusal is logged, never silent (L-017). */
@@ -161,17 +162,17 @@ export function isSessionTask(t) {
   return SESSION_VIA.test(String(t.via || '').trim().toLowerCase());
 }
 /**
- * Tasks of the general kind count only when assigned (or changed) since the worker got that ability. Older ones were written while
- * no worker could take them, and many were done or replaced by other agents: reviving them all at once would repeat finished work.
- * Touching a task (tasks update) is enough to hand it over.
+ * Marked by its author for an interactive session only. No worker ever claims it (P0-1218: md1ikp and bmarw0 carried this marker in
+ * their titles and were claimed and blocked anyway). The marker is the UPPERCASE form in the TITLE, as dispatchers write it: prose or a
+ * quote in the details ("review the change that adds DO NOT CLAIM...") must not refuse a legitimate task (review 2026-12-18, MAJOR-2).
  */
-const isCurrent = (t, cfg) => (Date.parse(t.updated_at || t.created_at || '') || 0) >= Date.parse(cfg.generalSince);
+export const INTERACTIVE_ONLY = /\bINTERACTIVE[ -]SESSIONS? ONLY\b|\bDO NOT CLAIM FROM (THE )?WORKER\b/;
+export const interactiveOnly = (t) => INTERACTIVE_ONLY.test(String(t?.title || ''));
 /** A task with no assignee (shared queue). A malformed (non-string) assignee is NOT unassigned, and never throws. */
 export const isUnassigned = (t) => t.for == null || (typeof t.for === 'string' && !t.for.trim());
 export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
   // Shared queue: with no assignee, whichever dedicated worker has room takes it first (the board's claim is atomic).
   const scoped = (t) => cfg.reviewOnly && (reviewAllowed(t.title, cfg.repos) || parseDevTask(t.title, cfg.repos));
-  const general = (t) => taskScope(t, cfg.repos)?.kind === 'general' && isOurs(t.for, cfg) && isCurrent(t, cfg);
   return (openRows || [])
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^\w{2,20}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => isOurs(t.for, cfg) || (isUnassigned(t) && scoped(t)))
@@ -179,7 +180,11 @@ export function harnessTasks(openRows, cfg = WORKER_DEFAULTS) {
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg)
       // Any title only for a dedicated identity, whose tools are limited per task. A worker that runs as the owner keeps the old rule.
       || (isSessionTask(t) && (cfg.reviewOnly || /^\s*\[(DEV|REVIEW)\]\s/i.test(String(t.title || '')))))
-    .filter((t) => !cfg.reviewOnly || scoped(t) || general(t)) // dedicated identity: reviews (owner v52) and controlled development (v55), listed projects only
+    // Capability gate (P0-1218): the dedicated identity has review tools (owner v52) and patch-only development (v55), nothing else.
+    // It used to take 'general' tasks too, ran them with review tools, and blocked them in seconds: 12 of 14 PC1 runs, 12-16/17. A general
+    // task is now left alone (logged NEEDS_EXEC) for an execution worker or an interactive session, never claimed and blocked.
+    .filter((t) => !cfg.reviewOnly || scoped(t))
+    .filter((t) => !interactiveOnly(t))
     .filter((t) => !isEmployerTask(t)) // employer isolation in code: refused before any AI run, logged by refusedTasks
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }

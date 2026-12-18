@@ -14,7 +14,7 @@ import { Crosswalk } from '../../wake-poller/poller.js';
 const T0 = Date.parse('2026-12-16T15:00:00Z');
 const at = (m) => new Date(T0 + m * 60000);
 const TOKEN = '2026-12-16T14:59:00.000+00:00';
-const row = (id) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: `Check item ${id}`, details: 'Read only.', created_at: '2026-12-16T14:30:00Z', updated_at: '2026-12-16T14:30:00Z' });
+const row = (id) => ({ id, status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: `[REVIEW] mslugga35/x#1 @abcdef1 item ${id}`, details: 'Read only.', created_at: '2026-12-16T14:30:00Z', updated_at: '2026-12-16T14:30:00Z' });
 const result = (id, o = {}) => ({ taskId: id, status: 'DONE', brief: 'all good', body: 'Evidence: nothing found.', ...o });
 const put = (home, id, e) => { fs.mkdirSync(outboxDir(home), { recursive: true }); fs.writeFileSync(path.join(outboxDir(home), `${id}.json`), typeof e === 'string' ? e : JSON.stringify(e)); };
 const files = (home, sub = '') => { try { return fs.readdirSync(path.join(outboxDir(home), sub)).filter((f) => f.endsWith('.json')).sort(); } catch { return []; } };

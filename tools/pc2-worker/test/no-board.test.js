@@ -10,7 +10,7 @@ import { boardMissing, checkOnce, signInFast } from '../worker.js';
 
 const T0 = new Date('2026-12-14T10:29:00Z');
 const after = (m) => new Date(+T0 + m * 60000);
-const task = { id: 'abc123', status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: 'Post the time', created_at: '2026-12-14T10:00:00Z', updated_at: '2026-12-14T10:00:00Z' };
+const task = { id: 'abc123', status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: '[REVIEW] mslugga35/x#1 @abcdef1', created_at: '2026-12-14T10:00:00Z', updated_at: '2026-12-14T10:00:00Z' };
 const init = (status) => JSON.stringify({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'crosswalk', status }] });
 
 async function cycle({ status, fast = true, runs = [], title }) {

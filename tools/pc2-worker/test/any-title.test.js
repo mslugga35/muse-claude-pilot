@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
-import { WORKER_DEFAULTS as D, MACHINE_PROFILES, cpuWaitMinutes, recordSkip, harnessTasks, boardSkip, lastFeedbackAt, runPrompt, resolveProfile } from '../lib.js';
+import { WORKER_DEFAULTS as D, MACHINE_PROFILES, cpuWaitMinutes, recordSkip, harnessTasks, refusedTasks, interactiveOnly, INTERACTIVE_ONLY, boardSkip, lastFeedbackAt, runPrompt, resolveProfile } from '../lib.js';
 import { taskScope, guardDecision } from '../isolation.js';
 import { checkOnce, runNotices, writeIsolationSettings } from '../worker.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
@@ -18,22 +18,54 @@ const S = 'Claude Code PC2 session 2c384860 (interactive)';
 const task = (o) => ({ id: 'abc123', status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: 'LIVE-TEST: post your clock time', created_at: NEW, updated_at: NEW, ...o });
 const ids = (...t) => harnessTasks(t, cfg).map((x) => x.id);
 
-test('any title is worked when the owner\'s account assigned it to this worker by name', () => {
-  assert.deepEqual(ids(task()), ['abc123']);
-  assert.deepEqual(ids(task({ via: S })), ['abc123']);
+const REV = '[REVIEW] mslugga35/x#1 @abcdef1'; const DEVT = '[DEV] mslugga35/x: fix it';
+test('a review-only worker takes [REVIEW]/[DEV] tasks assigned to it by name, not general ones (NEEDS_EXEC)', () => {
+  assert.deepEqual(ids(task({ title: REV })), ['abc123']);
+  assert.deepEqual(ids(task({ title: REV, via: S })), ['abc123']);
+  assert.deepEqual(ids(task({ title: '[DEV] mslugga35/x: fix it', via: S })), ['abc123']);
+  assert.deepEqual(ids(task()), [], 'a general task has no tools here: left alone');
+  assert.deepEqual(ids(task({ via: S })), []);
+  assert.deepEqual(refusedTasks([task(), task({ id: 'abc124', via: S })], cfg).map((t) => t.why), ['NEEDS_EXEC', 'NEEDS_EXEC']);
+  assert.deepEqual(harnessTasks([task()], { ...cfg, reviewOnly: false }).map((x) => x.id), ['abc123'], 'the legacy owner-run worker still takes any title');
 });
 
-test('still refused: other accounts, unknown labels, other assignees, unassigned, employer work, closed tasks', () => {
-  for (const o of [{ by: 'someone' }, { via: 'Some Bot' }, { via: 'Claude Code PC1' }, { via: 'Pilot Harness (Claude Code PC2)' }, { for: 'Muse' }, { for: 'owner' }, { for: null },
-    { for: 'Claude Code PC1 session c21bfcd6 (interactive)' }, { title: 'Fix the WJG form' }, { details: 'open the SharePoint list' }, { status: 'done' }]) assert.deepEqual(ids(task(o)), [], JSON.stringify(o));
+test('interactiveOnly: the UPPERCASE marker in the TITLE, as dispatchers write it; prose and quotes never refuse a task', () => {
+  // The two real P0-1218 titles that were claimed and blocked anyway:
+  for (const m of ['[CC-FEATURES-1215-R2] INTERACTIVE SESSION ONLY — DO NOT CLAIM FROM WORKER HARNESS',
+    '[PR-CHALLENGE-LEGACY-1216] INTERACTIVE SESSION ONLY (run as Matt, home folder — NOT worker harness): push legacy site',
+    'x INTERACTIVE SESSIONS ONLY y', 'x INTERACTIVE-SESSION ONLY y', 'x DO NOT CLAIM FROM THE WORKER y']) assert.equal(interactiveOnly({ title: m }), true, m);
+  // Review MAJOR-2: prose or a quote must not refuse a legitimate task.
+  for (const t of ['this is not the worker harness bug', 'review PR that adds the string do not claim from worker', 'Interactive Session Only',
+    'interactive', 'session only', 'worker harness', 'NOT worker harness']) assert.equal(interactiveOnly({ title: t }), false, t);
+  assert.equal(interactiveOnly({ title: '[REVIEW] mslugga35/x#1', details: 'Quote under review: "INTERACTIVE SESSION ONLY — DO NOT CLAIM FROM WORKER"' }), false, 'details never count');
+  assert.equal(interactiveOnly({}), false); assert.equal(interactiveOnly(undefined), false);
+  assert.equal(INTERACTIVE_ONLY.test('interactive session only'), false, 'lowercase prose is not the marker');
 });
 
-test('old tasks are not revived at once; changing one hands it over', () => {
+test('interactive-only tasks are never claimed, by any worker, and are refused with INTERACTIVE_ONLY', () => {
+  const marked = [task({ id: 'm1', title: REV + ' INTERACTIVE SESSION ONLY' }), task({ id: 'm2', title: REV + ' DO NOT CLAIM FROM WORKER' }), task({ id: 'm3', title: '[DEV] mslugga35/x: y INTERACTIVE SESSION ONLY' })];
+  assert.deepEqual(harnessTasks(marked, cfg), []);
+  assert.deepEqual(harnessTasks(marked, { ...cfg, reviewOnly: false }), [], 'the legacy worker refuses them too');
+  assert.deepEqual(refusedTasks(marked, cfg).map((t) => t.why), ['INTERACTIVE_ONLY', 'INTERACTIVE_ONLY', 'INTERACTIVE_ONLY']);
+  assert.deepEqual(refusedTasks([task({ title: REV + ' INTERACTIVE SESSION ONLY', by: 'someone' })], cfg).map((t) => t.why), ['SENDER'], 'trust is checked first');
+});
+
+test('still refused: other accounts, unknown labels, other assignees, employer work, closed tasks; unassigned only when it is [REVIEW]/[DEV] (shared queue)', () => {
+  for (const o of [{ by: 'someone' }, { via: 'Some Bot' }, { via: 'Claude Code PC1' }, { via: 'Pilot Harness (Claude Code PC2)' }, { for: 'Muse' }, { for: 'owner' },
+    { for: 'Claude Code PC1 session c21bfcd6 (interactive)' }, { title: '[DEV] mslugga35/x: fix the WJG form' }, { details: 'open the SharePoint list' }, { status: 'done' }]) assert.deepEqual(ids(task({ title: DEVT, ...o })), [], JSON.stringify(o)); // [DEV] base, not [REVIEW]: a [REVIEW] from the other PC's worker is a valid peer review
+  assert.deepEqual(ids(task({ title: DEVT })), ['abc123'], 'the same task with none of those flaws is taken');
+  assert.deepEqual(ids(task({ title: DEVT, for: null })), ['abc123'], 'shared queue: an unassigned [DEV] task');
+  assert.deepEqual(ids(task({ for: null })), [], 'shared queue: an unassigned general task is left alone');
+});
+
+test('there is no date cutoff: an old [REVIEW]/[DEV] task by name is taken, an old general one is still NEEDS_EXEC', () => {
   const old = '2026-11-30T21:38:06Z';
-  assert.deepEqual(ids(task({ created_at: old, updated_at: old })), []);
-  assert.deepEqual(ids(task({ created_at: old, updated_at: NEW })), ['abc123']);
-  assert.deepEqual(ids(task({ created_at: undefined, updated_at: 'nonsense' })), []);
-  assert.deepEqual(ids(task({ title: '[REVIEW] mslugga35/x#1 @abcdef1', created_at: old, updated_at: old })), ['abc123'], 'reviews as before');
+  for (const o of [{ created_at: old, updated_at: old }, { created_at: undefined, updated_at: 'nonsense' }, { created_at: old, updated_at: NEW }]) {
+    assert.deepEqual(ids(task({ title: REV, ...o })), ['abc123'], JSON.stringify(o));
+    assert.deepEqual(ids(task({ title: '[DEV] mslugga35/x: fix it', ...o })), ['abc123'], JSON.stringify(o));
+    assert.deepEqual(ids(task(o)), [], JSON.stringify(o));
+  }
+  assert.deepEqual(refusedTasks([task({ created_at: old, updated_at: old })], cfg).map((t) => t.why), ['NEEDS_EXEC'], 'no OLD reason any more');
 });
 
 test('taskScope: tools follow the task; one listed repo at most; a review or change in a foreign repo is refused', () => {
@@ -123,13 +155,13 @@ test('whole cycle: claim, ACK, run, end notice with the board\'s own state; a lo
       releaseTask: async () => { seen.push('release'); }, blockTask: async () => { seen.push('block'); } };
     Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
     try {
-      const r = await checkOnce({ home, now: new Date('2026-12-13T05:07:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [task()], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
+      const r = await checkOnce({ home, now: new Date('2026-12-13T05:07:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [task({ title: REV })], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
         canSee: async () => true, profile: resolveProfile('PC1'), devImpl: { board: async () => board },
         spawnImpl: (_exe, a) => { args = a; seen.push('run'); const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setTimeout(() => c.emit('exit', 0, null), 20); return c; } });
       if (won) {
         assert.equal(r.outcome, 'EXITED_OK'); assert.equal(seen[0], 'claim');
-        assert.match(seen[1], /^ACK:picked up by the background worker, general run\. Waited 7 min/); assert.equal(seen[2], 'run');
-        assert.match(seen[3], /^ENDED:run exited ok after \d+ s; task closed$/); assert.match(args[1], /GENERAL MODE/);
+        assert.match(seen[1], /^ACK:picked up by the background worker, review run\. Waited 7 min/); assert.equal(seen[2], 'run');
+        assert.match(seen[3], /^ENDED:run exited ok after \d+ s; task closed$/); assert.match(args[1], /REVIEWS-ONLY MODE/); assert.doesNotMatch(args[1], /GENERAL MODE/); // review run, not a general one
       } else { assert.deepEqual(seen, ['claim']); assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')).attempts.abc123, undefined, 'costs no attempt'); }
     } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
   }
@@ -179,7 +211,7 @@ test('held for the run: the claim token reaches the prompt, the run is told not 
     releaseTask: async () => {}, blockTask: async () => {} };
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try {
-    const r = await checkOnce({ home, now: new Date('2026-12-13T05:07:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [task()], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
+    const r = await checkOnce({ home, now: new Date('2026-12-13T05:07:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [task({ title: REV })], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
       canSee: async () => true, profile: resolveProfile('PC1'), devImpl: { board: async () => board },
       spawnImpl: (_exe, a) => { args = a; const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setTimeout(() => c.emit('exit', 0, null), 20); return c; } });
     assert.equal(r.outcome, 'EXITED_OK');
@@ -219,7 +251,7 @@ test('whole cycle, both board shapes: assigned (no claimed_at) and shared-queue 
     const board = { claimTask: async () => true, postNotice: async () => true, getTask: async () => got, releaseTask: async () => {}, blockTask: async () => {} };
     Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
     try {
-      const r = await checkOnce({ home, now: new Date('2026-12-13T05:07:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [task()], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
+      const r = await checkOnce({ home, now: new Date('2026-12-13T05:07:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [task({ title: REV })], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
         canSee: async () => true, profile: resolveProfile('PC1'), devImpl: { board: async () => board },
         spawnImpl: (_exe, a) => { args = a; const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; setTimeout(() => c.emit('exit', 0, null), 20); return c; } });
       assert.equal(r.outcome, 'EXITED_OK', shape);
