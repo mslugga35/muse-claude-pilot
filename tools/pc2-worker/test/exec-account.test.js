@@ -239,7 +239,7 @@ test('WSL COM deny: backup before any write, deny prepended to both values, byte
   assert.match(SC, /'exec-com-deny\.ps1'/);
 });
 
-test('the security-descriptor edit, on the exact SDDL of the WSL service (child PowerShell, fake byte array, no registry)', { skip: shell ? false : 'no PowerShell on this runner' }, () => {
+test('the security-descriptor edit, on the exact SDDL of the WSL service (child PowerShell, fake byte array, no registry)', { skip: shell && process.platform === 'win32' ? false : 'needs PowerShell with the Windows ACL APIs' }, () => {
   const script = [
     ". $env:COMLIB", "$sid = 'S-1-5-21-1111-2222-3333-1001'",
     "$sd = New-Object System.Security.AccessControl.RawSecurityDescriptor 'O:BAG:BAD:(A;;CCDCSW;;;AU)(A;;CCDCSW;;;PS)(A;;CCDCSW;;;SY)'",
@@ -367,7 +367,7 @@ test('N3: EVERY WSL AppID is found, backed up, denied, restored and gated; an ex
   assert.match(COM, /function Restore-WslComDeny[\s\S]*?foreach \(\$p in \$rec\.appIds\.PSObject\.Properties\)/);
 });
 
-test('N4: the restore writes back only a value that is exactly the backup plus the deny; anything else is kept and reported (mocked registry)', { skip: shell ? false : 'no PowerShell on this runner' }, () => {
+test('N4: the restore writes back only a value that is exactly the backup plus the deny; anything else is kept and reported (mocked registry)', { skip: shell && process.platform === 'win32' ? false : 'needs PowerShell with the Windows ACL APIs' }, () => {
   const script = [
     ". $env:COMLIB", "$sid = 'S-1-5-21-1111-2222-3333-1001'; $id = '{AAAA}'",
     "$mk = { param($sddl) $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor $sddl; $b = New-Object byte[] $sd.BinaryLength; $sd.GetBinaryForm($b, 0); , $b }",
