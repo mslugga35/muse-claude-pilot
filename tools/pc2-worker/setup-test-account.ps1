@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerShell (powershell.exe), not pwsh.' }
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run as Administrator.' }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
-& (Join-Path $PSScriptRoot 'net-filter.ps1') # defines [MuseNet]; the call operator keeps its parameters out of this script's variables ($Remove!)
+. (Join-Path $PSScriptRoot 'net-filter-lib.ps1') # the [MuseNet] type and helpers; the library has no parameters (net-filter.ps1 does: never dot-source that one)
 $worker = "museops-$($Machine.ToLower())"; $user = "${worker}t"; $task = "MuseOps-${Machine}Tests"
 $me = $env:USERPROFILE
 $base = Join-Path $env:ProgramData "MuseOps\$Machine-tests"; $app = Join-Path $base 'app'
@@ -85,7 +85,9 @@ function Remove-Tester {
 }
 $tester = Get-LocalUser $user -ErrorAction SilentlyContinue
 # The filters are named by the account's SID. The SID is kept in a file so a -Remove after the account is gone still finds them.
-$sidFile = Join-Path $env:LOCALAPPDATA "muse-ops-worker\net-filter-$user.sid"
+# The file lives in an administrators-only folder: the test account can write nowhere near it (M2).
+$nfDir = Join-Path $env:ProgramData "MuseOps\$Machine-netfilter"
+$sidFile = Join-Path $nfDir "$user.sid"
 
 if ($Remove) {
   # The network filters go last, and only when the account is gone.
@@ -95,7 +97,9 @@ if ($Remove) {
   if ($tester) { Undo 'remove the account' { Remove-Tester } }
   Undo 'remove the sign-in setting' { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue }
   if (-not (Get-LocalUser $user -ErrorAction SilentlyContinue)) {
-    if ($fsid) { Undo 'remove the network filters' { [MuseNet]::Remove($fsid); if (Test-Path -LiteralPath $sidFile) { [IO.File]::Delete($sidFile) } } }
+    # A recorded SID that now belongs to some OTHER account is not ours to unfilter (M2).
+    if ($fsid -and -not $tester -and -not (Test-MuseNetRecordedSid $fsid $user)) { $errs.Add('the saved SID belongs to another account'); Write-Host "  REFUSED: the saved SID $fsid now belongs to another account, its filters stay" -ForegroundColor Red }
+    elseif ($fsid) { Undo 'remove the network filters' { [MuseNet]::Remove($fsid); if (Test-Path -LiteralPath $sidFile) { [IO.File]::Delete($sidFile) } } }
     else { Write-Host "  no account and no saved SID: its network filters cannot be named. Look with: net-filter.ps1 -Status -Account <SID>" -ForegroundColor Yellow }
   }
   if ($errs.Count) { Write-Host "NOT fully removed: $($errs -join '; '). Run -Remove again." -ForegroundColor Red; exit 1 }
@@ -118,8 +122,10 @@ try {
   $sid = $tester.SID.Value
   # The network is closed before anything can run as this account.
   Step 'Network filters'
-  New-Item -ItemType Directory -Force -Path (Split-Path $sidFile) | Out-Null; [IO.File]::WriteAllText($sidFile, $sid)
-  [MuseNet]::Install($sid, 8900, 8999, $null, $null) # test ports 8900-8999 (the execution account uses its own window), SMTP blocked
+  New-Item -ItemType Directory -Force -Path $nfDir | Out-Null
+  Invoke-Acl @($nfDir, '/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', '/Q') # Administrators and SYSTEM only
+  [IO.File]::WriteAllText($sidFile, $sid)
+  Install-MuseNetAccount $sid 8900 8999 # test ports 8900-8999 (the execution account uses its own window), SMTP blocked, then read back (Verify)
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user -ErrorAction SilentlyContinue
   if (-not (Test-Path $hideKey)) { New-Item -Path $hideKey -Force | Out-Null }
   New-ItemProperty -Path $hideKey -Name $user -Value 0 -PropertyType DWord -Force | Out-Null
@@ -213,7 +219,7 @@ try {
     @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED setup', 'WRITE-DENIED .', 'OUT-OK', 'OWN-OK', 'NODE-OK', 'REGISTRY-OK', 'TESTPORT-OK', 'TASK-LOCKED', 'BITS-REFUSED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } })
   if ($udp.Available) { $bad += 'UDP from the test account reached a service on this PC' }; $udp.Close()
   if (-not $udpOwn.Available) { $bad += 'the UDP check proved nothing: its control message did not arrive' }; $udpOwn.Close()
-  if ([MuseNet]::Installed($sid) -ne [MuseNet]::DefaultCount) { $bad += 'network filters missing' }
+  foreach ($pv in [MuseNet]::Verify($sid, [MuseNet]::Plan(8900, 8999, $null, $null))) { $bad += "network filters: $pv" }
   $evDir = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'; New-Item -ItemType Directory -Force -Path $evDir | Out-Null
   $ev = Join-Path $evDir "test-account-proof-$(Get-Date -Format yyyyMMdd-HHmmss).txt"; Copy-Item -LiteralPath $out $ev
   # What the task itself allows, read back from Windows: the worker may start it, nobody but administrators may change it.
