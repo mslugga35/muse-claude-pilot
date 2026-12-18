@@ -15,11 +15,11 @@ import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
 import { runTests } from './suite-client.js';
-import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals } from './exec-broker.js';
+import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, writeExecOutbox } from './exec-broker.js';
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks } from './lib.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -514,8 +514,25 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     }
     // L5: an exec task whose run ended with a result for the board (DONE, BLOCKED, failed twice) is never run again, also when that entry
     // could not be written or delivered: the job is finished, a second run would redo it. Recorded in state right after the run.
+    // N1 (security review round 2): hold ONLY a run whose board entry was never written. A written entry is delivered by the outbox
+    // (pendingOutbox covers the gap), so a task Muse later unblocks and re-addresses runs again as the recovery path intends.
+    // N2: the held entry is re-written every check with fixed words and the published links, so the result always reaches the board.
     if (cfg.exec) {
-      const finished = new Set((state.runs || []).filter((r) => r.role === 'exec' && r.execOutbox).map((r) => r.taskId));
+      const undelivered = (state.runs || []).filter((r) => r.role === 'exec' && r.execOutbox && !r.outboxWritten);
+      let fixed = false;
+      for (const r of undelivered) {
+        const urls = [r.execLinks?.patch, r.execLinks?.results].filter(Boolean);
+        try {
+          writeExecOutbox(home, { taskId: r.taskId, status: r.execOutbox, brief: `[EXEC ${profile.machine}] sandbox run ended ${r.execOutbox}; board entry re-written after a local write failure`, body: urls.length ? `Published: ${urls.join(' ')}` : 'Nothing was published.' });
+          r.outboxWritten = true; fixed = true; log(home, 'EXEC_OUTBOX_REWRITTEN', { taskId: r.taskId });
+        } catch (e) { log(home, 'EXEC_UNDELIVERED', { taskId: r.taskId, error: String(e?.code || 'write failed') }); }
+      }
+      if (fixed) saveState(home, state);
+      // A finished run (entry written, or still unwritten) holds its task until Muse unblocks or re-addresses it AFTER that run ended:
+      // a lost close never re-runs the job (L5), and the recovery path still works (N1).
+      const lastEnd = new Map();
+      for (const r of state.runs || []) if (r.role === 'exec' && r.execOutbox) lastEnd.set(r.taskId, Math.max(lastEnd.get(r.taskId) || 0, Date.parse(r.endedAt || 0) || 0));
+      const finished = new Set([...lastEnd].filter(([id, end]) => { const t = openRows.find((x) => x?.id === id); const sig = t ? unparkSignalAt(t, boardRows || [], now, cfg) : null; return !(sig && +sig > end); }).map(([id]) => id));
       const held = openRows.filter((t) => finished.has(t?.id) && isExecTask(t, cfg)).map((t) => t.id);
       if (held.length) { openRows = openRows.filter((t) => !held.includes(t?.id)); log(home, 'EXEC_DONE_HOLD', { tasks: held }); }
     }
@@ -626,7 +643,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // Stopped to give the owner his memory back: not a failed try, so no retry delay (the daily per-task cap still applies).
     if (res.outcome === 'STOPPED_LOW_MEMORY' || res.outcome === 'EXEC_BUSY') { if (state.attempts?.[d.taskId]) s2.attempts[d.taskId] = state.attempts[d.taskId]; else delete s2.attempts[d.taskId]; }
     const last = s2.runs[s2.runs.length - 1];
-    if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...(isExec ? { role: 'exec', execStatus: res.status, finished: res.finished, ...(res.outbox ? { execOutbox: res.outbox, outboxWritten: !!res.outboxWritten } : {}) } : runStats(res.outFile)) });
+    if (last && last.taskId === d.taskId) Object.assign(last, { endedAt: new Date().toISOString(), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, ...(isExec ? { role: 'exec', execStatus: res.status, finished: res.finished, ...(res.outbox ? { execOutbox: res.outbox, outboxWritten: !!res.outboxWritten, execLinks: { patch: res.links?.patch, results: res.links?.results } } : {}) } : runStats(res.outFile)) });
     // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff).
     if (res.outcome === 'EXEC_BUSY' && last && last.taskId === d.taskId) s2.runs.pop();
     if (isExec && res.outbox && !res.outboxWritten) log(home, 'EXEC_UNDELIVERED', { taskId: d.taskId, status: res.outbox, note: 'result published but its board entry could not be written; the task is held, never re-run' });

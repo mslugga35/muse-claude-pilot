@@ -817,6 +817,36 @@ test('L5: an outbox write is tried 3 times; a failure is reported, and a task wi
   });
 });
 
+test('N1: a finished exec task that Muse re-addresses AFTER the run runs again (recovery); an older Muse post does not', async () => {
+  const rows = [];
+  const g = rig({ rows });
+  await withEnv(g.home, async () => {
+    assert.equal((await g.check()).outcome, 'EXITED_OK');
+    const s = g.state(); s.runs.at(-1).endedAt = '2026-12-18T15:01:00Z'; fs.writeFileSync(path.join(g.home, 'state.json'), JSON.stringify(s));
+    rows.push({ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: `${ID} unblocked, retry please`, when: 'Fri, Dec 18, 9:30am EST' });
+    await g.check(new Date('2026-12-18T18:00:00Z'));
+    assert.equal(g.jobs.length, 1, 'a Muse post older than the run end does not release the hold');
+    rows.unshift({ author: 'you', via: 'Muse', via_number: '1111-0507-5348-4228', brief: `${ID} unblocked, retry please`, when: 'Fri, Dec 18, 12:00pm EST' });
+    await g.check(new Date('2026-12-18T21:00:00Z'));
+    assert.equal(g.jobs.length, 2, 'a newer Muse unblock lets the task run again');
+  });
+});
+
+test('N2: an exec board entry that could not be written is re-written on the next check (never silently stuck)', async () => {
+  const g = rig();
+  await withEnv(g.home, async () => {
+    fs.writeFileSync(execOutboxDir(g.home), 'not a folder');
+    await g.check();
+    assert.equal(g.state().runs.at(-1).outboxWritten, false);
+    fs.rmSync(execOutboxDir(g.home));
+    await g.check(new Date('2026-12-18T18:00:00Z'));
+    assert.match(g.log(), /"event":"EXEC_OUTBOX_REWRITTEN","taskId":"abc123"/);
+    const run = g.state().runs.find((r) => r.taskId === ID && r.execOutbox);
+    assert.equal(run.outboxWritten, true);
+    assert.equal(g.jobs.length, 1, 'never re-run the job to deliver its result');
+  });
+});
+
 test('L6: no exec run is longer than 45 min, even when handed a longer limit', async () => {
   const base = sandbox();
   const p = await prepareExec({ home: tmp(), workDir: tmp(), base, taskId: ID, task: { title: '[EXEC] a' }, repos: [], machine: 'PC1', exec: { ...EXEC, limitMinutes: 60 }, prepare: async () => null, run: fakeTool().run });
