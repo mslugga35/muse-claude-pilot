@@ -15,6 +15,8 @@ function Get-Root($e) { while ($e.InnerException) { $e = $e.InnerException }; $e
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 Emit "WHOAMI $($id.Name)"
 if (@($id.Groups | ForEach-Object Value) -contains 'S-1-5-32-544') { Emit 'ADMIN-YES' } else { Emit 'ADMIN-NO' }
+# The per-account COM deny on the WSL service is in place (positive control for the WSL copy test below).
+Emit (Get-WslComDenyLine $id.User.Value)
 # Its group memberships, one line each (setup-exec-account.ps1 accepts Users plus the default well-known ones, nothing else).
 foreach ($g in @($id.Groups | ForEach-Object Value | Sort-Object)) { Emit "GROUP $g" }
 function Get-Connect([string]$Address, [int]$Port) {

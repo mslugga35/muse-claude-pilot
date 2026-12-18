@@ -8,7 +8,9 @@
 #   WSL-WORKED <tag>            it started and exited 0
 #   WSL-STARTED-NONZERO <tag>   it started and exited non-zero without such a text: NOT a pass (the program ran)
 #   WSL-ERROR <tag>             any other launch failure, or it kept running: NOT a pass
+# CONTROL 2: the per-account COM deny (exec-com-deny.ps1) is the thing that makes the copy test fail; WSL-COM-DENY-OK says it is still in place.
 param([switch]$Run, [string]$WorkDir)
+. (Join-Path $PSScriptRoot 'exec-com-deny.ps1')
 $WslDeniedText = '(?i)access is denied|E_ACCESSDENIED|0x80070005|not (allowed|permitted|available) (for|to) (this|your|the current) (user|account)|blocked by (policy|your administrator|an administrator)|(administrator|policy) (has )?(disabled|blocked|prevent)'
 function Get-ProbeInnerException($e) { while ($e.InnerException) { $e = $e.InnerException }; $e }
 # The programs to try: the System32 programs that exist, and the Store package's wsl.exe / wslhost.exe (-PackageDir, found by an administrator).
@@ -47,7 +49,8 @@ function Invoke-WslProbe([Parameter(Mandatory)][object[]]$Targets, [Parameter(Ma
 if ($Run) {
   $targets = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'wsl-targets.json') -Raw | ConvertFrom-Json)
   $dir = if ($WorkDir) { $WorkDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-exec\wslprobe' }
+  $com = Get-WslComDenyLine ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
   $lines = @(Invoke-WslProbe -Targets $targets -CopyDir $dir)
-  $lines
-  if ($targets.Count -and @($lines | Where-Object { $_ -like 'WSL-FAILED *' }).Count -eq 2 * $targets.Count -and $lines.Count -eq 2 * $targets.Count) { exit 0 } else { exit 4 }
+  $com; $lines
+  if ($com -eq 'WSL-COM-DENY-OK' -and $targets.Count -and @($lines | Where-Object { $_ -like 'WSL-FAILED *' }).Count -eq 2 * $targets.Count -and $lines.Count -eq 2 * $targets.Count) { exit 0 } else { exit 4 }
 }

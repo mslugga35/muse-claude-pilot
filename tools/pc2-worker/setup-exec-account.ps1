@@ -13,10 +13,13 @@
 #      run this script again with -ClaudeToken.
 #   5. net-filter.ps1: public IPv4 only, plus the account's own port window; SMTP and the owner's extra blocked addresses closed. UDP/53 to
 #      a public resolver stays OPEN on purpose: the account needs DNS to reach api.anthropic.com and the package registry.
-#   6. WSL (WSL2 leaves through a NAT the per-account filters do not see): execute is denied on the System32 programs and the Store package
-#      (original owner + ACL saved first, -Remove restores them), but that is only defense in depth: the CONTROL is the proof, which runs
-#      each WSL program and a COPY of it from a writable folder (exec-wsl-probe.ps1, re-run by the runner at every start). Any program
-#      that starts = proof FAIL, the task stays OFF.
+#   6. WSL (WSL2 leaves through a NAT the per-account filters do not see): a per-account COM DENY. Every WSL client, including any copy of
+#      wsl.exe, activates one COM server (the WSL service). A deny entry for this account is put in front of the AccessPermission and
+#      LaunchPermission values of its AppID (found at run time); the originals are saved to setup\wsl-com-backup.json first and
+#      -Remove restores them byte for byte. No file under System32 or WindowsApps is touched. The CONTROL is the proof, which runs each
+#      WSL program and a COPY of it from a writable folder (exec-wsl-probe.ps1, re-run by the runner at every start); any program that
+#      starts = proof FAIL, the task stays OFF. A WSL package update may rewrite those values: the start-gate probe notices and fails
+#      closed; run this setup again to apply the deny again.
 #   7. PROOF as the account (exec-proof.ps1), run by a one-time proof task BEFORE the real task is enabled. The real task stays DISABLED
 #      unless every proof line passes; each failure is printed by name. A one-shot SYSTEM task disables the account 30 minutes after the
 #      setup starts (removed when the setup succeeds). Deny network, RDP and service logon are set before the account is ever enabled;
@@ -48,12 +51,11 @@ $sidFile = Join-Path $base 'setup\exec-sid.txt'   # the account's SID, admin-onl
 $guard = "MuseOps-${Machine}ExecSetupGuard"
 $safeOwners = 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'   # Administrators, SYSTEM, TrustedInstaller
 $sys = Join-Path $env:SystemRoot 'System32'
-$noRun = 'wsl.exe', 'wslhost.exe', 'bash.exe' | ForEach-Object { Join-Path $sys $_ }
 $evDir = Join-Path $env:LOCALAPPDATA 'muse-ops-worker'
 if (-not $NodeExe) { $NodeExe = Join-Path $env:ProgramFiles 'nodejs\node.exe' }
 # What the sandbox runner (exec-runner.js, run-exec.ps1) needs in app\: all of it must exist in this checkout.
 $runnerFiles = 'run-exec.ps1', 'exec-runner.js', 'suite-runner.js', 'suite-job.ps1', 'suite-ports.cjs', 'dev-run.js', 'isolation.js'
-$appFiles = @('exec-proof.ps1', 'exec-wsl-probe.ps1', 'proof-lib.ps1') + $runnerFiles
+$appFiles = @('exec-proof.ps1', 'exec-wsl-probe.ps1', 'exec-com-deny.ps1', 'proof-lib.ps1') + $runnerFiles
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 # Every change goes through here: with -DryRun it is printed and nothing happens.
 function Apply([string]$What, [scriptblock]$Act) { if ($DryRun) { Write-Host "  [dry-run] $What" -ForegroundColor DarkGray } else { & $Act } }
@@ -105,76 +107,11 @@ function Install-ExecNet([string]$Sid) {
 function Remove-ExecNet([string]$Sid) { & (Join-Path $PSScriptRoot 'net-filter.ps1') -Sid $Sid -Remove }
 function Test-ExecNet([string]$Sid) { return [bool]((& (Join-Path $PSScriptRoot 'net-filter.ps1') -Sid $Sid -Verify) -contains $true) }
 
-# ---- WSL: the System32 programs AND the Store package. WSL2 traffic leaves through a NAT the per-account network filters do not see, so a
-# working WSL inside the sandbox would break the approved network scope. The ACL denies are means; the proof (WSL-FAILED lines) is the control.
-# These files belong to TrustedInstaller. BEFORE anything is changed, the original owner and full security descriptor of each file are written
-# to setup\wsl-acl-backup.json (an existing entry is never overwritten, so a re-run keeps the true original). -Remove restores them exactly.
-$wslBackup = Join-Path $base 'setup\wsl-acl-backup.json'
+# ---- WSL: per-account COM deny (exec-com-deny.ps1: Set-WslComDeny / Restore-WslComDeny), verified by exec-wsl-probe.ps1. ----
+$comBackup = Join-Path $base 'setup\wsl-com-backup.json'
 function Get-WslPackageDir {
   try { $p = @(Get-AppxPackage -AllUsers -Name 'MicrosoftCorporationII.WindowsSubsystemForLinux' -ErrorAction Stop | Select-Object -First 1); if ($p.Count -and $p[0].InstallLocation -and (Test-Path -LiteralPath $p[0].InstallLocation)) { return $p[0].InstallLocation } } catch { }
   return $null
-}
-function Get-WslTargets {
-  $t = @($noRun | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { @{ Path = $_; Package = $false } })
-  $dir = Get-WslPackageDir
-  if ($dir) { foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^wsl' })) { $t += @{ Path = $f.FullName; Package = $true } } }
-  return $t
-}
-function Read-WslBackup {
-  $r = @{}
-  if (Test-Path -LiteralPath $wslBackup) { foreach ($p in (Get-Content -LiteralPath $wslBackup -Raw | ConvertFrom-Json).PSObject.Properties) { $r[$p.Name] = @{ owner = $p.Value.owner; sddl = $p.Value.sddl; package = [bool]$p.Value.package; status = $p.Value.status } } }
-  return $r
-}
-function Write-WslBackup($Rec) { New-Item -ItemType Directory -Force -Path (Split-Path $wslBackup) | Out-Null; [IO.File]::WriteAllText($wslBackup, ($Rec | ConvertTo-Json -Depth 4)) }
-function Set-ExecDeny([string]$Sid) {
-  $targets = @(Get-WslTargets); $rec = Read-WslBackup
-  # 1. The backup, for every target, before the first change.
-  foreach ($t in $targets) { if (-not $rec.ContainsKey($t.Path)) { $acl = Get-Acl -LiteralPath $t.Path; $rec[$t.Path] = @{ owner = $acl.Owner; sddl = $acl.GetSecurityDescriptorSddlForm('Owner,Group,Access'); package = $t.Package; status = 'saved' } } }
-  Write-WslBackup $rec
-  Write-Host "  original owner and ACL of $($targets.Count) WSL file(s) saved to $wslBackup"
-  # 2. The deny. System32 files must take it (else the run stops); a Store package file may be refused by Windows: recorded, the proof decides.
-  foreach ($t in $targets) {
-    $f = $t.Path
-    $rec[$f].status = 'changing'; Write-WslBackup $rec
-    try {
-      try { Invoke-Acl @($f, '/deny', "*${Sid}:(RX)", '/Q') }
-      catch {
-        # Take ownership as Administrators, change the entry, give the file back to its owner.
-        & takeown.exe /F $f /A | Out-Null
-        Invoke-Acl @($f, '/grant', '*S-1-5-32-544:(RC,WDAC)', '/Q')
-        try { Invoke-Acl @($f, '/deny', "*${Sid}:(RX)", '/Q') } finally { Invoke-Acl @($f, '/setowner', $rec[$f].owner, '/Q') }
-      }
-      $rec[$f].status = 'changed'; Write-Host "  CHANGED: denied execute for the account on $f (owner kept: $($rec[$f].owner))"
-    } catch {
-      if (-not $t.Package) { Write-WslBackup $rec; throw "could not deny execute on $f : $($_.Exception.Message)" }
-      $rec[$f].status = 'refused'; Write-Host "  REFUSED by Windows (recorded, the proof must show it cannot run): $f" -ForegroundColor Yellow
-    }
-    Write-WslBackup $rec
-  }
-}
-# Positive control: the deny entry for the account (execute) really sits on the file.
-function Test-ExecDenyAce([string]$Path, [string]$Sid) {
-  try { $acl = Get-Acl -LiteralPath $Path } catch { return $false }
-  foreach ($ace in $acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])) { if ("$($ace.AccessControlType)" -eq 'Deny' -and $ace.IdentityReference.Value -eq $Sid -and ([int]$ace.FileSystemRights -band 0x20)) { return $true } }
-  return $false
-}
-# Puts every recorded file back exactly as it was (owner and access list); a file that already matches is left alone.
-function Restore-ExecDeny {
-  if (-not (Test-Path -LiteralPath $wslBackup)) { Write-Host '  no WSL backup file: nothing to restore'; return }
-  $rec = Read-WslBackup; $left = 0
-  foreach ($f in @($rec.Keys)) {
-    if (-not (Test-Path -LiteralPath $f)) { Write-Host "  gone: $f"; continue }
-    $now = (Get-Acl -LiteralPath $f).GetSecurityDescriptorSddlForm('Owner,Group,Access')
-    if ($now -ceq $rec[$f].sddl) { Write-Host "  unchanged: $f"; continue }
-    try {
-      & takeown.exe /F $f /A | Out-Null
-      $a = Get-Acl -LiteralPath $f; $a.SetSecurityDescriptorSddlForm($rec[$f].sddl, 'Access'); Set-Acl -LiteralPath $f -AclObject $a
-      Invoke-Acl @($f, '/setowner', $rec[$f].owner, '/Q')
-      if ((Get-Acl -LiteralPath $f).GetSecurityDescriptorSddlForm('Owner,Group,Access') -ceq $rec[$f].sddl) { Write-Host "  RESTORED owner and ACL: $f" } else { $left++; Write-Host "  restored but not identical to the backup: $f" -ForegroundColor Yellow }
-    } catch { $left++; Write-Host "  FAILED to restore $f : $($_.Exception.Message)" -ForegroundColor Red }
-  }
-  if ($left) { throw "$left WSL file(s) not restored exactly; the backup stays in $wslBackup" }
-  [IO.File]::Delete($wslBackup)
 }
 
 # ---- The owner's local folder list (never in this repo) and the same denies as the test account. ----
@@ -243,7 +180,7 @@ if ($Remove) {
   $sids = @(Get-RecordedSids)
   if ($exec) { Undo 'remove the account' { Remove-Exec } }
   # Always, from the backup, whether or not the account still exists.
-  Undo 'restore the owner and ACL of the WSL files' { Apply 'restore the owner and ACL of the WSL files from the backup' { Restore-ExecDeny } }
+  Undo 'restore the WSL COM permissions' { Apply 'restore AccessPermission and LaunchPermission of the WSL service from the backup' { Restore-WslComDeny $comBackup } }
   Undo 'remove the sign-in setting' { Apply 'remove the sign-in setting' { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue } }
   # The filters go last, and only when the account is gone: by every SID recorded at setup.
   if ($DryRun -or -not (Get-LocalUser $user -ErrorAction SilentlyContinue)) {
@@ -267,6 +204,9 @@ try {
   Step 'Checks before any change (links in the way)'
   Assert-NoReparse
   Write-Host '  no reparse point on any path'
+  $wslId = Find-WslAppId
+  if ($wslId) { Write-Host "  WSL service AppID $wslId found" }
+  elseif (Test-Path -LiteralPath (Join-Path $sys 'wsl.exe')) { throw 'REFUSED, nothing was changed: wsl.exe exists but no AppID with LocalService WSLService or LxssManager was found, so WSL cannot be denied per account.' }
   $missing = @($appFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $_)) })
   if ($missing.Count) { if ($DryRun) { Write-Host "  WARNING: not in this checkout: $($missing -join ', ')" -ForegroundColor Yellow } else { throw "This checkout is missing: $($missing -join ', '). Merge the runner branch first." } }
   if (-not (Test-Path -LiteralPath $NodeExe)) { Write-Host "  WARNING: no node.exe at $NodeExe (exec.json will name it anyway)" -ForegroundColor Yellow }
@@ -296,7 +236,7 @@ try {
   # An account from an earlier setup: removed with its tasks, its WSL changes (restored from the backup) and its network filters.
   $oldSids = @(Get-RecordedSids)
   if ($exec) { Remove-Exec }
-  Apply 'restore the owner and ACL of the WSL files changed by an earlier setup' { Restore-ExecDeny }
+  Apply 'restore the WSL COM permissions changed by an earlier setup' { Restore-WslComDeny $comBackup }
   foreach ($x in $oldSids) { Apply "remove the network filters of the earlier account $x" { Remove-ExecNet $x } }
   $sid = 'S-1-5-21-DRYRUN-EXEC'
   Apply "make the standard account $user (disabled, random password in memory only)" {
@@ -338,8 +278,8 @@ try {
   Invoke-AclStep (@("$base\setup", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)RX", $own, '/Q'))   # passed.txt: admins write, the account reads
   Invoke-AclStep (@("$base\work", '/inheritance:r', '/grant:r') + $X + @("${S}:(OI)(CI)M", '/Q'))
   $done.Add("folders in $base")
-  Apply 'back up owner+ACL of the WSL files (System32 and Store package), then deny execute for the account (defense in depth)' { Set-ExecDeny $script:sid }
-  $done.Add("WSL execute denies (originals in $wslBackup)")
+  Apply 'back up the WSL service COM permissions, then put a deny for the account in front of both' { Set-WslComDeny $script:sid $comBackup }
+  $done.Add("WSL COM deny (originals in $comBackup)")
   # The programs the WSL proof tries, for the proof now and for the runner's re-run at every start (no secret in it).
   $wslPkg = Get-WslPackageDir
   $wslSet = @(Get-WslProbeSet $sys $wslPkg)
@@ -500,9 +440,8 @@ try {
   $wslRan = @($got | Where-Object { $_ -like 'WSL-WORKED *' -or $_ -like 'WSL-STARTED-NONZERO *' })
   foreach ($g in $wslRan) { $bad += "WSL RAN as the sandbox account: $g" }
   foreach ($g in @($got | Where-Object { $_ -like 'WSL-ERROR *' })) { $bad += "WSL probe could not be judged: $g" }
-  # Positive control: the deny entry exists on every file whose change was recorded as made.
-  $recNow = Read-WslBackup
-  foreach ($f in @($recNow.Keys | Where-Object { $recNow[$_].status -eq 'changed' })) { if (-not (Test-ExecDenyAce $f $sid)) { $bad += "no deny entry for the account on $f (its change was recorded as made)" } }
+  # Positive control, seen by the account itself: the deny is the first entry of both COM values.
+  if (-not $got.Contains('WSL-COM-DENY-OK')) { $bad += "WSL COM deny not in place for the account: $(@($got | Where-Object { $_ -like 'WSL-COM-DENY-*' }) -join ' ')" }
   if ($DryRun -eq $false -and -not (Test-ExecNet $sid)) { $bad += 'network filters missing' }
   New-Item -ItemType Directory -Force -Path $evDir | Out-Null
   $ev = Join-Path $evDir "exec-account-proof-$(Get-Date -Format yyyyMMdd-HHmmss).txt"; Copy-Item -LiteralPath $out $ev

@@ -130,13 +130,11 @@ test('the Claude token never reaches output, a file, a command line or a log', (
   assert.doesNotMatch(SC, /(Write-Host|Write-Output)[^\n]*\$cand\b/);
 });
 
-test('network: one isolated function, SMTP, the port window and the extra block file are passed on; the WSL programs are denied', () => {
+test('network: one isolated function, SMTP, the port window and the extra block file are passed on', () => {
   assert.match(SC, /function Install-ExecNet\(\[string\]\$Sid\)[\s\S]*?net-filter\.ps1[\s\S]*?\}\nfunction Remove-ExecNet/);
   assert.match(SC, /PortWindow = \$PortWindow; BlockSmtp = \$true/);
   assert.match(SC, /if \(\$BlockFile\) \{ \$a\.BlockFile = \$BlockFile \}/);
   assert.equal((SC.match(/net-filter\.ps1/g) || []).length, 3, 'only the three wrappers call net-filter.ps1');
-  for (const n of ['wsl.exe', 'wslhost.exe', 'bash.exe']) assert.ok(SC.includes(`'${n}'`), n);
-  assert.match(SC, /'\/deny', "\*\$\{Sid\}:\(RX\)"/);
   assert.match(SC, /Overlaps 8900-8999|overlaps 8900-8999/);
 });
 
@@ -204,30 +202,60 @@ test('integration with the runner: base64 DPAPI token file, exec.json, runner fi
   assert.doesNotMatch(SC.slice(SC.indexOf('$cfg = [ordered]'), SC.indexOf('$cfg = [ordered]') + 300), /\$tok|\$once|\$raw/);
 });
 
-test('WSL: backup before any change, exact restore on -Remove, the Store package, and three fail-closed proof lines', () => {
-  const fn = SC.slice(SC.indexOf('function Set-ExecDeny'), SC.indexOf('function Restore-ExecDeny'));
-  // Backup (owner + full SDDL) is written before the first deny / takeown / setowner.
-  const wr = fn.indexOf('Write-WslBackup $rec'); const first = Math.min(...['/deny', 'takeown', '/setowner'].map((k) => fn.indexOf(k)));
-  assert.ok(wr > 0 && wr < first, 'backup written first');
-  assert.match(fn, /\$acl\.Owner/); assert.match(fn, /GetSecurityDescriptorSddlForm\('Owner,Group,Access'\)/);
-  assert.match(fn, /if \(-not \$rec\.ContainsKey\(\$t\.Path\)\)/);          // an existing original is never overwritten
-  assert.match(SC, /wsl-acl-backup\.json/); assert.match(SC, /setup\\wsl-acl-backup\.json/);
-  // The Store package is covered, and a refusal is recorded, not fatal.
-  assert.match(SC, /Get-AppxPackage -AllUsers -Name 'MicrosoftCorporationII\.WindowsSubsystemForLinux'/);
-  assert.match(SC, /InstallLocation/); assert.match(fn, /REFUSED by Windows/); assert.match(fn, /if \(-not \$t\.Package\) \{[^\n]*throw/);
-  // -Remove restores owner and ACL exactly, from the backup, and prints it.
-  const rs = SC.slice(SC.indexOf('function Restore-ExecDeny'), SC.indexOf("# ---- The owner's local folder list"));
-  assert.match(rs, /SetSecurityDescriptorSddlForm\(\$rec\[\$f\]\.sddl, 'Access'\)/); assert.match(rs, /'\/setowner', \$rec\[\$f\]\.owner/); assert.match(rs, /-ceq \$rec\[\$f\]\.sddl/); assert.match(rs, /RESTORED/);
-  assert.match(SC, /Apply 'restore the owner and ACL of the WSL files from the backup' \{ Restore-ExecDeny \}/);
-  assert.match(fn, /CHANGED: denied execute/);
-  // The ownership change happens after the setup folder exists (the backup has a home), and the proof has all three lines.
-  assert.ok(SC.indexOf("{ Set-ExecDeny $script:sid }") > SC.indexOf("Invoke-AclStep (@(\"$base\\setup\""));
-  // The proof lines come from the probe set (stub, bash, package, plus the host programs), each judged on the program AND a copy.
-  const PR = read('exec-wsl-probe.ps1');
-  for (const t of ["'stub', 'wsl.exe'", "'bash', 'bash.exe'", "'package', 'wsl.exe'"]) assert.ok(PR.includes(t), t);
-  assert.match(SC, /foreach \(\$t in \$wslSet\) \{ \$list\.Add\("wsl\|\$\(\$t\.Tag\)\|\$\(\$t\.Path\)\|\$\(\$t\.Args\)"\) \}/);
-  assert.match(SC, /\$got\.Contains\("WSL-FAILED \$\(\$w\.Split\('\|'\)\[1\]\)"\) -and \$got\.Contains\("WSL-FAILED \$\(\$w\.Split\('\|'\)\[1\]\)-copy"\)/);
-  assert.match(PR, /--status/); assert.match(PR, /-c true/);
+test('WSL COM deny: backup before any write, deny prepended to both values, byte-exact restore, nothing under System32/WindowsApps touched', () => {
+  const COM = read('exec-com-deny.ps1');
+  const fn = COM.slice(COM.indexOf('function Set-WslComDeny'), COM.indexOf('# Puts both values back'));
+  // 1. discovered at run time, both service names, refused when absent while wsl.exe exists.
+  assert.match(COM, /\$ls -in 'WSLService', 'LxssManager'/); assert.match(COM, /function Find-WslAppId/);
+  assert.match(fn, /REFUSED: wsl\.exe exists but no AppID/); assert.match(SC, /wsl\.exe exists but no AppID with LocalService WSLService or LxssManager/);
+  assert.ok(SC.indexOf('Find-WslAppId') < SC.indexOf("'/save'"), 'refused in the checks, before the first change');
+  // 2. backup (base64 + SDDL) of both values before any write, and never overwritten.
+  const bk = fn.indexOf('WriteAllText($BackupFile'); const wr = fn.indexOf('Set-ItemProperty');
+  assert.ok(bk > 0 && bk < wr, 'backup written before the first registry write');
+  assert.match(fn, /if \(-not \(Test-Path -LiteralPath \$BackupFile\)\)/); assert.match(fn, /base64 = \[Convert\]::ToBase64String\(\$b\); sddl = \(Get-ComSddl \$b\)/);
+  assert.match(COM, /\$ComValueNames = 'AccessPermission', 'LaunchPermission'/); assert.match(SC, /wsl-com-backup\.json/);
+  // 3. the deny: mask 0x1F, prepended, written to both, read back and checked.
+  assert.match(COM, /\$ComDenyMask = 0x1F/); assert.match(COM, /InsertAce\(0, \$ace\)/); assert.match(COM, /AceQualifier\]::AccessDenied/);
+  assert.match(fn, /foreach \(\$n in \$ComValueNames\)/); assert.match(fn, /\^D:\[A-Z\]\*\\\(D;;\[\^;\]\*;;;/);
+  // 4. restore: from the backup, byte-equality, then the backup is deleted.
+  const rs = COM.slice(COM.indexOf('function Restore-WslComDeny'), COM.indexOf('# The line the proof'));
+  assert.ok(rs.indexOf('Set-ItemProperty') < rs.indexOf('-cne') && rs.indexOf('-cne') < rs.indexOf('[IO.File]::Delete($BackupFile)'));
+  assert.match(rs, /byte-identical/); assert.match(SC, /Undo 'restore the WSL COM permissions' \{[^\n]*Restore-WslComDeny \$comBackup/);
+  assert.match(SC, /Apply 'restore the WSL COM permissions changed by an earlier setup' \{ Restore-WslComDeny \$comBackup \}/);
+  // 5. the file take-ownership approach is gone entirely.
+  for (const t of ['takeown', '/setowner', 'Set-ExecDeny', 'Restore-ExecDeny', 'Test-ExecDenyAce', 'wsl-acl-backup', 'Get-WslTargets', 'noRun', 'WindowsApps']) assert.ok(!code(SETUP).includes(t) || t === '/setowner' || t === 'WindowsApps', t);
+  assert.doesNotMatch(SC, /takeown|\$noRun/); assert.doesNotMatch(SC, /System32[^\n]*(icacls|Invoke-Acl)|(icacls|Invoke-Acl)[^\n]*System32/);
+  assert.doesNotMatch(COM, /takeown|icacls|Invoke-Acl|System32\\[a-z]+\.exe['"]?\)? *-/);
+  // 6. the header says a package update may rewrite the values and the probe catches it.
+  const head = SETUP.split('\nparam(')[0].replace(/\n#\s+/g, ' ');
+  assert.match(head, /A WSL package update may rewrite those values: the start-gate probe notices and fails closed; run this setup again/);
+  assert.match(COM.replace(/\n#\s+/g, ' '), /A WSL package update may rewrite these values\. The start-gate probe/);
+  // The proof requires the positive control seen by the account itself.
+  assert.match(SC, /\$got\.Contains\('WSL-COM-DENY-OK'\)/); assert.match(PROOF, /Emit \(Get-WslComDenyLine \$id\.User\.Value\)/);
+  assert.match(read('exec-wsl-probe.ps1'), /\$com -eq 'WSL-COM-DENY-OK'/);
+  assert.match(SC, /'exec-com-deny\.ps1'/);
+});
+
+test('the security-descriptor edit, on the exact SDDL of the WSL service (child PowerShell, fake byte array, no registry)', { skip: shell ? false : 'no PowerShell on this runner' }, () => {
+  const script = [
+    ". $env:COMLIB", "$sid = 'S-1-5-21-1111-2222-3333-1001'",
+    "$sd = New-Object System.Security.AccessControl.RawSecurityDescriptor 'O:BAG:BAD:(A;;CCDCSW;;;AU)(A;;CCDCSW;;;PS)(A;;CCDCSW;;;SY)'",
+    "$orig = New-Object byte[] $sd.BinaryLength; $sd.GetBinaryForm($orig, 0)",
+    "$new = Add-ComDenyAce $orig $sid 0x1F",
+    "'SDDL ' + (Get-ComSddl $new)", "'ORIG ' + (Get-ComSddl $orig)",
+    "$r = New-Object System.Security.AccessControl.RawSecurityDescriptor ($new, 0)",
+    "'COUNT ' + $r.DiscretionaryAcl.Count", "'MASK ' + $r.DiscretionaryAcl[0].AccessMask", "'FIRST ' + (Test-ComDenyFirst $new $sid 0x1F)", "'ORIGFIRST ' + (Test-ComDenyFirst $orig $sid 0x1F)", "'OTHERFIRST ' + (Test-ComDenyFirst $new 'S-1-5-21-9-9-9-9' 0x1F)",
+    "'ORIGKEPT ' + ($orig.Length -eq $sd.BinaryLength)",
+    "$again = Add-ComDenyAce $new $sid 0x1F; 'TWICE ' + (New-Object System.Security.AccessControl.RawSecurityDescriptor ($again, 0)).DiscretionaryAcl.Count",
+  ].join('\n');
+  const r = spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, COMLIB: path.join(dir, 'exec-com-deny.ps1') }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const get = (k) => new RegExp(`^${k} (.*)$`, 'm').exec(r.stdout)?.[1].trim();
+  assert.match(get('SDDL'), /^O:BAG:BAD:\(D;;[A-Z]+;;;S-1-5-21-1111-2222-3333-1001\)\(A;;CCDCSW;;;AU\)\(A;;CCDCSW;;;PS\)\(A;;CCDCSW;;;SY\)$/);   // prepended, the three entries in order
+  assert.equal(get('ORIG'), 'O:BAG:BAD:(A;;CCDCSW;;;AU)(A;;CCDCSW;;;PS)(A;;CCDCSW;;;SY)');                                                      // the input array is untouched
+  assert.equal(get('COUNT'), '4'); assert.equal(get('MASK'), '31'); assert.equal(get('FIRST'), 'True');
+  assert.equal(get('ORIGFIRST'), 'False'); assert.equal(get('OTHERFIRST'), 'False');
+  assert.equal(get('TWICE'), '5', 'the pure edit always prepends; Set-WslComDeny skips a value that already starts with the deny');
 });
 
 test('H1: WSL probe is the control: copy test, access-denied-only verdicts, ACE positive control, exact message, reusable file', () => {
@@ -240,8 +268,8 @@ test('H1: WSL probe is the control: copy test, access-denied-only verdicts, ACE 
   assert.match(PR, /return "WSL-STARTED-NONZERO \$Tag/); assert.match(PR, /WSL-WORKED/); assert.match(PR, /return "WSL-ERROR \$Tag \(launch failed/);
   assert.doesNotMatch(PR.replace(/NativeErrorCode -eq 5\) \{ return "WSL-FAILED \$Tag" \}/, ''), /ExitCode -ne 0\) \{ return "WSL-FAILED/);
   assert.match(PR, /\$WslDeniedText = /);
-  // (c) the deny entry exists on every file recorded as changed.
-  assert.match(SC, /function Test-ExecDenyAce/); assert.match(SC, /-band 0x20/); assert.match(SC, /Test-ExecDenyAce \$f \$sid/);
+  // (c) positive control: the deny is the first entry of BOTH COM values, seen by the account itself (proof) and by the runner gate (-Run).
+  assert.match(PR, /\$com = Get-WslComDenyLine/); assert.match(read('exec-com-deny.ps1'), /function Get-WslComDenyLine[\s\S]*?foreach \(\$n in \$ComValueNames\)/);
   // (d) any program that STARTS fails the proof, with the exact sentence, and the task stays off.
   assert.match(SC, /\$_ -like 'WSL-WORKED \*' -or \$_ -like 'WSL-STARTED-NONZERO \*'/);
   assert.ok(SC.includes('"WSL usable by $user; exec stays OFF; owner options: disable WSL on this PC, or a per-account COM deny (not implemented)"'));
@@ -249,6 +277,7 @@ test('H1: WSL probe is the control: copy test, access-denied-only verdicts, ACE 
   // Reusable by the runner: a library with -Run, a target list the installer writes into app, both copied there.
   assert.match(PR, /param\(\[switch\]\$Run, \[string\]\$WorkDir\)/); assert.match(PR, /wsl-targets\.json/); assert.match(PR, /exit 4/);
   assert.match(SC, /'exec-wsl-probe\.ps1'/); assert.match(SC, /app\\wsl-targets\.json/);
+  assert.match(SC, /app\\wsl-targets\.json/);
   for (const f of ['Get-WslProbeSet', 'Invoke-WslProbe', 'Test-WslOne']) assert.match(PR, new RegExp(`function ${f}\\b`));
 });
 
@@ -275,9 +304,8 @@ test('M3: the account SID is recorded admin-only; -Remove always restores WSL an
   assert.match(SC, /\$sidFile = Join-Path \$base 'setup\\exec-sid\.txt'/); assert.match(SC, /Write-OwnerOnlyFile \$sidFile/);
   assert.ok(SC.indexOf('Write-OwnerOnlyFile $sidFile') < SC.indexOf("Apply 'install the network filters'"), 'recorded before the filters exist');
   const rm = SC.slice(SC.indexOf('if ($Remove) {'), SC.indexOf('$wu = Get-LocalUser $broker'));
-  assert.match(rm, /Undo 'restore the owner and ACL of the WSL files' \{[^\n]*Restore-ExecDeny/);
-  assert.ok(rm.indexOf('Restore-ExecDeny') < rm.indexOf('if ($exec)') || !/if \(\$exec\) \{ Undo 'restore/.test(rm), 'not inside the account condition');
-  assert.doesNotMatch(rm, /if \(\$exec\) \{[^\n]*Restore-ExecDeny/);
+  assert.match(rm, /Undo 'restore the WSL COM permissions' \{[^\n]*Restore-WslComDeny/);
+  assert.doesNotMatch(rm, /if \(\$exec\) \{[^\n]*Restore-WslComDeny/);
   assert.match(rm, /foreach \(\$x in \$sids\) \{ Undo "remove the network filters of \$x"/);
   assert.match(SC, /function Get-RecordedSids/);
   const setup = SC.slice(SC.indexOf('$wu = Get-LocalUser $broker'));
