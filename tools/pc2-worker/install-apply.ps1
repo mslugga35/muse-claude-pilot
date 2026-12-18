@@ -2,7 +2,16 @@
 # Only on a PC whose AI worker has its OWN Windows user (worker-identity.ps1): the key below is encrypted for the owner's user, so that
 # worker cannot read it. The key is typed into a hidden prompt and never shown, logged or put on a command line.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pc2-worker\install-apply.ps1 [-Remove]
-# Projects: %LOCALAPPDATA%\muse-ops-apply\projects.json. Log: apply.log next to it.
+# Projects: %LOCALAPPDATA%\muse-ops-apply\projects.json. Approvers: approvers.json next to it, { "allowedNumbers": [...], "postsFile": "board-posts.json" }.
+# Log: apply.log next to it (every refusal is logged).
+#
+# THE KEY (create it at github.com/settings/personal-access-tokens, "Fine-grained token", Resource owner = mslugga35, no expiry longer than 90 days):
+#   Repository access : "Only select repositories" = exactly the projects listed in projects.json, plus mslugga35/worker-changes (read).
+#   Permissions       : Contents Read and write | Pull requests Read and write | Metadata Read | Secrets Read | Administration Read
+#                       Webhooks Read | Actions Read | Commit statuses Read.   NOTHING ELSE. (No Workflows, no Environments, no Deployments.)
+#   Why each one      : Contents+Pull requests = push worker/<id> and open the DRAFT pull request. Secrets, Administration, Webhooks, Actions,
+#                       Commit statuses = the safety check reads them; if one is missing the check cannot run and the change is NOT applied.
+#   It can never merge or deploy; a draft pull request only. Only changes with a recorded review APPROVE for the exact commit are applied.
 param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
 $task = 'MuseOps-ApplyChanges'
@@ -19,7 +28,8 @@ if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Run this with Windows PowerS
 $worker = Get-ScheduledTask -TaskName 'MuseOps-PC*Worker*' -ErrorAction SilentlyContinue | Where-Object { $_.Principal.UserId -notmatch 'museops-pc' -and "$($_.State)" -ne 'Disabled' }
 if ($worker -or -not (Get-LocalUser 'museops-pc*' -ErrorAction SilentlyContinue)) { throw 'The AI worker on this PC runs as you. Install its own user first (worker-identity.ps1).' }
 if (-not (Test-Path (Join-Path $base 'projects.json'))) { throw "The project list is missing: $base\projects.json" }
-$key = Read-Host -AsSecureString 'Paste the museops-apply GitHub key (hidden)'
+if (-not (Test-Path (Join-Path $base 'approvers.json'))) { Write-Host "NOTE: $base\approvers.json is missing, so nothing will be applied until it exists." }
+$key = Read-Host -AsSecureString 'Paste the museops-apply GitHub key (hidden). Fine-grained; only the listed projects; Contents RW, Pull requests RW, Metadata R, Secrets R, Administration R, Webhooks R, Actions R, Commit statuses R'
 if ($key.Length -lt 40) { throw 'That key looks too short. Nothing changed.' }
 $app = Join-Path $base 'app'
 New-Item -ItemType Directory -Force -Path $app | Out-Null
