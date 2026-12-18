@@ -448,14 +448,20 @@ test('no private path or address is written into the public repo files', () => {
 // Install-time finding 2026-12-18 (PC1 dry run printed "AppID(s) found: System.Object[]"): Find-WslAppIds and Get-WslClsids used
 // `return , @($r)` while every caller wraps the call in @(), so the result was a 1-element array holding the real array: Count was
 // always 1 (the "wsl.exe exists but no AppID" refusal could never fire) and each loop saw the whole list as one id.
-test('PR #75 bug class: functions whose callers wrap them in @() return a FLAT array (no comma-return)', () => {
-  for (const [file, fn] of [['exec-com-deny.ps1', 'Find-WslAppIds'], ['exec-wsl-probe.ps1', 'Get-WslClsids']]) {
-    const src = read(file); const body = src.slice(src.indexOf(`function ${fn}`), src.indexOf('\n}', src.indexOf(`function ${fn}`)));
-    assert.doesNotMatch(body, /return\s*,/, `${fn} must not comma-return`);
+test('PR #75 bug class, folder-wide: no function that comma-returns is ever called inside @() in any .ps1 here', () => {
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.ps1'));
+  const src = Object.fromEntries(files.map((f) => [f, read(f)]));
+  const comma = new Set();
+  for (const f of files) {
+    // Each chunk runs from one `function` line to the next (one-line functions have no closing brace at column 0).
+    const chunks = src[f].split(/^(?=function [\w-]+)/m);
+    for (const c of chunks) { const n = /^function ([\w-]+)/.exec(c); if (n && /\breturn\s*,/.test(c)) comma.add(n[1]); }
   }
-  for (const f of ['exec-com-deny.ps1', 'exec-wsl-probe.ps1', 'setup-exec-account.ps1']) {
-    for (const m of read(f).matchAll(/@\((Find-WslAppIds|Get-WslClsids)\b/g)) assert.ok(m, f);
-  }
+  assert.ok(comma.size > 0, 'the scan finds the comma-return functions proof-lib.ps1 documents (not vacuous)');
+  const bad = [];
+  for (const f of files) for (const fn of comma) if (new RegExp(`@\\(\\s*${fn}\\b`).test(src[f])) bad.push(`${f}: @(${fn} ...)`);
+  assert.deepEqual(bad, [], 'a comma-returning function wrapped again by @() nests its array');
+  for (const fn of ['Find-WslAppIds', 'Get-WslClsids', 'Get-WslProbeSet']) assert.ok(!comma.has(fn), `${fn} returns flat (its callers use @())`);
 });
 
 test('PR #75 bug class at run time: an empty and a two-item result count 0 and 2 through @() (child PowerShell)', { skip: shell && process.platform === 'win32' ? false : 'needs Windows PowerShell' }, () => {

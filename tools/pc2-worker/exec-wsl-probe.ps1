@@ -18,7 +18,7 @@ function Get-WslProbeSet([string]$System32, [string]$PackageDir) {
   $t = @()
   foreach ($x in @(@('stub', 'wsl.exe', '--status'), @('wslhost', 'wslhost.exe', '--status'), @('bash', 'bash.exe', '-c true'))) { $p = Join-Path $System32 $x[1]; if (Test-Path -LiteralPath $p) { $t += @{ Tag = $x[0]; Path = $p; Args = $x[2] } } }
   if ($PackageDir) { foreach ($x in @(@('package', 'wsl.exe', '--status'), @('pkghost', 'wslhost.exe', '--status'))) { $p = Join-Path $PackageDir $x[1]; if (Test-Path -LiteralPath $p) { $t += @{ Tag = $x[0]; Path = $p; Args = $x[2] } } } }
-  return , $t
+  return $t   # flat: the caller wraps in @() (PR #75 bug class)
 }
 function Test-WslOne([string]$Tag, [string]$Exe, [string]$Arguments) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo $Exe
