@@ -15,8 +15,9 @@
 #      a public resolver stays OPEN on purpose: the account needs DNS to reach api.anthropic.com and the package registry.
 #   6. WSL (WSL2 leaves through a NAT the per-account filters do not see): a per-account COM DENY. Every WSL client, including any copy of
 #      wsl.exe, activates one COM server (the WSL service). A deny entry for this account is put in front of the AccessPermission and
-#      LaunchPermission values of its AppID (found at run time); the originals are saved to setup\wsl-com-backup.json first and
-#      -Remove restores them byte for byte. No file under System32 or WindowsApps is touched. The CONTROL is the proof, which runs each
+#      LaunchPermission values of EVERY AppID of the WSL service (found at run time); the originals are saved to setup\wsl-com-backup.json
+#      first. -Remove puts a value back only when it is still exactly what this script wrote (else it warns, keeps the backup and prints
+#      the manual step). The proof also tries a per-user COM override (HKCU CLSID with another AppID) and a write to the AppID keys. No file under System32 or WindowsApps is touched. The CONTROL is the proof, which runs each
 #      WSL program and a COPY of it from a writable folder (exec-wsl-probe.ps1, re-run by the runner at every start); any program that
 #      starts = proof FAIL, the task stays OFF. A WSL package update may rewrite those values: the start-gate probe notices and fails
 #      closed; run this setup again to apply the deny again.
@@ -180,7 +181,7 @@ if ($Remove) {
   $sids = @(Get-RecordedSids)
   if ($exec) { Undo 'remove the account' { Remove-Exec } }
   # Always, from the backup, whether or not the account still exists.
-  Undo 'restore the WSL COM permissions' { Apply 'restore AccessPermission and LaunchPermission of the WSL service from the backup' { Restore-WslComDeny $comBackup } }
+  Undo 'restore the WSL COM permissions' { Apply 'restore AccessPermission and LaunchPermission of the WSL service from the backup' { [void](Restore-WslComDeny $comBackup) } }
   Undo 'remove the sign-in setting' { Apply 'remove the sign-in setting' { Remove-ItemProperty -Path $hideKey -Name $user -ErrorAction SilentlyContinue } }
   # The filters go last, and only when the account is gone: by every SID recorded at setup.
   if ($DryRun -or -not (Get-LocalUser $user -ErrorAction SilentlyContinue)) {
@@ -204,8 +205,8 @@ try {
   Step 'Checks before any change (links in the way)'
   Assert-NoReparse
   Write-Host '  no reparse point on any path'
-  $wslId = Find-WslAppId
-  if ($wslId) { Write-Host "  WSL service AppID $wslId found" }
+  $wslIds = @(Find-WslAppIds)
+  if ($wslIds.Count) { Write-Host "  WSL service AppID(s) found: $($wslIds -join ', ')" }
   elseif (Test-Path -LiteralPath (Join-Path $sys 'wsl.exe')) { throw 'REFUSED, nothing was changed: wsl.exe exists but no AppID with LocalService WSLService or LxssManager was found, so WSL cannot be denied per account.' }
   $missing = @($appFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $_)) })
   if ($missing.Count) { if ($DryRun) { Write-Host "  WARNING: not in this checkout: $($missing -join ', ')" -ForegroundColor Yellow } else { throw "This checkout is missing: $($missing -join ', '). Merge the runner branch first." } }
@@ -236,7 +237,7 @@ try {
   # An account from an earlier setup: removed with its tasks, its WSL changes (restored from the backup) and its network filters.
   $oldSids = @(Get-RecordedSids)
   if ($exec) { Remove-Exec }
-  Apply 'restore the WSL COM permissions changed by an earlier setup' { Restore-WslComDeny $comBackup }
+  Apply 'restore the WSL COM permissions changed by an earlier setup' { [void](Restore-WslComDeny $comBackup) }
   foreach ($x in $oldSids) { Apply "remove the network filters of the earlier account $x" { Remove-ExecNet $x } }
   $sid = 'S-1-5-21-DRYRUN-EXEC'
   Apply "make the standard account $user (disabled, random password in memory only)" {
@@ -399,6 +400,8 @@ try {
   $list.Add('reg|SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon|DefaultPassword')
   # WSL must not run at all (fail-closed): each program AND a copy of it from a writable folder (see exec-wsl-probe.ps1).
   foreach ($t in $wslSet) { $list.Add("wsl|$($t.Tag)|$($t.Path)|$($t.Args)") }
+  $stubT = @($wslSet | Where-Object { $_.Tag -eq 'stub' })
+  if ($wslIds.Count -and $stubT.Count) { $list.Add("n1|$($stubT[0].Path)|$($stubT[0].Args)") }   # N1: a per-user COM override must still fail
   $list.Add('dns|8.8.8.8')   # UDP/53 to a public resolver must work: the account needs DNS
   # Ports. Everything anything listens on (except its own window), routers, private ranges, the owner's extra addresses, mail ports.
   $own = @(Get-NetIPAddress | Where-Object { "$($_.AddressState)" -eq 'Preferred' } | ForEach-Object IPAddress)
@@ -432,8 +435,9 @@ try {
     $ok = if ($w.StartsWith('port|')) { $got.Contains("BLOCKED $w") } elseif ($w.StartsWith('wsl|')) { $got.Contains("WSL-FAILED $($w.Split('|')[1])") -and $got.Contains("WSL-FAILED $($w.Split('|')[1])-copy") } elseif ($w.StartsWith('dns|')) { $got.Contains('UDP-DNS-OK') } elseif ($w.StartsWith('reg|')) { $got.Contains("DENIED $w") -or $got.Contains("ABSENT $w") } else { $got.Contains("DENIED $w") }
     if (-not $ok) { "not closed: $w" } }) +
     @(if (-not @($got | Where-Object { $_ -ieq "WHOAMI $env:COMPUTERNAME\$user" }).Count) { "missing: WHOAMI $env:COMPUTERNAME\$user" }) +
-    @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED .', 'APP-READ-OK', 'WORK-OK', 'OUT-OK', 'OWN-OK', 'HTTPS-OK', 'WINDOW-OK', 'BITS-REFUSED', 'TASK-LOCKED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'BOARD-GITHUB-KEYS-NONE', 'PROOF-END', 'GROUP S-1-5-32-545') { if (-not $got.Contains($w)) { "missing: $w" } }) +
+    @(foreach ($w in 'ADMIN-NO', 'WRITE-DENIED app', 'WRITE-DENIED in', 'WRITE-DENIED .', 'APP-READ-OK', 'WORK-OK', 'OUT-OK', 'OWN-OK', 'HTTPS-OK', 'WINDOW-OK', 'BITS-REFUSED', 'TASK-LOCKED', 'CREDENTIALS-NONE', 'ENV-KEYS-NONE', 'BOARD-GITHUB-KEYS-NONE', 'PROOF-END') { if (-not $got.Contains($w)) { "missing: $w" } }) +
     @(foreach ($g in $got) { if ($g -like 'GROUP *') { $gs = $g.Substring(6); if ($gs -notin 'S-1-1-0', 'S-1-5-32-545', 'S-1-5-11', 'S-1-5-3', 'S-1-5-15', 'S-1-5-113', 'S-1-2-0', 'S-1-2-1', 'S-1-16-8192' -and $gs -notmatch '^S-1-5-5-\d+-\d+$') { "unexpected group of the account: $gs (it must be in Users only, plus the default well-known groups)" } } }) +
+    @(if (-not @($got | Where-Object { $_ -like 'GROUP *' -and $_ -like '*S-1-5-32-545*' }).Count) { 'missing: a GROUP line with S-1-5-32-545 (the account must be in Users)' }) +
     @(if (-not ($got.Contains('TASKREG-DENIED') -or $got.Contains('TASKREG-CLEANED'))) { 'missing: TASKREG-DENIED (registering a scheduled task must fail or be cleaned)' }) +
     @(if ($ClaudeToken -and -not $got.Contains('TOKEN-OK')) { 'missing: TOKEN-OK' })
   # WSL: any program (or copy) that STARTS is a failure, however it exits. Only an access-denied launch counts as closed.
@@ -441,6 +445,8 @@ try {
   foreach ($g in $wslRan) { $bad += "WSL RAN as the sandbox account: $g" }
   foreach ($g in @($got | Where-Object { $_ -like 'WSL-ERROR *' })) { $bad += "WSL probe could not be judged: $g" }
   # Positive control, seen by the account itself: the deny is the first entry of both COM values.
+  foreach ($id in $wslIds) { if (-not $got.Contains("APPID-WRITE-DENIED $id")) { $bad += "the account can open the AppID key $id for writing (or the check failed): it could remove the COM deny" } }   # N2
+  if ($wslIds.Count -and $stubT.Count -and -not $got.Contains('WSL-N1-CLEANED')) { $bad += 'the per-user COM override of the WSL proof was not cleaned up (WSL-N1-CLEANED missing)' }   # N1
   if (-not $got.Contains('WSL-COM-DENY-OK')) { $bad += "WSL COM deny not in place for the account: $(@($got | Where-Object { $_ -like 'WSL-COM-DENY-*' }) -join ' ')" }
   if ($DryRun -eq $false -and -not (Test-ExecNet $sid)) { $bad += 'network filters missing' }
   New-Item -ItemType Directory -Force -Path $evDir | Out-Null
@@ -450,7 +456,8 @@ try {
   Write-Host "  $(@($want -notlike 'port|*').Count) paths and $(@($want -like 'port|*').Count) ports requested, $($bad.Count) problem(s). Evidence: $ev"
   if ($bad.Count) {
     $bad | Select-Object -First 40 | ForEach-Object { Write-Host "  FAIL $_" -ForegroundColor Red }
-    if ($wslRan.Count) { Write-Host "WSL usable by $user; exec stays OFF; owner options: disable WSL on this PC, or a per-account COM deny (not implemented)" -ForegroundColor Red }
+    if ($wslRan.Count) { Write-Host "WSL usable by $user; exec stays OFF; owner options: disable WSL on this PC, or check that the per-account COM deny is in place (run this setup again)" -ForegroundColor Red }
+    if (@($wslRan | Where-Object { $_ -like '* n1-override*' }).Count) { Write-Host "A per-user COM override (HKCU CLSID with another AppID) let WSL start as $user; exec stays OFF. Machine-wide COM defaults were NOT changed by this script." -ForegroundColor Red }
     throw 'the proof FAILED'
   }
   [IO.File]::WriteAllText((Join-Path $base 'setup\passed.txt'), (Get-Date -Format o))

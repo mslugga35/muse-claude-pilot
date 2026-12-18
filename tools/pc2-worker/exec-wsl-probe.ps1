@@ -46,11 +46,50 @@ function Invoke-WslProbe([Parameter(Mandatory)][object[]]$Targets, [Parameter(Ma
   }
   Remove-Item -LiteralPath $CopyDir -Force -ErrorAction SilentlyContinue
 }
+# N1: a per-user COM override must not get around the deny. Runs AS the sandbox. For every CLSID whose AppID is a WSL AppID, a copy of its
+# HKLM key is written under HKCU\Software\Classes\CLSID with AppID pointing at a dummy GUID (the way a user could try to escape the
+# AppID's permissions), the System32 wsl.exe is started, and the override is deleted again in a finally. It must FAIL like any other try.
+# Machine-wide COM defaults are never changed.
+function Get-WslClsids([string[]]$AppIds) {
+  $r = New-Object System.Collections.Generic.List[string]
+  $root = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Classes\CLSID')
+  if ($root) { foreach ($n in $root.GetSubKeyNames()) { $k = $root.OpenSubKey($n); if ($k) { $a = $k.GetValue('AppID'); $k.Close(); if ($a -and ($AppIds -contains "$a")) { $r.Add($n) } } }; $root.Close() }
+  return , @($r)
+}
+function Copy-RegKeyTree($Src, $Dst) {
+  foreach ($v in $Src.GetValueNames()) { $Dst.SetValue($v, $Src.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames), $Src.GetValueKind($v)) }
+  foreach ($sn in $Src.GetSubKeyNames()) { $s = $Src.OpenSubKey($sn); $d = $Dst.CreateSubKey($sn); Copy-RegKeyTree $s $d; $d.Close(); $s.Close() }
+}
+function Invoke-WslOverrideProbe([string]$Exe, [string]$Arguments) {
+  $ids = @(Find-WslAppIds)
+  if (-not $ids.Count) { return 'WSL-N1-SKIPPED' }
+  $clsids = @(Get-WslClsids $ids)
+  if (-not $clsids.Count) { return 'WSL-ERROR n1-override (no CLSID of the WSL AppID found)' }
+  $dummy = '{11111111-2222-3333-4444-555555555555}'; $made = @(); $out = @()
+  try {
+    foreach ($c in $clsids) {
+      $path = "Software\Classes\CLSID\$c"
+      $old = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path); if ($old) { $old.Close(); return "WSL-ERROR n1-override (a per-user key for $c exists already)" }
+      $src = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("SOFTWARE\Classes\CLSID\$c"); $dst = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($path); $made += $path
+      Copy-RegKeyTree $src $dst; $dst.SetValue('AppID', $dummy); $dst.Close(); $src.Close()
+    }
+    $out += Test-WslOne 'n1-override' $Exe $Arguments
+  } finally { foreach ($p in $made) { try { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($p, $false) } catch { } } }
+  $left = @($made | Where-Object { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($_); if ($k) { $k.Close(); $true } })
+  $out += $(if ($left.Count) { 'WSL-N1-LEFTOVER' } else { 'WSL-N1-CLEANED' })
+  return $out
+}
 if ($Run) {
   $targets = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'wsl-targets.json') -Raw | ConvertFrom-Json)
   $dir = if ($WorkDir) { $WorkDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-exec\wslprobe' }
   $com = Get-WslComDenyLine ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
   $lines = @(Invoke-WslProbe -Targets $targets -CopyDir $dir)
-  $com; $lines
-  if ($com -eq 'WSL-COM-DENY-OK' -and $targets.Count -and @($lines | Where-Object { $_ -like 'WSL-FAILED *' }).Count -eq 2 * $targets.Count -and $lines.Count -eq 2 * $targets.Count) { exit 0 } else { exit 4 }
+  $aw = @(Get-WslAppIdWriteLines)
+  $stub = @($targets | Where-Object { $_.Tag -eq 'stub' })
+  $n1 = @(if ($stub.Count) { Invoke-WslOverrideProbe $stub[0].Path $stub[0].Args } else { 'WSL-N1-ERROR no stub target' })
+  $com; $aw; $n1; $lines
+  $good = ($com -eq 'WSL-COM-DENY-OK') -and ($targets.Count -gt 0) -and (@($aw | Where-Object { $_ -notlike 'APPID-WRITE-DENIED *' }).Count -eq 0) -and
+    (@($lines | Where-Object { $_ -like 'WSL-FAILED *' }).Count -eq 2 * $targets.Count) -and ($lines.Count -eq 2 * $targets.Count) -and
+    (($n1 -contains 'WSL-N1-SKIPPED') -or (($n1 -contains 'WSL-FAILED n1-override') -and ($n1 -contains 'WSL-N1-CLEANED') -and $n1.Count -eq 2))
+  if ($good) { exit 0 } else { exit 4 }
 }

@@ -206,22 +206,22 @@ test('WSL COM deny: backup before any write, deny prepended to both values, byte
   const COM = read('exec-com-deny.ps1');
   const fn = COM.slice(COM.indexOf('function Set-WslComDeny'), COM.indexOf('# Puts both values back'));
   // 1. discovered at run time, both service names, refused when absent while wsl.exe exists.
-  assert.match(COM, /\$ls -in 'WSLService', 'LxssManager'/); assert.match(COM, /function Find-WslAppId/);
+  assert.match(COM, /\$ls -in 'WSLService', 'LxssManager'/); assert.match(COM, /function Find-WslAppIds/);
   assert.match(fn, /REFUSED: wsl\.exe exists but no AppID/); assert.match(SC, /wsl\.exe exists but no AppID with LocalService WSLService or LxssManager/);
-  assert.ok(SC.indexOf('Find-WslAppId') < SC.indexOf("'/save'"), 'refused in the checks, before the first change');
+  assert.ok(SC.indexOf('Find-WslAppIds') < SC.indexOf("'/save'"), 'refused in the checks, before the first change');
   // 2. backup (base64 + SDDL) of both values before any write, and never overwritten.
   const bk = fn.indexOf('WriteAllText($BackupFile'); const wr = fn.indexOf('Set-ItemProperty');
   assert.ok(bk > 0 && bk < wr, 'backup written before the first registry write');
-  assert.match(fn, /if \(-not \(Test-Path -LiteralPath \$BackupFile\)\)/); assert.match(fn, /base64 = \[Convert\]::ToBase64String\(\$b\); sddl = \(Get-ComSddl \$b\)/);
+  assert.match(fn, /if \(-not \(Test-Path -LiteralPath \$BackupFile\)\)/); assert.match(fn, /base64 = \(ConvertTo-B64 \$b\); sddl = \(Get-ComSddl \$b\)/);
   assert.match(COM, /\$ComValueNames = 'AccessPermission', 'LaunchPermission'/); assert.match(SC, /wsl-com-backup\.json/);
   // 3. the deny: mask 0x1F, prepended, written to both, read back and checked.
   assert.match(COM, /\$ComDenyMask = 0x1F/); assert.match(COM, /InsertAce\(0, \$ace\)/); assert.match(COM, /AceQualifier\]::AccessDenied/);
   assert.match(fn, /foreach \(\$n in \$ComValueNames\)/); assert.match(fn, /\^D:\[A-Z\]\*\\\(D;;\[\^;\]\*;;;/);
   // 4. restore: from the backup, byte-equality, then the backup is deleted.
   const rs = COM.slice(COM.indexOf('function Restore-WslComDeny'), COM.indexOf('# The line the proof'));
-  assert.ok(rs.indexOf('Set-ItemProperty') < rs.indexOf('-cne') && rs.indexOf('-cne') < rs.indexOf('[IO.File]::Delete($BackupFile)'));
+  assert.ok(rs.indexOf('Set-ItemProperty -LiteralPath (Join-Path') < rs.lastIndexOf('-cne') && rs.lastIndexOf('-cne') < rs.indexOf('[IO.File]::Delete($BackupFile)'));
   assert.match(rs, /byte-identical/); assert.match(SC, /Undo 'restore the WSL COM permissions' \{[^\n]*Restore-WslComDeny \$comBackup/);
-  assert.match(SC, /Apply 'restore the WSL COM permissions changed by an earlier setup' \{ Restore-WslComDeny \$comBackup \}/);
+  assert.match(SC, /Apply 'restore the WSL COM permissions changed by an earlier setup' \{ \[void\]\(Restore-WslComDeny \$comBackup\) \}/);
   // 5. the file take-ownership approach is gone entirely.
   for (const t of ['takeown', '/setowner', 'Set-ExecDeny', 'Restore-ExecDeny', 'Test-ExecDenyAce', 'wsl-acl-backup', 'Get-WslTargets', 'noRun', 'WindowsApps']) assert.ok(!code(SETUP).includes(t) || t === '/setowner' || t === 'WindowsApps', t);
   assert.doesNotMatch(SC, /takeown|\$noRun/); assert.doesNotMatch(SC, /System32[^\n]*(icacls|Invoke-Acl)|(icacls|Invoke-Acl)[^\n]*System32/);
@@ -272,7 +272,7 @@ test('H1: WSL probe is the control: copy test, access-denied-only verdicts, ACE 
   assert.match(PR, /\$com = Get-WslComDenyLine/); assert.match(read('exec-com-deny.ps1'), /function Get-WslComDenyLine[\s\S]*?foreach \(\$n in \$ComValueNames\)/);
   // (d) any program that STARTS fails the proof, with the exact sentence, and the task stays off.
   assert.match(SC, /\$_ -like 'WSL-WORKED \*' -or \$_ -like 'WSL-STARTED-NONZERO \*'/);
-  assert.ok(SC.includes('"WSL usable by $user; exec stays OFF; owner options: disable WSL on this PC, or a per-account COM deny (not implemented)"'));
+  assert.ok(SC.includes('"WSL usable by $user; exec stays OFF; owner options: disable WSL on this PC, or check that the per-account COM deny is in place (run this setup again)"'));
   assert.ok(SC.indexOf('WSL usable by $user') < SC.indexOf("throw 'the proof FAILED'"));
   // Reusable by the runner: a library with -Run, a target list the installer writes into app, both copied there.
   assert.match(PR, /param\(\[switch\]\$Run, \[string\]\$WorkDir\)/); assert.match(PR, /wsl-targets\.json/); assert.match(PR, /exit 4/);
@@ -348,9 +348,77 @@ test('L2: network, RDP and service logon are denied before the account is first 
 
 test('L3: the proof lists the account groups: Users must be there, anything beyond the default well-known groups fails', () => {
   assert.match(PROOF, /foreach \(\$g in @\(\$id\.Groups \| ForEach-Object Value \| Sort-Object\)\) \{ Emit "GROUP \$g" \}/);
-  assert.match(SC, /'GROUP S-1-5-32-545'/); assert.match(SC, /unexpected group of the account/);
+  assert.match(SC, /\$_ -like 'GROUP \*' -and \$_ -like '\*S-1-5-32-545\*'/); assert.match(SC, /a GROUP line with S-1-5-32-545/); assert.match(SC, /unexpected group of the account/);
   assert.match(SC, /'S-1-1-0', 'S-1-5-32-545', 'S-1-5-11'/);
   assert.doesNotMatch(SC.slice(SC.indexOf('unexpected group') - 600, SC.indexOf('unexpected group')), /S-1-5-32-544/);
+});
+
+test('N3: EVERY WSL AppID is found, backed up, denied, restored and gated; an existing backup entry is never overwritten', () => {
+  const COM = read('exec-com-deny.ps1');
+  assert.match(COM, /function Find-WslAppIds[\s\S]*?\$r \+= \$k\.PSChildName/); assert.match(COM, /\$ls -in 'WSLService', 'LxssManager'/);
+  const set = COM.slice(COM.indexOf('function Set-WslComDeny'), COM.indexOf('# Puts a value back'));
+  assert.match(set, /foreach \(\$id in \$ids\)[\s\S]*?\$rec\.appIds\.Contains\(\$id\)\) \{ continue \}/);   // existing entries are kept
+  assert.ok(set.indexOf('WriteAllText($BackupFile') < set.indexOf('Set-ItemProperty'), 'backup of all AppIDs before the first write');
+  assert.match(set, /appIds = \[ordered\]@\{\}/);
+  assert.match(COM, /function Get-WslComDenyLine[\s\S]*?foreach \(\$id in \$ids\)[\s\S]*?foreach \(\$n in \$ComValueNames\)/);
+  assert.match(COM, /function Restore-WslComDeny[\s\S]*?foreach \(\$p in \$rec\.appIds\.PSObject\.Properties\)/);
+});
+
+test('N4: the restore writes back only a value that is exactly the backup plus the deny; anything else is kept and reported (mocked registry)', { skip: shell ? false : 'no PowerShell on this runner' }, () => {
+  const script = [
+    ". $env:COMLIB", "$sid = 'S-1-5-21-1111-2222-3333-1001'; $id = '{AAAA}'",
+    "$mk = { param($sddl) $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor $sddl; $b = New-Object byte[] $sd.BinaryLength; $sd.GetBinaryForm($b, 0); , $b }",
+    "$orig = & $mk 'O:BAG:BAD:(A;;CCDCSW;;;AU)(A;;CCDCSW;;;SY)'; $other = & $mk 'O:BAG:BAD:(A;;CCDCSW;;;AU)(A;;CCDCSW;;;SY)(A;;CCDCSW;;;BU)'",
+    "$denied = Add-ComDenyAce $orig $sid 0x1F",
+    "$script:reg = @{}; $script:writes = 0",
+    "function Read-ComValue([string]$AppId, [string]$Name) { , $script:reg[\"$AppId|$Name\"] }",
+    "function Set-ItemProperty { param($LiteralPath, $Name, $Value, $Type) $script:writes++; $script:reg[\"$id|$Name\"] = $Value }",
+    "function Write-Warning { param($m) }",
+    "$f = Join-Path $env:TEMP ('com-' + [guid]::NewGuid() + '.json')",
+    "$ent = { [ordered]@{ base64 = [Convert]::ToBase64String($orig); sddl = 'x' } }",
+    "$rec = [ordered]@{ sid = $sid; appIds = [ordered]@{ $id = [ordered]@{ AccessPermission = (& $ent); LaunchPermission = (& $ent) } } }",
+    "function Reset($a, $l) { $script:reg = @{}; $script:reg[\"$id|AccessPermission\"] = $a; $script:reg[\"$id|LaunchPermission\"] = $l; $script:writes = 0; [IO.File]::WriteAllText($f, ($rec | ConvertTo-Json -Depth 6)) }",
+    // A: both exactly backup+deny -> restored
+    "Reset $denied $denied; $r = Restore-WslComDeny $f; 'A ' + $r + ' ' + $script:writes + ' ' + (Test-Path $f) + ' ' + ([Convert]::ToBase64String($script:reg[\"$id|AccessPermission\"]) -ceq [Convert]::ToBase64String($orig))",
+    // B: one value changed by someone -> that one untouched, the backup stays, result false
+    "Reset $denied $other; $r = Restore-WslComDeny $f; 'B ' + $r + ' ' + $script:writes + ' ' + (Test-Path $f) + ' ' + ([Convert]::ToBase64String($script:reg[\"$id|LaunchPermission\"]) -ceq [Convert]::ToBase64String($other))",
+    // C: already the original -> nothing written, backup deleted
+    "Reset $orig $orig; $r = Restore-WslComDeny $f; 'C ' + $r + ' ' + $script:writes + ' ' + (Test-Path $f)",
+    "Remove-Item $f -ErrorAction SilentlyContinue; exit 0",
+  ].join('\n');
+  const r = spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, COMLIB: path.join(dir, 'exec-com-deny.ps1') }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const get = (k) => new RegExp(`^${k} (.*)$`, 'm').exec(r.stdout)?.[1].trim();
+  assert.equal(get('A'), 'True 2 False True');
+  assert.equal(get('B'), 'False 1 True True');   // AccessPermission restored, LaunchPermission left as found, backup kept
+  assert.equal(get('C'), 'True 0 False');
+});
+
+test('N2: as the account, no WSL AppID key can be opened for writing; the setup requires it for every AppID', () => {
+  const COM = read('exec-com-deny.ps1');
+  assert.match(COM, /function Get-WslAppIdWriteLines/); assert.match(COM, /LocalMachine\.OpenSubKey\("SOFTWARE\\Classes\\AppID\\\$id", \$true\)/);
+  assert.match(COM, /APPID-WRITE-DENIED/); assert.match(COM, /APPID-WRITE-OPEN/);
+  assert.match(PROOF, /foreach \(\$r in @\(Get-WslAppIdWriteLines\)\) \{ Emit \$r \}/);
+  assert.match(SC, /foreach \(\$id in \$wslIds\) \{ if \(-not \$got\.Contains\("APPID-WRITE-DENIED \$id"\)\)/);
+  assert.match(read('exec-wsl-probe.ps1'), /\$aw = @\(Get-WslAppIdWriteLines\)/);   // and the runner's start gate
+});
+
+test('N1: a per-user COM override (HKCU CLSID with another AppID) is tried as the account, must fail, is cleaned up, and gates enabling', () => {
+  const PR = read('exec-wsl-probe.ps1');
+  const fn = PR.slice(PR.indexOf('function Invoke-WslOverrideProbe'), PR.indexOf('if ($Run) {'));
+  assert.match(PR, /function Get-WslClsids/); assert.match(PR, /\$AppIds -contains "\$a"/);
+  assert.match(fn, /CurrentUser\.CreateSubKey\(\$path\)/); assert.match(fn, /\$dst\.SetValue\('AppID', \$dummy\)/); assert.match(fn, /Test-WslOne 'n1-override' \$Exe \$Arguments/);
+  assert.match(fn, /finally \{ foreach \(\$p in \$made\) \{ try \{ \[Microsoft\.Win32\.Registry\]::CurrentUser\.DeleteSubKeyTree\(\$p, \$false\)/);   // deleted in a finally
+  assert.ok(fn.indexOf('CreateSubKey') < fn.indexOf('Test-WslOne') && fn.indexOf('Test-WslOne') < fn.indexOf('DeleteSubKeyTree'));
+  assert.match(fn, /WSL-N1-CLEANED/); assert.match(fn, /WSL-N1-LEFTOVER/);
+  assert.doesNotMatch(PR + read('exec-com-deny.ps1') + SC, /DefaultLaunchPermission|DefaultAccessPermission|HKLM:\\SOFTWARE\\Microsoft\\Ole/);   // machine-wide defaults are never touched
+  assert.doesNotMatch(fn, /LocalMachine\.(Create|Delete|Open)SubKey\([^)]*, \$true\)/);
+  assert.match(PROOF, /StartsWith\('n1\|'\)[\s\S]*?Invoke-WslOverrideProbe/);
+  assert.match(SC, /\$list\.Add\("n1\|\$\(\$stubT\[0\]\.Path\)\|\$\(\$stubT\[0\]\.Args\)"\)/);
+  // It fails the proof like any other WSL start (the task stays off) and says so clearly.
+  assert.match(SC, /\$_ -like '\* n1-override\*'/); assert.match(SC, /A per-user COM override[^\n]*exec stays OFF/);
+  assert.match(SC, /WSL-N1-CLEANED/);
+  assert.match(PR, /\$n1 -contains 'WSL-FAILED n1-override'/);
 });
 
 test('no private path or address is written into the public repo files', () => {

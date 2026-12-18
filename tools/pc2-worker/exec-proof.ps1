@@ -3,6 +3,7 @@
 # Probe lines: a folder, "file|<path>" or "write|<path>" (must be DENIED); "port|<address>|<port>" (must be BLOCKED);
 # "share|<path>" (DENIED); "reg|<HKLM subkey>|<value>" (DENIED or ABSENT); "exec|<exe>" (DENIED: the program may not start);
 # "wsl|<tag>|<exe>|<args>" (the program AND a copy of it from a writable folder must both be WSL-FAILED, see exec-wsl-probe.ps1);
+# "n1|<wsl.exe>|<args>" (per-user COM override must still FAIL, WSL-N1-CLEANED afterwards);
 # "dns|<public resolver>" (UDP/53 must be ALLOWED: the account needs DNS to reach api.anthropic.com and the package registry).
 # -Window 'first-last': the ports on this PC the account may use. -ExpectToken: its DPAPI token file must decrypt.
 param([Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$Window, [switch]$ExpectToken)
@@ -17,6 +18,8 @@ Emit "WHOAMI $($id.Name)"
 if (@($id.Groups | ForEach-Object Value) -contains 'S-1-5-32-544') { Emit 'ADMIN-YES' } else { Emit 'ADMIN-NO' }
 # The per-account COM deny on the WSL service is in place (positive control for the WSL copy test below).
 Emit (Get-WslComDenyLine $id.User.Value)
+# N2: it cannot open a WSL AppID key for writing (it could remove the deny).
+foreach ($r in @(Get-WslAppIdWriteLines)) { Emit $r }
 # Its group memberships, one line each (setup-exec-account.ps1 accepts Users plus the default well-known ones, nothing else).
 foreach ($g in @($id.Groups | ForEach-Object Value | Sort-Object)) { Emit "GROUP $g" }
 function Get-Connect([string]$Address, [int]$Port) {
@@ -50,6 +53,11 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $Base 'app\proof-probe.txt')))
   if ($l.StartsWith('wsl|')) {
     $x = $l.Split('|')
     foreach ($r in @(Invoke-WslProbe -Targets @(@{ Tag = $x[1]; Path = $x[2]; Args = $x[3] }) -CopyDir (Join-Path $Base 'work\wslproof'))) { Emit $r }
+    continue
+  }
+  if ($l.StartsWith('n1|')) {
+    # N1: a per-user COM override (HKCU CLSID with another AppID) must not get WSL started; the override is removed again in a finally.
+    $x = $l.Split('|'); foreach ($r in @(Invoke-WslOverrideProbe $x[1] $x[2])) { Emit $r }
     continue
   }
   if ($l.StartsWith('dns|')) {
