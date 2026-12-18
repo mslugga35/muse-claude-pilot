@@ -31,7 +31,9 @@ function Test-WslOne([string]$Tag, [string]$Exe, [string]$Arguments) {
   if ($p.ExitCode -eq 0) { return "WSL-WORKED $Tag" }
   $text = (("$($o1.Result) $($o2.Result)") -replace "`0", '')   # WSL prints UTF-16
   if ($text -match $WslDeniedText) { return "WSL-FAILED $Tag" }
-  return "WSL-STARTED-NONZERO $Tag (exit $($p.ExitCode))"
+  # Still a FAIL; the excerpt (printable ASCII only, 160 chars) is evidence for why the program exited (PC1 setup run 4: bash-copy exit -1).
+  $said = ($text -replace '[^\x20-\x7E]', ' ' -replace '\s+', ' ').Trim(); if ($said.Length -gt 160) { $said = $said.Substring(0, 160) }
+  return "WSL-STARTED-NONZERO $Tag (exit $($p.ExitCode)) said: $said"
 }
 # $Targets: objects with Tag, Path, Args. Returns the verdict lines.
 function Invoke-WslProbe([Parameter(Mandatory)][object[]]$Targets, [Parameter(Mandatory)][string]$CopyDir) {
@@ -79,17 +81,25 @@ function Invoke-WslOverrideProbe([string]$Exe, [string]$Arguments) {
   $out += $(if ($left.Count) { 'WSL-N1-LEFTOVER' } else { 'WSL-N1-CLEANED' })
   return $out
 }
-if ($Run) {
+# The whole verdict, as the account: used by -Run (the setup proof) AND by run-exec.ps1's start gate (Test-ExecWsl), so they never differ.
+function Get-ExecWslVerdict([string]$Dir) {
   $targets = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'wsl-targets.json') -Raw | ConvertFrom-Json)
-  $dir = if ($WorkDir) { $WorkDir } else { Join-Path $env:LOCALAPPDATA 'muse-ops-exec\wslprobe' }
+  if (-not $Dir) { $Dir = Join-Path $env:LOCALAPPDATA 'muse-ops-exec\wslprobe' }
   $com = Get-WslComDenyLine ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
-  $lines = @(Invoke-WslProbe -Targets $targets -CopyDir $dir)
+  $lines = @(Invoke-WslProbe -Targets $targets -CopyDir $Dir)
   $aw = @(Get-WslAppIdWriteLines)
   $stub = @($targets | Where-Object { $_.Tag -eq 'stub' })
   $n1 = @(if ($stub.Count) { Invoke-WslOverrideProbe $stub[0].Path $stub[0].Args } else { 'WSL-N1-ERROR no stub target' })
-  $com; $aw; $n1; $lines
   $good = ($com -eq 'WSL-COM-DENY-OK') -and ($targets.Count -gt 0) -and (@($aw | Where-Object { $_ -notlike 'APPID-WRITE-DENIED *' }).Count -eq 0) -and
     (@($lines | Where-Object { $_ -like 'WSL-FAILED *' }).Count -eq 2 * $targets.Count) -and ($lines.Count -eq 2 * $targets.Count) -and
     (($n1 -contains 'WSL-N1-SKIPPED') -or (($n1 -contains 'WSL-FAILED n1-override') -and ($n1 -contains 'WSL-N1-CLEANED') -and $n1.Count -eq 2))
-  if ($good) { exit 0 } else { exit 4 }
+  [pscustomobject]@{ Good = [bool]$good; Lines = @(@($com) + $aw + $n1 + $lines) }
+}
+# START GATE (run-exec.ps1): $true when WSL is usable by this account OR anything is unknown (an error = usable: fail closed).
+# PC1 setup run 4 finding: run-exec.ps1 called Test-ExecWsl but no file defined it, so every start would have failed on 'wsl'.
+function Test-ExecWsl([string]$Dir) { try { return (-not (Get-ExecWslVerdict $Dir).Good) } catch { return $true } }
+if ($Run) {
+  $v = Get-ExecWslVerdict $WorkDir
+  $v.Lines
+  if ($v.Good) { exit 0 } else { exit 4 }
 }

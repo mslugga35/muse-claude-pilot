@@ -522,3 +522,44 @@ test('setup-exec-account.ps1: no variable is spelled in two capitalizations, exc
   const resets = [...src.matchAll(/'\/grant:r'\) \+ (\$\w+)/g)].map((m) => m[1]);
   assert.ok(resets.length >= 6 && resets.every((v) => v === '$adminGrants'), `every /grant:r reset keeps the admin grants: ${resets.join(' ')}`);
 });
+
+// PC1 setup run 4 findings (2026-12-18): the proof ran as the account for the first time.
+test('run-exec.ps1: every project function it calls is defined in itself or in a file it dot-sources (Test-ExecWsl was not)', () => {
+  const RUN = read('run-exec.ps1');
+  const sourced = [...RUN.matchAll(/\. \(Join-Path \$PSScriptRoot '([\w.-]+\.ps1)'\)/g)].map((m) => m[1]);
+  assert.ok(sourced.includes('exec-wsl-probe.ps1'), 'the start gate loads the probe');
+  const defs = new Set();
+  const addDefs = (f, seen = new Set()) => { if (seen.has(f)) return; seen.add(f); const s = read(f);
+    for (const m of s.matchAll(/^function ([\w-]+)/gm)) defs.add(m[1].toLowerCase());
+    for (const m of s.matchAll(/^\. \(Join-Path \$PSScriptRoot '([\w.-]+\.ps1)'\)/gm)) addDefs(m[1], seen); };
+  addDefs('run-exec.ps1'); for (const f of sourced) addDefs(f);
+  const calls = new Set([...RUN.replace(/^\s*#.*$/gm, '').matchAll(/\b((?:Test|Get|Invoke|Fail|Set|Read|Write)-(?:Exec|Wsl|Com|Gate|Muse|Proof)\w*)\b/g)].map((m) => m[1]));
+  assert.ok(calls.has('Test-ExecWsl'), 'the scan sees the gate call');
+  for (const c of calls) assert.ok(defs.has(c.toLowerCase()), `${c} is called by run-exec.ps1 but defined nowhere it loads`);
+});
+
+test('Test-ExecWsl at run time: defined after loading the probe; fails CLOSED with no targets file; false only for a good verdict (child PowerShell)', { skip: shell && process.platform === 'win32' ? false : 'needs Windows PowerShell' }, () => {
+  const lib = path.join(dir, 'exec-wsl-probe.ps1');
+  const script = [
+    `. '${lib}'`,
+    "'DEFINED ' + [bool](Get-Command Test-ExecWsl -CommandType Function -ErrorAction SilentlyContinue)",
+    "'NOFILE ' + (Test-ExecWsl (Join-Path $env:TEMP 'wslprobe-test'))",   // the repo has no wsl-targets.json next to the probe
+    "function Get-ExecWslVerdict([string]$Dir) { [pscustomobject]@{ Good = $true; Lines = @() } }",
+    "'GOOD ' + (Test-ExecWsl)",
+    "function Get-ExecWslVerdict([string]$Dir) { [pscustomobject]@{ Good = $false; Lines = @() } }",
+    "'BAD ' + (Test-ExecWsl)",
+  ].join('\n');
+  const r = spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  for (const [k, v] of [['DEFINED', 'True'], ['NOFILE', 'True'], ['GOOD', 'False'], ['BAD', 'True']]) assert.match(r.stdout, new RegExp(`^${k} ${v}\\s*$`, 'm'), `${k}: ${r.stdout}`);
+});
+
+test('proof evaluation: n1 lines have their own branch; the group allowlist adds exactly the machine None group and NTLM; a started WSL program records what it said', () => {
+  assert.match(SC, /elseif \(\$w\.StartsWith\('n1\|'\)\) \{ \$got\.Contains\('WSL-FAILED n1-override'\) -and \$got\.Contains\('WSL-N1-CLEANED'\) \}/);
+  assert.match(SC, /\$machineNone = \(\$script:sid -replace '-\\d\+\$', ''\) \+ '-513'/);
+  assert.match(SC, /'S-1-16-8192', 'S-1-5-64-10', \$machineNone -and/);
+  assert.doesNotMatch(SC, /S-1-5-21-[^']*-513'|'S-1-5-64-\\d|S-1-5-21-\\d/, 'no wildcard domain group, no wildcard auth package');
+  const PROBE = read('exec-wsl-probe.ps1');
+  assert.match(PROBE, /return "WSL-STARTED-NONZERO \$Tag \(exit \$\(\$p\.ExitCode\)\) said: \$said"/);
+  assert.match(SC, /\$_ -like 'WSL-STARTED-NONZERO \*'/, 'setup still counts it as RAN');
+});
