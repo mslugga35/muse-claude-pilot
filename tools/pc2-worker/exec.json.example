@@ -1,0 +1,7 @@
+{
+  "claudePath": "<absolute path to claude.exe>",
+  "nodePath": "<absolute path to node.exe>",
+  "tokenFile": "<absolute path to this account's DPAPI-protected token file (base64)>",
+  "limitMinutes": 45,
+  "budgetUsd": 5
+}
