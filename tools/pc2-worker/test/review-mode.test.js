@@ -35,10 +35,10 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ reviewOnly: false }));
   const calls = [];
   const spawnImpl = (exe, args, opts) => { const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; calls.push({ args, opts }); setImmediate(() => c.emit('exit', 0, null)); return c; };
-  Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
+  Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', CROSSWALK_EXEC_KEY: 'dummy-exec', MUSE_WORKER_CONFIG_DIR: home });
   try {
     await checkOnce({ home, now: new Date('2026-12-04T17:00:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, spawnImpl, readTasks: async () => [DEPLOY, REVIEW], freeMemImpl: () => 8e9, cleanupImpl: async () => {}, cpuImpl: async () => 10, devImpl: { board: async () => ({ claimTask: async () => true, postNotice: async () => true, getTask: async () => ({ claimed_at: '2026-12-15T14:29:42.143+00:00' }) }) }, canSee: async () => true, profile: resolveProfile('PC1') });
-  } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
+  } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.CROSSWALK_EXEC_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
   assert.equal(calls.length, 1);
   const { args, opts } = calls[0];
   assert.match(args[1], /task id is r1 /);
@@ -48,6 +48,7 @@ test('a dedicated-identity run gets the review tools and keeps the env scrub, gu
   assert.equal(opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
   assert.match(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'), / --task r1 --repo x --self \\"claude code pc1\\""/);
   assert.equal(opts.env.CROSSWALK_WORKER_KEY, undefined);
+  assert.equal(opts.env.CROSSWALK_EXEC_KEY, undefined, 'the exec role\'s board key never reaches a review run');
 });
 
 const repoOf = (c) => (/mslugga35\/([\w.-]+)/.exec(c || '') || /gh-file\.js ([\w.-]+) /.exec(c || '') || [])[1] || 'x';

@@ -9,7 +9,7 @@ import { prepare, publish, looksSecret, ALREADY, tool } from '../dev-run.js';
 import { guardDecision, forbiddenPath, editableFile, parseDevTask, readRepos, repoOk } from '../isolation.js';
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, resolveProfile } from '../lib.js';
 import { checkOnce, devToolArgs } from '../worker.js';
-import { applyChange, applyAll } from '../apply-change.js';
+import { applyChange, applyAll, approvalFor, approversProblem, eligible, loadExport, workflowProblem } from '../apply-change.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
 
 const row = (id, title, extra = {}) => ({ id, title, status: 'open', by: 'you', via: 'Claude', for: 'Claude Code PC1', created_at: '2026-12-04T14:06:40Z', ...extra });
@@ -66,11 +66,11 @@ test('the guard gives a development run files and its own task, no shell; a revi
 });
 
 /** Real git and real ssh-keygen; the project and worker-changes are two local bare repos. */
-function sandbox(workflow = '') {
+function sandbox(workflow = '', extra = {}) {
   const d = tmp('dev-run-'); const bare = path.join(d, 'project.git'); const changes = path.join(d, 'changes.git'); const seed = path.join(d, 'seed');
   for (const b of [bare, changes]) execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', b]);
   execFileSync('git', ['init', '--quiet', '-b', 'main', seed]);
-  fs.writeFileSync(path.join(seed, 'a.txt'), 'one\n'); if (workflow) { fs.mkdirSync(path.join(seed, '.github/workflows'), { recursive: true }); fs.writeFileSync(path.join(seed, '.github/workflows/x.yml'), workflow); } git(seed, 'add', '.'); git(seed, 'commit', '-q', '-m', 'seed'); git(seed, 'push', '-q', bare, 'main');
+  fs.writeFileSync(path.join(seed, 'a.txt'), 'one\n'); if (workflow) { fs.mkdirSync(path.join(seed, '.github/workflows'), { recursive: true }); fs.writeFileSync(path.join(seed, '.github/workflows/x.yml'), workflow); } for (const [f, body] of Object.entries(extra)) { fs.mkdirSync(path.dirname(path.join(seed, f)), { recursive: true }); fs.writeFileSync(path.join(seed, f), body); } git(seed, 'add', '.'); git(seed, 'commit', '-q', '-m', 'seed'); git(seed, 'push', '-q', bare, 'main');
   const calls = [];
   const run = (exe, args, o) => { calls.push([exe, ...args]); return tool(exe, args.map((x) => (x.startsWith('https://github.com/') ? bare : x.startsWith('git@github.com:') ? changes : x)), o); };
   // The owner's session: gh reads the saved patch at the exact commit and opens the pull request.
@@ -115,29 +115,258 @@ test('applying refuses a tampered patch, whatever it was when it was saved', asy
   assert.equal((await applyChange({ repo: 'peteypete-hoodies', sha: 'a'.repeat(40), taskId: 'abc123', push: true, run })).pr, 'ok', 'the same patch with an ordinary file is fine');
 });
 
-test('automatic pull requests: only listed projects with nothing to expose, each saved change once, never with extra workflow rights', async () => {
-  const make = async ({ list = ['peteypete-hoodies'], secrets = 0, envs = 0, token = 'read', prs = [], workflow = '', noPr = false } = {}) => {
-    const s = sandbox(workflow); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); const { sha } = await s.finish(c);
-    const log = []; let down = false; const stateFile = path.join(s.d, 'state');
-    const run = (exe, a, o) => {
-      const p = String(a.at(-1)); if (exe !== 'gh') return s.run(exe, a, o);
-      if (a[1] === 'create') { assert.ok(a.includes('--draft')); if (noPr) { noPr = false; return Promise.reject(new Error('gh pr failed')); } return Promise.resolve('PR-7'); }
-      if (a[1] === 'list') return Promise.resolve(JSON.stringify(prs));
-      if (down) return Promise.reject(new Error('gh api failed'));
-      const j2 = p.includes('matching-refs') ? [{ ref: 'refs/heads/pc1/abc123', object: { sha } }, { ref: 'refs/heads/pcx', object: { sha } }] : p.includes('contents/?') ? [{ name: 'peteypete-hoodies.patch' }]
-        : p.endsWith('workflow') ? { default_workflow_permissions: token } : p.endsWith('secrets') ? { total_count: secrets } : p.endsWith('environments') ? { total_count: envs } : null;
-      return j2 ? Promise.resolve(JSON.stringify(j2)) : s.owner(exe, a, o);
-    };
-    const pass = async () => { await applyAll({ list, stateFile, run, log: (l) => log.push(l) }); return log.splice(0).join('|'); };
-    return { s, pass, set: (v) => { down = v; }, pushed: () => git(s.bare, 'branch', '--list', 'worker/*').trim() };
+const REVIEWER = '1111111111111111'; const ST = { review: REVIEWER, other: '2222222222222222' };
+const W = { pc1: '3333333333333333', pc2: '4444444444444444' }; const MUSE = '5555555555555555'; const ALLOWED = [REVIEWER, W.pc1, W.pc2, MUSE];
+const approveText = (sha, id = 'abc123') => `Position APPROVE ${sha} ${id}`;
+/** The broker's own result post for a saved change (its via_number is the writer). */
+const savedPost = (sha, via = W.pc1, repo = 'peteypete-hoodies') => ({ via_number: via, when: '2026-12-18T09:00:00Z', text: `Change for ${repo} saved for review. Not applied to the project. Review task: zzz999 proof https://github.com/mslugga35/worker-changes/blob/${sha}/${repo}.patch` });
+/** What GitHub says for a clean project; each key can be replaced by a failure or an odd shape. */
+const clean = (o = {}) => ({ token: 'read', canApprove: false, deployments: [], tree: [{ path: 'README.md', type: 'blob' }], secrets: 0, envs: 0, hooks: [], runners: 0, branch: 'main', statuses: [], runs: [{ app: { slug: 'github-actions' } }], ...o });
+function ghFake(g, extra = {}) {
+  return (p) => {
+    const bad = (k) => (g[k] instanceof Error ? Promise.reject(g[k]) : null);
+    const t = (k, v) => bad(k) || Promise.resolve(JSON.stringify(g[k + 'Raw'] !== undefined ? g[k + 'Raw'] : v));
+    if (p.endsWith('actions/permissions/workflow')) return t('token', { default_workflow_permissions: g.token, can_approve_pull_request_reviews: g.canApprove });
+    if (p.includes('/deployments')) return t('deployments', g.deployments);
+    if (p.includes('/git/trees/')) return t('tree', { tree: g.tree, truncated: false });
+    if (p.endsWith('actions/secrets')) return t('secrets', { total_count: g.secrets });
+    if (p.endsWith('/environments')) return t('envs', { total_count: g.envs });
+    if (p.includes('/hooks')) return t('hooks', g.hooks);
+    if (p.includes('actions/runners')) return t('runners', { total_count: g.runners });
+    if (p.includes('/status')) return t('statuses', { statuses: g.statuses, total_count: g.statuses.length });
+    if (p.includes('/check-runs')) return t('runs', { total_count: g.runs.length, check_runs: g.runs });
+    if (/repos\/mslugga35\/[^/]+$/.test(p)) return t('branch', { default_branch: g.branch });
+    return null;
   };
+}
+
+const make2 = async ({ list = ['peteypete-hoodies'], gh = {}, prs = [], workflow = '', noPr = false, approve = true, posts, prefix = 'pc1', writer = W[prefix], record = true } = {}) => {
+  const s = sandbox(workflow); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); const { sha } = await s.finish(c);
+  const log = []; let down = false; const stateFile = path.join(s.d, 'state'); const calls = []; const g = clean(gh); const api = ghFake(g);
+  const run = (exe, a, o) => {
+    const p = String(a.at(-1)); if (exe !== 'gh') return s.run(exe, a, o); calls.push(a.join(' '));
+    if (a[1] === 'create') { assert.ok(a.includes('--draft')); if (noPr) { noPr = false; return Promise.reject(new Error('gh pr failed')); } return Promise.resolve('PR-7'); }
+    if (a[1] === 'list') return Promise.resolve(JSON.stringify(prs));
+    if (down) return Promise.reject(new Error('gh api failed'));
+    const j2 = p.includes('matching-refs') ? [{ ref: `refs/heads/${prefix}/abc123`, object: { sha } }, { ref: 'refs/heads/pcx', object: { sha } }] : p.includes('contents/?') ? [{ name: 'peteypete-hoodies.patch' }] : null;
+    if (j2) return Promise.resolve(JSON.stringify(j2));
+    return api(p) || s.owner(exe, a, o);
+  };
+  const board = posts || [...(record ? [savedPost(sha, writer)] : []), ...(approve ? [{ via_number: REVIEWER, when: '2026-12-18T10:00:00Z', text: approveText(sha) }] : [])];
+  const pass = async () => { await applyAll({ list, stateFile, run, log: (l) => log.push(l), readPosts: async () => board, allowedNumbers: ALLOWED, writerNumbers: W }); return log.splice(0).join('|'); };
+  return { s, pass, sha, calls, g, stateFile, set: (v) => { down = v; }, pushed: () => git(s.bare, 'branch', '--list', 'worker/*').trim() };
+};
+
+test('automatic pull requests: only listed, approved projects with nothing to expose, each saved change once, never with extra workflow rights', async () => {
+  const make = make2;
   const ok = await make(); ok.set(true); await assert.rejects(ok.pass()); ok.set(false);
   assert.match(await ok.pass(), /PR-7$/); assert.equal(ok.pushed(), 'worker/abc123'); assert.equal(await ok.pass(), '', 'once');
+  assert.ok(ok.calls.some((c) => c.startsWith('pr create') && c.includes('--draft')), 'a draft pull request was made');
+  assert.ok(!ok.calls.some((c) => /\bmerge\b|\bdeploy\b/.test(c)) && !ok.calls.some((c) => /--method (POST|PUT|PATCH|DELETE)/.test(c)), 'never a merge or a write through the API');
   const retry = await make({ noPr: true }); assert.match(await retry.pass(), /try again later/); assert.match(await retry.pass(), /PR-7$/, 'finishes a half-done change');
-  for (const [p, why] of [[{ list: [] }, /not in the automatic list/], [{ secrets: 1 }, /has secrets/], [{ envs: 1 }, /has environments/], [{ token: 'write' }, /token can write/], [{ prs: [{ number: 3 }] }, /already has/],
-    [{ workflow: 'on: pull_request\npermissions:\n  contents: write\n' }, /extra rights/]]) {
-    const m = await make(p); assert.match(await m.pass(), why); assert.equal(m.pushed(), '', String(why)); assert.equal(await m.pass(), '');
+  for (const [p, why] of [[{ list: [] }, /not in the automatic list/], [{ gh: { secrets: 1 } }, /has secrets/], [{ gh: { envs: 1 } }, /has environments/], [{ gh: { token: 'write' } }, /token can write/], [{ prs: [{ number: 3 }] }, /already has/],
+    [{ workflow: 'on: pull_request\npermissions:\n  contents: write\n' }, /extra rights/], [{ workflow: 'on: push\njobs:\n  a:\n    runs-on: my-own-box\n' }, /extra rights/], [{ workflow: 'on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n' }, /PR-7$/]]) {
+    const m = await make(p); assert.match(await m.pass(), why); assert.equal(m.pushed(), why.source === 'PR-7$' ? 'worker/abc123' : '', String(why)); assert.equal(await m.pass(), '');
   }
+});
+
+test('eligible(): every missing safety guarantee is a refusal with its reason, and a check that cannot run is a refusal too', async () => {
+  const check = (g) => eligible('peteypete-hoodies', (_exe, a) => ghFake(clean(g))(a.at(-1)) || Promise.reject(new Error('unexpected call')));
+  assert.equal(await check({}), '');
+  assert.equal(await check({ tree: [{ path: 'vercel.json.bak' }, { path: 'src', type: 'tree' }, { path: 'docs/vercel.json' }] }), '', 'only the root names count');
+  assert.equal(await check({ runs: [] }), '', 'no checks at all is fine');
+  const refusals = [
+    [{ hooks: [{ id: 1 }] }, /webhooks/], [{ runners: 2 }, /self-hosted runners/], [{ statuses: [{ context: 'vercel' }] }, /commit status/],
+    [{ runs: [{ app: { slug: 'github-actions' } }, { app: { slug: 'vercel' } }] }, /check runs from an app/], [{ runs: [{ name: 'x' }] }, /check runs from an app/],
+    [{ deployments: [{ id: 5 }] }, /has deployments/], [{ tree: [{ path: 'vercel.json' }] }, /has vercel.json/], [{ tree: [{ path: 'netlify.toml' }] }, /netlify.toml/], [{ tree: [{ path: 'wrangler.toml' }] }, /wrangler.toml/],
+    [{ tree: [{ path: 'wrangler.jsonc' }] }, /wrangler.jsonc/], [{ tree: [{ path: '.vercel', type: 'tree' }] }, /\.vercel/], [{ canApprove: true }, /approve pull requests/], [{ canApproveRaw: undefined, tokenRaw: { default_workflow_permissions: 'read' } }, /cannot check default token/],
+    [{ deploymentsRaw: { total_count: 0 } }, /cannot check deployments: unexpected/], [{ deployments: new Error('HTTP 403') }, /cannot check deployments.*403/], [{ treeRaw: { tree: 'x' } }, /cannot check root files/], [{ treeRaw: { tree: [], truncated: true } }, /cannot check root files/],
+    [{ treeRaw: { tree: [{ type: 'blob' }] } }, /cannot check root files/], [{ tree: new Error('HTTP 404') }, /cannot check git\/trees.*404/],
+    [{ secrets: 3 }, /has secrets/], [{ envs: 1 }, /has environments/], [{ token: 'write' }, /token can write/],
+    // fail closed: 403 (token lacks Secrets / Administration / Webhooks read) and unexpected shapes
+    [{ secrets: new Error('gh: Resource not accessible by personal access token (HTTP 403)') }, /cannot check actions\/secrets.*403/],
+    [{ runners: new Error('HTTP 403') }, /cannot check actions\/runners.*403/], [{ hooks: new Error('HTTP 403') }, /cannot check hooks.*403/],
+    [{ statuses: new Error('HTTP 403') }, /cannot check/], [{ runs: new Error('HTTP 500') }, /cannot check/], [{ envs: new Error('HTTP 403') }, /cannot check environments/],
+    [{ secretsRaw: { message: 'Forbidden' } }, /cannot check secrets: unexpected/], [{ secretsRaw: '<html>' }, /cannot check/], [{ hooksRaw: { total_count: 0 } }, /cannot check webhooks: unexpected/],
+    [{ runnersRaw: {} }, /cannot check runners: unexpected/], [{ runnersRaw: { total_count: '0' } }, /cannot check runners: unexpected/], [{ tokenRaw: {} }, /cannot check default token/],
+    [{ branchRaw: {} }, /cannot check default branch/], [{ statusesRaw: { state: 'success' } }, /cannot check commit statuses: unexpected/], [{ runsRaw: { check_runs: [] } }, /cannot check/],
+    [{ runsRaw: { total_count: 150, check_runs: [{ app: { slug: 'github-actions' } }] } }, /cannot check check runs/], [{ tokenRaw: null }, /cannot check/],
+  ];
+  for (const [g, why] of refusals) assert.match(await check(g), why, JSON.stringify(g, (k, v) => (v instanceof Error ? v.message : v)));
+});
+
+test('approvalFor: only an allowed poster number, the exact sha and task, the fixed text; a later revision cancels', () => {
+  const sha = 'a'.repeat(40); const other = 'b'.repeat(40); const id = 'abc123';
+  const post = (text, via = REVIEWER, when = '2026-12-18T10:00:00Z') => ({ via_number: via, when, text });
+  const at = (posts, o = {}) => { const { writer = W.pc1, record = true, ...rest } = o; const prefix = writer === W.pc2 ? 'pc2' : 'pc1'; return approvalFor(Array.isArray(posts) && record ? [savedPost(sha, writer), ...posts] : posts, { sha, taskId: id, allowedNumbers: ALLOWED, writerNumbers: W, prefix, ...rest }); };
+  assert.equal(at([post(approveText(sha))]).approved, true, 'right sha');
+  assert.equal(at([{ via_number: REVIEWER, when: '2026-12-18T10:00:00+00:00', brief: approveText(sha) }]).approved, true, 'the board brief field and a numeric zone work too');
+  for (const when of [undefined, '2026-12-18T10:00:00', '2026-12-18', 'yesterday', 1766052000000]) assert.equal(at([{ via_number: REVIEWER, when, text: approveText(sha) }]).approved, false, `time ${when}: no ISO-8601 time with a zone never counts`);
+  assert.equal(at([post(approveText(other))]).approved, false, 'wrong sha');
+  assert.equal(at([post(approveText(sha.slice(0, 12)))]).approved, false, 'short sha');
+  assert.equal(at([post(approveText(sha, 'zzz999'))]).approved, false, 'other task');
+  assert.equal(at([post(approveText(sha), ST.other)]).approved, false, 'number not allowed');
+  assert.equal(at([post(approveText(sha), '')]).approved, false, 'no number');
+  assert.equal(at([{ when: '2026-12-18T10:00:00Z', text: `${approveText(sha)}`, number: REVIEWER }]).approved, false, 'a number is never taken from anywhere but via_number');
+  // author is not approver
+  assert.equal(at([post(approveText(sha), W.pc1)]).approved, false, 'the PC that wrote the change cannot approve it');
+  assert.equal(at([post(approveText(sha), W.pc2)]).approved, true, 'the other PC can');
+  assert.equal(at([post(approveText(sha), MUSE)]).approved, true, 'Muse can');
+  assert.equal(at([post(approveText(sha), W.pc2)], { writer: W.pc2 }).approved, false, 'a pc2 change is not approved by pc2');
+  assert.equal(at([post(approveText(sha), W.pc1)], { writer: W.pc2 }).approved, true, 'but by pc1');
+  assert.equal(at([post(approveText(sha), MUSE)], { writerNumbers: undefined }).approved, false, 'unknown writer number fails closed');
+  // H1: the writer comes from the board's record, never from the ref name
+  const forged = at([post(approveText(sha), W.pc2)], { prefix: 'pc2' }); assert.deepEqual([forged.approved, forged.refused, forged.reason], [false, true, 'writer mismatch'], 'a pc2 ref whose saved-post came from the PC1 number');
+  assert.equal(at([post(approveText(sha), MUSE)], { record: false }).reason, 'no writer record'); assert.equal(at([post(approveText(sha), MUSE)], { record: false }).approved, false, 'missing writer post');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, W.pc2)]).reason, 'writer mismatch', 'two different writer records for one sha');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, ST.other)]).approved, true, 'a record quoted by a number that is not a writer is ignored (no griefing)');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(sha, MUSE), savedPost(sha, REVIEWER)]).approved, true, 'approvers quoting the line are ignored too');
+  assert.equal(at([post(approveText(sha), MUSE), savedPost(other)]).approved, true, 'a record for another sha is ignored');
+  assert.equal(at([post(approveText(sha), MUSE)], { record: false }).approved, false); assert.equal(approvalFor([savedPost(other, W.pc1), post(approveText(sha), MUSE)], { sha, taskId: id, allowedNumbers: ALLOWED, writerNumbers: W, prefix: 'pc1' }).reason, 'no writer record', 'a record for another sha is no record');
+  assert.equal(at([post(approveText(sha), MUSE), { via_number: ST.other, text: `Change for x saved for review blob/${sha}/x.patch` }], { record: false }).reason, 'no writer record', 'a record from a number that is not a writer is no record');
+  // the broker's fixed line
+  const harness = (via, text = `[HARNESS PC1] SAVED abc123 peteypete-hoodies blob/${sha}/peteypete-hoodies.patch`) => ({ via_number: via, text });
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1)], { record: false }).approved, true, 'the fixed [HARNESS PCn] SAVED line');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `[HARNESS PC2] SAVED abc123 peteypete-hoodies blob/${sha}/x.patch`)], { record: false }).approved, true, 'either PC label, the number decides');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `note\n[HARNESS PC1] SAVED abc123 peteypete-hoodies blob/${sha}/x.patch`)], { record: false }).reason, 'no writer record', 'anchored on the first line');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `[HARNESS PC1] SAVED abc123 peteypete-hoodies blob/${other}/x.patch`)], { record: false }).reason, 'no writer record', 'another sha');
+  assert.equal(at([post(approveText(sha), MUSE), harness(W.pc1, `[HARNESS PC3] SAVED abc123 peteypete-hoodies blob/${sha}/x.patch`), harness(W.pc1, `[HARNESS PC1] SAVED ABC123 x blob/${sha}/x.patch`)], { record: false }).reason, 'no writer record', 'only the fixed shape');
+  const mism = at([post(approveText(sha), MUSE), harness(W.pc2)], { record: false, prefix: 'pc1' }); assert.deepEqual([mism.refused, mism.reason], [true, 'writer mismatch'], 'a record from the OTHER PC writer number is a final mismatch');
+  assert.equal(at([post(approveText(sha), MUSE)]).approved, true, 'correct cross approval');
+  assert.equal(at([post(approveText(sha), W.pc1), { via_number: W.pc2, text: approveText(sha), when: '2026-12-18T10:00:00Z' }]).approved, true, 'the other PC approves');
+  assert.equal(at([post(approveText(sha), W.pc1), post(`Position REVISION REQUIRED ${sha} ${id}`, W.pc1, '2026-12-18T11:00:00Z')]).approved, false, 'nothing approved at all');
+  assert.equal(at([post(`Claude Code PC1 session 1234 (reviewer): ${approveText(sha)}`, ST.other)]).approved, false, 'label spoof: a name in the text is never an identity');
+  assert.equal(at([post(`Reviewer: Muse\n${approveText(sha)}`, ST.other), { text: approveText(sha), agent: 'Muse' }]).approved, false, 'label spoof 2');
+  for (const t of [`${approveText(sha)} please`, `I would not say Position APPROVE ${sha} ${id}`, `position approve ${sha} ${id}`, `Position APPROVE ${sha.toUpperCase()} ${id}`, `Position APPROVE ${sha}`, `Position APPROVE  ${sha} ${id}`]) assert.equal(at([post(t)]).approved, false, t);
+  assert.equal(at([post(`  ${approveText(sha)}\n`)]).approved, true, 'surrounding white space only');
+  assert.equal(at([post(approveText(sha))], { allowedNumbers: [] }).approved, false, 'empty allowlist');
+  assert.equal(at([post(approveText(sha))], { allowedNumbers: undefined }).approved, false);
+  assert.equal(at(null).approved, false); assert.equal(at([null, 7, 'x']).approved, false);
+  assert.equal(at([post(approveText(sha))], { sha: 'nope' }).approved, false);
+  // approve then revision
+  const rev = (s2 = sha, when = '2026-12-18T11:00:00Z') => post(`Position REVISION REQUIRED ${s2} ${id}\nfindings...`, REVIEWER, when);
+  assert.equal(at([post(approveText(sha)), rev()]).approved, false, 'approve then revision');
+  assert.equal(at([rev(), post(approveText(sha), REVIEWER, '2026-12-18T12:00:00Z')]).approved, true, 'revision, then a newer approve');
+  assert.equal(at([rev(sha, '2026-12-18T09:00:00Z'), post(approveText(sha))]).approved, true, 'order comes from the time, not the list position');
+  assert.equal(at([post(approveText(sha)), post(`Position REVISION REQUIRED ${id}: fix the title`, REVIEWER, '2026-12-18T11:00:00Z')]).approved, false, 'a revision that names only the task also cancels');
+  assert.equal(at([post(approveText(sha)), rev(other)]).approved, true, 'a revision of another version leaves this approval alone');
+  assert.equal(at([post(approveText(sha)), post(`Position REVISION REQUIRED ${sha} ${id}`, ST.other, '2026-12-18T11:00:00Z')]).approved, true, 'a revision from a number that is not allowed changes nothing');
+  assert.equal(at([{ via_number: REVIEWER, text: approveText(sha) }, { via_number: REVIEWER, text: `Position REVISION REQUIRED ${sha} ${id}` }]).approved, false, 'unknown order + a revision = refused');
+  assert.equal(at([post(approveText(sha)), { via_number: MUSE, when: '2026-12-18T11:00:00', text: `Position REVISION REQUIRED ${sha} ${id}` }]).approved, false, 'a revision with a time without a zone: order unknown, refused');
+  assert.equal(at([{ via_number: REVIEWER, when: 'yesterday', text: `Position REVISION REQUIRED ${sha} ${id}` }, { via_number: REVIEWER, when: 'today', text: approveText(sha) }]).approved, false, 'unreadable times fail closed');
+});
+
+test('two versions of one task: the second needs its own recorded approval, a third is never applied, every refusal is logged once', async () => {
+  const s = sandbox(); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); const v1 = (await s.finish(c)).sha;
+  const v2 = 'c'.repeat(40); const v3 = 'd'.repeat(40); let head = v1;
+  const stateFile = path.join(s.d, 'state'); const log = []; const prs = []; let board = [];
+  const run = (exe, a, o) => {
+    const p = String(a.at(-1)); if (exe !== 'gh') return s.run(exe, a, o);
+    if (a[1] === 'create') { prs.push(a[a.indexOf('--head') + 1]); return Promise.resolve(`PR-${prs.length}`); }
+    if (a[1] === 'list') return Promise.resolve('[]');
+    if (p.includes('matching-refs')) return Promise.resolve(JSON.stringify([{ ref: 'refs/heads/pc1/abc123', object: { sha: head } }]));
+    if (p.includes('contents/?')) return Promise.resolve(JSON.stringify([{ name: 'peteypete-hoodies.patch' }]));
+    if (p.includes('contents/peteypete-hoodies.patch')) return s.owner(exe, ['api', '--method', 'GET', '-H', 'x', `repos/x/contents/peteypete-hoodies.patch?ref=${v1}`], o);
+    return ghFake(clean())(p) || s.owner(exe, a, o);
+  };
+  const saved = [savedPost(v1), savedPost(v2), savedPost(v3)];
+  const pass = async () => { await applyAll({ list: ['peteypete-hoodies'], stateFile, run, log: (l) => log.push(l), readPosts: async () => [...saved, ...board], allowedNumbers: ALLOWED, writerNumbers: W }); return log.splice(0).join('|'); };
+  const post = (sha, when) => ({ via_number: REVIEWER, when, text: approveText(sha) });
+  assert.match(await pass(), /no recorded review approval/, 'no approval: refused and logged'); assert.equal(await pass(), '', 'the same refusal is not repeated');
+  assert.equal(prs.length, 0);
+  board = [post(v2, '2026-12-18T09:00:00Z')]; assert.equal(await pass(), '', 'an approval for another sha does not count (same refusal, already logged)'); assert.equal(prs.length, 0);
+  board = [post(v1, '2026-12-18T10:00:00Z')]; assert.match(await pass(), /PR-1$/); assert.deepEqual(prs, ['worker/abc123']);
+  head = v2; assert.match(await pass(), /no recorded review approval/, 'a new version without its own approval waits');
+  board = [post(v1, '2026-12-18T10:00:00Z'), post(v2, '2026-12-18T12:00:00Z')];
+  head = v1; assert.equal(await pass(), '', 'the first version is not applied twice');
+  head = v2; assert.match(await pass(), /PR-2$/); assert.deepEqual(prs, ['worker/abc123', 'worker/abc123-v2'], 'the bump gets its own branch');
+  board.push(post(v3, '2026-12-18T13:00:00Z')); head = v3; assert.match(await pass(), /needs owner apply: task already had 2 versions/); assert.equal(await pass(), ''); assert.equal(prs.length, 2);
+  // a board that cannot be read applies nothing and says so
+  const s2 = sandbox(); const c2 = await s2.start(); fs.writeFileSync(path.join(c2.dir, 'a.txt'), 'two\n'); const sha = (await s2.finish(c2)).sha;
+  const log2 = []; const run2 = (exe, a) => Promise.resolve(JSON.stringify(String(a.at(-1)).includes('matching-refs') ? [{ ref: 'refs/heads/pc2/abc123', object: { sha } }] : []));
+  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(s2.d, 'st'), run: run2, log: (l) => log2.push(l), readPosts: async () => { throw new Error('board down'); }, allowedNumbers: ALLOWED, writerNumbers: W });
+  assert.match(log2.join('|'), /board read failed/);
+  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(s2.d, 'st'), run: run2, log: (l) => log2.push(l), allowedNumbers: ALLOWED, writerNumbers: W });
+  assert.match(log2.join('|'), /no board reader configured/);
+});
+
+test('approvers.json and the board export: no cross-approver, a stale, undated or unzoned export, all refuse and say why', async () => {
+  assert.equal(approversProblem({ allowedNumbers: ALLOWED, writerNumbers: W }), '');
+  assert.equal(approversProblem({ allowedNumbers: [W.pc2, W.pc1], writerNumbers: W }), '', 'each PC has the other PC as approver');
+  assert.match(approversProblem({ allowedNumbers: [W.pc1, W.pc1], writerNumbers: W }), /no valid cross-approver exists for pc1/, 'only pc1 writer allowed');
+  assert.match(approversProblem({ allowedNumbers: [W.pc2], writerNumbers: W }), /cross-approver exists for pc2/);
+  assert.match(approversProblem({ allowedNumbers: ALLOWED, writerNumbers: { pc1: W.pc1 } }), /writerNumbers.pc2 is missing/);
+  assert.match(approversProblem({ allowedNumbers: ALLOWED, writerNumbers: undefined }), /writerNumbers.pc1 is missing/);
+  assert.match(approversProblem({ allowedNumbers: [], writerNumbers: W }), /no valid cross-approver/);
+  assert.match(approversProblem({ allowedNumbers: ALLOWED, writerNumbers: { pc1: ' ', pc2: W.pc2 } }), /pc1 is missing/);
+  // applyAll refuses to start and logs it, before any GitHub call
+  const log = []; await applyAll({ list: [], stateFile: path.join(tmp('st-'), 's'), run: () => { throw new Error('no call expected'); }, log: (l) => log.push(l), readPosts: async () => [], allowedNumbers: [W.pc1], writerNumbers: W });
+  assert.match(log.join('|'), /^refused to run: no valid cross-approver exists for pc1/);
+  // the export
+  const d = tmp('export-'); const f = path.join(d, 'board-posts.json'); const copy = path.join(d, 'own', 'copy.json'); fs.mkdirSync(path.dirname(copy));
+  const now = Date.parse('2026-12-18T12:00:00Z'); const write = (o) => fs.writeFileSync(f, JSON.stringify(o));
+  write({ exportedAt: '2026-12-18T11:45:00Z', posts: [{ via_number: MUSE }] });
+  assert.deepEqual(loadExport(f, { copyTo: copy, now }), [{ via_number: MUSE }]); assert.equal(JSON.parse(fs.readFileSync(copy, 'utf8')).exportedAt, '2026-12-18T11:45:00Z', 'read from, and copied to, our own folder');
+  write({ exportedAt: '2026-12-18T06:45:00-05:00', posts: [] }); assert.deepEqual(loadExport(f, { now }), [], 'a numeric zone is fine');
+  for (const [o, why] of [[{ exportedAt: '2026-12-18T11:29:00Z', posts: [] }, /older than 30 minutes/], [{ posts: [] }, /exportedAt missing/], [{ exportedAt: '2026-12-18T11:50:00', posts: [] }, /exportedAt missing or not ISO-8601 with a zone/],
+    [{ exportedAt: '2026-12-18', posts: [] }, /not ISO/], [{ exportedAt: 'now', posts: [] }, /not ISO/], [{ exportedAt: '2026-12-18T12:30:00Z', posts: [] }, /future/], [{ exportedAt: '2026-12-18T11:50:00Z', posts: {} }, /not a list/], [[], /exportedAt missing/]]) {
+    write(o); assert.throws(() => loadExport(f, { now }), why, JSON.stringify(o));
+  }
+  write({ exportedAt: '2026-12-18T11:00:00Z', posts: [] }); assert.doesNotThrow(() => loadExport(f, { now, maxAgeMinutes: 90 }), 'the age limit is configurable');
+  fs.writeFileSync(f, '{nope'); assert.throws(() => loadExport(f, { now }), /not JSON/); assert.throws(() => loadExport(path.join(d, 'missing.json'), { now }), /cannot read/); assert.throws(() => loadExport('', { now }), /no postsFile/);
+  // a stale export through applyAll: logged as a board read failure, nothing applied
+  write({ exportedAt: '2026-12-18T08:00:00Z', posts: [] }); const log2 = [];
+  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(d, 'st'), run: (e, a) => Promise.resolve(JSON.stringify([{ ref: 'refs/heads/pc1/abc123', object: { sha: 'a'.repeat(40) } }])), log: (l) => log2.push(l), readPosts: async () => loadExport(f, { now }), allowedNumbers: ALLOWED, writerNumbers: W });
+  assert.match(log2.join('|'), /board read failed, nothing applied this pass: board export refused: older than 30 minutes/);
+});
+
+test('apply --auto: a check that cannot run is retried (never stored), noted refusals are capped, a lock and atomic writes protect the state', async () => {
+  const m = await make2({ gh: { secrets: new Error('gh: HTTP 403') } });
+  assert.match(await m.pass(), /abc123 \w{7} not applied: retry later, cannot check actions\/secrets: .*403/); assert.equal(m.pushed(), '');
+  assert.equal(await m.pass(), '', 'the same reason is logged once');
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(m.stateFile, 'utf8'))).filter((k) => k !== '_noted'), ['abc123'], 'only the empty task entry');
+  assert.deepEqual(JSON.parse(fs.readFileSync(m.stateFile, 'utf8')).abc123.versions, [], 'not stored as handled');
+  m.g.secrets = 0; assert.match(await m.pass(), /PR-7$/, 'the next run asks again and applies'); assert.equal(m.pushed(), 'worker/abc123');
+  assert.deepEqual(fs.readdirSync(path.dirname(m.stateFile)).filter((f) => /\.tmp$|\.lock$/.test(f)), [], 'no temp or lock file is left');
+  // cap
+  const c = await make2({ approve: false }); const many = {}; for (let i = 0; i < 600; i += 1) many[`t${String(i).padStart(5, '0')}:${'f'.repeat(40)}`] = 'old';
+  fs.writeFileSync(c.stateFile, JSON.stringify({ _noted: many })); assert.match(await c.pass(), /no recorded review approval/);
+  const keys = Object.keys(JSON.parse(fs.readFileSync(c.stateFile, 'utf8'))._noted); assert.equal(keys.length, 500); assert.ok(keys.at(-1).startsWith('abc123:'), 'newest kept'); assert.ok(!keys.includes(`t00000:${'f'.repeat(40)}`), 'oldest out');
+  // H1 through applyAll: the writer comes from the board's record, not from the ref name
+  const forged = await make2({ prefix: 'pc2', writer: W.pc1 }); assert.match(await forged.pass(), /refused: writer mismatch/); assert.equal(forged.pushed(), ''); assert.equal(await forged.pass(), '', 'a mismatch is final and logged once');
+  const none = await make2({ record: false }); assert.match(await none.pass(), /no recorded review approval: no writer record/); assert.equal(none.pushed(), '');
+  const cross = await make2({ prefix: 'pc2', writer: W.pc2 }); assert.match(await cross.pass(), /PR-7$/, 'a pc2 change, written by the pc2 number, approved by the review worker'); assert.equal(cross.pushed(), 'worker/abc123');
+  const self = await make2({ prefix: 'pc1', writer: W.pc1, posts: null, approve: false }); assert.match(await self.pass(), /no recorded review approval/);
+  // L3: refs that were never applied are capped too
+  const spam = await make2({ approve: false }); const junk = {}; for (let i = 0; i < 700; i += 1) junk[`s${String(i).padStart(5, '0')}`] = { versions: [] };
+  fs.writeFileSync(spam.stateFile, JSON.stringify({ ...junk, _noted: {} })); await spam.pass();
+  const after = JSON.parse(fs.readFileSync(spam.stateFile, 'utf8')); const empties = Object.keys(after).filter((k) => k !== '_noted'); assert.ok(empties.length <= 500, String(empties.length)); assert.ok(empties.includes('abc123') && !empties.includes('s00000') && empties.includes('s00699'), 'oldest out, newest kept');
+  // L3: the entry of the task being processed is never evicted, even when it is the oldest
+  const keep = await make2({ approve: false }); const junk2 = {}; for (let i = 0; i < 700; i += 1) junk2[`k${String(i).padStart(5, '0')}`] = { versions: [] };
+  fs.writeFileSync(keep.stateFile, JSON.stringify({ abc123: { versions: [] }, ...junk2, _noted: {} })); await keep.pass();
+  const kept = JSON.parse(fs.readFileSync(keep.stateFile, 'utf8')); const ks = Object.keys(kept).filter((k) => k !== '_noted'); assert.ok(ks.includes('abc123'), 'the current task survives'); assert.ok(ks.length <= 500, String(ks.length)); assert.ok(!ks.includes('k00000') && ks.includes('k00699'));
+  assert.ok(Object.keys(kept._noted).some((k) => k.startsWith('abc123:')), 'and its note was saved');
+  // lock
+  const l = await make2(); fs.writeFileSync(`${l.stateFile}.lock`, '1'); assert.equal(await l.pass(), 'another pass is running, nothing done'); assert.equal(l.pushed(), '');
+  const old = new Date(Date.now() - 3600000); fs.utimesSync(`${l.stateFile}.lock`, old, old); assert.match(await l.pass(), /PR-7$/, 'a lock left by a dead run is taken over');
+  assert.ok(!fs.existsSync(`${l.stateFile}.lock`));
+});
+
+test('applying: workflows in flow style or calling another repository are refused, folders in workflows are skipped, an existing branch must carry the same change', async () => {
+  for (const [t, why] of [['jobs:\n a:\n  runs-on: [ubuntu-latest]\n', /not a plain label/], ['jobs:\n a:\n  runs-on: { group: g }\n', /not a plain label/], ['jobs:\n a:\n  runs-on:\n   - ubuntu-latest\n', /not a plain label/], ['jobs:\n a:\n  runs-on: ${{ matrix.os }}\n', /GitHub-hosted/],
+    ['jobs:\n a:\n  runs-on: my-box\n', /GitHub-hosted/], ['jobs:\n a:\n  { runs-on: my-box }\n', /not a plain label/], ['jobs:\n a:\n  "runs-on": my-box\n', /not a plain label/], ['jobs:\n a: { runs-on: ubuntu-latest }\n', /not a plain label/], ['jobs:\n a:\n  runs-on: ubuntu-latest\n b: {"runs-on": x}\n', /not a plain label/], ['jobs:\n a:\n  runs-on: ubuntu-latest\n  env: [a, \'runs-on\']\n', /not a plain label/], ['jobs:\n a:\n  uses: org/repo/.github/workflows/x.yml@main\n', /reusable workflow/], ['jobs:\n a:\n  uses: "org/repo/.github/workflows/x.yaml@v1"\n', /reusable workflow/], ['jobs:\n a:\n  uses: ${{ vars.W }}\n', /cannot be read/],
+    ['jobs:\n a:\n  runs-on: ubuntu-latest\n  steps:\n   - uses: ./.github/workflows/x.yml\n   - uses: org/repo/x.yml\n', /reusable workflow/]]) assert.match(workflowProblem(t), why, t);
+  for (const t of ['jobs:\n a:\n  runs-on: ubuntu-22.04\n  steps:\n   - uses: actions/checkout@v4\n   - uses: ./.github/actions/local\n', 'jobs:\n a:\n  uses: ./.github/workflows/x.yml\n  runs-on: "windows-latest" # hosted\n', 'on: push\n']) assert.equal(workflowProblem(t), '', t);
+  const automatic = async (workflow, extra) => { const s = sandbox(workflow, extra); const c = await s.start(); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'two\n'); const r = await s.finish(c); return { s, r, at: (p = {}) => applyChange({ repo: 'peteypete-hoodies', sha: r.sha, taskId: 'abc123', run: s.owner, push: true, auto: true, ...p }) }; };
+  await assert.rejects((await automatic('on: push\njobs:\n  a:\n    runs-on: [ubuntu-latest]\n')).at(), /extra rights/);
+  await assert.rejects((await automatic('on: push\njobs:\n  a:\n    uses: org/other/.github/workflows/x.yml@main\n')).at(), /extra rights/);
+  const ok = await automatic('on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n', { '.github/workflows/sub/y.yml': 'runs-on: [somewhere]\n' });
+  assert.equal((await ok.at()).pr, 'https://github.com/x/pull/7', 'a folder inside workflows is not read as a workflow');
+  // an earlier try already pushed the branch: the same change goes on, anything else is refused
+  const b = await automatic(); await b.at(); assert.equal((await b.at()).pr, 'https://github.com/x/pull/7', 'same tree: carries on to the pull request');
+  git(b.s.bare, 'update-ref', 'refs/heads/worker/abc123', 'refs/heads/main');
+  await assert.rejects(b.at(), { message: 'refused: branch worker/abc123 already exists on the project with different content' });
+  assert.equal(git(b.s.bare, 'rev-parse', 'worker/abc123'), git(b.s.bare, 'rev-parse', 'main'), 'the foreign branch was not touched');
 });
 
 test('secrets are refused in any added text, ordinary code is not; a task that already has a branch is not run again', async () => {
@@ -227,7 +456,8 @@ test('board reports have a fixed shape', async () => {
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a', fetchImpl: async (u, { body }) => { const m = JSON.parse(body); sent.push([m.params.name, m.params.arguments]); return { status: 200, headers: new Map(), text: async () => JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text }] } }) }; } });
   assert.equal(typeof cw.blockChange, 'function');
   assert.equal(await cw.reportChange({ taskId: 'abc123', repo: 'peteypete-hoodies', sha: 'a'.repeat(40) }), 'rev123');
-  assert.deepEqual(sent.map(([n, a]) => [n, a.action, a.for]), [['tasks', 'add', 'Muse'], ['tasks', 'done', undefined]]);
+  assert.deepEqual(sent.map(([n, a]) => [n, a.action, a.for]), [['tasks', 'add', 'Muse'], ['post', undefined, undefined], ['tasks', 'done', undefined]], 'the SAVED writer post comes between (P0-1218 B2)');
+  assert.match(sent[1][1].brief, /^\[HARNESS PC1\] SAVED abc123 peteypete-hoodies blob\/a{40}\/peteypete-hoodies\.patch https:\/\/github\.com\/mslugga35\/worker-changes\/blob\/a{40}\/peteypete-hoodies\.patch$/);
   await assert.rejects(cw.reportChange({ taskId: 'abc123', repo: 'a/b', sha: 'a'.repeat(40) }));
   assert.equal(await cw.claimTask('abc123', 75), false);
   // Every wording the board gives the holder (read live 2026-12-13): first claim, claim of an assigned task, and a second claim. The last
