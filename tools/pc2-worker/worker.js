@@ -704,7 +704,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (fallbackPause) s2.limits = pauseUntil(s2.limits, +clockNow() + LIMIT_FALLBACK_MS);
     // A busy sandbox ran no Claude, so it reported nothing. Any other exec outcome is merged: missing or invalid usage = billing unknown.
     const wasSticky = !!s2.limits?.billingSticky;
-    if (isExec && res.outcome !== 'EXEC_BUSY') s2.limits = mergeExecUsage(s2.limits, res.usage, clockNow());
+    // A valid sandbox result WITHOUT stats means Claude never started (e.g. its start gate refused): nothing ran, nothing was billed, so it does
+    // not touch the billing reading (else every early refusal stalled all work up to untrustedProbeMinutes). No valid result = unknown, merged.
+    if (isExec && res.outcome !== 'EXEC_BUSY' && res.claudeRan !== false) s2.limits = mergeExecUsage(s2.limits, res.usage, clockNow());
     // N1: the sandbox showed actual paid or API use: no probe clears that, only the owner (field names only, never values).
     if (isExec && s2.limits?.billingSticky && !wasSticky) log(home, 'EXEC_BILLING_STICKY', { taskId: d.taskId, fields: s2.limits.billingSticky });
     if (res.outcome !== 'EXEC_BUSY') {
