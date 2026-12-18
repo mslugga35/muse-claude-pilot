@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason,
+import { runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate,
   UNTRUSTED, MAX_FILES, MAX_BYTES } from '../exec-runner.js';
 import { leftoversScript } from '../suite-runner.js';
 
@@ -318,4 +318,32 @@ test('run-exec.ps1 and exec-claude-job.ps1 parse and carry the guards (parsed, n
   const src = fs.readFileSync(path.join(HERE, '..', 'run-exec.ps1'), 'utf8');
   for (const needle of ['EnvironmentVariables.Clear()', '-NoProfile', "'Machine'", 'passed.txt', 'suite-job.ps1', 'exec-runner.js', 'GetFolderPath']) assert.ok(src.includes(needle), needle);
   assert.ok(!/\$env:(PATH|NODE_OPTIONS)/i.test(src), 'nothing taken from the inherited environment');
+});
+
+test('protected names: files dropped and counted; a patch touching one is dropped (broker forbiddenPath)', async () => {
+  const from = mk(); fs.writeFileSync(path.join(from, '.env'), 'A=1'); fs.writeFileSync(path.join(from, 'CLAUDE.md'), 'x'); fs.writeFileSync(path.join(from, 'ok.md'), 'fine');
+  fs.mkdirSync(path.join(from, 'node_modules')); fs.writeFileSync(path.join(from, 'node_modules', 'a.js'), 'x');
+  const r = collectOut(from, mk()); assert.deepEqual(r.files, ['ok.md']); assert.equal(r.tally.protectedName, 3);
+  assert.match(countsReason(r.tally).join('; '), /3 files dropped: protected name/);
+  const { base, id } = layout({ src: { 'a.txt': 'one\n' } });
+  const f = fakeClaude({ onRun: ({ args, opts }) => { fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'two\n'); fs.writeFileSync(path.join(opts.cwd, '.env.local'), 'K=1\n'); fs.writeFileSync(path.join(outDirOf(args), '.env'), 'x'); fs.writeFileSync(path.join(outDirOf(args), 'g.md'), 'g'); } });
+  await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
+  const j = resultOf(base, id); assert.equal(j.status, 'DONE'); assert.equal(j.hasPatch, false); assert.ok(!fs.existsSync(path.join(base, 'out', id, 'change.patch')));
+  assert.match(j.reason, /patch dropped: protected name/); assert.match(j.reason, /\d+ files dropped: protected name/); assert.deepEqual(j.files, ['g.md']);
+});
+
+test('start gate: proof, network, token (length > 20) fail closed; all good = open; answers waiting jobs "start gate: <which>"', async () => {
+  const ok = { base: 'B', cfg, proofPresent: () => true, closed: async () => true, readToken: () => TOKEN };
+  assert.equal(await startGate(ok), null);
+  assert.equal(await startGate({ ...ok, proofPresent: () => false }), 'proof');
+  assert.equal(await startGate({ ...ok, closed: async () => false }), 'network');
+  assert.equal(await startGate({ ...ok, closed: async () => { throw new Error('x'); } }), 'network');
+  assert.equal(await startGate({ ...ok, readToken: () => 'short-token-20-chars' }), 'token', 'exactly 20 is too short');
+  assert.equal(await startGate({ ...ok, readToken: () => { throw new Error('dpapi'); } }), 'token');
+  assert.equal(await startGate({ ...ok, readToken: () => '' }), 'token');
+  const { base, id } = layout(); answerGate(base, 'network');
+  const j = resultOf(base, id); assert.equal(j.status, 'ERROR'); assert.equal(j.reason, 'start gate: network'); assert.equal(j.nonce, NONCE);
+  const src = fs.readFileSync(path.join(HERE, '..', 'run-exec.ps1'), 'utf8');
+  for (const n of ['Test-ExecWsl', 'exec-wsl-probe.ps1', '--gate-fail', "'wsl'", "'proof'"]) assert.ok(src.includes(n), n);
+  assert.ok(src.indexOf("Fail-Gate 'proof'") < src.indexOf('Start-Node \'\''), 'the gate comes before the runner starts');
 });

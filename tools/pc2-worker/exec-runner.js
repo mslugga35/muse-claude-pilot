@@ -18,6 +18,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { nextJob, copyPlain, cleanEnv, networkClosed, endLeftovers } from './suite-runner.js';
 import { looksSecret, SAFE, AUTHOR } from './dev-run.js';
+import { forbiddenPath } from './isolation.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SYS = process.env.SystemRoot || 'C:\\Windows';
@@ -122,12 +123,13 @@ export function parseStatus(text) {
   return { status: 'FAILED', reason: 'no STATUS line', needs: '' };
 }
 
-const newTally = () => ({ links: 0, nonText: 0, secret: 0, cap: 0, binary: 0, changed: 0, odd: 0 });
+const newTally = () => ({ links: 0, nonText: 0, secret: 0, protectedName: 0, cap: 0, binary: 0, changed: 0, odd: 0 });
 /** Counts only: nothing the AI named or wrote appears here. */
 export function countsReason(t) {
   const p = [];
   if (t.links) p.push(`${t.links} links removed`); if (t.nonText) p.push(`${t.nonText} files dropped: not text`);
   if (t.secret) p.push(`${t.secret} files dropped: looks secret`); if (t.cap) p.push(`${t.cap} files dropped: over limit`);
+  if (t.protectedName) p.push(`${t.protectedName} files dropped: protected name`);
   if (t.odd) p.push(`${t.odd} files dropped: odd name`); if (t.changed) p.push(`${t.changed} files dropped: changed while reading`);
   if (t.binary) p.push(`${t.binary} binary files excluded`);
   return p;
@@ -186,6 +188,8 @@ export async function makePatch({ src, work, priv, run, tally }) {
   for (const e of fs.readdirSync(repo)) if (e !== '.git') fs.rmSync(path.join(repo, e), { recursive: true, force: true });
   copyChecked(work, repo, tally);
   await run(repo, ['add', '--all']);
+  const names = (await run(repo, ['diff', '--cached', '--name-only', '-z', '--no-renames'])).split('\0').filter(Boolean);
+  if (names.some((n) => forbiddenPath(n))) { tally.protectedName += names.filter((n) => forbiddenPath(n)).length; return { patch: null, drop: 'patch dropped: protected name' }; }
   const stat = (await run(repo, ['diff', '--cached', '--numstat', '-z', '--no-renames', '--no-ext-diff', '--no-textconv'])).split('\0').filter(Boolean);
   const binary = stat.filter((l) => l.startsWith('-\t-\t')).map((l) => l.split('\t').slice(2).join('\t'));
   tally.binary += binary.length;
@@ -207,6 +211,7 @@ export function collectOut(from, to, { needles = [], tally = newTally() } = {}) 
       if (st.isDirectory()) { walk(r); continue; }
       if (r === 'summary.md') { summary = readChecked(p, MAX_BYTES); if (!summary) tally.changed += 1; continue; }
       if (!/^[\w.\-/ ]+$/.test(r) || r.split('/').includes('..')) { tally.odd += 1; continue; }
+      if (forbiddenPath(r)) { tally.protectedName += 1; continue; }
       if (!EXTENSIONS.has(path.extname(r).toLowerCase())) { tally.nonText += 1; continue; }
       if (files.length >= MAX_FILES || total + st.size > MAX_BYTES) { tally.cap += 1; continue; }
       const buf = readChecked(p, MAX_BYTES);
@@ -317,7 +322,20 @@ function answerWaiting(base, reason, now) {
   }
 }
 
+/**
+ * START GATE, JS half (run-exec.ps1 does the WSL probe and the proof marker first). Returns null when open, else the failed check: 'proof', 'network' or 'token'.
+ * The token is decrypted only to check its length (> 20) and is discarded; nothing is returned or logged.
+ */
+export async function startGate({ base, cfg, closed = networkClosed, readToken = readTokenDpapi, proofPresent = () => fs.existsSync(path.join(base, 'setup', 'passed.txt')) }) {
+  if (!proofPresent()) return 'proof';
+  try { if (!await closed()) return 'network'; } catch { return 'network'; }
+  try { const t = readToken(cfg.tokenFile); if (typeof t !== 'string' || t.trim().length <= 20) return 'token'; } catch { return 'token'; }
+  return null;
+}
+export const GATES = ['wsl', 'proof', 'network', 'token'];
+
 /** M5: nothing of an earlier job may stay in out\ when the next one starts. */
+export function answerGate(base, which, now = () => new Date()) { answerWaiting(base, `start gate: ${which}`, now); }
 export function purgeOut(base) {
   const dir = path.join(base, 'out'); let names = []; try { names = fs.readdirSync(dir); } catch { return; }
   for (const n of names) rmQuiet(path.join(dir, n));
@@ -344,7 +362,14 @@ export async function runExec({ base, cfg, task, closed = networkClosed, settle,
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const base = path.dirname(HERE); const m = /^(PC\d+)-exec$/i.exec(path.basename(base));
   if (!m) { process.exitCode = 2; } else {
-    try { await runExec({ base, cfg: loadConfig(path.join(HERE, 'exec.json')), task: `MuseOps-${m[1].toUpperCase()}Exec` }); }
+    try {
+      const gi = process.argv.indexOf('--gate-fail');
+      if (gi > 0) { if (GATES.includes(process.argv[gi + 1])) answerGate(base, process.argv[gi + 1]); process.exitCode = 4; }
+      else {
+        const cfg = loadConfig(path.join(HERE, 'exec.json')); const failed = await startGate({ base, cfg });
+        if (failed) { answerGate(base, failed); process.exitCode = 4; } else await runExec({ base, cfg, task: `MuseOps-${m[1].toUpperCase()}Exec` });
+      }
+    }
     catch { answerWaiting(base, 'ERROR', () => new Date()); process.exitCode = 1; }
   }
 }

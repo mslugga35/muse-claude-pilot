@@ -70,3 +70,7 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
 - **Files (M1, M4):** links and multi-name files are removed with lstat before staging and collecting; reads go through a descriptor with an
   fstat-vs-lstat check. The patch is built from a FRESH git repo of in\<id>\src with the swept work tree laid over it; the AI's `.git` is never read.
 - **Cleanup of folders (M3):** work\<id>, work\<id>-out and the private staging folders are removed in a finally.
+- **Start gate (account-setup review H3), every start, no claude on failure:** run-exec.ps1 checks the proof marker and `Test-ExecWsl` (from
+  exec-wsl-probe.ps1; true = some WSL path usable = fail; missing file or error = fail); exec-runner.js then checks `networkClosed()` and that the token
+  decrypts to more than 20 characters (never printed). A failure answers the waiting jobs ERROR `start gate: wsl|proof|network|token` and exits 4.
+- **Protected names:** result files and patch paths that hit isolation.js `forbiddenPath` are dropped ("N files dropped: protected name"; a patch touching one is dropped whole).
