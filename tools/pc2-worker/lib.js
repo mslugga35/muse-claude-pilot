@@ -163,7 +163,7 @@ export const isExecKind = (t) => EXEC_KIND.test(String(t?.title || ''));
  * An urgent task: "[P0] ..." or "[EXEC] [P0] ..." (the kind tag must come first). [DEV] and [REVIEW] titles have a fixed shape the parser
  * reads (isolation.js), so they carry no marker: a P0 there is routed as [EXEC] or to an interactive session (ROUTING-CONTRACT.md).
  */
-export const isP0 = (t) => /^\s*(\[EXEC\] )?\[P0\]/i.test(String(t?.title || ''));
+export const isP0 = (t) => /^\s*(\[EXEC\] )?\[[Pp]0\]/.test(String(t?.title || '')); // [EXEC] case-exact, as EXEC_KIND
 const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];
 /**
  * The admin-only config.json "exec" object, checked, or null (= exec is off; fail closed). Every field present and sane, nothing else in it,
@@ -1183,11 +1183,12 @@ const pairKey = (rows) => rows.map((r) => `${r.id}:${r.why}`).sort().join(',');
  * { post, seen, brief, body, key } for this check. seen maps task id -> reason already reported; a pair that left the list is forgotten,
  * so a task that comes back is reported again. Pure: the caller posts and stores seen only after a successful post.
  */
-export function routeDigest({ machine, label, refused = [], extra = [], seen = {}, lastAt = 0, now = new Date(), minGapMs = 3600000 }) {
+export function routeDigest({ machine, label, refused = [], extra = [], seen = {}, lastAt = 0, triedAt = 0, now = new Date(), minGapMs = 3600000, retryMs = 900000 }) {
   const rows = [...refused, ...extra].filter((r) => r && /^[a-z0-9]{6}$/.test(String(r.id)) && ROUTE_HINTS[r.why]);
   const kept = Object.fromEntries(rows.filter((r) => seen[r.id] === r.why).map((r) => [r.id, r.why]));
   const fresh = rows.filter((r) => seen[r.id] !== r.why);
-  if (!fresh.length || +now - (Number(lastAt) || 0) < minGapMs) return { post: false, seen: kept };
+  // Hourly after a post; 15 min after a failed try (a board outage must not add a post attempt to every check).
+  if (!fresh.length || +now - (Number(lastAt) || 0) < minGapMs || +now - (Number(triedAt) || 0) < retryMs) return { post: false, seen: kept };
   const by = {}; for (const r of rows) (by[r.why] ||= []).push(r.id);
   const brief = `[ROUTE ${machine}] ${fresh.length} task(s) addressed to ${label} will NOT run here: ${fresh.slice(0, 12).map((r) => `${r.id} ${r.why}`).join(', ')}${fresh.length > 12 ? ', ...' : ''}. Fix each as the body says; this worker re-checks every few minutes.`;
   const body = [`Routing verdict of the ${machine} worker itself (fixed code, no AI). Every open task addressed to '${label}' that this worker refuses, with the change that makes it runnable or routes it elsewhere. Contract: muse-claude-pilot docs/architecture/ROUTING-CONTRACT.md.`, '',

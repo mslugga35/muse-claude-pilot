@@ -654,6 +654,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           prep = await ex.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), base: cfg.exec.base, taskId: d.taskId, task: { title: task.title ?? row.title, details: task.details ?? '' }, repos: cfg.repos, machine: profile.machine, exec: cfg.exec, prepare: devImpl.prepare, run: ex.tool, now });
           log(home, 'EXEC_JOB', { taskId: d.taskId, repo: prep.job.repo || undefined });
         }
+        // Prepared: a clone failure recorded earlier was transient, so the routing verdict must not keep reporting it (review 12-19).
+        if (dev || isExec) { const s0 = loadState(home); if (s0.prepareFailed?.[d.taskId]) { delete s0.prepareFailed[d.taskId]; saveState(home, s0); } }
       } catch (e) {
         // Someone else has it: not a run of ours. It costs no attempt and no waiting time, and the next check takes another task.
         if (e.message === LOST) { saveState(home, recordClaimLost(loadState(home), state, d.taskId, now, cfg)); log(home, 'CLAIM_LOST', { taskId: d.taskId, passedOverMinutes: cfg.claimLostMinutes }); return { outcome: 'CLAIM_LOST', taskId: d.taskId }; }
@@ -951,7 +953,7 @@ async function routeVerdict({ home, now, profile, refused, openRows, board }) {
     const open = new Set((openRows || []).map((t) => t && t.id));
     const failed = Object.fromEntries(Object.entries(st.prepareFailed || {}).filter(([id]) => open.has(id))); // closed tasks drop out
     const g = routeDigest({ machine: profile.machine, label: NAMES.machines[profile.machine]?.preferred || profile.machine, refused,
-      extra: Object.entries(failed).map(([id, why]) => ({ id, why })), seen: st.routeSeen || {}, lastAt: Date.parse(st.routePostedAt || '') || 0, now });
+      extra: Object.entries(failed).map(([id, why]) => ({ id, why })), seen: st.routeSeen || {}, lastAt: Date.parse(st.routePostedAt || '') || 0, triedAt: Date.parse(st.routeTriedAt || '') || 0, now });
     let ok = false;
     if (g.post) {
       ok = await (await board()).postRoute({ machine: profile.machine, brief: g.brief, body: g.body, key: g.key });
@@ -960,9 +962,12 @@ async function routeVerdict({ home, now, profile, refused, openRows, board }) {
     const s = loadState(home);
     s.prepareFailed = failed;
     if (!g.post || ok) s.routeSeen = g.seen;
-    if (ok) s.routePostedAt = now.toISOString();
+    if (ok) s.routePostedAt = now.toISOString(); else if (g.post) s.routeTriedAt = now.toISOString(); // failed: back off 15 min
     saveState(home, s);
-  } catch (e) { log(home, 'ROUTE_POST_FAILED', { error: String(e.message).slice(0, 80) }); }
+  } catch (e) {
+    log(home, 'ROUTE_POST_FAILED', { error: String(e.message).slice(0, 80) });
+    try { const s = loadState(home); s.routeTriedAt = now.toISOString(); saveState(home, s); } catch { /* next check */ }
+  }
 }
 
 const waitedMinutes = (t, now) => Math.max(0, Math.round((now - (Date.parse(t.updated_at || t.created_at || '') || now)) / 60000));

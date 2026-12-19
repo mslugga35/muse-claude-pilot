@@ -225,7 +225,8 @@ export class Crosswalk {
   async postRoute({ machine, brief, body, key, to = DEFAULTS.taskPosterNumbers[0] }) {
     if (!/^PC\d{1,2}$/.test(machine) || !String(brief).startsWith(`[ROUTE ${machine}] `) || !new RegExp(`^route-${machine}-[0-9a-f]{16}$`).test(String(key))) return false;
     const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), idempotency_key: key, ...(to ? { for: to } : {}) } });
-    return !!r && !r.isError;
+    // As postDaily: only a confirmed post silences a verdict (review 12-19: a 200 with error text must not count as delivered).
+    return !!r && !r.isError && /Published post/i.test((r.content || []).map((c) => c.text || '').join(' '));
   }
 
   /** Pickup, progress and end notices of a run. Board, marker, link and key are fixed here; addressed to nobody, so they wake nobody. */

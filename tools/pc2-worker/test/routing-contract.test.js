@@ -45,3 +45,13 @@ test('ROUTING-CONTRACT.md covers every class and both PCs, and never sends an [E
   assert.ok(!ex.some((e) => /^Exec Worker/.test(e.forName) && e.expect === 'exec'), 'no example claims the exec name works with the shared key');
   assert.equal(execTasks([{ id: 'ab1234', status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] x' }], CFG.PC1).length, 0);
 });
+
+test('with a separate exec key (not installed today), the exec name is the route and the worker label is not', () => {
+  for (const pc of ['PC1', 'PC2']) {
+    const cfg = { ...CFG[pc], execKey: true };
+    const row = (forName) => ({ id: 'ex1234', status: 'open', by: 'you', via: 'Muse', for: forName, title: '[EXEC] x', details: 'd', created_at: '2026-12-19T10:00:00Z' });
+    assert.equal(execTasks([row(`Exec Worker ${pc}`)], cfg).length, 1, pc);
+    assert.equal(execTasks([row(pc === 'PC1' ? 'Claude Code PC1' : 'Pilot Harness (Claude Code PC2)')], cfg).length, 0, pc);
+    assert.equal(refusedTasks([row(pc === 'PC1' ? 'Claude Code PC1' : 'Pilot Harness (Claude Code PC2)')], cfg)[0].why, 'EXEC_ROUTE');
+  }
+});

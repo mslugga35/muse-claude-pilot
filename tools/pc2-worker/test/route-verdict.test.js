@@ -45,7 +45,7 @@ test('routeDigest: clone failures from state are reported as CLONE_FAILED; malfo
 
 test('postRoute: fixed board, marker and key; addressed to Muse by number; anything else is refused before the board is called', async () => {
   const sent = []; const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' });
-  cw.rpc = async (_m, p) => { sent.push(p.arguments); return {}; };
+  cw.rpc = async (_m, p) => { sent.push(p.arguments); return { content: [{ type: 'text', text: 'Published post #abc123' }] }; };
   assert.equal(await cw.postRoute({ machine: 'PC1', brief: '[ROUTE PC1] 1 task(s) ...', body: 'b', key: 'route-PC1-0123456789abcdef' }), true);
   assert.deepEqual([sent[0].crosswalk, sent[0].for, sent[0].idempotency_key], ['museclaudepilot', POLLER.taskPosterNumbers[0], 'route-PC1-0123456789abcdef']);
   for (const bad of [{ machine: 'PC1', brief: 'hello', key: 'route-PC1-0123456789abcdef' }, { machine: 'PC1', brief: '[ROUTE PC2] x', key: 'route-PC1-0123456789abcdef' },
@@ -71,4 +71,19 @@ test('priority: an urgent [EXEC] [P0] task is picked before older backlog work; 
   assert.equal(without.taskId, 'old001', 'otherwise oldest first, unchanged');
   const busy = decideRun({ now: NOW, openRows: rows, state: { runs: [{ taskId: 'old001', startedAt: NOW.toISOString() }], attempts: {} }, running: true, paused: false, cfg });
   assert.notEqual(busy.action, 'RUN', 'one run at a time: priority only decides the NEXT pick');
+});
+
+test('postRoute counts only a confirmed post: an error, an empty answer or a 200 without "Published post" is a failure', async () => {
+  for (const ans of [{ isError: true }, {}, { content: [{ type: 'text', text: 'refused: write rules' }] }, null]) {
+    const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); cw.rpc = async () => ans;
+    assert.equal(await cw.postRoute({ machine: 'PC1', brief: '[ROUTE PC1] x', body: 'b', key: 'route-PC1-0123456789abcdef' }), false, JSON.stringify(ans));
+  }
+});
+
+test('routeDigest: 15 min back-off after a failed try; isP0 is case-exact on [EXEC]', () => {
+  const refused = [r('nrdo0q', 'NEEDS_EXEC')];
+  assert.equal(routeDigest({ machine: 'PC1', label: 'L', refused, triedAt: +NOW - 5 * 60000, now: NOW }).post, false);
+  assert.equal(routeDigest({ machine: 'PC1', label: 'L', refused, triedAt: +NOW - 15 * 60000, now: NOW }).post, true);
+  assert.equal(isP0({ title: '[exec] [P0] x' }), false);
+  assert.equal(isP0({ title: '[p0] x' }), true);
 });

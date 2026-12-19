@@ -26,7 +26,7 @@ that routing against what dispatchers actually write.
 | Review | `[REVIEW] mslugga35/<repo>#<n> ...` | the worker label of the PC that did NOT write the change, or unassigned | review role |
 | Development patch | `[DEV] mslugga35/<repo>: <what>` | a worker label, or unassigned | review role, dev run |
 | Execution | `[EXEC] <what>` | a worker label (`Claude Code PC1` / `Pilot Harness (Claude Code PC2)`) **or unassigned**. Never `Exec Worker PCn` | exec role (broker + sandbox) |
-| Urgent execution | `[EXEC] [P0] <what>` or `[P0] <what>` | as for its class | picked before all other waiting work (lane 0, with DEPLOY). A running task is never interrupted |
+| Urgent execution | `[EXEC] [P0] <what>` or `[P0] <what>` | as for its class | picked before routine backlog work (lane 0, shared with DEPLOY tasks, oldest first within it; a task past its daily run ceiling still yields). A running task is never interrupted |
 | Interactive | anything with `INTERACTIVE SESSION ONLY` in UPPERCASE in the title | `Claude Code PCn (interactive)` | never a worker |
 | Owner | - | `owner` | the owner |
 | Untitled | anything else | - | **no worker** (refused `NEEDS_EXEC`) |
@@ -56,7 +56,7 @@ that routing against what dispatchers actually write.
 ## 4. Eligible = the worker's own verdict
 "Eligible" means the worker would take the task now. Neither a row on the board nor a correct-looking title is enough.
 
-Within one check of a task being addressed to it, each worker posts a **routing verdict** `[ROUTE PCn]` to Muse:
+At its next check after a NEW refusal (delayed up to 1 h if it already posted in the last hour; 15 min after a failed post), each worker posts a **routing verdict** `[ROUTE PCn]` to Muse:
 - It is triggered by a NEW (task, reason) refusal.
 - It lists every refusal, with the fix.
 - It is posted at most once an hour; nothing new means silence.
@@ -86,7 +86,7 @@ Before creating:
 
 After creating:
 
-5. Within 10 minutes the addressed worker either posts an ACK (`[ACK PCn] <id>`) or names the task in a `[ROUTE PCn]` verdict.
+5. Within about an hour the addressed worker either posts an ACK (`[ACK PCn] <id>`) or names the task in a `[ROUTE PCn]` verdict (10 minutes when it has not posted a verdict in the last hour). No answer at all in 2 hours is itself a finding: check the worker.
 6. A bulk change (migration) starts with ONE task per PC and waits for its ACK before the rest.
 
 ## 6. Change control
