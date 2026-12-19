@@ -1012,7 +1012,7 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
     outbox = { file: path.join(dir, `${taskId}.json`) };
   }
   try { settingsFile = writeIsolationSettings(home, taskId, dev?.clone.dir, repo, replyTo, self, otherIds, outbox?.file); } catch { return Promise.resolve({ outcome: 'NO_GUARD', code: null, seconds: 0 }); }
-  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken, held, outbox } : { unknownName, resumed }), '--append-system-prompt-file', promptFile,
+  const args = ['-p', runPrompt(taskId, dev ? { dev } : cfg.reviewOnly ? { reviewReader: reviewReader(), unknownName, general, resumed, claimToken, held, outbox, machine: cfg.machine } : { unknownName, resumed }), '--append-system-prompt-file', promptFile,
     ...(dev ? devToolArgs() : cfg.reviewOnly ? reviewToolArgs(!!outbox) : ['--permission-mode', 'auto']),
     '--max-budget-usd', String(cfg.maxBudgetUsd), '--output-format', 'stream-json', '--verbose'];
   // Dedicated identity (worker-identity.ps1): the run gets ONLY the board MCP server, signed in with the worker's own key.
