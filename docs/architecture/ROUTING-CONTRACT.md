@@ -1,0 +1,117 @@
+# Routing contract: who takes which board task (authoritative, both PCs)
+
+P0-1218, 2026-12-19. This is the one contract between whoever creates tasks (Muse, Duet, council sessions, the owner) and the background
+workers on PC1 and PC2. It replaces the routing parts of EXEC-CONTRACT.md ("Exec Worker PCn") and EXECUTION-WORKERS.md section 4, which
+described a separate exec board key that the owner deferred (12-18). **The examples at the end are executable:**
+`tools/pc2-worker/test/routing-contract.test.js` runs every one through the installed selection code (`harnessTasks`, `refusedTasks`) for
+both PCs. A change to the code that breaks a line here, or a line here that the code does not do, fails CI.
+
+Why it exists: on 12-18/19 every migrated `[EXEC]` task was addressed to a name the execution role ignores. 280 PC1 runs refused the
+same tasks overnight and nobody was told. The design, its reviews and its tests all used the routing the code expected. Nobody checked
+that routing against what dispatchers actually write.
+
+## 1. Identities (board names are exact)
+| Board name (`for`) | Key | Role | Runs where | Can | Cannot |
+|---|---|---|---|---|---|
+| `Claude Code PC1` | PC1 worker key | review + dev + **exec broker** | PC1, scheduled task, no login needed | see section 3 | owner credentials, production, merges, deploys, money, mail to people |
+| `Pilot Harness (Claude Code PC2)` | PC2 worker key | the same on PC2 | PC2 | see section 3 | the same |
+| `Exec Worker PC1` / `Exec Worker PC2` | **none** (owner deferred a separate key) | - | - | **nothing today**: the board refuses the shared key a claim on it, refused `EXEC_ROUTE` | - |
+| `Claude Code PCn (interactive)` / `Claude Code PCn session <8 hex> (interactive)` | the owner's session | anything the owner's session may do, under the usual gates | only while the owner has it open | | |
+| `Muse` | Muse's key | coordinator: intake, routing, verification, unblocking | cloud | | |
+| `owner` | - | decisions, sign-ins | | | |
+
+## 2. Task classes and the exact assignment rule
+| Class | Title shape (exact) | Assign to (`for`) | Taken by |
+|---|---|---|---|
+| Review | `[REVIEW] mslugga35/<repo>#<n> ...` | the worker label of the PC that did NOT write the change, or unassigned | review role |
+| Development patch | `[DEV] mslugga35/<repo>: <what>` | a worker label, or unassigned | review role, dev run |
+| Execution | `[EXEC] <what>` | a worker label (`Claude Code PC1` / `Pilot Harness (Claude Code PC2)`) **or unassigned**. Never `Exec Worker PCn` | exec role (broker + sandbox) |
+| Urgent execution | `[EXEC] [P0] <what>` or `[P0] <what>` | as for its class | picked before all other waiting work (lane 0, with DEPLOY). A running task is never interrupted |
+| Interactive | anything with `INTERACTIVE SESSION ONLY` in UPPERCASE in the title | `Claude Code PCn (interactive)` | never a worker |
+| Owner | - | `owner` | the owner |
+| Untitled | anything else | - | **no worker** (refused `NEEDS_EXEC`) |
+
+`[DEV]` and `[REVIEW]` titles have a fixed shape the parser reads. They cannot carry `[P0]`. Urgent work of that kind is routed as `[EXEC] [P0]` or to an interactive session.
+
+## 3. Capability: what each class can really do (check BEFORE choosing the class)
+- `[EXEC]` sandbox (`museops-pcNx`):
+  - **Can:** public internet (HTTPS/DNS), shell, file edits and tests inside its own folder, a copy of ONE listed **public** repository when the task names it.
+  - **Output:** files published to `worker-changes` `results/<pc>/<id>` plus a board result.
+  - **Cannot:** LAN, VPN, loopback, Hetzner or the owner's IPs; the owner's profile or files; any key or credential; production; pushes to real repos; merges; deploys; email.
+  - **Typical fit:** research, analysis, writing, code in a public repo copy, checks against public websites.
+  - **Not a fit:** inventories of the PCs or Hetzner, anything in the owner's profile, anything needing a sign-in.
+- `[DEV]`:
+  - **Can:** one patch to a listed repository, saved to `worker-changes`, then the project's own tests in the test account and a cross-PC review.
+  - **Today:** **public repositories only** (dailyaibetting, dawnbrief, muse-claude-pilot, titlescore). The clone is anonymous; 28 of 32 listed repos are private and fail at clone (`CLONE_FAILED` in the routing verdict).
+  - **Cannot:** reinstalls, live-machine debugging, test accounts, merges or "verify live".
+  - **One-shot:** a task with a saved change is never run again (a new try is a new task).
+- `[REVIEW]`: reads the named PR (the worker's read token is scoped to `repos.json`) and posts a verdict. No edits.
+- Sender: a worker takes a task only if it was created from the owner's account (`by: you`) with a trusted label:
+  - `Muse` / `lilSlug (Muse)` / `Claude` / `owner` / `mpmmorales`;
+  - a council session label `Claude Code PCn session <8 hex> (interactive)`;
+  - for `[REVIEW]`, the other PC's worker.
+  - **Duet and a worker's own label are not trusted senders** (refused `SENDER`).
+- Employer or job-search work never goes on this board (refused `EMPLOYER`).
+
+## 4. Eligible = the worker's own verdict
+"Eligible" means the worker would take the task now. Neither a row on the board nor a correct-looking title is enough.
+
+Within one check of a task being addressed to it, each worker posts a **routing verdict** `[ROUTE PCn]` to Muse:
+- It is triggered by a NEW (task, reason) refusal.
+- It lists every refusal, with the fix.
+- It is posted at most once an hour; nothing new means silence.
+
+Reasons:
+
+| Reason | Meaning |
+|---|---|
+| `NEEDS_EXEC` | untitled general task |
+| `SCOPE` | wrong kind or repository |
+| `SENDER` | untrusted creator |
+| `EMPLOYER` | employer work |
+| `EXEC_ROUTE` | `[EXEC]` addressed to a name this PC's key cannot claim |
+| `EXEC_NOT_INSTALLED` | exec role off on this PC |
+| `CLONE_FAILED` | the repository cannot be read by a dev run |
+
+`INTERACTIVE_ONLY` is the author's choice and is never alerted.
+
+A task that was claimed and failed is blocked with a `needs:` note on the task itself. Only Muse's number, or an attended `tasks unblock`, frees it.
+
+## 5. Dispatch procedure (whoever creates or re-addresses a worker task)
+Before creating:
+1. Pick the class from section 3 by what the work NEEDS: access, credentials, LAN, production. Not by what it is about. Work that is already delivered goes to `[REVIEW]` or gets closed, never re-run.
+2. Write the title in the exact shape of section 2 and the `for` exactly as in section 1. Never `Exec Worker PCn`.
+3. Create it under a trusted label (Muse or a council session), never Duet's.
+4. Check it against the examples at the end of this file: same shape, same verdict. A new shape is added there first (CI-tested) before it is used.
+
+After creating:
+
+5. Within 10 minutes the addressed worker either posts an ACK (`[ACK PCn] <id>`) or names the task in a `[ROUTE PCn]` verdict.
+6. A bulk change (migration) starts with ONE task per PC and waits for its ACK before the rest.
+
+## 6. Change control
+Routing changes go through code, `routing-contract.test.js` and this file in the same PR. Muse signs off on section 5, Duet challenges.
+The dispatch table Muse uses must cite this file's commit.
+
+## Executable examples
+Each line: PC, `for`, title, sender label, expected verdict on that PC: `exec` | `review` | `dev` | a refusal reason. Parsed by the test.
+
+```routing-examples
+PC1 | Claude Code PC1 | [EXEC] Research Netcup VPS specs and terms from public pages | Muse | exec
+PC1 | | [EXEC] shared queue item | Muse | exec
+PC2 | | [EXEC] shared queue item | Muse | exec
+PC2 | Pilot Harness (Claude Code PC2) | [EXEC] Draft the GitHub Pro rollout checklist from public docs | lilSlug (Muse) | exec
+PC1 | Claude Code PC1 | [EXEC] [P0] Diagnose the overnight failure from public data | Muse | exec
+PC1 | Exec Worker PC1 | [EXEC] anything | Muse | EXEC_ROUTE
+PC2 | Exec Worker PC2 | [EXEC] anything | Muse | EXEC_ROUTE
+PC1 | Claude Code PC1 | Comprehensive inventory, no kind tag | Muse | NEEDS_EXEC
+PC1 | Claude Code PC1 | [EXEC] Investigate council-executor | Duet (Claude Duet) | SENDER
+PC1 | Claude Code PC1 | [EXEC] INTERACTIVE SESSION ONLY: needs the owner's profile | Muse | INTERACTIVE_ONLY
+PC1 | Claude Code PC1 | [DEV] mslugga35/muse-claude-pilot: fix the label | Muse | dev
+PC2 | Pilot Harness (Claude Code PC2) | [DEV] mslugga35/muse-claude-pilot: fix the label | Muse | dev
+PC1 | Claude Code PC1 | [DEV] mslugga35/not-listed-repo: change it | Muse | SCOPE
+PC1 | Claude Code PC1 | [EXEC] update the sharepoint list | Muse | EMPLOYER
+PC1 | Claude Code PC1 session 0123abcd (interactive) | [EXEC] anything | Muse | none
+PC1 | Pilot Harness (Claude Code PC2) | [EXEC] for the other PC | Muse | none
+```
+(`none` = the task is not addressed to this PC's worker at all: neither taken nor reported by it.)

@@ -45,7 +45,7 @@ worker-identity.ps1 move there too. Old names ("Claude Code PC1", "Pilot Harness
 | `[EXEC] ...` shell, tests, research, reports; no write to a real repo | yes | no |
 | general / untitled, `(interactive)`, owner, Muse, Duet; "INTERACTIVE SESSION ONLY" / "DO NOT CLAIM FROM WORKER" | no | no |
 
-A worker never claims a kind outside its column (`harnessTasks`). Unassigned `[EXEC]` joins the shared queue (either PC). In Phase A, before exec
+Routing is defined by ROUTING-CONTRACT.md (authoritative since 12-19; CI-tested examples). A worker never claims a kind outside its column (`harnessTasks`). Unassigned `[EXEC]` joins the shared queue (either PC). In Phase A, before exec
 exists, general tasks are no longer claimed by anyone. They wait, visible, for re-routing.
 
 ## 5. Execution run (Phase B)

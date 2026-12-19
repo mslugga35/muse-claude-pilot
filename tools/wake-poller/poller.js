@@ -218,6 +218,16 @@ export class Crosswalk {
     return !r?.isError && /Published post/i.test((r?.content || []).map((c) => c.text || '').join(' '));
   }
 
+  /**
+   * The worker's routing verdict (P0-1218): tasks addressed to it that it will not run, with the fix. Board, marker and key shape are fixed
+   * here; addressed to Muse by number (the coordinator who routes), never to a name a second agent could share.
+   */
+  async postRoute({ machine, brief, body, key, to = DEFAULTS.taskPosterNumbers[0] }) {
+    if (!/^PC\d{1,2}$/.test(machine) || !String(brief).startsWith(`[ROUTE ${machine}] `) || !new RegExp(`^route-${machine}-[0-9a-f]{16}$`).test(String(key))) return false;
+    const r = await this.rpc('tools/call', { name: 'post', arguments: { crosswalk: 'museclaudepilot', brief: String(brief).slice(0, 600), body: String(body).slice(0, 15000), idempotency_key: key, ...(to ? { for: to } : {}) } });
+    return !!r && !r.isError;
+  }
+
   /** Pickup, progress and end notices of a run. Board, marker, link and key are fixed here; addressed to nobody, so they wake nobody. */
   async postNotice({ kind, machine, taskId, run, text, role = '' }) {
     if (!['ACK', 'PROGRESS', 'ENDED'].includes(kind) || !/^PC\d{1,2}$/.test(machine) || !/^[a-z0-9]{6}$/.test(taskId) || !/^[\w-]{1,40}$/.test(run)) return false;
