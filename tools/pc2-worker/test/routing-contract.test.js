@@ -1,0 +1,57 @@
+// The routing contract (docs/architecture/ROUTING-CONTRACT.md) is executable: every example line runs through the real selection code
+// for its PC with the production configuration (shared worker key, exec on). P0-1218, 12-19: the contract the code followed and the names
+// dispatchers wrote had drifted apart, and no test compared them.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, execTasks, refusedTasks, isExecTask } from '../lib.js';
+import { taskScope } from '../isolation.js';
+
+const DOC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'docs', 'architecture', 'ROUTING-CONTRACT.md');
+const REPOS = ['muse-claude-pilot', 'dawnbrief', 'titlescore', 'dailyaibetting'];
+const exec = (pc) => ({ enabled: true, base: `C:\\ProgramData\\MuseOps\\${pc}-exec`, task: `MuseOps-${pc}Exec`, limitMinutes: 45, budgetUsd: 5 });
+const CFG = { PC1: { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: REPOS, exec: exec('PC1'), execKey: false },
+  PC2: { ...D, ...MACHINE_PROFILES.PC2, reviewOnly: true, repos: REPOS, exec: exec('PC2'), execKey: false } };
+
+function examples() {
+  const block = /```routing-examples\r?\n([\s\S]*?)```/.exec(fs.readFileSync(DOC, 'utf8'));
+  assert.ok(block, 'ROUTING-CONTRACT.md has a routing-examples block');
+  return block[1].split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+    const [pc, forName, title, via, expect] = l.split('|').map((x) => x.trim());
+    return { pc, forName, title, via, expect, line: l };
+  });
+}
+
+function verdict({ pc, forName, title, via }) {
+  const cfg = CFG[pc];
+  const row = { id: 'ex1234', status: 'open', by: 'you', via, for: forName, title, details: 'details', created_at: '2026-12-19T10:00:00Z' };
+  if (harnessTasks([row], cfg).length) return isExecTask(row, cfg) ? 'exec' : taskScope(row, cfg.repos)?.kind;
+  const r = refusedTasks([row], cfg)[0];
+  return r ? r.why : 'none';
+}
+
+test('ROUTING-CONTRACT.md examples: every line gives exactly the stated verdict on its PC', () => {
+  const ex = examples();
+  assert.ok(ex.length >= 12, 'the contract keeps its examples');
+  for (const e of ex) assert.equal(verdict(e), e.expect, e.line);
+});
+
+test('ROUTING-CONTRACT.md covers every class and both PCs, and never sends an [EXEC] task to the exec name as a working route', () => {
+  const ex = examples();
+  for (const v of ['exec', 'dev', 'EXEC_ROUTE', 'NEEDS_EXEC', 'SENDER', 'INTERACTIVE_ONLY', 'SCOPE', 'EMPLOYER', 'none']) assert.ok(ex.some((e) => e.expect === v), `an example for ${v}`);
+  for (const pc of ['PC1', 'PC2']) assert.ok(ex.some((e) => e.pc === pc && e.expect === 'exec' && e.forName), `${pc}: a named [EXEC] route that works`);
+  assert.ok(!ex.some((e) => /^Exec Worker/.test(e.forName) && e.expect === 'exec'), 'no example claims the exec name works with the shared key');
+  assert.equal(execTasks([{ id: 'ab1234', status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] x' }], CFG.PC1).length, 0);
+});
+
+test('with a separate exec key (not installed today), the exec name is the route and the worker label is not', () => {
+  for (const pc of ['PC1', 'PC2']) {
+    const cfg = { ...CFG[pc], execKey: true };
+    const row = (forName) => ({ id: 'ex1234', status: 'open', by: 'you', via: 'Muse', for: forName, title: '[EXEC] x', details: 'd', created_at: '2026-12-19T10:00:00Z' });
+    assert.equal(execTasks([row(`Exec Worker ${pc}`)], cfg).length, 1, pc);
+    assert.equal(execTasks([row(pc === 'PC1' ? 'Claude Code PC1' : 'Pilot Harness (Claude Code PC2)')], cfg).length, 0, pc);
+    assert.equal(refusedTasks([row(pc === 'PC1' ? 'Claude Code PC1' : 'Pilot Harness (Claude Code PC2)')], cfg)[0].why, 'EXEC_ROUTE');
+  }
+});

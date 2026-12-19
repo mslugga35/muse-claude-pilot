@@ -19,7 +19,8 @@ import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, write
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest } from './lib.js';
+import { NAMES } from './names.js';
 import { wallClock } from '../wake-poller/lib.js';
 
 export function workerHome() { return path.join(process.env.LOCALAPPDATA || '.', 'muse-ops-worker'); }
@@ -75,7 +76,10 @@ function loadCfg(home, profile, env = process.env) {
   // Execution role (P0-1218 Phase B): only for a dedicated identity with a valid admin-only exec object. Else off. It uses the worker's own
   // board key (owner scope: no new key); a separate exec key is optional (CROSSWALK_EXEC_KEY, run-worker.ps1 loads it only if one exists).
   const exec = reviewOnly ? execConfig(over.exec, profile.machine) : null;
-  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec };
+  // Which name an [EXEC] task must carry (lib.js isExecTarget): the exec name only when its own key is loaded. From the environment only;
+  // config.json cannot set it (the key-name guard above refuses "execKey").
+  const execKey = !!(exec && env.CROSSWALK_EXEC_KEY);
+  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec, execKey };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -586,6 +590,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
       log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
+      if (cfg.reviewOnly && !dryRun) await routeVerdict({ home, now, profile, refused, openRows, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }) });
       if (!running) {
         try {
           const s = trackBlocked(recordSkip(loadState(home), d.reason, now), d.blocked, now, home);
@@ -649,10 +654,14 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           prep = await ex.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), base: cfg.exec.base, taskId: d.taskId, task: { title: task.title ?? row.title, details: task.details ?? '' }, repos: cfg.repos, machine: profile.machine, exec: cfg.exec, prepare: devImpl.prepare, run: ex.tool, now });
           log(home, 'EXEC_JOB', { taskId: d.taskId, repo: prep.job.repo || undefined });
         }
+        // Prepared: a clone failure recorded earlier was transient, so the routing verdict must not keep reporting it (review 12-19).
+        if (dev || isExec) { const s0 = loadState(home); if (s0.prepareFailed?.[d.taskId]) { delete s0.prepareFailed[d.taskId]; saveState(home, s0); } }
       } catch (e) {
         // Someone else has it: not a run of ours. It costs no attempt and no waiting time, and the next check takes another task.
         if (e.message === LOST) { saveState(home, recordClaimLost(loadState(home), state, d.taskId, now, cfg)); log(home, 'CLAIM_LOST', { taskId: d.taskId, passedOverMinutes: cfg.claimLostMinutes }); return { outcome: 'CLAIM_LOST', taskId: d.taskId }; }
         const s = loadState(home); const l = s.runs[s.runs.length - 1]; if (l && l.taskId === d.taskId) Object.assign(l, { endedAt: new Date().toISOString(), outcome: 'SPAWN_FAILED' });
+        // A repository the run cannot clone will not clone on the next try either: reported in the routing verdict, never retried silently.
+        if (/clone failed/i.test(String(e.message))) s.prepareFailed = { ...(s.prepareFailed || {}), [d.taskId]: 'CLONE_FAILED' };
         saveState(home, s); log(home, 'DEV_PREPARE_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) });
         try { // a refused task is blocked; any other trouble gives the task back to the shared queue
           const cw = await roleBoard();
@@ -932,6 +941,33 @@ export async function cpuPercent(ms = 4000) {
 /** Development run (owner v55): read and edit files in the current folder. No board, Bash, git, GitHub, web or agents. */
 export function devToolArgs() {
   return ['--permission-mode', 'default', '--tools', 'Read,Glob,Grep,Edit,Write', '--allowedTools', 'Edit(./**)'];
+}
+
+/**
+ * The routing verdict (P0-1218): open tasks addressed to this worker that it will not run, posted for Muse when a NEW (task, reason) pair
+ * appears, at most hourly (lib.js routeDigest). Best effort: a board failure is logged and tried at the next check, never stops the work.
+ */
+async function routeVerdict({ home, now, profile, refused, openRows, board }) {
+  try {
+    const st = loadState(home);
+    const open = new Set((openRows || []).map((t) => t && t.id));
+    const failed = Object.fromEntries(Object.entries(st.prepareFailed || {}).filter(([id]) => open.has(id))); // closed tasks drop out
+    const g = routeDigest({ machine: profile.machine, label: NAMES.machines[profile.machine]?.preferred || profile.machine, refused,
+      extra: Object.entries(failed).map(([id, why]) => ({ id, why })), seen: st.routeSeen || {}, lastAt: Date.parse(st.routePostedAt || '') || 0, triedAt: Date.parse(st.routeTriedAt || '') || 0, now });
+    let ok = false;
+    if (g.post) {
+      ok = await (await board()).postRoute({ machine: profile.machine, brief: g.brief, body: g.body, key: g.key });
+      log(home, ok ? 'ROUTE_POSTED' : 'ROUTE_POST_FAILED', { refused: Object.keys(g.seen).length, key: g.key });
+    }
+    const s = loadState(home);
+    s.prepareFailed = failed;
+    if (!g.post || ok) s.routeSeen = g.seen;
+    if (ok) s.routePostedAt = now.toISOString(); else if (g.post) s.routeTriedAt = now.toISOString(); // failed: back off 15 min
+    saveState(home, s);
+  } catch (e) {
+    log(home, 'ROUTE_POST_FAILED', { error: String(e.message).slice(0, 80) });
+    try { const s = loadState(home); s.routeTriedAt = now.toISOString(); saveState(home, s); } catch { /* next check */ }
+  }
 }
 
 const waitedMinutes = (t, now) => Math.max(0, Math.round((now - (Date.parse(t.updated_at || t.created_at || '') || now)) / 60000));

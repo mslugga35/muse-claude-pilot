@@ -8,7 +8,9 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
 "MuseOps-<PC>Exec", "limitMinutes": 45, "budgetUsd": 5 }`. Missing or disabled = exec is off (fail closed).
 
 ## Board routing (broker side)
-- Exec role board name: exactly `Exec Worker PC1` / `Exec Worker PC2` (harness-names.json `machines.<PC>.exec`). Exact match only, no variants.
+- **SUPERSEDED for routing (P0-1218, 12-19): see ROUTING-CONTRACT.md.** With the shared worker key (owner: no separate key) an `[EXEC]` task is
+  addressed to the worker's own board name or left unassigned; `Exec Worker PCn` is used only once a separate exec key exists (otherwise refused `EXEC_ROUTE`).
+- Exec role board name (separate key only): exactly `Exec Worker PC1` / `Exec Worker PC2` (harness-names.json `machines.<PC>.exec`). Exact match only, no variants.
   The REVIEW role must never match an exec name (today "Exec Worker PC1" would be a 'variant' via tag + "worker": fix that).
 - Kind: title starts `[EXEC] ` → kind 'exec'. The exec role takes ONLY kind exec, addressed to its exact name (or unassigned + `[EXEC]`),
   with the same trust filters as today, and is never offered review/dev/general tasks. Refusal reasons: EXEC_NOT_INSTALLED (exec off), plus the existing ones.

@@ -468,16 +468,17 @@ async function withEnv(home, fn) {
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try { await fn(); } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
 }
-function rig({ execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready', sandboxStats = { tools: { Write: 2 }, claudeSeconds: 25 }, sandboxReason = 'x', sandboxUsage = { status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, apiKeySource: 'none' } } = {}) {
+function rig({ forName = '', routeOk = () => true, execKey = '', config = { exec: EXEC }, sandboxStatus = 'DONE', health = true, applyDir = '', rows: boardRows = [], sandboxState = () => 'Ready', sandboxStats = { tools: { Write: 2 }, claudeSeconds: 25 }, sandboxReason = 'x', sandboxUsage = { status: 'allowed', overageStatus: 'rejected', overageDisabledReason: 'org_level_disabled', isUsingOverage: false, apiKeySource: 'none' } } = {}) {
   const home = tmp(); const base = sandbox();
   fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config));
-  const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] write the report', details: 'Write a short report.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
+  // The name the key in use can claim (P0-1218 12-19): the worker's own board label with the shared key, the exec name with its own key.
+  const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: forName || (execKey ? 'Exec Worker PC1' : 'Claude Code PC1'), title: '[EXEC] write the report', details: 'Write a short report.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
   const boards = {}; const jobs = []; const spawned = [];
   const mk = (key) => {
     const done = new Set(); const b = { key, claims: [], notices: [], posts: [], closes: [] };
     Object.assign(b, {
       claimTask: async (id, minutes) => { b.claims.push([id, minutes]); return true; }, getTask: async (id) => ({ ...row, id, status: done.has(id) ? 'done' : 'open' }),
-      postNotice: async (n) => { b.notices.push(n); return true; }, taskState: async (id) => ({ task: await b.getTask(id) }),
+      postNotice: async (n) => { b.notices.push(n); return true; }, postRoute: async (p) => { (b.routes ||= []).push(p); return routeOk(p); }, taskState: async (id) => ({ task: await b.getTask(id) }),
       postResult: async (p) => { b.posts.push(p); return true; }, closeTask: async (c) => { b.closes.push(c); done.add(c.taskId); return 'ok'; }, blockClaimed: async () => 'ok',
       boardRows: async () => { b.boardReads = (b.boardReads || 0) + 1; return boardRows; }, requestChangeReview: async () => ({ review: '' }), requestResultsReview: async () => '', addExecTriage: async () => 'added', releaseTask: async () => {}, blockTask: async () => {},
     });
@@ -927,4 +928,66 @@ test('exec billing merge: no stats (Claude never started) leaves billing alone; 
   });
   const noUsage = rig({ sandboxStatus: 'ERROR', sandboxStats: null, sandboxUsage: null, sandboxReason: 'unsafe folder' });
   await withEnv(noUsage.home, async () => { await noUsage.check(); assert.equal(before(noUsage), 'unknown', 'no stats, no usage, not a start-gate refusal: unknown'); });
+});
+
+test('checkOnce (P0-1218 12-19): an [EXEC] task the shared key cannot claim is never claimed; the verdict reaches Muse ONCE, then silence', async () => {
+  const r = rig({ forName: 'Exec Worker PC1' });
+  await withEnv(r.home, async () => {
+    for (let i = 0; i < 20; i++) await r.check(new Date(Date.parse('2026-12-18T15:00:00Z') + i * 3 * 60000)); // one hour of checks
+    assert.ok(!Object.values(r.boards).some((b) => b.claims.length), 'never claim-then-lose');
+    const routes = Object.values(r.boards).flatMap((b) => b.routes || []);
+    assert.equal(routes.length, 1, 'one verdict, not one per check');
+    assert.match(routes[0].brief, /^\[ROUTE PC1\] 1 task\(s\) addressed to Claude Code PC1 will NOT run here: abc123 EXEC_ROUTE/);
+    assert.match(r.log(), /"event":"ROUTE_POSTED"/);
+  });
+});
+
+test('checkOnce (P0-1218 12-19): the production route, [EXEC] for the worker label with the shared key, is claimed and run with no verdict', async () => {
+  const r = rig();
+  await withEnv(r.home, async () => {
+    const res = await r.check();
+    assert.equal(res.taskId, ID);
+    assert.equal(r.jobs.length, 1, 'the sandbox got the job');
+    assert.deepEqual(Object.values(r.boards).flatMap((b) => b.routes || []), []);
+  });
+});
+
+test('checkOnce routing verdict (review 12-19): a failed post never stops the check, is not marked seen, backs off 15 min, then is retried', async () => {
+  let up = false;
+  const r = rig({ forName: 'Exec Worker PC1', routeOk: () => up });
+  const at = (min) => new Date(Date.parse('2026-12-18T15:00:00Z') + min * 60000);
+  await withEnv(r.home, async () => {
+    const res = await r.check(at(0));
+    assert.ok(res.outcome, 'the check finished');
+    const tries = () => Object.values(r.boards).flatMap((b) => b.routes || []).length;
+    assert.equal(tries(), 1);
+    assert.match(r.log(), /"event":"ROUTE_POST_FAILED"/);
+    assert.equal(r.state().routeSeen, undefined, 'a failed post is not "told"');
+    await r.check(at(3)); await r.check(at(9));
+    assert.equal(tries(), 1, 'no attempt on every check during an outage');
+    up = true;
+    await r.check(at(16));
+    assert.equal(tries(), 2, 'retried after 15 min');
+    assert.deepEqual(r.state().routeSeen, { abc123: 'EXEC_ROUTE' });
+    await r.check(at(40));
+    assert.equal(tries(), 2, 'then silence');
+  });
+});
+
+test('checkOnce routing verdict: a clone failure is reported as CLONE_FAILED and cleared after a later successful prepare', async () => {
+  const r = rig({ forName: 'Exec Worker PC1' });
+  await withEnv(r.home, async () => {
+    const st = r.state ? (() => { try { return r.state(); } catch { return {}; } })() : {};
+    fs.writeFileSync(path.join(r.home, 'state.json'), JSON.stringify({ ...st, prepareFailed: { abc123: 'CLONE_FAILED', gone01: 'CLONE_FAILED' } }));
+    await r.check(new Date('2026-12-18T15:00:00Z'));
+    const route = Object.values(r.boards).flatMap((b) => b.routes || [])[0];
+    assert.match(route.body, /CLONE_FAILED \(1\): abc123/);
+    assert.deepEqual(r.state().prepareFailed, { abc123: 'CLONE_FAILED' }, 'a closed task (gone01) drops out');
+  });
+  const ok = rig();
+  await withEnv(ok.home, async () => {
+    fs.writeFileSync(path.join(ok.home, 'state.json'), JSON.stringify({ prepareFailed: { abc123: 'CLONE_FAILED' } }));
+    assert.equal((await ok.check()).taskId, ID);
+    assert.equal(ok.state().prepareFailed?.abc123, undefined, 'prepared this time: no longer reported');
+  });
 });

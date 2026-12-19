@@ -230,7 +230,7 @@ test('EXEC_LIMITED end to end: no failure post, no attempt, no run record; LIMIT
   fs.writeFileSync(path.join(home, 'repos.json'), '["x"]');
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ exec: { enabled: true, base: 'C:\\ProgramData\\MuseOps\\PC1-exec', task: 'MuseOps-PC1Exec', limitMinutes: 45, budgetUsd: 5 } }));
   const ID = 'lim001'; const reset = +T0 + 2 * H;
-  const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] write the report', details: 'Write it.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
+  const row = { id: ID, status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: '[EXEC] write the report', details: 'Write it.', created_at: '2026-12-18T14:00:00Z', updated_at: '2026-12-18T14:00:00Z' };
   const board = { claims: [], posts: [], notices: [] };
   Object.assign(board, { claimTask: async (id) => { board.claims.push(id); return true; }, getTask: async (id) => ({ ...row, id }), postNotice: async (n) => { board.notices.push(n.kind); return true; },
     postResult: async (p) => { board.posts.push(p); return true; }, releaseTask: async () => {}, blockTask: async () => {}, boardRows: async () => [] });
@@ -415,7 +415,7 @@ test('N1 in the worker: the merge that makes it sticky is logged with the field 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ug-s-'));
   fs.writeFileSync(path.join(home, 'repos.json'), '["x"]');
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ exec: { enabled: true, base: 'C:\\ProgramData\\MuseOps\\PC1-exec', task: 'MuseOps-PC1Exec', limitMinutes: 45, budgetUsd: 5 } }));
-  const row = { id: 'stk001', status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] x', details: 'x', created_at: '2026-12-18T14:00:00Z' };
+  const row = { id: 'stk001', status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: '[EXEC] x', details: 'x', created_at: '2026-12-18T14:00:00Z' };
   const board = { claimTask: async () => true, getTask: async (id) => ({ ...row, id }), postNotice: async () => true, postResult: async () => true, releaseTask: async () => {}, blockTask: async () => {}, boardRows: async () => [] };
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
   try {

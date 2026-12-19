@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { isEmployerTask, parseDevTask, reviewAllowed, taskScope } from './isolation.js';
 // PC2 worker: pure decision logic (no I/O), so every rule is unit-tested.
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
@@ -131,6 +132,8 @@ function refusalReason(t, cfg) {
   const via = cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t);
   if (!by || !via) return 'SENDER';
   if (interactiveOnly(t)) return 'INTERACTIVE_ONLY';
+  // An [EXEC] task already says what it needs: say why the exec role did not take it, never "title it [EXEC]" (NEEDS_EXEC).
+  if (cfg.reviewOnly && isExecKind(t)) return execActive(cfg) ? 'EXEC_ROUTE' : 'EXEC_NOT_INSTALLED';
   return cfg.reviewOnly && taskScope(t, cfg.repos)?.kind === 'general' ? 'NEEDS_EXEC' : 'SCOPE';
 }
 
@@ -147,13 +150,20 @@ export function refusedTasks(openRows, cfg = WORKER_DEFAULTS) {
 function execRefusal(t, cfg) {
   const r = refusalReason(t, cfg);
   if (['EMPLOYER', 'SENDER', 'INTERACTIVE_ONLY'].includes(r)) return r; // these apply first, as for the review role
-  return execActive(cfg) ? 'SCOPE' : 'EXEC_NOT_INSTALLED';
+  if (!execActive(cfg)) return 'EXEC_NOT_INSTALLED';
+  // [EXEC] for the exec name with only the shared key: its claim would be refused on every try. Say so; address it to the worker's label.
+  return isExecKind(t) && !cfg.execKey ? 'EXEC_ROUTE' : 'SCOPE';
 }
 
 // ---- Execution role (P0-1218 Phase B, docs/architecture/EXEC-CONTRACT.md) ----
 // This worker process is the broker: it claims [EXEC] tasks for its exec board name and hands them to the keyless sandbox account.
 export const EXEC_KIND = /^\s*\[EXEC\] /;
 export const isExecKind = (t) => EXEC_KIND.test(String(t?.title || ''));
+/**
+ * An urgent task: "[P0] ..." or "[EXEC] [P0] ..." (the kind tag must come first). [DEV] and [REVIEW] titles have a fixed shape the parser
+ * reads (isolation.js), so they carry no marker: a P0 there is routed as [EXEC] or to an interactive session (ROUTING-CONTRACT.md).
+ */
+export const isP0 = (t) => /^\s*(\[EXEC\] )?\[[Pp]0\]/.test(String(t?.title || '')); // [EXEC] case-exact, as EXEC_KIND
 const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];
 /**
  * The admin-only config.json "exec" object, checked, or null (= exec is off; fail closed). Every field present and sane, nothing else in it,
@@ -173,8 +183,16 @@ export function execConfig(raw, machine) {
 }
 /** On only for a dedicated identity whose loaded config carries a valid exec object (loadCfg also requires the exec board key). */
 export const execActive = (cfg) => !!(cfg && cfg.reviewOnly && cfg.exec && cfg.exec.enabled === true);
-/** A task the execution role takes: kind exec, addressed exactly to its name or to nobody. */
-export const isExecTask = (t, cfg) => execActive(cfg) && !!t && isExecKind(t) && (isExecName(t.for, cfg) || isUnassigned(t));
+/**
+ * The name an [EXEC] task must carry to reach this machine's execution role: the name its board key can claim. With only the shared
+ * worker key (owner: no new key; cfg.execKey false) that is the worker's own board label ('Claude Code PC1', 'Pilot Harness (Claude Code
+ * PC2)'), exact: the board refuses that key a claim on a task for 'Exec Worker PC1' (CLAIM_LOST, jsktdb, 2026-12-19 13:40Z), and the
+ * migrated backlog names the worker labels (P0-1218 overnight 12-18/19: 0 of 4 [EXEC] tasks taken on either PC). With a separate exec key
+ * (creds\crosswalk-exec-key.bin) it is the exec name, as EXEC-CONTRACT.md planned. Never a variant or a generic name ('Claude').
+ */
+export const isExecTarget = (name, cfg) => typeof name === 'string' && (cfg.execKey ? isExecName(name, cfg) : name.trim().toLowerCase() === WORKER_VIA[cfg.machine]);
+/** A task the execution role takes: kind exec, addressed exactly to the name its key claims as (isExecTarget), or to nobody. */
+export const isExecTask = (t, cfg) => execActive(cfg) && !!t && isExecKind(t) && (isExecTarget(t.for, cfg) || isUnassigned(t));
 /**
  * Tasks for the execution role: ONLY kind exec ("[EXEC] " title), addressed exactly to this machine's exec name or unassigned. The same
  * trust filters as the review role (account, label, session tasks), the interactive-only marker and employer isolation. Oldest first.
@@ -912,7 +930,9 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
   const runsTodayFor = (id) => (state.runs || []).filter((r) => r.taskId === id && wallClock(new Date(r.startedAt), cfg.timeZone).date === today).length;
   // Priority lanes: DEPLOY tasks first (finishing approved work), then operation infrastructure (this repo), then the
   // rest; inside a lane, never-attempted first, then least recently attempted.
-  const lane = (t) => (/\bDEPLOY\b/.test(String(t.title || '')) ? 0 : /REPO:\s*mslugga35\/muse-claude-pilot/.test(String(t.details || '')) ? 1 : 2);
+  // P0 tasks share lane 0 with DEPLOY (P0-1218 12-19: an urgent diagnostic task waited behind the whole oldest-first backlog). Next pick
+  // only: a running task is never interrupted.
+  const lane = (t) => (/\bDEPLOY\b/.test(String(t.title || '')) || isP0(t) ? 0 : /REPO:\s*mslugga35\/muse-claude-pilot/.test(String(t.details || '')) ? 1 : 2);
   // Fairness, not a stop: a task past maxRunsPerTaskPerDay goes behind every task under it, but still runs if nothing
   // else is ready.
   const over = (t) => (runsTodayFor(t.id) >= cfg.maxRunsPerTaskPerDay ? 1 : 0);
@@ -936,7 +956,7 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
   // Ahead of the weekly pace line only P0 tasks (title starts with "[P0]") and due scheduled checkpoints still run; the usage
   // ceilings (five_hour, weekly 0.85) apply to them too, they were checked above. PROBE_WAIT holds everything.
   const hold = paceGate(state, now, cfg);
-  const exempt = (t) => /^\s*\[P0\]/i.test(String(t.title || '')) || dueCheckpoint(t, attemptAt(attemptOf(state, t.id)), now);
+  const exempt = (t) => isP0(t) || dueCheckpoint(t, attemptAt(attemptOf(state, t.id)), now);
   const pool = hold && hold.reason === 'AHEAD_OF_BUDGET' ? tasks.filter(exempt) : tasks;
   // G1 blocks are computed for EVERY candidate up front so they are reported on RUN as well as SKIP decisions.
   for (const t of tasks) if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' };
@@ -1143,4 +1163,36 @@ export function watchHits(watches, rows, seen = {}, posterNumbers = POLLER.taskP
 export function watchWindowDays(watches, now) {
   const oldest = Math.min(...watches.map((w) => Date.parse(w.since)));
   return Math.min(3, Math.max(1, Math.ceil((+now - oldest) / 86400000)));
+}
+
+// ---- Routing verdict digest (P0-1218, 12-19: 280 runs refused the same tasks overnight and nobody was told) ----
+// The worker's own verdict is the definition of "eligible" (ROUTING-CONTRACT.md). When a task addressed to this worker is refused for a
+// NEW reason, it says so on the board, addressed to Muse, with the exact fix. One post for all of them, at most hourly; nothing new = silence.
+// INTERACTIVE_ONLY is the author's own choice and never alerts.
+export const ROUTE_HINTS = Object.freeze({
+  NEEDS_EXEC: 'untitled general task: title it "[EXEC] ..." if the sandbox can do it (public web, no keys, no LAN, no owner files, no production), else "INTERACTIVE SESSION ONLY" or the owner',
+  SCOPE: 'kind or repository outside this worker: [DEV] / [REVIEW] need the exact title shape and a repository in this PC\'s repos.json',
+  SENDER: 'created under a label workers do not trust (Duet, a worker, an unknown agent): Muse or a council session must create it',
+  EMPLOYER: 'employer work: it must not be on this board at all',
+  EXEC_ROUTE: 'address an [EXEC] task to the name this PC\'s board key claims (today, with the shared key: the worker\'s board name, never "Exec Worker PCn"), or leave it unassigned',
+  EXEC_NOT_INSTALLED: 'the exec role is not installed on this PC: address it to the other PC or leave it unassigned',
+  CLONE_FAILED: 'the repository could not be cloned (dev runs read public repositories only): route it to an interactive session',
+});
+const pairKey = (rows) => rows.map((r) => `${r.id}:${r.why}`).sort().join(',');
+/**
+ * { post, seen, brief, body, key } for this check. seen maps task id -> reason already reported; a pair that left the list is forgotten,
+ * so a task that comes back is reported again. Pure: the caller posts and stores seen only after a successful post.
+ */
+export function routeDigest({ machine, label, refused = [], extra = [], seen = {}, lastAt = 0, triedAt = 0, now = new Date(), minGapMs = 3600000, retryMs = 900000 }) {
+  const rows = [...refused, ...extra].filter((r) => r && /^[a-z0-9]{6}$/.test(String(r.id)) && ROUTE_HINTS[r.why]);
+  const kept = Object.fromEntries(rows.filter((r) => seen[r.id] === r.why).map((r) => [r.id, r.why]));
+  const fresh = rows.filter((r) => seen[r.id] !== r.why);
+  // Hourly after a post; 15 min after a failed try (a board outage must not add a post attempt to every check).
+  if (!fresh.length || +now - (Number(lastAt) || 0) < minGapMs || +now - (Number(triedAt) || 0) < retryMs) return { post: false, seen: kept };
+  const by = {}; for (const r of rows) (by[r.why] ||= []).push(r.id);
+  const brief = `[ROUTE ${machine}] ${fresh.length} task(s) addressed to ${label} will NOT run here: ${fresh.slice(0, 12).map((r) => `${r.id} ${r.why}`).join(', ')}${fresh.length > 12 ? ', ...' : ''}. Fix each as the body says; this worker re-checks every few minutes.`;
+  const body = [`Routing verdict of the ${machine} worker itself (fixed code, no AI). Every open task addressed to '${label}' that this worker refuses, with the change that makes it runnable or routes it elsewhere. Contract: muse-claude-pilot docs/architecture/ROUTING-CONTRACT.md.`, '',
+    ...Object.entries(by).map(([why, ids]) => `${why} (${ids.length}): ${ids.join(' ')}\n  fix: ${ROUTE_HINTS[why]}`), '',
+    `New since the last verdict: ${fresh.map((r) => r.id).join(' ')}`].join('\n');
+  return { post: true, seen: Object.fromEntries(rows.map((r) => [r.id, r.why])), brief: brief.slice(0, 600), body: body.slice(0, 15000), key: `route-${machine}-${crypto.createHash('sha256').update(pairKey(rows)).digest('hex').slice(0, 16)}` };
 }
