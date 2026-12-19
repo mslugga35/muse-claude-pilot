@@ -233,7 +233,11 @@ if ($TestRoot) {
 }
 # Always, test mode included: the worker must stay off while permissions change.
 # Both the isolated worker's task and the owner's own MuseOps-<PC>Worker (2026-12-11 naming).
-foreach ($tn in "MuseOps-${Machine}Worker-Isolated", "MuseOps-${Machine}Worker") {
+$workerTaskNames = @("MuseOps-${Machine}Worker-Isolated", "MuseOps-${Machine}Worker")
+# Tests only: the names can be replaced, and only inside the validated test mode ($TestRoot passed the checks above), so a real
+# run always checks the real tasks. Tests use names that do not exist; the live worker is never touched.
+if ($TestRoot -and $env:MUSE_REMEDIATE_TEST_TASKS) { $workerTaskNames = @($env:MUSE_REMEDIATE_TEST_TASKS -split ',' | Where-Object { $_ }) }
+foreach ($tn in $workerTaskNames) {
   $t = Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue
   if ($t -and "$($t.State)" -ne 'Disabled') { $problems.Add("the worker task $tn is $($t.State); it must stay Disabled during this change") }
 }

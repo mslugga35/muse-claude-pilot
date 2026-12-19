@@ -15,7 +15,7 @@ const GUESTS = 'S-1-5-32-546';
 // A real account for Windows' own access check (AuthzInitializeContextFromSid needs an account, not a group): the
 // built-in Guest (RID 501, disabled), a member of Guests.
 const GUEST_USER = win ? spawnSync('powershell', ['-NoProfile', '-Command', "(Get-LocalUser | Where-Object { $_.SID.Value -like '*-501' }).SID.Value"], { encoding: 'utf8' }).stdout.trim() : '';
-const run = (args, env = { MUSE_REMEDIATE_TEST: '1' }) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Machine', 'PC1', ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+const run = (args, env = { MUSE_REMEDIATE_TEST: '1', MUSE_REMEDIATE_TEST_TASKS: 'MuseOps-NoSuchTestTask' }) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Machine', 'PC1', ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 const acl = (p) => spawnSync('icacls', [p], { encoding: 'utf8' }).stdout;
 const long = (p) => `\\\\?\\${p}`;
 
