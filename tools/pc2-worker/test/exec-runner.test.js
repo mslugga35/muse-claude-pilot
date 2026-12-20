@@ -138,6 +138,15 @@ test('failed cleanup before the run: no claude, ERROR LEFTOVERS', async () => {
   assert.equal(f.calls.length, 0); assert.equal(resultOf(base, id).reason, 'LEFTOVERS');
 });
 
+test('D-LEFTOVERS: the cleanup own reason (timeout, or the names left) reaches the result, before and after the run', async () => {
+  const before = layout(); const f = fakeClaude();
+  await runExec({ base: before.base, cfg, task: 'MuseOps-PC1Exec', ...common, settle: () => ({ ok: false, reason: 'LEFTOVERS (timeout after 120 s)' }), spawnImpl: f.spawnImpl });
+  assert.equal(f.calls.length, 0); assert.equal(resultOf(before.base, before.id).reason, 'LEFTOVERS (timeout after 120 s)');
+  const after = layout(); const g = fakeClaude(); let n = 0;
+  const r = await runExec({ base: after.base, cfg, task: 'MuseOps-PC1Exec', ...common, settle: () => { n += 1; return n === 1 ? true : { ok: false, reason: 'LEFTOVERS: node.exe(1234), task X' }; }, spawnImpl: g.spawnImpl });
+  assert.equal(r.status, 'ERROR'); assert.equal(r.reason, 'LEFTOVERS: node.exe(1234), task X'); assert.equal(resultOf(after.base, after.id).reason, 'LEFTOVERS: node.exe(1234), task X');
+});
+
 test('H3: cleanup runs right after claude returns, BEFORE anything is read; a failure = ERROR with no outputs', async () => {
   const { base, id } = layout({ src: { 'a.txt': 'one\n' } }); const ev = [];
   const f = fakeClaude({ events: ev, onRun: ({ args, opts }) => { fs.writeFileSync(path.join(outDirOf(args), 'r.md'), 'x'); fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'two\n'); } });

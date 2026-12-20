@@ -104,7 +104,7 @@ export function failWaiting(base, reason) {
   if (!fs.existsSync(path.join(base, 'in'))) return done;
   for (let job = nextJob(base); job; job = nextJob(base)) {
     const out = path.join(base, 'out', job.taskId);
-    const result = { taskId: job.taskId, nonce: job.nonce, exitCode: null, status: 'ERROR', reason: String(reason).slice(0, 40), seconds: 0 };
+    const result = { taskId: job.taskId, nonce: job.nonce, exitCode: null, status: 'ERROR', reason: String(reason).slice(0, 200), seconds: 0 };
     fs.writeFileSync(`${out}.json.tmp`, JSON.stringify(result)); fs.renameSync(`${out}.json.tmp`, `${out}.json`);
     done.push(job.taskId);
   }
@@ -116,7 +116,7 @@ export async function runJob({ base, work, npmCli, installSeconds = 420, testSec
   const job = nextJob(base); if (!job) return null;
   const started = Date.now(); const out = path.join(base, 'out', job.taskId);
   let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy, closed }); } catch { r = { status: 'ERROR' }; }
-  if (!settle()) r = { status: 'ERROR' }; // before the result is written, so nothing is left that could change it
+  const settled = settle(); if (!leftoversOk(settled)) r = { status: 'ERROR', reason: leftoversReason(settled) }; // before the result is written, so nothing is left that could change it
   const result = { taskId: job.taskId, nonce: job.nonce, exitCode: null, ...r, seconds: Math.round((Date.now() - started) / 1000) };
   fs.writeFileSync(`${out}.json.tmp`, JSON.stringify(result)); fs.renameSync(`${out}.json.tmp`, `${out}.json`);
   return result;
@@ -136,12 +136,32 @@ export const OS_ONEDRIVE_PS = '$od=(Join-Path $env:ProgramFiles "Microsoft OneDr
   + ' -not $x.StartsWith($od) -or $x.Contains("..") -or ($x.Substring($od.Length) -notmatch "^(\\d+(\\.\\d+)+\\\\)?onedrive(standaloneupdater|launcher)\\.exe\\z") }).Count };';
 
 /**
- * Ends every process and removes every scheduled task a job of this account left behind, except this run. True when nothing is left.
+ * Ends every process and removes every scheduled task a job of this account left behind, except this run. Returns true when nothing is left,
+ * otherwise { ok: false, reason } with a reason that says which case it was: 'LEFTOVERS (timeout after 120 s)', 'LEFTOVERS: node.exe(1234), task X'
+ * or 'LEFTOVERS (cleanup could not run)'. Callers test it with leftoversOk() and report leftoversReason(), so a plain true/false from a stub still works.
  * Only its own task (exact name, top folder) and the cleaner's own console are spared: a job can imitate a looser match.
+ * `run` is injectable for tests only.
  */
-export function endLeftovers(task = `MuseOps-${path.basename(path.dirname(HERE)).replace(/-tests$/, '')}Tests`) {
-  const ps = leftoversScript(task); if (!ps) return false;
-  try { execFileSync(PS, ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', timeout: 120000, windowsHide: true }); return true; } catch { return false; }
+export const LEFTOVERS_TIMEOUT_MS = 120000;
+export function endLeftovers(task = `MuseOps-${path.basename(path.dirname(HERE)).replace(/-tests$/, '')}Tests`, run = execFileSync) {
+  const ps = leftoversScript(task); if (!ps) return { ok: false, reason: 'LEFTOVERS (cleanup could not run)' };
+  try { run(PS, ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', timeout: LEFTOVERS_TIMEOUT_MS, windowsHide: true }); return true; } catch (e) {
+    if (e && (e.code === 'ETIMEDOUT' || e.killed)) return { ok: false, reason: `LEFTOVERS (timeout after ${LEFTOVERS_TIMEOUT_MS / 1000} s)` };
+    if (e && e.status === 1) return { ok: false, reason: leftNames(e.stdout) };
+    return { ok: false, reason: `LEFTOVERS (cleanup could not run${e && (e.status != null || e.code) ? `: ${String(e.status ?? e.code).replace(/[^\w.-]/g, '').slice(0, 20)}` : ''})` };
+  }
+}
+/** True when a cleanup answer means nothing is left: true, or any truthy answer that is not { ok: false }. */
+export const leftoversOk = (r) => !!r && r.ok !== false;
+/** The failure reason of a cleanup answer: its own, or the plain 'LEFTOVERS' from a stub that just returned false. */
+export const leftoversReason = (r) => (r && typeof r.reason === 'string' ? r.reason : 'LEFTOVERS');
+/** 'LEFTOVERS: node.exe(1234), task X' from the script's `LEFT: ...` line. Names only (process names, PIDs, task names), cleaned and cut: a job chose them. */
+function leftNames(out) {
+  const line = String(out || '').split(/\r?\n/).find((l) => l.startsWith('LEFT: '));
+  const items = line ? line.slice(6).split(', ').map((x) => x.replace(/[^\w.() -]/g, '').slice(0, 30).trim()).filter(Boolean) : [];
+  if (!items.length) return 'LEFTOVERS (names not reported)';
+  const shown = items.slice(0, 6).join(', ');
+  return `LEFTOVERS: ${shown}${items.length > 6 ? `, +${items.length - 6} more` : ''}`.slice(0, 190);
 }
 
 /** The cleanup script for the test account's own task name (null for any other name). Exported so tests can PARSE it; never run it as yourself. */
@@ -157,13 +177,14 @@ export function leftoversScript(task) {
     + 'function Tasks { @(AllTasks | Where-Object { -not (OsOneDrive $_) }) };'
     + 'if (Get-Command Get-BitsTransfer -ErrorAction SilentlyContinue) { Get-BitsTransfer -ErrorAction SilentlyContinue | Remove-BitsTransfer -ErrorAction SilentlyContinue };'
     + 'for ($i=0; $i -lt 4; $i++) { AllTasks | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue; $l=Left; if (-not $l.Count) { break }; $l | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 500 };'
-    + 'if ((Left).Count -or (Tasks).Count) { exit 1 }; exit 0';
+    + '$l=@(Left); $t=@(Tasks); if ($l.Count -or $t.Count) { Write-Output ("LEFT: " + ((@($l | ForEach-Object { "{0}({1})" -f $_.Name,$_.ProcessId }) + @($t | ForEach-Object { "task {0}" -f $_.TaskName })) -join ", ")); exit 1 }; exit 0';
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const work = path.join(process.env.LOCALAPPDATA, 'museops-tests');
   const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
   // A failed cleanup used to end the run with no result, so the worker waited its full 25 minutes (P0-1218 D1). Now it says why.
-  if (endLeftovers()) for (let n = 0; n < 3 && await runJob({ base: path.dirname(HERE), work, npmCli }); n += 1);
-  else failWaiting(path.dirname(HERE), 'LEFTOVERS');
+  const settled = endLeftovers();
+  if (leftoversOk(settled)) for (let n = 0; n < 3 && await runJob({ base: path.dirname(HERE), work, npmCli }); n += 1);
+  else failWaiting(path.dirname(HERE), leftoversReason(settled));
 }

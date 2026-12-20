@@ -17,7 +17,7 @@ import path from 'node:path';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { nextJob, copyPlain, cleanEnv, networkClosed, endLeftovers } from './suite-runner.js';
+import { nextJob, copyPlain, cleanEnv, networkClosed, endLeftovers, leftoversOk, leftoversReason } from './suite-runner.js';
 import { looksSecret, SAFE, AUTHOR } from './dev-run.js';
 import { forbiddenPath } from './isolation.js';
 
@@ -348,7 +348,7 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     runStartedAt = now().toISOString(); // BEFORE claude is spawned (M5)
     const run = await runClaude({ exe, args, cwd: work, env: childEnv({ work, token, gitBashPath: cfg.gitBashPath, configDir: cfgDir }), limitMs: limit * 60000, graceMs, spawnImpl, kill });
     usage = run.usage || null; // the subscription's usage as the run saw it (whitelisted): every result after the run carries it
-    if (!settle()) return result('ERROR', 'LEFTOVERS'); // H3: before anything of the run is read; no outputs
+    const settled = settle(); if (!leftoversOk(settled)) return result('ERROR', leftoversReason(settled)); // H3: before anything of the run is read; no outputs
     if (!rootOk(work) || !rootOk(outDir)) return result('ERROR', 'unsafe folder');
     sweep(work, tally); sweep(outDir, tally);
     let st;
@@ -427,13 +427,13 @@ export function purgeOut(base) {
 export async function runExec({ base, cfg, task, closed = networkClosed, settle, readToken, spawnImpl, kill, gitRun, jobLauncher, now = () => new Date(), graceMs, onWriteFail = () => { process.exitCode = 5; } }) {
   const clean = settle || (() => endLeftovers(task));
   if (!await closed()) { answerWaiting(base, 'network open', now); return null; }
-  if (!clean()) { answerWaiting(base, 'LEFTOVERS', now); return null; }
+  const before = clean(); if (!leftoversOk(before)) { answerWaiting(base, leftoversReason(before), now); return null; }
   const job = nextJob(base); if (!job) return null;
   purgeOut(base);
   const started = Date.now(); let result;
   try { result = await executeJob({ base, job, cfg, readToken, spawnImpl, kill, gitRun, settle: clean, jobLauncher, now, graceMs }); }
   catch { result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: 'runner error', seconds: Math.round((Date.now() - started) / 1000), files: [], hasPatch: false, runStartedAt: now().toISOString() }; }
-  if (!clean()) { rmQuiet(path.join(base, 'out', job.taskId)); result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: 'LEFTOVERS', seconds: result.seconds, files: [], hasPatch: false, runStartedAt: result.runStartedAt, ...(result.usage ? { usage: result.usage } : {}) }; }
+  const after = clean(); if (!leftoversOk(after)) { rmQuiet(path.join(base, 'out', job.taskId)); result = { taskId: job.taskId, nonce: job.nonce, status: 'ERROR', reason: leftoversReason(after), seconds: result.seconds, files: [], hasPatch: false, runStartedAt: result.runStartedAt, ...(result.usage ? { usage: result.usage } : {}) }; }
   if (!writeLast(path.join(base, 'out', `${job.taskId}.json`), result)) onWriteFail(); // LAST: the broker reads nothing before this file exists
   return result;
 }
