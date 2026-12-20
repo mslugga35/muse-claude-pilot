@@ -70,7 +70,7 @@ test('the whole cleanup script is valid PowerShell: parsed, never run (it delete
   assert.equal(leftoversScript('MuseOps-PC1Tests; Remove-Item x'), null, 'only the test task name');
   for (const fn of ['function AllTasks', 'function Tasks', 'function OsOneDrive', 'function Left']) assert.ok(script.includes(fn), fn);
   assert.match(script, /AllTasks \| Unregister-ScheduledTask/, 'delete-first: every task is tried, OneDrive ones included');
-  assert.match(script, /\(Tasks\)\.Count/, 'what survives is judged by Tasks, which spares only OS OneDrive tasks');
+  assert.match(script, /\$t=@\(Tasks\);.*\$t\.Count/, 'what survives is judged by Tasks, which spares only OS OneDrive tasks');
   const file = path.join(tmp(), 'cleanup.ps1'); fs.writeFileSync(file, script);
   const check = `$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('${file.replace(/'/g, "''")}', [ref]$null, [ref]$e); if ($e.Count) { $e | ForEach-Object { $_.Message }; exit 1 }; 'PARSED'`;
   const r = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-Command', check], { encoding: 'utf8' });
