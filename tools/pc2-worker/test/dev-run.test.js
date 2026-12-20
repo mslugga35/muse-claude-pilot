@@ -470,4 +470,12 @@ test('board reports have a fixed shape', async () => {
   text = 'Task #abc123 is yours (taken from Pilot Harness (Claude Code PC2), its lease ran out), lease until 2026-12-15 17:56 UTC: x';
   assert.equal(await cw.claimTask('abc123', 75), true, text);
   text = 'Task #abc124 is yours (taken from Pilot Harness (Claude Code PC2), its lease ran out), lease until x'; assert.equal(await cw.claimTask('abc123', 75), false, 'other id');
+  // Since 2026-12-20 the holder's answer carries the claim token (live samples: scq6kh 16:25Z, wvx08i 16:18Z, hi0gcf 16:23Z). Missing it made
+  // every claim of an assigned task read as CLAIM_LOST on both PCs (l5ohta, gtbvqf, sjqlej): the claim held on the board, the worker never ran.
+  for (text of ['Task #abc123 is already yours (claimed 2026-12-20T16:25:03.495+00:00), lease renewed until 2026-12-20 16:35 UTC: x',
+    'Task #abc123 is already yours (claimed 2026-12-20T16:18:03.839Z), lease renewed until 2026-12-20 16:28 UTC: x',
+    'Task #abc123 is already yours (claimed 2026-12-20T16:23:25.472Z), lease until 2026-12-20 19:23 UTC: x']) assert.equal(await cw.claimTask('abc123', 75), true, text);
+  for (text of ['Task #abc124 is already yours (claimed 2026-12-20T16:25:03.495+00:00), lease renewed until x', // another task
+    'Task #abc123 is already yours (claimed by Claude Code PC2), lease until x', // not a time: never read as ours
+    'Task #abc123 is held by Claude Code PC2 (claimed 2026-12-20T16:25:03.495+00:00), lease until x']) assert.equal(await cw.claimTask('abc123', 75), false, text);
 });
