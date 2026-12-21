@@ -19,13 +19,13 @@ function examples() {
   const block = /```routing-examples\r?\n([\s\S]*?)```/.exec(fs.readFileSync(DOC, 'utf8'));
   assert.ok(block, 'ROUTING-CONTRACT.md has a routing-examples block');
   return block[1].split(/\r?\n/).filter((l) => l.trim()).map((l) => {
-    const [pc, forName, title, via, expect] = l.split('|').map((x) => x.trim());
-    return { pc, forName, title, via, expect, line: l };
+    const [pc, forName, title, via, expect, ledger] = l.split('|').map((x) => x.trim());
+    return { pc, forName, title, via, expect, ledger: ledger === 'ledger', line: l }; // optional 6th column "ledger": the task's id is in this worker's planned.json (D2)
   });
 }
 
-function verdict({ pc, forName, title, via }) {
-  const cfg = CFG[pc];
+function verdict({ pc, forName, title, via, ledger }) {
+  const cfg = ledger ? { ...CFG[pc], plannedIds: new Set(['ex1234']) } : CFG[pc];
   const row = { id: 'ex1234', status: 'open', by: 'you', via, for: forName, title, details: 'details', created_at: '2026-12-19T10:00:00Z' };
   if (harnessTasks([row], cfg).length) return isExecTask(row, cfg) ? 'exec' : taskScope(row, cfg.repos)?.kind;
   const r = refusedTasks([row], cfg)[0];
@@ -44,6 +44,15 @@ test('ROUTING-CONTRACT.md covers every class and both PCs, and never sends an [E
   for (const pc of ['PC1', 'PC2']) assert.ok(ex.some((e) => e.pc === pc && e.expect === 'exec' && e.forName), `${pc}: a named [EXEC] route that works`);
   assert.ok(!ex.some((e) => /^Exec Worker/.test(e.forName) && e.expect === 'exec'), 'no example claims the exec name works with the shared key');
   assert.equal(execTasks([{ id: 'ab1234', status: 'open', by: 'you', via: 'Muse', for: 'Exec Worker PC1', title: '[EXEC] x' }], CFG.PC1).length, 0);
+});
+
+test('ROUTING-CONTRACT.md section 7 (planned children): the examples keep both sides, a ledger child runs and the same task without the ledger, from the other PC, or as a plan does not', () => {
+  const ex = examples();
+  for (const pc of ['PC1', 'PC2']) assert.ok(ex.some((e) => e.pc === pc && e.ledger && e.expect === 'exec'), `${pc}: a ledger child that runs`);
+  assert.ok(ex.some((e) => !e.ledger && e.via === e.forName && e.expect === 'SENDER'), 'a worker-labelled task that is not in the ledger is refused');
+  assert.ok(ex.some((e) => e.ledger && /\[PLAN\]/.test(e.title) && e.expect === 'SENDER'), 'a child that is a plan is refused even in the ledger');
+  assert.ok(ex.some((e) => e.ledger && e.pc === 'PC1' && /PC2/.test(e.via) && e.expect === 'SENDER'), 'the other PC worker label is refused even in the ledger');
+  assert.ok(ex.some((e) => !e.ledger && /\[PLAN\]/.test(e.title) && e.expect === 'exec'), 'a plan itself is a plain exec task');
 });
 
 test('with a separate exec key (not installed today), the exec name is the route and the worker label is not', () => {

@@ -10,7 +10,7 @@ import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import {
   DEFAULTS, inWakeWindow, pilotEnded, wallClock, engineerProgress, taskCandidates, openedBlock,
-  classifyTask, decide, classifyFire, wakeText, redact, parseWhen, wakesInLastHour,
+  classifyTask, decide, classifyFire, wakeText, redact, parseWhen, wakesInLastHour, plannedTask,
 } from './lib.js';
 
 export function defaultHome() {
@@ -339,6 +339,19 @@ export class Crosswalk {
       details: `Written by fixed code in the ${machine} worker (exec broker). Task ${taskId} ${what === 'blocked' ? 'is blocked' : 'failed in two runs in a row and is now blocked'}. The run said (untrusted): ${said || '(nothing)'}. Please decide: re-address it, give it to an interactive session or the owner, or close it. Nothing secret is in this task.` });
     return 'added';
   }
+  /**
+   * D2: one [EXEC] task for the SAME PC's worker, filed by fixed code from the output of an [EXEC] [PLAN] task it ran (planId). Everything
+   * the sandbox wrote is checked first (plannedTask: [EXEC] title, no [PLAN], [P0] or INTERACTIVE, lengths, no control characters), and
+   * `for` is this PC's own worker label from the fixed table below, never from the item. The details end with one fixed line that names the
+   * plan. Returns the new task id (as requestResultsReview), '' when the board's answer carried none. Bad input throws before any write.
+   */
+  async addPlannedTask({ machine, planId, title, details }) {
+    const p = plannedTask({ title, details });
+    if (!/^PC[12]$/.test(machine) || !/^[a-z0-9]{6}$/.test(planId) || !p.ok) throw new Error('bad planned task');
+    const add = await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: PLANNED_FOR[machine], title: p.title,
+      details: `${p.details}\n\nPLANNED-BY: ${planId} (${machine} worker, fixed code)` });
+    return (/Task #([a-z0-9]{6})/.exec(add) || [])[1] || '';
+  }
   /** The change is saved, but its own tests did not pass: the task stays open, with the link. Fixed words only. */
   async blockChange({ taskId, repo, sha, tests }) {
     if (!/^[a-z0-9]{6}$/.test(taskId) || !/^[A-Za-z0-9][\w.-]{0,99}$/.test(repo) || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('bad change report');
@@ -371,6 +384,9 @@ export class Crosswalk {
   }
 }
 const READ_ONLY_TOOLS = new Set(['read', 'open']);
+// Each PC's own worker label, the `for` of a planned task. The same two names as harness-names.json ("preferred") and, lowercased, pc2-worker/lib.js
+// WORKER_VIA; a test compares all three, so a renamed worker cannot leave this table behind. poller.js never imports pc2-worker (it is deployed alone too).
+export const PLANNED_FOR = Object.freeze({ PC1: 'Claude Code PC1', PC2: 'Pilot Harness (Claude Code PC2)' });
 
 // ---------- routine fire ----------
 export async function fireRoutine({ cfg, token, text, fetchImpl = fetch }) {

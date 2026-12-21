@@ -129,7 +129,7 @@ export function circuitState(state, now, cfg = WORKER_DEFAULTS) {
 function refusalReason(t, cfg) {
   if (isEmployerTask(t)) return 'EMPLOYER';
   const by = cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase());
-  const via = cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t);
+  const via = cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t) || isPlannedChild(t, cfg);
   if (!by || !via) return 'SENDER';
   if (interactiveOnly(t)) return 'INTERACTIVE_ONLY';
   // An [EXEC] task already says what it needs: say why the exec role did not take it, never "title it [EXEC]" (NEEDS_EXEC).
@@ -164,6 +164,24 @@ export const isExecKind = (t) => EXEC_KIND.test(String(t?.title || ''));
  * reads (isolation.js), so they carry no marker: a P0 there is routed as [EXEC] or to an interactive session (ROUTING-CONTRACT.md).
  */
 export const isP0 = (t) => /^\s*(\[EXEC\] )?\[[Pp]0\]/.test(String(t?.title || '')); // [EXEC] case-exact, as EXEC_KIND
+/**
+ * A planning task (D2): "[EXEC] [PLAN] ..." (the kind tag first, any case for PLAN). It runs like every exec task; when it ends DONE, the broker
+ * may file up to 3 child tasks from its next-tasks.json (exec-broker.js planChildren). Only a task of this shape ever creates children.
+ */
+export const isPlan = (t) => /^\s*\[EXEC\] \[[Pp][Ll][Aa][Nn]\]/.test(String(t?.title || ''));
+/**
+ * A task this worker's own fixed code filed from a plan it ran (D2). The worker runs only trusted tasks, so a PLAN it ran was trusted; a child is
+ * trusted only because THIS worker's fixed code created it from such a plan and wrote its id into planned.json (cfg.plannedIds, a Set the worker
+ * fills from that file before each selection). A label alone proves nothing: any session of the owner's account can write any label. A task made
+ * by anyone else, or by the other PC's worker, is not in this ledger and stays refused SENDER. All of these must hold: via = this worker's own
+ * label, a trusted account, an [EXEC] title that is not a PLAN (no recursion), and its id in the ledger. All later filters still apply.
+ */
+export function isPlannedChild(t, cfg = WORKER_DEFAULTS) {
+  const own = WORKER_VIA[cfg.machine]; const title = String(t?.title || '');
+  return !!own && cfg.plannedIds instanceof Set && typeof t?.id === 'string' && cfg.plannedIds.has(t.id)
+    && String(t.via || '').trim().toLowerCase() === own && cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())
+    && /^\s*\[EXEC\]\s/.test(title) && !/\[PLAN\]/i.test(title);
+}
 const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];
 /**
  * The admin-only config.json "exec" object, checked, or null (= exec is off; fail closed). Every field present and sane, nothing else in it,
@@ -195,7 +213,8 @@ export const isExecTarget = (name, cfg) => typeof name === 'string' && (cfg.exec
 export const isExecTask = (t, cfg) => execActive(cfg) && !!t && isExecKind(t) && (isExecTarget(t.for, cfg) || isUnassigned(t));
 /**
  * Tasks for the execution role: ONLY kind exec ("[EXEC] " title), addressed exactly to this machine's exec name or unassigned. The same
- * trust filters as the review role (account, label, session tasks), the interactive-only marker and employer isolation. Oldest first.
+ * trust filters as the review role (account, label, session tasks), plus a child this worker filed itself from a plan it ran (isPlannedChild:
+ * only its own ledger makes it trusted), the interactive-only marker and employer isolation. Oldest first.
  * Never a review, dev or general task. Empty when exec is off.
  */
 export function execTasks(openRows, cfg = WORKER_DEFAULTS) {
@@ -204,7 +223,7 @@ export function execTasks(openRows, cfg = WORKER_DEFAULTS) {
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^[a-z0-9]{6}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => isExecTask(t, cfg))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
-    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isSessionTask(t))
+    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isSessionTask(t) || isPlannedChild(t, cfg))
     .filter((t) => !interactiveOnly(t))
     .filter((t) => !isEmployerTask(t))
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));

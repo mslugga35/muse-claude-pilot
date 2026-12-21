@@ -3,12 +3,19 @@
 // (schtasks /Run, nothing else), reads back <base>\out\<id>.json + out\<id>\, checks every byte of it, publishes it to worker-changes and
 // writes the board result into its own outbox, which the existing deliverOutbox posts and closes. No AI runs here, and nothing the sandbox
 // wrote is executed, followed (links) or posted unchecked. Every outside call (git, schtasks, board, clock) is injected so tests use fakes.
+// Planned children (D2): a task titled "[EXEC] [PLAN] ..." runs like any other. When it ends DONE and its results are published, fixed code reads
+// the result file next-tasks.json (a JSON array of at most 3 { title, details }, 16 KB at most) and files each valid item as ONE [EXEC] task for
+// this PC's own worker (planChildren). Each child is recorded in planned.json in the worker home: at most 3 per plan, 12 per PC per UTC day. That
+// ledger is the only thing that makes a child trusted (lib.js isPlannedChild). A child is never a PLAN itself. A problem with the plan output is
+// logged and skipped: it never changes the outcome of the task that wrote it.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { SAFE, tool, looksSecret, publishResults, windowsBadName } from './dev-run.js';
 import { forbiddenPath, taskScope, parseOutbox } from './isolation.js';
+import { isPlan } from './lib.js';
+import { plannedTask } from '../wake-poller/lib.js';
 
 export const EXEC_STATUSES = Object.freeze(['DONE', 'BLOCKED', 'FAILED', 'TIMED_OUT', 'ERROR']);
 export const TEXT_EXT = Object.freeze(['.md', '.txt', '.json', '.csv', '.log', '.html', '.js', '.ts', '.py', '.ps1', '.sh', '.yml', '.yaml', '.xml', '.sql', '.css']);
@@ -328,6 +335,82 @@ export function fencedSummary(s) {
   return ['```text', cut || '(no summary)', '```'].join('\n');
 }
 
+// ---- Planned children (D2) ----
+export const PLAN_FILE = 'next-tasks.json';
+export const PLAN_LIMITS = Object.freeze({ file: 16 * 1024, items: 3, perPlan: 3, perDay: 12 });
+export const plannedFile = (home) => path.join(home, 'planned.json');
+const CHILD_ID = /^[a-z0-9]{6}$/;
+const LEDGER_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+const ledgerEntryOk = (id, e) => CHILD_ID.test(id) && !!e && typeof e === 'object' && !Array.isArray(e) && CHILD_ID.test(e.planId) && LEDGER_AT.test(e.at) && /^PC\d{1,2}$/.test(e.machine);
+/**
+ * planned.json: { "<child task id>": { planId, at, machine } }. { ledger } when it is missing (= empty) or whole; { ledger: {}, bad } when it
+ * cannot be read or any entry is malformed. A ledger that cannot be trusted is never partly used: no child is trusted from it, and no new
+ * child is filed on top of it (the caps could not be counted).
+ */
+export function readPlanned(home) {
+  let text;
+  try { text = fs.readFileSync(plannedFile(home), 'utf8'); } catch (e) { return e?.code === 'ENOENT' ? { ledger: {} } : { ledger: {}, bad: 'unreadable' }; }
+  let j;
+  try { j = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { return { ledger: {}, bad: 'not valid JSON' }; }
+  if (!j || typeof j !== 'object' || Array.isArray(j) || !Object.entries(j).every(([id, e]) => ledgerEntryOk(id, e))) return { ledger: {}, bad: 'malformed' };
+  return { ledger: j };
+}
+/** The child ids this worker filed (lib.js cfg.plannedIds). Missing = empty; unreadable = empty and logged, never a crash. */
+export function plannedIds(home, log = () => {}) {
+  const r = readPlanned(home);
+  if (r.bad) log('PLANNED_LEDGER_UNREADABLE', { why: r.bad });
+  return new Set(Object.keys(r.ledger));
+}
+function writePlanned(home, ledger) {
+  const f = plannedFile(home); fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(`${f}.tmp`, JSON.stringify(ledger, null, 2)); fs.renameSync(`${f}.tmp`, f); // atomic: a crash never leaves half a ledger
+}
+/**
+ * After a PLAN task ended DONE and its results are published: files the valid items of its next-tasks.json (checked.files, already validated
+ * text) as [EXEC] tasks for this PC's own worker, through board().addPlannedTask. Returns the new task ids. NEVER throws and never changes the
+ * run's outcome: a bad file creates nothing (EXEC_PLAN_REFUSED), a bad item is skipped (EXEC_PLAN_ITEM_REFUSED, with a fixed reason, never its
+ * text), a board or ledger failure stops the rest (EXEC_PLAN_FAILED / EXEC_PLAN_LEDGER_FAILED). Caps are counted from the ledger BEFORE each
+ * task is filed: 3 per plan, 12 per machine per UTC day. Each child is written to the ledger right after the board names it.
+ */
+export async function planChildren({ home, machine, taskId, task, checked, board, clock = Date.now, log: logIt = () => {} }) {
+  const created = [];
+  const log = (e, d) => { try { logIt(e, d); } catch { /* a failing log line changes nothing */ } };
+  try {
+    if (!isPlan(task) || !Array.isArray(checked?.files)) return created;
+    const file = checked.files.find((f) => f.rel === PLAN_FILE);
+    if (!file) return created;
+    const refuse = (why) => { log('EXEC_PLAN_REFUSED', { taskId, why }); return created; };
+    if (Buffer.byteLength(file.content, 'utf8') > PLAN_LIMITS.file) return refuse('file over 16 KB');
+    let items; try { items = JSON.parse(file.content.replace(/^\uFEFF/, '')); } catch { return refuse('not valid JSON'); }
+    if (!Array.isArray(items)) return refuse('not an array');
+    if (items.length > PLAN_LIMITS.items) return refuse('more than 3 items');
+    if (!items.length) return created;
+    const { ledger, bad } = readPlanned(home);
+    if (bad) return refuse(`ledger ${bad}`);
+    const today = new Date(clock()).toISOString().slice(0, 10);
+    const count = (pred) => Object.values(ledger).filter(pred).length;
+    let cw = null;
+    for (const [index, item] of items.entries()) {
+      const skip = (why) => log('EXEC_PLAN_ITEM_REFUSED', { taskId, index, why });
+      const p = plannedTask(item);
+      if (!p.ok) { skip(p.why); continue; }
+      if (count((e) => e.planId === taskId) >= PLAN_LIMITS.perPlan) { skip('plan cap reached'); continue; }
+      if (count((e) => e.machine === machine && e.at.startsWith(today)) >= PLAN_LIMITS.perDay) { skip('daily cap reached'); continue; }
+      let id;
+      try {
+        cw ||= await board();
+        id = await cw.addPlannedTask({ machine, planId: taskId, title: p.title, details: p.details });
+      } catch (e) { log('EXEC_PLAN_FAILED', { taskId, index, error: String(e?.message).slice(0, 80) }); break; }
+      if (typeof id !== 'string' || !CHILD_ID.test(id) || Object.hasOwn(ledger, id)) { log('EXEC_PLAN_FAILED', { taskId, index, error: 'the board named no new task' }); break; }
+      ledger[id] = { planId: taskId, at: new Date(clock()).toISOString(), machine };
+      try { writePlanned(home, ledger); } catch (e) { log('EXEC_PLAN_LEDGER_FAILED', { taskId, index, child: id, error: whyOf(e) }); break; }
+      created.push(id);
+      log('EXEC_PLAN_CREATED', { taskId, index, child: id });
+    }
+  } catch (e) { log('EXEC_PLAN_FAILED', { taskId, error: String(e?.message).slice(0, 80) }); }
+  return created;
+}
+
 /** The sandbox task's state (schtasks /Query /FO LIST /V): 'Running' when any Status line says so, else the first state, '' when unknown. */
 export async function sandboxTaskStatus({ task, run = tool }) {
   let out; try { out = String(await run('schtasks', ['/Query', '/TN', `\\${task}`, '/FO', 'LIST', '/V'])); } catch { return ''; }
@@ -472,6 +555,12 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
         if (i < 2) await sleep(Math.min(pollMs, 1000));
       }
     }
+  }
+  // D2: a PLAN that ended DONE (results published, entry written first) may file its child tasks. After the entry, so the result is safe whatever
+  // happens here; planChildren never throws, and the catch is only a second line: a plan problem never changes this run's outcome.
+  if (status === 'DONE' && checked && isPlan(task)) {
+    step('planning');
+    try { await planChildren({ home, machine, taskId, task, checked, board, clock, log }); } catch { /* never changes the outcome */ }
   }
   if (triage) {
     try { log('EXEC_TRIAGE', { taskId, kind: triage, result: await (await board()).addExecTriage({ machine, taskId, kind: triage, reason: note }) }); } catch (e) { log('EXEC_TRIAGE_FAILED', { taskId, error: String(e.message).slice(0, 80) }); }
