@@ -59,7 +59,7 @@ function fakeBoard() {
   });
   return b;
 }
-const job = (repo = '') => ({ taskId: ID, nonce: NONCE, title: '[EXEC] t', details: 'd', repo, limitMinutes: 45, budgetUsd: 5, createdAt: '2026-12-18T15:00:00.000Z' });
+const job = (repo = '') => ({ taskId: ID, nonce: NONCE, title: '[EXEC] t', details: 'd', repo, plan: false, limitMinutes: 45, budgetUsd: 5, createdAt: '2026-12-18T15:00:00.000Z' });
 const outbox = (home) => { try { return JSON.parse(fs.readFileSync(path.join(execOutboxDir(home), `${ID}.json`), 'utf8')); } catch { return null; } };
 
 // ---------- the job ----------
@@ -70,13 +70,19 @@ test('job.json is written per the contract: exact fields, a 32-hex nonce, rename
   const dir = path.join(base, 'in', ID);
   assert.deepEqual(fs.readdirSync(dir), ['job.json'], 'no job.tmp left, no src');
   const j = JSON.parse(fs.readFileSync(path.join(dir, 'job.json'), 'utf8'));
-  assert.deepEqual(Object.keys(j), ['taskId', 'nonce', 'title', 'details', 'repo', 'limitMinutes', 'budgetUsd', 'createdAt']);
+  assert.deepEqual(Object.keys(j), ['taskId', 'nonce', 'title', 'details', 'repo', 'plan', 'limitMinutes', 'budgetUsd', 'createdAt']);
+  assert.equal(j.plan, false, 'an ordinary task is not a plan');
   assert.match(j.nonce, /^[0-9a-f]{32}$/);
   assert.deepEqual([j.taskId, j.title, j.details, j.repo, j.limitMinutes, j.budgetUsd, j.createdAt], [ID, '[EXEC] write a report', 'no repo here', '', 45, 5, '2026-12-18T15:00:00.000Z']);
   assert.equal(p.nonce, j.nonce); assert.equal(p.clone, null); assert.equal(p.jobAt, JOB_AT);
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'exec', 'progress.json'), 'utf8')).jobAt, '2026-12-18T15:00:00.000Z', 'the job time is kept in progress.json');
   const q = await prepareExec({ home, workDir: tmp(), base, taskId: ID, task: { title: '[EXEC] again' }, repos: ['x'], machine: 'PC1', exec: EXEC, prepare: async () => null, run: t.run });
   assert.notEqual(q.nonce, p.nonce, 'every job a new nonce');
+  // a [PLAN] task: the same fields, plan true (the sandbox runner then gives it no shell and no web)
+  const pl = await prepareExec({ home, workDir: tmp(), base, taskId: ID, task: { title: '[EXEC] [PLAN] split abc123', details: 'x' }, repos: ['x'], machine: 'PC1', exec: EXEC, prepare: async () => null, run: t.run, clock: () => JOB_AT });
+  const jp = JSON.parse(fs.readFileSync(path.join(base, 'in', ID, 'job.json'), 'utf8'));
+  assert.deepEqual(Object.keys(jp), ['taskId', 'nonce', 'title', 'details', 'repo', 'plan', 'limitMinutes', 'budgetUsd', 'createdAt']);
+  assert.deepEqual([jp.plan, pl.job.plan], [true, true]);
 });
 
 test('src\\ only when exactly one listed repo is named: the broker\'s own clone copied by checkout-index; never an empty src\\', async () => {
