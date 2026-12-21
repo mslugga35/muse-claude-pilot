@@ -41,6 +41,7 @@ writeFileSync(harness, [
   "if ($env:QUSER_BLOCK) { $script:GateQueryUser = [scriptblock]::Create($mark + \"`n\" + $env:QUSER_BLOCK) }",
   "if ($env:EVENTS_BLOCK) { $script:GateOwnerLogons = [scriptblock]::Create('param($Since)' + \"`n\" + $mark + \"`n\" + $env:EVENTS_BLOCK) }",
   "if ($env:HIVE_BLOCK -eq 'REAL') { } elseif ($env:HIVE_BLOCK) { $script:GateOwnerHive = [scriptblock]::Create($env:HIVE_BLOCK) } else { $script:GateOwnerHive = { @('.DEFAULT') } }",
+  "if ($env:LOG_OLDEST -eq 'REAL') { } elseif ($env:LOG_OLDEST) { $script:GateLogOldest = [scriptblock]::Create($env:LOG_OLDEST) } else { $script:GateLogOldest = { [datetime]::UtcNow.AddYears(-1) } }",
   '$p = @{}',
   "if ($env:OWNER_SID) { $p.OwnerSid = $env:OWNER_SID }",
   "if ($env:MAX_ABS) { $p.MaxAbsentHours = [double]$env:MAX_ABS }",
@@ -54,11 +55,11 @@ const NOBODY = quser(1, 'No User exists for *');
 const OTHERS = quser(0, HDR, '>someoneelse           rdp-tcp#3           2  Active          .  12/21/2026 8:00 AM', ' guestuser                                3  Disc         1:05  12/21/2026 7:00 AM');
 const NO_EVENTS = '@()';
 const NO_MATCH = "$er = New-Object Management.Automation.ErrorRecord ([Exception]'No events were found that match the specified selection criteria.'), 'NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand', 'ObjectNotFound', $null; throw $er";
-const run = (status, { sid = ME, q, e, maxAbs, mark = '', env = {} } = {}) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', harness], {
-  encoding: 'utf8', env: { ...process.env, GATE: gate, ST: status, OWNER_SID: sid, QUSER_BLOCK: q || '', EVENTS_BLOCK: e || '', MAX_ABS: maxAbs ? String(maxAbs) : '', MARK: mark, ...env },
+const run = (status, { sid = ME, q, e, maxAbs, mark = '', oldest = '', env = {} } = {}) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', harness], {
+  encoding: 'utf8', env: { ...process.env, GATE: gate, ST: status, OWNER_SID: sid, QUSER_BLOCK: q || '', EVENTS_BLOCK: e || '', MAX_ABS: maxAbs ? String(maxAbs) : '', MARK: mark, LOG_OLDEST: oldest, ...env },
 }).stdout.trim();
 
-test('orch1221-A1: a stale OK status is accepted while the owner is absent (no session, no logon since checkedAt), and the 7001 query starts 2 minutes before checkedAt', { skip }, () => {
+test('orch1221-A1: a stale OK status is accepted while the owner is absent (no session, no logon since checkedAt), and the 7001 query starts 30 seconds before checkedAt', { skip }, () => {
   const s = okStatus(-5);
   assert.equal(run(st(s), { q: NOBODY, e: NO_EVENTS }), 'OK', 'quser: "No User exists" (nobody signed in)');
   assert.equal(run(st(s), { q: OTHERS, e: NO_EVENTS }), 'OK', 'other users listed, not the owner');
@@ -70,7 +71,7 @@ test('orch1221-A1: a stale OK status is accepted while the owner is absent (no s
   const [kind, stamp] = readFileSync(sinceFile, 'utf8').trim().split('|');
   assert.equal(kind, 'Local', 'Get-WinEvent gets a local time');
   const since = Date.parse(stamp);
-  assert.ok(Math.abs(since - (Date.parse(checkedAt) - 120e3)) < 1500, `since = checkedAt - 2 min (got ${new Date(since).toISOString()} for ${checkedAt})`);
+  assert.ok(Math.abs(since - (Date.parse(checkedAt) - 30e3)) < 1500, `since = checkedAt - 30 s (got ${new Date(since).toISOString()} for ${checkedAt})`);
   assert.ok(Number.isFinite(since));
 });
 
@@ -153,6 +154,7 @@ test('orch1221-A10: the real lookups work under $ErrorActionPreference = Stop (q
     // The same call with an account no session has: exit 1 + "No User exists" on stderr, which `& quser 2>&1` turns into a throw under Stop.
     "$psi = New-Object Diagnostics.ProcessStartInfo; $psi.FileName = Join-Path $env:WINDIR 'System32\\quser.exe'; $psi.Arguments = 'orch1221-nobody'; $psi.UseShellExecute = $false; $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true; $pp = [Diagnostics.Process]::Start($psi); $err = $pp.StandardError.ReadToEnd(); $pp.WaitForExit()",
     'Write-Output ("N|" + $pp.ExitCode + "|" + ($err -match "No User exists"))',
+    'try { Write-Output ("O|" + (([datetime](& $script:GateLogOldest)) -lt [datetime]::UtcNow.AddDays(-1))) } catch { Write-Output ("O|err|" + $_.Exception.Message) }',
     'try { $e = @(& $script:GateOwnerLogons (Get-Date).AddMinutes(-1)); Write-Output ("E|ok|" + $e.Count) } catch { Write-Output ("E|err|" + $_.FullyQualifiedErrorId) }',
     'try { $e = @(& $script:GateOwnerLogons (Get-Date).AddDays(-60)); Write-Output ("L|ok|" + (@($e | Where-Object { $_ -notmatch "^S-1-" }).Count)) } catch { Write-Output ("L|err|" + $_.FullyQualifiedErrorId) }',
   ].join('\n');
@@ -161,8 +163,9 @@ test('orch1221-A10: the real lookups work under $ErrorActionPreference = Stop (q
   const out = r.stdout.trim().split(/\r?\n/);
   assert.match(out[0], /^Q\|Int32\|\d+$/, r.stdout + r.stderr);
   assert.match(out[1], /^N\|1\|True$/, 'quser exits 1 and says "No User exists" on stderr when nobody matches');
-  assert.match(out[2], /^E\|(ok\|\d+|err\|NoMatchingEventsFound.*)$/, 'a clean answer or exactly the no-events error');
-  assert.match(out[3], /^L\|(ok\|0|err\|NoMatchingEventsFound.*)$/, 'every 7001 event yields a SID string');
+  assert.equal(out[2], 'O|True', 'the real oldest-record lookup returns a time');
+  assert.match(out[3], /^E\|(ok\|\d+|err\|NoMatchingEventsFound.*)$/, 'a clean answer or exactly the no-events error');
+  assert.match(out[4], /^L\|(ok\|0|err\|NoMatchingEventsFound.*)$/, 'every 7001 event yields a SID string');
 });
 
 test('orch1221-A11: run-worker.ps1 passes config.json "ownerSid" to the gate; without the key a stale status blocks as before', { skip }, () => {
@@ -216,7 +219,7 @@ test('orch1221-A13: Get-GateLineNamesOwner: whole-name match only, case-insensit
 });
 
 test('orch1221-A14: end to end with the REAL quser and event log: a stale status is accepted for an account with no session and no logon (the built-in Guest)', { skip: skip || (GUEST ? false : 'no built-in Guest account') }, () => {
-  const g = run(st(okStatus(-5)), { sid: GUEST, env: { HIVE_BLOCK: 'REAL' } });
+  const g = run(st(okStatus(-5)), { sid: GUEST, env: { HIVE_BLOCK: 'REAL', LOG_OLDEST: 'REAL' } });
   assert.equal(g, 'OK', `real lookups, owner = Guest: ${g}`);
 });
 
@@ -246,4 +249,67 @@ test('orch1221-A16: GateLastPath is fresh for a fresh status, owner-absent only 
 test('orch1221-A17: run-worker.ps1 logs GATE_OWNER_ABSENT when it passes the gate on the owner-absent path (and not otherwise)', { skip }, () => {
   const t = readFileSync(join(dir, 'run-worker.ps1'), 'utf8');
   assert.match(t, /GateLastPath -eq 'owner-absent'[\s\S]{0,300}GATE_OWNER_ABSENT/);
+});
+
+// ORCH-1221 security review fixes (F1-F5, F7).
+const stripComments = (t) => t.split(/\r?\n/).map((l) => l.replace(/^\s*#.*$/, '')).join('\n');
+const gateText = readFileSync(gate, 'utf8');
+
+test('orch1221-A18: F3 a System log that no longer reaches back to checkedAt BLOCKS (even with no events); an unreadable or empty log start BLOCKS', { skip }, () => {
+  const checkedAt = iso(-5); const s = st(okStatus(-5, { checkedAt })); const base = { q: NOBODY, e: NO_MATCH };
+  const at = (secAfter) => `[datetime]'${new Date(Date.parse(checkedAt) + secAfter * 1000).toISOString()}'`;
+  assert.match(run(s, { ...base, oldest: at(0) }), /^BLOCKED status is stale and the System log no longer reaches back to checkedAt \(checked /);
+  assert.match(run(s, { ...base, oldest: at(-29) }), /^BLOCKED status is stale and the System log no longer reaches back/, 'the log must reach back 30 s before checkedAt');
+  assert.equal(run(s, { ...base, oldest: at(-31) }), 'OK');
+  assert.match(run(s, { ...base, oldest: "throw 'denied'" }), /^BLOCKED status is stale and owner presence unknown: /);
+  assert.match(run(s, { ...base, oldest: '$null' }), /^BLOCKED status is stale and owner presence unknown: /);
+});
+
+test('orch1221-A19: F4/F5/F7 the gate does not use $env:WINDIR or Get-WinEvent (EventLogReader + XPath, system folder from .NET); header carries the residual and the re-check note', { skip }, () => {
+  const code = stripComments(gateText);
+  assert.doesNotMatch(code, /\$env:WINDIR|Get-WinEvent|\$env:SystemRoot/i);
+  assert.match(code, /GetFolderPath\('System'\)/);
+  assert.match(code, /Diagnostics\.Eventing\.Reader\.EventLogReader/);
+  assert.match(code, /EventID=7001/); assert.match(code, /Provider\[@Name='Microsoft-Windows-Winlogon'\]/); assert.match(code, /TimeCreated\[@SystemTime>=/);
+  assert.match(code, /AddSeconds\(-30\)/); assert.doesNotMatch(code, /AddMinutes\(-2\)/);
+  assert.match(gateText, /moment the owner's\s+# processes stop/); assert.match(gateText, /Re-check \(1\) whenever\s+# scheduled tasks or services/);
+});
+
+test('orch1221-A20: Get-GateLookupCheck reports yes/no for quser seeing the owner, the System log and HKEY_USERS', { skip }, () => {
+  const f = join(root, 'lc.ps1');
+  writeFileSync(f, ['. $env:GATE', "$script:GateQueryUser = [scriptblock]::Create($env:QB)", "$script:GateLogOldest = { [datetime]::UtcNow.AddDays(-9) }", "$script:GateOwnerLogons = { param($s) @() }", "$script:GateOwnerHive = [scriptblock]::Create($env:HB)", '(Get-GateLookupCheck $env:SID) -join " "'].join('\r\n'));
+  const go = (QB, HB) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', env: { ...process.env, GATE: gate, SID: ME, QB, HB } }).stdout.trim();
+  assert.equal(go(quser(0, HDR, `>${NAME}  console  1  Active`), `'${ME}'`), 'OWNER_SEEN_BY_QUSER=yes SYSTEM_LOG_READABLE=yes HKU_READABLE=yes');
+  assert.equal(go(OTHERS, `'${ME}'`), 'OWNER_SEEN_BY_QUSER=no SYSTEM_LOG_READABLE=yes HKU_READABLE=yes');
+  assert.equal(go(NOBODY, "'.DEFAULT'"), 'OWNER_SEEN_BY_QUSER=no SYSTEM_LOG_READABLE=yes HKU_READABLE=no');
+  assert.equal(go("throw 'x'", "throw 'x'"), 'OWNER_SEEN_BY_QUSER=no SYSTEM_LOG_READABLE=yes HKU_READABLE=no');
+});
+
+test('orch1221-A21: verify-gate-lookups.ps1 prints the three yes/no lines and FAILS when quser does not list the owner', { skip: skip || (GUEST ? false : 'no built-in Guest account') }, () => {
+  const v = (sid) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(dir, 'verify-gate-lookups.ps1'), '-OwnerSid', sid, '-OutFile', join(root, 'vout.txt')], { encoding: 'utf8' });
+  const g = v(GUEST); // Guest has no session: quser cannot list it, which is exactly the failing positive control
+  assert.equal(g.status, 1, g.stdout + g.stderr);
+  assert.match(g.stdout, /^OWNER_SEEN_BY_QUSER=no\r?\nSYSTEM_LOG_READABLE=(yes|no)\r?\nHKU_READABLE=no\r?\n?$/);
+  assert.match(readFileSync(join(root, 'vout.txt'), 'utf8'), /OWNER_SEEN_BY_QUSER=no/);
+  const noSid = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(dir, 'verify-gate-lookups.ps1')], { encoding: 'utf8' });
+  assert.equal(noSid.status, 2); assert.match(noSid.stdout, /^NO_OWNER_SID/);
+});
+
+test('orch1221-A22: F1 the owner-side check also runs on lock, remote disconnect and console disconnect (SessionStateChange triggers), only where a gate status is written', { skip }, () => {
+  const lib = join(dir, 'drift-task.ps1');
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', `. '${lib}'; $d = New-DriftTaskDefinition 'C:\\x\\d' 'PC1' 'C:\\x\\l.json' 'PC\\o' 'C:\\s.json'; $d.Triggers.Count; $d.Triggers | ForEach-Object { $_.CimClass.CimClassName + ':' + $_.StateChange + ':' + $_.UserId }; '---'; (New-DriftTaskDefinition 'C:\\x\\d' 'PC1' 'C:\\x\\l.json' 'PC\\o').Triggers.Count`], { encoding: 'utf8' });
+  const lines = r.stdout.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  assert.equal(lines[0], '5', r.stdout + r.stderr);
+  assert.deepEqual(lines.slice(1, 3), ['MSFT_TaskTimeTrigger::', 'MSFT_TaskLogonTrigger::PC\\o'], 'hourly and logon triggers are kept');
+  assert.deepEqual(lines.slice(3, 6), ['MSFT_TaskSessionStateChangeTrigger:7:PC\\o', 'MSFT_TaskSessionStateChangeTrigger:4:PC\\o', 'MSFT_TaskSessionStateChangeTrigger:2:PC\\o']);
+  assert.equal(lines[7], '2', 'no gate status, no extra triggers');
+});
+
+test('orch1221-A23: F2 the installer proof runs the gate lookups AS THE WORKER (both the password run and the -Update task run) and fails unless all three are yes', { skip }, () => {
+  const wi = readFileSync(join(dir, 'worker-identity.ps1'), 'utf8'); const ip = readFileSync(join(dir, 'identity-proof.ps1'), 'utf8');
+  assert.match(wi, /\+ @\(if \(\$gateNeeded\) \{ "gate\|\$gateOwner" \}\)/);
+  assert.match(wi, /GATE-LOOKUPS OWNER_SEEN_BY_QUSER=yes SYSTEM_LOG_READABLE=yes HKU_READABLE=yes/);
+  assert.match(wi, /required worker line missing: GATE-LOOKUPS/);
+  assert.match(ip, /like 'gate\|\*'[\s\S]*Get-GateLookupCheck/);
+  assert.match(ip, /\$_ -notlike 'gate\|\*'/, 'the gate line is not probed as an owner path');
 });

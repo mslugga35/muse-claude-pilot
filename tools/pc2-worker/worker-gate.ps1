@@ -12,17 +12,20 @@
 # SID is configured (-OwnerSid, from config.json "ownerSid"; empty = no exception); quser shows the owner has no session now; the
 # System log has no Winlogon 7001 logon of the owner since checkedAt; and the status is at most $MaxAbsentHours (72 h) old. The
 # probes below still run on that path. Why it is safe: no owner session means no owner process, so no new owner cache file can
-# appear that the status does not list; the one window left is between the last hourly check and the shutdown, the same 1 h
-# residual the hourly check already accepts. Assumptions: (1) no owner scheduled task runs as Password, S4U or Batch on this
+# appear that the status does not list; the one window left is between the owner's last check and the moment the owner's
+# processes stop (the owner-side check also runs when the owner locks or disconnects, drift-task.ps1), and the 72 h cap bounds
+# it. Assumptions: (1) no owner scheduled task runs as Password, S4U or Batch on this
 # machine (those run with no session); (2) the worker account, a batch logon, can run quser.exe and read the System log (its ACL
-# grants read to S-1-5-3 BATCH). The owner's registry hive must also be unloaded (HKEY_USERS\<sid>, <sid>_Classes). Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
+# grants read to S-1-5-3 BATCH; verify-gate-lookups.ps1 and the installer's proof check it as the worker). Re-check (1) whenever
+# scheduled tasks or services on this machine change (no enforcement code). The owner's registry hive must also be unloaded (HKEY_USERS\<sid>, <sid>_Classes). Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
 
 # The two outside lookups of the exception. These are the real calls; tests replace the variables (no Add-Type, nothing written).
 # quser runs as a child process, not "& quser 2>&1": under $ErrorActionPreference = 'Stop' (run-worker.ps1) PowerShell 5.1 throws on
 # the first stderr line, and "No User exists" (exit 1, stderr) is exactly the answer this needs. Returns ExitCode + Output lines.
 $script:GateQueryUser = {
   $psi = New-Object Diagnostics.ProcessStartInfo
-  $psi.FileName = Join-Path $env:WINDIR 'System32\quser.exe'
+  # The system folder from .NET, not $env:WINDIR: the lookups must not depend on the worker's environment.
+  $psi.FileName = Join-Path ([Environment]::GetFolderPath('System')) 'quser.exe'
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
   $oem = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
@@ -35,13 +38,30 @@ $script:GateQueryUser = {
     [pscustomobject]@{ ExitCode = $p.ExitCode; Output = @(("$($o.Result)`n$($e.Result)") -split '\r?\n' | Where-Object { $_.Trim() }) }
   } finally { $p.Dispose() }
 }
-# Winlogon 7001 (user logon) events since $Since: returns the logged-on user's SID of each (Properties[1]). Throws on any error,
-# including NoMatchingEventsFound (the caller tells that one apart: it means no events).
+# Winlogon 7001 (user logon) events since $Since: returns the logged-on user's SID of each (Properties[1]). EventLogReader with an
+# XPath query, not Get-WinEvent: no module autoload (the worker's environment cannot redirect it). Throws on any error. An empty
+# result is no events (the reader does not throw NoMatchingEventsFound; the caller still accepts that id from a replacement).
 $script:GateOwnerLogons = {
   param([datetime]$Since)
-  foreach ($ev in @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Winlogon'; Id = 7001; StartTime = $Since } -ErrorAction Stop)) {
-    if ($ev.Properties.Count -ge 2) { "$($ev.Properties[1].Value)" } else { '?' }
-  }
+  $t = $Since.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", [Globalization.CultureInfo]::InvariantCulture)
+  $xp = "*[System[Provider[@Name='Microsoft-Windows-Winlogon'] and (EventID=7001) and TimeCreated[@SystemTime>='$t']]]"
+  $q = New-Object Diagnostics.Eventing.Reader.EventLogQuery -ArgumentList 'System', ([Diagnostics.Eventing.Reader.PathType]::LogName), $xp
+  $rd = New-Object Diagnostics.Eventing.Reader.EventLogReader -ArgumentList $q
+  try {
+    while ($null -ne ($ev = $rd.ReadEvent())) {
+      try { if ($ev.Properties.Count -ge 2) { "$($ev.Properties[1].Value)" } else { '?' } } finally { $ev.Dispose() }
+    }
+  } finally { $rd.Dispose() }
+}
+# Time (UTC) of the OLDEST record in the System log: if the log has wrapped past checkedAt, "no logon events" proves nothing.
+$script:GateLogOldest = {
+  $q = New-Object Diagnostics.Eventing.Reader.EventLogQuery -ArgumentList 'System', ([Diagnostics.Eventing.Reader.PathType]::LogName), '*'
+  $rd = New-Object Diagnostics.Eventing.Reader.EventLogReader -ArgumentList $q
+  try {
+    $ev = $rd.ReadEvent()
+    if ($null -eq $ev) { return $null }
+    try { ([datetime]$ev.TimeCreated).ToUniversalTime() } finally { $ev.Dispose() }
+  } finally { $rd.Dispose() }
 }
 
 # Names of the loaded registry hives under HKEY_USERS (a user's hive is loaded while that user has a session or a process running
@@ -83,9 +103,17 @@ function Get-GateOwnerBlock([string]$OwnerSid, [datetime]$CheckedAtUtc) {
     # quser prints in the OEM code page; a name outside ASCII could be misread, so "not listed" proves nothing here.
     if ($name -match '[^\x00-\x7F]') { return 'owner presence unknown: the account name is not plain ASCII' }
   } else { return "owner presence unknown: quser exit $code" }
-  # (c) no owner logon since checkedAt (2 minutes of slack for clock and write order).
+  # (c) no owner logon since checkedAt. 30 s of slack, not more: the owner's own logon-triggered check starts after its logon and
+  # writes checkedAt at its end, so that logon is older than checkedAt - 30 s and is not counted against the status (one clock).
+  $since = $CheckedAtUtc.ToLocalTime().AddSeconds(-30)
+  # The log must reach back that far: a wrapped or cleared log has no events because it forgot them.
+  try {
+    $oldest = & $script:GateLogOldest
+    if ($null -eq $oldest) { return 'owner presence unknown: the System log has no readable oldest record' }
+    if (([datetime]$oldest).ToUniversalTime() -gt $since.ToUniversalTime()) { return 'the System log no longer reaches back to checkedAt' }
+  } catch { return "owner presence unknown: the System log start could not be read ($($_.Exception.GetType().Name))" }
   $sids = @()
-  try { $sids = @(& $script:GateOwnerLogons $CheckedAtUtc.ToLocalTime().AddMinutes(-2)) }
+  try { $sids = @(& $script:GateOwnerLogons $since) }
   catch {
     if ("$($_.FullyQualifiedErrorId)" -notlike 'NoMatchingEventsFound*') { return "owner presence unknown: the logon-event query failed ($($_.Exception.GetType().Name))" }
   }
@@ -153,4 +181,25 @@ function Get-WorkerGateVerdict([string]$StatusPath, [datetime]$NowUtc = [datetim
     }
   }
   return 'OK'
+}
+
+# The owner-presence lookups as the CALLING account sees them, for verify-gate-lookups.ps1 and the installer's proof (run as the
+# worker while the owner is signed in): returns 'OWNER_SEEN_BY_QUSER=yes|no', 'SYSTEM_LOG_READABLE=...', 'HKU_READABLE=...'.
+# Positive control: with the owner signed in, quser must list the owner and HKEY_USERS must hold the owner's hive; "no" means the
+# worker cannot see the owner, so the exception would read "absent" while the owner is present.
+function Get-GateLookupCheck([string]$OwnerSid) {
+  $seen = 'no'; $log = 'no'; $hku = 'no'
+  try {
+    $full = [Security.Principal.SecurityIdentifier]::new($OwnerSid.Trim()).Translate([Security.Principal.NTAccount]).Value
+    $name = $full.Substring($full.LastIndexOf('\') + 1)
+    $q = & $script:GateQueryUser
+    if ($q.ExitCode -eq 0 -and @(@($q.Output) | Where-Object { Get-GateLineNamesOwner "$_" $name }).Count) { $seen = 'yes' }
+  } catch { }
+  try {
+    $o = & $script:GateLogOldest
+    try { [void]@(& $script:GateOwnerLogons ([datetime]::Now.AddMinutes(-1))) } catch { if ("$($_.FullyQualifiedErrorId)" -notlike 'NoMatchingEventsFound*') { throw } }
+    if ($null -ne $o) { $log = 'yes' }
+  } catch { }
+  try { if (@(& $script:GateOwnerHive) -contains $OwnerSid.Trim()) { $hku = 'yes' } } catch { }
+  "OWNER_SEEN_BY_QUSER=$seen"; "SYSTEM_LOG_READABLE=$log"; "HKU_READABLE=$hku"
 }

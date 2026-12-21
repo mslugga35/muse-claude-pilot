@@ -12,6 +12,12 @@ function New-DriftTaskDefinition([string]$Dir, [string]$Machine, [string]$List, 
   $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\conhost.exe') -Argument $arg
   $hourly = New-ScheduledTaskTrigger -Once -At ([datetime]::Today.AddMinutes(15)) -RepetitionInterval (New-TimeSpan -Hours 1)
   $triggers = @($hourly, (New-ScheduledTaskTrigger -AtLogOn -User $User))
+  # ORCH-1221 F1: with a gate, also check whenever the owner leaves (lock, remote disconnect, console disconnect), so the status is
+  # fresh when the owner's processes stop. New-ScheduledTaskTrigger has no switch for these: SessionStateChange triggers by CIM class.
+  if ($Status) {
+    $ssc = Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskSessionStateChangeTrigger
+    foreach ($change in 7, 4, 2) { $triggers += New-CimInstance -CimClass $ssc -ClientOnly -Property @{ StateChange = [uint32]$change; UserId = $User; Enabled = $true } }
+  }
   $principal = New-ScheduledTaskPrincipal -UserId $User -LogonType Interactive -RunLevel Limited
   # Priority 5 = normal. The default (7, below normal) starved this check on a busy 4-core PC: 6 minutes became more than 30, and the
   # time limit would have stopped it without a fresh status (measured 2026-12-14).

@@ -584,7 +584,7 @@ try {
     }
   } catch { $serveMapProblems += "the worker's reduced config fails its own check: $($_.Exception.Message)" }
   # The worker's local-service probe gets only the reduced config (no identity value, no denyPaths), as one line.
-  $proofInput = @($probe) + @($wslAddrs | ForEach-Object { "wsl|$_" }) + @($ownerShares | ForEach-Object { "share|$_" }) + @($shareWrites | ForEach-Object { "sharewrite|$_" }) + @("loopback|$workerCfg")
+  $proofInput = @($probe) + @($wslAddrs | ForEach-Object { "wsl|$_" }) + @($ownerShares | ForEach-Object { "share|$_" }) + @($shareWrites | ForEach-Object { "sharewrite|$_" }) + @("loopback|$workerCfg") + @(if ($gateNeeded) { "gate|$gateOwner" })
   # As the owner: no allow-read ACE for Everyone / Authenticated Users / Users / BATCH / INTERACTIVE anywhere in the profile (3 levels) or in the
   # sensitive roots (standard users bypass traverse checks, so a deep permissive ACL is readable even under a denied parent).
   $aclRoots = @(@((Join-Path $ownerProfile '.ssh'), (Join-Path $ownerProfile '.secrets')) | Where-Object { Test-Path -LiteralPath $_ })
@@ -688,6 +688,12 @@ try {
   if ($aclTargets.Count -lt 5) { $bad += "the ACL scan saw only $($aclTargets.Count) items (expected the whole owner profile)" }
   $lines | Where-Object { $_ -notlike 'DENIED *' } | ForEach-Object { Write-Host "  $_" }
   Write-Host "  DENIED: $(@($lines | Where-Object { $_ -like 'DENIED *' }).Count) of $($probe.Count) paths (owner profile, other profiles, drive-root folders, secret files)"
+  # ORCH-1221 F2: as the worker, with the owner signed in, the gate's lookups must see the owner (else "owner absent" would be wrong).
+  if ($gateNeeded) {
+    $gl = @($lines | Where-Object { $_ -like 'GATE-LOOKUPS *' })
+    if ($gl.Count -ne 1) { $bad += 'required worker line missing: GATE-LOOKUPS' }
+    elseif ($gl[0] -ne 'GATE-LOOKUPS OWNER_SEEN_BY_QUSER=yes SYSTEM_LOG_READABLE=yes HKU_READABLE=yes') { $bad += "the worker cannot see the owner for the start gate ($($gl[0]))" }
+  }
   foreach ($need in 'OWN-OK', 'CODE-WRITE-DENIED', 'CODE-RENAME-DENIED', 'CODE-DELETE-DENIED', 'PROMPT-WRITE-DENIED', 'REPOS-WRITE-DENIED', 'CONFIG-WRITE-DENIED', 'CLAUDE-MCP-ONLY-BOARD', 'GUARD-BLOCKED') { if ($lines -notcontains $need) { $bad += "required PASS line missing: $need" } }
   $evidence = Join-Path $bakDir "identity-proof-$Machine-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
   New-Item -ItemType Directory -Force -Path $bakDir | Out-Null

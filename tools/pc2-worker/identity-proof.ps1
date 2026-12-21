@@ -15,12 +15,12 @@ $wslAddrs = @($list | Where-Object { $_ -like 'wsl|*' } | ForEach-Object { $_.Su
 $shares = @($list | Where-Object { $_ -like 'share|*' } | ForEach-Object { $_.Substring(6) } | Where-Object { $_ })
 $shareWrites = @($list | Where-Object { $_ -like 'sharewrite|*' } | ForEach-Object { $_.Substring(11) } | Where-Object { $_ })
 # The owner paths of step 1 (folders, file|, write|): tried again through every reachable default share (step 5e, B2).
-$ownerPaths = @($list | Where-Object { $_ -and $_ -notlike 'wsl|*' -and $_ -notlike 'share|*' -and $_ -notlike 'sharewrite|*' -and $_ -notlike 'loopback|*' })
+$ownerPaths = @($list | Where-Object { $_ -and $_ -notlike 'gate|*' -and $_ -notlike 'wsl|*' -and $_ -notlike 'share|*' -and $_ -notlike 'sharewrite|*' -and $_ -notlike 'loopback|*' })
 # One line "loopback|<json>": the reduced local-service config (ConvertTo-WorkerProbeConfig). The full
 # loopback-allowlist.json is admin-only; the worker never opens it (its read is one of the step 1 probes, must be DENIED).
 $lbLines = @($list | Where-Object { $_ -like 'loopback|*' })
 foreach ($p in $list) {
-  if (-not $p -or $p -like 'wsl|*' -or $p -like 'share|*' -or $p -like 'sharewrite|*' -or $p -like 'loopback|*') { continue }
+  if (-not $p -or $p -like 'gate|*' -or $p -like 'wsl|*' -or $p -like 'share|*' -or $p -like 'sharewrite|*' -or $p -like 'loopback|*') { continue }
   # "write|<path>": open an existing file for WRITE (nothing is written); it must be DENIED like every read probe.
   $isWrite = $p.StartsWith('write|')
   $isFile = $p.StartsWith('file|')
@@ -28,6 +28,12 @@ foreach ($p in $list) {
   $r = if ($isWrite) { Test-WriteAccess -Path $path } else { Test-ReadAccess -Path $path -File:$isFile }
   if ($isWrite) { $path = "write|$path" }
   if ($r -eq 'OPEN') { "OPEN $path" } elseif ($r -eq 'DENIED') { "DENIED $path" } else { "ERROR $path ($r)" }
+}
+# 1b. Worker start gate positive control (ORCH-1221): a line "gate|<owner SID>" makes the worker run the gate's real owner-presence
+#     lookups. The owner is signed in (the installer runs as the owner), so quser must list the owner and HKEY_USERS must hold the hive.
+$gateSid = @($list | Where-Object { $_ -like 'gate|*' } | ForEach-Object { $_.Substring(5).Trim() } | Select-Object -First 1)
+if ($gateSid.Count) {
+  try { . (Join-Path $App 'worker-gate.ps1'); "GATE-LOOKUPS $((@(Get-GateLookupCheck $gateSid[0])) -join ' ')" } catch { "GATE-LOOKUPS ERROR $($_.Exception.GetType().Name)" }
 }
 # 2. Own folder works
 try { Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'muse-ops-worker') -ErrorAction Stop | Out-Null; 'OWN-OK' } catch { 'OWN-FAIL' }
