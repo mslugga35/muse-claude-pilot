@@ -15,11 +15,11 @@ import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
 import { runTests } from './suite-client.js';
-import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, writeExecOutbox, plannedIds } from './exec-broker.js';
+import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, writeExecOutbox, plannedIds, autoPlanIds, autoPlanLedgerGate, fileAutoPlan } from './exec-broker.js';
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, IDLE_REASONS } from './lib.js';
 import { NAMES } from './names.js';
 import { wallClock } from '../wake-poller/lib.js';
 
@@ -81,7 +81,7 @@ function loadCfg(home, profile, env = process.env) {
   const execKey = !!(exec && env.CROSSWALK_EXEC_KEY);
   // The children this worker's own fixed code filed from its plans (exec-broker.js planChildren), read from planned.json on every check, so
   // before every selection. Missing = none; unreadable = none, logged (never a crash). Set after the config spread, so config.json cannot supply it.
-  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec, execKey, plannedIds: plannedIds(home, (e, d) => log(home, e, d)) };
+  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec, execKey, plannedIds: plannedIds(home, (e, d) => log(home, e, d)), autoPlanIds: autoPlanIds(home) };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -432,6 +432,46 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
   return { sent, left };
 }
 
+/**
+ * Idle trigger (D3): files ONE automatic plan ("[EXEC] [PLAN] split <id>") when this worker has had nothing to run on 2 checks in a row. Fixed
+ * code only; no AI chooses the input. Counts the idle streak in state.autoPlan (any other decision resets it), then, once every gate holds,
+ * selects the input from the board rows this check already read (rows = ALL of them, before any hiding) and files it (exec-broker.js
+ * fileAutoPlan). Gates, in order: exec on for a dedicated identity and not paused; the usage/billing gate would allow a run (usageGate, the one
+ * decideRun applies first); the board read is complete; the sandbox is installed and healthy; at least AUTO_PLAN.minGapMinutes since the last plan
+ * (AUTO_PLAN.retryMinutes after a failed try); no open auto-plan of this PC; the ledger caps (4 plans, 12 children per PC per day); an input
+ * exists (none = IDLE_NO_SPLIT_INPUT, logged at most once an hour). Never throws, never changes the check's outcome. Returns a fixed word for tests.
+ */
+export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
+  try {
+    const st = loadState(home);
+    const ap = { ...(st.autoPlan || {}) };
+    const idle = IDLE_REASONS.includes(d.reason);
+    ap.idle = idle ? (Number(ap.idle) || 0) + 1 : 0;
+    const save = () => { st.autoPlan = ap; saveState(home, st); };
+    if (!idle || ap.idle < AUTO_PLAN.idleChecks) { save(); return idle ? 'IDLE_COUNTING' : 'NOT_IDLE'; }
+    const stop = (word) => { save(); return word; };
+    if (!cfg.reviewOnly || !execActive(cfg) || paused) return stop('NOT_ENABLED');
+    if (usageGate(st.limits, now, cfg)) return stop('USAGE_GATE');
+    if (!Array.isArray(rows) || rows.truncated) return stop('BOARD_PARTIAL');
+    if (rows.some((t) => looksLikeAutoPlan(t, cfg))) return stop('PLAN_OPEN');
+    const since = (iso) => (iso ? (+now - Date.parse(iso)) / 60000 : Infinity);
+    if (since(ap.lastAt) < AUTO_PLAN.minGapMinutes || since(ap.triedAt) < AUTO_PLAN.retryMinutes) return stop('TOO_SOON');
+    const gate = autoPlanLedgerGate({ home, machine: profile.machine, now: +now });
+    if (!gate.ok) return stop('LEDGER_GATE');
+    const input = selectSplitInput(rows, cfg, gate.ledger);
+    if (!input) {
+      if (since(ap.noInputAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_NO_SPLIT_INPUT', { open: rows.length }); ap.noInputAt = now.toISOString(); }
+      return stop('NO_INPUT');
+    }
+    const h = await Promise.resolve().then(() => ex.health({ base: cfg.exec.base, task: cfg.exec.task, run: ex.tool })).catch(() => ({ ok: false, why: 'health check failed' }));
+    if (!h?.ok) return stop('EXEC_UNHEALTHY');
+    ap.triedAt = now.toISOString();
+    const r = await fileAutoPlan({ home, machine: profile.machine, input, cfg, board, clock: () => +clock(), log: say });
+    if (r.ok) { ap.lastAt = now.toISOString(); ap.idle = 0; }
+    return stop(r.ok ? 'PLAN_FILED' : 'PLAN_REFUSED');
+  } catch (e) { try { say('IDLE_PLAN_ERROR', { error: String(e?.message).slice(0, 80) }); } catch { /* reporting only */ } return 'ERROR'; }
+}
+
 export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {}, probeImpl = (o) => billingProbe({ ...o, spawnImpl }), claudeConfigDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude') } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   // "now" moved on by the real time this check has taken: the time a usage reading was observed (now is injected in tests).
@@ -455,7 +495,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // Sign of life in Drive, next to the work and never in its way. During a long run the timer keeps it going: no other check runs then.
   const beat = (busy) => Promise.resolve().then(() => devImpl.heartbeat?.({ home, configDir: configDir(home), machine: profile.machine, busy })).catch(() => log(home, 'HEARTBEAT', { outcome: 'FAILED' }));
   const beating = cfg.reviewOnly && !running && !dryRun ? { now: beat(false), timer: setInterval(() => { beating.now = beat(true); }, 10 * 60000) } : null;
-  let openRows = []; let boardRows = null; let boardIds = [];
+  let openRows = []; let boardRows = null; let boardIds = []; let allRows = []; // allRows: the open rows as read, before any hiding (the idle trigger counts an open auto-plan in them)
   // Results the runs wrote to the outbox: posted after every run and at the start of every check, before any new work is picked.
   const deliver = async (rows) => {
     if (!cfg.reviewOnly || running || dryRun || paused || !env.CROSSWALK_POLLER_KEY) return; // a pause means nothing goes out
@@ -469,6 +509,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try { const r = await readTasks({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }); if (Array.isArray(r)) openRows = r; else { openRows = r.open; boardRows = r.rows; } } catch (e) {
         log(home, 'CHECK', { outcome: 'BOARD_READ_FAILED', error: String(e.message).slice(0, 120) }); return { outcome: 'BOARD_READ_FAILED' }; // nothing is delivered while the board cannot be read
       }
+      allRows = openRows;
       await deliver(openRows);
       if (openRows && openRows.truncated) log(home, 'BOARD_LIST_TRUNCATED', { rows: openRows.length, cap: BOARD_ROW_CAP, note: 'newer tasks may be hidden; board needs closing of finished/stale tasks' });
       // A watch failure is logged and never blocks task work.
@@ -602,6 +643,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           }
           saveState(home, s);
         } catch { /* reporting only */ }
+        // D3: nothing to run for 2 checks in a row: fixed code may file one automatic plan (never changes this check's outcome).
+        if (cfg.reviewOnly && !dryRun) await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, clock: clockNow });
       }
       return { outcome: d.reason, until: d.until };
     }
@@ -612,7 +655,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       if (cpu > cfg.maxCpuPercent && cfg.maxCpuWaitMinutes && cpuWaitMinutes(state, now) >= cfg.maxCpuWaitMinutes) log(home, 'CPU_WAIT_OVER', { cpu, waited: Math.round(cpuWaitMinutes(state, now)) });
       else if (cpu > cfg.maxCpuPercent) {
         log(home, 'CHECK', { outcome: 'CPU_BUSY', cpu, max: cfg.maxCpuPercent, open: d.open });
-        try { saveState(home, recordSkip(loadState(home), 'CPU_BUSY', now)); } catch { /* reporting only */ }
+        try { const s = recordSkip(loadState(home), 'CPU_BUSY', now); saveState(home, { ...s, autoPlan: { ...(s.autoPlan || {}), idle: 0 } }); } catch { /* reporting only */ } // a task is ready: the idle streak ends
         return { outcome: 'CPU_BUSY' };
       }
     }
@@ -626,7 +669,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (dryRun) { log(home, 'CHECK', { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }); return { outcome: 'DRY_RUN_WOULD_RUN', taskId: d.taskId }; }
     const lastReal = (state.runs || []).filter((r) => r.taskId === d.taskId && r.outcome !== 'NO_BOARD').at(-1); // a run without the board did nothing
     const resumed = Boolean(lastReal && !lastReal.outcome); // the last try died: this one continues its work
-    saveState(home, trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home)); // recorded BEFORE starting: a crash never causes a rapid re-run
+    saveState(home, { ...trackBlocked(recordStart(state, d.taskId, now), d.blocked, now, home), autoPlan: { ...(state.autoPlan || {}), idle: 0 } }); // recorded BEFORE starting: a crash never causes a rapid re-run
     log(home, 'RUN_START', { taskId: d.taskId, title: d.title, machine: profile.machine, named: d.named });
     let dev = cfg.reviewOnly && !isExec ? parseDevTask(d.title, cfg.repos) : null;
     let prep = null; // the exec job (exec-broker.js prepareExec)
