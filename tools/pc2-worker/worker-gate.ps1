@@ -11,16 +11,18 @@
 # owner process exists that could create a new cache file. A STALE status with verdict OK is accepted only when ALL hold: an owner
 # SID is configured (-OwnerSid, from config.json "ownerSid"; empty = no exception); the owner's user hive is NOT loaded
 # (HKEY_USERS\<sid>, <sid>_Classes); the System log has no Winlogon 7001 logon of the owner since checkedAt and reaches back to
-# then; and the status is at most $MaxAbsentHours (72 h) old. The probes below still run on that path. Why it is safe: no loaded
-# owner hive means no owner logon of any type (interactive, S4U, batch or RunAs all load it), so no owner process, so no new owner
-# cache file can appear that the status does not list; the one window left is between the owner's last check and the moment the
+# then; and the status is at most $MaxAbsentHours (72 h) old. The probes below still run on that path. Why it is safe: every owner
+# logon that loads the profile (interactive, RDP, RunAs with profile) loads the hive, and the installer sets ownerSid only when no
+# owner scheduled task uses an S4U or Password logon and no service runs as the owner (worker-identity.ps1), so with no hive loaded
+# no owner process runs and no new owner cache file can appear that the status does not list; the one window left is between the owner's last check and the moment the
 # owner's processes stop (the owner-side check also runs when the owner locks or disconnects, drift-task.ps1), and the 72 h cap
 # bounds it. The hive is the presence signal because the worker, a batch logon, cannot enumerate other users' sessions: quser run
 # as the worker did not list the owner's active RDP session (measured on PC1, 2026-12-21). So quser is only an extra block (it
 # lists the owner = present); "not listed" or "No User exists" is no evidence of absence, and a quser error still blocks.
 # Assumptions: (1) the worker account can read HKEY_USERS' key names and the System log (its ACL grants read to S-1-5-3 BATCH);
 # verify-gate-lookups.ps1 and the installer's proof check this as the worker, with the owner signed in; (2) a lingering loaded
-# hive only blocks more. Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
+# hive only blocks more; (3) the owner does not start processes as himself without a profile (runas /noprofile, LogonUser +
+# CreateProcessAsUser tools such as PsExec) while away: those load no hive and log no 7001, the same gap quser always had. Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
 
 # The two outside lookups of the exception. These are the real calls; tests replace the variables (no Add-Type, nothing written).
 # quser runs as a child process, not "& quser 2>&1": under $ErrorActionPreference = 'Stop' (run-worker.ps1) PowerShell 5.1 throws on

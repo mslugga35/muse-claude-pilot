@@ -190,7 +190,12 @@ test('orch1221-A11: run-worker.ps1 passes config.json "ownerSid" to the gate; wi
 
 test('orch1221-A12: the installer records the owner SID in config.json next to driftStatus (only where the gate is on)', { skip }, () => {
   const wi = readFileSync(join(dir, 'worker-identity.ps1'), 'utf8');
-  assert.match(wi, /\$cfgOut\.driftStatus = \$statusFile\r?\n(\s*#.*\r?\n)*\s*\$cfgOut\.ownerSid = \$gateOwner\r?\n/);
+  // ownerSid only when no owner task with an S4U/Password logon and no owner service exists (review 12-21 F1); else the exception stays off.
+  assert.match(wi, /\$noHiveTasks = @\(Get-ScheduledTask \| Where-Object \{ \(& \$isOwner \$_\.Principal\.UserId\) -and \(\[string\]\$_\.Principal\.LogonType -in 'S4U', 'Password'\) \}\)/);
+  assert.match(wi, /\$ownerSvcs = @\(Get-CimInstance Win32_Service \| Where-Object \{ & \$isOwner \$_\.StartName \}\)/);
+  assert.match(wi, /if \(\$noHiveTasks\.Count -or \$ownerSvcs\.Count\) \{\r?\n[^\r\n]*exception OFF[^\r\n]*\r?\n\s*\} else \{\r?\n\s*\$cfgOut\.ownerSid = \$gateOwner\r?\n\s*\}/);
+  assert.equal((wi.match(/\$cfgOut\.ownerSid =/g) || []).length, 1);
+  assert.ok(wi.indexOf('$cfgOut.driftStatus = $statusFile') < wi.indexOf('$cfgOut.ownerSid = $gateOwner'));
   assert.match(wi, /\$gateOwner = @\(Get-CimInstance Win32_UserProfile \| Where-Object \{ \$_\.LocalPath -ieq \$ownerProfile\.TrimEnd\('\\'\) \}/);
 });
 
@@ -272,7 +277,7 @@ test('orch1221-A19: F4/F5/F7 the gate does not use $env:WINDIR or Get-WinEvent (
   assert.match(code, /Diagnostics\.Eventing\.Reader\.EventLogReader/);
   assert.match(code, /EventID=7001/); assert.match(code, /Provider\[@Name='Microsoft-Windows-Winlogon'\]/); assert.match(code, /TimeCreated\[@SystemTime>=/);
   assert.match(code, /AddSeconds\(-30\)/); assert.doesNotMatch(code, /AddMinutes\(-2\)/);
-  assert.match(gateText, /moment the\s+# owner's processes stop/); assert.match(gateText, /it is loaded for any owner logon|S4U, batch or RunAs all load it/);
+  assert.match(gateText, /moment the\s+# owner's processes stop/); assert.match(gateText, /installer sets ownerSid only when no\s+# owner scheduled task uses an S4U or Password logon/); assert.match(gateText, /runas \/noprofile/);
 });
 
 test('orch1221-A20: Get-GateLookupCheck reports yes/no for quser seeing the owner, the System log and HKEY_USERS', { skip }, () => {

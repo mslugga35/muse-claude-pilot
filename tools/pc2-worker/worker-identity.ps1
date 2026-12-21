@@ -460,7 +460,18 @@ try {
     $cfgOut.driftStatus = $statusFile
     # The owner whose profile holds the cache (and who runs the hourly check): lets the gate accept a stale status while that account
     # has no session (worker-gate.ps1 header). Same SID as the status-folder grant above; config.json is read-only for the worker.
-    $cfgOut.ownerSid = $gateOwner
+    # Only when no owner process can run without the owner's hive loaded (review 12-21 F1): an owner scheduled task with an S4U or
+    # Password logon, or a service running as the owner, may run with no hive and no 7001, so then no exception (gate as before).
+    $ownerName = (New-Object Security.Principal.SecurityIdentifier $gateOwner).Translate([Security.Principal.NTAccount]).Value
+    $ownerShort = ($ownerName -split '\\')[-1]
+    $isOwner = { param($u) $u -and (($u -ieq $gateOwner) -or ($u -ieq $ownerName) -or ($u -ieq $ownerShort) -or ($u -ieq ('.\' + $ownerShort))) }
+    $noHiveTasks = @(Get-ScheduledTask | Where-Object { (& $isOwner $_.Principal.UserId) -and ([string]$_.Principal.LogonType -in 'S4U', 'Password') })
+    $ownerSvcs = @(Get-CimInstance Win32_Service | Where-Object { & $isOwner $_.StartName })
+    if ($noHiveTasks.Count -or $ownerSvcs.Count) {
+      Write-Host "  worker start gate: owner-absent exception OFF (owner tasks with S4U/Password logon: $($noHiveTasks.Count), owner services: $($ownerSvcs.Count))"
+    } else {
+      $cfgOut.ownerSid = $gateOwner
+    }
     Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
   }
   $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
