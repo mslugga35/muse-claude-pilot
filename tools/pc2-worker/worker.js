@@ -458,7 +458,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     if (since(ap.lastAt) < AUTO_PLAN.minGapMinutes || since(ap.triedAt) < AUTO_PLAN.retryMinutes) return stop('TOO_SOON');
     const gate = autoPlanLedgerGate({ home, machine: profile.machine, now: +now });
     if (!gate.ok) return stop('LEDGER_GATE');
-    const input = selectSplitInput(rows, cfg, gate.ledger, now, AUTO_PLAN.splitDays);
+    const input = selectSplitInput(rows, cfg, gate.ledger);
     if (!input) {
       if (since(ap.noInputAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_NO_SPLIT_INPUT', { open: rows.length }); ap.noInputAt = now.toISOString(); }
       return stop('NO_INPUT');

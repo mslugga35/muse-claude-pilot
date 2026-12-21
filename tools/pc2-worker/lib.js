@@ -194,38 +194,39 @@ export function isAutoPlan(t, cfg = WORKER_DEFAULTS) {
     && String(t.via || '').trim().toLowerCase() === own && cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())
     && typeof t?.title === 'string' && AUTO_PLAN_TITLE.test(t.title);
 }
-/** Is this the open auto-plan shape for this PC (title and own label), whether or not the ledger knows it? Used to count an open one: a task that looks like one blocks a second. */
-export const looksLikeAutoPlan = (t, cfg = WORKER_DEFAULTS) => !!t && t.status === 'open' && typeof t.title === 'string' && AUTO_PLAN_TITLE.test(t.title) && String(t.via || '').trim().toLowerCase() === WORKER_VIA[cfg.machine];
-export const SPLIT_MARKER = /^NEEDS-SPLIT:/m;
+/** Is this the open auto-plan shape for this PC (title and own label), whether or not the ledger knows it? Used to count an open one: a task that looks like one blocks a second. A BLOCKED one (the worker blocks an orphan itself, or Muse parks it) is not running and does not hold the trigger. */
+export const looksLikeAutoPlan = (t, cfg = WORKER_DEFAULTS) => !!t && t.status === 'open' && !String(t.blocked || '').trim() && typeof t.title === 'string' && AUTO_PLAN_TITLE.test(t.title) && String(t.via || '').trim().toLowerCase() === WORKER_VIA[cfg.machine];
+export const SPLIT_MARKER = /^NEEDS-SPLIT:[ \t]*\S/m; // a line that starts exactly so, with a hint after it
 /**
  * Can this board task be the input of an automatic plan? (Everything but "not split already" and "oldest first", which need the ledger.)
- * Open; made by a trusted account under a trusted label or a council session label (the trust filter's own rule), never a worker label (a worker
- * may not feed itself); not employer text; not interactive-only; not itself a plan; addressed to this PC's worker label or to nobody; and its
+ * Open; made by the owner's account (by is exactly "you") under one of cfg.trustedVia (Muse, lilSlug (Muse), owner, mpmmorales, Claude). Council
+ * session labels are NOT accepted (security review F1a: any session can write its own label), and a worker label never is (a worker may not
+ * feed itself); not employer text; not interactive-only; not itself a plan; addressed to this PC's worker label or to nobody; and its
  * details hold a line that starts exactly "NEEDS-SPLIT:".
  */
 export function splitCandidate(t, cfg = WORKER_DEFAULTS) {
   if (!t || t.status !== 'open' || typeof t.id !== 'string' || !/^[a-z0-9]{6}$/.test(t.id) || RESERVED_IDS.has(t.id.toLowerCase())) return false;
   const via = String(t.via || '').trim().toLowerCase();
-  if (!cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())) return false;
+  if (t.by !== 'you' || !cfg.trustedBy.includes('you')) return false;
   if (Object.values(WORKER_VIA).includes(via)) return false; // a worker label proves nothing, and a worker never feeds itself
-  if (!(cfg.trustedVia.includes(via) || isSessionTask(t))) return false;
+  if (!cfg.trustedVia.includes(via)) return false;
   if (isEmployerTask(t) || interactiveOnly(t) || isPlan(t) || typeof t.title !== 'string' || typeof t.details !== 'string') return false;
   if (!(isUnassigned(t) || (typeof t.for === 'string' && t.for.trim().toLowerCase() === WORKER_VIA[cfg.machine]))) return false;
   return SPLIT_MARKER.test(t.details);
 }
 /**
- * The ONE input of the next automatic plan, chosen by code: the oldest splitCandidate in these rows that no ledger entry names as `parent` within
- * the last `days` days. ledger = planned.json as { id: entry }. null when there is none. Pure.
+ * The ONE input of the next automatic plan, chosen by code: the oldest splitCandidate in these rows that no ledger entry names as `parent`, ever
+ * (security review F4: a parent is split once; its plan and that plan's children carry it as `parent`). ledger = planned.json as { id: entry }.
+ * null when there is none. Pure.
  */
-export function selectSplitInput(rows, cfg, ledger = {}, now = new Date(), days = 7) {
-  const since = +now - days * 86400000;
-  const done = new Set(Object.values(ledger || {}).filter((e) => e && typeof e.parent === 'string' && Date.parse(e.at) >= since).map((e) => e.parent));
+export function selectSplitInput(rows, cfg, ledger = {}) {
+  const done = new Set(Object.values(ledger || {}).filter((e) => e && typeof e.parent === 'string').map((e) => e.parent));
   const pick = (rows || []).filter((t) => splitCandidate(t, cfg) && !done.has(t.id))
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || (a.id < b.id ? -1 : 1));
   return pick[0] || null;
 }
 /** Idle-trigger limits (D3). The child caps (3 per plan, 12 per PC per day) stay in exec-broker.js PLAN_LIMITS. */
-export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 60, retryMinutes: 15, perDay: 4, splitDays: 7, noInputLogMinutes: 60 });
+export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 60, retryMinutes: 15, perDay: 4, noInputLogMinutes: 60 });
 /** The decisions that mean "nothing ready to run": the two idle outcomes of decideRun. */
 export const IDLE_REASONS = Object.freeze(['ALL_WAITING_ON_OTHERS', 'NO_HARNESS_TASKS']);
 const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];

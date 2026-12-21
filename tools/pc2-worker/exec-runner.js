@@ -289,20 +289,31 @@ export function usageInfo(info) {
 }
 
 /** Runs the program and reads its stream-json from the pipe. Nothing of the stream is stored: only the final text, tool counts and the LAST usage event (usageInfo). */
-export function runClaude({ exe, args, cwd, env, limitMs, graceMs = 15000, spawnImpl = spawn, kill = defaultKill }) {
+export function runClaude({ exe, args, cwd, env, limitMs, graceMs = 15000, spawnImpl = spawn, kill = defaultKill, plan = false }) {
   return new Promise((resolve) => {
-    const started = Date.now(); const tools = {}; let resultText = ''; let isError = false; let timedOut = false; let ended = false; let buf = ''; let child; let hard = null; let usage = null; let apiKeySource = null;
+    const started = Date.now(); const tools = {}; let resultText = ''; let isError = false; let timedOut = false; let ended = false; let buf = ''; let child; let hard = null; let usage = null; let apiKeySource = null; let unrestricted = false;
     const finish = (code) => {
       if (ended) return; ended = true; clearTimeout(timer); clearTimeout(hard);
       // H1: how the run was authenticated ("none" = the subscription), from the init event, as part of the whitelisted usage.
       const u = usage || apiKeySource !== null ? { ...(usage || {}), ...(apiKeySource !== null ? { apiKeySource } : {}) } : null;
-      resolve({ code, timedOut, resultText, isError, tools, usage: u, seconds: Math.round((Date.now() - started) / 1000) });
+      resolve({ code, timedOut, resultText, isError, tools, unrestricted, usage: u, seconds: Math.round((Date.now() - started) / 1000) });
     };
     const line = (l) => {
       let m; try { m = JSON.parse(l); } catch { return; }
       if (m.type === 'assistant') for (const c of m.message?.content || []) if (c?.type === 'tool_use') { const n = TOOLS.split(',').includes(c.name) ? c.name : 'other'; tools[n] = (tools[n] || 0) + 1; }
       if (m.type === 'result') { resultText = typeof m.result === 'string' ? m.result : ''; isError = !!m.is_error; }
       if (m.type === 'rate_limit_event') usage = usageInfo(m.rate_limit_info);
+      // F2: for a plan job, what Claude says it loaded is checked, not only what it was asked for. Tools outside the plan set, a missing tool list or any
+      // MCP server = the run is killed (the same grace as a time-out) and ends ERROR 'plan tools not restricted'.
+      if (plan && !unrestricted && m.type === 'system' && m.subtype === 'init') {
+        const allowed = PLAN_TOOLS.split(',');
+        const toolsOk = Array.isArray(m.tools) && m.tools.every((n) => typeof n === 'string' && allowed.includes(n));
+        const mcpOk = m.mcp_servers === undefined || (Array.isArray(m.mcp_servers) && m.mcp_servers.length === 0);
+        if (!toolsOk || !mcpOk) {
+          unrestricted = true; try { kill(child); } catch { /* gone */ }
+          hard = setTimeout(() => { try { kill(child); } catch { /* gone */ } finish(null); }, graceMs);
+        }
+      }
       if (m.type === 'system' && m.subtype === 'init' && typeof m.apiKeySource === 'string' && m.apiKeySource.length <= 40) apiKeySource = m.apiKeySource;
     };
     const timer = setTimeout(() => {
@@ -362,9 +373,10 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     const token = readToken(cfg.tokenFile); const needles = tokenNeedles(token);
     const [exe, args] = jobLauncher({ exe: cfg.claudePath, args: claudeArgs({ prompt: buildPrompt({ job, work, outDir }), budgetUsd: budget, plan: isPlanJob(job) }), cwd: work, argsFile: path.join(work, '.exec', 'claude-args.json') });
     runStartedAt = now().toISOString(); // BEFORE claude is spawned (M5)
-    const run = await runClaude({ exe, args, cwd: work, env: childEnv({ work, token, gitBashPath: cfg.gitBashPath, configDir: cfgDir }), limitMs: limit * 60000, graceMs, spawnImpl, kill });
+    const run = await runClaude({ plan: isPlanJob(job), exe, args, cwd: work, env: childEnv({ work, token, gitBashPath: cfg.gitBashPath, configDir: cfgDir }), limitMs: limit * 60000, graceMs, spawnImpl, kill });
     usage = run.usage || null; // the subscription's usage as the run saw it (whitelisted): every result after the run carries it
     const settled = settle(); if (!leftoversOk(settled)) return result('ERROR', leftoversReason(settled)); // H3: before anything of the run is read; no outputs
+    if (run.unrestricted) return result('ERROR', 'plan tools not restricted'); // F2: nothing of this run is read
     if (!rootOk(work) || !rootOk(outDir)) return result('ERROR', 'unsafe folder');
     sweep(work, tally); sweep(outDir, tally);
     let st;

@@ -450,7 +450,7 @@ export function autoPlanLedgerGate({ home, machine, now = Date.now() }) {
  * D3: files ONE automatic plan for `input` (a row chosen by selectSplitInput) through board().addAutoPlan, and records it in planned.json as
  * { kind: "plan", parent, at, machine }. NEVER throws. Order, each step failing closed with a fixed word and nothing ledgered:
  * the ledger gates; the parent read again from the board (getTask) and checked by the same rules (splitCandidate) and not split in the last
- * 7 days; the board writes the task; its id has the board's shape and is not in the ledger; the task is READ BACK and must have the exact title,
+ * ever; the board writes the task; its id has the board's shape and is not in the ledger; the task is READ BACK and must have the exact title,
  * this worker's own label, the owner's account and status open. Returns { ok: true, id } or { ok: false, why }.
  */
 export async function fileAutoPlan({ home, machine, input, cfg, board, clock = Date.now, log: logIt = () => {} }) {
@@ -464,7 +464,7 @@ export async function fileAutoPlan({ home, machine, input, cfg, board, clock = D
     const cw = await board();
     // The rows the choice came from may be old or cut: read the parent again and require the same things of it.
     let fresh = null; try { fresh = await cw.getTask(input.id); } catch { fresh = null; }
-    if (!fresh || fresh.id !== input.id || !splitCandidate(fresh, cfg) || selectSplitInput([fresh], cfg, ledger, new Date(clock()), AUTO_PLAN.splitDays)?.id !== input.id) return no('parent no longer eligible');
+    if (!fresh || fresh.id !== input.id || !splitCandidate(fresh, cfg) || selectSplitInput([fresh], cfg, ledger)?.id !== input.id) return no('parent no longer eligible');
     let id;
     try { id = await cw.addAutoPlan({ machine, parentId: fresh.id, parentTitle: fresh.title, parentDetails: fresh.details, employer: mentionsEmployer }); } catch (e) { return no(`board write failed: ${String(e?.message).slice(0, 60)}`); }
     if (typeof id !== 'string' || !CHILD_ID.test(id) || Object.hasOwn(ledger, id)) return no('the board named no new task');
@@ -472,7 +472,12 @@ export async function fileAutoPlan({ home, machine, input, cfg, board, clock = D
     const want = `[EXEC] [PLAN] split ${fresh.id}`;
     if (!seen || seen.id !== id || seen.title !== want || !AUTO_PLAN_TITLE.test(seen.title) || String(seen.via || '').trim().toLowerCase() !== WORKER_VIA[machine] || seen.by !== 'you' || seen.status !== 'open') return no('plan not verified');
     ledger[id] = { kind: 'plan', parent: fresh.id, at: new Date(clock()).toISOString(), machine };
-    try { writePlanned(home, ledger); } catch (e) { return no(`ledger write failed: ${whyOf(e)}`); }
+    try { writePlanned(home, ledger); } catch (e) {
+      // The task exists on the board but cannot be trusted or counted. Blocked here by the worker itself (existing blockTask, fixed words), so an
+      // open orphan does not hold the trigger for ever (looksLikeAutoPlan ignores a blocked task).
+      try { await cw.blockTask(id, 'plan could not be recorded'); log('IDLE_PLAN_ORPHAN_BLOCKED', { plan: id }); } catch { log('IDLE_PLAN_ORPHAN_BLOCK_FAILED', { plan: id }); }
+      return no(`ledger write failed: ${whyOf(e)}`);
+    }
     log('IDLE_PLAN_CREATED', { plan: id, parent: fresh.id });
     return { ok: true, id };
   } catch (e) { return no(`error: ${String(e?.message).slice(0, 60)}`); }

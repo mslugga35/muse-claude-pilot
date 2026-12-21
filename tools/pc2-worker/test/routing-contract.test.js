@@ -64,7 +64,7 @@ test('ROUTING-CONTRACT.md section 7 (automatic plan): in the plan ledger it runs
   assert.ok(ex.some((e) => !e.plan && /session/.test(e.via) && e.expect === 'exec'), 'a plain plan from a council session still runs (plans are plain exec tasks)');
   // the contract text names every limit the code enforces
   const doc = fs.readFileSync(DOC, 'utf8');
-  for (const word of ['NEEDS-SPLIT:', 'Acceptance:', '2 checks in a row', '60 minutes', '4 auto-plans per PC', '7 days', 'PLAN_TOOLS', '6000']) assert.ok(doc.includes(word), word);
+  for (const word of ['NEEDS-SPLIT:', 'Acceptance:', '2 checks in a row', '60 minutes', '4 auto-plans per PC', 'split once, ever', 'PLAN_TOOLS', '3000', 'unsafe instruction', 'plan tools not restricted', 'delete `planned.json`']) assert.ok(doc.includes(word), word);
 });
 
 test('with a separate exec key (not installed today), the exec name is the route and the worker label is not', () => {

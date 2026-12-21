@@ -521,8 +521,9 @@ test('F4: Unicode format and tag characters are refused in a title and removed f
 });
 
 test('F5: links and @-mentions are removed from the details as in the exec summary; F2: the PLANNED-BY line says the details are untrusted', async () => {
-  const p = plannedTask({ title: good.title, details: 'Read https://example.com/a?b=1 and www.example.org then mail bob@example.com about `x`.\nAcceptance: x' });
-  assert.equal(p.details, "Read [link removed] and [link removed] then mail bob at example.com about 'x'.\nAcceptance: x");
+  assert.equal(plannedTask({ title: good.title, details: 'Read https://example.com/a?b=1 and www.example.org.\nAcceptance: x' }).why, 'unsafe instruction', 'F1c: a child naming a site is refused before any cleaning matters');
+  const p = plannedTask({ title: good.title, details: 'Mail bob@host about `x`.\nAcceptance: x' });
+  assert.equal(p.details, "Mail bob at host about 'x'.\nAcceptance: x");
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const w = [];
   cw.fixedWrite = async (n, a) => { w.push(a); return 'Task #def456 added'; };
   await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, ...good, employer: NOEMP });
