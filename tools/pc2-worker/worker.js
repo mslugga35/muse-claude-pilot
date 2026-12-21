@@ -15,7 +15,7 @@ import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
 import { runTests } from './suite-client.js';
-import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, writeExecOutbox } from './exec-broker.js';
+import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, writeExecOutbox, plannedIds } from './exec-broker.js';
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
@@ -79,7 +79,9 @@ function loadCfg(home, profile, env = process.env) {
   // Which name an [EXEC] task must carry (lib.js isExecTarget): the exec name only when its own key is loaded. From the environment only;
   // config.json cannot set it (the key-name guard above refuses "execKey").
   const execKey = !!(exec && env.CROSSWALK_EXEC_KEY);
-  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec, execKey };
+  // The children this worker's own fixed code filed from its plans (exec-broker.js planChildren), read from planned.json on every check, so
+  // before every selection. Missing = none; unreadable = none, logged (never a crash). Set after the config spread, so config.json cannot supply it.
+  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec, execKey, plannedIds: plannedIds(home, (e, d) => log(home, e, d)) };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
