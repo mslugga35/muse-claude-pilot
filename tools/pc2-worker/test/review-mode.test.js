@@ -27,7 +27,9 @@ test('the tool list grants no edit, write or general shell permission', () => {
   assert.equal(a[a.indexOf('--permission-mode') + 1], 'default');
   assert.deepEqual(a[a.indexOf('--tools') + 1].split(','), ['Read', 'Glob', 'Grep', 'Bash', 'ToolSearch']);
   const allowed = a[a.indexOf('--allowedTools') + 1].split(',');
-  assert.deepEqual(allowed, ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__post',
+  assert.deepEqual(allowed, ['mcp__crosswalk__tasks', 'mcp__crosswalk__tasks_assign_and_check_off_work',
+    'mcp__crosswalk__read', 'mcp__crosswalk__read_messages_notes_and_calendar',
+    'mcp__crosswalk__post', 'mcp__crosswalk__post_a_message_or_note',
     'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`]);
 });
 
