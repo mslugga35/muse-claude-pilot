@@ -40,10 +40,12 @@ writeFileSync(harness, [
   "$mark = 'if ($env:MARK) { Add-Content -LiteralPath $env:MARK -Value x }'",
   "if ($env:QUSER_BLOCK) { $script:GateQueryUser = [scriptblock]::Create($mark + \"`n\" + $env:QUSER_BLOCK) }",
   "if ($env:EVENTS_BLOCK) { $script:GateOwnerLogons = [scriptblock]::Create('param($Since)' + \"`n\" + $mark + \"`n\" + $env:EVENTS_BLOCK) }",
+  "if ($env:HIVE_BLOCK -eq 'REAL') { } elseif ($env:HIVE_BLOCK) { $script:GateOwnerHive = [scriptblock]::Create($env:HIVE_BLOCK) } else { $script:GateOwnerHive = { @('.DEFAULT') } }",
   '$p = @{}',
   "if ($env:OWNER_SID) { $p.OwnerSid = $env:OWNER_SID }",
   "if ($env:MAX_ABS) { $p.MaxAbsentHours = [double]$env:MAX_ABS }",
   'Get-WorkerGateVerdict $env:ST @p',
+  'if ($env:SHOW_PATH) { "PATH=$script:GateLastPath" }',
 ].join('\r\n'));
 
 const HDR = ' USERNAME              SESSIONNAME        ID  STATE   IDLE TIME  LOGON TIME';
@@ -214,6 +216,34 @@ test('orch1221-A13: Get-GateLineNamesOwner: whole-name match only, case-insensit
 });
 
 test('orch1221-A14: end to end with the REAL quser and event log: a stale status is accepted for an account with no session and no logon (the built-in Guest)', { skip: skip || (GUEST ? false : 'no built-in Guest account') }, () => {
-  const g = run(st(okStatus(-5)), { sid: GUEST });
+  const g = run(st(okStatus(-5)), { sid: GUEST, env: { HIVE_BLOCK: 'REAL' } });
   assert.equal(g, 'OK', `real lookups, owner = Guest: ${g}`);
+});
+
+// ORCH-1221 follow-up: the owner's user hive must not be loaded (HKEY_USERS\<sid>, <sid>_Classes), and the path taken is exposed.
+const runH = (status, { hive, ...o } = {}) => run(status, { ...o, env: { ...(o.env || {}), HIVE_BLOCK: hive || '', SHOW_PATH: '1' } });
+const pathOf = (out) => out.split(/\r?\n/).map((s) => s.trim());
+
+test('orch1221-A15: a loaded owner hive (HKEY_USERS\\<sid> or <sid>_Classes) BLOCKS even when quser and the event log say absent; other hives do not', { skip }, () => {
+  const s = st(okStatus(-5)); const base = { q: NOBODY, e: NO_EVENTS };
+  assert.deepEqual(pathOf(runH(s, { ...base, hive: "'.DEFAULT','S-1-5-18','" + OTHER_SID + "'" })), ['OK', 'PATH=owner-absent']);
+  assert.deepEqual(pathOf(runH(s, { ...base, hive: "'.DEFAULT'" })), ['OK', 'PATH=owner-absent']);
+  assert.match(runH(s, { ...base, hive: `'${ME}'` }), /^BLOCKED status is stale and the owner profile is loaded \(checked /);
+  assert.match(runH(s, { ...base, hive: `'${ME.toLowerCase()}_Classes'` }), /^BLOCKED status is stale and the owner profile is loaded/);
+  assert.match(runH(s, { ...base, hive: `'${ME}_Classes'` }), /^BLOCKED status is stale and the owner profile is loaded/);
+  assert.match(runH(s, { ...base, hive: "throw 'denied'" }), /^BLOCKED status is stale and owner presence unknown: /);
+});
+
+test('orch1221-A16: GateLastPath is fresh for a fresh status, owner-absent only when the exception was used, and the real HKEY_USERS lookup lists names', { skip }, () => {
+  assert.deepEqual(pathOf(runH(st(okStatus(-1)), { q: "throw 'x'", e: "throw 'x'", hive: "throw 'x'" })), ['OK', 'PATH=fresh']);
+  assert.ok(pathOf(runH(st(okStatus(-5)), { q: NOBODY, e: NO_EVENTS, hive: "'.DEFAULT'" }))[1] === 'PATH=owner-absent');
+  assert.ok(!pathOf(runH(st(okStatus(-5)), { sid: '', q: NOBODY, e: NO_EVENTS })).includes('PATH=owner-absent'), 'no SID, no exception');
+  const f = join(root, 'hive.ps1'); writeFileSync(f, ". $env:GATE\r\n$n = @(& $script:GateOwnerHive)\r\n'N=' + $n.Count + ' sys=' + ($n -contains 'S-1-5-18')");
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', env: { ...process.env, GATE: gate } });
+  assert.match(r.stdout, /N=\d+ sys=True/, r.stdout + r.stderr);
+});
+
+test('orch1221-A17: run-worker.ps1 logs GATE_OWNER_ABSENT when it passes the gate on the owner-absent path (and not otherwise)', { skip }, () => {
+  const t = readFileSync(join(dir, 'run-worker.ps1'), 'utf8');
+  assert.match(t, /GateLastPath -eq 'owner-absent'[\s\S]{0,300}GATE_OWNER_ABSENT/);
 });

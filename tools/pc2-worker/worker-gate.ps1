@@ -15,7 +15,7 @@
 # appear that the status does not list; the one window left is between the last hourly check and the shutdown, the same 1 h
 # residual the hourly check already accepts. Assumptions: (1) no owner scheduled task runs as Password, S4U or Batch on this
 # machine (those run with no session); (2) the worker account, a batch logon, can run quser.exe and read the System log (its ACL
-# grants read to S-1-5-3 BATCH). Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
+# grants read to S-1-5-3 BATCH). The owner's registry hive must also be unloaded (HKEY_USERS\<sid>, <sid>_Classes). Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
 
 # The two outside lookups of the exception. These are the real calls; tests replace the variables (no Add-Type, nothing written).
 # quser runs as a child process, not "& quser 2>&1": under $ErrorActionPreference = 'Stop' (run-worker.ps1) PowerShell 5.1 throws on
@@ -43,6 +43,12 @@ $script:GateOwnerLogons = {
     if ($ev.Properties.Count -ge 2) { "$($ev.Properties[1].Value)" } else { '?' }
   }
 }
+
+# Names of the loaded registry hives under HKEY_USERS (a user's hive is loaded while that user has a session or a process running
+# with a loaded profile). Throws on any error.
+$script:GateOwnerHive = { [Microsoft.Win32.Registry]::Users.GetSubKeyNames() }
+# Set by Get-WorkerGateVerdict for the caller's log: 'fresh' (status within the age limit) or 'owner-absent' (the exception was used).
+$script:GateLastPath = ''
 
 # Does one line of quser output belong to the account $Name? Yes when the line (after an optional leading '>') starts with the name
 # followed by whitespace or the end (case-insensitive; this also covers names with spaces), or when its first token is a long name
@@ -87,6 +93,9 @@ function Get-GateOwnerBlock([string]$OwnerSid, [datetime]$CheckedAtUtc) {
     if ("$s" -ieq $sid.Value) { return 'there was an owner logon since checkedAt' }
     if ("$s" -notmatch '^S-1-\d') { return 'owner presence unknown: a logon event has no readable SID' }
   }
+  # (d) the owner's user hive is not loaded (HKEY_USERS\<sid> and <sid>_Classes): a second, independent "no owner process" signal.
+  try { $hives = @(& $script:GateOwnerHive) } catch { return "owner presence unknown: HKEY_USERS could not be read ($($_.Exception.GetType().Name))" }
+  foreach ($h in $hives) { if ("$h" -ieq $sid.Value -or "$h" -ieq "$($sid.Value)_Classes") { return 'the owner profile is loaded' } }
   return ''
 }
 
@@ -113,6 +122,7 @@ function Get-GateProbe([string]$Path, [ValidateSet('Read', 'Write', 'List')][str
 
 # Returns 'OK' or 'BLOCKED <reason>'. -OwnerSid switches on the owner-absent exception for a stale status (see the header).
 function Get-WorkerGateVerdict([string]$StatusPath, [datetime]$NowUtc = [datetime]::UtcNow, [double]$MaxAgeHours = 3, [string]$OwnerSid = '', [double]$MaxAbsentHours = 72) {
+  $script:GateLastPath = ''
   if (-not $StatusPath) { return 'BLOCKED no status path configured' }
   try { $raw = [IO.File]::ReadAllText($StatusPath) } catch { return 'BLOCKED status file missing or unreadable' }
   try { $st = $raw | ConvertFrom-Json } catch { return 'BLOCKED status file is not valid JSON' }
@@ -127,8 +137,10 @@ function Get-WorkerGateVerdict([string]$StatusPath, [datetime]$NowUtc = [datetim
     if ($ageHours -gt $MaxAbsentHours) { return "BLOCKED status is stale and older than the $MaxAbsentHours h owner-absent limit $detail" }
     $why = Get-GateOwnerBlock $OwnerSid $when
     if ($why) { return "BLOCKED status is stale and $why $detail" }
+    $script:GateLastPath = 'owner-absent'
     # No owner session, none since checkedAt, not too old: fall through to the same structure checks and worker probes as a fresh status.
   }
+  if (-not $script:GateLastPath) { $script:GateLastPath = 'fresh' }
   if ($null -eq $st.cacheFiles -or $null -eq $st.guards) { return 'BLOCKED status lists no cacheFiles/guards' }
   foreach ($g in @($st.guards)) {
     $r = Get-GateProbe "$g" 'List'

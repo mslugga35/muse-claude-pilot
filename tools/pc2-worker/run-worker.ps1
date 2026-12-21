@@ -35,6 +35,10 @@ try {
       Add-Content -Path (Join-Path $home_ 'worker.log') -Value (@{ ts = (Get-Date).ToUniversalTime().ToString('o'); event = 'GATE_BLOCKED'; reason = "$verdict" } | ConvertTo-Json -Compress)
       exit 3
     }
+    if ($script:GateLastPath -eq 'owner-absent') {
+      New-Item -ItemType Directory -Force -Path $home_ | Out-Null
+      Add-Content -Path (Join-Path $home_ 'worker.log') -Value (@{ ts = (Get-Date).ToUniversalTime().ToString('o'); event = 'GATE_OWNER_ABSENT'; reason = 'stale status accepted: owner has no session' } | ConvertTo-Json -Compress)
+    }
   }
   $own = Join-Path $home_ 'creds'
   if (Test-Path (Join-Path $own 'crosswalk-key.bin')) {
