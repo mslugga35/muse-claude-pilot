@@ -13,8 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { SAFE, tool, looksSecret, publishResults, windowsBadName } from './dev-run.js';
-import { forbiddenPath, taskScope, parseOutbox } from './isolation.js';
-import { isPlan } from './lib.js';
+import { forbiddenPath, taskScope, parseOutbox, mentionsEmployer } from './isolation.js';
+import { isPlan, WORKER_VIA } from './lib.js';
 import { plannedTask } from '../wake-poller/lib.js';
 
 export const EXEC_STATUSES = Object.freeze(['DONE', 'BLOCKED', 'FAILED', 'TIMED_OUT', 'ERROR']);
@@ -392,16 +392,21 @@ export async function planChildren({ home, machine, taskId, task, checked, board
     let cw = null;
     for (const [index, item] of items.entries()) {
       const skip = (why) => log('EXEC_PLAN_ITEM_REFUSED', { taskId, index, why });
-      const p = plannedTask(item);
+      const p = plannedTask(item, mentionsEmployer);
       if (!p.ok) { skip(p.why); continue; }
       if (count((e) => e.planId === taskId) >= PLAN_LIMITS.perPlan) { skip('plan cap reached'); continue; }
       if (count((e) => e.machine === machine && e.at.startsWith(today)) >= PLAN_LIMITS.perDay) { skip('daily cap reached'); continue; }
       let id;
       try {
         cw ||= await board();
-        id = await cw.addPlannedTask({ machine, planId: taskId, title: p.title, details: p.details });
+        id = await cw.addPlannedTask({ machine, planId: taskId, title: p.title, details: p.details, employer: mentionsEmployer });
       } catch (e) { log('EXEC_PLAN_FAILED', { taskId, index, error: String(e?.message).slice(0, 80) }); break; }
       if (typeof id !== 'string' || !CHILD_ID.test(id) || Object.hasOwn(ledger, id)) { log('EXEC_PLAN_FAILED', { taskId, index, error: 'the board named no new task' }); break; }
+      // The board's reply text alone is not enough: read the task back and require what was sent, made by this worker for the owner's account, open.
+      let seen = null; try { seen = await cw.getTask(id); } catch { seen = null; }
+      if (!seen || seen.id !== id || seen.title !== p.title || String(seen.via || '').trim().toLowerCase() !== WORKER_VIA[machine] || seen.by !== 'you' || seen.status !== 'open') {
+        log('EXEC_PLAN_FAILED', { taskId, index, error: 'child not verified' }); break;
+      }
       ledger[id] = { planId: taskId, at: new Date(clock()).toISOString(), machine };
       try { writePlanned(home, ledger); } catch (e) { log('EXEC_PLAN_LEDGER_FAILED', { taskId, index, child: id, error: whyOf(e) }); break; }
       created.push(id);

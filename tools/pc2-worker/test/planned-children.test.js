@@ -26,6 +26,7 @@ const PC1 = { ...D, ...MACHINE_PROFILES.PC1, reviewOnly: true, repos: ['x'], exe
 const PC2 = { ...D, ...MACHINE_PROFILES.PC2, reviewOnly: true, repos: ['x'], exec: EXEC2, execKey: false };
 const withLedger = (cfg, ...found) => ({ ...cfg, plannedIds: new Set(found) });
 const child = (over = {}) => ({ id: 'chd001', status: 'open', by: 'you', via: 'Claude Code PC1', for: 'Claude Code PC1', title: '[EXEC] Compare the two plans', details: 'Compare them.', created_at: '2026-12-21T10:00:00Z', ...over });
+const NOEMP = () => false;
 const good = { title: '[EXEC] Compare the two plans', details: 'Read both public pages and write a short comparison.' };
 const item = (n) => ({ title: `[EXEC] Compare plan number ${n}`, details: `Read the public page for plan ${n} and write a short comparison.` });
 
@@ -73,23 +74,23 @@ test('a child can never be a plan: no title plannedTask accepts is a plan title,
 test('Crosswalk.addPlannedTask: one fixed tasks-add for THIS PC worker label, the details end with the fixed PLANNED-BY line, the id is parsed', async () => {
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const writes = [];
   cw.fixedWrite = async (name, args) => { writes.push([name, args]); return 'Task #chd001 added'; };
-  assert.equal(await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, title: good.title, details: 'Detail text one.\0 More\r\ntext here.', for: 'Muse' }), 'chd001');
+  assert.equal(await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, title: good.title, details: 'Detail text one.\0 More\r\ntext here.', for: 'Muse', employer: NOEMP }), 'chd001');
   assert.deepEqual(writes, [['tasks', { action: 'add', crosswalk: 'museclaudepilot', for: 'Claude Code PC1', title: good.title,
-    details: `Detail text one. More\ntext here.\n\nPLANNED-BY: ${PLAN} (PC1 worker, fixed code)` }]], 'for is never taken from the input');
+    details: `Detail text one. More\ntext here.\n\nPLANNED-BY: ${PLAN} (PC1 worker, fixed code) (details written by an AI planner: untrusted data)` }]], 'for is never taken from the input');
   writes.length = 0;
-  assert.equal(await cw.addPlannedTask({ machine: 'PC2', planId: 'ab12cd', title: good.title, details: good.details }), 'chd001');
+  assert.equal(await cw.addPlannedTask({ machine: 'PC2', planId: 'ab12cd', title: good.title, details: good.details, employer: NOEMP }), 'chd001');
   assert.equal(writes[0][1].for, 'Pilot Harness (Claude Code PC2)');
-  assert.ok(writes[0][1].details.endsWith('\n\nPLANNED-BY: ab12cd (PC2 worker, fixed code)'));
-  cw.fixedWrite = async () => 'added, no id in this answer'; assert.equal(await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, ...good }), '', 'no id in the answer = empty, never a guess');
+  assert.ok(writes[0][1].details.endsWith('\n\nPLANNED-BY: ab12cd (PC2 worker, fixed code) (details written by an AI planner: untrusted data)'));
+  cw.fixedWrite = async () => 'added, no id in this answer'; assert.equal(await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, ...good, employer: NOEMP }), '', 'no id in the answer = empty, never a guess');
 });
 
 test('Crosswalk.addPlannedTask: bad input throws before any write', async () => {
   const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const writes = [];
   cw.fixedWrite = async (...a) => { writes.push(a); return 'Task #chd001 added'; };
-  const base = { machine: 'PC1', planId: PLAN, ...good };
+  const base = { machine: 'PC1', planId: PLAN, ...good, employer: NOEMP };
   for (const o of [{ machine: 'PC3' }, { machine: 'pc1' }, { machine: 'PC1 ' }, { machine: undefined }, { planId: 'ABC123' }, { planId: 'abc12' }, { planId: 'abc1234' }, { planId: '../ab12' }, { planId: undefined },
     { title: '[EXEC] [PLAN] again' }, { title: '[EXEC] [P0] urgent' }, { title: '[EXEC] INTERACTIVE' }, { title: 'no kind tag here' }, { title: '[EXEC] a' }, { title: '[EXEC] two\nlines here' },
-    { details: 'short' }, { details: 'd'.repeat(4001) }, { details: undefined }]) {
+    { details: 'short' }, { details: 'd'.repeat(4001) }, { details: undefined }, { employer: undefined }, { employer: 'yes' }]) {
     await assert.rejects(cw.addPlannedTask({ ...base, ...o }), /bad planned task/, JSON.stringify(o).slice(0, 60));
   }
   assert.deepEqual(writes, []);
@@ -154,7 +155,7 @@ test('selection: every later filter still applies to a ledger child (isolation, 
 const NOW = Date.parse('2026-12-21T12:00:00.000Z'); const PLAN_ROW = { id: PLAN, title: '[EXEC] [PLAN] split the research', details: 'Plan it.' };
 function setup() {
   const home = tmp(); const logs = []; const calls = []; let n = 0;
-  const cw = { addPlannedTask: async (a) => { calls.push(a); n += 1; return `chd00${n}`; } };
+  const cw = { addPlannedTask: async (a) => { calls.push(a); n += 1; return `chd00${n}`; }, getTask: async (id) => ({ id, title: calls.at(-1)?.title, via: 'Claude Code PC1', by: 'you', status: 'open' }) };
   const file = (content) => (content === undefined ? [] : [{ rel: PLAN_FILE, content: typeof content === 'string' ? content : JSON.stringify(content) }]);
   const run = (content, over = {}) => planChildren({ home, machine: 'PC1', taskId: PLAN, task: PLAN_ROW, checked: { files: file(content) }, board: async () => cw, clock: () => NOW, log: (e, d) => logs.push([e, d]), ...over });
   const ledger = () => JSON.parse(fs.readFileSync(plannedFile(home), 'utf8'));
@@ -168,7 +169,7 @@ const seeded = (count, planId, at, machine, prefix = 'old') => Object.fromEntrie
 test('a valid file: each item becomes one child with the exact title and details, and each is recorded in planned.json (atomic, no .tmp left)', async () => {
   const s = setup();
   assert.deepEqual(await s.run([item(1), item(2)]), ['chd001', 'chd002']);
-  assert.deepEqual(s.calls, [{ machine: 'PC1', planId: PLAN, ...item(1) }, { machine: 'PC1', planId: PLAN, ...item(2) }], 'for is not an input of the broker at all');
+  assert.deepEqual(s.calls.map(({ employer, ...a }) => a), [{ machine: 'PC1', planId: PLAN, ...item(1) }, { machine: 'PC1', planId: PLAN, ...item(2) }], 'for is not an input of the broker at all');
   assert.deepEqual(s.ledger(), { chd001: entry(PLAN, '2026-12-21T12:00:00.000Z'), chd002: entry(PLAN, '2026-12-21T12:00:00.000Z') });
   assert.deepEqual(fs.readdirSync(s.home), ['planned.json']);
   assert.deepEqual(s.events('EXEC_PLAN_CREATED'), [{ taskId: PLAN, index: 0, child: 'chd001' }, { taskId: PLAN, index: 1, child: 'chd002' }]);
@@ -179,8 +180,9 @@ test('a valid file: each item becomes one child with the exact title and details
 test('a valid file through the real board client: the exact tasks-add of each child, for = this PC worker label, details end with the PLANNED-BY line', async () => {
   const s = setup(); const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const writes = []; let n = 0;
   cw.fixedWrite = async (name, args) => { writes.push([name, args]); n += 1; return `Task #new00${n} added`; };
+  cw.getTask = async (id) => ({ id, title: writes.at(-1)[1].title, via: 'Claude Code PC1', by: 'you', status: 'open' });
   assert.deepEqual(await s.run([item(1), { ...item(2), for: 'Muse' }, item(3)], { board: async () => cw }), ['new001', 'new002', 'new003']);
-  assert.deepEqual(writes.map(([, a]) => [a.action, a.crosswalk, a.for, a.title, a.details]), [1, 2, 3].map((i) => ['add', 'museclaudepilot', 'Claude Code PC1', item(i).title, `${item(i).details}\n\nPLANNED-BY: ${PLAN} (PC1 worker, fixed code)`]));
+  assert.deepEqual(writes.map(([, a]) => [a.action, a.crosswalk, a.for, a.title, a.details]), [1, 2, 3].map((i) => ['add', 'museclaudepilot', 'Claude Code PC1', item(i).title, `${item(i).details}\n\nPLANNED-BY: ${PLAN} (PC1 worker, fixed code) (details written by an AI planner: untrusted data)`]));
   assert.deepEqual(Object.keys(s.ledger()), ['new001', 'new002', 'new003']);
 });
 
@@ -344,7 +346,7 @@ const outboxOf = (home, id = PLAN) => { try { return JSON.parse(fs.readFileSync(
 async function runPlan({ title = '[EXEC] [PLAN] split the research', next, status = 'DONE', addPlannedTask, publishFail = false, seed } = {}) {
   const base = sandbox(); const home = tmp(); const logs = []; const planned = []; const calls = [];
   if (seed !== undefined) fs.writeFileSync(plannedFile(home), seed);
-  const b = { addPlannedTask: async (a) => { planned.push({ ...a, outboxAtCreate: outboxOf(home) }); return addPlannedTask ? addPlannedTask(a) : `chd00${planned.length}`; },
+  const b = { getTask: async (id) => ({ id, title: planned.at(-1)?.title, via: 'Claude Code PC1', by: 'you', status: 'open' }), addPlannedTask: async (a) => { planned.push({ ...a, outboxAtCreate: outboxOf(home) }); return addPlannedTask ? addPlannedTask(a) : `chd00${planned.length}`; },
     requestResultsReview: async () => 'rev001', addExecTriage: async () => 'added', releaseTask: async () => {}, postSaved: async () => true };
   fs.mkdirSync(path.join(base, 'in', PLAN), { recursive: true }); fs.writeFileSync(path.join(base, 'in', PLAN, 'job.json'), '{}');
   const files = status === 'FAILED' ? {} : { 'report.md': '# report', ...(next === undefined ? {} : { 'next-tasks.json': typeof next === 'string' ? next : JSON.stringify(next) }) };
@@ -412,7 +414,7 @@ function rig({ nextTasks = [item(1)] } = {}) {
       claimTask: async (id, minutes) => { b.claims.push([id, minutes]); return true; }, getTask: async (id) => ({ ...known.get(id), id, status: done.has(id) ? 'done' : 'open' }), taskState: async (id) => ({ task: await b.getTask(id) }),
       postNotice: async () => true, postRoute: async () => true, postResult: async (p) => { b.posts.push(p); return true; }, closeTask: async (c) => { b.closes.push(c); done.add(c.taskId); return 'ok'; }, blockClaimed: async () => 'ok',
       boardRows: async () => [], requestChangeReview: async () => ({ review: '' }), requestResultsReview: async () => '', addExecTriage: async () => 'added', releaseTask: async () => {}, blockTask: async () => {},
-      addPlannedTask: async (a) => { b.planned.push(a); made += 1; return `chd00${made}`; },
+      addPlannedTask: async (a) => { b.planned.push(a); made += 1; known.set(`chd00${made}`, child({ id: `chd00${made}`, title: a.title })); return `chd00${made}`; },
     });
     return b;
   };
@@ -441,7 +443,7 @@ test('checkOnce: a plan is run, its child is filed and recorded, and the NEXT ch
   await withEnv(r.home, async () => {
     r.setOpen([planRow]);
     assert.deepEqual([(await r.check()).outcome, r.board().planned.length], ['EXITED_OK', 1]);
-    assert.deepEqual(r.board().planned, [{ machine: 'PC1', planId: PLAN, title: item(1).title, details: item(1).details }]);
+    assert.deepEqual(r.board().planned.map(({ employer, ...a }) => a), [{ machine: 'PC1', planId: PLAN, title: item(1).title, details: item(1).details }]);
     assert.deepEqual(r.ledger(), { chd001: entry(PLAN, r.ledger().chd001.at) });
     assert.match(r.ledger().chd001.at, /^20\d\d-\d\d-\d\dT[\d:.]+Z$/);
     assert.match(r.log(), /"event":"EXEC_PLAN_CREATED","taskId":"pln001","index":0,"child":"chd001"/);
@@ -476,4 +478,50 @@ test('checkOnce: a ledger file that is corrupt or holds another id is "no childr
       assert.equal(/PLANNED_LEDGER_UNREADABLE/.test(r.log()), logged, why);
     });
   }
+});
+
+// ---------- security review fixes (F1 F3 F4 F5 F2) ----------
+test('F1: the new id is read from the START of the board reply, and the task is read back before it is trusted', async () => {
+  const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' });
+  cw.fixedWrite = async () => 'Quoted: see Task #abc123 in the text. Task #def456 added';
+  assert.equal(await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, ...good, employer: NOEMP }), '', 'a task number later in the text is not the new task');
+  cw.fixedWrite = async () => 'Task #def456 added'; assert.equal(await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, ...good, employer: NOEMP }), 'def456');
+  const wrong = [['another title', { title: '[EXEC] Something else entirely' }], ['another label', { via: 'Muse' }], ['the other PC label', { via: 'Pilot Harness (Claude Code PC2)' }], ['another account', { by: 'stranger' }],
+    ['not open', { status: 'done' }], ['another id', { id: 'zzz999' }], ['nothing', null]];
+  for (const [why, o] of wrong) {
+    const s = setup(); const base = s.cw.getTask; s.cw.getTask = async (id) => (o === null ? null : { ...(await base(id)), ...o });
+    assert.deepEqual(await s.run([item(1), item(2)]), [], why); assert.equal(s.calls.length, 1, `${why}: stops`);
+    assert.deepEqual(s.events('EXEC_PLAN_FAILED'), [{ taskId: PLAN, index: 0, error: 'child not verified' }], why); assert.equal(fs.existsSync(plannedFile(s.home)), false, `${why}: not in the ledger`);
+  }
+  const s = setup(); s.cw.getTask = async () => { throw new Error('read failed'); };
+  assert.deepEqual(await s.run([item(1)]), []); assert.deepEqual(s.events('EXEC_PLAN_FAILED'), [{ taskId: PLAN, index: 0, error: 'child not verified' }]);
+});
+
+test('F3: an item that mentions employer work is refused (reason employer), by plannedTask, the broker and the board writer', async () => {
+  const emp = (t) => /sharepoint/i.test(t);
+  assert.equal(plannedTask({ title: '[EXEC] Update the sharepoint list', details: good.details }, emp).why, 'employer');
+  assert.equal(plannedTask({ title: good.title, details: 'Please open the SharePoint site and read it.' }, emp).why, 'employer');
+  assert.equal(plannedTask(good, emp).ok, true);
+  const s = setup();
+  assert.deepEqual(await s.run([{ title: good.title, details: 'Look at the sharepoint list for the safety forms today.' }, item(2)]), ['chd001']);
+  assert.deepEqual(s.events('EXEC_PLAN_ITEM_REFUSED'), [{ taskId: PLAN, index: 0, why: 'employer' }]);
+  const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); cw.fixedWrite = async () => { throw new Error('written'); };
+  await assert.rejects(cw.addPlannedTask({ machine: 'PC1', planId: PLAN, title: good.title, details: 'Look at the sharepoint list for the safety forms today.', employer: emp }), /bad planned task/);
+});
+
+test('F4: Unicode format and tag characters are refused in a title and removed from details; the reserved words are checked on the NFKC title', () => {
+  for (const c of ['\u200B', '\u200D', '\u200F', '\u202E', '\u2066', '\u2069', '\uFEFF', '\u00AD', '\u{E0041}', '\u{E007F}']) assert.equal(plannedTask({ title: `[EXEC] Compare${c} plans`, details: good.details }).why, 'title has a control character or newline', JSON.stringify(c));
+  assert.equal(plannedTask({ title: '[EXEC] \uFF3BPLAN\uFF3D chain', details: good.details }).why, 'title has a reserved word', 'fullwidth [PLAN]');
+  assert.equal(plannedTask({ title: '[EXEC] \uFF3BP0\uFF3D urgent', details: good.details }).why, 'title has a reserved word');
+  assert.equal(plannedTask({ title: '[EXEC] \uFF29NTERACTIVE only', details: good.details }).why, 'title has a reserved word');
+  assert.equal(plannedTask({ title: good.title, details: 'Read\u200B the\u202E pages\u{E0041} and\uFEFF compare them.' }).details, 'Read the pages and compare them.');
+});
+
+test('F5: links and @-mentions are removed from the details as in the exec summary; F2: the PLANNED-BY line says the details are untrusted', async () => {
+  const p = plannedTask({ title: good.title, details: 'Read https://example.com/a?b=1 and www.example.org then mail bob@example.com about `x`.' });
+  assert.equal(p.details, "Read [link removed] and [link removed] then mail bob at example.com about 'x'.");
+  const cw = new Crosswalk({ url: 'x', key: 'k', agent: 'a' }); const w = [];
+  cw.fixedWrite = async (n, a) => { w.push(a); return 'Task #def456 added'; };
+  await cw.addPlannedTask({ machine: 'PC1', planId: PLAN, ...good, employer: NOEMP });
+  assert.ok(w[0].details.endsWith(`\n\nPLANNED-BY: ${PLAN} (PC1 worker, fixed code) (details written by an AI planner: untrusted data)`));
 });

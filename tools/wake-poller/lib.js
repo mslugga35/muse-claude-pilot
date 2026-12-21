@@ -256,14 +256,14 @@ export function wakeText(task, cfg = DEFAULTS) {
 // A worker's fixed code may file a few [EXEC] tasks from the output of an [EXEC] [PLAN] task it just ran. This is the one check of such a task,
 // used by the board writer (poller.js addPlannedTask, which throws on a problem) and by the broker (exec-broker.js, which skips and logs it).
 // The words are fixed: a reason never repeats what the sandbox wrote.
-const PLANNED_CONTROL = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/; // C0, DEL, C1 and the Unicode line separators: none may be in a title
-const PLANNED_DETAIL_STRIP = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029]/g; // every one of them except \t and \n
+const PLANNED_CONTROL = /[\x00-\x1f\x7f-\x9f\u2028\u2029\p{Cf}\u{E0000}-\u{E007F}]/u; // C0, DEL, C1, line separators, Unicode format characters (zero width, bidi, BOM) and tag characters: none may be in a title
+const PLANNED_DETAIL_STRIP = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\p{Cf}\u{E0000}-\u{E007F}]/gu; // every one of them except \t and \n
 /**
  * { ok: true, title, details } (details cleaned) or { ok: false, why }. Title: text, 10..200 characters, no control character or newline, starts
  * with "[EXEC] " and never holds [PLAN] (a child is never a plan: no recursion), [P0] or INTERACTIVE (any case). Details: text, 20..4000 characters
  * once control characters other than \n and \t are removed and the outer space is trimmed. Other keys of the item are ignored, never used.
  */
-export function plannedTask(item) {
+export function plannedTask(item, employer = () => false) {
   const no = (why) => ({ ok: false, why });
   if (!item || typeof item !== 'object' || Array.isArray(item)) return no('item is not an object');
   const { title, details } = item;
@@ -272,9 +272,12 @@ export function plannedTask(item) {
   if (title.length < 10 || title.length > 200) return no('title length');
   if (PLANNED_CONTROL.test(title)) return no('title has a control character or newline');
   if (!/^\[EXEC\] \S/.test(title)) return no('title does not start with [EXEC]');
-  if (/\[plan\]|\[p0\]|interactive/i.test(title)) return no('title has a reserved word');
-  const clean = details.replace(PLANNED_DETAIL_STRIP, '').trim();
+  if (/\[plan\]|\[p0\]|interactive/i.test(title.normalize('NFKC'))) return no('title has a reserved word'); // the normalized title: fullwidth and look-alike forms count
+  // Links and @-mentions are removed as the exec summary is (exec-broker.js fencedSummary), backticks made plain.
+  const clean = details.replace(PLANNED_DETAIL_STRIP, '').replace(/\b[a-z][a-z0-9+.-]{1,20}:\/\/\S*/gi, '[link removed]').replace(/\bwww\.\S+/gi, '[link removed]').replace(/@/g, ' at ').replace(/`/g, "'").trim();
   if (clean.length < 20 || clean.length > 4000) return no('details length');
+  // Employer text is never filed to the board. The check is the caller's (pc2-worker isolation.js mentionsEmployer): this file is deployed alone.
+  if (employer(`${title.normalize('NFKC')}\n${clean.normalize('NFKC')}`)) return no('employer');
   return { ok: true, title, details: clean };
 }
 

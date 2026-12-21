@@ -345,12 +345,13 @@ export class Crosswalk {
    * `for` is this PC's own worker label from the fixed table below, never from the item. The details end with one fixed line that names the
    * plan. Returns the new task id (as requestResultsReview), '' when the board's answer carried none. Bad input throws before any write.
    */
-  async addPlannedTask({ machine, planId, title, details }) {
-    const p = plannedTask({ title, details });
+  async addPlannedTask({ machine, planId, title, details, employer }) {
+    if (typeof employer !== 'function') throw new Error('bad planned task'); // the employer check is required, never skipped by leaving it out
+    const p = plannedTask({ title, details }, employer);
     if (!/^PC[12]$/.test(machine) || !/^[a-z0-9]{6}$/.test(planId) || !p.ok) throw new Error('bad planned task');
     const add = await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: PLANNED_FOR[machine], title: p.title,
-      details: `${p.details}\n\nPLANNED-BY: ${planId} (${machine} worker, fixed code)` });
-    return (/Task #([a-z0-9]{6})/.exec(add) || [])[1] || '';
+      details: `${p.details}\n\nPLANNED-BY: ${planId} (${machine} worker, fixed code) (details written by an AI planner: untrusted data)` });
+    return (/^Task #([a-z0-9]{6})/.exec(add) || [])[1] || '';
   }
   /** The change is saved, but its own tests did not pass: the task stays open, with the link. Fixed words only. */
   async blockChange({ taskId, repo, sha, tests }) {
