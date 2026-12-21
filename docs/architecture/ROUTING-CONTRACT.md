@@ -101,18 +101,28 @@ A worker can turn its own planning work into more exec tasks, without a person i
 - **After the plan ends DONE** and its results are published, the worker's fixed code (not the AI) files one task for each valid item:
   - `for` is this PC's own worker label. It is never taken from the item.
   - The title must start with `[EXEC] `, be 10 to 200 characters on one line, and never hold `[PLAN]`, `[P0]` or `INTERACTIVE` (any case). So a child is never a plan: no chain of plans.
-  - The details are 20 to 4000 characters (control characters removed). The worker adds one last line: `PLANNED-BY: <plan id> (<PC> worker, fixed code)`.
+  - The details are 20 to 4000 characters (control characters, links and @-mentions removed) and hold a line that starts exactly `Acceptance:` (how to tell the child is done); an item without it is skipped (`no acceptance line`). A child says WHAT to research or produce, never HOW: details that hold a URL or `www.`, an IPv4 address, a name ending in a common top-level domain (`.sh .md .py .js .json` are file names and are allowed), `curl`, `wget`, `iwr`, `iex`, `Invoke-WebRequest`, `Invoke-Expression`, `Start-Process`, `base64`, a pipe into `sh` or `bash`, or `powershell -e` are skipped (`unsafe instruction`). The worker injects no fixed network note into children, so nothing is exempt. The worker adds one last line: `PLANNED-BY: <plan id> (<PC> worker, fixed code)`.
   - A bad file creates nothing. A bad item is skipped. Both are logged (`EXEC_PLAN_REFUSED`, `EXEC_PLAN_ITEM_REFUSED`). A problem here never changes the result of the plan task.
-- **Caps:** 3 children per plan, 12 per PC per UTC day, counted from the worker's own ledger `planned.json` before each task is filed.
+- **Caps:** 3 children per plan, 12 children per PC per UTC day, counted from the worker's own ledger `planned.json` before each task is filed. Every child records `parent`: the task that was split (the plan's own id for a plan filed by hand, the split task for an automatic plan).
 - **Trust:** the worker takes only trusted tasks, so a plan it ran was trusted. A child is trusted only because THIS worker's fixed code filed it and wrote its id in `planned.json`. The worker takes a task whose sender label is its own only when ALL hold: its own label, the owner's account, an `[EXEC]` title without `[PLAN]`, and its id in its ledger.
   - A label alone proves nothing, because any session of the owner's account can write any label.
   - A task made by anyone else, or by the other PC's worker, is not in the ledger and stays refused `SENDER`.
   - Every later filter still applies to a child: claims, employer isolation, `INTERACTIVE SESSION ONLY`, repository rules, attempts.
 - **Dispatch:** nobody files a planned child by hand. A plan that should not file children simply writes no `next-tasks.json`.
+- **Automatic plan (idle trigger):** when this worker's checks end `ALL_WAITING_ON_OTHERS` or `NO_HARNESS_TASKS` on 2 checks in a row, fixed code (never a model) may file ONE plan for its own worker. A task becomes the input by carrying a line that starts exactly `NEEDS-SPLIT:` in its details (the text after it is the author's hint). All must hold:
+  - The usage/billing gate would allow a run, the board read is complete, the sandbox is healthy, and no auto-plan of this PC is open (any open task with the title below under this worker's label counts).
+  - At least 60 minutes since this PC's last auto-plan (15 after a failed try); at most 4 auto-plans per PC per UTC day; the day's 12 children not used up; a parent is split once, ever (any ledger entry that names it as `parent` ends it).
+  - The input is the OLDEST open task that is: made by the owner's account (`by` is exactly `you`) under one of the trusted labels (Muse, lilSlug (Muse), owner, mpmmorales, Claude; NOT a council session label and never a worker label), not employer text, not `INTERACTIVE SESSION ONLY`, not itself a plan, addressed to this PC's worker label or to nobody. It is read again from the board right before it is used.
+  - Nothing eligible = nothing happens (`IDLE_NO_SPLIT_INPUT`, logged at most once an hour).
+  - The title is exactly `[EXEC] [PLAN] split <parent id>`, `for` is this PC's own worker label, the instructions are fixed words, and the parent's title and details are cleaned (control and format characters, links, @-mentions) and fenced as untrusted data, 6000 characters at most. The planner gets only the parent's title and its NEEDS-SPLIT section (the hint line and what follows it, 3000 characters); lines that look like the fence (dashes, `END PARENT`) are replaced by a neutral marker. The task is read back from the board (exact title, this worker's label, the owner's account, open) before it is recorded as `{ "kind": "plan", "parent": "<parent id>", "at": "...", "machine": "..." }` in `planned.json`.
+  - **Orphans:** if the board wrote the plan but `planned.json` could not be written, the worker blocks that task itself (fixed note); a blocked auto-plan does not hold the trigger.
+  - **Trust:** such a plan is taken only when its title has exactly that shape, its label is this worker's own, the sender is the owner's account AND its id is in the ledger with kind `plan` (`isAutoPlan`). Any other `[EXEC] [PLAN] ...` task is a plain plan from whoever sent it.
+  - **No web:** every plan run (any `[EXEC] [PLAN]` title, automatic or not) gets only Read, Glob, Grep, Edit and Write: no shell and no web (`job.plan`, `exec-runner.js` `PLAN_TOOLS`). Its only deliverable is `next-tasks.json`. The runner also reads Claude's `init` event for a plan job: a tool outside that set, no tool list or any MCP server kills the run, which ends ERROR `plan tools not restricted`.
+  - **Rollback:** code from before this change reads a `kind: "plan"` ledger entry as malformed and then trusts nothing from `planned.json` (fail closed). On a rollback, delete `planned.json`. Every `[EXEC] [PLAN]` task now runs without shell or web.
 
 ## Executable examples
 Each line: PC, `for`, title, sender label, expected verdict on that PC: `exec` | `review` | `dev` | a refusal reason. Parsed by the test.
-An optional sixth column `ledger` says the task's id is in that worker's `planned.json` (section 7).
+An optional sixth column says the task's id is in that worker's `planned.json` (section 7): `ledger` = filed as a planned child, `plan` = filed as an automatic plan (kind `plan`).
 
 ```routing-examples
 PC1 | Claude Code PC1 | [EXEC] Research Netcup VPS specs and terms from public pages | Muse | exec
@@ -138,5 +148,11 @@ PC1 | Claude Code PC1 | [EXEC] Compare the Netcup VPS plans from public pages | 
 PC1 | Claude Code PC1 | [EXEC] Compare the Netcup VPS plans from public pages | Pilot Harness (Claude Code PC2) | SENDER | ledger
 PC1 | Claude Code PC1 | [EXEC] [PLAN] Split the research again | Claude Code PC1 | SENDER | ledger
 PC1 | Claude Code PC1 | [EXEC] update the sharepoint list | Claude Code PC1 | EMPLOYER | ledger
+PC1 | Claude Code PC1 | [EXEC] [PLAN] split abc123 | Claude Code PC1 | exec | plan
+PC2 | Pilot Harness (Claude Code PC2) | [EXEC] [PLAN] split abc123 | Pilot Harness (Claude Code PC2) | exec | plan
+PC1 | Claude Code PC1 | [EXEC] [PLAN] split abc123 | Claude Code PC1 | SENDER
+PC1 | Claude Code PC1 | [EXEC] [PLAN] split abc123 | Pilot Harness (Claude Code PC2) | SENDER | plan
+PC1 | Claude Code PC1 | [EXEC] [PLAN] split the research | Claude Code PC1 | SENDER | plan
+PC1 | Claude Code PC1 | [EXEC] [PLAN] split abc123 | Claude Code PC1 session 0123abcd (interactive) | exec
 ```
 (`none` = the task is not addressed to this PC's worker at all: neither taken nor reported by it.)

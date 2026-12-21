@@ -18,7 +18,7 @@ broker read), work\ (sandbox only). Config: the admin-only config.json gains `"e
 
 ## Job (broker → sandbox): in\<id>\
 - `job.json` (written as job.tmp, then renamed): `{ "taskId": "<6 a-z0-9>", "nonce": "<32 hex>", "title": "...", "details": "...", "repo": "<listed repo or ''>",
-  "limitMinutes": 45, "budgetUsd": 5, "createdAt": "<ISO>" }`. title/details are the board text, untrusted.
+  "plan": <true for an [EXEC] [PLAN] task, else false>, "limitMinutes": 45, "budgetUsd": 5, "createdAt": "<ISO>" }`. title/details are the board text, untrusted. `plan: true` makes the runner start claude with only Read, Glob, Grep, Edit and Write (no shell, no web) and check its init event; the runner also treats a `[EXEC] [PLAN]` title as a plan when the field is missing.
 - `src\` (only when the task names exactly one listed repo): the broker's fresh shallow copy, files only (git checkout-index), no .git, no credentials.
 
 ## Result (sandbox → broker): out\<id>\ then out\<id>.json LAST (written .tmp, then renamed)
