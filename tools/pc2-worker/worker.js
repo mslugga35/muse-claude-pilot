@@ -11,7 +11,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Crosswalk, acquireLock, ownerDead } from '../wake-poller/poller.js';
-import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget, outboxBlock, parseOutbox, OUTBOX_MAX_BYTES } from './isolation.js';
+import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget, outboxBlock, parseOutbox, OUTBOX_MAX_BYTES, BOARD_TOOLS } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
 import { runTests } from './suite-client.js';
@@ -824,7 +824,7 @@ export function finishedTasks(text) {
     if (!l.includes('crosswalk__tasks') && !l.includes('tool_result')) continue;
     let o; try { o = JSON.parse(l); } catch { continue; }
     for (const c of Array.isArray(o.message?.content) ? o.message.content : []) {
-      if (c.type === 'tool_use' && /crosswalk__tasks$/.test(c.name) && c.input?.action === 'done') calls.set(c.id, { task: c.input.id, ok: false });
+      if (c.type === 'tool_use' && /crosswalk__tasks(_assign_and_check_off_work)?$/.test(c.name) && c.input?.action === 'done') calls.set(c.id, { task: c.input.id, ok: false });
       if (c.type === 'tool_result' && calls.has(c.tool_use_id) && !c.is_error) calls.get(c.tool_use_id).ok = true;
     }
   }
@@ -969,7 +969,7 @@ export function writeIsolationSettings(home, taskId = '', devRoot = '', repo = '
  */
 export const reviewReader = reviewReaderPath;
 export function reviewToolArgs(outbox = false) {
-  const allowed = ['mcp__crosswalk__tasks', 'mcp__crosswalk__read', 'mcp__crosswalk__post',
+  const allowed = [...BOARD_TOOLS.tasks, ...BOARD_TOOLS.read, ...BOARD_TOOLS.post,
     'Bash(gh pr view *)', 'Bash(gh pr diff *)', 'Bash(gh pr checks *)', `Bash(node ${reviewReader()} *)`];
   // Write only for the result file: guard.js refuses every other path (isolation.js sameOutboxFile), so this grant cannot reach any other file.
   if (outbox) allowed.push('Write');
