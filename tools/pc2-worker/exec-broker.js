@@ -8,14 +8,16 @@
 // this PC's own worker (planChildren). Each child is recorded in planned.json in the worker home: at most 3 per plan, 12 per PC per UTC day. That
 // ledger is the only thing that makes a child trusted (lib.js isPlannedChild). A child is never a PLAN itself. A problem with the plan output is
 // logged and skipped: it never changes the outcome of the task that wrote it.
+// Automatic plans (D3): when the worker is idle, fixed code may file ONE "[EXEC] [PLAN] split <id>" task for a board task whose author wrote a
+// NEEDS-SPLIT: line (fileAutoPlan). It is recorded in the same ledger with kind "plan"; plan jobs get no network-capable tool (job.plan, exec-runner.js).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { SAFE, tool, looksSecret, publishResults, windowsBadName } from './dev-run.js';
 import { forbiddenPath, taskScope, parseOutbox, mentionsEmployer } from './isolation.js';
-import { isPlan, WORKER_VIA } from './lib.js';
-import { plannedTask } from '../wake-poller/lib.js';
+import { isPlan, WORKER_VIA, splitCandidate, selectSplitInput, AUTO_PLAN } from './lib.js';
+import { plannedTask, AUTO_PLAN_TITLE } from '../wake-poller/lib.js';
 
 export const EXEC_STATUSES = Object.freeze(['DONE', 'BLOCKED', 'FAILED', 'TIMED_OUT', 'ERROR']);
 export const TEXT_EXT = Object.freeze(['.md', '.txt', '.json', '.csv', '.log', '.html', '.js', '.ts', '.py', '.ps1', '.sh', '.yml', '.yaml', '.xml', '.sql', '.css']);
@@ -77,7 +79,7 @@ export async function prepareExec({ home, workDir, base, taskId, task, repos, ma
   // M3: what out\<id>.json was when this job was written (null = absent). That file is the sandbox's leftover, not an answer: as long as it
   // is still the same file (ino, mtime), it is never read or judged, even when it is unsafe (a link left there would else end the next job).
   const pre = resultSnapshot(path.join(base, 'out', `${taskId}.json`));
-  const job = { taskId, nonce, title, details, repo, limitMinutes: Math.min(exec.limitMinutes, EXEC_MAX_MINUTES), budgetUsd: exec.budgetUsd, createdAt: new Date(jobAt).toISOString() };
+  const job = { taskId, nonce, title, details, repo, plan: isPlan(task), limitMinutes: Math.min(exec.limitMinutes, EXEC_MAX_MINUTES), budgetUsd: exec.budgetUsd, createdAt: new Date(jobAt).toISOString() };
   fs.writeFileSync(path.join(dir, 'job.tmp'), JSON.stringify(job));
   fs.renameSync(path.join(dir, 'job.tmp'), path.join(dir, 'job.json'));
   writeProgress(home, taskId, 'job written', new Date(jobAt), { jobAt: new Date(jobAt).toISOString() });
@@ -341,9 +343,17 @@ export const PLAN_LIMITS = Object.freeze({ file: 16 * 1024, items: 3, perPlan: 3
 export const plannedFile = (home) => path.join(home, 'planned.json');
 const CHILD_ID = /^[a-z0-9]{6}$/;
 const LEDGER_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
-const ledgerEntryOk = (id, e) => CHILD_ID.test(id) && !!e && typeof e === 'object' && !Array.isArray(e) && CHILD_ID.test(e.planId) && LEDGER_AT.test(e.at) && /^PC\d{1,2}$/.test(e.machine);
+// Two kinds of entry. A child (no kind, or "child"): { planId, at, machine, parent? }. An automatic plan (D3): { kind: "plan", parent, at, machine }.
+// Older ledgers hold only children without kind or parent; they stay valid. Any other kind, or a missing or malformed field, is malformed.
+const ledgerEntryOk = (id, e) => {
+  if (!CHILD_ID.test(id) || !e || typeof e !== 'object' || Array.isArray(e) || !LEDGER_AT.test(e.at) || !/^PC\d{1,2}$/.test(e.machine)) return false;
+  if (e.kind === 'plan') return CHILD_ID.test(e.parent);
+  if (e.kind !== undefined && e.kind !== 'child') return false;
+  return CHILD_ID.test(e.planId) && (e.parent === undefined || CHILD_ID.test(e.parent));
+};
+const isPlanEntry = (e) => e?.kind === 'plan';
 /**
- * planned.json: { "<child task id>": { planId, at, machine } }. { ledger } when it is missing (= empty) or whole; { ledger: {}, bad } when it
+ * planned.json: { "<task id>": { planId, at, machine, parent? } | { kind: "plan", parent, at, machine } }. { ledger } when it is missing (= empty) or whole; { ledger: {}, bad } when it
  * cannot be read or any entry is malformed. A ledger that cannot be trusted is never partly used: no child is trusted from it, and no new
  * child is filed on top of it (the caps could not be counted).
  */
@@ -355,11 +365,15 @@ export function readPlanned(home) {
   if (!j || typeof j !== 'object' || Array.isArray(j) || !Object.entries(j).every(([id, e]) => ledgerEntryOk(id, e))) return { ledger: {}, bad: 'malformed' };
   return { ledger: j };
 }
-/** The child ids this worker filed (lib.js cfg.plannedIds). Missing = empty; unreadable = empty and logged, never a crash. */
+/** The child ids this worker filed (lib.js cfg.plannedIds). Missing = empty; unreadable = empty and logged, never a crash. Automatic plans are not children. */
 export function plannedIds(home, log = () => {}) {
   const r = readPlanned(home);
   if (r.bad) log('PLANNED_LEDGER_UNREADABLE', { why: r.bad });
-  return new Set(Object.keys(r.ledger));
+  return new Set(Object.entries(r.ledger).filter(([, e]) => !isPlanEntry(e)).map(([id]) => id));
+}
+/** The ids of the automatic plans this worker filed (lib.js cfg.autoPlanIds): entries of kind "plan". Same failure rules as plannedIds (logged once there, silent here). */
+export function autoPlanIds(home) {
+  return new Set(Object.entries(readPlanned(home).ledger).filter(([, e]) => isPlanEntry(e)).map(([id]) => id));
 }
 function writePlanned(home, ledger) {
   const f = plannedFile(home); fs.mkdirSync(home, { recursive: true });
@@ -388,14 +402,16 @@ export async function planChildren({ home, machine, taskId, task, checked, board
     const { ledger, bad } = readPlanned(home);
     if (bad) return refuse(`ledger ${bad}`);
     const today = new Date(clock()).toISOString().slice(0, 10);
+    // The task this plan split: the input of an automatic plan (its ledger entry names it), else the plan itself. Recorded on every child.
+    const parent = isPlanEntry(ledger[taskId]) ? ledger[taskId].parent : taskId;
     const count = (pred) => Object.values(ledger).filter(pred).length;
     let cw = null;
     for (const [index, item] of items.entries()) {
       const skip = (why) => log('EXEC_PLAN_ITEM_REFUSED', { taskId, index, why });
       const p = plannedTask(item, mentionsEmployer);
       if (!p.ok) { skip(p.why); continue; }
-      if (count((e) => e.planId === taskId) >= PLAN_LIMITS.perPlan) { skip('plan cap reached'); continue; }
-      if (count((e) => e.machine === machine && e.at.startsWith(today)) >= PLAN_LIMITS.perDay) { skip('daily cap reached'); continue; }
+      if (count((e) => !isPlanEntry(e) && e.planId === taskId) >= PLAN_LIMITS.perPlan) { skip('plan cap reached'); continue; }
+      if (count((e) => !isPlanEntry(e) && e.machine === machine && e.at.startsWith(today)) >= PLAN_LIMITS.perDay) { skip('daily cap reached'); continue; } // plans are counted apart (AUTO_PLAN.perDay)
       let id;
       try {
         cw ||= await board();
@@ -407,13 +423,59 @@ export async function planChildren({ home, machine, taskId, task, checked, board
       if (!seen || seen.id !== id || seen.title !== p.title || String(seen.via || '').trim().toLowerCase() !== WORKER_VIA[machine] || seen.by !== 'you' || seen.status !== 'open') {
         log('EXEC_PLAN_FAILED', { taskId, index, error: 'child not verified' }); break;
       }
-      ledger[id] = { planId: taskId, at: new Date(clock()).toISOString(), machine };
+      ledger[id] = { planId: taskId, parent, at: new Date(clock()).toISOString(), machine };
       try { writePlanned(home, ledger); } catch (e) { log('EXEC_PLAN_LEDGER_FAILED', { taskId, index, child: id, error: whyOf(e) }); break; }
       created.push(id);
       log('EXEC_PLAN_CREATED', { taskId, index, child: id });
     }
   } catch (e) { log('EXEC_PLAN_FAILED', { taskId, error: String(e?.message).slice(0, 80) }); }
   return created;
+}
+
+/**
+ * Idle-trigger gates that come from the ledger (D3), in the order they are checked. { ok: true, ledger } or { ok: false, why } with a fixed word.
+ * Counted per UTC day from planned.json, as the child caps are: at most AUTO_PLAN.perDay plans for this PC, and the day's children
+ * (PLAN_LIMITS.perDay) not used up (a plan whose children could not be filed would be wasted).
+ */
+export function autoPlanLedgerGate({ home, machine, now = Date.now() }) {
+  const { ledger, bad } = readPlanned(home);
+  if (bad) return { ok: false, why: `ledger ${bad}` };
+  const today = new Date(now).toISOString().slice(0, 10);
+  const mine = Object.values(ledger).filter((e) => e.machine === machine && e.at.startsWith(today));
+  if (mine.filter(isPlanEntry).length >= AUTO_PLAN.perDay) return { ok: false, why: 'daily plan cap reached' };
+  if (mine.filter((e) => !isPlanEntry(e)).length >= PLAN_LIMITS.perDay) return { ok: false, why: 'daily child cap reached' };
+  return { ok: true, ledger };
+}
+/**
+ * D3: files ONE automatic plan for `input` (a row chosen by selectSplitInput) through board().addAutoPlan, and records it in planned.json as
+ * { kind: "plan", parent, at, machine }. NEVER throws. Order, each step failing closed with a fixed word and nothing ledgered:
+ * the ledger gates; the parent read again from the board (getTask) and checked by the same rules (splitCandidate) and not split in the last
+ * 7 days; the board writes the task; its id has the board's shape and is not in the ledger; the task is READ BACK and must have the exact title,
+ * this worker's own label, the owner's account and status open. Returns { ok: true, id } or { ok: false, why }.
+ */
+export async function fileAutoPlan({ home, machine, input, cfg, board, clock = Date.now, log: logIt = () => {} }) {
+  const log = (e, d) => { try { logIt(e, d); } catch { /* a failing log line changes nothing */ } };
+  const no = (why) => { log('IDLE_PLAN_REFUSED', { parent: String(input?.id || '').slice(0, 6), why }); return { ok: false, why }; };
+  try {
+    if (!/^PC[12]$/.test(machine) || !input || !CHILD_ID.test(String(input.id))) return no('bad input');
+    const gate = autoPlanLedgerGate({ home, machine, now: clock() });
+    if (!gate.ok) return no(gate.why);
+    const { ledger } = gate;
+    const cw = await board();
+    // The rows the choice came from may be old or cut: read the parent again and require the same things of it.
+    let fresh = null; try { fresh = await cw.getTask(input.id); } catch { fresh = null; }
+    if (!fresh || fresh.id !== input.id || !splitCandidate(fresh, cfg) || selectSplitInput([fresh], cfg, ledger, new Date(clock()), AUTO_PLAN.splitDays)?.id !== input.id) return no('parent no longer eligible');
+    let id;
+    try { id = await cw.addAutoPlan({ machine, parentId: fresh.id, parentTitle: fresh.title, parentDetails: fresh.details, employer: mentionsEmployer }); } catch (e) { return no(`board write failed: ${String(e?.message).slice(0, 60)}`); }
+    if (typeof id !== 'string' || !CHILD_ID.test(id) || Object.hasOwn(ledger, id)) return no('the board named no new task');
+    let seen = null; try { seen = await cw.getTask(id); } catch { seen = null; }
+    const want = `[EXEC] [PLAN] split ${fresh.id}`;
+    if (!seen || seen.id !== id || seen.title !== want || !AUTO_PLAN_TITLE.test(seen.title) || String(seen.via || '').trim().toLowerCase() !== WORKER_VIA[machine] || seen.by !== 'you' || seen.status !== 'open') return no('plan not verified');
+    ledger[id] = { kind: 'plan', parent: fresh.id, at: new Date(clock()).toISOString(), machine };
+    try { writePlanned(home, ledger); } catch (e) { return no(`ledger write failed: ${whyOf(e)}`); }
+    log('IDLE_PLAN_CREATED', { plan: id, parent: fresh.id });
+    return { ok: true, id };
+  } catch (e) { return no(`error: ${String(e?.message).slice(0, 60)}`); }
 }
 
 /** The sandbox task's state (schtasks /Query /FO LIST /V): 'Running' when any Status line says so, else the first state, '' when unknown. */

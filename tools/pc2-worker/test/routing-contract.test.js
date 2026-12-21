@@ -20,12 +20,12 @@ function examples() {
   assert.ok(block, 'ROUTING-CONTRACT.md has a routing-examples block');
   return block[1].split(/\r?\n/).filter((l) => l.trim()).map((l) => {
     const [pc, forName, title, via, expect, ledger] = l.split('|').map((x) => x.trim());
-    return { pc, forName, title, via, expect, ledger: ledger === 'ledger', line: l }; // optional 6th column "ledger": the task's id is in this worker's planned.json (D2)
+    return { pc, forName, title, via, expect, ledger: ledger === 'ledger', plan: ledger === 'plan', line: l }; // optional 6th column: the task's id is in this worker's planned.json, as a child ("ledger", D2) or as an automatic plan ("plan", D3)
   });
 }
 
-function verdict({ pc, forName, title, via, ledger }) {
-  const cfg = ledger ? { ...CFG[pc], plannedIds: new Set(['ex1234']) } : CFG[pc];
+function verdict({ pc, forName, title, via, ledger, plan }) {
+  const cfg = ledger ? { ...CFG[pc], plannedIds: new Set(['ex1234']) } : plan ? { ...CFG[pc], autoPlanIds: new Set(['ex1234']) } : CFG[pc];
   const row = { id: 'ex1234', status: 'open', by: 'you', via, for: forName, title, details: 'details', created_at: '2026-12-19T10:00:00Z' };
   if (harnessTasks([row], cfg).length) return isExecTask(row, cfg) ? 'exec' : taskScope(row, cfg.repos)?.kind;
   const r = refusedTasks([row], cfg)[0];
@@ -53,6 +53,18 @@ test('ROUTING-CONTRACT.md section 7 (planned children): the examples keep both s
   assert.ok(ex.some((e) => e.ledger && /\[PLAN\]/.test(e.title) && e.expect === 'SENDER'), 'a child that is a plan is refused even in the ledger');
   assert.ok(ex.some((e) => e.ledger && e.pc === 'PC1' && /PC2/.test(e.via) && e.expect === 'SENDER'), 'the other PC worker label is refused even in the ledger');
   assert.ok(ex.some((e) => !e.ledger && /\[PLAN\]/.test(e.title) && e.expect === 'exec'), 'a plan itself is a plain exec task');
+});
+
+test('ROUTING-CONTRACT.md section 7 (automatic plan): in the plan ledger it runs; the same title without the ledger, as another PC, with another title shape, or by a non-owner label does not', () => {
+  const ex = examples().filter((e) => /^\[EXEC\] \[PLAN\] split [a-z0-9]{6}$/.test(e.title));
+  for (const pc of ['PC1', 'PC2']) assert.ok(ex.some((e) => e.pc === pc && e.plan && e.expect === 'exec'), `${pc}: an automatic plan that runs`);
+  assert.ok(ex.some((e) => !e.plan && e.via === e.forName && e.expect === 'SENDER'), 'the same title with this worker label but no ledger is refused');
+  assert.ok(ex.some((e) => e.plan && e.pc === 'PC1' && /PC2/.test(e.via) && e.expect === 'SENDER'), 'the other PC label is refused even in the plan ledger');
+  assert.ok(examples().some((e) => e.plan && /^\[EXEC\] \[PLAN\] split the research$/.test(e.title) && e.expect === 'SENDER'), 'another title shape is not an automatic plan, even in the plan ledger');
+  assert.ok(ex.some((e) => !e.plan && /session/.test(e.via) && e.expect === 'exec'), 'a plain plan from a council session still runs (plans are plain exec tasks)');
+  // the contract text names every limit the code enforces
+  const doc = fs.readFileSync(DOC, 'utf8');
+  for (const word of ['NEEDS-SPLIT:', 'Acceptance:', '2 checks in a row', '60 minutes', '4 auto-plans per PC', '7 days', 'PLAN_TOOLS', '6000']) assert.ok(doc.includes(word), word);
 });
 
 test('with a separate exec key (not installed today), the exec name is the route and the worker label is not', () => {

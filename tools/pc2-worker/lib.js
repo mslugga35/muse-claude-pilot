@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { isEmployerTask, parseDevTask, reviewAllowed, taskScope } from './isolation.js';
 // PC2 worker: pure decision logic (no I/O), so every rule is unit-tested.
 // The worker starts ONE headless Claude Code run for ONE open board task assigned to the harness, under hard caps.
-import { inWakeWindow, wallClock, parseWhen, DEFAULTS as POLLER } from '../wake-poller/lib.js';
+import { inWakeWindow, wallClock, parseWhen, AUTO_PLAN_TITLE, DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { NAMES, isOurs, matchName, isExecName } from './names.js';
 
 // Machine profiles (owner 2026-12-01). Fixed at INSTALL time (profile.json written by install-worker.ps1 next to worker.js),
@@ -129,7 +129,7 @@ export function circuitState(state, now, cfg = WORKER_DEFAULTS) {
 function refusalReason(t, cfg) {
   if (isEmployerTask(t)) return 'EMPLOYER';
   const by = cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase());
-  const via = cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t) || isPlannedChild(t, cfg);
+  const via = cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isPeerReview(t, cfg) || isSessionTask(t) || isPlannedChild(t, cfg) || isAutoPlan(t, cfg);
   if (!by || !via) return 'SENDER';
   if (interactiveOnly(t)) return 'INTERACTIVE_ONLY';
   // An [EXEC] task already says what it needs: say why the exec role did not take it, never "title it [EXEC]" (NEEDS_EXEC).
@@ -182,6 +182,52 @@ export function isPlannedChild(t, cfg = WORKER_DEFAULTS) {
     && String(t.via || '').trim().toLowerCase() === own && cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())
     && /^\s*\[EXEC\]\s/.test(title) && !/\[PLAN\]/i.test(title);
 }
+/**
+ * An automatic plan (D3): the task this worker's own fixed code filed when it was idle (exec-broker.js fileAutoPlan), to split a board task whose
+ * author asked for it. Trusted like a planned child, and for the same reason: only the ledger proves it (cfg.autoPlanIds = the ids planned.json
+ * records with kind "plan"). ALL must hold: the exact title "[EXEC] [PLAN] split <id>", via = this worker's own label, a trusted account, and the
+ * id in the plan ledger. A label alone proves nothing; any other "[EXEC] [PLAN] ..." title is a plain plan from a trusted sender, never this.
+ */
+export function isAutoPlan(t, cfg = WORKER_DEFAULTS) {
+  const own = WORKER_VIA[cfg.machine];
+  return !!own && cfg.autoPlanIds instanceof Set && typeof t?.id === 'string' && cfg.autoPlanIds.has(t.id)
+    && String(t.via || '').trim().toLowerCase() === own && cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())
+    && typeof t?.title === 'string' && AUTO_PLAN_TITLE.test(t.title);
+}
+/** Is this the open auto-plan shape for this PC (title and own label), whether or not the ledger knows it? Used to count an open one: a task that looks like one blocks a second. */
+export const looksLikeAutoPlan = (t, cfg = WORKER_DEFAULTS) => !!t && t.status === 'open' && typeof t.title === 'string' && AUTO_PLAN_TITLE.test(t.title) && String(t.via || '').trim().toLowerCase() === WORKER_VIA[cfg.machine];
+export const SPLIT_MARKER = /^NEEDS-SPLIT:/m;
+/**
+ * Can this board task be the input of an automatic plan? (Everything but "not split already" and "oldest first", which need the ledger.)
+ * Open; made by a trusted account under a trusted label or a council session label (the trust filter's own rule), never a worker label (a worker
+ * may not feed itself); not employer text; not interactive-only; not itself a plan; addressed to this PC's worker label or to nobody; and its
+ * details hold a line that starts exactly "NEEDS-SPLIT:".
+ */
+export function splitCandidate(t, cfg = WORKER_DEFAULTS) {
+  if (!t || t.status !== 'open' || typeof t.id !== 'string' || !/^[a-z0-9]{6}$/.test(t.id) || RESERVED_IDS.has(t.id.toLowerCase())) return false;
+  const via = String(t.via || '').trim().toLowerCase();
+  if (!cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())) return false;
+  if (Object.values(WORKER_VIA).includes(via)) return false; // a worker label proves nothing, and a worker never feeds itself
+  if (!(cfg.trustedVia.includes(via) || isSessionTask(t))) return false;
+  if (isEmployerTask(t) || interactiveOnly(t) || isPlan(t) || typeof t.title !== 'string' || typeof t.details !== 'string') return false;
+  if (!(isUnassigned(t) || (typeof t.for === 'string' && t.for.trim().toLowerCase() === WORKER_VIA[cfg.machine]))) return false;
+  return SPLIT_MARKER.test(t.details);
+}
+/**
+ * The ONE input of the next automatic plan, chosen by code: the oldest splitCandidate in these rows that no ledger entry names as `parent` within
+ * the last `days` days. ledger = planned.json as { id: entry }. null when there is none. Pure.
+ */
+export function selectSplitInput(rows, cfg, ledger = {}, now = new Date(), days = 7) {
+  const since = +now - days * 86400000;
+  const done = new Set(Object.values(ledger || {}).filter((e) => e && typeof e.parent === 'string' && Date.parse(e.at) >= since).map((e) => e.parent));
+  const pick = (rows || []).filter((t) => splitCandidate(t, cfg) && !done.has(t.id))
+    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || (a.id < b.id ? -1 : 1));
+  return pick[0] || null;
+}
+/** Idle-trigger limits (D3). The child caps (3 per plan, 12 per PC per day) stay in exec-broker.js PLAN_LIMITS. */
+export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 60, retryMinutes: 15, perDay: 4, splitDays: 7, noInputLogMinutes: 60 });
+/** The decisions that mean "nothing ready to run": the two idle outcomes of decideRun. */
+export const IDLE_REASONS = Object.freeze(['ALL_WAITING_ON_OTHERS', 'NO_HARNESS_TASKS']);
 const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];
 /**
  * The admin-only config.json "exec" object, checked, or null (= exec is off; fail closed). Every field present and sane, nothing else in it,
@@ -223,7 +269,7 @@ export function execTasks(openRows, cfg = WORKER_DEFAULTS) {
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^[a-z0-9]{6}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => isExecTask(t, cfg))
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
-    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isSessionTask(t) || isPlannedChild(t, cfg))
+    .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isSessionTask(t) || isPlannedChild(t, cfg) || isAutoPlan(t, cfg))
     .filter((t) => !interactiveOnly(t))
     .filter((t) => !isEmployerTask(t))
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));

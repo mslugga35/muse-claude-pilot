@@ -10,7 +10,7 @@ import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import {
   DEFAULTS, inWakeWindow, pilotEnded, wallClock, engineerProgress, taskCandidates, openedBlock,
-  classifyTask, decide, classifyFire, wakeText, redact, parseWhen, wakesInLastHour, plannedTask,
+  classifyTask, decide, classifyFire, wakeText, redact, parseWhen, wakesInLastHour, plannedTask, autoPlanTask,
 } from './lib.js';
 
 export function defaultHome() {
@@ -351,6 +351,18 @@ export class Crosswalk {
     if (!/^PC[12]$/.test(machine) || !/^[a-z0-9]{6}$/.test(planId) || !p.ok) throw new Error('bad planned task');
     const add = await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: PLANNED_FOR[machine], title: p.title,
       details: `${p.details}\n\nPLANNED-BY: ${planId} (${machine} worker, fixed code) (details written by an AI planner: untrusted data)` });
+    return (/^Task #([a-z0-9]{6})/.exec(add) || [])[1] || '';
+  }
+  /**
+   * D3: ONE "[EXEC] [PLAN] split <parentId>" task for the SAME PC's worker, filed by fixed code when the worker is idle (exec-broker.js fileAutoPlan).
+   * The title, the instructions and `for` are fixed here (autoPlanTask, PLANNED_FOR); the parent's title and details are cleaned and fenced as
+   * untrusted data. Returns the new task id, '' when the board's answer carried none. Bad input throws before any write.
+   */
+  async addAutoPlan({ machine, parentId, parentTitle, parentDetails, employer }) {
+    if (typeof employer !== 'function') throw new Error('bad auto plan');
+    const p = autoPlanTask({ parentId, parentTitle, parentDetails }, employer);
+    if (!/^PC[12]$/.test(machine) || !p.ok) throw new Error('bad auto plan');
+    const add = await this.fixedWrite('tasks', { action: 'add', crosswalk: 'museclaudepilot', for: PLANNED_FOR[machine], title: p.title, details: p.details });
     return (/^Task #([a-z0-9]{6})/.exec(add) || [])[1] || '';
   }
   /** The change is saved, but its own tests did not pass: the task stays open, with the link. Fixed words only. */
