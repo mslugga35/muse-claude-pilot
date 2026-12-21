@@ -131,6 +131,13 @@ test('the normal run prompt is unchanged outside reviews-only mode', () => {
   assert.doesNotMatch(runPrompt('a1'), /REVIEWS-ONLY/);
 });
 
+test('the review brief tag follows the machine, never a fixed PC', () => {
+  assert.match(runPrompt('abc123', { reviewReader: 'r.js', machine: 'PC2' }), /brief "\[HARNESS PC2\] \[REVIEW\]/);
+  assert.match(runPrompt('abc123', { reviewReader: 'r.js', machine: 'PC1' }), /brief "\[HARNESS PC1\] \[REVIEW\]/);
+  assert.match(runPrompt('abc123', { reviewReader: 'r.js' }), /brief "\[HARNESS PC2\] \[REVIEW\]/, 'default is PC2');
+  assert.match(runPrompt('abc123', { reviewReader: 'r.js', machine: 'x"; evil' }), /brief "\[HARNESS PC2\] \[REVIEW\]/, 'bad value falls back');
+});
+
 test('a task past the 100-row cap is found through a [TASK id] post, and only its own board record counts', async () => {
   const post = (brief, author = 'you') => ({ author, brief });
   assert.deepEqual(taskPointers([post('see [TASK yz2ltu] and [TASK yz2ltu]'), post('[TASK aaaaaa]', 'someone'), post('[TASK known1] [TASK BAD] task zzzzzz')], [{ id: 'known1' }]), ['yz2ltu']);
