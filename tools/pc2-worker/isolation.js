@@ -42,6 +42,19 @@ export function isEmployerTask(task) {
 
 // Reviews-only rules for a dedicated identity (owner v52). Second layer behind the run's own tool list: exact command forms and
 // exact board actions, so text planted in a pull request cannot steer the run to another task, repo, room or person.
+// The board's MCP tools, by exact name. The board server renamed them between 2026-12-20 and 2026-12-21 (tasks became
+// tasks_assign_and_check_off_work, and so on), and the old exact-name rule refused every board call of a review run
+// (e3nls0, p493kw). Both names are listed; any other name, including a future rename, stays blocked (fail closed).
+export const BOARD_TOOLS = Object.freeze({
+  tasks: Object.freeze(['mcp__crosswalk__tasks', 'mcp__crosswalk__tasks_assign_and_check_off_work']),
+  read: Object.freeze(['mcp__crosswalk__read', 'mcp__crosswalk__read_messages_notes_and_calendar']),
+  post: Object.freeze(['mcp__crosswalk__post', 'mcp__crosswalk__post_a_message_or_note']),
+});
+/** 'tasks', 'read' or 'post' for an allowed board tool name, else ''. */
+export function boardTool(tool) {
+  for (const [kind, names] of Object.entries(BOARD_TOOLS)) if (names.includes(tool)) return kind;
+  return '';
+}
 const TASK_READ = ['list', 'get', 'status'];
 const TASK_OWN = ['claim', 'done', 'block']; // never release: it drops the task's assignee
 const POST_KEYS = ['crosswalk', 'brief', 'body', 'task', 'for', 'reply_to', 'agent', 'idempotency_key', 'fyi', 'follows_write_rules'];
@@ -210,14 +223,15 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
     if (!p.ok) return `the result file is rejected: ${p.reason}. This refusal is not final: correct the file and write it again`;
   }
   if (/^(edit|write|multiedit|notebookedit)$/i.test(tool) && !outboxWrite && !editableFile(input.file_path ?? input.notebook_path, devRoot)) return 'only ordinary files in this run\'s own copy may be changed (the result file is the one other file a run may write)';
-  if (/^mcp__/i.test(tool) && !/^mcp__crosswalk__(tasks|read|post)$/.test(tool)) return 'this worker may only use board tasks, read and post';
-  if (tool === 'mcp__crosswalk__tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, block or finish its own task';
-  if (tool === 'mcp__crosswalk__post') {
+  const board = boardTool(tool);
+  if (/^mcp__/i.test(tool) && !board) return 'this worker may only use board tasks, read and post';
+  if (board === 'tasks' && !TASK_READ.includes(input.action) && !(TASK_OWN.includes(input.action) && taskId && input.id === taskId)) return 'this worker may only claim, block or finish its own task';
+  if (board === 'post') {
     const why = postBlock(input, taskId, { replyTo, self, otherIds });
     // These rules are about the form of a post, so a corrected one is welcome: runs gave finished results up after one refusal (2026-12-13).
     if (why) return `${why}. This refusal is not final: correct the post and send it again`;
   }
-  if (tool === 'mcp__crosswalk__read' && (!['all', 'new', 'search'].includes(input.action) || !['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
+  if (board === 'read' && (!['all', 'new', 'search'].includes(input.action) || !['museclaudepilot', 'museclaudepilot/tasks'].includes(input.crosswalk) || Object.keys(input).some((k) => !READ_KEYS.includes(k)))) return 'only the museclaudepilot board may be read';
   if (/^(bash|powershell)$/i.test(tool) && !(tool === 'Bash' && BASH_FORMS.some((re) => re.test(String(input.command ?? ''))))) return 'only the exact review commands are allowed';
   if (tool === 'Bash' && (!repo || String(commandRepo(input.command)).toLowerCase() !== repo.toLowerCase())) return 'a review may only read the repo its own task names';
   return null;
@@ -248,7 +262,7 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', 
   if (/isolation(-settings)?\.js(on)?|guard\.js|board-headers|[\\/]+\.claude[\\/]+settings|disableAllHooks|muse-ops-worker[\\/]+(app|isolation|config|board-mcp|creds)/i.test(blob)) return { block: true, reason: 'isolation-guard: the worker may not change its guard or settings' };
   // Only the post's free text (body), on the raw string; every other field is checked as is.
   const input = p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {};
-  const checked = tool === 'mcp__crosswalk__post' && typeof input.body === 'string' ? JSON.stringify({ ...input, body: withoutQuotedPatterns(input.body) }) + ' ' + tool : blob;
+  const checked = boardTool(tool) === 'post' && typeof input.body === 'string' ? JSON.stringify({ ...input, body: withoutQuotedPatterns(input.body) }) + ' ' + tool : blob;
   if (mentionsEmployer(checked)) return { block: true, reason: 'isolation-guard: employer-isolated (WJG/Formgen/employer or job-search). This worker never touches that work; block the task with the note "employer-isolated: owner handles directly".' };
   return { block: false };
 }
