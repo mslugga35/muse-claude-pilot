@@ -365,7 +365,7 @@ test('buildPrompt: the plan prompt says what a plan run is and may do; the ordin
   assert.ok(q.includes('summary.md') && !q.includes('planning run'));
 });
 
-const TOKEN = 'tok-ZZ9Qk2mXv81LpRw7YcHd4Ne6TbUa5Sg3';
+const TOKEN = `tok-${'x'.repeat(8)}-${'y'.repeat(8)}-${'z'.repeat(8)}`; // a fake, low-entropy value built at run time
 const rcfg = { claudePath: 'C:\\x\\claude.exe', nodePath: 'C:\\x\\node.exe', tokenFile: 'C:\\x\\tok.dpapi', gitBashPath: 'C:\\x\\bash.exe', limitMinutes: 45, budgetUsd: 5 };
 function runnerLayout(job) {
   const base = tmp(); for (const d of ['in', 'out', 'work']) fs.mkdirSync(path.join(base, d));
