@@ -27,6 +27,7 @@ that routing against what dispatchers actually write.
 | Development patch | `[DEV] mslugga35/<repo>: <what>` | a worker label, or unassigned | review role, dev run |
 | Execution | `[EXEC] <what>` | a worker label (`Claude Code PC1` / `Pilot Harness (Claude Code PC2)`) **or unassigned**. Never `Exec Worker PCn` | exec role (broker + sandbox) |
 | Urgent execution | `[EXEC] [P0] <what>` or `[P0] <what>` | as for its class | picked before routine backlog work (lane 0, shared with DEPLOY tasks, oldest first within it; a task past its daily run ceiling still yields). A running task is never interrupted |
+| Planning | `[EXEC] [PLAN] <what>` | as for its class | exec role, like any exec task. May file up to 3 `[EXEC]` children from its `next-tasks.json` (section 7) |
 | Interactive | anything with `INTERACTIVE SESSION ONLY` in UPPERCASE in the title | `Claude Code PCn (interactive)` | never a worker |
 | Owner | - | `owner` | the owner |
 | Untitled | anything else | - | **no worker** (refused `NEEDS_EXEC`) |
@@ -50,7 +51,7 @@ that routing against what dispatchers actually write.
   - `Muse` / `lilSlug (Muse)` / `Claude` / `owner` / `mpmmorales`;
   - a council session label `Claude Code PCn session <8 hex> (interactive)`;
   - for `[REVIEW]`, the other PC's worker.
-  - **Duet and a worker's own label are not trusted senders** (refused `SENDER`).
+  - **Duet and a worker's own label are not trusted senders** (refused `SENDER`). One exception: a planned child (section 7).
 - Employer or job-search work never goes on this board (refused `EMPLOYER`).
 
 ## 4. Eligible = the worker's own verdict
@@ -93,8 +94,25 @@ After creating:
 Routing changes go through code, `routing-contract.test.js` and this file in the same PR. Muse signs off on section 5, Duet challenges.
 The dispatch table Muse uses must cite this file's commit.
 
+## 7. Planned children
+A worker can turn its own planning work into more exec tasks, without a person in between.
+- **A plan** is an exec task titled `[EXEC] [PLAN] <what>` (the kind tag first, any case for `PLAN`). It runs like every exec task: same sandbox, same caps.
+- **Its output** may include a file named `next-tasks.json`: a JSON array of at most 3 objects `{ "title": "...", "details": "..." }`, 16 KB at most.
+- **After the plan ends DONE** and its results are published, the worker's fixed code (not the AI) files one task for each valid item:
+  - `for` is this PC's own worker label. It is never taken from the item.
+  - The title must start with `[EXEC] `, be 10 to 200 characters on one line, and never hold `[PLAN]`, `[P0]` or `INTERACTIVE` (any case). So a child is never a plan: no chain of plans.
+  - The details are 20 to 4000 characters (control characters removed). The worker adds one last line: `PLANNED-BY: <plan id> (<PC> worker, fixed code)`.
+  - A bad file creates nothing. A bad item is skipped. Both are logged (`EXEC_PLAN_REFUSED`, `EXEC_PLAN_ITEM_REFUSED`). A problem here never changes the result of the plan task.
+- **Caps:** 3 children per plan, 12 per PC per UTC day, counted from the worker's own ledger `planned.json` before each task is filed.
+- **Trust:** the worker takes only trusted tasks, so a plan it ran was trusted. A child is trusted only because THIS worker's fixed code filed it and wrote its id in `planned.json`. The worker takes a task whose sender label is its own only when ALL hold: its own label, the owner's account, an `[EXEC]` title without `[PLAN]`, and its id in its ledger.
+  - A label alone proves nothing, because any session of the owner's account can write any label.
+  - A task made by anyone else, or by the other PC's worker, is not in the ledger and stays refused `SENDER`.
+  - Every later filter still applies to a child: claims, employer isolation, `INTERACTIVE SESSION ONLY`, repository rules, attempts.
+- **Dispatch:** nobody files a planned child by hand. A plan that should not file children simply writes no `next-tasks.json`.
+
 ## Executable examples
 Each line: PC, `for`, title, sender label, expected verdict on that PC: `exec` | `review` | `dev` | a refusal reason. Parsed by the test.
+An optional sixth column `ledger` says the task's id is in that worker's `planned.json` (section 7).
 
 ```routing-examples
 PC1 | Claude Code PC1 | [EXEC] Research Netcup VPS specs and terms from public pages | Muse | exec
@@ -113,5 +131,12 @@ PC1 | Claude Code PC1 | [DEV] mslugga35/not-listed-repo: change it | Muse | SCOP
 PC1 | Claude Code PC1 | [EXEC] update the sharepoint list | Muse | EMPLOYER
 PC1 | Claude Code PC1 session 0123abcd (interactive) | [EXEC] anything | Muse | none
 PC1 | Pilot Harness (Claude Code PC2) | [EXEC] for the other PC | Muse | none
+PC1 | Claude Code PC1 | [EXEC] [PLAN] Split the Netcup research into small steps | Muse | exec
+PC1 | Claude Code PC1 | [EXEC] Compare the Netcup VPS plans from public pages | Claude Code PC1 | exec | ledger
+PC2 | Pilot Harness (Claude Code PC2) | [EXEC] Compare the Netcup VPS plans from public pages | Pilot Harness (Claude Code PC2) | exec | ledger
+PC1 | Claude Code PC1 | [EXEC] Compare the Netcup VPS plans from public pages | Claude Code PC1 | SENDER
+PC1 | Claude Code PC1 | [EXEC] Compare the Netcup VPS plans from public pages | Pilot Harness (Claude Code PC2) | SENDER | ledger
+PC1 | Claude Code PC1 | [EXEC] [PLAN] Split the research again | Claude Code PC1 | SENDER | ledger
+PC1 | Claude Code PC1 | [EXEC] update the sharepoint list | Claude Code PC1 | EMPLOYER | ledger
 ```
 (`none` = the task is not addressed to this PC's worker at all: neither taken nor reported by it.)
