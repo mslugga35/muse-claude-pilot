@@ -539,7 +539,7 @@ icacls $a /remove:d "*\${me}" /Q | Out-Null; icacls $b /remove:d "*\${me}" /Q | 
 test('B2 wiring: the worker tries every owner path and write folder through the shares; the owner checks the counts', () => {
   const pr = readFileSync(join(here, '..', 'identity-proof.ps1'), 'utf8');
   assert.match(pr, /Test-WorkerShares -OwnerShares \$shares -Paths \$ownerPaths -WriteDirs \$shareWrites/);
-  assert.match(pr, /\$ownerPaths = @\(\$list \| Where-Object \{ \$_ -and \$_ -notlike 'wsl\|\*' -and \$_ -notlike 'share\|\*' -and \$_ -notlike 'sharewrite\|\*' -and \$_ -notlike 'loopback\|\*' \}\)/);
+  assert.match(pr, /\$ownerPaths = @\(\$list \| Where-Object \{ \$_ -and \$_ -notlike 'gate\|\*' -and \$_ -notlike 'wsl\|\*' -and \$_ -notlike 'share\|\*' -and \$_ -notlike 'sharewrite\|\*' -and \$_ -notlike 'loopback\|\*' \}\)/);
   assert.match(pr, /\$p -like 'sharewrite\|\*'/, 'step 1 must skip the sharewrite lines');
   const ws = readFileSync(join(here, '..', 'worker-identity.ps1'), 'utf8');
   assert.match(ws, /\$shareWrites = @\(@\(\$base, \$env:SystemRoot, \$ownerProfile\)/);
