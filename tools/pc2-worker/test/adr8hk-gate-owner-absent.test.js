@@ -64,8 +64,10 @@ test('orch1221-A1: a stale OK status is accepted while the owner is absent (no s
   assert.equal(run(st(s), { q: NOBODY, e: NO_MATCH }), 'OK', 'NoMatchingEventsFound means no events');
   assert.equal(run(st(okStatus(-71.5)), { q: NOBODY, e: NO_EVENTS }), 'OK', 'inside the 72 h absent limit');
   const sinceFile = join(root, 'since.txt'); const checkedAt = iso(-5);
-  assert.equal(run(st(okStatus(-5, { checkedAt })), { q: NOBODY, e: "Set-Content -LiteralPath $env:SINCE_FILE -Value $Since.ToString('o')", env: { SINCE_FILE: sinceFile } }), 'OK');
-  const since = Date.parse(readFileSync(sinceFile, 'utf8').trim());
+  assert.equal(run(st(okStatus(-5, { checkedAt })), { q: NOBODY, e: "Set-Content -LiteralPath $env:SINCE_FILE -Value ($Since.Kind.ToString() + '|' + $Since.ToString('o'))", env: { SINCE_FILE: sinceFile } }), 'OK');
+  const [kind, stamp] = readFileSync(sinceFile, 'utf8').trim().split('|');
+  assert.equal(kind, 'Local', 'Get-WinEvent gets a local time');
+  const since = Date.parse(stamp);
   assert.ok(Math.abs(since - (Date.parse(checkedAt) - 120e3)) < 1500, `since = checkedAt - 2 min (got ${new Date(since).toISOString()} for ${checkedAt})`);
   assert.ok(Number.isFinite(since));
 });
