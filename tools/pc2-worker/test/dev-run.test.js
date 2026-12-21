@@ -11,7 +11,7 @@ import { guardDecision, forbiddenPath, editableFile, parseDevTask, readRepos, re
 import { WORKER_DEFAULTS as D, MACHINE_PROFILES, harnessTasks, resolveProfile } from '../lib.js';
 import { checkOnce as checkOnceGated, devToolArgs } from '../worker.js';
 const checkOnce = probed(checkOnceGated); // billing probe answers "extra usage off" (testkit/billing.mjs)
-import { applyChange, applyAll, approvalFor, approversProblem, eligible, loadExport, workflowProblem } from '../apply-change.js';
+import { applyChange, applyAll, approvalFor, approvalLine, approversProblem, autoPathProblem, eligible, loadExport, trialProblem, workflowProblem } from '../apply-change.js';
 import { Crosswalk } from '../../wake-poller/poller.js';
 
 const row = (id, title, extra = {}) => ({ id, title, status: 'open', by: 'you', via: 'Claude', for: 'Claude Code PC1', created_at: '2026-12-04T14:06:40Z', ...extra });
@@ -119,11 +119,12 @@ test('applying refuses a tampered patch, whatever it was when it was saved', asy
 
 const REVIEWER = '1111111111111111'; const ST = { review: REVIEWER, other: '2222222222222222' };
 const W = { pc1: '3333333333333333', pc2: '4444444444444444' }; const MUSE = '5555555555555555'; const ALLOWED = [REVIEWER, W.pc1, W.pc2, MUSE];
+const TRIAL = new Date(Date.now() + 7 * 86400000).toISOString(); // U8-1: a trial that is running
 const approveText = (sha, id = 'abc123') => `Position APPROVE ${sha} ${id}`;
 /** The broker's own result post for a saved change (its via_number is the writer). */
 const savedPost = (sha, via = W.pc1, repo = 'peteypete-hoodies') => ({ via_number: via, when: '2026-12-18T09:00:00Z', text: `Change for ${repo} saved for review. Not applied to the project. Review task: zzz999 proof https://github.com/mslugga35/worker-changes/blob/${sha}/${repo}.patch` });
 /** What GitHub says for a clean project; each key can be replaced by a failure or an odd shape. */
-const clean = (o = {}) => ({ token: 'read', canApprove: false, deployments: [], tree: [{ path: 'README.md', type: 'blob' }], secrets: 0, envs: 0, hooks: [], runners: 0, branch: 'main', statuses: [], runs: [{ app: { slug: 'github-actions' } }], ...o });
+const clean = (o = {}) => ({ token: 'read', canApprove: false, deployments: [], tree: [{ path: 'README.md', type: 'blob' }], secrets: 0, envs: 0, hooks: [], runners: 0, branch: 'main', statuses: [], runs: [{ app: { slug: 'github-actions' } }], rules: [{ type: 'pull_request', ruleset_id: 7 }, { type: 'deletion', ruleset_id: 7 }], ruleset: { enforcement: 'active', bypass_actors: [] }, ...o });
 function ghFake(g, extra = {}) {
   return (p) => {
     const bad = (k) => (g[k] instanceof Error ? Promise.reject(g[k]) : null);
@@ -137,6 +138,8 @@ function ghFake(g, extra = {}) {
     if (p.includes('actions/runners')) return t('runners', { total_count: g.runners });
     if (p.includes('/status')) return t('statuses', { statuses: g.statuses, total_count: g.statuses.length });
     if (p.includes('/check-runs')) return t('runs', { total_count: g.runs.length, check_runs: g.runs });
+    if (p.includes('/rules/branches/')) return t('rules', g.rules);
+    if (p.includes('/rulesets/')) return t('ruleset', g.ruleset);
     if (/repos\/mslugga35\/[^/]+$/.test(p)) return t('branch', { default_branch: g.branch });
     return null;
   };
@@ -155,7 +158,7 @@ const make2 = async ({ list = ['peteypete-hoodies'], gh = {}, prs = [], workflow
     return api(p) || s.owner(exe, a, o);
   };
   const board = posts || [...(record ? [savedPost(sha, writer)] : []), ...(approve ? [{ via_number: REVIEWER, when: '2026-12-18T10:00:00Z', text: approveText(sha) }] : [])];
-  const pass = async () => { await applyAll({ list, stateFile, run, log: (l) => log.push(l), readPosts: async () => board, allowedNumbers: ALLOWED, writerNumbers: W }); return log.splice(0).join('|'); };
+  const pass = async () => { await applyAll({ list, stateFile, run, log: (l) => log.push(l), readPosts: async () => board, allowedNumbers: ALLOWED, writerNumbers: W, trialUntil: TRIAL }); return log.splice(0).join('|'); };
   return { s, pass, sha, calls, g, stateFile, set: (v) => { down = v; }, pushed: () => git(s.bare, 'branch', '--list', 'worker/*').trim() };
 };
 
@@ -193,6 +196,12 @@ test('eligible(): every missing safety guarantee is a refusal with its reason, a
     [{ runnersRaw: {} }, /cannot check runners: unexpected/], [{ runnersRaw: { total_count: '0' } }, /cannot check runners: unexpected/], [{ tokenRaw: {} }, /cannot check default token/],
     [{ branchRaw: {} }, /cannot check default branch/], [{ statusesRaw: { state: 'success' } }, /cannot check commit statuses: unexpected/], [{ runsRaw: { check_runs: [] } }, /cannot check/],
     [{ runsRaw: { total_count: 150, check_runs: [{ app: { slug: 'github-actions' } }] } }, /cannot check check runs/], [{ tokenRaw: null }, /cannot check/],
+    // U8-1 (a): an active, non-bypassable ruleset that requires a pull request on the default branch
+    [{ rules: [] }, /no active ruleset that requires a pull request/], [{ rules: [{ type: 'deletion', ruleset_id: 7 }] }, /no active ruleset that requires a pull request/],
+    [{ ruleset: { enforcement: 'active', bypass_actors: [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }] } }, /can be bypassed/],
+    [{ rules: new Error('HTTP 403') }, /cannot check rules\/branches.*403/], [{ rulesRaw: {} }, /cannot check branch rules/], [{ rulesRaw: [{ type: 'pull_request' }] }, /cannot check branch rules/],
+    [{ rulesRaw: [{ ruleset_id: 7 }] }, /cannot check branch rules/], [{ rulesetRaw: { enforcement: 'active' } }, /cannot check ruleset bypass/], [{ rulesetRaw: { enforcement: 'evaluate', bypass_actors: [] } }, /cannot check ruleset bypass/],
+    [{ ruleset: new Error('HTTP 404') }, /cannot check rulesets.*404/],
   ];
   for (const [g, why] of refusals) assert.match(await check(g), why, JSON.stringify(g, (k, v) => (v instanceof Error ? v.message : v)));
 });
@@ -272,7 +281,7 @@ test('two versions of one task: the second needs its own recorded approval, a th
     return ghFake(clean())(p) || s.owner(exe, a, o);
   };
   const saved = [savedPost(v1), savedPost(v2), savedPost(v3)];
-  const pass = async () => { await applyAll({ list: ['peteypete-hoodies'], stateFile, run, log: (l) => log.push(l), readPosts: async () => [...saved, ...board], allowedNumbers: ALLOWED, writerNumbers: W }); return log.splice(0).join('|'); };
+  const pass = async () => { await applyAll({ list: ['peteypete-hoodies'], stateFile, run, log: (l) => log.push(l), readPosts: async () => [...saved, ...board], allowedNumbers: ALLOWED, writerNumbers: W, trialUntil: TRIAL }); return log.splice(0).join('|'); };
   const post = (sha, when) => ({ via_number: REVIEWER, when, text: approveText(sha) });
   assert.match(await pass(), /no recorded review approval/, 'no approval: refused and logged'); assert.equal(await pass(), '', 'the same refusal is not repeated');
   assert.equal(prs.length, 0);
@@ -286,9 +295,9 @@ test('two versions of one task: the second needs its own recorded approval, a th
   // a board that cannot be read applies nothing and says so
   const s2 = sandbox(); const c2 = await s2.start(); fs.writeFileSync(path.join(c2.dir, 'a.txt'), 'two\n'); const sha = (await s2.finish(c2)).sha;
   const log2 = []; const run2 = (exe, a) => Promise.resolve(JSON.stringify(String(a.at(-1)).includes('matching-refs') ? [{ ref: 'refs/heads/pc2/abc123', object: { sha } }] : []));
-  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(s2.d, 'st'), run: run2, log: (l) => log2.push(l), readPosts: async () => { throw new Error('board down'); }, allowedNumbers: ALLOWED, writerNumbers: W });
+  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(s2.d, 'st'), run: run2, log: (l) => log2.push(l), readPosts: async () => { throw new Error('board down'); }, allowedNumbers: ALLOWED, writerNumbers: W, trialUntil: TRIAL });
   assert.match(log2.join('|'), /board read failed/);
-  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(s2.d, 'st'), run: run2, log: (l) => log2.push(l), allowedNumbers: ALLOWED, writerNumbers: W });
+  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(s2.d, 'st'), run: run2, log: (l) => log2.push(l), allowedNumbers: ALLOWED, writerNumbers: W, trialUntil: TRIAL });
   assert.match(log2.join('|'), /no board reader configured/);
 });
 
@@ -302,7 +311,7 @@ test('approvers.json and the board export: no cross-approver, a stale, undated o
   assert.match(approversProblem({ allowedNumbers: [], writerNumbers: W }), /no valid cross-approver/);
   assert.match(approversProblem({ allowedNumbers: ALLOWED, writerNumbers: { pc1: ' ', pc2: W.pc2 } }), /pc1 is missing/);
   // applyAll refuses to start and logs it, before any GitHub call
-  const log = []; await applyAll({ list: [], stateFile: path.join(tmp('st-'), 's'), run: () => { throw new Error('no call expected'); }, log: (l) => log.push(l), readPosts: async () => [], allowedNumbers: [W.pc1], writerNumbers: W });
+  const log = []; await applyAll({ list: [], stateFile: path.join(tmp('st-'), 's'), run: () => { throw new Error('no call expected'); }, log: (l) => log.push(l), readPosts: async () => [], allowedNumbers: [W.pc1], writerNumbers: W, trialUntil: TRIAL });
   assert.match(log.join('|'), /^refused to run: no valid cross-approver exists for pc1/);
   // the export
   const d = tmp('export-'); const f = path.join(d, 'board-posts.json'); const copy = path.join(d, 'own', 'copy.json'); fs.mkdirSync(path.dirname(copy));
@@ -318,7 +327,7 @@ test('approvers.json and the board export: no cross-approver, a stale, undated o
   fs.writeFileSync(f, '{nope'); assert.throws(() => loadExport(f, { now }), /not JSON/); assert.throws(() => loadExport(path.join(d, 'missing.json'), { now }), /cannot read/); assert.throws(() => loadExport('', { now }), /no postsFile/);
   // a stale export through applyAll: logged as a board read failure, nothing applied
   write({ exportedAt: '2026-12-18T08:00:00Z', posts: [] }); const log2 = [];
-  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(d, 'st'), run: (e, a) => Promise.resolve(JSON.stringify([{ ref: 'refs/heads/pc1/abc123', object: { sha: 'a'.repeat(40) } }])), log: (l) => log2.push(l), readPosts: async () => loadExport(f, { now }), allowedNumbers: ALLOWED, writerNumbers: W });
+  await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(d, 'st'), run: (e, a) => Promise.resolve(JSON.stringify([{ ref: 'refs/heads/pc1/abc123', object: { sha: 'a'.repeat(40) } }])), log: (l) => log2.push(l), readPosts: async () => loadExport(f, { now }), allowedNumbers: ALLOWED, writerNumbers: W, trialUntil: TRIAL });
   assert.match(log2.join('|'), /board read failed, nothing applied this pass: board export refused: older than 30 minutes/);
 });
 
@@ -478,4 +487,33 @@ test('board reports have a fixed shape', async () => {
   for (text of ['Task #abc124 is already yours (claimed 2026-12-20T16:25:03.495+00:00), lease renewed until x', // another task
     'Task #abc123 is already yours (claimed by Claude Code PC2), lease until x', // not a time: never read as ours
     'Task #abc123 is held by Claude Code PC2 (claimed 2026-12-20T16:25:03.495+00:00), lease until x']) assert.equal(await cw.claimTask('abc123', 75), false, text);
+});
+
+test('U8-1 trial limits, CI/hook/host path denylist and the approver line in the pull request', async () => {
+  const now = Date.parse('2026-12-21T00:00:00Z');
+  // (c) trial: at most 2 projects, trialUntil required, not past, at most 30 days ahead
+  assert.equal(trialProblem({ list: ['a', 'b'], trialUntil: '2027-01-15T00:00:00Z', now }), '');
+  for (const [o, why] of [[{ list: ['a', 'b', 'c'] }, /more than 2 projects/], [{ list: 'a' }, /more than 2 projects/], [{ trialUntil: undefined }, /trialUntil is missing/],
+    [{ trialUntil: '2027-01-15' }, /trialUntil is missing/], [{ trialUntil: '2026-12-20T23:59:59Z' }, /trial ended/], [{ trialUntil: '2027-01-21T00:00:01Z' }, /more than 30 days ahead/]]) {
+    assert.match(trialProblem({ list: ['a'], trialUntil: '2027-01-15T00:00:00Z', now, ...o }), why, JSON.stringify(o));
+  }
+  const log = []; await applyAll({ list: ['peteypete-hoodies'], stateFile: path.join(tmp('st-'), 's'), run: () => { throw new Error('no call expected'); }, log: (l) => log.push(l), readPosts: async () => [], allowedNumbers: ALLOWED, writerNumbers: W, trialUntil: '2020-01-01T00:00:00Z' });
+  assert.match(log.join('|'), /refused to run: the trial ended/, 'an ended trial makes no GitHub call at all');
+  // (b) paths: other CI systems, hook managers and host configs, at any depth and however Windows spells them
+  for (const f of ['.gitlab-ci.yml', 'Jenkinsfile', 'ci/azure-pipelines.yml', '.circleci/config.yml', '.githooks/pre-commit', 'lefthook.yml', '.pre-commit-config.yaml', 'apps/web/vercel.json', 'wrangler.toml', '.lintstagedrc.json', 'sub\\.buildkite\\pipeline.yml', 'netlify.toml. ', 'Procfile']) assert.equal(autoPathProblem(['src/a.js', f]), f, f);
+  for (const f of ['src/ci.js', 'docs/jenkinsfile-notes.md', 'vercel.json.md', 'lib/lefthook-helper.js', 'README.md']) assert.equal(autoPathProblem([f]), '', f);
+  // approver line: numbers and ISO times only
+  const sha = 'b'.repeat(40);
+  assert.equal(approvalLine({ approved: true, approver: REVIEWER, approvedAt: '2026-12-18T10:00:00Z' }, sha, 'abc123'), ` Approved on the board by poster ${REVIEWER} at 2026-12-18T10:00:00Z ("Position APPROVE ${sha} abc123").`);
+  for (const a of [null, { approved: false }, { approved: true, approver: 'Muse', approvedAt: '2026-12-18T10:00:00Z' }, { approved: true, approver: REVIEWER, approvedAt: 'yesterday' }]) assert.equal(approvalLine(a, sha, 'abc123'), '', JSON.stringify(a));
+  const ap = approvalFor([savedPost(sha, W.pc1), { via_number: REVIEWER, when: '2026-12-18T10:00:00Z', text: approveText(sha) }], { sha, taskId: 'abc123', allowedNumbers: ALLOWED, writerNumbers: W, prefix: 'pc1' });
+  assert.deepEqual([ap.approved, ap.approver, ap.approvedAt], [true, REVIEWER, '2026-12-18T10:00:00Z']);
+  // end to end: the draft pull request names the approver; a change to a CI file is refused before anything is pushed
+  const ok = await make2(); assert.match(await ok.pass(), /PR-7$/);
+  assert.ok(ok.calls.some((c) => c.startsWith('pr create') && c.includes(`Approved on the board by poster ${REVIEWER} at 2026-12-18T10:00:00Z`)), 'approver line in the body');
+  const s = sandbox(); const c = await s.start(); fs.writeFileSync(path.join(c.dir, '.gitlab-ci.yml'), 'job:\n  script: echo hi\n'); const r = await s.finish(c);
+  await assert.rejects(applyChange({ repo: 'peteypete-hoodies', sha: r.sha, taskId: 'abc123', run: s.owner, push: true, auto: true }), /needs owner apply, \.gitlab-ci\.yml is a CI, git hook or hosting file/);
+  assert.equal(git(s.bare, 'branch', '--list', 'worker/*').trim(), '', 'nothing pushed');
+  const manual = await applyChange({ repo: 'peteypete-hoodies', sha: r.sha, taskId: 'abc123', run: s.owner });
+  assert.match(manual.files, /\.gitlab-ci\.yml/, 'the owner\'s own manual check of the same change still works');
 });
