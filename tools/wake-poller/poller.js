@@ -273,7 +273,9 @@ export class Crosswalk {
   /** Takes the task for this worker's own key. false = another worker has it. */
   async claimTask(taskId, minutes) {
     if (!/^[a-z0-9]{6}$/.test(taskId) || !Number.isInteger(minutes)) return false;
-    return new RegExp(`^Task #${taskId} is (already )?yours(?: \\(taken from .{1,200}, its lease ran out\\))?, lease (renewed )?until `).test(await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes }));
+    // Since 2026-12-20 the board puts the claim token after "already yours": "is already yours (claimed 2026-12-20T16:25:03.495+00:00), lease
+    // renewed until". Without it, every claim of an assigned task read as lost (CLAIM_LOST, no run). Only an ISO time is accepted there.
+    return new RegExp(`^Task #${taskId} is (already )?yours(?: \\(claimed \\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})\\))?(?: \\(taken from .{1,200}, its lease ran out\\))?, lease (renewed )?until `).test(await this.fixedWrite('tasks', { action: 'claim', id: taskId, lease: minutes }));
   }
   async releaseTask(taskId) { if (/^[a-z0-9]{6}$/.test(taskId)) await this.fixedWrite('tasks', { action: 'release', id: taskId }); }
   /**
