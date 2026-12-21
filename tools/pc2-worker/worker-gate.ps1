@@ -9,15 +9,18 @@
 # One narrow exception (ORCH-1221): the owner's hourly check runs only while the owner is signed in (Interactive logon, no stored
 # password), so after a reboot or power loss with nobody signed in the status goes stale and the worker blocked itself, although no
 # owner process exists that could create a new cache file. A STALE status with verdict OK is accepted only when ALL hold: an owner
-# SID is configured (-OwnerSid, from config.json "ownerSid"; empty = no exception); quser shows the owner has no session now; the
-# System log has no Winlogon 7001 logon of the owner since checkedAt; and the status is at most $MaxAbsentHours (72 h) old. The
-# probes below still run on that path. Why it is safe: no owner session means no owner process, so no new owner cache file can
-# appear that the status does not list; the one window left is between the owner's last check and the moment the owner's
-# processes stop (the owner-side check also runs when the owner locks or disconnects, drift-task.ps1), and the 72 h cap bounds
-# it. Assumptions: (1) no owner scheduled task runs as Password, S4U or Batch on this
-# machine (those run with no session); (2) the worker account, a batch logon, can run quser.exe and read the System log (its ACL
-# grants read to S-1-5-3 BATCH; verify-gate-lookups.ps1 and the installer's proof check it as the worker). Re-check (1) whenever
-# scheduled tasks or services on this machine change (no enforcement code). The owner's registry hive must also be unloaded (HKEY_USERS\<sid>, <sid>_Classes). Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
+# SID is configured (-OwnerSid, from config.json "ownerSid"; empty = no exception); the owner's user hive is NOT loaded
+# (HKEY_USERS\<sid>, <sid>_Classes); the System log has no Winlogon 7001 logon of the owner since checkedAt and reaches back to
+# then; and the status is at most $MaxAbsentHours (72 h) old. The probes below still run on that path. Why it is safe: no loaded
+# owner hive means no owner logon of any type (interactive, S4U, batch or RunAs all load it), so no owner process, so no new owner
+# cache file can appear that the status does not list; the one window left is between the owner's last check and the moment the
+# owner's processes stop (the owner-side check also runs when the owner locks or disconnects, drift-task.ps1), and the 72 h cap
+# bounds it. The hive is the presence signal because the worker, a batch logon, cannot enumerate other users' sessions: quser run
+# as the worker did not list the owner's active RDP session (measured on PC1, 2026-12-21). So quser is only an extra block (it
+# lists the owner = present); "not listed" or "No User exists" is no evidence of absence, and a quser error still blocks.
+# Assumptions: (1) the worker account can read HKEY_USERS' key names and the System log (its ACL grants read to S-1-5-3 BATCH);
+# verify-gate-lookups.ps1 and the installer's proof check this as the worker, with the owner signed in; (2) a lingering loaded
+# hive only blocks more. Anything unreadable, unparseable or unexpected is UNKNOWN, and UNKNOWN blocks.
 
 # The two outside lookups of the exception. These are the real calls; tests replace the variables (no Add-Type, nothing written).
 # quser runs as a child process, not "& quser 2>&1": under $ErrorActionPreference = 'Stop' (run-worker.ps1) PowerShell 5.1 throws on
@@ -88,7 +91,8 @@ function Get-GateOwnerBlock([string]$OwnerSid, [datetime]$CheckedAtUtc) {
     $name = $full.Substring($full.LastIndexOf('\') + 1)
     if (-not $name) { throw 'empty account name' }
   } catch { return "owner presence unknown: the owner SID does not resolve to an account ($($_.Exception.GetType().Name))" }
-  # (b) no session now. Absent = quser exit 1 with "No User exists" (no session at all), or exit 0 and no line names the owner.
+  # (b) quser: only a positive answer counts. The worker cannot see other users' sessions, so "not listed" and "No User exists" are
+  # no evidence of absence (the hive check below is); an error, an odd exit code or unreadable output still blocks.
   try {
     $q = & $script:GateQueryUser
     $code = $q.ExitCode
@@ -100,9 +104,10 @@ function Get-GateOwnerBlock([string]$OwnerSid, [datetime]$CheckedAtUtc) {
   } elseif ($code -eq 0) {
     if ($lines.Count -eq 0) { return 'owner presence unknown: quser printed nothing' }
     foreach ($l in $lines) { if (Get-GateLineNamesOwner $l $name) { return 'the owner is signed in' } }
-    # quser prints in the OEM code page; a name outside ASCII could be misread, so "not listed" proves nothing here.
-    if ($name -match '[^\x00-\x7F]') { return 'owner presence unknown: the account name is not plain ASCII' }
   } else { return "owner presence unknown: quser exit $code" }
+  # (b2) the owner's user hive is not loaded (HKEY_USERS\<sid> and <sid>_Classes): the presence signal that works for the worker.
+  try { $hives = @(& $script:GateOwnerHive) } catch { return "owner presence unknown: HKEY_USERS could not be read ($($_.Exception.GetType().Name))" }
+  foreach ($h in $hives) { if ("$h" -ieq $sid.Value -or "$h" -ieq "$($sid.Value)_Classes") { return 'the owner profile is loaded' } }
   # (c) no owner logon since checkedAt. 30 s of slack, not more: the owner's own logon-triggered check starts after its logon and
   # writes checkedAt at its end, so that logon is older than checkedAt - 30 s and is not counted against the status (one clock).
   $since = $CheckedAtUtc.ToLocalTime().AddSeconds(-30)
@@ -121,9 +126,6 @@ function Get-GateOwnerBlock([string]$OwnerSid, [datetime]$CheckedAtUtc) {
     if ("$s" -ieq $sid.Value) { return 'there was an owner logon since checkedAt' }
     if ("$s" -notmatch '^S-1-\d') { return 'owner presence unknown: a logon event has no readable SID' }
   }
-  # (d) the owner's user hive is not loaded (HKEY_USERS\<sid> and <sid>_Classes): a second, independent "no owner process" signal.
-  try { $hives = @(& $script:GateOwnerHive) } catch { return "owner presence unknown: HKEY_USERS could not be read ($($_.Exception.GetType().Name))" }
-  foreach ($h in $hives) { if ("$h" -ieq $sid.Value -or "$h" -ieq "$($sid.Value)_Classes") { return 'the owner profile is loaded' } }
   return ''
 }
 
@@ -185,8 +187,9 @@ function Get-WorkerGateVerdict([string]$StatusPath, [datetime]$NowUtc = [datetim
 
 # The owner-presence lookups as the CALLING account sees them, for verify-gate-lookups.ps1 and the installer's proof (run as the
 # worker while the owner is signed in): returns 'OWNER_SEEN_BY_QUSER=yes|no', 'SYSTEM_LOG_READABLE=...', 'HKU_READABLE=...'.
-# Positive control: with the owner signed in, quser must list the owner and HKEY_USERS must hold the owner's hive; "no" means the
-# worker cannot see the owner, so the exception would read "absent" while the owner is present.
+# Positive control: PASS needs SYSTEM_LOG_READABLE=yes and HKU_READABLE=yes (the owner's hive is seen by this account while the owner
+# is signed in); a "no" means the gate could read "absent" while the owner is present. OWNER_SEEN_BY_QUSER is informational: as a
+# batch logon the worker does not see other users' sessions (measured 2026-12-21).
 function Get-GateLookupCheck([string]$OwnerSid) {
   $seen = 'no'; $log = 'no'; $hku = 'no'
   try {

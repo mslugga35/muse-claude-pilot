@@ -265,14 +265,14 @@ test('orch1221-A18: F3 a System log that no longer reaches back to checkedAt BLO
   assert.match(run(s, { ...base, oldest: '$null' }), /^BLOCKED status is stale and owner presence unknown: /);
 });
 
-test('orch1221-A19: F4/F5/F7 the gate does not use $env:WINDIR or Get-WinEvent (EventLogReader + XPath, system folder from .NET); header carries the residual and the re-check note', { skip }, () => {
+test('orch1221-A19: F4/F5/F7 the gate does not use $env:WINDIR or Get-WinEvent (EventLogReader + XPath, system folder from .NET); header carries the residual and why the hive covers every logon type', { skip }, () => {
   const code = stripComments(gateText);
   assert.doesNotMatch(code, /\$env:WINDIR|Get-WinEvent|\$env:SystemRoot/i);
   assert.match(code, /GetFolderPath\('System'\)/);
   assert.match(code, /Diagnostics\.Eventing\.Reader\.EventLogReader/);
   assert.match(code, /EventID=7001/); assert.match(code, /Provider\[@Name='Microsoft-Windows-Winlogon'\]/); assert.match(code, /TimeCreated\[@SystemTime>=/);
   assert.match(code, /AddSeconds\(-30\)/); assert.doesNotMatch(code, /AddMinutes\(-2\)/);
-  assert.match(gateText, /moment the owner's\s+# processes stop/); assert.match(gateText, /Re-check \(1\) whenever\s+# scheduled tasks or services/);
+  assert.match(gateText, /moment the\s+# owner's processes stop/); assert.match(gateText, /it is loaded for any owner logon|S4U, batch or RunAs all load it/);
 });
 
 test('orch1221-A20: Get-GateLookupCheck reports yes/no for quser seeing the owner, the System log and HKEY_USERS', { skip }, () => {
@@ -308,8 +308,30 @@ test('orch1221-A22: F1 the owner-side check also runs on lock, remote disconnect
 test('orch1221-A23: F2 the installer proof runs the gate lookups AS THE WORKER (both the password run and the -Update task run) and fails unless all three are yes', { skip }, () => {
   const wi = readFileSync(join(dir, 'worker-identity.ps1'), 'utf8'); const ip = readFileSync(join(dir, 'identity-proof.ps1'), 'utf8');
   assert.match(wi, /\+ @\(if \(\$gateNeeded\) \{ "gate\|\$gateOwner" \}\)/);
-  assert.match(wi, /GATE-LOOKUPS OWNER_SEEN_BY_QUSER=yes SYSTEM_LOG_READABLE=yes HKU_READABLE=yes/);
+  assert.match(wi, /SYSTEM_LOG_READABLE=yes\( \|\$\)'/); assert.match(wi, /HKU_READABLE=yes\( \|\$\)'/);
+  assert.doesNotMatch(wi, /-ne 'GATE-LOOKUPS OWNER_SEEN_BY_QUSER=yes/, 'quser is informational, not a pass condition');
   assert.match(wi, /required worker line missing: GATE-LOOKUPS/);
   assert.match(ip, /like 'gate\|\*'[\s\S]*Get-GateLookupCheck/);
   assert.match(ip, /\$_ -notlike 'gate\|\*'/, 'the gate line is not probed as an owner path');
+});
+
+// ORCH-1221 presence fix (measured on PC1, 2026-12-21): quser run by the batch-logon worker does not list other users' sessions.
+test('orch1221-A24: quser not listing the owner is no evidence of absence: a loaded hive BLOCKS in every quser answer that is not an error; only quser errors and listings also block', { skip }, () => {
+  const s = st(okStatus(-5)); const loaded = `'${ME}'`;
+  for (const q of [NOBODY, OTHERS]) assert.match(runH(s, { q, e: NO_EVENTS, hive: loaded }), /^BLOCKED status is stale and the owner profile is loaded/);
+  assert.equal(runH(s, { q: NOBODY, e: NO_EVENTS, hive: "'.DEFAULT'" }).split(/\r?\n/)[0], 'OK');
+  assert.match(runH(s, { q: quser(1, 'Some other failure'), e: NO_EVENTS, hive: "'.DEFAULT'" }), /^BLOCKED status is stale and owner presence unknown/, 'a quser error still blocks');
+  // The hive check also covers a logon type quser never shows (S4U, batch, RunAs): nothing in quser, hive loaded.
+  assert.match(runH(s, { q: NOBODY, e: NO_EVENTS, hive: `'${ME}_Classes'` }), /^BLOCKED status is stale and the owner profile is loaded/);
+});
+
+test('orch1221-A25: the positive control passes on the log and the hive; quser is informational. Header states the measured limit', { skip }, () => {
+  const f = join(root, 'lc2.ps1');
+  writeFileSync(f, ['. $env:GATE', "$script:GateQueryUser = { [pscustomobject]@{ ExitCode = 1; Output = @('No User exists for *') } }", "$script:GateLogOldest = { [datetime]::UtcNow.AddDays(-9) }", "$script:GateOwnerLogons = { param($s) @() }", "$script:GateOwnerHive = { @($env:SID) }", '(Get-GateLookupCheck $env:SID) -join " "'].join('\r\n'));
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', env: { ...process.env, GATE: gate, SID: ME } });
+  assert.equal(r.stdout.trim(), 'OWNER_SEEN_BY_QUSER=no SYSTEM_LOG_READABLE=yes HKU_READABLE=yes', 'the batch-logon worker case: quser blind, hive seen');
+  const v = readFileSync(join(dir, 'verify-gate-lookups.ps1'), 'utf8');
+  assert.match(v, /-in 'SYSTEM_LOG_READABLE=no', 'HKU_READABLE=no'/); assert.doesNotMatch(v, /\*=no/);
+  assert.match(gateText, /cannot enumerate other users' sessions: quser run\s+# as the worker did not list the owner's active RDP session \(measured on PC1, 2026-12-21\)/);
+  assert.doesNotMatch(gateText, /quser shows the owner has no session now/);
 });
