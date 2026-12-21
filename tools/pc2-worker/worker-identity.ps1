@@ -458,6 +458,9 @@ try {
     icacls $statusDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${gateOwner}:(OI)(CI)(IO)M" "*${gateOwner}:(RD,RA,REA,X,WD,AD,S,RC)" "*${sid}:(OI)(CI)RX" '*S-1-3-4:(RC)' /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "could not set the ACL on $statusDir (icacls exit $LASTEXITCODE)" }
     $cfgOut.driftStatus = $statusFile
+    # The owner whose profile holds the cache (and who runs the hourly check): lets the gate accept a stale status while that account
+    # has no session (worker-gate.ps1 header). Same SID as the status-folder grant above; config.json is read-only for the worker.
+    $cfgOut.ownerSid = $gateOwner
     Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
   }
   $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')

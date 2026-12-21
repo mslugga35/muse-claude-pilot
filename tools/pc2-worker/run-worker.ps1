@@ -23,10 +23,13 @@ try {
   # Start gate (owner v68, adr8hk B): where the installer configured one, nothing below runs (no key decrypted, no Claude run)
   # unless the owner's fresh check says OK AND this worker's own probes cannot open any protected Intel cache file.
   $cfgFile = Join-Path (Split-Path $PSScriptRoot -Parent) 'config.json'
-  $gatePath = if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw | ConvertFrom-Json).driftStatus }
+  $gateCfg = if (Test-Path $cfgFile) { Get-Content $cfgFile -Raw | ConvertFrom-Json }
+  $gatePath = if ($gateCfg) { $gateCfg.driftStatus }
   if ($gatePath) {
     . (Join-Path $PSScriptRoot 'worker-gate.ps1')
-    $verdict = Get-WorkerGateVerdict $gatePath
+    # Optional "ownerSid" (written by worker-identity.ps1): lets the gate accept a stale status while the owner has no session
+    # (worker-gate.ps1 header). Absent or empty = a stale status blocks, as before.
+    $verdict = Get-WorkerGateVerdict $gatePath -OwnerSid "$($gateCfg.ownerSid)"
     if ($verdict -ne 'OK') {
       New-Item -ItemType Directory -Force -Path $home_ | Out-Null
       Add-Content -Path (Join-Path $home_ 'worker.log') -Value (@{ ts = (Get-Date).ToUniversalTime().ToString('o'); event = 'GATE_BLOCKED'; reason = "$verdict" } | ConvertTo-Json -Compress)
