@@ -713,7 +713,7 @@ export function afterTrustedRun(prev, reading, now) {
   return base;
 }
 
-const BILLING_WAIT = new Set(['BILLING_UNKNOWN', 'BILLING_STALE']);
+export const BILLING_WAIT = new Set(['BILLING_UNKNOWN', 'BILLING_STALE']);
 /**
  * Gate from the latest usage reading. Fails CLOSED (owner 2026-12-18: subscription only, never separately billed usage). Returns null (go)
  * or a skip { reason, until?, untrusted? }, in this order:

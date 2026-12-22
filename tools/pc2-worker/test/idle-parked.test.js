@@ -9,7 +9,7 @@ import path from 'node:path';
 import { autoPlanStep, checkOnce } from '../worker.js';
 import { plannedFile, readPlanned } from '../exec-broker.js';
 import { decideRun, laneTrouble, isIdleDecision, AUTO_PLAN, WORKER_DEFAULTS as D, MACHINE_PROFILES, resolveProfile } from '../lib.js';
-import { offReading } from '../testkit/billing.mjs';
+import { offReading, probeOff } from '../testkit/billing.mjs';
 
 const NOW = new Date('2026-12-22T17:00:00.000Z'); // 12:00 ET
 const ago = (m) => new Date(+NOW - m * 60000).toISOString();
@@ -155,6 +155,8 @@ test('no plan while a child of an earlier plan is open; a blocked or closed chil
   assert.equal(await run(task('kid001', { via: VIA })), 'CHILDREN_OPEN');
   assert.equal(await run(blocked('kid001', { via: VIA })), 'PLAN_FILED');
   assert.equal(await run(null), 'PLAN_FILED');
+  const capped = rig({ rows: [parent(), task('kid001', { via: VIA })], ledger, state: { attempts: { kid001: { count: D.maxAttemptsPerTask, lastAt: ago(900) } } } });
+  assert.equal((await capped.twice())[1], 'PLAN_FILED', 'a child at its attempt limit never runs again by itself');
   assert.equal(await run(task('oth001', { via: 'Claude Code PC1', for: 'Claude Code PC1' })), 'PLAN_FILED');
 });
 
@@ -162,25 +164,33 @@ test('a busy sandbox hides its tasks from the check, so it is not idle: no plan'
   const r = rig({ health: { ok: true, busy: true } }); assert.deepEqual(await r.twice(), ['IDLE_COUNTING', 'EXEC_BUSY']); assert.deepEqual(r.added, []);
 });
 
-test('KNOWN LIMIT (unchanged): with no run for over an hour the billing reading is stale, and an idle check never earns a probe: no plan', async () => {
-  const late = rig({ state: { limits: offReading(NOW - 61 * 60000) } });
-  assert.deepEqual(await late.twice(), ['IDLE_COUNTING', 'USAGE_GATE']); assert.deepEqual(late.added, []);
+test('a stale billing reading: one probe, only when every other gate holds; its answer decides', async () => {
+  const stale = offReading(NOW - 61 * 60000);
+  const go = async (o, answer) => { const r = rig({ ...o, state: { limits: stale, ...(o?.state || {}) } }); const asked = []; const words = await r.twice({ probe: async (st, gate) => { asked.push(gate.reason); if (answer) st.limits = answer; } }); return [words[1], asked, r.added]; };
+  assert.deepEqual(await go({}, offReading(NOW)), ['PLAN_FILED', ['BILLING_STALE'], ['par001']]);
+  assert.deepEqual(await go({}, null), ['USAGE_GATE', ['BILLING_STALE'], []], 'a failed probe files nothing');
+  assert.deepEqual(await go({}, { ...offReading(NOW), billing: 'on', overageEnabled: true }), ['USAGE_GATE', ['BILLING_STALE'], []], 'paid usage on: stop');
+  for (const [why, o, word] of [['no input', { rows: [] }, 'NO_INPUT'], ['sandbox down', { health: { ok: false } }, 'EXEC_UNHEALTHY'], ['sandbox busy', { health: { ok: true, busy: true } }, 'EXEC_BUSY'],
+    ['last plan 30 min ago', { state: { autoPlan: { lastAt: ago(30) } } }, 'TOO_SOON'], ['API billing', { state: { limits: { ...stale, billing: 'api' } } }, 'USAGE_GATE'], ['paid usage', { state: { limits: { ...stale, billing: 'on' } } }, 'USAGE_GATE']])
+    assert.deepEqual(await go(o, offReading(NOW)), [word, [], []], `${why}: no probe is spent`);
+  const none = rig({ state: { limits: stale } }); assert.deepEqual(await none.twice(), ['IDLE_COUNTING', 'USAGE_GATE'], 'without a probe it stops, as before');
 });
 
 // ---------- D. whole checks ----------
 test('end to end: parked checks file one plan and start nothing; with a ready task on the board it is claimed once and no plan is filed', async () => {
-  const run = async (extra) => {
+  const run = async (extra, limits = week(NOW), probeImpl = async () => { throw new Error('no probe is due'); }, minutes = [0, 3, 6], settings = null) => {
     // as run-worker.ps1 sets them for a dedicated identity; without both, exec is off
     const rows = [parent(), blocked('blk001'), task('far001'), ...extra];
-    const r = rig({ rows, state: { attempts: tried('far001', 10), runs: [ok('far001', 10)], limits: week(NOW) } });
+    const r = rig({ rows, state: { attempts: tried('far001', 10), runs: [ok('far001', 10)], limits } });
     fs.mkdirSync(path.join(r.home, 'runs')); fs.writeFileSync(path.join(r.home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(r.home, 'worker-prompt.md'), 'x');
+    if (settings) fs.writeFileSync(path.join(r.home, 'settings.json'), JSON.stringify(settings));
     fs.writeFileSync(path.join(r.home, 'config.json'), JSON.stringify({ exec: CFG.exec }));
     const claims = [];
     const board = async () => ({ ...r.cw, claimTask: async (id) => { claims.push(id); return false; }, boardRows: async () => [], blockTask: async () => {}, releaseTask: async () => {} });
     const out = [];
     Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: r.home });
-    try { for (let i = 0; i < 3; i += 1) out.push((await checkOnce({ home: r.home, now: new Date(+NOW + i * 180000), env: { CROSSWALK_POLLER_KEY: 'k' }, profile: resolveProfile('PC2'), freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, postDaily: async () => true, fetchImpl: async () => { throw new Error('no network'); },
-      spawnImpl: () => { throw new Error('nothing may start'); }, claudeConfigDir: r.home, readTasks: async () => ({ open: [...rows, ...[...r.known.values()].filter((t) => t.id.startsWith('apl'))], rows: [] }), execImpl: { health: async () => ({ ok: true }), tool: async () => '' }, devImpl: { board } })).outcome);
+    try { for (const m of minutes) out.push((await checkOnce({ home: r.home, now: new Date(+NOW + m * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, profile: resolveProfile('PC2'), freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, postDaily: async () => true, fetchImpl: async () => { throw new Error('no network'); },
+      spawnImpl: () => { throw new Error('nothing may start'); }, claudeConfigDir: r.home, probeImpl, readTasks: async () => ({ open: [...rows, ...[...r.known.values()].filter((t) => t.id.startsWith('apl'))], rows: [] }), execImpl: { health: async () => ({ ok: true }), tool: async () => '' }, devImpl: { board } })).outcome);
     } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
     return { out, claims, added: r.added, ledger: readPlanned(r.home).ledger };
   };
@@ -189,4 +199,13 @@ test('end to end: parked checks file one plan and start nothing; with a ready ta
   assert.deepEqual(idle.claims, ['apl001'], 'the third check takes the plan itself, and nothing blocked or waiting');
   const busy = await run([task('new001')]);
   assert.equal(busy.out[0], 'CLAIM_LOST'); assert.deepEqual(busy.claims, ['new001'], 'asked for once; a lost claim is passed over'); assert.deepEqual(busy.added, []);
+  let probes = 0; const stale = { ...week(NOW), billingOffAt: ago(61) };
+  const late = await run([], stale, async () => { probes += 1; return probeOff(); });
+  assert.deepEqual([late.added, probes], [['par001'], 1], 'idle for over an hour: one probe, then the plan');
+  const count = async (minutes, limits = stale, settings = null) => { let n = 0; const r = await run([], limits, async () => { n += 1; return ''; }, minutes, settings); return [r.added, n]; };
+  assert.deepEqual(await count([0, 3, 6, 20, 40, 59, 62]), [[], 1], 'a failed probe is not repeated within the plan window, and nothing is filed');
+  assert.deepEqual(await count([0, 3, 62, 64]), [[], 2], 'and is tried again after it');
+  for (const billing of ['on', 'api']) assert.deepEqual(await count([0, 3, 6], { ...stale, billing }), [[], 0], `billing ${billing}: never a probe`);
+  assert.deepEqual(await count([0, 3, 6], { ...stale, status: 'rejected', resetsAt: +NOW + 3600000 }), [[], 0], 'a limit pause: never a probe');
+  assert.deepEqual(await count([0, 3, 6], stale, { env: { ANTHROPIC_API_KEY: 'x' } }), [[], 0], 'settings that would bill the API: never a probe');
 });

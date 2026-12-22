@@ -19,7 +19,7 @@ import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, write
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, isIdleDecision, laneTrouble } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, isIdleDecision, laneTrouble, BILLING_WAIT, attemptOf } from './lib.js';
 import { NAMES } from './names.js';
 import { wallClock } from '../wake-poller/lib.js';
 
@@ -433,6 +433,24 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
 }
 
 /**
+ * One billing probe, when one is due: at most once per `every` minutes (state.billingProbeAt, shared by all callers). Updates and saves `state`.
+ * Returns true when a probe was spent (its answer may still be a stop: ask usageGate again). A probe time in the future counts as just probed (L1).
+ */
+export async function probeBilling({ home, state, cfg, now, every, reason, probeImpl, clockNow, log: say = (e, x) => log(home, e, x) }) {
+  const age = +now - Date.parse(state.billingProbeAt || '');
+  // N4: a stored time more than one interval in the future is invalid (probe allowed); within one interval it counts as just probed.
+  if (!(Number.isNaN(age) || age >= every * 60000 || age < -every * 60000)) return false;
+  state.billingProbeAt = now.toISOString();
+  let text = ''; try { text = String(await probeImpl({ cfg, home, now }) || ''); } catch { text = ''; }
+  const reading = readingFromStream(text, clockNow());
+  if (reading) { state.limits = afterTrustedRun(state.limits, reading, clockNow()); say('BILLING_PROBE', { billing: state.limits.billing, status: reading.status, apiKeySource: reading.apiKeySource, overageReason: reading.overageReason }); } else say('BILLING_PROBE_FAILED', { reason });
+  // H2: the probe itself was refused with no usable reset time: wait 5 h instead of probing again and again.
+  if (limitFailure({ text, reading, now: clockNow() })) { state.limits = pauseUntil(state.limits, +clockNow() + LIMIT_FALLBACK_MS); say('BILLING_PROBE_LIMITED', {}); }
+  saveState(home, state);
+  return true;
+}
+
+/**
  * Idle trigger (D3): files ONE automatic plan ("[EXEC] [PLAN] split <id>") when this worker has had nothing to run on 2 checks in a row. Fixed
  * code only; no AI chooses the input. Counts the idle streak in state.autoPlan (any other decision resets it), then, once every gate holds,
  * selects the input from the board rows this check already read (rows = ALL of them, before any hiding) and files it (exec-broker.js
@@ -440,10 +458,11 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
  * decideRun applies first); the board read is complete; the sandbox is installed and healthy; at least AUTO_PLAN.minGapMinutes since the last plan
  * (AUTO_PLAN.retryMinutes after a failed try); no open auto-plan of this PC; the ledger caps (4 plans, 12 children per PC per day); an input
  * exists (none = IDLE_NO_SPLIT_INPUT, logged at most once an hour). Also (t9ksot): no two tasks that failed for the same lane cause (reported as
- * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a blocked child waits for someone else, so it does not count),
- * and the sandbox is not busy. Never throws, never changes the check's outcome. Returns a fixed word for tests.
+ * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a child that is blocked or at its attempt limit waits for someone else, so it does not count),
+ * and the sandbox is not busy. A billing reading that is only stale or unknown is refreshed by `probe` (one billing probe, at most one
+ * per plan window), and only when every other gate already holds: a parent ready to be split is work waiting. Without `probe` it stops. Never throws, never changes the check's outcome. Returns a fixed word for tests.
  */
-export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
+export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, probe = null, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
   try {
     const st = loadState(home);
     const ap = { ...(st.autoPlan || {}) };
@@ -453,7 +472,8 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     if (!idle || ap.idle < AUTO_PLAN.idleChecks) { save(); return idle ? 'IDLE_COUNTING' : 'NOT_IDLE'; }
     const stop = (word) => { save(); return word; };
     if (!cfg.reviewOnly || !execActive(cfg) || paused) return stop('NOT_ENABLED');
-    if (usageGate(st.limits, now, cfg)) return stop('USAGE_GATE');
+    const billing = usageGate(st.limits, now, cfg);
+    if (billing && !(probe && BILLING_WAIT.has(billing.reason))) return stop('USAGE_GATE');
     if (!Array.isArray(rows) || rows.truncated) return stop('BOARD_PARTIAL');
     if (rows.some((t) => looksLikeAutoPlan(t, cfg))) return stop('PLAN_OPEN');
     const since = (iso) => (iso ? (+now - Date.parse(iso)) / 60000 : Infinity);
@@ -465,7 +485,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     if (since(ap.lastAt) < AUTO_PLAN.minGapMinutes || since(ap.triedAt) < AUTO_PLAN.retryMinutes) return stop('TOO_SOON');
     const gate = autoPlanLedgerGate({ home, machine: profile.machine, now: +now });
     if (!gate.ok) return stop('LEDGER_GATE');
-    if (rows.some((t) => t?.status === 'open' && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan')) return stop('CHILDREN_OPEN');
+    if (rows.some((t) => t?.status === 'open' && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan' && !(attemptOf(st, t.id)?.count >= cfg.maxAttemptsPerTask))) return stop('CHILDREN_OPEN');
     const input = selectSplitInput(rows, cfg, gate.ledger);
     if (!input) {
       if (since(ap.noInputAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_NO_SPLIT_INPUT', { open: rows.length }); ap.noInputAt = now.toISOString(); }
@@ -474,6 +494,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     const h = await Promise.resolve().then(() => ex.health({ base: cfg.exec.base, task: cfg.exec.task, run: ex.tool })).catch(() => ({ ok: false, why: 'health check failed' }));
     if (!h?.ok) return stop('EXEC_UNHEALTHY');
     if (h.busy) return stop('EXEC_BUSY'); // its tasks are hidden from this check's decision, so it may only look idle
+    if (billing) { save(); await probe(st, billing); if (usageGate(st.limits, clock(), cfg)) return stop('USAGE_GATE'); }
     ap.triedAt = now.toISOString();
     const r = await fileAutoPlan({ home, machine: profile.machine, input, cfg, board, clock: () => +clock(), log: say });
     if (r.ok) { ap.lastAt = now.toISOString(); ap.idle = 0; }
@@ -624,19 +645,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // billing state, or a stop only the sandbox reported (d.probe); never idle, never during a limit pause (that reason comes first), at most
     // once per d.probeMinMinutes. A probe time in the future counts as just probed (L1).
     if (d.probe && !running && !paused && !dryRun) {
-      const age = +now - Date.parse(state.billingProbeAt || '');
-      // N4: a stored time more than one interval in the future is invalid (probe allowed); within one interval it counts as just probed.
-      const every = (d.probeMinMinutes ?? cfg.billingProbeMinMinutes) * 60000;
-      if (Number.isNaN(age) || age >= every || age < -every) {
-        state.billingProbeAt = now.toISOString();
-        let text = ''; try { text = String(await probeImpl({ cfg, home, now }) || ''); } catch { text = ''; }
-        const reading = readingFromStream(text, clockNow());
-        if (reading) { state.limits = afterTrustedRun(state.limits, reading, clockNow()); log(home, 'BILLING_PROBE', { billing: state.limits.billing, status: reading.status, apiKeySource: reading.apiKeySource, overageReason: reading.overageReason }); } else log(home, 'BILLING_PROBE_FAILED', { reason: d.reason });
-        // H2: the probe itself was refused with no usable reset time: wait 5 h instead of probing again and again.
-        if (limitFailure({ text, reading, now: clockNow() })) { state.limits = pauseUntil(state.limits, +clockNow() + LIMIT_FALLBACK_MS); log(home, 'BILLING_PROBE_LIMITED', {}); }
-        saveState(home, state);
-        d = decideRun(decideArgs);
-      }
+      if (await probeBilling({ home, state, cfg, now, every: d.probeMinMinutes ?? cfg.billingProbeMinMinutes, reason: d.reason, probeImpl, clockNow })) d = decideRun(decideArgs);
     }
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
@@ -653,7 +662,13 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           saveState(home, s);
         } catch { /* reporting only */ }
         // D3: nothing to run for 2 checks in a row: fixed code may file one automatic plan (never changes this check's outcome).
-        if (cfg.reviewOnly && !dryRun) await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, clock: clockNow });
+        // Its billing probe starts this worker's own Claude, so the H1d preflight applies to it as well. At most one per plan window.
+        const probe = async (st, gate) => {
+          const why = billingConfigProblem([...claudeSettingsFiles(claudeConfigDir), path.join(home, 'isolation-settings.json')]);
+          if (why) { log(home, 'BILLING_CONFIG_UNSAFE', { why }); return; }
+          await probeBilling({ home, state: st, cfg, now, every: AUTO_PLAN.minGapMinutes, reason: gate.reason, probeImpl, clockNow });
+        };
+        if (cfg.reviewOnly && !dryRun) await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, probe, clock: clockNow });
       }
       return { outcome: d.reason, until: d.until };
     }
