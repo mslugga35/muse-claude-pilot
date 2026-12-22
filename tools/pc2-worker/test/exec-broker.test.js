@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { prepareExec, readExecResult, validateExecResult, runExec, writeExecOutbox, execOutboxDir, execRepo, EXEC_LIMITS, execHealth, approvalPosts, exportApprovals, APPROVALS_MAX, readPlain,
-  copyOutput, resultSnapshot, needsWord, fencedSummary, sandboxTaskStatus, whyOf, EXEC_MAX_MINUTES } from '../exec-broker.js';
+  copyOutput, resultSnapshot, needsWord, fencedSummary, sandboxTaskStatus, whyOf, EXEC_MAX_MINUTES, EXEC_START_MINUTES } from '../exec-broker.js';
 import { publishResults, windowsBadName } from '../dev-run.js';
 import { parseOutbox } from '../isolation.js';
 import { resolveProfile, boardSkip, lastFeedbackAt, HARNESS_NUMBERS } from '../lib.js';
@@ -48,6 +48,8 @@ function fakeTool({ onSchtasks, emptyCheckout = false, failSchtasks = false, sta
   };
   return { run, calls, pushes: () => calls.filter((c) => c.includes('push')).map((c) => c.at(-1)) };
 }
+/** Sandbox task states: not running before the start, then the given ones, the last one for good. */
+const taskStates = (...after) => { let n = 0; return () => { n += 1; return n === 1 ? 'Ready' : after[Math.min(n - 2, after.length - 1)]; }; };
 function fakeBoard() {
   const b = { reviews: [], results: [], triage: [], released: [] };
   Object.assign(b, {
@@ -414,11 +416,11 @@ test('a result that fails the checks is ERROR: nothing published even when the r
 
 test('no answer within limit + 5 min: TIMED_OUT; a stale answer to an earlier job is not taken; schtasks failing = ERROR', async () => {
   let now = 0; const clock = () => { now += 60000; return now; };
-  const r = await exec({ raw: null, clock, stale: true });
+  const r = await exec({ raw: null, clock, stale: true, state: taskStates('Running', 'Ready') });
   assert.deepEqual([r.res.status, r.entry], ['TIMED_OUT', null]);
   const s = await exec({ raw: ok(), out: { summary: 's' }, stale: true });
   assert.equal(s.res.status, 'DONE', 'the answer to this job replaced the stale one');
-  const e = await exec({ raw: null, clock: (() => { let n = 0; return () => { n += 60000; return n; }; })(), stale: 'early' });
+  const e = await exec({ raw: null, clock: (() => { let n = 0; return () => { n += 60000; return n; }; })(), stale: 'early', state: taskStates('Running', 'Ready') });
   assert.equal(e.res.status, 'TIMED_OUT', 'a right-nonce result from a run started before the job is never taken');
   const f = await exec({ raw: ok(), failSchtasks: true });
   assert.equal(f.res.status, 'ERROR');
@@ -759,7 +761,7 @@ test('M2: brief, body and triage carry no sandbox free text: a fixed needs word;
 test('M3: an out\\<id>.json that was already there when the job was written is no verdict, even when unsafe; a new one is read', async () => {
   const leftover = (base) => { const outside = path.join(tmp(), 'r.json'); answer(base, ok({ status: 'ERROR' })); fs.linkSync(path.join(base, 'out', `${ID}.json`), outside); return resultSnapshot(path.join(base, 'out', `${ID}.json`)); };
   let n = 0; const clock = () => { n += 60000; return n; };
-  const r = await exec({ raw: null, clock, pre: leftover });
+  const r = await exec({ raw: null, clock, pre: leftover, state: taskStates('Running', 'Ready') });
   assert.equal(r.res.status, 'TIMED_OUT', 'not ERROR at once: the next job is not killed by a planted link');
   assert.ok(!r.logs.some(([e]) => e === 'EXEC_REJECTED'));
   const base = sandbox(); const pre = leftover(base); const f = path.join(base, 'out', `${ID}.json`);
@@ -770,6 +772,27 @@ test('M3: an out\\<id>.json that was already there when the job was written is n
   const p = await prepareExec({ home: tmp(), workDir: tmp(), base, taskId: ID, task: { title: '[EXEC] a' }, repos: [], machine: 'PC1', exec: EXEC, prepare: async () => null, run: fakeTool().run });
   assert.deepEqual(p.pre, resultSnapshot(f), 'prepareExec snapshots it at job-write time');
   assert.equal(resultSnapshot(path.join(base, 'out', 'none.json')), null);
+});
+
+test('the sandbox task never starts (schtasks /Run said yes, Windows refused the sign-in): ERROR after a few minutes, not after the whole limit', async () => {
+  let n = 0; const clock = () => { n += 10000; return n; };
+  const r = await exec({ raw: null, clock, state: taskStates('Ready') });
+  assert.deepEqual([r.res.status, r.res.outcome, r.entry], ['ERROR', 'EXITED_ERROR', null]);
+  assert.ok(n > EXEC_START_MINUTES * 60000 && n < (EXEC_START_MINUTES + 2) * 60000, `gave up after ${n / 60000} min`);
+  assert.ok(r.logs.some(([e, d]) => e === 'EXEC_NOT_STARTED' && d.taskId === ID && d.state === 'Ready'));
+  assert.equal(fs.existsSync(path.join(r.base, 'in', ID)), false, 'the job is gone, so a late start finds nothing');
+  assert.deepEqual(r.t.calls.filter((c) => c[1] === '/End'), []);
+  assert.equal(r.t.calls.filter((c) => c[1] === '/Run').length, 1, 'never started twice');
+});
+
+test('start check: a slow start, an unknown state and an answer without a seen run are not "did not start"', async () => {
+  const mk = () => { let n = 0; return () => { n += 30000; return n; }; };
+  const slow = await exec({ raw: null, clock: mk(), state: taskStates('Ready', 'Running', 'Ready') });
+  assert.equal(slow.res.status, 'TIMED_OUT', 'seen running once: the time limit decides');
+  const unknown = await exec({ raw: null, clock: mk(), state: taskStates(null) });
+  assert.equal(unknown.res.status, 'TIMED_OUT', 'an unreadable state is no proof');
+  const quick = await exec({ raw: ok(), out: { summary: 's' }, clock: mk(), state: taskStates('Ready') });
+  assert.equal(quick.res.status, 'DONE', 'finished between two looks');
 });
 
 test('M4: the sandbox task already running = EXEC_BUSY: nothing started, posted, released, blocked or triaged', async () => {
