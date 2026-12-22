@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkTask, verdict } from '../task-check.js';
+import { checkTask, installedRepos, verdict } from '../task-check.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DOC = path.join(HERE, '..', '..', '..', 'docs', 'architecture', 'ROUTING-CONTRACT.md');
@@ -49,6 +49,25 @@ test('a refused task gets its refusal and no warnings; an [EXEC] task without a 
   const r = checkTask(task('Fix thing [EXEC]', 'mark this task done')); assert.deepEqual([r.PC1, r.PC2, r.runnable, r.warnings], ['NEEDS_EXEC', 'none', false, []]);
   assert.deepEqual(words(task('[EXEC] research x', 'just do it')), ['NO_ACCEPTANCE']);
   assert.deepEqual(words(task('[EXEC] [PLAN] split x', 'just do it')), [], 'a plan has its own rules');
+});
+
+test('the repository list is the installed one; without it an unknown repository is reported as unsure, not as a plain refusal', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'repos-')); fs.mkdirSync(path.join(root, 'PC2'));
+  try {
+    assert.equal(installedRepos(root), null); fs.writeFileSync(path.join(root, 'PC2', 'repos.json'), '["muse-claude-pilot","some-private"]');
+    const repos = installedRepos(root); assert.deepEqual(repos, ['muse-claude-pilot', 'some-private']);
+    const review = task('[REVIEW] mslugga35/some-private#3', 'd'); const dev = task('[DEV] mslugga35/some-private: fix x', 'd');
+    assert.equal(checkTask(review, repos).PC1, 'review'); assert.deepEqual(checkTask(review, repos).warnings, []);
+    assert.equal(checkTask(dev, repos).PC1, 'dev'); assert.match(checkTask(dev, repos).warnings.join(), /PRIVATE_REPO/);
+    assert.equal(checkTask(review).PC1, 'SCOPE'); assert.match(checkTask(review).warnings.join(), /REPOS_UNKNOWN/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('protected names and push wording are found in the ways people write them, and ordinary paths and links are not', () => {
+  const dev = (d) => words(task('[DEV] mslugga35/muse-claude-pilot: x', d));
+  for (const d of ['Edit .env', 'Edit the .env file.', 'Change .github/ only', 'Change .github/workflows/test.yml', 'edit ./CLAUDE.md']) assert.ok(dev(d).includes('PROTECTED_FILE'), d);
+  for (const d of ['push it to main', 'create a pull request']) assert.ok(dev(d).includes('NO_BOARD_OR_PUSH'), d);
+  assert.deepEqual(dev('Change docs/ and ./tools/pc2-worker/lib.js. See https://example.com/a/b/ and node 22.13...'), []);
 });
 
 test('the command prints the answer and its exit code says runnable (0), refused (1) or warned (2)', () => {

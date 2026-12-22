@@ -84,11 +84,11 @@ Before creating:
 2. Write the title in the exact shape of section 2 and the `for` exactly as in section 1. Never `Exec Worker PCn`.
 3. Create it under a trusted label (Muse or a council session), never Duet's.
 4. Check it against the examples at the end of this file: same shape, same verdict. A new shape is added there first (CI-tested) before it is used.
-   With a shell: `node tools/pc2-worker/task-check.js draft.json` gives the verdict of the real selection code plus warnings. Without one, read the draft for the wordings that stopped every task of the night of 2026-12-21:
+   With a shell: `node tools/pc2-worker/task-check.js draft.json` gives the verdict of the real selection code plus warnings (hints from the wording; it does not judge a `NEEDS-SPLIT:` parent). It knows the private repositories only on a PC with a worker installed. Without one, read the draft for the wordings that stopped every task of the night of 2026-12-21:
    - `[EXEC]` and `[DEV]`: never "claim this task", "post a result" or "mark this task done". The worker does all three; a run that is asked to and cannot ends BLOCKED although its work is finished.
    - `[DEV]`: never "push", "open a PR", or a change to `CLAUDE.md`, `.github` or env files. Text from the board or another repository goes INTO the details.
    - `[EXEC]`: nothing about installed code, logs, sign-ins or private repositories of a PC.
-   - `NEEDS-SPLIT:` the lines after the marker are ALL the planner gets: name the projects or items there. The parent must be written by Muse or the owner (a session label does not count) and is split once, ever.
+   - `NEEDS-SPLIT:` the planner gets the parent's title and the lines from the marker on (3000 characters), nothing else: name the projects or items there. The parent must be written by Muse or the owner (a session label does not count) and is split once, ever.
 
 After creating:
 
