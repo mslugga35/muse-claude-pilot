@@ -365,6 +365,9 @@ try {
   }
   # drive.json (the worker's Drive account settings, written by hand) is not part of the code: it survives an -Update.
   $driveKeep = if ($Update -and (Test-Path -LiteralPath (Join-Path $base 'drive.json'))) { [IO.File]::ReadAllBytes((Join-Path $base 'drive.json')) } else { $null }
+  # The "exec" object in config.json (written by hand after setup-exec-account.ps1) survives an -Update too. Without it the exec lane is
+  # silently off (PC1, 2026-12-21). Read before the folder is emptied: a config.json that cannot be read stops the update with nothing changed.
+  $execKeep = if ($Update) { Get-ExecBlock (Join-Path $base 'config.json') } else { $null }
   # Empty the folder but keep it: deleting and re-creating it would leave a moment in which another account could create a junction
   # by that name in C:\ProgramData\MuseOps (Users may create folders there). Nothing inside is a link (checked above).
   if (Test-Path -LiteralPath $base) { Get-ChildItem -LiteralPath $base -Force | Remove-Item -Recurse -Force }
@@ -474,6 +477,7 @@ try {
     }
     Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
   }
+  if ($null -ne $execKeep) { $cfgOut.exec = $execKeep; Write-Host '  exec settings kept' }
   $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
   icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" '*S-1-3-4:(RC)' /Q | Out-Null
   Write-Host "  worker profile: $wProfile"
