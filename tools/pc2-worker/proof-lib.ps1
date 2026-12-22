@@ -1946,3 +1946,12 @@ function Get-WorkerCheckMissing([string[]]$Lines, [string[]]$WslAddresses, [stri
     if ($Lines -notcontains "SHARE-DENIED $n" -and -not $localOnly) { "SHARE-DENIED or SHARE-LOCAL-ONLY $n" }
   }
 }
+
+# The "exec" object of an installed config.json, or $null when there is no file or no such object. A file that is not valid JSON throws.
+# The worker checks every field again when it loads it (execConfig, lib.js), so a bad object still means exec off.
+function Get-ExecBlock([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path)) { return $null }
+  (Get-Content -Raw -LiteralPath $Path -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).exec
+}
+# A config.json that holds only the exec object: the worker task is off while it exists, and the full file replaces it.
+function Set-ExecOnlyConfig([string]$Path, $Exec) { [ordered]@{ exec = $Exec } | ConvertTo-Json | Set-Content -Encoding ascii -LiteralPath $Path -ErrorAction Stop }
