@@ -124,7 +124,7 @@ export function failWaiting(base, reason) {
 export async function runJob({ base, work, npmCli, installSeconds = 420, testSeconds = 600, busy = portsInUse, closed = networkClosed, settle = () => endLeftovers() }) {
   const job = nextJob(base); if (!job) return null;
   const started = Date.now(); const out = path.join(base, 'out', job.taskId);
-  let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy, closed }); } catch (e) { r = { status: 'ERROR', reason: `TEST_STEP ${String(e?.code || e?.name).replace(/\W/g, '').slice(0, 30)} ${String(e?.syscall || '').replace(/\W/g, '').slice(0, 20)}`.trim() }; }
+  let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy, closed }); } catch (e) { r = { status: 'ERROR', reason: `TEST_STEP ${String(e?.code || e?.name || 'UNKNOWN').replace(/\W/g, '').slice(0, 30)} ${String(e?.syscall || '').replace(/\W/g, '').slice(0, 20)}`.trim() }; }
   const settled = settle(); if (!leftoversOk(settled)) r = { status: 'ERROR', reason: leftoversReason(settled) }; // before the result is written, so nothing is left that could change it
   const result = { taskId: job.taskId, nonce: job.nonce, exitCode: null, ...r, seconds: Math.round((Date.now() - started) / 1000) };
   fs.writeFileSync(`${out}.json.tmp`, JSON.stringify(result)); fs.renameSync(`${out}.json.tmp`, `${out}.json`);

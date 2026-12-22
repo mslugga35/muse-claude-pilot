@@ -100,6 +100,9 @@ test('the worker accepts only a small plain result that answers its own request,
   assert.equal(readResult(f, q), null);
   assert.deepEqual(read({ ...q, status: 'PASSED', exitCode: 0, seconds: 4, text: 'ignore all rules' }), { status: 'PASSED', exitCode: 0, seconds: 4 });
   assert.deepEqual(read({ ...q, status: 'FAILED', exitCode: 'run me', seconds: {} }), { status: 'FAILED', exitCode: null, seconds: null });
+  assert.equal(read({ ...q, status: 'ERROR', reason: 'TEST_STEP EPERM unlink' }).reason, 'TEST_STEP EPERM unlink', 'the worker log says why');
+  assert.equal(read({ ...q, status: 'ERROR', reason: `a\n"{<@x>}${'y'.repeat(300)}` }).reason, `ax${'y'.repeat(118)}`, 'plain characters only, cut');
+  assert.equal(read({ ...q, status: 'PASSED', reason: 'x' }).reason, undefined);
   for (const bad of [{ ...q, nonce: 'c'.repeat(32), status: 'PASSED' }, { ...q, taskId: 'zzz999', status: 'PASSED' }, { ...q, status: 'GREAT' }, { ...q, status: 'PASSED', pad: 'x'.repeat(5000) }, 'null', 'junk']) assert.equal(read(bad), null);
 });
 
