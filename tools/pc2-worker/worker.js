@@ -441,6 +441,7 @@ export async function probeBilling({ home, state, cfg, now, every, reason, probe
   // N4: a stored time more than one interval in the future is invalid (probe allowed); within one interval it counts as just probed.
   if (!(Number.isNaN(age) || age >= every * 60000 || age < -every * 60000)) return false;
   state.billingProbeAt = now.toISOString();
+  saveState(home, state); // before the probe (120 s at most): a worker that dies during it must not probe again on its next check
   let text = ''; try { text = String(await probeImpl({ cfg, home, now }) || ''); } catch { text = ''; }
   const reading = readingFromStream(text, clockNow());
   if (reading) { state.limits = afterTrustedRun(state.limits, reading, clockNow()); say('BILLING_PROBE', { billing: state.limits.billing, status: reading.status, apiKeySource: reading.apiKeySource, overageReason: reading.overageReason }); } else say('BILLING_PROBE_FAILED', { reason });

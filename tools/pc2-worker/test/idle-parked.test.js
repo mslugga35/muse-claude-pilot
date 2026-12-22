@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { autoPlanStep, checkOnce } from '../worker.js';
+import { autoPlanStep, checkOnce, probeBilling } from '../worker.js';
 import { plannedFile, readPlanned } from '../exec-broker.js';
 import { decideRun, laneTrouble, isIdleDecision, AUTO_PLAN, WORKER_DEFAULTS as D, MACHINE_PROFILES, resolveProfile } from '../lib.js';
 import { offReading, probeOff } from '../testkit/billing.mjs';
@@ -211,5 +211,18 @@ test('end to end: parked checks file one plan and start nothing; with a ready ta
   assert.deepEqual(await count([0, 3, 64, 182, 184], unknown, null, { untrustedProbeMinutes: 180 }), [[], 2], 'and one after 3 h');
   for (const billing of ['on', 'api']) assert.deepEqual(await count([0, 3, 6], { ...stale, billing }), [[], 0], `billing ${billing}: never a probe`);
   assert.deepEqual(await count([0, 3, 6], { ...stale, status: 'rejected', resetsAt: +NOW + 3600000 }), [[], 0], 'a limit pause: never a probe');
+  const full = { ...stale, windows: { seven_day: { status: 'allowed', utilization: 0.999, resetsAt: +NOW + 86400000 } } };
+  assert.deepEqual(await count([0, 3, 6], full), [[], 0], 'at the usage ceiling: never a probe');
   assert.deepEqual(await count([0, 3, 6], stale, { env: { ANTHROPIC_API_KEY: 'x' } }), [[], 0], 'settings that would bill the API: never a probe');
+});
+
+test('the probe time is on disk before the probe starts: a worker that dies during it does not probe again on its next check', async () => {
+  const r = rig({ rows: [], state: { limits: { ...week(NOW), billingOffAt: ago(61) } } });
+  const disk = () => JSON.parse(fs.readFileSync(path.join(r.home, 'state.json'), 'utf8'));
+  const go = (state, now, probeImpl) => probeBilling({ home: r.home, state, cfg: CFG, now, every: 60, reason: 'BILLING_STALE', probeImpl, clockNow: () => now, log: () => {} });
+  let during; let probes = 0;
+  await go(disk(), NOW, async () => { probes += 1; during = disk(); return ''; });
+  assert.equal(during.billingProbeAt, NOW.toISOString());
+  const next = new Date(+NOW + 3 * 60000); // the next check starts from what the dead one left on disk
+  assert.equal(await go(during, next, async () => { probes += 1; return ''; }), false); assert.equal(probes, 1);
 });
