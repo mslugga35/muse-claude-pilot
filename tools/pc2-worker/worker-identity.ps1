@@ -90,6 +90,9 @@ $bakDir = Join-Path $ownerProfile 'AppData\Local\muse-ops-worker\task-backups'
 $cfgRepo = Join-Path $ownerProfile '.claude'
 function Step($t) { Write-Host "== $t" -ForegroundColor Cyan }
 . (Join-Path $PSScriptRoot 'proof-lib.ps1')
+# The "exec" object in config.json (written by hand after setup-exec-account.ps1) survives an -Update too. Without it the exec lane is
+# silently off (PC1, 2026-12-21). Read before anything is changed: a config.json that cannot be read stops the update here.
+$execKeep = if ($Update) { Get-ExecBlock (Join-Path $base 'config.json') } else { $null }
 # Legacy adoption (see the header): decided once, before anything changes. Fails closed: no match keeps $task as it is, and
 # -Update then stops with "not installed" without touching anything.
 $adoptLegacy = Test-AdoptLegacyWorker -Update:$Update -IsolatedExists ([bool](Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue)) `
@@ -371,6 +374,8 @@ try {
   foreach ($d in 'pc2-worker', 'wake-poller') { New-Item -ItemType Directory -Force -Path (Join-Path $app $d) | Out-Null }
   # Written back at once, so it is never only in memory while the code is copied.
   if ($null -ne $driveKeep) { [IO.File]::WriteAllBytes((Join-Path $base 'drive.json'), $driveKeep); Write-Host '  drive.json kept' }
+  # The same for the exec object: if a later step fails, the next -Update still finds it. The full config.json replaces this file below.
+  if ($null -ne $execKeep) { Set-ExecOnlyConfig (Join-Path $base 'config.json') $execKeep; Write-Host '  exec settings kept' }
   New-Item -ItemType Directory -Force -Path (Join-Path $base 'setup') | Out-Null
   Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js'), (Join-Path $PSScriptRoot 'worker.js'), (Join-Path $PSScriptRoot 'names.js'), (Join-Path $PSScriptRoot 'harness-names.json'), (Join-Path $PSScriptRoot 'isolation.js'), (Join-Path $PSScriptRoot 'guard.js'), (Join-Path $PSScriptRoot 'board-headers.ps1'), (Join-Path $PSScriptRoot 'gh-file.js'), (Join-Path $PSScriptRoot 'daily-report.js'), (Join-Path $PSScriptRoot 'dev-run.js'), (Join-Path $PSScriptRoot 'suite-client.js'), (Join-Path $PSScriptRoot 'exec-broker.js'), (Join-Path $PSScriptRoot 'auth-health.js'), (Join-Path $PSScriptRoot 'drive-client.js'), (Join-Path $PSScriptRoot 'drive-auth.ps1') (Join-Path $app 'pc2-worker')
   Copy-Item -Force (Join-Path $tools 'wake-poller\lib.js'), (Join-Path $tools 'wake-poller\poller.js') (Join-Path $app 'wake-poller')
@@ -474,6 +479,7 @@ try {
     }
     Write-Host "  worker start gate: ON (status $statusFile; the owner writes it, the worker only reads it)"
   }
+  if ($null -ne $execKeep) { $cfgOut.exec = $execKeep }
   $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii (Join-Path $base 'config.json')
   icacls (Join-Path $base 'config.json') /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "*${sid}:R" '*S-1-3-4:(RC)' /Q | Out-Null
   Write-Host "  worker profile: $wProfile"

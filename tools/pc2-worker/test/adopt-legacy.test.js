@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { execConfig } from '../lib.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const lib = join(here, '..', 'proof-lib.ps1');
@@ -117,4 +118,26 @@ Check 'protection flag differs' ((ConvertTo-NormalSddl 'D:PAI(A;;FA;;;SY)') -ne 
 $m = ConvertTo-NormalAclMap @{ '.' = $a; 'x' = $b }
 Check 'map: both keys normalized alike' ($m['.'] -eq $m['x'])
 `);
+});
+
+test('worker-identity -Update keeps the exec settings of config.json, so the exec lane stays on (PC1, 2026-12-21)', { skip }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'execkeep-')); const f = join(d, 'config.json'); const out = join(d, 'new.json');
+  const exec = { enabled: true, base: 'C:\\ProgramData\\MuseOps\\PC1-exec', task: 'MuseOps-PC1Exec', limitMinutes: 45, budgetUsd: 5 };
+  try {
+    writeFileSync(f, JSON.stringify({ claudePath: 'old', ownerSid: 'S-1', exec }));
+    run(`
+$k = Get-ExecBlock $env:F; $cfgOut = [ordered]@{ claudePath = 'new' }; if ($null -ne $k) { $cfgOut.exec = $k }
+$cfgOut | ConvertTo-Json | Set-Content -Encoding ascii $env:OUT
+Set-ExecOnlyConfig "$env:F.mid" $k; $again = Get-ExecBlock "$env:F.mid"; Check 'an update that stopped half-way still has it' (($again | ConvertTo-Json -Compress) -eq ($k | ConvertTo-Json -Compress))
+Check 'no file' ($null -eq (Get-ExecBlock "$env:F.none"))
+Set-Content -LiteralPath $env:F '{"claudePath":"x"}'; Check 'no exec object' ($null -eq (Get-ExecBlock $env:F))
+Set-Content -LiteralPath $env:F '{broken'; $threw = $false; try { Get-ExecBlock $env:F | Out-Null } catch { $threw = $true }; Check 'broken file throws' $threw`, { F: f, OUT: out });
+    const now = JSON.parse(readFileSync(out, 'utf8'));
+    assert.equal(now.claudePath, 'new'); assert.deepEqual(now.exec, exec); assert.ok(execConfig(now.exec, 'PC1'), 'the worker accepts what was kept');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  // Read before anything changes, written back right after the folder is emptied, and part of the full file.
+  const read = wi.indexOf("$execKeep = if ($Update) { Get-ExecBlock"); const wipe = wi.indexOf('Get-ChildItem -LiteralPath $base -Force | Remove-Item -Recurse -Force');
+  const set = wi.indexOf('$cfgOut.exec = $execKeep'); const write = wi.indexOf('$cfgOut | ConvertTo-Json | Set-Content');
+  const back = wi.indexOf("Set-ExecOnlyConfig (Join-Path $base 'config.json') $execKeep"); const copy = wi.indexOf("Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js')"); const user = wi.indexOf('Set-LocalUser -Name $user -Password');
+  assert.ok(read > 0 && read < user && read < wipe && wipe < back && back < copy && copy < set && set < write);
 });
