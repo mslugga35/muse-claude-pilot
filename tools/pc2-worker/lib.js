@@ -226,9 +226,31 @@ export function selectSplitInput(rows, cfg, ledger = {}) {
   return pick[0] || null;
 }
 /** Idle-trigger limits (D3). The child caps (3 per plan, 12 per PC per day) stay in exec-broker.js PLAN_LIMITS. */
-export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 60, retryMinutes: 15, perDay: 4, noInputLogMinutes: 60 });
+export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 60, retryMinutes: 15, perDay: 4, noInputLogMinutes: 60, parkedMinutes: 60, laneCauseHours: 24 });
 /** The decisions that mean "nothing ready to run": the two idle outcomes of decideRun. */
 export const IDLE_REASONS = Object.freeze(['ALL_WAITING_ON_OTHERS', 'NO_HARNESS_TASKS']);
+/**
+ * Idle for the automatic plan (t9ksot, rule ckskyg): one of the two reasons above, or decideRun's allParked: nothing may start AND every open
+ * task is blocked or has more than AUTO_PLAN.parkedMinutes to go. ALL_ATTEMPTED_RECENTLY alone still is not idle: a retry may be minutes away.
+ */
+export const isIdleDecision = (d) => IDLE_REASONS.includes(d?.reason) || d?.allParked === true;
+/**
+ * Failures that point at the lane, not at a task: { cause: [ids] } for every cause (clone, sign-in, runner) that ended the LAST run of two or
+ * more open tasks of this worker within AUTO_PLAN.laneCauseHours. New children would fail the same way and use up a parent that is split only
+ * once. Older failures no longer count: a task left blocked must not switch the refill off for good. Board-blocked tasks count too (a task
+ * that failed twice is blocked by this worker). Pure.
+ */
+export function laneTrouble(rows, state, now, cfg = WORKER_DEFAULTS) {
+  const by = {};
+  for (const t of harnessTasks(rows, cfg)) {
+    const last = (state.runs || []).filter((r) => r.taskId === t.id).at(-1);
+    if (!last || !FAILED.has(last.outcome) || now - runEnd(last) > AUTO_PLAN.laneCauseHours * 60 * MIN) continue;
+    const prep = Object.hasOwn(state.prepareFailed || {}, t.id) ? state.prepareFailed[t.id] : '';
+    const cause = (last.outcome === 'SPAWN_FAILED' && prep) || last.outcome;
+    (by[cause] ||= []).push(t.id);
+  }
+  return Object.fromEntries(Object.entries(by).filter(([, ids]) => ids.length > 1));
+}
 const EXEC_KEYS = ['enabled', 'base', 'task', 'limitMinutes', 'budgetUsd'];
 /**
  * The admin-only config.json "exec" object, checked, or null (= exec is off; fail closed). Every field present and sane, nothing else in it,
@@ -1029,42 +1051,50 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
   const blockedOut = Object.keys(blocked).length ? blocked : undefined;
   if (hold && !pool.length) return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedOut };
   const ordered = [...pool].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
-  const pick = ordered.find((t) => {
-    if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) { blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' }; return false; } // G1: repeat guard, reported so the owner sees it
+  // When this task may start: a time in ms. READY = now, NEVER = not without a change on the board. The pick and allParked (below) both use
+  // it, so "how long until the next retry" can never disagree with what really starts.
+  const READY = -Infinity; const NEVER = Infinity;
+  const readyAt = (t) => {
+    if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) { blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' }; return +now + (1440 - wallClock(now, cfg.timeZone).minutes) * MIN; } // G1: repeat guard, reported so the owner sees it; a new Eastern day at the earliest
     const a = attemptOf(state, t.id);
-    if (!a) return true;
+    if (!a) return READY;
     const at = attemptAt(a);
-    if (at === null) return false; // corrupt attempt record: fail closed (never treated as never-attempted)
+    if (at === null) return NEVER; // corrupt attempt record: fail closed (never treated as never-attempted)
     // New feedback (a review, revision or answer) since the last attempt makes the task workable now: that is progress,
     // not a retry, so it neither waits for retryAfterHours nor is stopped by the maxAttemptsPerTask cap. recordStart still
     // counts the run in attempts (so later retries WITHOUT feedback reach the cap sooner).
     const fb = boardRows ? lastFeedbackAt(t, boardRows, now) : null;
-    if (fb && +fb > at) return true;
+    if (fb && +fb > at) return READY;
     const fails = consecutiveFailures(state, t.id, now, cfg);
-    if (fails >= cfg.maxConsecutiveFailures) { blocked[t.id] = { failures: fails }; return false; } // G2
+    if (fails >= cfg.maxConsecutiveFailures) { blocked[t.id] = { failures: fails }; return NEVER; } // G2
     // A checkpoint whose NOT-BEFORE passed since its last attempt is a new scheduled run, not a retry (charter §3.2):
     // it skips the plain retry delay and the attempts cap. A FAILING checkpoint (fails > 0) keeps the G3 backoff, so a
     // broken checkpoint never hammers. Still bounded by G1 (daily per-task ceiling, above), G2 (consecutive failures,
     // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
-    if (fails === 0 && dueCheckpoint(t, at, now)) return true;
-    if (a.count >= cfg.maxAttemptsPerTask) return false;
+    if (fails === 0 && dueCheckpoint(t, at, now)) return READY;
+    if (a.count >= cfg.maxAttemptsPerTask) return NEVER;
     // The run never reached the board, so it did nothing. Claude Code can remember the failed sign-in for 15 minutes: try again after that.
     // The attempts cap and the daily ceiling (above) still count these runs.
-    if ((state.runs || []).filter((r) => r.taskId === t.id).at(-1)?.outcome === 'NO_BOARD') return now - at >= 16 * MIN;
+    if ((state.runs || []).filter((r) => r.taskId === t.id).at(-1)?.outcome === 'NO_BOARD') return at + 16 * MIN;
     // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
     // can outlive a dead worker. No wait when the worker proved that process is gone (dead). A second crash in a row gets the G3 backoff.
     const [last1, last2] = (state.runs || []).filter((r) => r.taskId === t.id).slice(-2).reverse();
-    if (fails > 0 && !last1.outcome && (!last2 || last2.outcome)) return now - at >= (last1.dead === true ? 0 : cfg.crashResumeMinutes) * MIN;
+    if (fails > 0 && !last1.outcome && (!last2 || last2.outcome)) return at + (last1.dead === true ? 0 : cfg.crashResumeMinutes) * MIN;
     // G3: exponential backoff (6 h, 12 h, 24 h ...). The exponent is the larger of the failure streak and the number of
     // earlier attempts without new feedback, so a task that keeps coming back unchanged (OK runs, no board progress) waits
     // longer each time instead of a flat retryAfterHours.
-    return now - at >= cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1, a.count - 1);
-  });
+    return at + cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1, a.count - 1);
+  };
+  const pick = ordered.find((t) => readyAt(t) <= +now);
   // Built AFTER the pick: G2 blocks are added while picking and must be on every result, RUN included.
   const blockedAll = Object.keys(blocked).length ? blocked : undefined;
   if (!pick) {
     const ceiling = tasks.length && tasks.every((t) => runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay);
-    return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: blockedAll };
+    // Every open task, the waiting ones too, is out for longer than AUTO_PLAN.parkedMinutes. Never under a budget hold: then ready tasks may be
+    // waiting for the budget, and new work is not what is missing.
+    const far = (ms) => ms - +now > AUTO_PLAN.parkedMinutes * MIN;
+    const allParked = !hold && tasks.every((t) => far(readyAt(t))) && skipped.every(([id, why]) => far(waitEndsAt(trusted.find((t) => t.id === id), why, state, now, cfg)));
+    return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: blockedAll, ...(allParked ? { allParked } : {}) };
   }
   if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedAll };
   if (!(freeMemoryMB >= cfg.minFreeMemoryMB)) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedAll };
@@ -1072,6 +1102,14 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
   const match = isUnassigned(pick) || isExecName(pick.for, cfg) ? 'exact' : matchName(pick.for, cfg);
   const named = match === 'exact' ? undefined : { match, for: String(pick.for).slice(0, 80) };
   return { action: 'RUN', taskId: pick.id, title: String(pick.title || '').slice(0, 200), open: tasks.length, blocked: blockedAll, named };
+}
+
+/** When a waiting task (a reason of decideCore's skipped list) may become workable by itself, in ms: Infinity = only a change on the board frees it. */
+function waitEndsAt(t, why, state, now, cfg) {
+  if (why === 'HELD_BY_ANOTHER') return Date.parse(state.claimLost[t.id]) + cfg.claimLostMinutes * MIN;
+  if (why === 'NOT_BEFORE') return strictTime(/^[ \t]*NOT-BEFORE:(.*)$/im.exec(t.details)[1].trim(), { roundUp: true }); // exactly one valid line, or the reason is NOT_BEFORE_INVALID
+  if (why === 'IN_PROGRESS_ELSEWHERE') return +now; // freed within 2 h, the exact time is not known here: never counted as far away
+  return Infinity;
 }
 
 /** HELD_BY_ANOTHER while a lost claim on this task is recent, else null. An unreadable or future time never hides a task. */

@@ -19,7 +19,7 @@ import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, write
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, IDLE_REASONS } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, isIdleDecision, laneTrouble } from './lib.js';
 import { NAMES } from './names.js';
 import { wallClock } from '../wake-poller/lib.js';
 
@@ -439,13 +439,15 @@ export async function deliverOutbox({ home, board, machine, now = new Date(), ro
  * fileAutoPlan). Gates, in order: exec on for a dedicated identity and not paused; the usage/billing gate would allow a run (usageGate, the one
  * decideRun applies first); the board read is complete; the sandbox is installed and healthy; at least AUTO_PLAN.minGapMinutes since the last plan
  * (AUTO_PLAN.retryMinutes after a failed try); no open auto-plan of this PC; the ledger caps (4 plans, 12 children per PC per day); an input
- * exists (none = IDLE_NO_SPLIT_INPUT, logged at most once an hour). Never throws, never changes the check's outcome. Returns a fixed word for tests.
+ * exists (none = IDLE_NO_SPLIT_INPUT, logged at most once an hour). Also (t9ksot): no two tasks that failed for the same lane cause (reported as
+ * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a blocked child waits for someone else, so it does not count),
+ * and the sandbox is not busy. Never throws, never changes the check's outcome. Returns a fixed word for tests.
  */
 export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
   try {
     const st = loadState(home);
     const ap = { ...(st.autoPlan || {}) };
-    const idle = IDLE_REASONS.includes(d.reason);
+    const idle = isIdleDecision(d);
     ap.idle = idle ? (Number(ap.idle) || 0) + 1 : 0;
     const save = () => { st.autoPlan = ap; saveState(home, st); };
     if (!idle || ap.idle < AUTO_PLAN.idleChecks) { save(); return idle ? 'IDLE_COUNTING' : 'NOT_IDLE'; }
@@ -455,9 +457,15 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     if (!Array.isArray(rows) || rows.truncated) return stop('BOARD_PARTIAL');
     if (rows.some((t) => looksLikeAutoPlan(t, cfg))) return stop('PLAN_OPEN');
     const since = (iso) => (iso ? (+now - Date.parse(iso)) / 60000 : Infinity);
+    const trouble = laneTrouble(rows, st, now, cfg);
+    if (Object.keys(trouble).length) {
+      if (since(ap.laneAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_LANE_TROUBLE', { causes: trouble }); ap.laneAt = now.toISOString(); }
+      return stop('LANE_TROUBLE');
+    }
     if (since(ap.lastAt) < AUTO_PLAN.minGapMinutes || since(ap.triedAt) < AUTO_PLAN.retryMinutes) return stop('TOO_SOON');
     const gate = autoPlanLedgerGate({ home, machine: profile.machine, now: +now });
     if (!gate.ok) return stop('LEDGER_GATE');
+    if (rows.some((t) => t?.status === 'open' && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan')) return stop('CHILDREN_OPEN');
     const input = selectSplitInput(rows, cfg, gate.ledger);
     if (!input) {
       if (since(ap.noInputAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_NO_SPLIT_INPUT', { open: rows.length }); ap.noInputAt = now.toISOString(); }
@@ -465,6 +473,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     }
     const h = await Promise.resolve().then(() => ex.health({ base: cfg.exec.base, task: cfg.exec.task, run: ex.tool })).catch(() => ({ ok: false, why: 'health check failed' }));
     if (!h?.ok) return stop('EXEC_UNHEALTHY');
+    if (h.busy) return stop('EXEC_BUSY'); // its tasks are hidden from this check's decision, so it may only look idle
     ap.triedAt = now.toISOString();
     const r = await fileAutoPlan({ home, machine: profile.machine, input, cfg, board, clock: () => +clock(), log: say });
     if (r.ok) { ap.lastAt = now.toISOString(); ap.idle = 0; }
@@ -632,7 +641,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
-      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
+      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, allParked: d.allParked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
       if (cfg.reviewOnly && !dryRun) await routeVerdict({ home, now, profile, refused, openRows, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }) });
       if (!running) {
         try {
