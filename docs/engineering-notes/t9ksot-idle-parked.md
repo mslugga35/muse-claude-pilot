@@ -23,9 +23,12 @@ ALL_ATTEMPTED_RECENTLY, so it never filed a plan (29.9 idle hours of 54, Dec 20-
 - Lane failures count for 24 h, for the same reason.
 - IN_PROGRESS_ELSEWHERE counts as "soon": it frees within 2 h at an unknown minute.
 
-## Known limit (not changed here)
-An idle check never earns a billing probe. More than 60 minutes after the last trusted reading the plan step stops at USAGE_GATE, so a parent
-added late in a long idle stretch waits until some task runs. Pinned by a test.
+## Follow-up (branch fix/idle-billing)
+- PR #125 left one limit: more than 60 minutes after the last trusted billing reading the plan step stopped at USAGE_GATE, so one refill per idle
+  stretch. The step may now spend one billing probe, with the same rate limit and preflight as for a waiting task, and only when every other gate
+  holds. API billing, paid usage, limit pauses and ceilings still stop it without a probe. A plain idle check still never probes.
+- A child at its attempt limit no longer counts as open.
+- Left as is: any two failures with the same outcome count as one lane cause for 24 h (safe; look at IDLE_LANE_TROUBLE in worker.log first).
 
 ## Tests
 `test/idle-parked.test.js`, checked by mutation. Rollback: revert the commit; no state or ledger format changed (`autoPlan.laneAt` is ignored
