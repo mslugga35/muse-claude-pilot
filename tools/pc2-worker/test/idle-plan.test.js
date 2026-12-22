@@ -365,6 +365,19 @@ test('buildPrompt: the plan prompt says what a plan run is and may do; the ordin
   assert.ok(q.includes('summary.md') && !q.includes('planning run'));
 });
 
+test('buildPrompt: no run is sent to the board; the rule comes before the task text, in both kinds (hfoagy false BLOCKED)', () => {
+  const plan = buildPrompt({ job: { plan: true, title: '[EXEC] [PLAN] split par001', details: 'Child: write a file and mark the task done', repo: '' }, work: 'W', outDir: 'O' });
+  const k = plan.indexOf('Never ask a task to claim itself, mark itself done or post a result on the board'); assert.ok(k >= 0 && k < plan.indexOf('----- TASK TEXT'));
+  const run = buildPrompt({ job: { title: 'Write a file', details: 'write x.txt, then mark the task done', repo: '' }, work: 'W', outDir: 'O' });
+  const j = run.indexOf('There is no task board here'); assert.ok(j >= 0 && j < run.indexOf('----- TASK TEXT'));
+  assert.ok(run.includes('Skipping the board step alone is never a reason for BLOCKED') && !run.includes('Never ask a task to claim itself'));
+  // only the BOARD step is skipped: a message anywhere else still blocks, and a board-only task is not a silent DONE
+  assert.ok(run.includes('post its result on the task board') && run.includes('Email, chat or any other message is not a board step'));
+  assert.ok(run.includes('If the board step is all the task asks for, end with STATUS: BLOCKED needs: board access.'));
+  // still BLOCKED for real needs: the credentials/production rule is unchanged
+  assert.ok(run.includes('Use BLOCKED when the task needs credentials, production access, email or anything outside this folder.'));
+});
+
 const TOKEN = `tok-${'x'.repeat(8)}-${'y'.repeat(8)}-${'z'.repeat(8)}`; // a fake, low-entropy value built at run time
 const rcfg = { claudePath: 'C:\\x\\claude.exe', nodePath: 'C:\\x\\node.exe', tokenFile: 'C:\\x\\tok.dpapi', gitBashPath: 'C:\\x\\bash.exe', limitMinutes: 45, budgetUsd: 5 };
 function runnerLayout(job) {

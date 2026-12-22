@@ -60,9 +60,13 @@ export function buildPrompt({ job, work, outDir }) {
     ...(plan ? [
       `- This is a planning run. You have only Read, Glob, Grep, Edit and Write: no shell, no web. Write exactly one deliverable, ${path.join(outDir, 'next-tasks.json')}: a JSON array of at most 3 objects { "title": "...", "details": "..." }, at most 16 KB, no links.`,
       '- Split the parent task into at most 3 self-contained [EXEC] tasks, each runnable in under 45 minutes in a keyless sandbox with public internet. Every details text must contain a line that starts with Acceptance:',
+      // A child that asks the sandbox to claim, close or post ends BLOCKED with its work done (hfoagy, 2026-12-21): never write that step.
+      '- The task board is not reachable from any run. Never ask a task to claim itself, mark itself done or post a result on the board: the worker does that. Ask for files only.',
     ] : [
       `- Write every deliverable file into the out folder ${outDir}. Text files only (.md .txt .json .csv .log .html .js .ts .py .ps1 .sh .yml .yaml .xml .sql .css), at most ${MAX_FILES} files and 1 MB in total, no links.`,
       `- Write ${path.join(outDir, 'summary.md')}: what you did, at most 8 KB.`,
+      // hfoagy, 2026-12-21: the file was written twice and the run still ended BLOCKED because the text asked it to mark the task done.
+      '- There is no task board here. If the task asks you to claim it, mark it done or post its result on the task board, skip only that board step: the worker publishes your files and closes the task. Email, chat or any other message is not a board step. Skipping the board step alone is never a reason for BLOCKED. If the board step is all the task asks for, end with STATUS: BLOCKED needs: board access.',
     ]),
     '- Your final message must end with one last line, exactly `STATUS: DONE` or `STATUS: BLOCKED needs: <what is missing>`. Use BLOCKED when the task needs credentials, production access, email or anything outside this folder.',
     '- Never ask for, look for, use or write credentials. Never touch production systems. Never send email or any message to anyone.',
