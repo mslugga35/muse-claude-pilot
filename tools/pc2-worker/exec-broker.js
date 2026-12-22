@@ -491,6 +491,8 @@ export async function sandboxTaskStatus({ task, run = tool }) {
 }
 /** Known and not running. An unknown state counts as running (fail closed: nothing of out\ is read, no new run is started). */
 const idle = (s) => !!s && !/^Running$/i.test(s);
+/** How long the sandbox task may take to be seen running. schtasks /Run also succeeds when Windows then refuses the sign-in (1909 lockout, Dec 22). */
+export const EXEC_START_MINUTES = 3;
 
 /**
  * One exec run after the claim and the job: start the sandbox task, wait for its answer (limit + 5 min), check it, publish, write the outbox
@@ -509,7 +511,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   const started = clock();
   const step = (s) => writeProgress(home, taskId, s, new Date(clock()));
   // reason: fixed broker words, or the sandbox's own (checked.reason, only for the category word). note: what may be posted.
-  let status; let reason = ''; let note = ''; let checked = null; let usage = null; // usage: the sandbox's own report, validated (execUsage); null = unknown
+  let status; let reason = ''; let note = ''; let checked = null; let usage = null; let notStarted = false; // usage: the sandbox's own report, validated (execUsage); null = unknown
   const limit = Math.min(exec.limitMinutes, EXEC_MAX_MINUTES);
   try {
     step('starting');
@@ -524,16 +526,25 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
       step('waiting');
       const file = path.join(base, 'out', `${taskId}.json`);
       const ctx = { taskId, nonce: prep.nonce, jobAt: prep.jobAt, pre: prep.pre || null };
-      let raw = null; let seenRunning = false;
+      let raw = null; let seenRunning = false; let ran = false; // ran: seen running, or an answer is there
       for (const end = started + (limit + 5) * 60000; !raw && clock() < end;) {
         if (readExecResult(file, ctx, io)) {
+          ran = true;
           // H1: an answer is there; it is read (again) and its folder copied only once the sandbox task has stopped.
           if (idle(await taskStatus())) raw = readExecResult(file, ctx, io);
           else if (!seenRunning) { seenRunning = true; step('waiting for the sandbox to stop'); }
+        } else if (!ran) {
+          // Only a known "not running" counts; an unknown state keeps waiting (the time limit below still holds).
+          const now = await taskStatus();
+          if (/^Running$/i.test(now)) ran = true;
+          else if (idle(now) && clock() - started > EXEC_START_MINUTES * 60000 && !readExecResult(file, ctx, io)) {
+            status = 'ERROR'; notStarted = true; note = reason = 'the sandbox task was not seen running'; log('EXEC_NOT_STARTED', { taskId, state: now });
+            break;
+          }
         }
         if (!raw) await sleep(pollMs);
       }
-      if (!raw) {
+      if (status) { /* not started: nothing to read and nothing to end */ } else if (!raw) {
         status = 'TIMED_OUT'; note = reason = 'no result within the time limit';
         // M4: a run that hangs past its limit is ended, by the broker, on its own exec task, only now.
         if (!idle(await taskStatus())) {
@@ -643,7 +654,8 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
     log('EXEC_RETRY_LATER', { taskId, status, released: unassigned });
   }
   step(`ended ${status}`);
-  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || '')) ? false : (checked ? true : null) };
+  // Not started: no Claude ran, so its missing usage says nothing about billing (the next task needs no probe).
+  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: notStarted || (checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || ''))) ? false : (checked ? true : null) };
 }
 
 /**
