@@ -178,7 +178,7 @@ test('a stale billing reading: one probe, only when every other gate holds; its 
 
 // ---------- D. whole checks ----------
 test('end to end: parked checks file one plan and start nothing; with a ready task on the board it is claimed once and no plan is filed', async () => {
-  const run = async (extra, limits = week(NOW), probeImpl = async () => { throw new Error('no probe is due'); }, minutes = [0, 3, 6], settings = null) => {
+  const run = async (extra, limits = week(NOW), probeImpl = async () => { throw new Error('no probe is due'); }, minutes = [0, 3, 6], settings = null, limit = {}) => {
     // as run-worker.ps1 sets them for a dedicated identity; without both, exec is off
     const rows = [parent(), blocked('blk001'), task('far001'), ...extra];
     const r = rig({ rows, state: { attempts: tried('far001', 10), runs: [ok('far001', 10)], limits } });
@@ -189,7 +189,7 @@ test('end to end: parked checks file one plan and start nothing; with a ready ta
     const board = async () => ({ ...r.cw, claimTask: async (id) => { claims.push(id); return false; }, boardRows: async () => [], blockTask: async () => {}, releaseTask: async () => {} });
     const out = [];
     Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: r.home });
-    try { for (const m of minutes) out.push((await checkOnce({ home: r.home, now: new Date(+NOW + m * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, profile: resolveProfile('PC2'), freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, postDaily: async () => true, fetchImpl: async () => { throw new Error('no network'); },
+    try { for (const m of minutes) out.push((await checkOnce({ home: r.home, now: new Date(+NOW + m * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, profile: { ...resolveProfile('PC2'), ...limit }, freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, postDaily: async () => true, fetchImpl: async () => { throw new Error('no network'); },
       spawnImpl: () => { throw new Error('nothing may start'); }, claudeConfigDir: r.home, probeImpl, readTasks: async () => ({ open: [...rows, ...[...r.known.values()].filter((t) => t.id.startsWith('apl'))], rows: [] }), execImpl: { health: async () => ({ ok: true }), tool: async () => '' }, devImpl: { board } })).outcome);
     } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
     return { out, claims, added: r.added, ledger: readPlanned(r.home).ledger };
@@ -202,9 +202,13 @@ test('end to end: parked checks file one plan and start nothing; with a ready ta
   let probes = 0; const stale = { ...week(NOW), billingOffAt: ago(61) };
   const late = await run([], stale, async () => { probes += 1; return probeOff(); });
   assert.deepEqual([late.added, probes], [['par001'], 1], 'idle for over an hour: one probe, then the plan');
-  const count = async (minutes, limits = stale, settings = null) => { let n = 0; const r = await run([], limits, async () => { n += 1; return ''; }, minutes, settings); return [r.added, n]; };
+  const count = async (minutes, limits = stale, settings = null, limit = {}) => { let n = 0; const r = await run([], limits, async () => { n += 1; return ''; }, minutes, settings, limit); return [r.added, n]; };
   assert.deepEqual(await count([0, 3, 6, 20, 40, 59, 62]), [[], 1], 'a failed probe is not repeated within the plan window, and nothing is filed');
   assert.deepEqual(await count([0, 3, 62, 64]), [[], 2], 'and is tried again after it');
+  const unknown = { ...week(NOW), billing: 'unknown', billingSource: 'exec' }; // only the sandbox reported it
+  assert.deepEqual(await count([0, 3, 40, 62, 64], unknown), [[], 2], 'untrusted, limit 30 min: still at most one per plan window');
+  assert.deepEqual(await count([0, 3, 64, 182], unknown, null, { untrustedProbeMinutes: 180 }), [[], 1], 'untrusted, limit 3 h: none after 61 minutes');
+  assert.deepEqual(await count([0, 3, 64, 182, 184], unknown, null, { untrustedProbeMinutes: 180 }), [[], 2], 'and one after 3 h');
   for (const billing of ['on', 'api']) assert.deepEqual(await count([0, 3, 6], { ...stale, billing }), [[], 0], `billing ${billing}: never a probe`);
   assert.deepEqual(await count([0, 3, 6], { ...stale, status: 'rejected', resetsAt: +NOW + 3600000 }), [[], 0], 'a limit pause: never a probe');
   assert.deepEqual(await count([0, 3, 6], stale, { env: { ANTHROPIC_API_KEY: 'x' } }), [[], 0], 'settings that would bill the API: never a probe');

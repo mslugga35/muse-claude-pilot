@@ -662,11 +662,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           saveState(home, s);
         } catch { /* reporting only */ }
         // D3: nothing to run for 2 checks in a row: fixed code may file one automatic plan (never changes this check's outcome).
-        // Its billing probe starts this worker's own Claude, so the H1d preflight applies to it as well. At most one per plan window.
+        // Its billing probe starts this worker's own Claude, so the H1d preflight applies to it as well. At most one per plan
+        // window, and never more often than a waiting task may probe an untrusted reading.
         const probe = async (st, gate) => {
           const why = billingConfigProblem([...claudeSettingsFiles(claudeConfigDir), path.join(home, 'isolation-settings.json')]);
           if (why) { log(home, 'BILLING_CONFIG_UNSAFE', { why }); return; }
-          await probeBilling({ home, state: st, cfg, now, every: AUTO_PLAN.minGapMinutes, reason: gate.reason, probeImpl, clockNow });
+          await probeBilling({ home, state: st, cfg, now, every: Math.max(AUTO_PLAN.minGapMinutes, gate.untrusted ? cfg.untrustedProbeMinutes ?? WORKER_DEFAULTS.untrustedProbeMinutes : 0), reason: gate.reason, probeImpl, clockNow });
         };
         if (cfg.reviewOnly && !dryRun) await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, probe, clock: clockNow });
       }

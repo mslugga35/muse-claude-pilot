@@ -721,7 +721,7 @@ export const BILLING_WAIT = new Set(['BILLING_UNKNOWN', 'BILLING_STALE']);
  *  LIMIT_PAUSE: the subscription refused calls; resume automatically after the reported reset time.
  *  USAGE_CEILING: a window (five_hour / seven_day) is at or above cfg.usageCeiling; hold new runs until it resets.
  *  (Both hold a future reset, so they come before the ones below: no billing probe is spent while waiting for a reset.)
- *  BILLING_UNKNOWN: the reading does not say extra usage is off (untrusted: true when only the sandbox made it unknown: probe every 3 h). BILLING_STALE: the last trusted "off" is older than billingMaxAgeMinutes.
+ *  BILLING_UNKNOWN: the reading does not say extra usage is off (untrusted: true when only the sandbox made it unknown: probe at most every untrustedProbeMinutes). BILLING_STALE: the last trusted "off" is older than billingMaxAgeMinutes.
  */
 export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
   if (!reading) return { reason: 'BILLING_UNKNOWN' };
@@ -756,7 +756,7 @@ export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
  * report can only stop or pause work, never allow it. Billing: the worse of the two ('api' > 'on' > 'unknown' > 'off'; missing or invalid
  * usage = unknown, which forces a trusted probe before the next run); 'off' changes nothing and never refreshes billingOffAt. N1: a sandbox
  * report of ACTUAL paid or API use ('on' / 'api') is STICKY (billingSticky = the field names): no probe clears it, only the owner. A sandbox
- * 'unknown' is marked billingSource 'exec': a trusted probe may clear it, at most every 3 h. Windows: the higher utilization, a refusal
+ * 'unknown' is marked billingSource 'exec': a trusted probe may clear it, at most every untrustedProbeMinutes. Windows: the higher utilization, a refusal
  * and the later reset win; any reset it sets is cut to LIMIT_FALLBACK_MS (5 h) from now. Pure.
  */
 export function mergeExecUsage(limits, usage, now) {
