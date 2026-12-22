@@ -143,8 +143,34 @@ test('a project that failed is tried again every hour, not hidden by the next on
   const home = tmp(); const reports = []; const asked = [];
   const go = (h) => authHealth({ home, configDir: tmp(), machine: 'PC1', repos: ['one-project', 'two-project'], now: at(h), key, report: async (n) => reports.push(n),
     list: (o) => ({ 'github-read': checks({ ...o, run: async (exe, a) => { asked.push(a[1].split('/')[2]); if (a[1].endsWith('one-project')) throw new Error('gh api failed'); } })['github-read'] }) });
-  for (const h of [0, 1, 2, 3]) await go(h);
-  assert.deepEqual(reports, ['github-read']); assert.deepEqual(asked.slice(-2), ['one-project', 'one-project']);
+  const firsts = []; for (const h of [0, 1, 2, 3]) { const n = asked.length; await go(h); firsts.push(asked[n]); }
+  const since = firsts.indexOf('one-project'); assert.ok(since >= 0 && since <= 1);
+  assert.deepEqual(reports, ['github-read']); assert.ok(firsts.slice(since).every((r) => r === 'one-project'), 'the failed one is first every hour');
+});
+
+test('while a failed project is retried, the hour\'s turn is read too, and the record says why and whether the other one works', async () => {
+  const home = tmp(); const repos = ['one-project', 'two-project', 'three-project'];
+  const run = async (exe, a) => { if (a[1].endsWith('one-project')) throw Object.assign(new Error('gh api failed'), { reason: 'HTTP 404' }); };
+  const list = (o) => ({ 'github-read': checks({ ...o, run })['github-read'] });
+  fs.writeFileSync(path.join(home, 'auth-health.json'), JSON.stringify({ at: at(-2).toISOString(), results: { 'github-read': { state: 'FAILED', repo: 'one-project', fails: 5 } } }));
+  let h = 0; while (repos[Math.floor(+at(h) / 3600000) % repos.length] === 'one-project') h++;
+  const turn = repos[Math.floor(+at(h) / 3600000) % repos.length];
+  const r = await authHealth({ home, configDir: tmp(), machine: 'PC2', repos, now: at(h), key, list });
+  const g = r.results['github-read'];
+  assert.deepEqual([g.state, g.error, g.repo, g.fails], ['FAILED', `gh api failed HTTP 404, ${turn} OK`, 'one-project', 6]);
+  // the stuck one works again, but this hour's turn fails: that one is recorded, so it is retried next
+  const run2 = async (exe, a) => { if (a[1].endsWith(turn)) throw Object.assign(new Error('gh api failed'), { reason: 'HTTP 401' }); };
+  const r2 = await authHealth({ home, configDir: tmp(), machine: 'PC2', repos, now: at(h + 3 * repos.length), key, list: (o) => ({ 'github-read': checks({ ...o, run: run2 })['github-read'] }) });
+  assert.equal(r2.results['github-read'].repo, turn); assert.equal(r2.results['github-read'].error, 'gh api failed HTTP 401');
+});
+
+test('failReason gives fixed words only, never the tool\'s own text', async () => {
+  const { failReason } = await import('../dev-run.js');
+  assert.equal(failReason('gh: Not Found (HTTP 404)\nC:\\Users\\someone\\secret'), 'HTTP 404');
+  assert.equal(failReason('remote: Repository not found.\nfatal: repository \'https://github.com/x/y.git/\' not found'), 'not found');
+  assert.equal(failReason('error connecting to api.github.com'), 'network');
+  assert.equal(failReason(['github', 'pat', 'x'.repeat(30)].join('_')), '');
+  assert.equal(failReason(undefined), '');
 });
 
 test('a failure is still reported when the checks used up all the time', async () => {
