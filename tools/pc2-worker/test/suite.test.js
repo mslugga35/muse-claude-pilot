@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { plan, cleanEnv, copyPlain, runJob, portsInUse, networkClosed } from '../suite-runner.js';
+import { plan, cleanEnv, copyPlain, clearWork, runJob, portsInUse, networkClosed } from '../suite-runner.js';
 import { readResult, runTests, STATUSES } from '../suite-client.js';
 import { testLine } from '../../wake-poller/poller.js';
 
@@ -59,6 +59,20 @@ test('passing, failing and endless suites are reported as what they are, once pe
   const mark = path.join(tmp(), 'ran'); const leaves = { 'package.json': pkg('node t.js'), 't.js': `require('fs').writeFileSync(${JSON.stringify(mark)}, 'x')` };
   assert.equal(await status(leaves, { closed: async () => false }), 'NETWORK_OPEN'); assert.equal(fs.existsSync(mark), false, 'no project code runs without the network block');
   assert.equal(await status(leaves, { settle: () => false }), 'ERROR', 'a run that leaves something behind is never a pass');
+});
+
+test('a work folder that cannot be emptied is moved aside, so one stopped test does not fail every later job', () => {
+  const root = tmp(); const work = path.join(root, 'w'); const fill = () => { fs.mkdirSync(path.join(work, 'tmp'), { recursive: true }); fs.writeFileSync(path.join(work, 'tmp', 'f.txt'), 'x'); };
+  fill(); clearWork(work); assert.deepEqual(fs.readdirSync(root), [], 'a normal folder is deleted, nothing is kept');
+  clearWork(work); // none there: fine
+  fill(); clearWork(work, () => { throw Object.assign(new Error('x'), { code: 'EPERM' }); });
+  assert.equal(fs.existsSync(work), false); assert.match(fs.readdirSync(root).join(), /^w\.stale-\d+$/);
+});
+
+test('a test step that breaks says why in fixed characters, never with a path', async () => {
+  const base = job({ 'package.json': pkg('node t.js') });
+  const r = await runJob(opts(base, { npmCli: 'x', closed: async () => { throw Object.assign(new Error('C:\\secret'), { code: 'EPERM', syscall: 'unlink', path: 'C:\\secret' }); } }));
+  assert.equal(r.status, 'ERROR'); assert.equal(r.reason, 'TEST_STEP EPERM unlink');
 });
 
 test('a test server that asks for any free port gets a reserved one, also several at once, and can be reached', { skip: !npmCli }, async () => {

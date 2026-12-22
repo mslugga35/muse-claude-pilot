@@ -77,9 +77,18 @@ export function nextJob(base) {
   return null;
 }
 
+/**
+ * An empty place for the next job. A test that is stopped half-way can leave a file this account may no longer delete (PC1, 2026-12-19: the
+ * OWNER RIGHTS test of this repo, cut off at the time limit; every later job then ended ERROR). Such a folder is moved aside, never retried
+ * in place: moving needs rights on the folder only. What stays there is this account's own test data; nothing reads it again.
+ */
+export function clearWork(work, rm = fs.rmSync) {
+  try { rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { fs.renameSync(work, `${work}.stale-${Date.now()}`); }
+}
+
 async function testProject({ src, work, npmCli, installSeconds, testSeconds, busy, closed }) {
   const dir = path.join(work, 'project'); const log = path.join(work, 'run.log'); const env = cleanEnv(work);
-  fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  clearWork(work);
   for (const d of ['tmp', 'npm', 'appdata']) fs.mkdirSync(path.join(work, d), { recursive: true });
   copyPlain(src, dir);
   const p = plan(dir);
@@ -115,7 +124,7 @@ export function failWaiting(base, reason) {
 export async function runJob({ base, work, npmCli, installSeconds = 420, testSeconds = 600, busy = portsInUse, closed = networkClosed, settle = () => endLeftovers() }) {
   const job = nextJob(base); if (!job) return null;
   const started = Date.now(); const out = path.join(base, 'out', job.taskId);
-  let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy, closed }); } catch { r = { status: 'ERROR' }; }
+  let r; try { r = await testProject({ src: path.join(base, 'in', job.taskId, 'src'), work, npmCli, installSeconds, testSeconds, busy, closed }); } catch (e) { r = { status: 'ERROR', reason: `TEST_STEP ${String(e?.code || e?.name).replace(/\W/g, '').slice(0, 30)} ${String(e?.syscall || '').replace(/\W/g, '').slice(0, 20)}`.trim() }; }
   const settled = settle(); if (!leftoversOk(settled)) r = { status: 'ERROR', reason: leftoversReason(settled) }; // before the result is written, so nothing is left that could change it
   const result = { taskId: job.taskId, nonce: job.nonce, exitCode: null, ...r, seconds: Math.round((Date.now() - started) / 1000) };
   fs.writeFileSync(`${out}.json.tmp`, JSON.stringify(result)); fs.renameSync(`${out}.json.tmp`, `${out}.json`);
