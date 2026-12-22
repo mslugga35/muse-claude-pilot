@@ -128,14 +128,16 @@ test('worker-identity -Update keeps the exec settings of config.json, so the exe
     run(`
 $k = Get-ExecBlock $env:F; $cfgOut = [ordered]@{ claudePath = 'new' }; if ($null -ne $k) { $cfgOut.exec = $k }
 $cfgOut | ConvertTo-Json | Set-Content -Encoding ascii $env:OUT
+Set-ExecOnlyConfig "$env:F.mid" $k; $again = Get-ExecBlock "$env:F.mid"; Check 'an update that stopped half-way still has it' (($again | ConvertTo-Json -Compress) -eq ($k | ConvertTo-Json -Compress))
 Check 'no file' ($null -eq (Get-ExecBlock "$env:F.none"))
 Set-Content -LiteralPath $env:F '{"claudePath":"x"}'; Check 'no exec object' ($null -eq (Get-ExecBlock $env:F))
 Set-Content -LiteralPath $env:F '{broken'; $threw = $false; try { Get-ExecBlock $env:F | Out-Null } catch { $threw = $true }; Check 'broken file throws' $threw`, { F: f, OUT: out });
     const now = JSON.parse(readFileSync(out, 'utf8'));
     assert.equal(now.claudePath, 'new'); assert.deepEqual(now.exec, exec); assert.ok(execConfig(now.exec, 'PC1'), 'the worker accepts what was kept');
   } finally { rmSync(d, { recursive: true, force: true }); }
-  // Read before the folder is emptied, written before the file is.
+  // Read before anything changes, written back right after the folder is emptied, and part of the full file.
   const read = wi.indexOf("$execKeep = if ($Update) { Get-ExecBlock"); const wipe = wi.indexOf('Get-ChildItem -LiteralPath $base -Force | Remove-Item -Recurse -Force');
   const set = wi.indexOf('$cfgOut.exec = $execKeep'); const write = wi.indexOf('$cfgOut | ConvertTo-Json | Set-Content');
-  assert.ok(read > 0 && read < wipe && wipe < set && set < write);
+  const back = wi.indexOf("Set-ExecOnlyConfig (Join-Path $base 'config.json') $execKeep"); const copy = wi.indexOf("Copy-Item -Force (Join-Path $PSScriptRoot 'lib.js')"); const user = wi.indexOf('Set-LocalUser -Name $user -Password');
+  assert.ok(read > 0 && read < user && read < wipe && wipe < back && back < copy && copy < set && set < write);
 });

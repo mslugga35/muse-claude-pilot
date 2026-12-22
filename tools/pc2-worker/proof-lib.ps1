@@ -1953,3 +1953,5 @@ function Get-ExecBlock([string]$Path) {
   if (-not (Test-Path -LiteralPath $Path)) { return $null }
   (Get-Content -Raw -LiteralPath $Path -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).exec
 }
+# A config.json that holds only the exec object: the worker task is off while it exists, and the full file replaces it.
+function Set-ExecOnlyConfig([string]$Path, $Exec) { [ordered]@{ exec = $Exec } | ConvertTo-Json | Set-Content -Encoding ascii -LiteralPath $Path -ErrorAction Stop }
