@@ -24,11 +24,23 @@ export const SAFE = ['-c', 'core.hooksPath=NUL', '-c', 'core.fsmonitor=false', '
   '-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.clean=', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.required=false'];
 export const AUTHOR = ['-c', 'user.name=mslugga35', '-c', 'user.email=200022958+mslugga35@users.noreply.github.com'];
 
+/**
+ * Why gh or git failed, in fixed words only ('HTTP 404', 'not found', 'network', or ''): never the tool's own text, which can hold paths or
+ * values. Without it every failure read "gh api failed" and 123 hourly failures on one repo never said whether it was 404, 401 or the network.
+ */
+export function failReason(stderr) {
+  const s = String(stderr || ''); const http = /HTTP (\d{3})\b/.exec(s);
+  if (http) return `HTTP ${http[1]}`;
+  if (/repository not found|not found/i.test(s)) return 'not found';
+  if (/could not resolve|unable to connect|error connecting|timed? ?out/i.test(s)) return 'network';
+  return '';
+}
+
 export function tool(exe, args, opts = {}) {
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' };
   for (const k of Object.keys(env)) if (/CROSSWALK_|OAUTH_TOKEN|ROUTINE_FIRE|ANTHROPIC_API_KEY|^GIT_(DIR|WORK_TREE|CONFIG|SSH)/i.test(k)) delete env[k];
   return new Promise((resolve, reject) => {
-    execFile(exe, args, { env, timeout: 180000, windowsHide: true, shell: false, maxBuffer: 20 * 1024 * 1024, ...opts }, (e, out) => (e ? reject(new Error(`${exe} ${args.find((a) => !a.startsWith('-') && !a.includes('=')) || ''} failed`)) : resolve(String(out))));
+    execFile(exe, args, { env, timeout: 180000, windowsHide: true, shell: false, maxBuffer: 20 * 1024 * 1024, ...opts }, (e, out, err) => (e ? reject(Object.assign(new Error(`${exe} ${args.find((a) => !a.startsWith('-') && !a.includes('=')) || ''} failed`), { reason: failReason(err) })) : resolve(String(out))));
   });
 }
 

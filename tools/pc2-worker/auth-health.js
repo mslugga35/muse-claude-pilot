@@ -17,11 +17,18 @@ export function checks({ home, configDir, machine, repos, now, old = {}, run = t
   return {
     // A different listed project every hour, private ones included. One that failed is tried again until it works, or a problem with a single
     // project would be hidden by the next one.
+    // The failed one is also not allowed to hide the rest: while it is retried, this hour's turn is read as well, so the record says whether
+    // one project fails or all of them (Dec 2026: 123 retries of one repo, and nobody could tell).
     'github-read': async () => {
       if (!repos.length) return 'OFF';
       const again = repos.includes(old['github-read']?.repo) && old['github-read'].state === 'FAILED' ? old['github-read'].repo : null;
-      const repo = again || repos[Math.floor(+now / 3600000) % repos.length];
-      try { await quick('gh', ['api', `repos/mslugga35/${repo}`, '--jq', '.name']); } catch (e) { e.repo = repo; throw e; }
+      const turn = repos[Math.floor(+now / 3600000) % repos.length];
+      const read = (r) => quick('gh', ['api', `repos/mslugga35/${r}`, '--jq', '.name']).then(() => null, (e) => e.reason || 'failed');
+      const repo = again || turn;
+      const bad = await read(repo);
+      const other = again && turn !== again ? await read(turn) : undefined;
+      if (bad) { const e = new Error(`gh api failed${bad === 'failed' ? '' : ` ${bad}`}${other === undefined ? '' : `, ${turn} ${other || 'OK'}`}`); e.repo = repo; throw e; }
+      if (other) { const e = new Error(`gh api failed${other === 'failed' ? '' : ` ${other}`}`); e.repo = turn; throw e; }
     },
     'changes-repo': async () => { await changesWritable({ home, run: quick }); },
     drive: async () => {
