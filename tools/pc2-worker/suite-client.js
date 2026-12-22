@@ -14,11 +14,13 @@ export function readResult(file, { taskId, nonce }) {
     const st = fs.lstatSync(file); if (!st.isFile() || st.size > 4096) return null;
     const r = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (r.taskId !== taskId || r.nonce !== nonce || !STATUSES.includes(r.status)) return null;
-    return { status: r.status, exitCode: Number.isInteger(r.exitCode) ? r.exitCode : null, seconds: Number.isInteger(r.seconds) ? r.seconds : null };
+    // Why an ERROR happened, for this worker's own log only (never the board): cut to plain characters, because project code can write this file too.
+    const why = r.status === 'ERROR' && typeof r.reason === 'string' ? r.reason.replace(/[^\w .:,()+-]/g, '').slice(0, 120) : '';
+    return { status: r.status, exitCode: Number.isInteger(r.exitCode) ? r.exitCode : null, seconds: Number.isInteger(r.seconds) ? r.seconds : null, ...(why ? { reason: why } : {}) };
   } catch { return null; }
 }
 
-/** Returns { status, exitCode, seconds }. Never throws: a missing or broken test setup is a status, the saved change stays saved. */
+/** Returns { status, exitCode, seconds } and, for an ERROR that says why, { reason }. Never throws: a missing or broken test setup is a status, the saved change stays saved. */
 export async function runTests({ clone, taskId, machine, base = testBase(machine), run = tool, waitSeconds = 1500, pollMs = 3000 }) {
   if (!/^[a-z0-9]{6}$/.test(taskId) || !/^PC[12]$/.test(machine)) return { status: 'ERROR' };
   if (!fs.existsSync(path.join(base, 'in'))) return { status: 'NOT_INSTALLED' };
