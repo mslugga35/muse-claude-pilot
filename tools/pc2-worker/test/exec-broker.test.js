@@ -777,7 +777,7 @@ test('M3: an out\\<id>.json that was already there when the job was written is n
 test('the sandbox task never starts (schtasks /Run said yes, Windows refused the sign-in): ERROR after a few minutes, not after the whole limit', async () => {
   let n = 0; const clock = () => { n += 10000; return n; };
   const r = await exec({ raw: null, clock, state: taskStates('Ready') });
-  assert.deepEqual([r.res.status, r.res.outcome, r.entry], ['ERROR', 'EXITED_ERROR', null]);
+  assert.deepEqual([r.res.status, r.res.outcome, r.entry, r.res.claudeRan], ['ERROR', 'EXITED_ERROR', null, false]);
   assert.ok(n > EXEC_START_MINUTES * 60000 && n < (EXEC_START_MINUTES + 2) * 60000, `gave up after ${n / 60000} min`);
   assert.ok(r.logs.some(([e, d]) => e === 'EXEC_NOT_STARTED' && d.taskId === ID && d.state === 'Ready'));
   assert.equal(fs.existsSync(path.join(r.base, 'in', ID)), false, 'the job is gone, so a late start finds nothing');
@@ -788,7 +788,7 @@ test('the sandbox task never starts (schtasks /Run said yes, Windows refused the
 test('start check: a slow start, an unknown state and an answer without a seen run are not "did not start"', async () => {
   const mk = () => { let n = 0; return () => { n += 30000; return n; }; };
   const slow = await exec({ raw: null, clock: mk(), state: taskStates('Ready', 'Running', 'Ready') });
-  assert.equal(slow.res.status, 'TIMED_OUT', 'seen running once: the time limit decides');
+  assert.deepEqual([slow.res.status, slow.res.claudeRan], ['TIMED_OUT', null], 'seen running once: the time limit decides, and its missing usage counts');
   const unknown = await exec({ raw: null, clock: mk(), state: taskStates(null) });
   assert.equal(unknown.res.status, 'TIMED_OUT', 'an unreadable state is no proof');
   const quick = await exec({ raw: ok(), out: { summary: 's' }, clock: mk(), state: taskStates('Ready') });

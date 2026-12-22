@@ -511,7 +511,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   const started = clock();
   const step = (s) => writeProgress(home, taskId, s, new Date(clock()));
   // reason: fixed broker words, or the sandbox's own (checked.reason, only for the category word). note: what may be posted.
-  let status; let reason = ''; let note = ''; let checked = null; let usage = null; // usage: the sandbox's own report, validated (execUsage); null = unknown
+  let status; let reason = ''; let note = ''; let checked = null; let usage = null; let notStarted = false; // usage: the sandbox's own report, validated (execUsage); null = unknown
   const limit = Math.min(exec.limitMinutes, EXEC_MAX_MINUTES);
   try {
     step('starting');
@@ -538,7 +538,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
           const now = await taskStatus();
           if (/^Running$/i.test(now)) ran = true;
           else if (idle(now) && clock() - started > EXEC_START_MINUTES * 60000 && !readExecResult(file, ctx, io)) {
-            status = 'ERROR'; note = reason = 'the sandbox task did not start'; log('EXEC_NOT_STARTED', { taskId, state: now });
+            status = 'ERROR'; notStarted = true; note = reason = 'the sandbox task was not seen running'; log('EXEC_NOT_STARTED', { taskId, state: now });
             break;
           }
         }
@@ -654,7 +654,8 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
     log('EXEC_RETRY_LATER', { taskId, status, released: unassigned });
   }
   step(`ended ${status}`);
-  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || '')) ? false : (checked ? true : null) };
+  // Not started: no Claude ran, so its missing usage says nothing about billing (the next task needs no probe).
+  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: notStarted || (checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || ''))) ? false : (checked ? true : null) };
 }
 
 /**
