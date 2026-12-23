@@ -812,14 +812,15 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         else if (r.sha) { await cw.reportChange({ machine: profile.machine, taskId: d.taskId, repo: dev.repo, sha: r.sha, tests }); if (last) last.finished = 1; saveState(home, s2); } else await cw.blockTask(d.taskId, r.refused);
       } catch (e) { log(home, 'DEV_REPORT_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 100) }); }
     }
+    const wroteResult = fs.existsSync(path.join(outboxDir(home), `${d.taskId}.json`)); // before deliver moves it
     await deliver(openRows); // before the end notice, so it states the board's task state after a DONE result closed it
     const endState = await notices?.ended(res);
     // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
     if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') {
       log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
-      // Never a silent "ok" (i8z7yl): a review that delivered no verdict is blocked with the reason, so someone sees it. Exec runs block themselves, and
-      // a verdict that is written but not posted yet (still in the outbox) is retried by the next check.
-      if (cfg.reviewOnly && !isExec && !fs.existsSync(path.join(outboxDir(home), `${d.taskId}.json`))) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, 'the review run ended without a usable result file'); } catch (e) { log(home, 'LEFT_OPEN_BLOCK_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 80) }); }
+      // Never a silent "ok" (i8z7yl): a review that wrote no result file is blocked with the reason, under its own claim, so someone sees it. A
+      // file that was written is deliverOutbox's business (posted, waiting, rejected, stale), and exec runs block themselves.
+      if (cfg.reviewOnly && !isExec && !wroteResult) try { log(home, 'LEFT_OPEN_BLOCKED', { taskId: d.taskId, result: await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockClaimed({ taskId: d.taskId, claim: claimToken, note: 'The review run ended without a result file, so there is no verdict. Look at it before another try.' }) }); } catch (e) { log(home, 'LEFT_OPEN_BLOCK_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 80) }); }
     }
     log(home, 'RUN_END', { taskId: d.taskId, ...(isExec ? { role: 'exec', execStatus: res.status } : {}), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage, billing: reading.billing, apiKeySource: reading.apiKeySource, overageReason: reading.overageReason } : isExec ? { billing: s2.limits?.billing, status: s2.limits?.status } : null });
     return { outcome: res.outcome, taskId: d.taskId };

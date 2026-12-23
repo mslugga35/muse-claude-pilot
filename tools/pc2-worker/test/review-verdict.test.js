@@ -39,18 +39,38 @@ test('the other checks of a result file still hold: employer text and a malforme
   assert.equal(g('Write', { file_path: outbox, content: 'guard.js' }).block, true);
 });
 
-for (const pending of [false, true]) test(pending ? 'a verdict that is written but not posted yet is not blocked: the next check posts it' : 'a review that ends ok with its task still open is blocked with the reason, once', async () => {
+const TOK = '2026-12-13T05:07:00.000+00:00';
+/** One review run: `write` is the result file the run leaves behind (or null). Returns what the board was asked to do. */
+async function review(write, over = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'verdict-'));
   fs.mkdirSync(path.join(home, 'runs')); fs.writeFileSync(path.join(home, 'worker-prompt.md'), 'x'); fs.writeFileSync(path.join(home, 'repos.json'), '["x"]');
-  const blocked = []; let status = 'open';
-  const board = { ...(pending ? { postResult: async () => { throw new Error('board down'); } } : {}), claimTask: async () => true, postNotice: async () => true, getTask: async () => ({ id: 'abc123', status }), releaseTask: async () => {}, blockTask: async (...a) => { blocked.push(a); } };
+  const calls = { blocked: [], posts: 0 };
+  const board = { claimTask: async () => true, postNotice: async () => true, getTask: async () => ({ id: 'abc123', status: 'open', claimed_at: TOK }), releaseTask: async () => {}, blockTask: async () => {},
+    postResult: async () => { calls.posts += 1; return true; }, closeTask: async () => 'ok', taskState: async () => ({ task: { id: 'abc123', status: 'open', blocked: '', claimed_at: TOK, for: 'Claude Code PC1' } }), blockClaimed: async (o) => { calls.blocked.push(o); return 'ok'; }, ...over };
   Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: home });
-  const run = (now) => checkOnce({ home, now: new Date(now), env: { CROSSWALK_POLLER_KEY: 'k' }, readTasks: async () => [{ id: 'abc123', status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: '[REVIEW] mslugga35/x#1 @abcdef1', created_at: '2026-12-13T05:00:00Z', updated_at: '2026-12-13T05:00:00Z' }], freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10,
-    canSee: async () => true, profile: resolveProfile('PC1'), devImpl: { board: async () => board },
-    spawnImpl: () => { const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; if (pending) { fs.mkdirSync(path.join(home, 'outbox'), { recursive: true }); fs.writeFileSync(path.join(home, 'outbox', 'abc123.json'), result('fine')); } setTimeout(() => c.emit('exit', 0, null), 20); return c; } });
   try {
-    assert.equal((await run('2026-12-13T05:07:00Z')).outcome, 'EXITED_OK');
-    assert.deepEqual(blocked, pending ? [] : [['abc123', 'the review run ended without a usable result file']]);
-    assert.equal(fs.existsSync(path.join(home, 'outbox', 'abc123.json')), pending);
+    const r = await checkOnce({ home, now: new Date('2026-12-13T05:07:00Z'), env: { CROSSWALK_POLLER_KEY: 'k' }, freeMemImpl: () => 8e9, cleanupImpl: async () => 0, cpuImpl: async () => 10, canSee: async () => true,
+      readTasks: async () => [{ id: 'abc123', status: 'open', by: 'you', via: 'Muse', for: 'Claude Code PC1', title: '[REVIEW] mslugga35/x#1 @abcdef1', created_at: '2026-12-13T05:00:00Z', updated_at: '2026-12-13T05:00:00Z' }],
+      profile: resolveProfile('PC1'), devImpl: { board: async () => board },
+      spawnImpl: () => { const c = new EventEmitter(); c.pid = 1; c.kill = () => {}; if (write) { fs.mkdirSync(path.join(home, 'outbox'), { recursive: true }); fs.writeFileSync(path.join(home, 'outbox', 'abc123.json'), write); } setTimeout(() => c.emit('exit', 0, null), 20); return c; } });
+    assert.equal(r.outcome, 'EXITED_OK');
+    return { ...calls, waiting: fs.existsSync(path.join(home, 'outbox', 'abc123.json')), log: fs.readFileSync(path.join(home, 'worker.log'), 'utf8') };
   } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
+}
+
+test('a review that ends ok without a result file is blocked once, under its own claim, with the reason', async () => {
+  const r = await review(null);
+  assert.deepEqual(r.blocked.map((b) => [b.taskId, b.claim]), [['abc123', TOK]]);
+  assert.match(r.blocked[0].note, /without a result file/);
+  assert.match(r.log, /"event":"RUN_LEFT_OPEN"/);
+});
+
+test('a posted result that leaves the task open on purpose (READY FOR REVIEW) is not blocked', async () => {
+  const r = await review(result('fine', { status: 'READY FOR REVIEW' }));
+  assert.deepEqual([r.posts, r.blocked, r.waiting], [1, [], false]);
+});
+
+test('a result that could not be posted yet is not blocked: the next check posts it', async () => {
+  const r = await review(result('fine'), { postResult: async () => { throw new Error('board down'); } });
+  assert.deepEqual([r.blocked, r.waiting], [[], true]);
 });
