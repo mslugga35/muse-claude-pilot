@@ -171,7 +171,7 @@ test('a stale billing reading: one probe, only when every other gate holds; its 
   assert.deepEqual(await go({}, null), ['USAGE_GATE', ['BILLING_STALE'], []], 'a failed probe files nothing');
   assert.deepEqual(await go({}, { ...offReading(NOW), billing: 'on', overageEnabled: true }), ['USAGE_GATE', ['BILLING_STALE'], []], 'paid usage on: stop');
   for (const [why, o, word] of [['no input', { rows: [] }, 'NO_INPUT'], ['sandbox down', { health: { ok: false } }, 'EXEC_UNHEALTHY'], ['sandbox busy', { health: { ok: true, busy: true } }, 'EXEC_BUSY'],
-    ['last plan 30 min ago', { state: { autoPlan: { lastAt: ago(30) } } }, 'TOO_SOON'], ['API billing', { state: { limits: { ...stale, billing: 'api' } } }, 'USAGE_GATE'], ['paid usage', { state: { limits: { ...stale, billing: 'on' } } }, 'USAGE_GATE']])
+    ['last plan 10 min ago', { state: { autoPlan: { lastAt: ago(10) } } }, 'TOO_SOON'], ['API billing', { state: { limits: { ...stale, billing: 'api' } } }, 'USAGE_GATE'], ['paid usage', { state: { limits: { ...stale, billing: 'on' } } }, 'USAGE_GATE']])
     assert.deepEqual(await go(o, offReading(NOW)), [word, [], []], `${why}: no probe is spent`);
   const none = rig({ state: { limits: stale } }); assert.deepEqual(await none.twice(), ['IDLE_COUNTING', 'USAGE_GATE'], 'without a probe it stops, as before');
 });
@@ -225,4 +225,16 @@ test('the probe time is on disk before the probe starts: a worker that dies duri
   assert.equal(during.billingProbeAt, NOW.toISOString());
   const next = new Date(+NOW + 3 * 60000); // the next check starts from what the dead one left on disk
   assert.equal(await go(during, next, async () => { probes += 1; return ''; }), false); assert.equal(probes, 1);
+});
+
+test('laneTrouble: a sandbox run that finished DONE after the failures clears them; an older one, a blocked one or another role does not', () => {
+  const two = [task('aaa001'), task('aaa002')], bad = [failed('aaa001', 60), failed('aaa002', 50)], both = { SPAWN_FAILED: ['aaa001', 'aaa002'] };
+  const good = (m, o = {}) => ({ taskId: 'zzz009', startedAt: ago(m + 5), endedAt: ago(m), outcome: 'EXITED_OK', role: 'exec', execStatus: 'DONE', ...o });
+  const t = (runs) => laneTrouble(two, { runs }, NOW, CFG);
+  assert.deepEqual(t(bad), both);
+  assert.deepEqual(t([...bad, good(10)]), {});
+  assert.deepEqual(t([good(90), ...bad]), both, 'success first, failures after');
+  assert.deepEqual(t([...bad, good(10, { execStatus: 'BLOCKED' })]), both);
+  assert.deepEqual(t([...bad, good(10, { role: undefined, execStatus: undefined })]), both, 'a review run proves nothing about the sandbox');
+  assert.deepEqual(t([failed('aaa001', 60), good(55), failed('aaa002', 50)]), {}, 'only one failure is newer than the success');
 });

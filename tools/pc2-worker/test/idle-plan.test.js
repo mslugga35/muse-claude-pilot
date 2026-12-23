@@ -91,10 +91,8 @@ test('every gate has its own negative: nothing is filed, and the gate is named',
     ['a refusal waiting for its reset', { limits: { ...offReading(NOW), status: 'rejected', resetsAt: +NOW + 3600000 } }, 'USAGE_GATE'],
     ['an open auto-plan of this PC', { rows: [parent(), { id: 'old001', status: 'open', by: 'you', via: PC1_VIA, for: PC1_VIA, title: '[EXEC] [PLAN] split zzz999', details: 'x' }] }, 'PLAN_OPEN'],
     ['the board list is cut', { rows: Object.assign([parent()], { truncated: true }) }, 'BOARD_PARTIAL'],
-    ['the last plan was 30 minutes ago', { seedState: { autoPlan: { lastAt: minutesAgo(30) } } }, 'TOO_SOON'],
+    ['the last plan was 14 minutes ago', { seedState: { autoPlan: { lastAt: minutesAgo(14) } } }, 'TOO_SOON'],
     ['a try 5 minutes ago failed', { seedState: { autoPlan: { triedAt: minutesAgo(5) } } }, 'TOO_SOON'],
-    ['4 plans today already', { ledger: Object.fromEntries([1, 2, 3, 4].map((i) => [`pl${i}000`, { kind: 'plan', parent: `pp${i}000`, at: minutesAgo(600 + i), machine: 'PC1' }])) }, 'LEDGER_GATE'],
-    ['12 children today already', { ledger: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`ch${String(i).padStart(4, '0')}`, { planId: 'pln001', at: minutesAgo(600), machine: 'PC1' }])) }, 'LEDGER_GATE'],
     ['an unreadable ledger', { ledger: '{ not json' }, 'LEDGER_GATE'],
     ['a malformed ledger', { ledger: { abc123: { kind: 'other', at: minutesAgo(1), machine: 'PC1' } } }, 'LEDGER_GATE'],
     ['the sandbox is not healthy', { healthy: false }, 'EXEC_UNHEALTHY'],
@@ -502,4 +500,10 @@ test('F2: a plan job whose Claude reports Bash in its init event ends ERROR "pla
   const mcp = await run({ plan: true }, { tools: SAFE_TOOLS, mcp_servers: [{ name: 'x' }] }); assert.equal(mcp.res.reason, 'plan tools not restricted');
   const good = await run({ plan: true, title: '[EXEC] [PLAN] split par001' }, { tools: SAFE_TOOLS, mcp_servers: [] }); assert.equal(good.res.status, 'DONE');
   const plain = await run({}, { tools: ['Bash', 'WebFetch'], mcp_servers: [] }); assert.equal(plain.res.status, 'DONE');
+});
+
+test('refill has no count per day: with 6 plans and 18 children already filed today the next parent is still split (Dec 23: the 4-a-day count left PC2 idle for 195 minutes)', async () => {
+  const ledger = Object.fromEntries([...Array(6).keys()].flatMap((i) => [[`pl${i}000`, { kind: 'plan', parent: `pp${i}000`, at: minutesAgo(600 + i), machine: 'PC1' }], ...[0, 1, 2].map((k) => [`c${i}${k}000`, { planId: `pl${i}000`, parent: `pp${i}000`, at: minutesAgo(590 + i), machine: 'PC1' }])]));
+  const r = rig({ ledger }); assert.equal(await r.step(), 'IDLE_COUNTING'); assert.equal(await r.step(), 'PLAN_FILED');
+  const again = rig({ ledger: { ...ledger, zz0000: { kind: 'plan', parent: 'par001', at: minutesAgo(600), machine: 'PC1' } } }); await again.step(); assert.equal(await again.step(), 'NO_INPUT', 'a parent is still split only once');
 });
