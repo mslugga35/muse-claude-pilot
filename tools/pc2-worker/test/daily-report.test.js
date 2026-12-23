@@ -6,7 +6,7 @@ const summary = (over = {}) => ({
   date: '2026-12-04', runs: 15, minutes: 164, outcomes: { EXITED_OK: 14, EXITED_ERROR: 1 },
   inactivity: { minutesByReason: { MIN_GAP: 40, ALL_ATTEMPTED_RECENTLY: 320, LOW_MEMORY: 30, AHEAD_OF_BUDGET: 60 } },
   latestUsageReading: { observedAt: '2026-12-04T14:06:57.356Z', windows: { seven_day: { utilization: 0.43, resetsAt: 1796835600000 } }, overageEnabled: false },
-  alerts: { fuseHit: false, lowMemoryStreak: false },
+  alerts: { lowMemoryStreak: false },
   ...over,
 });
 

@@ -40,12 +40,9 @@ export const WORKER_DEFAULTS = Object.freeze({
   // Work whenever there is work (owner 2026-11-25, T-20261125-05: "dont worry about the limit and work if i hit the
   // limit i hit the limit"). No fixed daily cap. When the subscription refuses calls, the worker pauses until the reset
   // time Claude Code reports, then resumes on its own. It never runs while paid extra usage is on (OVERAGE_GUARD).
-  // Hard loop backstop ONLY (a bug that starts runs in a tight loop). It was 40 and acted as the real limiter: on 2026-12-03 it
-  // stopped work with ~16 trusted tasks waiting. The everyday limits are now per task (attempts, backoff, daily ceiling,
-  // consecutive failures) plus the usage ceiling below; this just has to be far above any legitimate day.
-  // 2026-12-03 owner (OWNER-DECISIONS v47): temporary 60/day runaway backstop for the first learning week; the weekly
-  // pace governor (weeklyPace below) is the real limiter.
-  fuseRunsPerDay: 60,
+  // No count of runs per day (owner 2026-12-23, pp1pj1: the temporary 60/day backstop of 2026-12-03 is removed, not replaced). A loop is
+  // stopped per task (attempts, backoff, hardMaxRunsPerTaskPerDay, consecutive failures), by the circuit breaker, by the gap between runs
+  // and by the usage ceiling, pace and billing gates below.
   checkIntervalMinutes: 3, // how often the scheduled task checks; each skipped check credits this much to inactivity
   // Usage ceiling: stop STARTING runs while ANY subscription window in the latest reading (five_hour, seven_day, and model-specific
   // ones such as seven_day_opus / seven_day_sonnet) is at or above its ceiling, until that window resets. A window without its own
@@ -65,7 +62,7 @@ export const WORKER_DEFAULTS = Object.freeze({
   idleCheckPerDay: true, // with no open harness task: at most ONE short run per day (QUEUE EMPTY + next known item)
   minGapMinutes: 10, // between run starts after a failed, killed or unfinished run (or near the usage ceiling)
   // After a clean run (EXITED_OK, ended) the next one may start this soon after it ENDED: 12-03 accounting showed the flat
-  // 10-min gap idled PC2 ~3.3 h/day with ~3-min runs and tasks waiting. Budget is still guarded by usageCeiling + fuse.
+  // 10-min gap idled PC2 ~3.3 h/day with ~3-min runs and tasks waiting. Budget is still guarded by usageCeiling + weeklyPace.
   minGapAfterOkMinutes: 2,
   claimLostMinutes: 30, // a task another agent holds is passed over this long, then asked for again
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
@@ -551,7 +548,7 @@ export function usageSummary(state, date, cfg = WORKER_DEFAULTS, now = new Date(
   const byTask = {};
   for (const r of runs) byTask[r.taskId] = (byTask[r.taskId] || 0) + 1;
   return {
-    date, runs: runs.length, fuse: cfg.fuseRunsPerDay, minutes: Math.round(sum('seconds') / 60),
+    date, runs: runs.length, minutes: Math.round(sum('seconds') / 60),
     listPriceUsd: Math.round(sum('costUsd') * 100) / 100, turns: sum('turns'), permissionDenials: sum('denials'),
     finished: sum('finished'), // board tasks these runs checked off
     byTask, outcomes: runs.reduce((a, r) => { a[r.outcome || 'RUNNING'] = (a[r.outcome || 'RUNNING'] || 0) + 1; return a; }, {}),
@@ -569,7 +566,7 @@ export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
   const lowMem = (state.periods || []).filter((p) => p.reason === 'LOW_MEMORY' && wallClock(new Date(p.from), cfg.timeZone).date === date)
     .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes);
   return {
-    fuseHit: hit('FUSE'), usageCeilingHit: hit('USAGE_CEILING'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
+    usageCeilingHit: hit('USAGE_CEILING'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
     overageGuardHit: hit('OVERAGE_GUARD'), apiBillingHit: hit('API_BILLING'), billingUnknownHit: hit('BILLING_UNKNOWN'), billingStaleHit: hit('BILLING_STALE'), limitPauseHit: hit('LIMIT_PAUSE'),
     aheadOfBudgetMinutes: inactivitySummary(state, date, cfg).minutesByReason.AHEAD_OF_BUDGET || 0,
     lowMemoryLongestMinutes: lowMem.length ? Math.max(...lowMem) : 0,
@@ -994,7 +991,6 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
   const tasks = ready;
   if (trusted.length && !tasks.length && parked.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
   if (all.length && !tasks.length) return { action: 'SKIP', reason: 'ALL_WAITING_ON_OTHERS', waiting: Object.fromEntries(skipped) };
-  if (runsToday(state, now, cfg) >= cfg.fuseRunsPerDay) return { action: 'SKIP', reason: tasks.length ? 'FUSE' : 'NO_HARNESS_TASKS' };
   const last = (state.runs || []).reduce((m, r) => Math.max(m, Date.parse(r.startedAt) || 0), 0);
   if (last && now - last < gapMs(state, cfg, now)) return { action: 'SKIP', reason: tasks.length ? 'MIN_GAP' : 'NO_HARNESS_TASKS' };
   if (tasks.length === 0) {
@@ -1070,7 +1066,7 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     // A checkpoint whose NOT-BEFORE passed since its last attempt is a new scheduled run, not a retry (charter §3.2):
     // it skips the plain retry delay and the attempts cap. A FAILING checkpoint (fails > 0) keeps the G3 backoff, so a
     // broken checkpoint never hammers. Still bounded by G1 (daily per-task ceiling, above), G2 (consecutive failures,
-    // just above), the minimum gap and the daily fuse (decided before this function picks). Review of PR #26, 12-03.
+    // just above), the minimum gap (decided before this function picks). Review of PR #26, 12-03.
     if (fails === 0 && dueCheckpoint(t, at, now)) return READY;
     if (a.count >= cfg.maxAttemptsPerTask) return NEVER;
     // The run never reached the board, so it did nothing. Claude Code can remember the failed sign-in for 15 minutes: try again after that.
@@ -1132,15 +1128,18 @@ export function recordClaimLost(state, before, taskId, now, cfg = WORKER_DEFAULT
   return { ...state, runs, attempts, claimLost: { ...Object.fromEntries(recent), [taskId]: now.toISOString() } };
 }
 
+/** Runs kept in state: a full week for workerWeekUse, even at one run per 3-minute check (480 a day x 7 = 3360). */
+export const RUN_HISTORY = 3500;
+
 /** Record a run start in state (pure: returns a new state). */
 export function recordStart(state, taskId, now) {
-  if (taskId === 'IDLE') return { ...state, runs: [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-500) };
+  if (taskId === 'IDLE') return { ...state, runs: [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-RUN_HISTORY) };
   const attempts = { ...(state.attempts || {}) };
   const p = attemptOf(state, taskId);
   const prev = p && typeof p === 'object' && Number.isFinite(p.count) ? p : { count: 0 };
   // (a run started because of new feedback still records lastAt, so the same feedback never triggers twice)
   attempts[taskId] = { count: prev.count + 1, lastAt: now.toISOString() };
-  const runs = [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-500); // 60/day fuse x 7 days = 420: keep a full week for workerWeekUse
+  const runs = [...(state.runs || []), { taskId, startedAt: now.toISOString() }].slice(-RUN_HISTORY);
   return { ...state, runs, attempts };
 }
 

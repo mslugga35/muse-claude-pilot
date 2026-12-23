@@ -87,19 +87,26 @@ test('usage ceiling: at or above the threshold no new run starts until that wind
   assert.equal(gate(reading({ seven_day: win(0.5) }), NOON, { ...D, usageCeiling: {} }), null);
 });
 
-test('hard fuse is a 60/day runaway backstop: 40 runs do not stop work, the 60th does', () => {
-  assert.equal(D.fuseRunsPerDay, 60);
+test('no cap on runs per day: 60, 200 and 480 runs do not stop work, one task still stops at its own daily ceiling', async () => {
+  const { recordStart, RUN_HISTORY } = await import('../lib.js');
   const base = T('2026-12-03T05:10:00Z');
   const mk = (n) => ({ attempts: {}, limits: fresh, runs: Array.from({ length: n }, (_, i) => ({ taskId: `x${i}`, startedAt: new Date(+base + i * 60000).toISOString(), outcome: 'EXITED_OK' })) });
   assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(40) }).taskId, 'a1');
   assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(59) }).taskId, 'a1');
-  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: mk(60) }).reason, 'FUSE');
+  for (const n of [60, 200, 480]) assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: { ...mk(1), runs: Array.from({ length: n }, (_, i) => ({ taskId: `x${i}`, startedAt: new Date(+base + i * 45000).toISOString(), endedAt: new Date(+base + i * 45000 + 30000).toISOString(), outcome: 'EXITED_OK' })) } }).taskId, 'a1', `${n} runs today`);
+  // The loop stop that stays: one task, however fresh its feedback, never runs more than hardMaxRunsPerTaskPerDay times a day.
+  const loop = { attempts: { a1: { count: 1, lastAt: '2026-12-01T00:00:00Z' } }, limits: fresh, runs: Array.from({ length: D.hardMaxRunsPerTaskPerDay }, (_, i) => ({ taskId: 'a1', startedAt: new Date(+base + i * 60000).toISOString(), outcome: 'EXITED_OK' })) };
+  assert.equal(decideRun({ now: NOON, openRows: [task('a1')], state: loop }).reason, 'TASK_DAILY_CEILING');
+  // A week at one run per check stays in the history, so the worker's own weekly use is never under-counted.
+  assert.ok(RUN_HISTORY >= 7 * 1440 / D.checkIntervalMinutes);
+  let s = { runs: Array.from({ length: 3400 }, (_, i) => ({ taskId: `y${i}`, startedAt: base.toISOString() })), attempts: {} }; s = recordStart(s, 'a1', NOON);
+  assert.equal(s.runs.length, 3401); assert.equal(s.runs[0].taskId, 'y0');
 });
 
 test('owner-visible alerts include a usage-ceiling hit', () => {
   const st = recordSkip(empty(), 'USAGE_CEILING', NOON);
   assert.equal(alertsFor(st, '2026-12-03').usageCeilingHit, true);
-  assert.equal(usageSummary(st, '2026-12-03').fuse, 60);
+  assert.ok(!('fuse' in usageSummary(st, '2026-12-03')));
 });
 
 test('min gap: short (2 min after it ended) after a clean run, full 10 min after a failed/unfinished run or near the ceiling', async () => {
