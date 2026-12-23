@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { runOnce, acquireLock, loadState } from '../poller.js';
+import { runOnce, acquireLock, loadState, Crosswalk } from '../poller.js';
 
 const MUSE = '1111-0507-5348-4228';
 const CC = '1111-9707-8156-4735';
@@ -284,4 +284,23 @@ test('lock: several real processes racing for one dead lock: exactly one gets it
     console.log(l ? 'GOT' : 'no'); setTimeout(() => {}, 4000);`;
   const out = await Promise.all([1, 2, 3, 4].map(() => new Promise((res) => { const p = spawn(process.execPath, ['--input-type=module', '-e', code]); let s = ''; p.stdout.on('data', (d) => { s += d; }); p.on('close', () => res(s.trim())); })));
   assert.deepEqual(out.sort(), ['GOT', 'no', 'no', 'no']);
+});
+
+/** A board of `pages` pages; the last one has no next_cursor. */
+const pagedBoard = (pages) => {
+  const cw = Object.create(Crosswalk.prototype); cw.reads = 0;
+  cw.call = async (_name, a) => { const n = Number(a.cursor ?? 0); cw.reads += 1; return JSON.stringify({ feed: [{ id: `r${n}` }], ...(n + 1 < pages ? { next_cursor: n + 1 } : {}) }); };
+  return cw;
+};
+
+test('a busy board (more than 5 pages in the window) is read to its end', async () => {
+  const cw = pagedBoard(12);
+  assert.deepEqual((await cw.boardRows('b', 3)).map((r) => r.id), Array.from({ length: 12 }, (_, n) => `r${n}`));
+});
+
+test('a board past the page limit, or one that repeats a cursor, still fails closed', async () => {
+  const huge = pagedBoard(1000);
+  await assert.rejects(huge.boardRows('b', 3), /truncated/); assert.equal(huge.reads, 30);
+  const loop = pagedBoard(2); let n = 0; loop.call = async () => { n += 1; return JSON.stringify({ feed: [], next_cursor: 1 }); };
+  await assert.rejects(loop.boardRows('b', 3), /truncated/); assert.equal(n, 2);
 });
