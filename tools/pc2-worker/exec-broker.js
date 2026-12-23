@@ -16,7 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { SAFE, tool, looksSecret, publishResults, windowsBadName } from './dev-run.js';
 import { forbiddenPath, taskScope, parseOutbox, mentionsEmployer } from './isolation.js';
-import { isPlan, WORKER_VIA, splitCandidate, selectSplitInput, AUTO_PLAN } from './lib.js';
+import { isPlan, WORKER_VIA, splitCandidate, selectSplitInput } from './lib.js';
 import { plannedTask, AUTO_PLAN_TITLE } from '../wake-poller/lib.js';
 
 export const EXEC_STATUSES = Object.freeze(['DONE', 'BLOCKED', 'FAILED', 'TIMED_OUT', 'ERROR']);
@@ -339,7 +339,7 @@ export function fencedSummary(s) {
 
 // ---- Planned children (D2) ----
 export const PLAN_FILE = 'next-tasks.json';
-export const PLAN_LIMITS = Object.freeze({ file: 16 * 1024, items: 3, perPlan: 3, perDay: 12 });
+export const PLAN_LIMITS = Object.freeze({ file: 16 * 1024, items: 3, perPlan: 3 });
 export const plannedFile = (home) => path.join(home, 'planned.json');
 const CHILD_ID = /^[a-z0-9]{6}$/;
 const LEDGER_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
@@ -401,7 +401,6 @@ export async function planChildren({ home, machine, taskId, task, checked, board
     if (!items.length) return created;
     const { ledger, bad } = readPlanned(home);
     if (bad) return refuse(`ledger ${bad}`);
-    const today = new Date(clock()).toISOString().slice(0, 10);
     // The task this plan split: the input of an automatic plan (its ledger entry names it), else the plan itself. Recorded on every child.
     const parent = isPlanEntry(ledger[taskId]) ? ledger[taskId].parent : taskId;
     const count = (pred) => Object.values(ledger).filter(pred).length;
@@ -411,7 +410,6 @@ export async function planChildren({ home, machine, taskId, task, checked, board
       const p = plannedTask(item, mentionsEmployer);
       if (!p.ok) { skip(p.why); continue; }
       if (count((e) => !isPlanEntry(e) && e.planId === taskId) >= PLAN_LIMITS.perPlan) { skip('plan cap reached'); continue; }
-      if (count((e) => !isPlanEntry(e) && e.machine === machine && e.at.startsWith(today)) >= PLAN_LIMITS.perDay) { skip('daily cap reached'); continue; } // plans are counted apart (AUTO_PLAN.perDay)
       let id;
       try {
         cw ||= await board();
@@ -434,16 +432,11 @@ export async function planChildren({ home, machine, taskId, task, checked, board
 
 /**
  * Idle-trigger gates that come from the ledger (D3), in the order they are checked. { ok: true, ledger } or { ok: false, why } with a fixed word.
- * Counted per UTC day from planned.json, as the child caps are: at most AUTO_PLAN.perDay plans for this PC, and the day's children
- * (PLAN_LIMITS.perDay) not used up (a plan whose children could not be filed would be wasted).
+ * An unreadable or malformed planned.json stops refills: without it nobody can tell which parents were already split. No count per day.
  */
-export function autoPlanLedgerGate({ home, machine, now = Date.now() }) {
+export function autoPlanLedgerGate({ home }) {
   const { ledger, bad } = readPlanned(home);
   if (bad) return { ok: false, why: `ledger ${bad}` };
-  const today = new Date(now).toISOString().slice(0, 10);
-  const mine = Object.values(ledger).filter((e) => e.machine === machine && e.at.startsWith(today));
-  if (mine.filter(isPlanEntry).length >= AUTO_PLAN.perDay) return { ok: false, why: 'daily plan cap reached' };
-  if (mine.filter((e) => !isPlanEntry(e)).length >= PLAN_LIMITS.perDay) return { ok: false, why: 'daily child cap reached' };
   return { ok: true, ledger };
 }
 /**
@@ -458,7 +451,7 @@ export async function fileAutoPlan({ home, machine, input, cfg, board, clock = D
   const no = (why) => { log('IDLE_PLAN_REFUSED', { parent: String(input?.id || '').slice(0, 6), why }); return { ok: false, why }; };
   try {
     if (!/^PC[12]$/.test(machine) || !input || !CHILD_ID.test(String(input.id))) return no('bad input');
-    const gate = autoPlanLedgerGate({ home, machine, now: clock() });
+    const gate = autoPlanLedgerGate({ home });
     if (!gate.ok) return no(gate.why);
     const { ledger } = gate;
     const cw = await board();

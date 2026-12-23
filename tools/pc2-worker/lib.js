@@ -222,8 +222,12 @@ export function selectSplitInput(rows, cfg, ledger = {}) {
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || (a.id < b.id ? -1 : 1));
   return pick[0] || null;
 }
-/** Idle-trigger limits (D3). The child caps (3 per plan, 12 per PC per day) stay in exec-broker.js PLAN_LIMITS. */
-export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 60, retryMinutes: 15, perDay: 4, noInputLogMinutes: 60, parkedMinutes: 60, laneCauseHours: 24 });
+/**
+ * Idle-trigger limits (D3). No count per day (owner 2026-12-23: no artificial daily task limits): PC2 used up 4 plans by 5:12 AM ET that day and
+ * then sat idle for 195 minutes. What bounds refills: a parent is split once, ever; all children of the last plan must be finished first; at least
+ * minGapMinutes between plans; 3 children per plan (exec-broker.js PLAN_LIMITS); the billing and usage gates.
+ */
+export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 15, retryMinutes: 15, probeMinutes: 60, noInputLogMinutes: 60, parkedMinutes: 60, laneCauseHours: 24 });
 /** The decisions that mean "nothing ready to run": the two idle outcomes of decideRun. */
 export const IDLE_REASONS = Object.freeze(['ALL_WAITING_ON_OTHERS', 'NO_HARNESS_TASKS']);
 /**

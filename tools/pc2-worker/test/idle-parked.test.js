@@ -171,7 +171,7 @@ test('a stale billing reading: one probe, only when every other gate holds; its 
   assert.deepEqual(await go({}, null), ['USAGE_GATE', ['BILLING_STALE'], []], 'a failed probe files nothing');
   assert.deepEqual(await go({}, { ...offReading(NOW), billing: 'on', overageEnabled: true }), ['USAGE_GATE', ['BILLING_STALE'], []], 'paid usage on: stop');
   for (const [why, o, word] of [['no input', { rows: [] }, 'NO_INPUT'], ['sandbox down', { health: { ok: false } }, 'EXEC_UNHEALTHY'], ['sandbox busy', { health: { ok: true, busy: true } }, 'EXEC_BUSY'],
-    ['last plan 30 min ago', { state: { autoPlan: { lastAt: ago(30) } } }, 'TOO_SOON'], ['API billing', { state: { limits: { ...stale, billing: 'api' } } }, 'USAGE_GATE'], ['paid usage', { state: { limits: { ...stale, billing: 'on' } } }, 'USAGE_GATE']])
+    ['last plan 10 min ago', { state: { autoPlan: { lastAt: ago(10) } } }, 'TOO_SOON'], ['API billing', { state: { limits: { ...stale, billing: 'api' } } }, 'USAGE_GATE'], ['paid usage', { state: { limits: { ...stale, billing: 'on' } } }, 'USAGE_GATE']])
     assert.deepEqual(await go(o, offReading(NOW)), [word, [], []], `${why}: no probe is spent`);
   const none = rig({ state: { limits: stale } }); assert.deepEqual(await none.twice(), ['IDLE_COUNTING', 'USAGE_GATE'], 'without a probe it stops, as before');
 });

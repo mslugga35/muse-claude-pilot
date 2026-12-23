@@ -485,8 +485,11 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
       return stop('LANE_TROUBLE');
     }
     if (since(ap.lastAt) < AUTO_PLAN.minGapMinutes || since(ap.triedAt) < AUTO_PLAN.retryMinutes) return stop('TOO_SOON');
-    const gate = autoPlanLedgerGate({ home, machine: profile.machine, now: +now });
-    if (!gate.ok) return stop('LEDGER_GATE');
+    const gate = autoPlanLedgerGate({ home });
+    if (!gate.ok) {
+      if (since(ap.gateAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_LEDGER_GATE', { why: gate.why }); ap.gateAt = now.toISOString(); }
+      return stop('LEDGER_GATE');
+    }
     if (rows.some((t) => t?.status === 'open' && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan' && !(attemptOf(st, t.id)?.count >= cfg.maxAttemptsPerTask))) return stop('CHILDREN_OPEN');
     const input = selectSplitInput(rows, cfg, gate.ledger);
     if (!input) {
@@ -669,7 +672,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         const probe = async (st, gate) => {
           const why = billingConfigProblem([...claudeSettingsFiles(claudeConfigDir), path.join(home, 'isolation-settings.json')]);
           if (why) { log(home, 'BILLING_CONFIG_UNSAFE', { why }); return; }
-          await probeBilling({ home, state: st, cfg, now, every: Math.max(AUTO_PLAN.minGapMinutes, gate.untrusted ? cfg.untrustedProbeMinutes ?? WORKER_DEFAULTS.untrustedProbeMinutes : 0), reason: gate.reason, probeImpl, clockNow });
+          await probeBilling({ home, state: st, cfg, now, every: Math.max(AUTO_PLAN.probeMinutes, gate.untrusted ? cfg.untrustedProbeMinutes ?? WORKER_DEFAULTS.untrustedProbeMinutes : 0), reason: gate.reason, probeImpl, clockNow });
         };
         if (cfg.reviewOnly && !dryRun) await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, probe, clock: clockNow });
       }
