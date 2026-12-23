@@ -179,6 +179,11 @@ test('checkOnce: a check that died without a run no longer silences the worker; 
     const h = held([{ taskId: 'a1', startedAt: start, ...run }]); assert.notEqual((await go(h, uptime)).outcome, 'RUN_IN_PROGRESS');
     assert.equal(JSON.parse(fs.readFileSync(path.join(h, 'state.json'), 'utf8')).runs[0].dead, true); assert.match(fs.readFileSync(path.join(h, 'worker.log'), 'utf8'), /RUN_LOST/);
   }
+  // 2026-12-22, PC1: a sandbox run (no process number) started 8 min 58 s before the PC restarted. The first check after it frees the lock.
+  const upMin = (NOON - new Date(start)) / 60000; // minutes since the run started
+  assert.notEqual((await go(held([{ taskId: 'a1', startedAt: start }]), (upMin - 8.97) * 60)).outcome, 'RUN_IN_PROGRESS', 'started 9 min before the restart: gone');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start }]), (upMin - 1) * 60)).outcome, 'RUN_IN_PROGRESS', 'within the clock margin: not certain');
+  assert.equal((await go(held([{ taskId: 'a1', startedAt: start }]), (upMin + 1) * 60)).outcome, 'RUN_IN_PROGRESS', 'started after the restart: may still live');
   for (const bad of ['{"runs":[', '', '{"runs":"x"}', 'null']) { const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), bad); assert.equal(noOpenRun(h), false, bad); }
   const h = held([]); fs.writeFileSync(path.join(h, 'state.json'), '{"runs":['); assert.equal((await go(h)).outcome, 'RUN_IN_PROGRESS', 'unreadable state never frees the lock early');
   assert.equal(noOpenRun(home()), true, 'no state file yet: nothing ever ran');
