@@ -108,6 +108,9 @@ export function consecutiveFailures(state, taskId, now = new Date(), cfg = WORKE
   return n;
 }
 
+/** An exec run whose sandbox was never seen running (exec-broker.js notStarted). Only a real true counts. */
+export const neverStarted = (r) => r?.role === 'exec' && r.notStarted === true;
+
 /** Circuit breaker: { open, until } when the last circuitFailures runs (any task) all failed and the cooldown has not passed. */
 export function circuitState(state, now, cfg = WORKER_DEFAULTS) {
   const runs = (state.runs || []).filter((r) => r.taskId !== 'IDLE');
@@ -1069,17 +1072,25 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     // counts the run in attempts (so later retries WITHOUT feedback reach the cap sooner).
     const fb = boardRows ? lastFeedbackAt(t, boardRows, now) : null;
     if (fb && +fb > at) return READY;
-    const fails = consecutiveFailures(state, t.id, now, cfg);
+    // An exec run whose sandbox never started: Windows refuses the sign-in while the sandbox account is locked out (10 minutes; Edge probes its
+    // own account at every start, so a run that opens many browsers can lock it). Dec 23: two tasks lost 6 hours each to that. It says nothing
+    // about the task, so it is no failure of it and uses up no attempt: again after 16 minutes, from the third in a row after retryAfterHours.
+    // The daily ceiling of the task (above) and the circuit breaker still count these runs.
+    const own = (state.runs || []).filter((r) => r.taskId === t.id);
+    const idleStarts = own.length - 1 - own.findLastIndex((r) => !neverStarted(r));
+    if (idleStarts > 0) return at + (idleStarts < 3 ? 16 : cfg.retryAfterHours * 60) * MIN;
+    const count = a.count - own.filter(neverStarted).length;
+    const fails = consecutiveFailures({ runs: own.filter((r) => !neverStarted(r)) }, t.id, now, cfg);
     if (fails >= cfg.maxConsecutiveFailures) { blocked[t.id] = { failures: fails }; return NEVER; } // G2
     // A checkpoint whose NOT-BEFORE passed since its last attempt is a new scheduled run, not a retry (charter §3.2):
     // it skips the plain retry delay and the attempts cap. A FAILING checkpoint (fails > 0) keeps the G3 backoff, so a
     // broken checkpoint never hammers. Still bounded by G1 (daily per-task ceiling, above), G2 (consecutive failures,
     // just above), the minimum gap (decided before this function picks). Review of PR #26, 12-03.
     if (fails === 0 && dueCheckpoint(t, at, now)) return READY;
-    if (a.count >= cfg.maxAttemptsPerTask) return NEVER;
+    if (count >= cfg.maxAttemptsPerTask) return NEVER;
     // The run never reached the board, so it did nothing. Claude Code can remember the failed sign-in for 15 minutes: try again after that.
     // The attempts cap and the daily ceiling (above) still count these runs.
-    if ((state.runs || []).filter((r) => r.taskId === t.id).at(-1)?.outcome === 'NO_BOARD') return at + 16 * MIN;
+    if (own.at(-1)?.outcome === 'NO_BOARD') return at + 16 * MIN;
     // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
     // can outlive a dead worker. No wait when the worker proved that process is gone (dead). A second crash in a row gets the G3 backoff.
     const [last1, last2] = (state.runs || []).filter((r) => r.taskId === t.id).slice(-2).reverse();
@@ -1087,7 +1098,7 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     // G3: exponential backoff (6 h, 12 h, 24 h ...). The exponent is the larger of the failure streak and the number of
     // earlier attempts without new feedback, so a task that keeps coming back unchanged (OK runs, no board progress) waits
     // longer each time instead of a flat retryAfterHours.
-    return at + cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1, a.count - 1);
+    return at + cfg.retryAfterHours * 60 * MIN * 2 ** Math.max(0, fails - 1, count - 1);
   };
   const pick = ordered.find((t) => readyAt(t) <= +now);
   // Built AFTER the pick: G2 blocks are added while picking and must be on every result, RUN included.
