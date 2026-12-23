@@ -168,14 +168,18 @@ export class Crosswalk {
 
   async boardRows(crosswalk, days) {
     const rows = [];
+    const seen = new Set();
     let cursor;
-    for (let page = 0; page < 5; page += 1) {
+    // 30 pages: on 2026-12-23 about 700 posts a day no longer fit in 5 pages, and every check stopped. The limit only ends a runaway read.
+    for (let page = 0; page < 30; page += 1) {
       const args = { action: 'all', crosswalk, peek: true, scope: 'agent', filter: { days }, budget_tokens: 24000 };
       if (cursor !== undefined) args.cursor = cursor;
       const out = JSON.parse(await this.call('read', args));
       rows.push(...(out.feed || []));
       if (out.next_cursor === undefined || out.next_cursor === null) return rows;
       cursor = out.next_cursor;
+      if (seen.has(cursor)) break; // the same page again: never reaches the end
+      seen.add(cursor);
     }
     // Fail closed: a partial board could hide an ACK and cause a duplicate wake.
     throw new Error('crosswalk board read truncated');
