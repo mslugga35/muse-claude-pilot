@@ -243,16 +243,17 @@ export const isIdleDecision = (d) => IDLE_REASONS.includes(d?.reason) || d?.allP
  * more open tasks of this worker within AUTO_PLAN.laneCauseHours. New children would fail the same way and use up a parent that is split only
  * once. Older failures no longer count: a task left blocked must not switch the refill off for good. Board-blocked tasks count too (a task
  * that failed twice is blocked by this worker). A failure that ended before the newest sandbox run that finished DONE does not count either:
- * that run proves the lane works again (Dec 23: two unrelated failures switched PC1's refill off). Pure.
+ * that run proves the lane works again, except for a clone failure (Dec 23: two unrelated failures switched PC1's refill off). Pure.
  */
 export function laneTrouble(rows, state, now, cfg = WORKER_DEFAULTS) {
   const by = {};
   const worked = Math.max(0, ...(state.runs || []).filter((r) => r.role === 'exec' && r.outcome === 'EXITED_OK' && r.execStatus === 'DONE').map(runEnd));
   for (const t of harnessTasks(rows, cfg)) {
     const last = (state.runs || []).filter((r) => r.taskId === t.id).at(-1);
-    if (!last || !FAILED.has(last.outcome) || now - runEnd(last) > AUTO_PLAN.laneCauseHours * 60 * MIN || runEnd(last) < worked) continue;
+    if (!last || !FAILED.has(last.outcome) || now - runEnd(last) > AUTO_PLAN.laneCauseHours * 60 * MIN) continue;
     const prep = Object.hasOwn(state.prepareFailed || {}, t.id) ? state.prepareFailed[t.id] : '';
     const cause = (last.outcome === 'SPAWN_FAILED' && prep) || last.outcome;
+    if (cause !== 'CLONE_FAILED' && runEnd(last) < worked) continue; // that run may have cloned nothing
     (by[cause] ||= []).push(t.id);
   }
   return Object.fromEntries(Object.entries(by).filter(([, ids]) => ids.length > 1));
@@ -1110,7 +1111,10 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     const allParked = !hold && tasks.every((t) => far(readyAt(t))) && skipped.every(([id, why]) => far(waitEndsAt(trusted.find((t) => t.id === id), why, state, now, cfg)));
     return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: blockedAll, ...(allParked ? { allParked } : {}) };
   }
-  if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedAll };
+  // PROBE_WAIT with a task ready to start: only the usage reading is missing (after the weekly reset the stored one no longer counts). The worker
+  // may take one trusted reading now (at most every billingProbeMinMinutes) and decide again; without a new reading the hold stays. Dec 23: PC2
+  // stood still for an hour after the reset, because the hold also kept the reading that would have ended it from being taken.
+  if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedAll, ...(freeMemoryMB >= cfg.minFreeMemoryMB ? { probe: true, probeMinMinutes: cfg.billingProbeMinMinutes } : {}) };
   if (!(freeMemoryMB >= cfg.minFreeMemoryMB)) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedAll };
   // Which assignee names are in use (logged). An unassigned shared-queue task has no name to report.
   const match = isUnassigned(pick) || isExecName(pick.for, cfg) ? 'exact' : matchName(pick.for, cfg);

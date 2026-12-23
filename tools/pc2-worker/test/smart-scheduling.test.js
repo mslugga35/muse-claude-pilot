@@ -299,3 +299,17 @@ test('worker reserve (owner 12-04): interactive overspend cannot starve the work
   assert.equal(decideRunRaw({ now: at(60), openRows: [task('p1', { title: '[P0] urgent' })], state: full }).reason, 'USAGE_CEILING');
   assert.equal(D.usageCeiling.seven_day, 0.85);
 });
+
+test('pace: after the weekly reset a ready task asks for ONE trusted reading; nothing ready, low memory or a valid reading asks for none', () => {
+  const reset = new Date(WEEK0 + 7 * DAY), now = new Date(+reset + 5 * 60000);
+  const ran = (m) => ({ taskId: 'x', startedAt: new Date(+now - m * 60000).toISOString(), endedAt: new Date(+now - (m - 3) * 60000).toISOString(), outcome: 'EXITED_OK' });
+  const st = { ...week(0.79), runs: [ran(15)] };
+  const d = decideRun({ now, openRows: rows, state: st });
+  assert.deepEqual([d.action, d.reason, d.probe, d.probeMinMinutes], ['SKIP', 'PROBE_WAIT', true, D.billingProbeMinMinutes]);
+  assert.equal(decideRun({ now, openRows: rows, state: st, freeMemoryMB: 1 }).probe, undefined, 'low memory: no reading, the task could not start anyway');
+  assert.equal(decideRun({ now, openRows: [], state: st }).probe, undefined, 'no work, no reading');
+  const parked = { ...st, attempts: { a1: { count: 1, lastAt: ran(15).startedAt } } };
+  assert.equal(decideRun({ now, openRows: [task('a1')], state: parked }).probe, undefined, 'the only task waits for its retry');
+  const fresh = { ...st, limits: { ...st.limits, windows: { seven_day: { utilization: 0.0, resetsAt: +reset + 7 * DAY, status: 'allowed' } } } };
+  assert.equal(decideRun({ now: new Date(+reset + 60 * 60000), openRows: rows, state: fresh }).action, 'RUN', 'the new reading ends the hold');
+});
