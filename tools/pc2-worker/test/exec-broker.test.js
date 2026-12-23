@@ -774,6 +774,12 @@ test('M3: an out\\<id>.json that was already there when the job was written is n
   assert.equal(resultSnapshot(path.join(base, 'out', 'none.json')), null);
 });
 
+test('a sandbox that never started does not block the task on the board, not even after an earlier failure', async () => {
+  let n = 0; const clock = () => { n += 10000; return n; };
+  const r = await exec({ raw: null, clock, state: taskStates('Ready'), priorFailures: 1 });
+  assert.deepEqual([r.res.status, r.res.notStarted, r.res.outbox ?? null, r.entry], ['ERROR', true, null, null]);
+});
+
 test('the sandbox task never starts (schtasks /Run said yes, Windows refused the sign-in): ERROR after a few minutes, not after the whole limit', async () => {
   let n = 0; const clock = () => { n += 10000; return n; };
   const r = await exec({ raw: null, clock, state: taskStates('Ready') });

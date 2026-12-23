@@ -19,7 +19,7 @@ import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, write
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, isIdleDecision, laneTrouble, BILLING_WAIT, attemptOf } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, neverStarted, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, isIdleDecision, laneTrouble, BILLING_WAIT, attemptOf } from './lib.js';
 import { NAMES } from './names.js';
 import { wallClock } from '../wake-poller/lib.js';
 
@@ -751,7 +751,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     await Promise.race([new Promise((r) => { setTimeout(r, 5000).unref?.(); }), notices?.ack(`picked up ${resumed ? 'again after an interrupted run ' : ''}by the background worker, ${scope?.kind || 'review'} run${isExec ? ' (role exec)' : ''}. Waited ${waitedMinutes(row, now)} min since it was assigned. ${d.open - 1} more waiting`)]);
     const limitedStreak = Number(state.limitedStreak?.[d.taskId]) || 0; // N2: LIMITED outcomes of this task in a row
     const res = isExec ? await ex.run({ home, base: cfg.exec.base, exec: cfg.exec, machine: profile.machine, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, task: row, prep,
-      allowLimited: limitedStreak < cfg.maxLimitedInARow, priorFailures: consecutiveFailures({ runs: (state.runs || []).filter((r) => r.taskId === d.taskId) }, d.taskId, now, cfg), unassigned: isUnassigned(row), board: execBoard, publish: devImpl.publish, run: ex.tool,
+      allowLimited: limitedStreak < cfg.maxLimitedInARow, priorFailures: consecutiveFailures({ runs: (state.runs || []).filter((r) => r.taskId === d.taskId && !neverStarted(r)) }, d.taskId, now, cfg), unassigned: isUnassigned(row), board: execBoard, publish: devImpl.publish, run: ex.tool,
       pollMs: ex.pollMs, sleep: ex.sleep, clock: ex.clock, log: (e, data) => log(home, e, data) }) : await runClaude({ home, cfg, taskId: d.taskId, unknownName: d.named?.match === 'unknown', spawnImpl, freeMemImpl, dev, general: scope?.kind === 'general' ? scope : null, repo: scope?.repo || reviewRepo(d.title), replyTo: replyTarget(row?.via), self: WORKER_VIA[profile.machine], otherIds: boardIds, resumed, claimToken, held,
       onStart: (pid) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId === d.taskId) { l.pid = pid; saveState(home, s); } } });
     notices?.stop();
