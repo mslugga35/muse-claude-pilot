@@ -655,7 +655,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   }
   step(`ended ${status}`);
   // Not started: no Claude ran, so its missing usage says nothing about billing (the next task needs no probe).
-  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: notStarted || (checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || ''))) ? false : (checked ? true : null) };
+  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, notStarted, claudeRan: notStarted || (checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || ''))) ? false : (checked ? true : null) };
 }
 
 /**

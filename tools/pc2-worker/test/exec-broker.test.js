@@ -778,6 +778,7 @@ test('the sandbox task never starts (schtasks /Run said yes, Windows refused the
   let n = 0; const clock = () => { n += 10000; return n; };
   const r = await exec({ raw: null, clock, state: taskStates('Ready') });
   assert.deepEqual([r.res.status, r.res.outcome, r.entry, r.res.claudeRan], ['ERROR', 'EXITED_ERROR', null, false]);
+  assert.equal(r.res.notStarted, true, 'the worker records it: a retry after 16 minutes, not 6 hours');
   assert.ok(n > EXEC_START_MINUTES * 60000 && n < (EXEC_START_MINUTES + 2) * 60000, `gave up after ${n / 60000} min`);
   assert.ok(r.logs.some(([e, d]) => e === 'EXEC_NOT_STARTED' && d.taskId === ID && d.state === 'Ready'));
   assert.equal(fs.existsSync(path.join(r.base, 'in', ID)), false, 'the job is gone, so a late start finds nothing');

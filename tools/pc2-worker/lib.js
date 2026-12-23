@@ -1072,7 +1072,10 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     if (a.count >= cfg.maxAttemptsPerTask) return NEVER;
     // The run never reached the board, so it did nothing. Claude Code can remember the failed sign-in for 15 minutes: try again after that.
     // The attempts cap and the daily ceiling (above) still count these runs.
-    if ((state.runs || []).filter((r) => r.taskId === t.id).at(-1)?.outcome === 'NO_BOARD') return at + 16 * MIN;
+    // The same for an exec run whose sandbox never started: Windows refuses the sign-in while the sandbox account is locked out (10 minutes;
+    // Edge probes its own account at every start, so a run that opens many browsers can lock it). Dec 23: two tasks lost 6 hours each to that.
+    const lastRun = (state.runs || []).filter((r) => r.taskId === t.id).at(-1);
+    if (lastRun?.outcome === 'NO_BOARD' || (lastRun?.role === 'exec' && lastRun.notStarted === true)) return at + 16 * MIN;
     // Crash resume: one sooner retry for a run that never reported an outcome. Two hours, not minutes: the old Claude process
     // can outlive a dead worker. No wait when the worker proved that process is gone (dead). A second crash in a row gets the G3 backoff.
     const [last1, last2] = (state.runs || []).filter((r) => r.taskId === t.id).slice(-2).reverse();

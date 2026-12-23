@@ -61,6 +61,17 @@ test('a run without the board is tried again after 16 minutes; three in a row st
   const three = pick([run(-300), run(-200), run(-61)], 1); assert.equal(three.action, 'SKIP'); assert.equal(three.blocked.abc123.failures, 3);
 });
 
+test('a sandbox that never started is tried again after 16 minutes; a run that did start keeps the 6 hours; three in a row stop', () => {
+  const run = (m, o = {}) => ({ taskId: 'abc123', startedAt: after(m).toISOString(), endedAt: after(m + 3).toISOString(), outcome: 'EXITED_ERROR', role: 'exec', execStatus: 'ERROR', notStarted: true, ...o });
+  const limits = { status: 'allowed', windows: {}, at: T0.toISOString() };
+  const pick = (runs, m, count = runs.length) => decideRun({ now: after(m), openRows: [{ ...task, for: 'Pilot Harness (Claude Code PC2)' }], state: { runs, attempts: { abc123: { count, lastAt: runs.at(-1).startedAt } }, limits }, boardRows: [] });
+  assert.equal(pick([run(0)], 15).action, 'SKIP'); assert.equal(pick([run(-61)], 1).action, 'RUN');
+  assert.equal(pick([run(-61, { notStarted: undefined })], 1).action, 'SKIP', 'a run that started and failed waits 6 hours');
+  assert.equal(pick([run(-61, { notStarted: 'true' })], 1).action, 'SKIP', 'only a real true counts');
+  assert.equal(pick([run(-300), run(-61)], 1, 3).action, 'SKIP', 'the attempts cap holds');
+  const three = pick([run(-300), run(-200), run(-61)], 1); assert.equal(three.action, 'SKIP'); assert.equal(three.blocked.abc123.failures, 3);
+});
+
 test('only a timeout of the sign-in helper means "too busy"; its output is never passed on', async () => {
   const as = (e) => (exe, args, o, cb) => { assert.match(exe, /powershell\.exe$/i); assert.match(args.at(-1), /board-headers\.ps1$/); assert.ok(o.timeout < 10000, 'less than the 10 s Claude Code allows'); cb(e, 'secret'); };
   assert.equal(await signInFast({ run: as(null) }), true);
