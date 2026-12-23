@@ -255,24 +255,11 @@ test('cap: at most 3 children per plan, counted from the ledger before each one 
   assert.deepEqual(s.calls.length, 3);
 });
 
-test('cap: at most 12 children per PC per UTC day, counted from the ledger; yesterday and the other PC do not count', async () => {
-  const today = '2026-12-21T01:00:00.000Z';
-  let s = setup(); s.seed(seeded(12, 'oth111', today));
-  assert.deepEqual(await s.run([item(1)]), []); assert.deepEqual(s.events('EXEC_PLAN_ITEM_REFUSED'), [{ taskId: PLAN, index: 0, why: 'daily cap reached' }]);
-  s = setup(); s.seed(seeded(11, 'oth111', today));
-  assert.deepEqual(await s.run([item(1), item(2)]), ['chd001'], '11 today: one more, then the cap');
-  assert.deepEqual(s.events('EXEC_PLAN_ITEM_REFUSED'), [{ taskId: PLAN, index: 1, why: 'daily cap reached' }]);
-  s = setup(); s.seed(seeded(10, 'oth111', today));
-  assert.deepEqual(await s.run([item(1), item(2), item(3)]), ['chd001', 'chd002'], 'the cap is checked after each one, within one run');
-  assert.equal(Object.keys(s.ledger()).length, 12);
-  s = setup(); s.seed(seeded(12, 'oth111', '2026-12-20T23:59:59.999Z'));
-  assert.deepEqual(await s.run([item(1), item(2), item(3)]), ['chd001', 'chd002', 'chd003'], 'yesterday (UTC) does not count');
-  s = setup(); s.seed(seeded(12, 'oth111', today, 'PC2'));
-  assert.deepEqual(await s.run([item(1)]), ['chd001'], 'the cap is per PC');
-  s = setup(); s.seed(seeded(12, 'oth111', '2026-12-21T00:00:00.000Z'));
-  assert.deepEqual(await s.run([item(1)], { clock: () => Date.parse('2026-12-21T23:59:59.999Z') }), [], 'the first and last millisecond of a UTC day are one day');
-  assert.deepEqual(await s.run([item(1)], { clock: () => Date.parse('2026-12-22T00:00:00.000Z') }), ['chd001'], 'the next UTC day starts empty');
-  assert.equal(PLAN_LIMITS.perDay, 12); assert.equal(PLAN_LIMITS.perPlan, 3); assert.equal(PLAN_LIMITS.items, 3);
+test('no count per day: 60 children today do not stop the next plan; 3 per plan stays (owner 2026-12-23)', async () => {
+  const s = setup(); s.seed(seeded(60, 'oth111', '2026-12-21T01:00:00.000Z'));
+  assert.deepEqual(await s.run([item(1), item(2), item(3)]), ['chd001', 'chd002', 'chd003']);
+  assert.deepEqual(s.events('EXEC_PLAN_ITEM_REFUSED'), []);
+  assert.equal('perDay' in PLAN_LIMITS, false); assert.equal(PLAN_LIMITS.perPlan, 3); assert.equal(PLAN_LIMITS.items, 3);
 });
 
 test('an unreadable or malformed ledger: nothing is created (the caps cannot be counted), and the file is left as it is', async () => {
