@@ -74,7 +74,7 @@ test('a check that is not idle ends the streak; both idle outcomes count, and th
   assert.equal(await r.step({ d: { action: 'SKIP', reason: 'MIN_GAP' } }), 'NOT_IDLE'); assert.equal(r.state().autoPlan.idle, 0);
   assert.equal(await r.step(), 'IDLE_COUNTING'); assert.deepEqual(r.added, []);
   assert.equal(await r.step({ d: WAITING }), 'PLAN_FILED', 'ALL_WAITING_ON_OTHERS counts as idle too');
-  for (const reason of ['PAUSED', 'OUT_OF_WINDOW', 'RUN_IN_PROGRESS', 'FUSE', 'MIN_GAP', 'LOW_MEMORY', 'ALL_ATTEMPTED_RECENTLY', 'USAGE_CEILING', 'BILLING_UNKNOWN']) {
+  for (const reason of ['PAUSED', 'OUT_OF_WINDOW', 'RUN_IN_PROGRESS', 'MIN_GAP', 'LOW_MEMORY', 'ALL_ATTEMPTED_RECENTLY', 'USAGE_CEILING', 'BILLING_UNKNOWN']) {
     const o = rig(); await o.step(); await o.step({ d: { action: 'SKIP', reason } }); await o.step();
     assert.deepEqual(o.added, [], reason);
   }
