@@ -291,6 +291,7 @@ export function execTasks(openRows, cfg = WORKER_DEFAULTS) {
   return (openRows || [])
     .filter((t) => t && t.status === 'open' && typeof t.id === 'string' && /^[a-z0-9]{6}$/.test(t.id) && !RESERVED_IDS.has(t.id.toLowerCase()))
     .filter((t) => isExecTask(t, cfg))
+    .filter((t) => !splitCandidate(t, cfg)) // a parent waiting to be split is never run whole, whatever its title says (p6057u, 2026-12-23)
     .filter((t) => cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase()))
     .filter((t) => cfg.trustedVia.includes(String(t.via || '').trim().toLowerCase()) || isSessionTask(t) || isPlannedChild(t, cfg) || isAutoPlan(t, cfg))
     .filter((t) => !interactiveOnly(t))
