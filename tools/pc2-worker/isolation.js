@@ -194,6 +194,9 @@ export function sameOutboxFile(file, outbox) {
   if (typeof file !== 'string' || typeof outbox !== 'string' || !outbox || !path.win32.isAbsolute(file) || !path.win32.isAbsolute(outbox)) return false;
   return path.win32.resolve(file).toLowerCase() === path.win32.resolve(outbox).toLowerCase();
 }
+/** A Write of the run's own result file (named by the worker for this task), never in a development run. */
+const isOutboxWrite = (tool, input, taskId, devRoot, outbox) => /^write$/i.test(tool) && !devRoot && sameOutboxFile(input.file_path, outbox) && !!taskId
+  && path.win32.basename(outbox).toLowerCase() === `${taskId}.json`.toLowerCase();
 /**
  * Why a result file from the outbox may not be posted, or null. The same checks as for a post the AI makes itself (postBlock and the
  * employer words), run by the worker before it posts the file for the run.
@@ -216,7 +219,7 @@ function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = 
     if (!results || typeof target !== 'string' || !path.win32.isAbsolute(target) || !readsInside(tool, input, results)) return 'this run may only read its own saved tool results; read repository files with the gh-file.js command';
   }
   // The one exception: Write of the run's own result file (named by the worker), nothing else in the call, and not in a development run.
-  const outboxWrite = /^write$/i.test(tool) && !devRoot && sameOutboxFile(input.file_path, outbox) && !!taskId && path.win32.basename(outbox).toLowerCase() === `${taskId}.json`.toLowerCase();
+  const outboxWrite = isOutboxWrite(tool, input, taskId, devRoot, outbox);
   if (outboxWrite) {
     if (typeof input.content !== 'string' || Buffer.byteLength(input.content) > OUTBOX_MAX_BYTES || Object.keys(input).some((k) => !['file_path', 'content'].includes(k))) return 'the result file takes only file_path and content (at most 64 KB)';
     const p = parseOutbox(input.content, taskId);
@@ -259,9 +262,12 @@ export function guardDecision(raw, { legacy = false, taskId = '', devRoot = '', 
   if (/^web(fetch|search)$/i.test(tool) && /file:/i.test(blob)) return { block: true, reason: 'isolation-guard: file: URLs are not allowed' };
   // The run may not touch its own guard, its settings, or any Claude settings file (cannot switch the guard off), nor its
   // stored keys or the helper that reads the board key.
-  if (/isolation(-settings)?\.js(on)?|guard\.js|board-headers|[\\/]+\.claude[\\/]+settings|disableAllHooks|muse-ops-worker[\\/]+(app|isolation|config|board-mcp|creds)/i.test(blob)) return { block: true, reason: 'isolation-guard: the worker may not change its guard or settings' };
-  // Only the post's free text (body), on the raw string; every other field is checked as is.
+  // The content of the run's own result file is report text, not a path or a command: a review of this very code must be able to name its files
+  // (i8z7yl: 5 finished reviews were refused here and lost). Its path and every other field are still checked, and so is every other tool.
   const input = p.tool_input && typeof p.tool_input === 'object' ? p.tool_input : {};
+  const named = !legacy && isOutboxWrite(tool, input, taskId, devRoot, outbox) ? JSON.stringify({ ...input, content: '' }) + ' ' + tool : blob;
+  if (/isolation(-settings)?\.js(on)?|guard\.js|board-headers|[\\/]+\.claude[\\/]+settings|disableAllHooks|muse-ops-worker[\\/]+(app|isolation|config|board-mcp|creds)/i.test(named)) return { block: true, reason: 'isolation-guard: the worker may not change its guard or settings' };
+  // Only the post's free text (body), on the raw string; every other field is checked as is.
   const checked = boardTool(tool) === 'post' && typeof input.body === 'string' ? JSON.stringify({ ...input, body: withoutQuotedPatterns(input.body) }) + ' ' + tool : blob;
   if (mentionsEmployer(checked)) return { block: true, reason: 'isolation-guard: employer-isolated (WJG/Formgen/employer or job-search). This worker never touches that work; block the task with the note "employer-isolated: owner handles directly".' };
   return { block: false };
