@@ -615,7 +615,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
     outboxStatus = 'BLOCKED'; triage = 'BLOCKED';
     brief = `[EXEC ${machine}] exec run blocked, ${note}`;
     body = [UNTRUSTED, '', ...(links.results ? [`Results: ${links.results}`, ''] : []), 'Summary:', fencedSummary(checked.summary)].join('\n');
-  } else if (priorFailures + 1 >= 2) {
+  } else if (!notStarted && priorFailures + 1 >= 2) { // a sandbox that never started says nothing about the task: it stays open for the retry
     outboxStatus = 'BLOCKED'; triage = 'FAILED_TWICE';
     brief = `[EXEC ${machine}] exec run failed twice: ${status}, ${plainWords(note, 200)}`;
     body = `The exec run of this task failed in two runs in a row (last: ${status}). Nothing was published. Muse has a triage task.`;
@@ -648,7 +648,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   }
   step(`ended ${status}`);
   // Not started: no Claude ran, so its missing usage says nothing about billing (the next task needs no probe).
-  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, claudeRan: notStarted || (checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || ''))) ? false : (checked ? true : null) };
+  return { status, outcome: FAIL.has(status) ? 'EXITED_ERROR' : 'EXITED_OK', seconds: Math.round((clock() - started) / 1000), code: null, finished: outboxStatus === 'DONE' ? 1 : 0, links, outbox: outboxStatus, outboxWritten, usage, notStarted, claudeRan: notStarted || (checked && !checked.stats && usage == null && /^start gate: /.test(String(checked.reason || ''))) ? false : (checked ? true : null) };
 }
 
 /**
