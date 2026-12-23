@@ -226,3 +226,15 @@ test('the probe time is on disk before the probe starts: a worker that dies duri
   const next = new Date(+NOW + 3 * 60000); // the next check starts from what the dead one left on disk
   assert.equal(await go(during, next, async () => { probes += 1; return ''; }), false); assert.equal(probes, 1);
 });
+
+test('laneTrouble: a sandbox run that finished DONE after the failures clears them; an older one, a blocked one or another role does not', () => {
+  const two = [task('aaa001'), task('aaa002')], bad = [failed('aaa001', 60), failed('aaa002', 50)], both = { SPAWN_FAILED: ['aaa001', 'aaa002'] };
+  const good = (m, o = {}) => ({ taskId: 'zzz009', startedAt: ago(m + 5), endedAt: ago(m), outcome: 'EXITED_OK', role: 'exec', execStatus: 'DONE', ...o });
+  const t = (runs) => laneTrouble(two, { runs }, NOW, CFG);
+  assert.deepEqual(t(bad), both);
+  assert.deepEqual(t([...bad, good(10)]), {});
+  assert.deepEqual(t([good(90), ...bad]), both, 'success first, failures after');
+  assert.deepEqual(t([...bad, good(10, { execStatus: 'BLOCKED' })]), both);
+  assert.deepEqual(t([...bad, good(10, { role: undefined, execStatus: undefined })]), both, 'a review run proves nothing about the sandbox');
+  assert.deepEqual(t([failed('aaa001', 60), good(55), failed('aaa002', 50)]), {}, 'only one failure is newer than the success');
+});

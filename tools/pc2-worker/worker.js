@@ -458,7 +458,7 @@ export async function probeBilling({ home, state, cfg, now, every, reason, probe
  * selects the input from the board rows this check already read (rows = ALL of them, before any hiding) and files it (exec-broker.js
  * fileAutoPlan). Gates, in order: exec on for a dedicated identity and not paused; the usage/billing gate would allow a run (usageGate, the one
  * decideRun applies first); the board read is complete; the sandbox is installed and healthy; at least AUTO_PLAN.minGapMinutes since the last plan
- * (AUTO_PLAN.retryMinutes after a failed try); no open auto-plan of this PC; the ledger caps (4 plans, 12 children per PC per day); an input
+ * (AUTO_PLAN.retryMinutes after a failed try); no open auto-plan of this PC; a readable ledger (no count per day); an input
  * exists (none = IDLE_NO_SPLIT_INPUT, logged at most once an hour). Also (t9ksot): no two tasks that failed for the same lane cause (reported as
  * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a child that is blocked or at its attempt limit waits for someone else, so it does not count),
  * and the sandbox is not busy. A billing reading that is only stale or unknown is refreshed by `probe` (one billing probe, at most one

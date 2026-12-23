@@ -239,13 +239,15 @@ export const isIdleDecision = (d) => IDLE_REASONS.includes(d?.reason) || d?.allP
  * Failures that point at the lane, not at a task: { cause: [ids] } for every cause (clone, sign-in, runner) that ended the LAST run of two or
  * more open tasks of this worker within AUTO_PLAN.laneCauseHours. New children would fail the same way and use up a parent that is split only
  * once. Older failures no longer count: a task left blocked must not switch the refill off for good. Board-blocked tasks count too (a task
- * that failed twice is blocked by this worker). Pure.
+ * that failed twice is blocked by this worker). A failure that ended before the newest sandbox run that finished DONE does not count either:
+ * that run proves the lane works again (Dec 23: two unrelated failures switched PC1's refill off). Pure.
  */
 export function laneTrouble(rows, state, now, cfg = WORKER_DEFAULTS) {
   const by = {};
+  const worked = Math.max(0, ...(state.runs || []).filter((r) => r.role === 'exec' && r.outcome === 'EXITED_OK' && r.execStatus === 'DONE').map(runEnd));
   for (const t of harnessTasks(rows, cfg)) {
     const last = (state.runs || []).filter((r) => r.taskId === t.id).at(-1);
-    if (!last || !FAILED.has(last.outcome) || now - runEnd(last) > AUTO_PLAN.laneCauseHours * 60 * MIN) continue;
+    if (!last || !FAILED.has(last.outcome) || now - runEnd(last) > AUTO_PLAN.laneCauseHours * 60 * MIN || runEnd(last) < worked) continue;
     const prep = Object.hasOwn(state.prepareFailed || {}, t.id) ? state.prepareFailed[t.id] : '';
     const cause = (last.outcome === 'SPAWN_FAILED' && prep) || last.outcome;
     (by[cause] ||= []).push(t.id);
