@@ -1,0 +1,70 @@
+#!/bin/bash
+# Linux reference for the privileged side (the JEA analogue). sudoers lets the broker user run exactly this one root-owned
+# file, nothing else (linux/sudoers-museops-maint). It accepts only the named operations and only a manifest hash:
+#   sudo -n /opt/museops/maint/bin/maint-op restart-worker-task <sha256>
+# Before it changes anything it copies the broker's bundle into root-only staging and runs gate-cli.js with ITS OWN read-only
+# board key: the hash, the operation and the approvals (2 independent agents + the owner's tap) are checked again here.
+# Prints one JSON line {state, reason, hash}.
+# Test mode (MAINT_OP_TEST_ROOT) is refused as root; sudo's env_reset strips the variable anyway.
+set -u
+umask 077
+op="${1:-}"; hash="${2:-}"
+out() { printf '{"state":"%s","reason":"%s","hash":"%s"}\n' "$1" "$(printf '%s' "$2" | tr -d '"\\' | head -c 300)" "$hash"; exit "${3:-0}"; }
+
+case "$op" in
+  restart-worker-task) fn='Restart-WorkerTask' ;;
+  install-worker-release) fn='Install-WorkerRelease' ;;
+  register-approved-task) fn='Register-ApprovedTask' ;;
+  *) hash=''; out refused 'not a named maintenance operation' 64 ;;
+esac
+[[ "$hash" =~ ^[0-9a-f]{64}$ ]] || { hash=''; out refused 'bad hash argument' 64; }
+[ "$#" -eq 2 ] || out refused 'exactly two arguments' 64
+
+if [ -n "${MAINT_OP_TEST_ROOT:-}" ]; then
+  [ "$(id -u)" -ne 0 ] || out refused 'test mode is refused as root' 64
+  ROOT="$MAINT_OP_TEST_ROOT"; NODE="${MAINT_OP_NODE:-node}"; GATE="${MAINT_OP_GATE:?}"; SYSTEMCTL="${MAINT_OP_SYSTEMCTL:?}"
+  POLICY="$ROOT/policy.json"; INBOX="$ROOT/state/inbox"; SECURE="$ROOT/secure"
+else
+  [ "$(id -u)" -eq 0 ] || out refused 'maint-op must run as root through sudo' 64
+  NODE=/usr/bin/node; GATE=/opt/museops/maint/app/tools/maint-runner/gate-cli.js; SYSTEMCTL=/usr/bin/systemctl
+  POLICY=/etc/museops/maint/policy.json; INBOX=/var/lib/museops/maint/state/inbox; SECURE=/var/lib/museops/maint/secure
+fi
+mkdir -p "$SECURE/state" || out failed 'secure state folder not writable'
+journal() { printf '{"ts":"%s","op":"%s","hash":"%s","event":"%s"}\n' "$(date -u +%FT%TZ)" "$fn" "$hash" "$1" >> "$SECURE/state/endpoint.jsonl"; }
+
+# 1. bundle -> root-only staging (plain file, no symlink, size cap), read once
+src="$INBOX/$hash.json"
+[ ! -L "$INBOX" ] && [ -f "$src" ] && [ ! -L "$src" ] || out failed 'no plain bundle file for this hash in the inbox'
+stage="$(mktemp -d "$SECURE/staging.XXXXXXXX")" || out failed 'no staging folder' # fresh, private folder per call
+trap 'rm -rf "$stage"' EXIT
+# One open file descriptor (O_NOFOLLOW): the size cap and the copy are on the same file; a link swapped in is refused.
+exec 3< <(python3 -c 'import os,sys; fd=os.open(sys.argv[1], os.O_RDONLY|os.O_NOFOLLOW); d=os.read(fd, 1048577); sys.stdout.buffer.write(d)' "$src" 2>/dev/null) || out failed 'could not open the bundle'
+head -c 1048577 <&3 > "$stage/bundle.json"; exec 3<&-
+[ -s "$stage/bundle.json" ] || out failed 'could not read the bundle (missing or a link)'
+[ "$(stat -c %s "$stage/bundle.json")" -le 1048576 ] || out refused 'bundle too large'
+
+# 2. the endpoint's own approval check
+verdict="$("$NODE" "$GATE" verify --bundle "$stage/bundle.json" --policy "$POLICY" --op "$fn" --hash "$hash" 2>/dev/null | tail -n 1)"
+field() { printf '%s' "$verdict" | "$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const o=JSON.parse(s);const v=process.argv[1].split(".").reduce((a,k)=>a==null?a:a[k],o);process.stdout.write(v==null?"":String(v))}catch{}})' "$1"; }
+[ "$(field ok)" = "true" ] && [ "$(field hash)" = "$hash" ] || out refused "endpoint gate: $(field reason)"
+journal approved
+
+# 3. the operation (preflight -> run -> verify -> rollback)
+case "$fn" in
+  Restart-WorkerTask)
+    task="$(field params.task)"
+    [[ "$task" =~ ^MuseOps-PC[12]Worker$ ]] || out refused 'params.task must be MuseOps-PC1Worker or MuseOps-PC2Worker'
+    unit='museops-worker.service' # the Linux worker unit; the task name is the portable id
+    "$SYSTEMCTL" cat "$unit" >/dev/null 2>&1 || out failed "preflight: $unit not installed; nothing changed"
+    if "$SYSTEMCTL" is-active --quiet "$unit"; then prior=active; else prior=inactive; fi
+    journal "start prior=$prior"
+    if "$SYSTEMCTL" restart "$unit" && sleep "${MAINT_OP_SETTLE:-3}" && "$SYSTEMCTL" is-active --quiet "$unit"; then
+      journal succeeded; out succeeded "restarted $unit"
+    fi
+    if [ "$prior" = inactive ]; then "$SYSTEMCTL" stop "$unit"; else "$SYSTEMCTL" restart "$unit"; fi
+    if "$SYSTEMCTL" is-active --quiet "$unit"; then now=active; else now=inactive; fi
+    if [ "$now" = "$prior" ]; then journal "rolled-back"; out rolled-back "restart did not verify; $unit restored to $prior"; fi
+    journal "rollback-failed"; out rollback-failed "restart did not verify and $unit is $now, not $prior" 1
+    ;;
+  *) out refused "$fn is not implemented on the Linux reference runner (Windows JEA only for now)" ;;
+esac

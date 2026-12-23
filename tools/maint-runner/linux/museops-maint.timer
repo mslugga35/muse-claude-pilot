@@ -1,0 +1,12 @@
+# Runs the broker at boot and every 5 minutes, with nobody logged in. Persistent=true catches up after downtime.
+[Unit]
+Description=MuseOps maintenance broker every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Persistent=true
+Unit=museops-maint.service
+
+[Install]
+WantedBy=timers.target

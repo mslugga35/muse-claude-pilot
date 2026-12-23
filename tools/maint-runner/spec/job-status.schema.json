@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mslugga35/muse-claude-pilot/tools/maint-runner/spec/job-status.schema.json",
+  "title": "museops.status/1 - durable per-job state (<data_dir>/jobs/<sha256>/status.json), written atomically",
+  "type": "object",
+  "required": ["schema", "hash", "state", "updated_at"],
+  "properties": {
+    "schema": { "const": "museops.status/1" },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "id": { "type": "string" },
+    "state": { "enum": ["pending-approval", "queued", "running", "succeeded", "failed", "rolled-back", "rollback-failed", "refused"], "description": "Terminal: succeeded, failed, rolled-back, rollback-failed, refused. A terminal hash never runs again." },
+    "reason": { "type": "string" },
+    "class": { "enum": ["routine", "privileged", "credential", "security-boundary", "updater"] },
+    "approvals": { "type": "object", "properties": { "agents": { "type": "array", "items": { "type": "string" } }, "owner": { "type": "boolean" } } },
+    "attempts": { "type": "integer", "minimum": 0 },
+    "origin": { "type": "string" },
+    "pid": { "type": "integer" },
+    "started_at": { "type": "string" },
+    "heartbeat_at": { "type": "string", "description": "The broker's beat while the job runs. Missed beats + a stale lock = the broker died; the next cycle rolls the job back." },
+    "interrupted_at": { "type": "string" },
+    "finished_at": { "type": "string" },
+    "steps": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "exit": { "type": "integer" }, "timed_out": { "type": "boolean" }, "hung": { "type": "boolean" }, "ms": { "type": "integer" } } } },
+    "owner_option": { "type": "string", "description": "pending-approval: the exact option text the owner taps" },
+    "agent_line": { "type": "string", "description": "pending-approval: the first line an agent writes when it approves" },
+    "reported": { "type": "boolean" },
+    "updated_at": { "type": "string" }
+  }
+}

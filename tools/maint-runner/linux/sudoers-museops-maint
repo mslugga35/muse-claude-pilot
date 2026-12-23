@@ -1,0 +1,5 @@
+# /etc/sudoers.d/museops-maint (mode 0440, checked with visudo -cf). The JEA analogue: the broker user may run exactly one
+# root-owned dispatcher, without a password, with the environment reset. maint-op itself accepts only the named operations
+# and a manifest hash, and re-checks the approval before it changes anything. No shell, no other command.
+Defaults:museops-maint env_reset, !setenv, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+museops-maint ALL=(root) NOPASSWD: /opt/museops/maint/bin/maint-op

@@ -1,0 +1,57 @@
+{
+  "schema": "museops.job/1",
+  "id": "pc2-worker-install-04bb365",
+  "description": "Install the isolated PC2 worker from PR #48 head 04bb365 (install-safe.ps1: preflight, install, verify, automatic rollback) through the JEA endpoint function Install-WorkerRelease. Re-uses the project lists already installed in C:\\ProgramData\\MuseOps\\PC2 (snapshotted and hash-pinned at run time), no permission re-pin (-NoRePin). Keys come from the system secret store (WORKER_CROSSWALK_KEY, WORKER_CLAUDE_TOKEN, WORKER_GITHUB_TOKEN). NOTE: the installer at 04bb365 prompts for its keys, so the endpoint will REFUSE this job before any change until an installer with -KeysFromEnv is released; approve only after that.",
+  "author": "PC2",
+  "machines": [
+    "PC2"
+  ],
+  "risk_class": "updater",
+  "privilege": "system",
+  "kind": "operation",
+  "operation": {
+    "name": "Install-WorkerRelease",
+    "params": {
+      "repo": "mslugga35/muse-claude-pilot",
+      "commit": "04bb365f8c14e88ada7c57f620e55af4abf78bd7",
+      "machine": "PC2",
+      "installer": "tools/pc2-worker/install-safe.ps1",
+      "lists": "installed",
+      "reinstall": false,
+      "files": {
+        "tools/pc2-worker/apply-change.js": "11a4e231b5bdcb8547f175d8aa43f19f4e251558b9b5eaf3cf2167086512e66e",
+        "tools/pc2-worker/board-headers.ps1": "0fb07ac99b7d92bb1a7e7b1afec7a051ecb677bc024ba0795a0410f3d29eb631",
+        "tools/pc2-worker/daily-report.js": "a86cd6cdd9586fd0ff9355c827b113625f1614e51361b87c6968715151979499",
+        "tools/pc2-worker/dev-run.js": "605d640a13d1cbb610f398d866742f2cad270f695c5b039900791f304beaa407",
+        "tools/pc2-worker/drift-task.ps1": "2423175569e67bad91d49c9043785312d9b22f48957bcce3edaaba3ebd8895e8",
+        "tools/pc2-worker/gh-file.js": "d7adfef14acaf69ec87b00152076183b49e8722363f66f5df39c097968733db2",
+        "tools/pc2-worker/guard.js": "28663b5e0c38868610559b79fc86aa1e3eeea25879503e383b983ab84b4fe14c",
+        "tools/pc2-worker/harness-names.json": "f970cddc30973f48bf3ab059f1c2a776251f3956aa555ddfb53e4b3e82abaf0a",
+        "tools/pc2-worker/identity-child.ps1": "db835114c8134e699a48663210d4abb08e10ceb99c736769318ccd8abb29d708",
+        "tools/pc2-worker/identity-proof.ps1": "5e4383109b5ba57021724484e0cc7378eae8420025b6794a62683bcbf9991f2e",
+        "tools/pc2-worker/install-apply.ps1": "bdb68f9041c6ec7989af89f91e6cb9f8fdfd5879316d03c6b21e505bb645d2c0",
+        "tools/pc2-worker/install-drift-check.ps1": "a6508e2f72e62170bb102d37223e5d36a7850f1ca9b36d04d98830b7ef8224b2",
+        "tools/pc2-worker/install-safe.ps1": "6e069c99866e15f4d10a58bc5d286ba4b9260f5c5ec21982bac01760a4b722b3",
+        "tools/pc2-worker/install-worker.ps1": "78867cfb664ca3f17228aa0ee7479044c3d32ffb8375999eb1574627422c7155",
+        "tools/pc2-worker/isolation-remediate.ps1": "d6046fac07fe9f271d6d05aa51629f8006a0686e8bafce8a10e1cdc939ceb7fe",
+        "tools/pc2-worker/isolation.js": "f5527957cec740b79483ea7456c1a3e9b6d7fb44e43fd737a4fb0941ce571df9",
+        "tools/pc2-worker/lib.js": "262f62282be84acfb99e8106435394aec8b23658e97b4bc492d2abdec00d9f47",
+        "tools/pc2-worker/logon-right.ps1": "c06950f8caec4cd49deeee4895544a202ada2b8b7f35e8fc11ba653ceafae3d8",
+        "tools/pc2-worker/names.js": "d18b04c7c174ca3093ebce5fc7f094e4c1dcbc33f9733620d6cba313f28384fe",
+        "tools/pc2-worker/preflight-board.js": "17613d5c365bb5179eece75746b7f8173cc9bbfe5d2e818bf57742ce056021b0",
+        "tools/pc2-worker/preflight.ps1": "cf9a0a98764ac840a7ba471cde24c4adf41ad04593c8113b632a83c2fe923d08",
+        "tools/pc2-worker/proof-lib.ps1": "91b9f14e6d2abf21c1cade9967d38d4f36202d9db562e031b492fff621094bf6",
+        "tools/pc2-worker/run-apply.ps1": "ed8559fcde88018ee032298927ce94f39034e1410f4d4d4e44433494d039ad09",
+        "tools/pc2-worker/run-worker.ps1": "b2f1b9069131ad07a1c5e3115e078ab4e9e3e92cb2ed1db327388b6cf1a80954",
+        "tools/pc2-worker/setup-machine.ps1": "6090e933426557dd8b5282b9805434c6f7da83bcb3ab29d39bdd7ff6f5f07ab7",
+        "tools/pc2-worker/unattended.ps1": "be3b8e3ecb03603138789d493a5a9d4ec1219f99a6d1369b5dfd6876f85f1d10",
+        "tools/pc2-worker/worker-gate.ps1": "4dc0395c752a07a6d084bef97fa0799da3b4573285aa301298f5c63d23bced08",
+        "tools/pc2-worker/worker-identity.ps1": "a3ee5bfd843303d0e29c8c444110a13ce3102cf5f3ba3a3759e02e8bb7fa4664",
+        "tools/pc2-worker/worker.js": "b54ee142eca0b722b98e8b7a6fdfc222f0e3cefdd1993c7940c0ced41c34c138",
+        "tools/wake-poller/lib.js": "373fa8bb8d73d608f57047fed10a46ea81aecc4450e533836f8442fa0623b2f2",
+        "tools/wake-poller/poller.js": "fcc16f2fc174e5d0eb686a24c22427bbe8a809fa023984085368f19bb0ad5bfe"
+      }
+    }
+  },
+  "expires": "2026-12-25T23:59:59Z"
+}
