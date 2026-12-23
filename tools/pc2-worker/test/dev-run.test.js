@@ -447,7 +447,7 @@ test('the worker runs a development task end to end: claim, copy, edit run witho
     reset(); await go({}, 'abc127', '[REVIEW] mslugga35/thehiddenbag#3 @abcdef1');
     assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim'], 0], 'so is an assigned one: somebody else holds it');
     reset(); yours = true; await go({}, 'abc128', '[REVIEW] mslugga35/thehiddenbag#3 @abcdef1');
-    assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim'], 1], 'and starts when the claim is ours'); yours = false;
+    assert.deepEqual([log.map((l) => l[0]), spawned.length], [['claim', 'block'], 1], 'and starts when the claim is ours; this one writes no verdict, so it is blocked (i8z7yl)'); yours = false;
     reset(); delete process.env.MUSE_WORKER_CONFIG_DIR; await go({}, 'abc128');
     assert.equal(spawned.length, 0, 'a project list in the worker\'s own folder never counts');
   } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }

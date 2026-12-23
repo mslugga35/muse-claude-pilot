@@ -815,7 +815,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     await deliver(openRows); // before the end notice, so it states the board's task state after a DONE result closed it
     const endState = await notices?.ended(res);
     // A run that ended "OK" but left its task open did not finish (its done/block refused, or it gave up): logged, never silent.
-    if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
+    if (res.outcome === 'EXITED_OK' && !dev && endState === 'OPEN') {
+      log(home, 'RUN_LEFT_OPEN', { taskId: d.taskId });
+      // Never a silent "ok" (i8z7yl): a review that delivered no verdict is blocked with the reason, so someone sees it. Exec runs block themselves, and
+      // a verdict that is written but not posted yet (still in the outbox) is retried by the next check.
+      if (cfg.reviewOnly && !isExec && !fs.existsSync(path.join(outboxDir(home), `${d.taskId}.json`))) try { await (await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl })).blockTask(d.taskId, 'the review run ended without a usable result file'); } catch (e) { log(home, 'LEFT_OPEN_BLOCK_FAILED', { taskId: d.taskId, error: String(e.message).slice(0, 80) }); }
+    }
     log(home, 'RUN_END', { taskId: d.taskId, ...(isExec ? { role: 'exec', execStatus: res.status } : {}), outcome: res.outcome, exitCode: res.code, seconds: res.seconds, usage: reading ? { status: reading.status, windows: reading.windows, overage: reading.isUsingOverage, billing: reading.billing, apiKeySource: reading.apiKeySource, overageReason: reading.overageReason } : isExec ? { billing: s2.limits?.billing, status: s2.limits?.status } : null });
     return { outcome: res.outcome, taskId: d.taskId };
   } finally {
