@@ -647,7 +647,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       if (why) { log(home, 'BILLING_CONFIG_UNSAFE', { why }); d = { action: 'SKIP', reason: 'API_BILLING', open: d.open }; }
     }
     // Billing probe (owner 2026-12-18: subscription only). Only when the one thing between a waiting task and a run is an unknown or stale
-    // billing state, or a stop only the sandbox reported (d.probe); never idle, never during a limit pause (that reason comes first), at most
+    // billing state, a missing usage reading, or a stop only the sandbox reported (d.probe); never idle, never during a limit pause (that reason comes first), at most
     // once per d.probeMinMinutes. A probe time in the future counts as just probed (L1).
     if (d.probe && !running && !paused && !dryRun) {
       if (await probeBilling({ home, state, cfg, now, every: d.probeMinMinutes ?? cfg.billingProbeMinMinutes, reason: d.reason, probeImpl, clockNow })) d = decideRun(decideArgs);

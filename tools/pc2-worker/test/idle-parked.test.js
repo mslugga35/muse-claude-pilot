@@ -238,3 +238,9 @@ test('laneTrouble: a sandbox run that finished DONE after the failures clears th
   assert.deepEqual(t([...bad, good(10, { role: undefined, execStatus: undefined })]), both, 'a review run proves nothing about the sandbox');
   assert.deepEqual(t([failed('aaa001', 60), good(55), failed('aaa002', 50)]), {}, 'only one failure is newer than the success');
 });
+
+test('laneTrouble: a DONE sandbox run does not clear clone failures (it may have cloned nothing)', () => {
+  const two = [task('aaa001'), task('aaa002')], runs = [failed('aaa001', 60), failed('aaa002', 50), { taskId: 'zzz009', startedAt: ago(15), endedAt: ago(10), outcome: 'EXITED_OK', role: 'exec', execStatus: 'DONE' }];
+  assert.deepEqual(laneTrouble(two, { runs, prepareFailed: { aaa001: 'CLONE_FAILED', aaa002: 'CLONE_FAILED' } }, NOW, CFG), { CLONE_FAILED: ['aaa001', 'aaa002'] });
+  assert.deepEqual(laneTrouble(two, { runs, prepareFailed: {} }, NOW, CFG), {});
+});
