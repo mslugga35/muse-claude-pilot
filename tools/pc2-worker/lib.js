@@ -230,9 +230,9 @@ export function selectSplitInput(rows, cfg, ledger = {}) {
  * then sat idle for 195 minutes. What bounds refills: a parent is split once, ever; all children of the last plan must be finished first; at least
  * minGapMinutes between plans; 3 children per plan (exec-broker.js PLAN_LIMITS); the billing and usage gates.
  */
+export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 15, retryMinutes: 15, probeMinutes: 60, noInputLogMinutes: 60, parkedMinutes: 60, laneCauseHours: 24 });
 /** When Muse is told that this worker has nothing it may run (P0-1218): after 10 minutes, once per stretch, again every 3 hours, never twice within 30 minutes. */
 export const EMPTY_QUEUE = Object.freeze({ afterMinutes: 10, repeatMinutes: 180, minGapMinutes: 30, retryMinutes: 15 });
-export const AUTO_PLAN = Object.freeze({ idleChecks: 2, minGapMinutes: 15, retryMinutes: 15, probeMinutes: 60, noInputLogMinutes: 60, parkedMinutes: 60, laneCauseHours: 24 });
 /** The decisions that mean "nothing ready to run": the two idle outcomes of decideRun. */
 export const IDLE_REASONS = Object.freeze(['ALL_WAITING_ON_OTHERS', 'NO_HARNESS_TASKS']);
 /**

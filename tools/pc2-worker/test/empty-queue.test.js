@@ -33,6 +33,12 @@ test('silent for 10 minutes, then one post that names the reasons, then again on
   assert.notEqual(r.posts[0].idempotency_key, r.posts[1].idempotency_key);
 });
 
+test('the first line tells the truth: a sandbox that is not ready, or a board that was not read whole', async () => {
+  const r = rig(); await r.step(0); assert.equal(await r.step(10, { ex: { health: () => ({ ok: false }) } }), 'POSTED');
+  assert.match(r.posts[0].brief, /sandbox is NOT ready/); assert.doesNotMatch(r.posts[0].brief, /healthy|Please file/);
+  const p = rig(); await p.step(0, { plan: 'BOARD_PARTIAL' }); await p.step(10, { plan: 'BOARD_PARTIAL' }); assert.match(p.posts[0].brief, /in the part of the board it could read/);
+});
+
 test('a failed post is tried again after 15 minutes with the same key', async () => {
   const r = rig({ fail: true });
   await r.step(0); assert.equal(await r.step(10), 'POST_FAILED'); assert.equal(await r.step(20), 'SAID'); assert.equal(r.calls.length, 1);

@@ -11,3 +11,9 @@ nothing they may run, and only their own logs said so (posts t9jpb6, ujpprp).
 - **Tests:** `test/empty-queue.test.js` (real board writer, fake wire) and the two `checkOnce` tests in `exec-broker.test.js`.
 - **Rollback:** revert the commit; older code ignores `state.emptyQueue`.
 - **What it does not solve:** the message needs somebody to file work. Muse is woken by it; Matt is not.
+
+## Runs that stop early (same PR)
+Three list tasks (116 items) ended after 155 to 169 seconds with 106 items unknown; one said it had used about $1 of $5. The same kind of list with the
+time limit written into the task (vqi9eh, 34 items) ran 390 seconds with 133 tool calls, about $2.30, and settled 6 more items. It believed 35 to 40
+minutes had passed. So the sandbox prompt (exec-runner.js buildPrompt) now names the limit, asks for every item and sends the run to a clock. No limit
+was raised. Plan runs are unchanged.

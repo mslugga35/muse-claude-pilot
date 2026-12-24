@@ -529,7 +529,8 @@ export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused 
     const count = (list) => Object.entries(list.reduce((m, w) => ({ ...m, [w]: (m[w] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${n} ${w}`).join(', ') || 'none';
     const m = profile.machine;
     const waiting = Object.values(d.waiting || {}).map(String);
-    const brief = `[ROUTE ${m}] QUEUE EMPTY for ${minutes} minutes: this worker is healthy and has nothing it may run. Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}. Please file work it can run now.`;
+    const why = `Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}.`;
+    const brief = `[ROUTE ${m}] QUEUE EMPTY for ${minutes} minutes: ` + (h?.ok ? `this worker is healthy and has nothing it may run${plan === 'BOARD_PARTIAL' ? ' in the part of the board it could read' : ''}. ${why} Please file work it can run now.` : `and the sandbox is NOT ready, so new tasks would not run. It needs a technical check first. ${why}`);
     const body = [`Posted by the worker itself (fixed text, no AI). Idle since ${q.since}. Refill step: ${plan}. Sandbox: ${h?.ok ? 'ready' : 'NOT ready, new tasks would not run'}.`,
       `What it can run: a task for "${NAMES.machines[m]?.preferred || m}" titled "[EXEC] ...", finished with public web pages and the task text alone (no private repository, no sign-in). Runs take 1 to 10 minutes, so file several, each with 30 or more items, and include checks of finished drafts.`,
       'Or write a NEEDS-SPLIT line on a large open task: the worker splits it itself.', `Next message: after ${EMPTY_QUEUE.repeatMinutes / 60} hours if this stretch goes on.`].join('\n');

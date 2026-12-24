@@ -360,6 +360,8 @@ test('buildPrompt: the plan prompt says what a plan run is and may do; the ordin
   for (const needle of ['planning run', 'no shell, no web', 'next-tasks.json', 'at most 3', 'under 45 minutes', 'Acceptance:', 'STATUS: DONE', 'credentials, production changes, pushes, merges, deploys, email or spending']) { const k = p.indexOf(needle); assert.ok(k >= 0 && k < i, `${needle} before the task text`); }
   assert.ok(!p.includes('summary.md'));
   const q = buildPrompt({ job: { title: 'Do it', details: 'd', repo: '' }, work: 'W', outDir: 'O' });
+  assert.match(q, /You have up to 45 minutes\..*work through every item/); assert.match(buildPrompt({ job: { title: 'Do it', details: 'd', repo: '', limitMinutes: 20 }, work: 'W', outDir: 'O' }), /You have up to 20 minutes\./);
+  assert.doesNotMatch(p, /You have up to/, 'a plan run keeps its own rules');
   assert.ok(q.includes('summary.md') && !q.includes('planning run'));
 });
 
