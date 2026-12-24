@@ -93,7 +93,7 @@ test('an edit is saved as a patch that applies to the project; the project itsel
   for (const c of s.calls.filter((x) => x.includes('push'))) assert.deepEqual(c.slice(-2), ['git@github.com:mslugga35/worker-changes.git', 'HEAD:refs/heads/pc1/abc123']);
   assert.ok(!s.calls.some((c) => c[0] === 'gh'));
   // What the owner's session does after the review: checked first, then pushed as worker/<task> with a pull request.
-  const at = (p = {}) => applyChange({ repo: 'peteypete-hoodies', sha: r.sha, taskId: 'abc123', run: s.owner, ...p });
+  const at = (p = {}) => applyChange({ repo: 'peteypete-hoodies', sha: r.sha, taskId: 'abc123', run: s.owner, approved: true, ...p });
   const dry = await at();
   assert.equal(git(s.bare, 'for-each-ref', '--format=%(refname)').trim(), 'refs/heads/main', 'a check pushes nothing');
   assert.equal(fs.readFileSync(path.join(dry.dir, 'a.txt'), 'utf8'), 'two\n');
@@ -110,11 +110,11 @@ test('applying refuses a tampered patch, whatever it was when it was saved', asy
     mail('diff --git a/a.txt b/b.txt\nsimilarity index 100%\nrename from a.txt\nrename to .npmrc\n'), mail('')];
   for (const patch of tries) {
     const s = sandbox(); const run = (exe, a, o) => (exe === 'gh' ? Promise.resolve(patch) : s.run(exe, a, o));
-    await assert.rejects(applyChange({ repo: 'peteypete-hoodies', sha: 'a'.repeat(40), taskId: 'abc123', push: true, run }), undefined, patch);
+    await assert.rejects(applyChange({ repo: 'peteypete-hoodies', sha: 'a'.repeat(40), taskId: 'abc123', push: true, approved: true, run }), undefined, patch);
     assert.equal(git(s.bare, 'for-each-ref', '--format=%(refname)').trim(), 'refs/heads/main');
   }
   const s = sandbox(); const run = (exe, a, o) => (exe === 'gh' ? Promise.resolve(a[0] === 'pr' ? 'ok' : mail(file('a1.txt'))) : s.run(exe, a, o));
-  assert.equal((await applyChange({ repo: 'peteypete-hoodies', sha: 'a'.repeat(40), taskId: 'abc123', push: true, run })).pr, 'ok', 'the same patch with an ordinary file is fine');
+  assert.equal((await applyChange({ repo: 'peteypete-hoodies', sha: 'a'.repeat(40), taskId: 'abc123', push: true, approved: true, run })).pr, 'ok', 'the same patch with an ordinary file is fine');
 });
 
 const REVIEWER = '1111111111111111'; const ST = { review: REVIEWER, other: '2222222222222222' };

@@ -80,9 +80,11 @@ function loadCfg(home, profile, env = process.env) {
   // Which name an [EXEC] task must carry (lib.js isExecTarget): the exec name only when its own key is loaded. From the environment only;
   // config.json cannot set it (the key-name guard above refuses "execKey").
   const execKey = !!(exec && env.CROSSWALK_EXEC_KEY);
+  // Private projects a [DEV] run may work on (P0-1218): only names that are also in repos.json. Default: none.
+  const privateDev = reviewOnly && Array.isArray(over.privateDev) ? over.privateDev.filter((r) => typeof r === 'string' && repos.includes(r)) : [];
   // The children this worker's own fixed code filed from its plans (exec-broker.js planChildren), read from planned.json on every check, so
   // before every selection. Missing = none; unreadable = none, logged (never a crash). Set after the config spread, so config.json cannot supply it.
-  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec, execKey, plannedIds: plannedIds(home, (e, d) => log(home, e, d)), autoPlanIds: autoPlanIds(home) };
+  return { ...WORKER_DEFAULTS, ...over, ...profile, reviewOnly, repos, exec, execKey, privateDev, plannedIds: plannedIds(home, (e, d) => log(home, e, d)), autoPlanIds: autoPlanIds(home) };
 }
 
 /** G2: remember tasks blocked by repeated failures (shown in usage-summary.json alerts, logged once as TASK_BLOCKED). New feedback or a success clears them. */
@@ -722,7 +724,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         if (dev) {
           const details = `${dev.title}\n\n${task?.details || ''}`;
           if (mentionsEmployer(details)) throw new Error(ISOLATED);
-          dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine }) };
+          dev = { ...dev, clone: await devImpl.prepare({ home, workDir: cfg.workDir || path.join(home, 'src'), taskId: d.taskId, repo: dev.repo, details, machine: profile.machine, ...(cfg.privateDev.includes(dev.repo) ? { privateOk: true } : {}) }) };
         }
         if (isExec) {
           if (mentionsEmployer(`${task.title || ''}\n${task.details || ''}`)) throw new Error(ISOLATED);
@@ -806,7 +808,9 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       log(home, 'DEV_PUBLISH', { taskId: d.taskId, repo: dev.repo, ...r });
       // The saved change is tested by the limited test account (setup-test-account.ps1), never by this one. A failed test is reported, not hidden.
       let tests = null;
-      if (r.sha && devImpl.runTests) { tests = await devImpl.runTests({ clone: dev.clone, taskId: d.taskId, machine: profile.machine }); log(home, 'DEV_TESTS', { taskId: d.taskId, ...tests }); }
+      // Never for a private project: its tests would run AI-changed code in an account that reaches the public internet.
+      if (r.sha && devImpl.runTests && !dev.clone.private) { tests = await devImpl.runTests({ clone: dev.clone, taskId: d.taskId, machine: profile.machine }); log(home, 'DEV_TESTS', { taskId: d.taskId, ...tests }); }
+      if (dev.clone.private) try { for (const p of [dev.clone.dir, `${dev.clone.dir}-out`]) fs.rmSync(p, { recursive: true, force: true, maxRetries: 3 }); } catch { log(home, 'DEV_PRIVATE_COPY_LEFT', { taskId: d.taskId }); }
       try {
         const cw = await devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
         // Saved, but its own tests did not pass: the task is not done (2026-12-13: one was closed as done with failed tests).
