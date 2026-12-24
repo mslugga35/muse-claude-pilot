@@ -1,6 +1,7 @@
 // Puts ONE reviewed worker change on a branch of the real project. Run by the owner's own session after the independent review approved it.
 //   node apply-change.js <repo> <full sha from the review task> <task id>            checks it in a throwaway copy, changes nothing else
 //   node apply-change.js <repo> <full sha from the review task> <task id> --push     also pushes worker/<task id> and opens the pull request
+//     A project where a pushed branch can start a build or workflow with real settings needs --push --approved, after an APPROVE for that sha.
 //   node apply-change.js --auto <list.json>    no AI, for a scheduled check: a saved change becomes a DRAFT pull request only when ALL hold:
 //     1. its project is in the owner's list (<list.json>, projects.json);
 //     2. an APPROVE for that EXACT full commit sha is recorded: a board post from a poster NUMBER (via_number, set by the board, never read from
@@ -280,8 +281,13 @@ async function pass({ list, stateFile, run, log, readPosts, allowedNumbers, writ
   }
 }
 
-export async function applyChange({ repo, sha, taskId, push = false, auto = false, run = tool, version = 1 }) {
+/** approved: the person says that an independent review approved this exact sha. Needed before the first push of a project where any pushed branch can start a build or a workflow with real settings. */
+export async function applyChange({ repo, sha, taskId, push = false, auto = false, run = tool, version = 1, approved = false }) {
   if (!repoOk(repo) || !/^[0-9a-f]{40}$/.test(sha || '') || !/^[a-z0-9]{6}$/.test(taskId || '')) throw new Error('usage: apply-change.js <repo> <full 40-character sha> <task id> [--push]');
+  if (push && !auto && approved !== true) {
+    const why = await eligible(repo, run);
+    if (why) throw new Error(`refused: a pushed branch of this project may run with its settings (${why}). Push only after an APPROVE for this exact sha, with --push --approved`);
+  }
   const patch = await run('gh', ['api', '--method', 'GET', '-H', 'Accept: application/vnd.github.raw+json', `repos/${CHANGES}/contents/${repo}.patch?ref=${sha}`]);
   if ((patch.match(/^From /gm) || []).length !== 1 || !patch.includes(`(${taskId})`)) throw new Error('not exactly one change for this task');
   const top = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-change-')); const dir = path.join(top, 'copy'); const file = path.join(top, 'change.patch');
@@ -326,7 +332,7 @@ async function applyIn({ repo, sha, taskId, push, auto, run, dir, file, version 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [repo, sha, taskId, flag] = process.argv.slice(2);
+  const [repo, sha, taskId, flag, flag2] = process.argv.slice(2);
   if (repo === '--auto') {
     if (!process.env.GH_TOKEN) throw new Error('--auto needs its own GH_TOKEN, never the owner\'s login');
     // Missing or unreadable approvers.json = nothing is approved = nothing is applied (each refusal is printed).
@@ -334,5 +340,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const cfg = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'approvers.json'), 'utf8')); } catch { return {}; } })();
     const readPosts = async () => loadExport(String(cfg.postsFile || ''), { copyTo: path.join(dir, 'board-posts.copy.json'), maxAgeMinutes: Number(cfg.maxAgeMinutes) || 30 });
     applyAll({ list: JSON.parse(fs.readFileSync(sha, 'utf8')), stateFile: `${sha}.state`, readPosts, allowedNumbers: cfg.allowedNumbers || [], writerNumbers: cfg.writerNumbers || {} }).catch((e) => { console.error(e.message); process.exitCode = 1; });
-  } else applyChange({ repo, sha, taskId, push: flag === '--push' }).then((r) => console.log(`${r.files}\n${r.pr || `Checked, nothing pushed. Copy: ${r.dir}`}`), (e) => { console.error(e.message); process.exitCode = 1; });
+  } else applyChange({ repo, sha, taskId, push: flag === '--push', approved: flag === '--push' && flag2 === '--approved' }).then((r) => console.log(`${r.files}\n${r.pr || `Checked, nothing pushed. Copy: ${r.dir}`}`), (e) => { console.error(e.message); process.exitCode = 1; });
 }

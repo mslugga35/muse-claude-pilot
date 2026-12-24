@@ -211,6 +211,7 @@ export function outboxBlock(post, taskId, { replyTo = '', self = '', otherIds = 
 function reviewBlock(tool, input, taskId, devRoot, repo, { replyTo = '', self = '', otherIds = [], results = '', outbox = '' } = {}) {
   if (devRoot) { // a development run edits files and nothing else: no shell at all, and fixed code (dev-run.js) finishes the task
     if (/^(bash|powershell)$/i.test(tool)) return 'a development run has no shell';
+    if (/^web(fetch|search)$/i.test(tool)) return 'a development run has no web access'; // second lock behind --tools: its copy may be a private project
     if (/^(read|glob|grep)$/i.test(tool) && !readsInside(tool, input, devRoot)) return 'a development run may only read its own copy';
     if (/^mcp__/i.test(tool)) return 'a development run has no board access'; // its edits can end up in a public repo; fixed code claims, reports and closes the task
   } else if (/^(read|glob|grep)$/i.test(tool)) {
