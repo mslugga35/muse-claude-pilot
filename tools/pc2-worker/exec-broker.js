@@ -317,11 +317,15 @@ export function limitReachedUntil(usage, nowMs) {
   return until;
 }
 
-/** Fixed numbers only from the runner's stats (logged, never posted). */
+/** Fixed numbers and one fixed word only from the runner's stats (logged, never posted). */
 function statsOf(s) {
   if (!s || typeof s !== 'object') return undefined;
   const tools = s.tools && typeof s.tools === 'object' ? Object.values(s.tools).filter(Number.isInteger).reduce((a, b) => a + b, 0) : undefined;
-  return { toolCalls: tools, claudeSeconds: Number.isInteger(s.claudeSeconds) ? s.claudeSeconds : undefined };
+  // The sandbox wrote these: a number in range or one of Claude's own end words, nothing else.
+  const cost = typeof s.costUsd === 'number' && s.costUsd >= 0 && s.costUsd <= 1000 ? s.costUsd : undefined;
+  const ended = ['success', 'error_during_execution', 'error_max_turns', 'error_max_budget_usd', 'error_max_structured_output_retries'].includes(s.ended) ? s.ended : s.ended === undefined ? undefined : 'other';
+  return { toolCalls: tools, claudeSeconds: Number.isInteger(s.claudeSeconds) ? s.claudeSeconds : undefined,
+    ...(cost !== undefined ? { costUsd: cost } : {}), ...(Number.isInteger(s.turns) && s.turns >= 0 && s.turns <= 100000 ? { turns: s.turns } : {}), ...(ended ? { ended } : {}) };
 }
 
 /** One result entry in the exec outbox, in the exact shape parseOutbox accepts (checked here first), written whole (tmp, rename). */
