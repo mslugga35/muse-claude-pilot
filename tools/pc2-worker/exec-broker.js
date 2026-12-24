@@ -261,6 +261,19 @@ export function validateExecResult({ base, taskId, nonce, jobAt, job, raw, env =
   return { ...head, summary, files: found, patch };
 }
 /**
+ * What the sandbox left out of the results, from its `reason` (exec-runner.js countsReason and the patch notes). The reason comes from the
+ * sandbox, so only its known fixed phrases and a number of at most 4 digits pass; anything else is ignored. '' = nothing was left out.
+ */
+export function leftOut(reason) {
+  const out = [];
+  for (const part of String(reason || '').split('; ')) {
+    const n = /^(\d{1,4}) (files dropped: (?:not text|looks secret|over limit|protected name|odd name|changed while reading)|links removed|binary files excluded)$/.exec(part);
+    if (n) out.push(`${Number(n[1])} ${n[2]}`);
+    else if (/^patch (?:failed|dropped: (?:protected name|too large|looks secret))$/.test(part)) out.push(part);
+  }
+  return out.join('; ');
+}
+/**
  * The sandbox's `usage` (EXEC-CONTRACT "usage"), validated strictly: only the whitelisted keys are kept (unknown keys dropped); a known key with
  * a value of the wrong type (string over 40 characters, a number that is not finite, a non-boolean flag, a window that is not an object)
  * drops the WHOLE usage: null, which the worker treats as billing unknown. Missing = null too.
@@ -608,8 +621,12 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
       else if (asksReview(task)) review = await b.requestResultsReview({ machine, taskId, sha: links.resultsSha });
     } catch (e) { log('EXEC_REVIEW_FAILED', { taskId, error: String(e.message).slice(0, 80) }); }
     outboxStatus = 'DONE';
-    brief = `[EXEC ${machine}] exec run done. Results: ${links.results}${links.patch ? ` Patch: ${links.patch}` : ''}`;
-    body = [UNTRUSTED, '', `Results (summary.md + files): ${links.results}`, ...(links.patch ? [`Patch for mslugga35/${prep.job.repo} (not applied): ${links.patch}`] : []),
+    // A run can end DONE although a file it made was left out (P0-1218, ovk43f: the summary named a table nobody received). Say so, and always the file count.
+    const missing = leftOut(checked.reason);
+    if (missing) log('EXEC_FILES_LEFT_OUT', { taskId, what: missing });
+    brief = `[EXEC ${machine}] exec run done${missing ? ', INCOMPLETE RESULTS' : ''}. Results: ${links.results}${links.patch ? ` Patch: ${links.patch}` : ''}`;
+    body = [UNTRUSTED, '', `Results (summary.md + files): ${links.results}`, `Files published besides summary.md: ${checked.files.length}`,
+      ...(missing ? [`LEFT OUT by the safety checks: ${missing}. Do not rely on a file the summary names before you have seen it.`] : []), ...(links.patch ? [`Patch for mslugga35/${prep.job.repo} (not applied): ${links.patch}`] : []),
       ...(links.patch || asksReview(task) ? [`Review task: ${review || 'not created'}`] : []), '', 'Summary:', fencedSummary(checked.summary)].join('\n');
   } else if (status === 'BLOCKED') {
     outboxStatus = 'BLOCKED'; triage = 'BLOCKED';
