@@ -370,7 +370,9 @@ test('a problem with the plan output never changes the DONE result: the entry is
   for (const [why, o] of variants) {
     const r = await runPlan(o);
     assert.deepEqual([r.res.status, r.res.outcome, r.res.finished, r.res.outbox, r.res.outboxWritten], ['DONE', 'EXITED_OK', 1, 'DONE', true], why);
-    assert.deepEqual(r.entry, base.entry, `${why}: the same DONE entry`);
+    // The entry names the number of published files, and next-tasks.json is one: everything else must be the same.
+    const plain = (e) => ({ ...e, body: e.body.replace(/^Files published besides summary\.md: \d+$/m, '') });
+    assert.deepEqual(plain(r.entry), plain(base.entry), `${why}: the same DONE entry`);
     assert.ok(r.logs.some(([e]) => /^EXEC_PLAN/.test(e)), `${why}: logged`);
     assert.equal(Object.keys(r.ledger()).length, 0, `${why}: nothing recorded`);
   }
