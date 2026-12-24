@@ -971,8 +971,10 @@ test('checkOnce (P0-1218 12-19): an [EXEC] task the shared key cannot claim is n
   await withEnv(r.home, async () => {
     for (let i = 0; i < 20; i++) await r.check(new Date(Date.parse('2026-12-18T15:00:00Z') + i * 3 * 60000)); // one hour of checks
     assert.ok(!Object.values(r.boards).some((b) => b.claims.length), 'never claim-then-lose');
-    const routes = Object.values(r.boards).flatMap((b) => b.routes || []);
+    const all = Object.values(r.boards).flatMap((b) => b.routes || []);
+    const routes = all.filter((p) => !/QUEUE EMPTY/.test(p.brief));
     assert.equal(routes.length, 1, 'one verdict, not one per check');
+    assert.equal(all.length - routes.length, 1, 'and one QUEUE EMPTY post in that hour, through the real check');
     assert.match(routes[0].brief, /^\[ROUTE PC1\] 1 task\(s\) addressed to Claude Code PC1 will NOT run here: abc123 EXEC_ROUTE/);
     assert.match(r.log(), /"event":"ROUTE_POSTED"/);
   });
@@ -995,7 +997,7 @@ test('checkOnce routing verdict (review 12-19): a failed post never stops the ch
   await withEnv(r.home, async () => {
     const res = await r.check(at(0));
     assert.ok(res.outcome, 'the check finished');
-    const tries = () => Object.values(r.boards).flatMap((b) => b.routes || []).length;
+    const tries = () => Object.values(r.boards).flatMap((b) => b.routes || []).filter((p) => !/QUEUE EMPTY/.test(p.brief)).length;
     assert.equal(tries(), 1);
     assert.match(r.log(), /"event":"ROUTE_POST_FAILED"/);
     assert.equal(r.state().routeSeen, undefined, 'a failed post is not "told"');

@@ -19,7 +19,7 @@ import { prepareExec, runExec, execOutboxDir, execHealth, exportApprovals, write
 import { authHealth, heartbeat } from './auth-health.js';
 import { DEFAULTS as POLLER } from '../wake-poller/lib.js';
 import { activeWatches, watchHits, watchWindowDays } from './lib.js';
-import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, neverStarted, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, isIdleDecision, laneTrouble, BILLING_WAIT, attemptOf } from './lib.js';
+import { unparkSignalAt, WORKER_DEFAULTS, WORKER_VIA, validClaimToken, cpuWaitMinutes, resolveProfile, decideRun, recordStart, recordClaimLost, recordSkip, readingFromStream, afterTrustedRun, limitFailure, pauseUntil, LIMIT_FALLBACK_MS, runPrompt, usageSummary, toMs, refusedTasks, elsewhereTasks, harnessTasks, isUnassigned, lowMemoryStreakJustHit, execConfig, isExecTask, consecutiveFailures, neverStarted, execTasks, usageGate, mergeExecUsage, routeDigest, execActive, looksLikeAutoPlan, selectSplitInput, AUTO_PLAN, EMPTY_QUEUE, isIdleDecision, laneTrouble, BILLING_WAIT, attemptOf } from './lib.js';
 import { NAMES } from './names.js';
 import { wallClock } from '../wake-poller/lib.js';
 
@@ -507,6 +507,41 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
   } catch (e) { try { say('IDLE_PLAN_ERROR', { error: String(e?.message).slice(0, 80) }); } catch { /* reporting only */ } return 'ERROR'; }
 }
 
+/**
+ * Tells Muse that this worker has had nothing it may run for EMPTY_QUEUE.afterMinutes, and why (P0-1218: on Dec 24, 2026 both workers were idle
+ * for about 23 of 24 hours and only their own logs knew). Reuses the routing post, so it adds no new kind of board write. Reporting only: it
+ * reads the finished decision, changes no task and never throws. A stretch ends with any other decision, a filed plan or a finished run.
+ */
+export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused = false, refused = [], ex, board, log: say = (e, x) => log(home, e, x) }) {
+  try {
+    const st = loadState(home);
+    const q = { ...(st.emptyQueue || {}) };
+    const save = (word) => { const s = loadState(home); s.emptyQueue = q; saveState(home, s); return word; };
+    const ranAt = Math.max(0, ...(st.runs || []).map((r) => Date.parse(r.endedAt || r.startedAt) || 0));
+    if (!isIdleDecision(d) || paused || plan === 'PLAN_FILED' || plan === 'NOT_ENABLED') { if (!q.since) return 'NOT_IDLE'; delete q.since; delete q.saidAt; return save('NOT_IDLE'); }
+    const since = (iso) => (iso ? (+now - Date.parse(iso)) / 60000 : Infinity);
+    if (!q.since || ranAt > Date.parse(q.since)) { q.since = now.toISOString(); delete q.saidAt; return save('COUNTING'); }
+    const minutes = Math.round(since(q.since));
+    if (minutes < EMPTY_QUEUE.afterMinutes) return 'COUNTING';
+    if (since(q.saidAt) < EMPTY_QUEUE.repeatMinutes || since(q.lastAt) < EMPTY_QUEUE.minGapMinutes || since(q.triedAt) < EMPTY_QUEUE.retryMinutes) return 'SAID';
+    const h = await Promise.resolve().then(() => ex.health({ base: cfg.exec.base, task: cfg.exec.task, run: ex.tool })).catch(() => ({ ok: false }));
+    if (h?.busy) return 'EXEC_BUSY'; // its task is hidden from the decision: it only looks idle
+    const count = (list) => Object.entries(list.reduce((m, w) => ({ ...m, [w]: (m[w] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${n} ${w}`).join(', ') || 'none';
+    const m = profile.machine;
+    const waiting = Object.values(d.waiting || {}).map(String);
+    const brief = `[ROUTE ${m}] QUEUE EMPTY for ${minutes} minutes: this worker is healthy and has nothing it may run. Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}. Please file work it can run now.`;
+    const body = [`Posted by the worker itself (fixed text, no AI). Idle since ${q.since}. Refill step: ${plan}. Sandbox: ${h?.ok ? 'ready' : 'NOT ready, new tasks would not run'}.`,
+      `What it can run: a task for "${NAMES.machines[m]?.preferred || m}" titled "[EXEC] ...", finished with public web pages and the task text alone (no private repository, no sign-in). Runs take 1 to 10 minutes, so file several, each with 30 or more items, and include checks of finished drafts.`,
+      'Or write a NEEDS-SPLIT line on a large open task: the worker splits it itself.', `Next message: after ${EMPTY_QUEUE.repeatMinutes / 60} hours if this stretch goes on.`].join('\n');
+    const key = `route-${m}-${createHash('sha256').update(`empty ${q.since} ${q.saidAt || ''}`).digest('hex').slice(0, 16)}`;
+    let ok = false;
+    try { ok = await (await board()).postRoute({ machine: m, brief, body, key }); } catch { /* tried again after retryMinutes */ }
+    say(ok ? 'EMPTY_QUEUE_POSTED' : 'EMPTY_QUEUE_POST_FAILED', { minutes, waiting: waiting.length, refused: refused.length });
+    if (ok) { q.saidAt = q.lastAt = now.toISOString(); delete q.triedAt; } else q.triedAt = now.toISOString();
+    return save(ok ? 'POSTED' : 'POST_FAILED');
+  } catch (e) { try { say('EMPTY_QUEUE_ERROR', { error: String(e?.message).slice(0, 80) }); } catch { /* reporting only */ } return 'ERROR'; }
+}
+
 export async function checkOnce({ home = workerHome(), now = new Date(), env = process.env, fetchImpl = fetch, spawnImpl = spawn, readTasks = readOpenTasks, readWatchRows = null, freeMemImpl = os.freemem, cleanupImpl = cleanupDescendants, canSee = ghCanSee, cpuImpl = cpuPercent, postDaily = postDailyNumbers, devImpl = { prepare, publish, board: devBoard, key: ensureKey, runTests, health: authHealth, heartbeat, signInFast }, dryRun = false, profile = readProfile(), uptimeImpl = os.uptime, execImpl = {}, probeImpl = (o) => billingProbe({ ...o, spawnImpl }), claudeConfigDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude') } = {}) {
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
   // "now" moved on by the real time this check has taken: the time a usage reading was observed (now is injected in tests).
@@ -674,7 +709,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           if (why) { log(home, 'BILLING_CONFIG_UNSAFE', { why }); return; }
           await probeBilling({ home, state: st, cfg, now, every: Math.max(AUTO_PLAN.probeMinutes, gate.untrusted ? cfg.untrustedProbeMinutes ?? WORKER_DEFAULTS.untrustedProbeMinutes : 0), reason: gate.reason, probeImpl, clockNow });
         };
-        if (cfg.reviewOnly && !dryRun) await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, probe, clock: clockNow });
+        if (cfg.reviewOnly && !dryRun) {
+          const plan = await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, probe, clock: clockNow });
+          await emptyQueueStep({ home, now, cfg, profile, d, plan, paused, refused, ex, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }) });
+        }
       }
       return { outcome: d.reason, until: d.until };
     }
