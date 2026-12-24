@@ -926,14 +926,28 @@ export function lowMemoryStreakJustHit(state, cfg = WORKER_DEFAULTS) {
   return Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes >= cfg.lowMemoryAlertMinutes;
 }
 
-/** Minutes per inactivity reason on an Eastern date, plus the periods of 30 min or more. */
+/** First moment (ms) of an Eastern date: whole hours around UTC midnight, so days of 23 and 25 hours come out right too. */
+function dayStart(date, timeZone) {
+  const utc = Date.parse(`${date}T00:00:00Z`);
+  for (let h = -14; h <= 14; h++) if (wallClock(new Date(utc + h * 60 * MIN), timeZone).date === date) return utc + h * 60 * MIN;
+  return NaN;
+}
+
+/**
+ * Minutes per inactivity reason on an Eastern date, plus the periods of 30 min or more. A period that runs past midnight counts on each day
+ * with that day's part only (P0-1218, 2026-12-24: 22 idle hours stood on the day they began, and the next day read 0).
+ */
 export function inactivitySummary(state, date, cfg = WORKER_DEFAULTS) {
   const byReason = {}; const long = [];
+  const start = dayStart(date, cfg.timeZone);
+  const end = dayStart(new Date(Date.parse(`${date}T00:00:00Z`) + 24 * 60 * MIN).toISOString().slice(0, 10), cfg.timeZone);
   for (const p of state.periods || []) {
-    if (wallClock(new Date(p.from), cfg.timeZone).date !== date) continue;
-    const mins = Math.max(cfg.checkIntervalMinutes, Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes); // each check covers one interval
+    const a = Math.max(Date.parse(p.from), start);
+    const b = Math.min(Date.parse(p.to) + cfg.checkIntervalMinutes * MIN, end); // each check covers one interval
+    const mins = Math.round((b - a) / MIN);
+    if (!(mins > 0)) continue;
     byReason[p.reason] = (byReason[p.reason] || 0) + mins;
-    if (mins >= 30) long.push({ reason: p.reason, from: p.from, to: p.to, minutes: mins });
+    if (mins >= 30) long.push({ reason: p.reason, from: new Date(a).toISOString(), to: new Date(Math.min(Date.parse(p.to), end)).toISOString(), minutes: mins });
   }
   return { minutesByReason: byReason, periods: long.slice(-30) };
 }
