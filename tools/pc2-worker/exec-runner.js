@@ -66,6 +66,8 @@ export function buildPrompt({ job, work, outDir }) {
       `- Write every deliverable file into the out folder ${outDir}. Text files only (.md .txt .json .csv .log .html .js .ts .py .ps1 .sh .yml .yaml .xml .sql .css), at most ${MAX_FILES} files and 1 MB in total, no links.`,
       `- Write ${path.join(outDir, 'summary.md')}: what you did, at most 8 KB.`,
       // hfoagy, 2026-12-21: the file was written twice and the run still ended BLOCKED because the text asked it to mark the task done.
+      // P0-1218, 2026-12-24: runs with 38 items ended after 3 minutes and about 1 of 5 dollars; told to go on, the same work got 133 tool calls instead of 50.
+      `- You have up to ${Number(job.limitMinutes) || 45} minutes. Runs usually stop far too early. If the task is a list, work through every item, and call an item unknown only after three different attempts. You cannot feel time: read the clock with a command before you say that time is short. When everything is really done, stop; never pad.`,
       '- There is no task board here. If the task asks you to claim it, mark it done or post its result on the task board, skip only that board step: the worker publishes your files and closes the task. Email, chat or any other message is not a board step. Skipping the board step alone is never a reason for BLOCKED. If the board step is all the task asks for, end with STATUS: BLOCKED needs: board access.',
     ]),
     '- Your final message must end with one last line, exactly `STATUS: DONE` or `STATUS: BLOCKED needs: <what is missing>`. Use BLOCKED when the task needs credentials, production access, email or anything outside this folder.',
