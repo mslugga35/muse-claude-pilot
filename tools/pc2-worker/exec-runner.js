@@ -66,6 +66,8 @@ export function buildPrompt({ job, work, outDir }) {
       `- Write every deliverable file into the out folder ${outDir}. Text files only (.md .txt .json .csv .log .html .js .ts .py .ps1 .sh .yml .yaml .xml .sql .css), at most ${MAX_FILES} files and 1 MB in total, no links.`,
       `- Write ${path.join(outDir, 'summary.md')}: what you did, at most 8 KB.`,
       // hfoagy, 2026-12-21: the file was written twice and the run still ended BLOCKED because the text asked it to mark the task done.
+      // P0-1218, 2026-12-24: runs with 38 items ended after 3 minutes and about 1 of 5 dollars; told to go on, the same work got 133 tool calls instead of 50.
+      `- You have up to ${Number(job.limitMinutes) || 45} minutes. Runs usually stop far too early. If the task is a list, work through every item, and call an item unknown only after three different attempts. You cannot feel time: read the clock with a command before you say that time is short. When everything is really done, stop; never pad.`,
       '- There is no task board here. If the task asks you to claim it, mark it done or post its result on the task board, skip only that board step: the worker publishes your files and closes the task. Email, chat or any other message is not a board step. Skipping the board step alone is never a reason for BLOCKED. If the board step is all the task asks for, end with STATUS: BLOCKED needs: board access.',
     ]),
     '- Your final message must end with one last line, exactly `STATUS: DONE` or `STATUS: BLOCKED needs: <what is missing>`. Use BLOCKED when the task needs credentials, production access, email or anything outside this folder.',
@@ -292,20 +294,29 @@ export function usageInfo(info) {
   return out;
 }
 
+/** What the final event says about the run's size, whitelisted (P0-1218: a run said its budget ran out and nothing recorded the cost). List-price dollars, not a bill. */
+export function endInfo(m) {
+  const out = {};
+  if (typeof m?.total_cost_usd === 'number' && Number.isFinite(m.total_cost_usd) && m.total_cost_usd >= 0) out.costUsd = Math.round(m.total_cost_usd * 100) / 100;
+  if (Number.isInteger(m?.num_turns) && m.num_turns >= 0) out.turns = m.num_turns;
+  if (typeof m?.subtype === 'string' && /^[a-z_]{1,40}$/.test(m.subtype)) out.ended = m.subtype;
+  return out;
+}
+
 /** Runs the program and reads its stream-json from the pipe. Nothing of the stream is stored: only the final text, tool counts and the LAST usage event (usageInfo). */
 export function runClaude({ exe, args, cwd, env, limitMs, graceMs = 15000, spawnImpl = spawn, kill = defaultKill, plan = false }) {
   return new Promise((resolve) => {
-    const started = Date.now(); const tools = {}; let resultText = ''; let isError = false; let timedOut = false; let ended = false; let buf = ''; let child; let hard = null; let usage = null; let apiKeySource = null; let unrestricted = false;
+    const started = Date.now(); const tools = {}; let resultText = ''; let isError = false; let timedOut = false; let ended = false; let buf = ''; let child; let hard = null; let usage = null; let apiKeySource = null; let unrestricted = false; let end = {};
     const finish = (code) => {
       if (ended) return; ended = true; clearTimeout(timer); clearTimeout(hard);
       // H1: how the run was authenticated ("none" = the subscription), from the init event, as part of the whitelisted usage.
       const u = usage || apiKeySource !== null ? { ...(usage || {}), ...(apiKeySource !== null ? { apiKeySource } : {}) } : null;
-      resolve({ code, timedOut, resultText, isError, tools, unrestricted, usage: u, seconds: Math.round((Date.now() - started) / 1000) });
+      resolve({ code, timedOut, resultText, isError, tools, unrestricted, end, usage: u, seconds: Math.round((Date.now() - started) / 1000) });
     };
     const line = (l) => {
       let m; try { m = JSON.parse(l); } catch { return; }
       if (m.type === 'assistant') for (const c of m.message?.content || []) if (c?.type === 'tool_use') { const n = TOOLS.split(',').includes(c.name) ? c.name : 'other'; tools[n] = (tools[n] || 0) + 1; }
-      if (m.type === 'result') { resultText = typeof m.result === 'string' ? m.result : ''; isError = !!m.is_error; }
+      if (m.type === 'result') { resultText = typeof m.result === 'string' ? m.result : ''; isError = !!m.is_error; end = endInfo(m); }
       if (m.type === 'rate_limit_event') usage = usageInfo(m.rate_limit_info);
       // F2: for a plan job, what Claude says it loaded is checked, not only what it was asked for. Tools outside the plan set, a missing tool list or any
       // MCP server = the run is killed (the same grace as a time-out) and ends ERROR 'plan tools not restricted'.
@@ -417,7 +428,7 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     try { fs.lstatSync(pub); return result('ERROR', 'out folder exists'); } catch { /* absent, as it must be */ } // lstat: never write through an existing path or a link
     fs.renameSync(pubTmp, pub); // M2
     if (!rootOk(pub)) { rmQuiet(pub); return result('ERROR', 'unsafe folder'); }
-    return result(st.status, reason, { files: c.files, hasPatch, stats: { tools: run.tools, claudeSeconds: run.seconds } });
+    return result(st.status, reason, { files: c.files, hasPatch, stats: { tools: run.tools, claudeSeconds: run.seconds, ...run.end } });
   } finally { for (const d of all) rmQuiet(d); } // M3
 }
 
