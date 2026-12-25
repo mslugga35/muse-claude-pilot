@@ -1,0 +1,60 @@
+1. pickleball-court-1338150226 | Stafford County, VA | 38.3586,-77.50851 | map way-1338150226 | courts: 2
+2. pickleball-court-1430695877 | Stonebridge Acres, VA | 37.28814,-79.85884 | map way-1430695877 | courts: 2
+3. pickleball-court-1447174709 | Troutville, VA | 37.47529,-79.92117 | map way-1447174709 | courts: 2
+4. pickleball-court-1426843865 | Tuckahoe, VA | 37.57929,-77.55711 | map way-1426843865 | courts: 2
+5. pickleball-court-1027563102 | Virginia Beach, VA | 36.86436,-75.98202 | map way-1027563102 | courts: 2
+6. pickleball-court-1383906328 | Whitehouse Landing, VA | 38.6428,-78.53816 | map way-1383906328 | courts: 2
+7. pickleball-court-1451097506 | Winchester, VA | 39.16944,-78.15869 | map way-1451097506 | courts: 5
+8. pickleball-court-1424612204 | Woodlake, VA | 37.40833,-77.66283 | map way-1424612204 | courts: 2
+9. pickleball-court-1332081107 | Zulla, VA | 38.9575,-77.76414 | map way-1332081107 | courts: 2
+10. pickleball-court-1184830513 | Chittenden County, VT | 44.5447,-73.27743 | map way-1184830513 | courts: 4
+11. pickleball-court-1090528473 | Hartford, VT | 43.65513,-72.44303 | map way-1090528473 | courts: 2
+12. pickleball-court-1060653231 | Rutland City, VT | 43.60445,-72.98774 | map way-1060653231 | courts: 4
+13. pickleball-court-1046258398 | Shaftsbury, VT | 42.94925,-73.20004 | map way-1046258398 | courts: 2
+14. pickleball-court-1447065026 | Algona, WA | 47.27812,-122.2492 | map way-1447065026 | courts: 2
+15. pickleball-court-1447173661 | Asotin, WA | 46.34134,-117.05307 | map way-1447173661 | courts: 2
+16. pickleball-court-1447065786 | Auburn, WA | 47.28192,-122.23408 | map way-1447065786 | courts: 2
+17. pickleball-court-1268564987 | Bainbridge Island, WA | 47.64803,-122.52849 | map way-1268564987 | courts: 2
+18. pickleball-court-1350832394 | Bainbridge Island, WA | 47.66192,-122.57633 | map way-1350832394 | courts: 6
+19. pickleball-court-1446040422 | Bellevue, WA | 47.56965,-122.14495 | map way-1446040422 | courts: 4
+20. pickleball-court-1446357644 | Bellingham, WA | 48.77288,-122.4812 | map way-1446357644 | courts: 3
+21. pickleball-court-1453799622 | Bellingham, WA | 48.70611,-122.4605 | map way-1453799622 | courts: 2
+22. pickleball-court-1453800031 | Bellingham, WA | 48.79415,-122.49598 | map way-1453800031 | courts: 7
+23. pickleball-court-1446325865 | Burien, WA | 47.46965,-122.35586 | map way-1446325865 | courts: 2
+24. pickleball-court-1066597250 | Camas, WA | 45.59144,-122.40929 | map way-1066597250 | courts: 4
+25. pickleball-court-839993371 | Camas, WA | 45.6354,-122.45204 | map way-839993371 | courts: 5
+26. pickleball-court-1447170637 | Centralia, WA | 46.71429,-122.95247 | map way-1447170637 | courts: 2
+27. pickleball-court-1034274121 | Chehalis, WA | 46.64359,-122.94372 | map way-1034274121 | courts: 4
+28. pickleball-court-1284239110 | Chelan, WA | 47.84678,-120.02962 | map way-1284239110 | courts: 3
+29. pickleball-court-1223229510 | Chelan County, WA | 47.9223,-120.1861 | map way-1223229510 | courts: 2
+30. pickleball-court-1408713699 | Cle Elum, WA | 47.21504,-121.09715 | map way-1408713699 | courts: 2
+31. pickleball-court-1432210216 | Colwood, WA | 48.43775,-123.47769 | map way-1432210216 | courts: 3
+32. pickleball-court-1446584775 | Curlew, WA | 48.87282,-118.60605 | map way-1446584775 | courts: 2
+33. pickleball-court-1446585366 | Deer Park, WA | 47.94872,-117.45745 | map way-1446585366 | courts: 2
+34. pickleball-court-1446331913 | Duvall, WA | 47.74613,-121.9813 | map way-1446331913 | courts: 2
+35. pickleball-court-1442152703 | East Wenatchee, WA | 47.40834,-120.27588 | map way-1442152703 | courts: 5
+36. pickleball-court-1442856540 | Eastmont, WA | 47.90145,-122.18593 | map way-1442856540 | courts: 2
+37. pickleball-court-1433657527 | Edmonds, WA | 47.8073,-122.35968 | map way-1433657527 | courts: 8
+38. pickleball-court-362618948 | Enumclaw, WA | 47.21001,-121.99011 | map way-362618948 | courts: 3
+39. pickleball-court-1454069295 | Ephrata, WA | 47.31849,-119.53759 | map way-1454069295 | courts: 2
+40. pickleball-court-1448287915 | Forks, WA | 47.95497,-124.38374 | map way-1448287915 | courts: 2
+41. pickleball-court-1453797493 | Friday Harbor, WA | 48.53587,-123.02365 | map way-1453797493 | courts: 3
+42. pickleball-court-563079480 | Jefferson County, WA | 48.05733,-122.77152 | map way-563079480 | courts: 2
+43. pickleball-court-1454307335 | Kennewick, WA | 46.21852,-119.23354 | map way-1454307335 | courts: 2
+44. pickleball-court-1454336698 | Kennewick, WA | 46.18066,-119.15257 | map way-1454336698 | courts: 2
+45. pickleball-court-1446584894 | Kettle Falls, WA | 48.6097,-118.0627 | map way-1446584894 | courts: 2
+46. pickleball-court-1446531675 | Kirkland, WA | 47.72213,-122.18351 | map way-1446531675 | courts: 2
+47. pickleball-court-328881070 | Kirkland, WA | 47.67289,-122.19143 | map way-328881070 | courts: 3
+48. pickleball-court-1446335044 | Kittitas County, WA | 47.2062,-120.98579 | map way-1446335044 | courts: 3
+49. pickleball-court-998299870 | Lacey, WA | 47.00434,-122.81174 | map way-998299870 | courts: 3
+50. pickleball-court-1448045080 | Lake Cowichan, WA | 48.82344,-124.05012 | map way-1448045080 | courts: 6
+51. pickleball-court-1446546474 | Lakewood, WA | 47.18312,-122.54069 | map way-1446546474 | courts: 2
+52. pickleball-court-1446586153 | Lakewood, WA | 47.15375,-122.51495 | map way-1446586153 | courts: 4
+53. pickleball-court-1432210292 | Langford, WA | 48.47751,-123.53358 | map way-1432210292 | courts: 2
+54. pickleball-court-1144127959 | Liberty Lake, WA | 47.67474,-117.13205 | map way-1144127959 | courts: 8
+55. pickleball-court-1357657073 | Longview, WA | 46.13818,-122.9235 | map way-1357657073 | courts: 2
+56. pickleball-court-1446825639 | Manson, WA | 47.88222,-120.15624 | map way-1446825639 | courts: 4
+57. pickleball-court-1446825643 | Manson, WA | 47.88176,-120.15595 | map way-1446825643 | courts: 4
+58. pickleball-court-1306693026 | Maple Valley, WA | 47.37465,-122.0404 | map way-1306693026 | courts: 4
+59. pickleball-court-1453802268 | Marysville, WA | 48.07342,-122.14449 | map way-1453802268 | courts: 2
+60. pickleball-court-1453802272 | Marysville, WA | 48.07332,-122.14499 | map way-1453802272 | courts: 2

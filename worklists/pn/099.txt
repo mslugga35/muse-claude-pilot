@@ -1,0 +1,60 @@
+1. pickleball-court-1317279738 | Lancaster, OH | 39.70632,-82.62092 | map way-1317279738 | courts: none
+2. pickleball-court-1317279739 | Lancaster, OH | 39.70629,-82.62079 | map way-1317279739 | courts: none
+3. pickleball-court-1317279740 | Lancaster, OH | 39.70649,-82.62086 | map way-1317279740 | courts: none
+4. pickleball-court-1317279741 | Lancaster, OH | 39.70646,-82.62072 | map way-1317279741 | courts: none
+5. pickleball-court-1413936869 | Lewis Center, OH | 40.20322,-83.0149 | map way-1413936869 | courts: none
+6. pickleball-court-1261915570 | Lucas County, OH | 41.57757,-83.74087 | map way-1261915570 | courts: none
+7. pickleball-court-1442636549 | Lucas County, OH | 41.6359,-83.75473 | map way-1442636549 | courts: none
+8. pickleball-court-158650141 | Ludlow, OH | 39.08958,-84.55648 | map way-158650141 | courts: none
+9. pickleball-court-1333363330 | Madeira, OH | 39.18613,-84.3698 | map way-1333363330 | courts: none
+10. pickleball-court-1302687344 | Mansfield, OH | 40.72571,-82.53335 | map way-1302687344 | courts: none
+11. pickleball-court-1302687345 | Mansfield, OH | 40.72555,-82.53334 | map way-1302687345 | courts: none
+12. pickleball-court-1426211264 | Marysville, OH | 40.23553,-83.38849 | map way-1426211264 | courts: none
+13. pickleball-court-1347342902 | McClure, OH | 41.36966,-83.93993 | map way-1347342902 | courts: none
+14. pickleball-court-953962809 | New Albany, OH | 40.1008,-82.80953 | map way-953962809 | courts: none
+15. pickleball-court-1280202338 | Newark, OH | 40.07338,-82.44175 | map way-1280202338 | courts: none
+16. pickleball-court-1017264242 | Niles Beach, OH | 41.68237,-83.3699 | map way-1017264242 | courts: none
+17. pickleball-court-1262944777 | North Ridgeville, OH | 41.35359,-82.05509 | map way-1262944777 | courts: none
+18. pickleball-court-1290439741 | Norwood, OH | 39.16018,-84.44225 | map way-1290439741 | courts: none
+19. pickleball-court-1380044821 | Orange, OH | 41.43518,-81.46741 | map way-1380044821 | courts: none
+20. pickleball-court-1380044833 | Orange, OH | 41.4349,-81.46552 | map way-1380044833 | courts: none
+21. pickleball-court-13123782664 | Ottawa County, OH | 41.57601,-82.84817 | map node-13123782664 | courts: none
+22. pickleball-court-1369684761 | Pickaway County, OH | 39.63743,-83.24088 | map way-1369684761 | courts: none
+23. pickleball-court-1431854916 | Plain City, OH | 40.11124,-83.27227 | map way-1431854916 | courts: none
+24. pickleball-court-754343818 | Rossford, OH | 41.60745,-83.55718 | map way-754343818 | courts: none
+25. pickleball-court-169419580 | Sharonville, OH | 39.28762,-84.44391 | map way-169419580 | courts: none
+26. pickleball-court-1395764390 | South Euclid, OH | 41.52309,-81.52203 | map way-1395764390 | courts: none
+27. pickleball-court-712554558 | Springdale, OH | 39.29046,-84.48096 | map way-712554558 | courts: none
+28. pickleball-court-1124049403 | Stark County, OH | 40.84259,-81.46612 | map way-1124049403 | courts: none
+29. pickleball-court-1354284417 | Steubenville, OH | 40.37404,-80.61576 | map way-1354284417 | courts: none
+30. pickleball-court-1132184957 | Strongsville, OH | 41.32255,-81.80199 | map way-1132184957 | courts: none
+31. pickleball-court-1337457395 | Summerside Estates, OH | 39.11956,-84.28483 | map way-1337457395 | courts: none
+32. pickleball-court-36806766 | Sycamore, OH | 39.28618,-84.32346 | map way-36806766 | courts: none
+33. pickleball-court-1165944144 | Sylvania, OH | 41.72131,-83.70602 | map way-1165944144 | courts: none
+34. pickleball-court-226680895 | Troy, OH | 40.05097,-84.23568 | map way-226680895 | courts: none
+35. pickleball-court-1361480595 | Upper Arlington, OH | 40.00018,-83.07512 | map way-1361480595 | courts: none
+36. pickleball-court-1167208897 | Waterville, OH | 41.50354,-83.72858 | map way-1167208897 | courts: none
+37. pickleball-court-1453237484 | Wellston, OH | 39.11249,-82.53104 | map way-1453237484 | courts: none
+38. pickleball-court-1015703302 | Westfield Center, OH | 41.03637,-81.93517 | map way-1015703302 | courts: none
+39. pickleball-court-1445308565 | Westlake, OH | 41.443,-81.93178 | map way-1445308565 | courts: none
+40. pickleball-court-1090292035 | Wheelersburg, OH | 38.73461,-82.85801 | map way-1090292035 | courts: none
+41. pickleball-court-519748606 | Broken Arrow, OK | 36.08408,-95.79328 | map way-519748606 | courts: none
+42. pickleball-court-996498499 | Delaware County, OK | 36.21835,-94.64424 | map way-996498499 | courts: none
+43. pickleball-court-1331379114 | Edmond, OK | 35.69987,-97.51728 | map way-1331379114 | courts: none
+44. pickleball-court-1296438197 | Jenks, OK | 35.976,-95.97297 | map way-1296438197 | courts: none
+45. pickleball-court-1296438198 | Jenks, OK | 35.976,-95.97287 | map way-1296438198 | courts: none
+46. pickleball-court-1424618271 | Muskogee, OK | 35.74337,-95.35877 | map way-1424618271 | courts: none
+47. pickleball-court-1252156099 | Norman, OK | 35.23234,-97.47725 | map way-1252156099 | courts: none
+48. pickleball-court-1161817140 | Oklahoma City, OK | 35.45451,-97.5173 | map way-1161817140 | courts: none
+49. pickleball-court-1419748209 | Oklahoma City, OK | 35.67036,-97.53942 | map way-1419748209 | courts: none
+50. pickleball-court-1420234477 | Oklahoma City, OK | 35.529,-97.49004 | map way-1420234477 | courts: none
+51. pickleball-court-292458505 | Oklahoma City, OK | 35.46344,-97.50585 | map way-292458505 | courts: none
+52. hidden-creek-east-pickleball-courts-374856475 | , OR | 45.52393,-122.9284 | map way-374856475 | courts: none
+53. ida-b-wells-barnett-pickleball-courts-110278255 | , OR | 45.47801,-122.68934 | map way-110278255 | courts: none
+54. meadow-park-pickleball-courts-202178715 | , OR | 44.05303,-123.02474 | map way-202178715 | courts: none
+55. outdoor-pickleball-courts-132504909 | , OR | 43.87333,-121.44284 | map way-132504909 | courts: none
+56. umso-park-pickleball-courts-1380357003 | , OR | 44.09691,-123.05937 | map way-1380357003 | courts: none
+57. umso-park-pickleball-courts-1380357004 | , OR | 44.09693,-123.05924 | map way-1380357004 | courts: none
+58. pickleball-court-1022752518 | Beaverton, OR | 45.45976,-122.83823 | map way-1022752518 | courts: none
+59. pickleball-court-1022752519 | Beaverton, OR | 45.45943,-122.83797 | map way-1022752519 | courts: none
+60. pickleball-court-1027290012 | Beaverton, OR | 45.5426,-122.85869 | map way-1027290012 | courts: none

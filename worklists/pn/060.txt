@@ -1,0 +1,60 @@
+1. pickleball-court-1299163461 | Springdale, AR | 36.21571,-94.21294 | map way-1299163461 | courts: none
+2. pickleball-court-1445802652 | Springdale, AR | 36.18885,-94.21827 | map way-1445802652 | courts: none
+3. pickleball-courts-1073711896 | , AZ | 33.43105,-111.64453 | map way-1073711896 | courts: none
+4. pickleball-courts-1073711897 | , AZ | 33.43117,-111.64424 | map way-1073711897 | courts: none
+5. pickleball-courts-1073711898 | , AZ | 33.43116,-111.64384 | map way-1073711898 | courts: none
+6. pickleball-courts-1168176236 | , AZ | 35.21964,-114.02609 | map way-1168176236 | courts: none
+7. pickleball-courts-416684949 | , AZ | 32.59302,-110.92131 | map way-416684949 | courts: none
+8. pickleball-courts-966935732 | , AZ | 33.48192,-112.35907 | map way-966935732 | courts: none
+9. washington-park-pickleball-court-1341206120 | , AZ | 33.42509,-111.83028 | map way-1341206120 | courts: none
+10. pickleball-court-944795230 | Anthem, AZ | 33.85843,-112.1328 | map way-944795230 | courts: none
+11. pickleball-court-854846684 | Apache Junction, AZ | 33.3859,-111.51399 | map way-854846684 | courts: none
+12. pickleball-court-696494921 | Bisbee, AZ | 31.4415,-109.92106 | map way-696494921 | courts: none
+13. pickleball-court-1174776139 | Buckeye, AZ | 33.67247,-112.64411 | map way-1174776139 | courts: none
+14. pickleball-court-1184872458 | Chandler, AZ | 33.23556,-111.78769 | map way-1184872458 | courts: none
+15. pickleball-court-939079370 | Chandler, AZ | 33.32141,-111.94591 | map way-939079370 | courts: none
+16. pickleball-court-955867036 | Chandler, AZ | 33.31435,-111.87911 | map way-955867036 | courts: none
+17. pickleball-court-1117949242 | Coconino County, AZ | 34.93909,-111.64094 | map way-1117949242 | courts: none
+18. pickleball-court-1283102212 | El Mirage, AZ | 33.59352,-112.32074 | map way-1283102212 | courts: none
+19. pickleball-court-1283102213 | El Mirage, AZ | 33.59352,-112.32064 | map way-1283102213 | courts: none
+20. pickleball-court-1283102220 | El Mirage, AZ | 33.59351,-112.32047 | map way-1283102220 | courts: none
+21. pickleball-court-1302451395 | Fort Thomas, AZ | 33.03741,-109.96319 | map way-1302451395 | courts: none
+22. pickleball-court-1066488788 | Gilbert, AZ | 33.27529,-111.74573 | map way-1066488788 | courts: none
+23. pickleball-court-11596827746 | Glendale, AZ | 33.53531,-112.26011 | map node-11596827746 | courts: none
+24. pickleball-court-166140408 | Gold Canyon, AZ | 33.35416,-111.47265 | map way-166140408 | courts: none
+25. pickleball-court-166140411 | Gold Canyon, AZ | 33.35416,-111.47242 | map way-166140411 | courts: none
+26. pickleball-court-1376181639 | Goodyear, AZ | 33.41804,-112.39595 | map way-1376181639 | courts: none
+27. pickleball-court-777300226 | Goodyear, AZ | 33.34705,-112.443 | map way-777300226 | courts: none
+28. pickleball-court-1301855619 | Graham County, AZ | 32.71579,-109.72458 | map way-1301855619 | courts: none
+29. pickleball-court-1286672933 | Green Valley, AZ | 31.83192,-110.98221 | map way-1286672933 | courts: none
+30. pickleball-court-1136332827 | Marana, AZ | 32.46661,-111.13157 | map way-1136332827 | courts: none
+31. pickleball-court-1446948937 | Maricopa, AZ | 33.05072,-111.96612 | map way-1446948937 | courts: none
+32. pickleball-court-1029044132 | Maricopa County, AZ | 33.21173,-111.8334 | map way-1029044132 | courts: none
+33. pickleball-court-1029044152 | Maricopa County, AZ | 33.21327,-111.83485 | map way-1029044152 | courts: none
+34. pickleball-court-1032947157 | Maricopa County, AZ | 33.21507,-111.83397 | map way-1032947157 | courts: none
+35. pickleball-court-935670964 | Maricopa County, AZ | 33.8243,-112.14995 | map way-935670964 | courts: none
+36. pickleball-court-935670965 | Maricopa County, AZ | 33.8243,-112.14986 | map way-935670965 | courts: none
+37. pickleball-court-1096851226 | Mesa, AZ | 33.3894,-111.65266 | map way-1096851226 | courts: none
+38. pickleball-court-1238765190 | Mesa, AZ | 33.36622,-111.68582 | map way-1238765190 | courts: none
+39. pickleball-court-1284264387 | Mesa, AZ | 33.48563,-111.70459 | map way-1284264387 | courts: none
+40. pickleball-court-1385385740 | Mesa, AZ | 33.41985,-111.76395 | map way-1385385740 | courts: none
+41. pickleball-court-1435561597 | Mesa, AZ | 33.4482,-111.75117 | map way-1435561597 | courts: none
+42. pickleball-court-1435561598 | Mesa, AZ | 33.44822,-111.75067 | map way-1435561598 | courts: none
+43. pickleball-court-1435561599 | Mesa, AZ | 33.44539,-111.74671 | map way-1435561599 | courts: none
+44. pickleball-court-1435561606 | Mesa, AZ | 33.44475,-111.74147 | map way-1435561606 | courts: none
+45. pickleball-court-1435561607 | Mesa, AZ | 33.44578,-111.74243 | map way-1435561607 | courts: none
+46. pickleball-court-172747161 | Mesa, AZ | 33.44764,-111.64077 | map way-172747161 | courts: none
+47. pickleball-court-781474558 | Mesa, AZ | 33.36544,-111.61314 | map way-781474558 | courts: none
+48. pickleball-court-1177663281 | Mohave County, AZ | 36.81641,-114.04125 | map way-1177663281 | courts: none
+49. pickleball-court-1418745092 | Navajo County, AZ | 34.39982,-110.56514 | map way-1418745092 | courts: none
+50. pickleball-court-1045543152 | Peoria, AZ | 33.68588,-112.27158 | map way-1045543152 | courts: none
+51. pickleball-court-1045738401 | Peoria, AZ | 33.69028,-112.2678 | map way-1045738401 | courts: none
+52. pickleball-court-1339971333 | Peoria, AZ | 33.56812,-112.23911 | map way-1339971333 | courts: none
+53. pickleball-court-1107242771 | Phoenix, AZ | 33.56225,-112.04403 | map way-1107242771 | courts: none
+54. pickleball-court-1306275928 | Phoenix, AZ | 33.49969,-112.2712 | map way-1306275928 | courts: none
+55. pickleball-court-1358280750 | Phoenix, AZ | 33.60829,-112.11379 | map way-1358280750 | courts: none
+56. pickleball-court-1358280751 | Phoenix, AZ | 33.60841,-112.11366 | map way-1358280751 | courts: none
+57. pickleball-court-1378126670 | Phoenix, AZ | 33.29219,-111.97919 | map way-1378126670 | courts: none
+58. pickleball-court-1419039964 | Phoenix, AZ | 33.66043,-112.11899 | map way-1419039964 | courts: none
+59. pickleball-court-1442718513 | Phoenix, AZ | 33.53604,-112.08149 | map way-1442718513 | courts: none
+60. pickleball-court-389118206 | Phoenix, AZ | 33.56984,-112.10345 | map way-389118206 | courts: none

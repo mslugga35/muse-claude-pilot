@@ -1,0 +1,60 @@
+1. pickleball-court-1443350440 | Village of Centre Island, NY | 40.91163,-73.533 | map way-1443350440 | courts: 3
+2. pickleball-court-1356800941 | Village of Great Neck Estates, NY | 40.78596,-73.749 | map way-1356800941 | courts: 4
+3. pickleball-court-1268967822 | Village of Hamburg, NY | 42.72741,-78.85102 | map way-1268967822 | courts: 4
+4. pickleball-court-1447297346 | Village of Lakewood, NY | 42.10131,-79.30833 | map way-1447297346 | courts: 2
+5. pickleball-court-1447297347 | Village of Lakewood, NY | 42.1013,-79.30821 | map way-1447297347 | courts: 4
+6. pickleball-court-1240707402 | Village of Malone, NY | 44.83791,-74.28841 | map way-1240707402 | courts: 2
+7. pickleball-court-1444795299 | Village of Massapequa Park, NY | 40.66525,-73.45025 | map way-1444795299 | courts: 2
+8. pickleball-court-1447735762 | Village of Mineola, NY | 40.74688,-73.62613 | map way-1447735762 | courts: 3
+9. pickleball-court-1441488697 | Village of Muttontown, NY | 40.82205,-73.51442 | map way-1441488697 | courts: 2
+10. pickleball-court-1433203605 | Village of North Hills, NY | 40.77741,-73.66826 | map way-1433203605 | courts: 2
+11. pickleball-court-1447133480 | Village of North Hills, NY | 40.77391,-73.68227 | map way-1447133480 | courts: 2
+12. pickleball-court-1457387618 | Village of North Hills, NY | 40.78657,-73.65793 | map way-1457387618 | courts: 2
+13. pickleball-court-1442943098 | Village of Old Westbury, NY | 40.8033,-73.59962 | map way-1442943098 | courts: 2
+14. pickleball-court-1442943099 | Village of Old Westbury, NY | 40.80327,-73.59971 | map way-1442943099 | courts: 2
+15. pickleball-court-1024400077 | Village of Rockville Centre, NY | 40.65784,-73.62759 | map way-1024400077 | courts: 2
+16. pickleball-court-1254160681 | Village of Southampton, NY | 40.8799,-72.3646 | map way-1254160681 | courts: 2
+17. pickleball-court-1447593176 | Village of Southampton, NY | 40.86835,-72.40114 | map way-1447593176 | courts: 2
+18. pickleball-court-1446966477 | West Hills, NY | 40.80115,-73.43623 | map way-1446966477 | courts: 4
+19. pickleball-court-1444630938 | Woodbury, NY | 40.81113,-73.47368 | map way-1444630938 | courts: 2
+20. pickleball-court-1181856787 | Ashland, OH | 40.87473,-82.29399 | map way-1181856787 | courts: 3
+21. pickleball-court-1318194012 | Ashland, OH | 38.47078,-82.64896 | map way-1318194012 | courts: 3
+22. pickleball-court-1383906434 | Ashland, OH | 38.4751,-82.63864 | map way-1383906434 | courts: 10
+23. pickleball-court-1368184500 | Ashville, OH | 39.71622,-82.94738 | map way-1368184500 | courts: 3
+24. pickleball-court-1308662211 | Avon, OH | 41.44553,-82.04002 | map way-1308662211 | courts: 2
+25. pickleball-court-1308662212 | Avon, OH | 41.44558,-82.03991 | map way-1308662212 | courts: 3
+26. pickleball-court-1421207600 | Avon, OH | 41.4252,-81.99051 | map way-1421207600 | courts: 3
+27. pickleball-court-1254594662 | Bath Township, OH | 41.17969,-81.63285 | map way-1254594662 | courts: 4
+28. pickleball-court-293043985 | Bellbrook, OH | 39.63505,-84.0824 | map way-293043985 | courts: 2
+29. pickleball-court-1105954741 | Brunswick, OH | 41.23892,-81.85333 | map way-1105954741 | courts: 6
+30. pickleball-court-1299147364 | Butler County, OH | 39.33542,-84.37767 | map way-1299147364 | courts: 2
+31. pickleball-court-1308033940 | Canfield, OH | 41.02647,-80.75135 | map way-1308033940 | courts: 6
+32. pickleball-court-1131304979 | Cincinnati, OH | 39.10274,-84.49649 | map way-1131304979 | courts: 18
+33. pickleball-court-1138114287 | Cincinnati, OH | 39.16917,-84.4013 | map way-1138114287 | courts: 3
+34. pickleball-court-1138115903 | Cincinnati, OH | 39.17914,-84.41638 | map way-1138115903 | courts: 4
+35. pickleball-court-1138131901 | Cincinnati, OH | 39.14196,-84.48873 | map way-1138131901 | courts: 2
+36. pickleball-court-1312715477 | Cincinnati, OH | 39.16949,-84.40073 | map way-1312715477 | courts: 2
+37. pickleball-court-59685727 | Cincinnati, OH | 39.17908,-84.41666 | map way-59685727 | courts: 2
+38. pickleball-court-69702555 | Cincinnati, OH | 39.12935,-84.45424 | map way-69702555 | courts: 3
+39. pickleball-court-729433139 | Cincinnati, OH | 39.14411,-84.41559 | map way-729433139 | courts: 2
+40. pickleball-court-729433141 | Cincinnati, OH | 39.14443,-84.41528 | map way-729433141 | courts: 2
+41. pickleball-court-729433142 | Cincinnati, OH | 39.14448,-84.41539 | map way-729433142 | courts: 2
+42. pickleball-court-153197153 | Cleveland, OH | 41.46648,-81.80625 | map way-153197153 | courts: 2
+43. pickleball-court-1151095484 | Columbiana, OH | 40.88977,-80.68734 | map way-1151095484 | courts: 2
+44. pickleball-court-802006967 | Columbus, OH | 39.92894,-82.83986 | map way-802006967 | courts: 6
+45. pickleball-court-1067003611 | Cortland, OH | 41.3293,-80.71927 | map way-1067003611 | courts: 3
+46. pickleball-court-1156037289 | Coshocton, OH | 40.27478,-81.84126 | map way-1156037289 | courts: 3
+47. pickleball-court-1183959923 | Coshocton, OH | 40.25239,-81.857 | map way-1183959923 | courts: 3
+48. pickleball-court-1348318177 | Cuyahoga Falls, OH | 41.12493,-81.47351 | map way-1348318177 | courts: 3
+49. pickleball-court-1324650733 | Dayton, OH | 39.77734,-84.18042 | map way-1324650733 | courts: 8
+50. pickleball-court-386820907 | Delaware, OH | 40.3003,-83.07936 | map way-386820907 | courts: 2
+51. pickleball-court-1061542786 | Delaware County, OH | 40.16701,-82.94522 | map way-1061542786 | courts: 2
+52. pickleball-court-1453373844 | Delaware County, OH | 40.23145,-82.98674 | map way-1453373844 | courts: 2
+53. pickleball-court-1381676785 | Dublin, OH | 40.10203,-83.14154 | map way-1381676785 | courts: 2
+54. pickleball-court-1381676787 | Dublin, OH | 40.10204,-83.14132 | map way-1381676787 | courts: 6
+55. pickleball-court-1331391968 | Elenor, OH | 39.1725,-84.20321 | map way-1331391968 | courts: 2
+56. pickleball-court-1263245789 | Elyria, OH | 41.34826,-82.05414 | map way-1263245789 | courts: 2
+57. pickleball-court-74278679 | Fairfax, OH | 39.14615,-84.40037 | map way-74278679 | courts: 2
+58. pickleball-court-153700444 | Fairfield, OH | 39.31684,-84.57254 | map way-153700444 | courts: 8
+59. pickleball-court-691511806 | Findlay, OH | 41.04715,-83.63234 | map way-691511806 | courts: 8
+60. pickleball-court-1075406097 | Geauga County, OH | 41.55335,-81.33472 | map way-1075406097 | courts: 2

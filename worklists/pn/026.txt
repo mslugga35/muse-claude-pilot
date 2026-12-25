@@ -1,0 +1,60 @@
+1. pickleball-court-1145479514 | Lawrence, KS | 38.97647,-95.26321 | map way-1145479514 | courts: 3
+2. pickleball-court-232593843 | Lenexa, KS | 38.96954,-94.76187 | map way-232593843 | courts: 8
+3. pickleball-court-1145478079 | Manhattan, KS | 39.17757,-96.57051 | map way-1145478079 | courts: 3
+4. pickleball-court-1145477788 | Marysville, KS | 39.83954,-96.64613 | map way-1145477788 | courts: 3
+5. pickleball-court-1265036414 | Mission, KS | 39.01878,-94.65622 | map way-1265036414 | courts: 4
+6. pickleball-court-1146824700 | Mission Woods, KS | 39.03084,-94.61452 | map way-1146824700 | courts: 3
+7. pickleball-court-1216029027 | Olathe, KS | 38.93906,-94.88404 | map way-1216029027 | courts: 3
+8. pickleball-court-1447534239 | Ottawa, KS | 38.61464,-95.26071 | map way-1447534239 | courts: 6
+9. pickleball-court-1146808477 | Overland Park, KS | 38.89739,-94.7305 | map way-1146808477 | courts: 2
+10. pickleball-court-1284962691 | Overland Park, KS | 38.99644,-94.681 | map way-1284962691 | courts: 2
+11. pickleball-court-1328425374 | Overland Park, KS | 38.86279,-94.65551 | map way-1328425374 | courts: 2
+12. pickleball-court-1382892573 | Overland Park, KS | 38.88282,-94.65462 | map way-1382892573 | courts: 2
+13. pickleball-court-1422756066 | Overland Park, KS | 38.98158,-94.70242 | map way-1422756066 | courts: 2
+14. pickleball-court-840586227 | Overland Park, KS | 38.88333,-94.71195 | map way-840586227 | courts: 2
+15. pickleball-court-840586228 | Overland Park, KS | 38.88333,-94.71183 | map way-840586228 | courts: 2
+16. pickleball-court-1144113734 | Parkville, KS | 39.18795,-94.68215 | map way-1144113734 | courts: 4
+17. pickleball-court-1144152956 | Parkville, KS | 39.19658,-94.67018 | map way-1144152956 | courts: 2
+18. pickleball-court-1145549839 | Parsons, KS | 37.33735,-95.25341 | map way-1145549839 | courts: 2
+19. pickleball-court-686405766 | Pittsburg, KS | 37.41909,-94.71796 | map way-686405766 | courts: 6
+20. pickleball-court-1146809199 | Prairie Village, KS | 39.01217,-94.63377 | map way-1146809199 | courts: 2
+21. pickleball-court-1146809201 | Prairie Village, KS | 39.0123,-94.63366 | map way-1146809201 | courts: 2
+22. pickleball-court-1146824196 | Prairie Village, KS | 38.98814,-94.63456 | map way-1146824196 | courts: 2
+23. pickleball-court-1146824198 | Prairie Village, KS | 38.98848,-94.63457 | map way-1146824198 | courts: 2
+24. pickleball-court-1309971314 | Prairie Village, KS | 38.96377,-94.64686 | map way-1309971314 | courts: 4
+25. pickleball-court-1309971318 | Prairie Village, KS | 38.96393,-94.64656 | map way-1309971318 | courts: 4
+26. pickleball-court-1446012851 | Prairie Village, KS | 38.99814,-94.62676 | map way-1446012851 | courts: 6
+27. pickleball-court-839501584 | Riverside, KS | 39.16306,-94.61417 | map way-839501584 | courts: 8
+28. pickleball-court-1279781620 | Shawnee County, KS | 39.12665,-95.65598 | map way-1279781620 | courts: 2
+29. pickleball-court-1247968030 | Spring Hill, KS | 38.74037,-94.82148 | map way-1247968030 | courts: 3
+30. pickleball-court-1216926490 | Tonganoxie, KS | 39.11389,-95.08373 | map way-1216926490 | courts: 2
+31. pickleball-court-489130671 | Topeka, KS | 39.05531,-95.72132 | map way-489130671 | courts: 9
+32. pickleball-court-489130672 | Topeka, KS | 39.05582,-95.72115 | map way-489130672 | courts: 8
+33. pickleball-court-687061668 | Wamego, KS | 39.20181,-96.30226 | map way-687061668 | courts: 2
+34. pickleball-court-1146787126 | Wichita, KS | 37.69893,-97.26866 | map way-1146787126 | courts: 6
+35. pickleball-court-1162124467 | Wichita, KS | 37.63651,-97.3666 | map way-1162124467 | courts: 2
+36. pickleball-court-1301732978 | Wichita, KS | 37.71665,-97.28233 | map way-1301732978 | courts: 2
+37. pickleball-court-1353495466 | Wichita, KS | 37.68848,-97.45902 | map way-1353495466 | courts: 2
+38. pickleball-court-1364131573 | Wichita, KS | 37.71324,-97.41916 | map way-1364131573 | courts: 6
+39. pickleball-court-550138162 | Wichita, KS | 37.69548,-97.35345 | map way-550138162 | courts: 9
+40. pickleball-court-1315426910 | Calvert City, KY | 37.02479,-88.33474 | map way-1315426910 | courts: 4
+41. pickleball-court-1343632563 | Campbellsville, KY | 37.35592,-85.35022 | map way-1343632563 | courts: 6
+42. pickleball-court-1035149571 | Frankfort, KY | 38.19489,-84.84313 | map way-1035149571 | courts: 2
+43. pickleball-court-1059317256 | Frankfort, KY | 38.2147,-84.82451 | map way-1059317256 | courts: 2
+44. pickleball-court-1035070049 | Lexington, KY | 37.95146,-84.47739 | map way-1035070049 | courts: 2
+45. pickleball-court-405595765 | Lexington, KY | 37.98548,-84.50393 | map way-405595765 | courts: 13
+46. pickleball-court-1414487448 | Louisville, KY | 38.24069,-85.78291 | map way-1414487448 | courts: 4
+47. pickleball-court-1456773863 | Louisville, KY | 38.10414,-85.63742 | map way-1456773863 | courts: 2
+48. pickleball-court-827797395 | Louisville, KY | 38.22196,-85.60559 | map way-827797395 | courts: 3
+49. pickleball-court-1376739989 | Madisonville, KY | 37.31539,-87.48191 | map way-1376739989 | courts: 4
+50. pickleball-court-1356673308 | Murray, KY | 36.62064,-88.34721 | map way-1356673308 | courts: 2
+51. pickleball-court-1124715296 | Owensboro, KY | 37.75057,-87.15334 | map way-1124715296 | courts: 3
+52. pickleball-court-1124715299 | Owensboro, KY | 37.75095,-87.15342 | map way-1124715299 | courts: 3
+53. pickleball-court-1124715302 | Owensboro, KY | 37.75133,-87.15348 | map way-1124715302 | courts: 3
+54. pickleball-court-1144253287 | Owensboro, KY | 37.73737,-87.10494 | map way-1144253287 | courts: 2
+55. pickleball-court-1144253650 | Owensboro, KY | 37.74293,-87.1227 | map way-1144253650 | courts: 2
+56. pickleball-court-1212813575 | Paris, KY | 38.21849,-84.24642 | map way-1212813575 | courts: 2
+57. pickleball-court-1428925963 | Russellville, KY | 36.86039,-86.91486 | map way-1428925963 | courts: 6
+58. pickleball-court-1428925969 | Russellville, KY | 36.86031,-86.91577 | map way-1428925969 | courts: 3
+59. pickleball-court-1292596260 | Winchester, KY | 37.99162,-84.18764 | map way-1292596260 | courts: 4
+60. pickleball-court-1355434779 | Bossier City, LA | 32.47224,-93.67022 | map way-1355434779 | courts: 4

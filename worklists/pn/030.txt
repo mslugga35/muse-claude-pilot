@@ -1,0 +1,60 @@
+1. pickleball-court-1276476674 | Geneva Township, MI | 42.39889,-86.19056 | map way-1276476674 | courts: 2
+2. pickleball-court-1422758437 | Georgetown Charter Township, MI | 42.87502,-85.8475 | map way-1422758437 | courts: 4
+3. pickleball-court-878037702 | Glen Arbor Township, MI | 44.89517,-85.98914 | map way-878037702 | courts: 3
+4. pickleball-court-1448291794 | Goodrich, MI | 42.91779,-83.50385 | map way-1448291794 | courts: 2
+5. pickleball-court-1188398499 | Grand Haven Charter Township, MI | 43.00678,-86.17784 | map way-1188398499 | courts: 12
+6. pickleball-court-264397181 | Grand Rapids, MI | 42.98185,-85.66777 | map way-264397181 | courts: 14
+7. pickleball-court-1148102078 | Grand Rapids Charter Township, MI | 42.95306,-85.5792 | map way-1148102078 | courts: 3
+8. pickleball-court-1148102890 | Grand Rapids Charter Township, MI | 42.96679,-85.56483 | map way-1148102890 | courts: 8
+9. pickleball-court-1275756297 | Grant Township, MI | 44.31714,-83.68848 | map way-1275756297 | courts: 2
+10. pickleball-court-1215469796 | Green Lake Township, MI | 44.63401,-85.76245 | map way-1215469796 | courts: 2
+11. pickleball-court-336599358 | Greenville, MI | 43.17877,-85.2392 | map way-336599358 | courts: 6
+12. pickleball-court-1247962198 | Grosse Ile Township, MI | 42.12454,-83.16043 | map way-1247962198 | courts: 3
+13. pickleball-court-408287939 | Grosse Pointe Park, MI | 42.37486,-82.92142 | map way-408287939 | courts: 2
+14. pickleball-court-1210601744 | Harbor Beach, MI | 43.83498,-82.64148 | map way-1210601744 | courts: 2
+15. pickleball-court-1422758240 | Harbor Springs, MI | 45.43053,-85.00721 | map way-1422758240 | courts: 2
+16. pickleball-court-1212171032 | Harrison Township, MI | 42.57308,-82.79876 | map way-1212171032 | courts: 3
+17. pickleball-court-1456346237 | Hart, MI | 43.70618,-86.35751 | map way-1456346237 | courts: 4
+18. pickleball-court-1211158320 | Hartland Township, MI | 42.63412,-83.76674 | map way-1211158320 | courts: 2
+19. pickleball-court-1247952979 | Highland Charter Township, MI | 42.6326,-83.63073 | map way-1247952979 | courts: 2
+20. pickleball-court-290206707 | Hillsdale, MI | 41.93055,-84.6258 | map way-290206707 | courts: 2
+21. pickleball-court-899915992 | Holland, MI | 42.77828,-86.11441 | map way-899915992 | courts: 7
+22. pickleball-court-1414462413 | Holland Charter Township, MI | 42.80342,-86.1238 | map way-1414462413 | courts: 6
+23. pickleball-court-1211156946 | Howell, MI | 42.60952,-83.94181 | map way-1211156946 | courts: 2
+24. pickleball-court-1144092443 | Hudsonville, MI | 42.86916,-85.86619 | map way-1144092443 | courts: 4
+25. pickleball-court-348013191 | Hudsonville, MI | 42.86884,-85.86629 | map way-348013191 | courts: 8
+26. pickleball-court-686772958 | Huntington Woods, MI | 42.48919,-83.1601 | map way-686772958 | courts: 4
+27. pickleball-court-1212167264 | Independence Charter Township, MI | 42.7306,-83.41302 | map way-1212167264 | courts: 3
+28. pickleball-court-1189155507 | Ionia, MI | 42.98717,-85.05776 | map way-1189155507 | courts: 2
+29. pickleball-court-1299163694 | Ishpeming Township, MI | 46.4875,-87.71288 | map way-1299163694 | courts: 2
+30. pickleball-court-1211154173 | Jackson, MI | 42.21348,-84.42334 | map way-1211154173 | courts: 2
+31. pickleball-court-1211154175 | Jackson, MI | 42.21312,-84.42331 | map way-1211154175 | courts: 2
+32. pickleball-court-1356687880 | Kalamazoo, MI | 42.2546,-85.60472 | map way-1356687880 | courts: 2
+33. pickleball-court-1148103582 | Kent County, MI | 43.01466,-85.49458 | map way-1148103582 | courts: 2
+34. pickleball-court-522320438 | Kent County, MI | 42.89456,-85.5042 | map way-522320438 | courts: 6
+35. pickleball-court-1201995637 | Kentwood, MI | 42.89225,-85.59572 | map way-1201995637 | courts: 2
+36. pickleball-court-1297175591 | Kingsville, MI | 42.05033,-82.72274 | map way-1297175591 | courts: 8
+37. pickleball-court-1210611143 | Lake Angelus, MI | 42.69543,-83.31069 | map way-1210611143 | courts: 6
+38. pickleball-court-893841937 | Lake Township, MI | 44.68455,-86.242 | map way-893841937 | courts: 3
+39. pickleball-court-1226369807 | Laketown Township, MI | 42.73467,-86.15762 | map way-1226369807 | courts: 2
+40. pickleball-court-1211153096 | Lapeer, MI | 43.04951,-83.31594 | map way-1211153096 | courts: 2
+41. pickleball-court-1144245037 | Leelanau Township, MI | 45.14659,-85.56197 | map way-1144245037 | courts: 4
+42. pickleball-court-1243003077 | Leland Township, MI | 45.01906,-85.75197 | map way-1243003077 | courts: 4
+43. pickleball-court-547089661 | Lexington Township, MI | 43.2623,-82.5327 | map way-547089661 | courts: 2
+44. pickleball-court-801822535 | Lincoln Charter Township, MI | 42.01736,-86.50365 | map way-801822535 | courts: 2
+45. pickleball-court-1212158358 | Livonia, MI | 42.36682,-83.36698 | map way-1212158358 | courts: 4
+46. pickleball-court-1212158362 | Livonia, MI | 42.36649,-83.36697 | map way-1212158362 | courts: 4
+47. pickleball-court-1239815987 | Lowell, MI | 42.9292,-85.37171 | map way-1239815987 | courts: 8
+48. pickleball-court-1144245318 | Ludington, MI | 43.96296,-86.45718 | map way-1144245318 | courts: 3
+49. pickleball-court-1144948064 | Mackinaw City, MI | 45.78142,-84.74186 | map way-1144948064 | courts: 3
+50. pickleball-court-1015420629 | Meridian Charter Township, MI | 42.75325,-84.41336 | map way-1015420629 | courts: 4
+51. pickleball-court-1447182402 | Monterey Township, MI | 42.67984,-85.80613 | map way-1447182402 | courts: 2
+52. pickleball-court-1385399150 | Montrose Charter Township, MI | 43.17346,-83.87861 | map way-1385399150 | courts: 2
+53. pickleball-court-1144099883 | Muskegon, MI | 43.2118,-86.28167 | map way-1144099883 | courts: 4
+54. pickleball-court-984107229 | Muskegon, MI | 43.21202,-86.32276 | map way-984107229 | courts: 4
+55. pickleball-court-1381559768 | New Buffalo, MI | 41.78946,-86.765 | map way-1381559768 | courts: 2
+56. pickleball-court-1456345690 | North Muskegon, MI | 43.24594,-86.30121 | map way-1456345690 | courts: 4
+57. pickleball-court-1216922640 | Northville Charter Township, MI | 42.43646,-83.44615 | map way-1216922640 | courts: 2
+58. pickleball-court-1144098385 | Norton Shores, MI | 43.16714,-86.29129 | map way-1144098385 | courts: 2
+59. pickleball-court-1216922641 | Novi, MI | 42.43647,-83.44633 | map way-1216922641 | courts: 2
+60. pickleball-court-1422756059 | Novi, MI | 42.48432,-83.51398 | map way-1422756059 | courts: 2

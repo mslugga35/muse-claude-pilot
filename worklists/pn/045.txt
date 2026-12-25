@@ -1,0 +1,60 @@
+1. pickleball-court-961671123 | Wickliffe, OH | 41.61971,-81.47922 | map way-961671123 | courts: 2
+2. pickleball-court-287681209 | Willoughby, OH | 41.62736,-81.42394 | map way-287681209 | courts: 2
+3. pickleball-court-1218294092 | Wooster, OH | 40.8055,-81.94841 | map way-1218294092 | courts: 3
+4. pickleball-court-1218294093 | Wooster, OH | 40.8055,-81.94829 | map way-1218294093 | courts: 3
+5. pickleball-court-1125086954 | Worthington, OH | 40.11006,-83.03254 | map way-1125086954 | courts: 4
+6. pickleball-court-1125086955 | Worthington, OH | 40.11006,-83.03264 | map way-1125086955 | courts: 2
+7. pickleball-court-1176974538 | Wyoming, OH | 39.23616,-84.47045 | map way-1176974538 | courts: 2
+8. pickleball-court-1079709651 | Zanesville, OH | 39.96692,-82.01938 | map way-1079709651 | courts: 3
+9. pickleball-court-996498500 | Delaware County, OK | 36.21842,-94.64428 | map way-996498500 | courts: 3
+10. pickleball-court-1388277988 | Enid, OK | 36.38912,-97.86456 | map way-1388277988 | courts: 8
+11. pickleball-court-1329047355 | Love County, OK | 33.92354,-97.30996 | map way-1329047355 | courts: 6
+12. pickleball-court-1393359326 | Oklahoma City, OK | 35.51669,-97.50631 | map way-1393359326 | courts: 4
+13. pickleball-court-1420079809 | Oklahoma City, OK | 35.66716,-97.54089 | map way-1420079809 | courts: 2
+14. pickleball-court-26297181 | Oklahoma City, OK | 35.6126,-97.47024 | map way-26297181 | courts: 2
+15. pickleball-court-1447533591 | Thomas, OK | 35.75127,-98.74855 | map way-1447533591 | courts: 4
+16. pickleball-court-900224900 | Tulsa, OK | 36.08453,-95.96519 | map way-900224900 | courts: 4
+17. pickleball-court-1170465938 | Ashland, OR | 42.19115,-122.718 | map way-1170465938 | courts: 8
+18. pickleball-court-1022090771 | Beaverton, OR | 45.51946,-122.83704 | map way-1022090771 | courts: 2
+19. pickleball-court-1022090772 | Beaverton, OR | 45.51931,-122.83704 | map way-1022090772 | courts: 2
+20. pickleball-court-1022090775 | Beaverton, OR | 45.51869,-122.83762 | map way-1022090775 | courts: 2
+21. pickleball-court-1022090777 | Beaverton, OR | 45.51885,-122.83743 | map way-1022090777 | courts: 2
+22. pickleball-court-1077808699 | Beaverton, OR | 45.51996,-122.83667 | map way-1077808699 | courts: 3
+23. pickleball-court-1077808701 | Beaverton, OR | 45.51996,-122.83633 | map way-1077808701 | courts: 2
+24. pickleball-court-1266025536 | Beaverton, OR | 45.52651,-122.81908 | map way-1266025536 | courts: 2
+25. pickleball-court-1266025537 | Beaverton, OR | 45.52645,-122.81891 | map way-1266025537 | courts: 2
+26. pickleball-court-921613665 | Beaverton, OR | 45.50311,-122.80222 | map way-921613665 | courts: 3
+27. pickleball-court-923038165 | Beaverton, OR | 45.44501,-122.84273 | map way-923038165 | courts: 2
+28. pickleball-court-980375187 | Beaverton, OR | 45.5034,-122.80105 | map way-980375187 | courts: 3
+29. pickleball-court-1206053081 | Bend, OR | 44.03732,-121.34162 | map way-1206053081 | courts: 3
+30. pickleball-court-1206326490 | Bend, OR | 44.09351,-121.26451 | map way-1206326490 | courts: 16
+31. pickleball-court-934542602 | Bend, OR | 44.07656,-121.3538 | map way-934542602 | courts: 2
+32. pickleball-court-1424907761 | Boring, OR | 45.43888,-122.37559 | map way-1424907761 | courts: 2
+33. pickleball-court-469367300 | Canby, OR | 45.27271,-122.68588 | map way-469367300 | courts: 3
+34. pickleball-court-962700821 | Central Point, OR | 42.38269,-122.93189 | map way-962700821 | courts: 2
+35. pickleball-court-1233778259 | Clackamas County, OR | 45.40764,-122.63935 | map way-1233778259 | courts: 3
+36. pickleball-court-1229568971 | Corvallis, OR | 44.53043,-123.26089 | map way-1229568971 | courts: 4
+37. pickleball-court-255631540 | Corvallis, OR | 44.55262,-123.28748 | map way-255631540 | courts: 9
+38. pickleball-court-854383692 | Corvallis, OR | 44.57381,-123.28076 | map way-854383692 | courts: 3
+39. pickleball-court-1250556986 | Cottage Grove, OR | 43.79687,-123.05313 | map way-1250556986 | courts: 3
+40. pickleball-court-1137374453 | Dallas, OR | 44.91916,-123.29957 | map way-1137374453 | courts: 4
+41. pickleball-court-1432607409 | Deschutes County, OR | 44.25788,-121.25444 | map way-1432607409 | courts: 2
+42. pickleball-court-1421254553 | Estacada, OR | 45.29267,-122.33354 | map way-1421254553 | courts: 4
+43. pickleball-court-1228788192 | Eugene, OR | 44.03761,-123.11285 | map way-1228788192 | courts: 5
+44. pickleball-court-1228788193 | Eugene, OR | 44.03761,-123.11276 | map way-1228788193 | courts: 2
+45. pickleball-court-1306693030 | Forest Grove, OR | 45.51619,-123.10345 | map way-1306693030 | courts: 2
+46. pickleball-court-1306693031 | Forest Grove, OR | 45.51602,-123.10345 | map way-1306693031 | courts: 2
+47. pickleball-court-1090020707 | Gearhart, OR | 46.04681,-123.92421 | map way-1090020707 | courts: 2
+48. pickleball-court-1233777947 | Gladstone, OR | 45.38268,-122.5901 | map way-1233777947 | courts: 4
+49. pickleball-court-1233777948 | Gladstone, OR | 45.38274,-122.59014 | map way-1233777948 | courts: 4
+50. pickleball-court-1292712870 | Grants Pass, OR | 42.4187,-123.34934 | map way-1292712870 | courts: 2
+51. pickleball-court-1306711747 | Gresham, OR | 45.50706,-122.43059 | map way-1306711747 | courts: 2
+52. pickleball-court-1222366609 | Happy Valley, OR | 45.45364,-122.52154 | map way-1222366609 | courts: 2
+53. pickleball-court-1096471387 | Hillsboro, OR | 45.53807,-122.9858 | map way-1096471387 | courts: 2
+54. pickleball-court-1096472085 | Hillsboro, OR | 45.53966,-122.96389 | map way-1096472085 | courts: 4
+55. pickleball-court-1195755490 | Hillsboro, OR | 45.50846,-122.90359 | map way-1195755490 | courts: 4
+56. pickleball-court-1307387595 | Hillsboro, OR | 45.52385,-122.92829 | map way-1307387595 | courts: 2
+57. pickleball-court-1307387596 | Hillsboro, OR | 45.52385,-122.9284 | map way-1307387596 | courts: 4
+58. pickleball-court-1307387624 | Hillsboro, OR | 45.52365,-122.93011 | map way-1307387624 | courts: 3
+59. pickleball-court-701454818 | Hood River County, OR | 45.68146,-121.54509 | map way-701454818 | courts: 3
+60. pickleball-court-1233917733 | Lake Oswego, OR | 45.40642,-122.6803 | map way-1233917733 | courts: 4

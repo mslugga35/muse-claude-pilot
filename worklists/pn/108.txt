@@ -1,0 +1,60 @@
+1. pickleball-court-1035222436 | American Fork, UT | 40.36636,-111.77971 | map way-1035222436 | courts: none
+2. pickleball-court-1340678973 | American Fork, UT | 40.39032,-111.79244 | map way-1340678973 | courts: none
+3. pickleball-court-1341115988 | American Fork, UT | 40.39072,-111.77943 | map way-1341115988 | courts: none
+4. pickleball-court-1341117374 | American Fork, UT | 40.39165,-111.7791 | map way-1341117374 | courts: none
+5. pickleball-court-1342576977 | American Fork, UT | 40.36837,-111.81941 | map way-1342576977 | courts: none
+6. pickleball-court-1373902336 | American Fork, UT | 40.36757,-111.82409 | map way-1373902336 | courts: none
+7. pickleball-court-1456619519 | American Fork, UT | 40.39288,-111.81889 | map way-1456619519 | courts: none
+8. pickleball-court-1456619534 | American Fork, UT | 40.39312,-111.81684 | map way-1456619534 | courts: none
+9. pickleball-court-1066839846 | Bluffdale, UT | 40.49374,-111.93461 | map way-1066839846 | courts: none
+10. pickleball-court-1349699888 | Bluffdale, UT | 40.49939,-111.92983 | map way-1349699888 | courts: none
+11. pickleball-court-1447564186 | Bluffdale, UT | 40.4711,-111.9229 | map way-1447564186 | courts: none
+12. pickleball-court-1386331030 | Bountiful, UT | 40.88234,-111.89124 | map way-1386331030 | courts: none
+13. pickleball-court-1426458165 | Bountiful, UT | 40.87298,-111.84349 | map way-1426458165 | courts: none
+14. pickleball-court-1426458168 | Bountiful, UT | 40.87134,-111.84498 | map way-1426458168 | courts: none
+15. pickleball-court-1426458173 | Bountiful, UT | 40.87184,-111.84035 | map way-1426458173 | courts: none
+16. pickleball-court-1426458175 | Bountiful, UT | 40.87568,-111.84372 | map way-1426458175 | courts: none
+17. pickleball-court-920219464 | Brigham City, UT | 41.51491,-112.02736 | map way-920219464 | courts: none
+18. pickleball-court-1170416360 | Cache County, UT | 41.67411,-111.81058 | map way-1170416360 | courts: none
+19. pickleball-court-1225345807 | Cedar City, UT | 37.67861,-113.07018 | map way-1225345807 | courts: none
+20. pickleball-court-1372664193 | Cedar City, UT | 37.66414,-113.05982 | map way-1372664193 | courts: none
+21. pickleball-court-1069468218 | Cedar Hills, UT | 40.40574,-111.76007 | map way-1069468218 | courts: none
+22. pickleball-court-13233775215 | Cedar Hills, UT | 40.41633,-111.75454 | map node-13233775215 | courts: none
+23. pickleball-court-13233775219 | Cedar Hills, UT | 40.41654,-111.76309 | map node-13233775219 | courts: none
+24. pickleball-court-1359718451 | Cedar Hills, UT | 40.40306,-111.74122 | map way-1359718451 | courts: none
+25. pickleball-court-1447187693 | Cedar Hills, UT | 40.42581,-111.76098 | map way-1447187693 | courts: none
+26. pickleball-court-1447564271 | Cedar Hills, UT | 40.42571,-111.76052 | map way-1447564271 | courts: none
+27. pickleball-court-1447564625 | Cedar Hills, UT | 40.41825,-111.76019 | map way-1447564625 | courts: none
+28. pickleball-court-1447564626 | Cedar Hills, UT | 40.41892,-111.75941 | map way-1447564626 | courts: none
+29. pickleball-court-1447564627 | Cedar Hills, UT | 40.41966,-111.7606 | map way-1447564627 | courts: none
+30. pickleball-court-1447564723 | Cedar Hills, UT | 40.41765,-111.75462 | map way-1447564723 | courts: none
+31. pickleball-court-1447565067 | Cedar Hills, UT | 40.42323,-111.75387 | map way-1447565067 | courts: none
+32. pickleball-court-1426109742 | Centerville, UT | 40.95143,-111.88952 | map way-1426109742 | courts: none
+33. pickleball-court-540213780 | Centerville, UT | 40.90365,-111.86269 | map way-540213780 | courts: none
+34. pickleball-court-1035210275 | Cottonwood Heights, UT | 40.61504,-111.81767 | map way-1035210275 | courts: none
+35. pickleball-court-1302058942 | Cottonwood Heights, UT | 40.61338,-111.78983 | map way-1302058942 | courts: none
+36. pickleball-court-1383909567 | Cottonwood Heights, UT | 40.61318,-111.79024 | map way-1383909567 | courts: none
+37. pickleball-court-1425278454 | Cottonwood Heights, UT | 40.63414,-111.8119 | map way-1425278454 | courts: none
+38. pickleball-court-1425278994 | Cottonwood Heights, UT | 40.59401,-111.79941 | map way-1425278994 | courts: none
+39. pickleball-court-1425279144 | Cottonwood Heights, UT | 40.57891,-111.79353 | map way-1425279144 | courts: none
+40. pickleball-court-777178152 | Cottonwood Heights, UT | 40.61504,-111.81808 | map way-777178152 | courts: none
+41. pickleball-court-1409803265 | Draper, UT | 40.50755,-111.85365 | map way-1409803265 | courts: none
+42. pickleball-court-1425248987 | Draper, UT | 40.53631,-111.91499 | map way-1425248987 | courts: none
+43. pickleball-court-1425249891 | Draper, UT | 40.52743,-111.84517 | map way-1425249891 | courts: none
+44. pickleball-court-1425250224 | Draper, UT | 40.52779,-111.83722 | map way-1425250224 | courts: none
+45. pickleball-court-1425250362 | Draper, UT | 40.52729,-111.83407 | map way-1425250362 | courts: none
+46. pickleball-court-1425250867 | Draper, UT | 40.53135,-111.83032 | map way-1425250867 | courts: none
+47. pickleball-court-1425250971 | Draper, UT | 40.53136,-111.82469 | map way-1425250971 | courts: none
+48. pickleball-court-1446539466 | Draper, UT | 40.5396,-111.90806 | map way-1446539466 | courts: none
+49. pickleball-court-1446539467 | Draper, UT | 40.5401,-111.90784 | map way-1446539467 | courts: none
+50. pickleball-court-1446540276 | Draper, UT | 40.53662,-111.9137 | map way-1446540276 | courts: none
+51. pickleball-court-1447066699 | Draper, UT | 40.53079,-111.90522 | map way-1447066699 | courts: none
+52. pickleball-court-1447067092 | Draper, UT | 40.48864,-111.8845 | map way-1447067092 | courts: none
+53. pickleball-court-1447067093 | Draper, UT | 40.48885,-111.88401 | map way-1447067093 | courts: none
+54. pickleball-court-370545227 | Draper, UT | 40.50453,-111.85732 | map way-370545227 | courts: none
+55. pickleball-court-780595893 | Draper, UT | 40.47318,-111.83616 | map way-780595893 | courts: none
+56. pickleball-court-1447760386 | Eden, UT | 41.30807,-111.83396 | map way-1447760386 | courts: none
+57. pickleball-court-1452249383 | Eden, UT | 41.29227,-111.80759 | map way-1452249383 | courts: none
+58. pickleball-court-1436606495 | Farr West, UT | 41.28436,-112.01541 | map way-1436606495 | courts: none
+59. pickleball-court-1292164953 | Garden City, UT | 41.93086,-111.42662 | map way-1292164953 | courts: none
+60. pickleball-court-1424046943 | Harrisville, UT | 41.29344,-111.99201 | map way-1424046943 | courts: none

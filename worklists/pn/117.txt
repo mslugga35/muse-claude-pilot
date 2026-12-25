@@ -1,0 +1,60 @@
+1. pickleball-court-1337060761 | Pierce County, WA | 47.0355,-122.35643 | map way-1337060761 | courts: none
+2. pickleball-court-1342578471 | Pierce County, WA | 47.14045,-122.25005 | map way-1342578471 | courts: none
+3. pickleball-court-1352381561 | Pierce County, WA | 47.11131,-122.42668 | map way-1352381561 | courts: none
+4. pickleball-court-1365858085 | Pierce County, WA | 47.12232,-122.19521 | map way-1365858085 | courts: none
+5. pickleball-court-1446531670 | Pierce County, WA | 47.17839,-122.35371 | map way-1446531670 | courts: none
+6. pickleball-court-1446549550 | Pierce County, WA | 47.31084,-122.57103 | map way-1446549550 | courts: none
+7. pickleball-court-1446549553 | Pierce County, WA | 47.30968,-122.57013 | map way-1446549553 | courts: none
+8. pickleball-court-1447216741 | Pierce County, WA | 46.92557,-122.35792 | map way-1447216741 | courts: none
+9. pickleball-court-1450713894 | Pierce County, WA | 47.14271,-122.24859 | map way-1450713894 | courts: none
+10. pickleball-court-1448291286 | Port Ludlow, WA | 47.9359,-122.68804 | map way-1448291286 | courts: none
+11. pickleball-court-704105176 | Port Ludlow, WA | 47.925,-122.68201 | map way-704105176 | courts: none
+12. pickleball-court-1360046895 | Port Madison Indian Reservation, WA | 47.72539,-122.55888 | map way-1360046895 | courts: none
+13. pickleball-court-1363967721 | Port Townsend, WA | 48.11133,-122.76679 | map way-1363967721 | courts: none
+14. pickleball-court-1363967722 | Port Townsend, WA | 48.11149,-122.76694 | map way-1363967722 | courts: none
+15. pickleball-court-1363968853 | Port Townsend, WA | 48.1141,-122.77237 | map way-1363968853 | courts: none
+16. pickleball-court-1294887442 | Puyallup, WA | 47.15854,-122.25704 | map way-1294887442 | courts: none
+17. pickleball-court-1294887444 | Puyallup, WA | 47.16463,-122.23878 | map way-1294887444 | courts: none
+18. pickleball-court-1294887445 | Puyallup, WA | 47.17306,-122.23746 | map way-1294887445 | courts: none
+19. pickleball-court-1294887449 | Puyallup, WA | 47.16605,-122.2389 | map way-1294887449 | courts: none
+20. pickleball-court-1294887455 | Puyallup, WA | 47.16529,-122.24276 | map way-1294887455 | courts: none
+21. pickleball-court-1294887495 | Puyallup, WA | 47.16145,-122.26167 | map way-1294887495 | courts: none
+22. pickleball-court-1294887497 | Puyallup, WA | 47.17305,-122.2443 | map way-1294887497 | courts: none
+23. pickleball-court-1295129229 | Puyallup, WA | 47.17514,-122.23882 | map way-1295129229 | courts: none
+24. pickleball-court-1297703055 | Puyallup, WA | 47.17325,-122.25877 | map way-1297703055 | courts: none
+25. pickleball-court-1297703094 | Puyallup, WA | 47.17075,-122.25861 | map way-1297703094 | courts: none
+26. pickleball-court-1298029773 | Puyallup, WA | 47.1694,-122.308 | map way-1298029773 | courts: none
+27. pickleball-court-1303627760 | Puyallup, WA | 47.16661,-122.26829 | map way-1303627760 | courts: none
+28. pickleball-court-1303815143 | Puyallup, WA | 47.16303,-122.27037 | map way-1303815143 | courts: none
+29. pickleball-court-1308938917 | Puyallup, WA | 47.1708,-122.24345 | map way-1308938917 | courts: none
+30. pickleball-court-1308938975 | Puyallup, WA | 47.16195,-122.23869 | map way-1308938975 | courts: none
+31. pickleball-court-1309527375 | Puyallup, WA | 47.16305,-122.24844 | map way-1309527375 | courts: none
+32. pickleball-court-1309527390 | Puyallup, WA | 47.1638,-122.25 | map way-1309527390 | courts: none
+33. pickleball-court-1310978139 | Puyallup, WA | 47.1555,-122.26695 | map way-1310978139 | courts: none
+34. pickleball-court-1310978143 | Puyallup, WA | 47.15791,-122.26373 | map way-1310978143 | courts: none
+35. pickleball-court-1446531671 | Puyallup, WA | 47.17193,-122.29163 | map way-1446531671 | courts: none
+36. pickleball-court-885681047 | Puyallup, WA | 47.19215,-122.32145 | map way-885681047 | courts: none
+37. pickleball-court-885681048 | Puyallup, WA | 47.19354,-122.32329 | map way-885681048 | courts: none
+38. pickleball-court-1356162119 | Rainier, WA | 46.89085,-122.68504 | map way-1356162119 | courts: none
+39. pickleball-court-1153898620 | Redmond, WA | 47.65903,-122.13219 | map way-1153898620 | courts: none
+40. pickleball-court-1249902920 | Redmond, WA | 47.67332,-122.16034 | map way-1249902920 | courts: none
+41. pickleball-court-1250469321 | Redmond, WA | 47.66572,-122.14692 | map way-1250469321 | courts: none
+42. pickleball-court-1446551471 | Redmond, WA | 47.65251,-122.13093 | map way-1446551471 | courts: none
+43. pickleball-court-1446551472 | Redmond, WA | 47.65246,-122.1307 | map way-1446551472 | courts: none
+44. pickleball-court-1446551586 | Redmond, WA | 47.65391,-122.12535 | map way-1446551586 | courts: none
+45. pickleball-court-413882028 | Redmond, WA | 47.6647,-122.1392 | map way-413882028 | courts: none
+46. pickleball-court-424596653 | Redmond, WA | 47.6322,-122.09418 | map way-424596653 | courts: none
+47. pickleball-court-59662847 | Redmond, WA | 47.6811,-122.13184 | map way-59662847 | courts: none
+48. pickleball-court-718034930 | Redmond, WA | 47.68328,-122.11016 | map way-718034930 | courts: none
+49. pickleball-court-729995088 | Redmond, WA | 47.67358,-122.1368 | map way-729995088 | courts: none
+50. pickleball-court-826827116 | Redmond, WA | 47.70345,-122.11642 | map way-826827116 | courts: none
+51. pickleball-court-1450439420 | Renton, WA | 47.46172,-122.20904 | map way-1450439420 | courts: none
+52. pickleball-court-470472634 | Renton, WA | 47.45085,-122.20688 | map way-470472634 | courts: none
+53. pickleball-court-470485513 | Renton, WA | 47.46575,-122.14669 | map way-470485513 | courts: none
+54. pickleball-court-708649946 | Renton, WA | 47.43788,-122.15016 | map way-708649946 | courts: none
+55. pickleball-court-726906933 | Renton, WA | 47.44905,-122.19569 | map way-726906933 | courts: none
+56. pickleball-court-893449150 | Renton, WA | 47.48506,-122.15815 | map way-893449150 | courts: none
+57. pickleball-court-1084333962 | Richland, WA | 46.21656,-119.25445 | map way-1084333962 | courts: none
+58. pickleball-court-1384446488 | Rose Valley, WA | 46.09668,-122.82485 | map way-1384446488 | courts: none
+59. pickleball-court-169284613 | Saanich, WA | 48.45884,-123.36531 | map way-169284613 | courts: none
+60. pickleball-court-785750755 | Saanich, WA | 48.50819,-123.3651 | map way-785750755 | courts: none

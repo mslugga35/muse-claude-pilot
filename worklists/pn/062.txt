@@ -1,0 +1,60 @@
+1. pickleball-court-1453410998 | Buena Park, CA | 33.86338,-117.97759 | map way-1453410998 | courts: none
+2. pickleball-court-1429033663 | Buena Vista, CA | 38.29305,-122.42634 | map way-1429033663 | courts: none
+3. pickleball-court-1094047266 | Burbank, CA | 34.18929,-118.35235 | map way-1094047266 | courts: none
+4. pickleball-court-1448108739 | Butte County, CA | 39.68344,-121.77442 | map way-1448108739 | courts: none
+5. pickleball-court-1423550825 | Calabasas, CA | 34.1395,-118.63138 | map way-1423550825 | courts: none
+6. pickleball-court-1430709077 | Calistoga, CA | 38.57687,-122.60422 | map way-1430709077 | courts: none
+7. pickleball-court-941911217 | Camarillo, CA | 34.21656,-119.00735 | map way-941911217 | courts: none
+8. pickleball-court-1239654373 | Carlsbad, CA | 33.13812,-117.2609 | map way-1239654373 | courts: none
+9. pickleball-court-794671708 | Carlsbad, CA | 33.11605,-117.30591 | map way-794671708 | courts: none
+10. pickleball-court-1035027717 | Casa de Oro, CA | 32.74773,-116.99168 | map way-1035027717 | courts: none
+11. pickleball-court-1035027718 | Casa de Oro, CA | 32.74767,-116.99137 | map way-1035027718 | courts: none
+12. pickleball-court-1035027719 | Casa de Oro, CA | 32.74748,-116.99098 | map way-1035027719 | courts: none
+13. pickleball-court-1035027720 | Casa de Oro, CA | 32.74771,-116.99084 | map way-1035027720 | courts: none
+14. pickleball-court-1035027721 | Casa de Oro, CA | 32.74774,-116.9905 | map way-1035027721 | courts: none
+15. pickleball-court-1035027722 | Casa de Oro, CA | 32.7475,-116.99062 | map way-1035027722 | courts: none
+16. pickleball-court-1423601731 | Cathedral City, CA | 33.80741,-116.45168 | map way-1423601731 | courts: none
+17. pickleball-court-1423601737 | Cathedral City, CA | 33.80742,-116.45123 | map way-1423601737 | courts: none
+18. pickleball-court-607802303 | Cathedral City, CA | 33.79484,-116.45969 | map way-607802303 | courts: none
+19. pickleball-court-607802304 | Cathedral City, CA | 33.79484,-116.45959 | map way-607802304 | courts: none
+20. pickleball-court-1392307441 | Chico, CA | 39.73021,-121.8139 | map way-1392307441 | courts: none
+21. pickleball-court-1392307442 | Chico, CA | 39.73021,-121.81399 | map way-1392307442 | courts: none
+22. pickleball-court-1392307443 | Chico, CA | 39.73037,-121.8139 | map way-1392307443 | courts: none
+23. pickleball-court-1392307444 | Chico, CA | 39.73037,-121.81399 | map way-1392307444 | courts: none
+24. pickleball-court-1392307445 | Chico, CA | 39.73037,-121.81378 | map way-1392307445 | courts: none
+25. pickleball-court-1392307446 | Chico, CA | 39.73037,-121.81368 | map way-1392307446 | courts: none
+26. pickleball-court-1392307447 | Chico, CA | 39.73037,-121.81357 | map way-1392307447 | courts: none
+27. pickleball-court-1392307448 | Chico, CA | 39.73037,-121.81347 | map way-1392307448 | courts: none
+28. pickleball-court-1392307449 | Chico, CA | 39.73037,-121.81326 | map way-1392307449 | courts: none
+29. pickleball-court-1392307450 | Chico, CA | 39.73037,-121.81336 | map way-1392307450 | courts: none
+30. pickleball-court-1392307451 | Chico, CA | 39.73021,-121.81326 | map way-1392307451 | courts: none
+31. pickleball-court-1392307452 | Chico, CA | 39.73021,-121.81336 | map way-1392307452 | courts: none
+32. pickleball-court-1392307453 | Chico, CA | 39.73021,-121.81347 | map way-1392307453 | courts: none
+33. pickleball-court-1392307454 | Chico, CA | 39.73021,-121.81357 | map way-1392307454 | courts: none
+34. pickleball-court-1392307455 | Chico, CA | 39.73021,-121.81378 | map way-1392307455 | courts: none
+35. pickleball-court-1392307456 | Chico, CA | 39.73021,-121.81368 | map way-1392307456 | courts: none
+36. pickleball-court-1223636663 | Claremont, CA | 34.11542,-117.69978 | map way-1223636663 | courts: none
+37. pickleball-court-1223636665 | Claremont, CA | 34.11558,-117.69988 | map way-1223636665 | courts: none
+38. pickleball-court-566038585 | Coronado, CA | 32.69601,-117.16713 | map way-566038585 | courts: none
+39. pickleball-court-1412296928 | Costa Mesa, CA | 33.67955,-117.93733 | map way-1412296928 | courts: none
+40. pickleball-court-1412296931 | Costa Mesa, CA | 33.68016,-117.93725 | map way-1412296931 | courts: none
+41. pickleball-court-1082585267 | Culver City, CA | 33.98404,-118.38642 | map way-1082585267 | courts: none
+42. pickleball-court-1082585268 | Culver City, CA | 33.9841,-118.38559 | map way-1082585268 | courts: none
+43. pickleball-court-440810228 | Culver City, CA | 33.9935,-118.43443 | map way-440810228 | courts: none
+44. pickleball-court-1369833478 | Cupertino, CA | 37.31057,-122.05257 | map way-1369833478 | courts: none
+45. pickleball-court-1369833481 | Cupertino, CA | 37.31058,-122.05239 | map way-1369833481 | courts: none
+46. pickleball-court-230523683 | Danville, CA | 37.78559,-121.96362 | map way-230523683 | courts: none
+47. pickleball-court-1354697284 | Diamond Bar, CA | 33.9894,-117.80498 | map way-1354697284 | courts: none
+48. pickleball-court-1414698084 | Dixon, CA | 38.4437,-121.83908 | map way-1414698084 | courts: none
+49. pickleball-court-1423810448 | El Cajon, CA | 32.75902,-116.92165 | map way-1423810448 | courts: none
+50. pickleball-court-462636879 | El Dorado County, CA | 38.73778,-121.07892 | map way-462636879 | courts: none
+51. pickleball-court-1218403463 | El Macero, CA | 38.54067,-121.69042 | map way-1218403463 | courts: none
+52. pickleball-court-1172294362 | Encinitas, CA | 33.05219,-117.28744 | map way-1172294362 | courts: none
+53. pickleball-court-1226620614 | Encinitas, CA | 33.06832,-117.22291 | map way-1226620614 | courts: none
+54. pickleball-court-1264362867 | Encinitas, CA | 33.07371,-117.21591 | map way-1264362867 | courts: none
+55. pickleball-court-1264363229 | Encinitas, CA | 33.05954,-117.22151 | map way-1264363229 | courts: none
+56. pickleball-court-1271195894 | Encinitas, CA | 33.07066,-117.22232 | map way-1271195894 | courts: none
+57. pickleball-court-1412548269 | Etna, CA | 41.45968,-122.89903 | map way-1412548269 | courts: none
+58. pickleball-court-1412548270 | Etna, CA | 41.45966,-122.89883 | map way-1412548270 | courts: none
+59. pickleball-court-567541375 | Foster City, CA | 37.55646,-122.26826 | map way-567541375 | courts: none
+60. pickleball-court-1375995604 | Fremont, CA | 37.5285,-121.96541 | map way-1375995604 | courts: none

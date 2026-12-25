@@ -1,0 +1,60 @@
+1. pickleball-court-1124296904 | Chesterfield County, VA | 37.40512,-77.71106 | map way-1124296904 | courts: 4
+2. pickleball-court-1262588050 | Chesterfield County, VA | 37.36851,-77.32717 | map way-1262588050 | courts: 4
+3. pickleball-court-1424612207 | Chesterfield County, VA | 37.40808,-77.66271 | map way-1424612207 | courts: 3
+4. pickleball-court-1424612208 | Chesterfield County, VA | 37.40812,-77.66281 | map way-1424612208 | courts: 2
+5. pickleball-court-1424612213 | Chesterfield County, VA | 37.40773,-77.66291 | map way-1424612213 | courts: 3
+6. pickleball-court-1326292814 | Diamond Hill, VA | 37.21034,-79.04722 | map way-1326292814 | courts: 2
+7. pickleball-court-1115813709 | Fairfax, VA | 38.8542,-77.29856 | map way-1115813709 | courts: 4
+8. pickleball-court-1409251599 | Fairfax County, VA | 38.80495,-77.26941 | map way-1409251599 | courts: 4
+9. pickleball-court-1449714930 | Fairfax County, VA | 38.93212,-77.38049 | map way-1449714930 | courts: 2
+10. pickleball-court-79612370 | Fairfax County, VA | 38.97642,-77.35846 | map way-79612370 | courts: 2
+11. pickleball-court-1421834239 | Falls Church, VA | 38.88697,-77.17169 | map way-1421834239 | courts: 4
+12. pickleball-court-1421835689 | Falls Church, VA | 38.88044,-77.17919 | map way-1421835689 | courts: 4
+13. pickleball-court-1449715465 | Franklin Farm, VA | 38.91382,-77.39347 | map way-1449715465 | courts: 2
+14. pickleball-court-1353256481 | Frederick County, VA | 39.17509,-78.09644 | map way-1353256481 | courts: 2
+15. pickleball-court-886038280 | Frederick County, VA | 39.04111,-78.16037 | map way-886038280 | courts: 4
+16. pickleball-court-1249993479 | Fredericksburg, VA | 38.31814,-77.5112 | map way-1249993479 | courts: 2
+17. pickleball-court-1337282358 | Fredericksburg, VA | 38.30541,-77.46978 | map way-1337282358 | courts: 4
+18. pickleball-court-1273364129 | Greenbriar, VA | 38.86974,-77.39386 | map way-1273364129 | courts: 2
+19. pickleball-court-475297908 | Harrisonburg, VA | 38.45654,-78.87382 | map way-475297908 | courts: 2
+20. pickleball-court-111696795 | Hayfield, VA | 38.75686,-77.14755 | map way-111696795 | courts: 2
+21. pickleball-court-1447174711 | Haymakertown, VA | 37.47531,-79.92097 | map way-1447174711 | courts: 6
+22. pickleball-court-1431217917 | Henrico County, VA | 37.55621,-77.39543 | map way-1431217917 | courts: 6
+23. pickleball-court-1431218958 | Henrico County, VA | 37.55823,-77.32851 | map way-1431218958 | courts: 6
+24. pickleball-court-1431218960 | Henrico County, VA | 37.55823,-77.32804 | map way-1431218960 | courts: 2
+25. pickleball-court-1432068657 | Henrico County, VA | 37.61416,-77.62406 | map way-1432068657 | courts: 2
+26. pickleball-court-1432068658 | Henrico County, VA | 37.61409,-77.62408 | map way-1432068658 | courts: 2
+27. pickleball-court-1430696199 | Hollins, VA | 37.35084,-79.96108 | map way-1430696199 | courts: 4
+28. pickleball-court-1418988014 | James City County, VA | 37.29378,-76.79451 | map way-1418988014 | courts: 3
+29. pickleball-court-1418988017 | James City County, VA | 37.29358,-76.79466 | map way-1418988017 | courts: 3
+30. pickleball-court-1424205047 | Lake Caroline, VA | 37.98611,-77.51336 | map way-1424205047 | courts: 2
+31. pickleball-court-1433221200 | McGaheysville, VA | 38.40787,-78.74988 | map way-1433221200 | courts: 4
+32. pickleball-court-1409261864 | McLean, VA | 38.92691,-77.18997 | map way-1409261864 | courts: 2
+33. pickleball-court-1409261866 | McLean, VA | 38.92708,-77.18997 | map way-1409261866 | courts: 2
+34. pickleball-court-1436189742 | Milford, VA | 38.00207,-77.41145 | map way-1436189742 | courts: 3
+35. pickleball-court-953799760 | Newport News, VA | 37.01529,-76.45093 | map way-953799760 | courts: 2
+36. pickleball-court-1241148774 | Norfolk, VA | 36.90999,-76.30621 | map way-1241148774 | courts: 4
+37. pickleball-court-1192239564 | Nottoway County, VA | 37.04916,-78.03533 | map way-1192239564 | courts: 2
+38. pickleball-court-242854265 | Pantops, VA | 38.04043,-78.45095 | map way-242854265 | courts: 6
+39. pickleball-court-1319921144 | Portsmouth, VA | 36.85229,-76.37716 | map way-1319921144 | courts: 6
+40. pickleball-court-1430041857 | Radford, VA | 37.13826,-80.57236 | map way-1430041857 | courts: 5
+41. pickleball-court-1215653225 | Reston, VA | 38.96799,-77.34297 | map way-1215653225 | courts: 6
+42. pickleball-court-1414201039 | Richmond, VA | 37.58029,-77.53559 | map way-1414201039 | courts: 2
+43. pickleball-court-1414201042 | Richmond, VA | 37.57998,-77.53545 | map way-1414201042 | courts: 2
+44. pickleball-court-1414201045 | Richmond, VA | 37.58063,-77.53565 | map way-1414201045 | courts: 2
+45. pickleball-court-1414595630 | Richmond, VA | 37.59425,-77.47065 | map way-1414595630 | courts: 4
+46. pickleball-court-1415171873 | Richmond, VA | 37.5692,-77.42247 | map way-1415171873 | courts: 6
+47. pickleball-court-466521326 | Richmond, VA | 37.57034,-77.53023 | map way-466521326 | courts: 2
+48. pickleball-court-78943279 | Richmond, VA | 37.51894,-77.47421 | map way-78943279 | courts: 7
+49. pickleball-court-1430662796 | Roanoke, VA | 37.27442,-79.91221 | map way-1430662796 | courts: 6
+50. pickleball-court-818595436 | Roanoke, VA | 37.24571,-79.97569 | map way-818595436 | courts: 5
+51. pickleball-court-1443476290 | Roanoke County, VA | 37.24166,-80.00872 | map way-1443476290 | courts: 5
+52. pickleball-court-1341440409 | Rocky Mount, VA | 36.99858,-79.89046 | map way-1341440409 | courts: 2
+53. pickleball-court-1425043195 | Salem, VA | 37.29552,-80.04679 | map way-1425043195 | courts: 6
+54. pickleball-court-1447240942 | Salem, VA | 37.30043,-80.0688 | map way-1447240942 | courts: 2
+55. pickleball-court-1447773001 | Salem, VA | 37.2818,-80.05837 | map way-1447773001 | courts: 2
+56. pickleball-court-1447773004 | Salem, VA | 37.28183,-80.0574 | map way-1447773004 | courts: 10
+57. pickleball-court-1430927459 | Seaford, VA | 37.20603,-76.4411 | map way-1430927459 | courts: 12
+58. pickleball-court-1421851394 | Seven Corners, VA | 38.87425,-77.17113 | map way-1421851394 | courts: 2
+59. pickleball-court-1338350430 | Southern Gateway, VA | 38.35669,-77.4997 | map way-1338350430 | courts: 2
+60. pickleball-court-1307359970 | Stafford County, VA | 38.45422,-77.43084 | map way-1307359970 | courts: 2

@@ -1,0 +1,60 @@
+1. pickleball-court-1247969166 | Madison, WI | 43.09393,-89.2944 | map way-1247969166 | courts: 2
+2. pickleball-court-133909840 | Madison, WI | 43.0622,-89.475 | map way-133909840 | courts: 6
+3. pickleball-court-1361611042 | Madison, WI | 43.0301,-89.28795 | map way-1361611042 | courts: 3
+4. pickleball-court-1456789154 | Madison, WI | 43.04794,-89.35237 | map way-1456789154 | courts: 2
+5. pickleball-court-1246216765 | Mayville, WI | 43.49063,-88.54957 | map way-1246216765 | courts: 3
+6. pickleball-court-1361611044 | McFarland, WI | 43.0301,-89.28765 | map way-1361611044 | courts: 5
+7. pickleball-court-1144577641 | Medford, WI | 45.14152,-90.36343 | map way-1144577641 | courts: 2
+8. pickleball-court-1224656039 | Menasha, WI | 44.22295,-88.39455 | map way-1224656039 | courts: 2
+9. pickleball-court-1394439398 | Menomonee Falls, WI | 43.17592,-88.118 | map way-1394439398 | courts: 2
+10. pickleball-court-549581267 | Menomonee Falls, WI | 43.14285,-88.09172 | map way-549581267 | courts: 8
+11. pickleball-court-1308521274 | Menomonie, WI | 44.90138,-91.91937 | map way-1308521274 | courts: 4
+12. pickleball-court-1308521276 | Menomonie, WI | 44.90155,-91.91926 | map way-1308521276 | courts: 2
+13. pickleball-court-1141863383 | Mequon, WI | 43.21229,-87.94695 | map way-1141863383 | courts: 7
+14. pickleball-court-1219070432 | Mequon, WI | 43.24274,-87.95048 | map way-1219070432 | courts: 2
+15. pickleball-court-1219070435 | Mequon, WI | 43.24305,-87.95036 | map way-1219070435 | courts: 2
+16. pickleball-court-1219044683 | Middleton, WI | 43.11019,-89.48164 | map way-1219044683 | courts: 2
+17. pickleball-court-1141866668 | Milwaukee, WI | 43.0355,-87.99387 | map way-1141866668 | courts: 6
+18. pickleball-court-1144582685 | Milwaukee, WI | 42.99705,-87.96143 | map way-1144582685 | courts: 2
+19. pickleball-court-1147420681 | Milwaukee, WI | 42.97955,-87.87515 | map way-1147420681 | courts: 2
+20. pickleball-court-1206484582 | Milwaukee, WI | 43.14948,-87.9883 | map way-1206484582 | courts: 2
+21. pickleball-court-1206484583 | Milwaukee, WI | 43.14948,-87.98843 | map way-1206484583 | courts: 3
+22. pickleball-court-1456787578 | Monona, WI | 43.0644,-89.34142 | map way-1456787578 | courts: 4
+23. pickleball-court-766035546 | Mount Pleasant, WI | 42.72409,-87.88813 | map way-766035546 | courts: 5
+24. pickleball-court-1141869503 | New Berlin, WI | 42.9519,-88.09059 | map way-1141869503 | courts: 6
+25. pickleball-court-1144579797 | New Berlin, WI | 43.01072,-88.11638 | map way-1144579797 | courts: 3
+26. pickleball-court-1238918787 | New London, WI | 44.3768,-88.74035 | map way-1238918787 | courts: 2
+27. pickleball-court-1413176117 | New Richmond, WI | 45.11463,-92.53185 | map way-1413176117 | courts: 4
+28. pickleball-court-1144245467 | North Fond du Lac, WI | 43.81328,-88.48829 | map way-1144245467 | courts: 3
+29. pickleball-court-1144245470 | North Fond du Lac, WI | 43.81345,-88.48829 | map way-1144245470 | courts: 3
+30. pickleball-court-1224655651 | Oak Creek, WI | 42.89521,-87.92782 | map way-1224655651 | courts: 2
+31. pickleball-court-1422749877 | Oak Creek, WI | 42.87373,-87.8505 | map way-1422749877 | courts: 4
+32. pickleball-court-1448288733 | Oak Creek, WI | 42.90765,-87.90089 | map way-1448288733 | courts: 2
+33. pickleball-court-1144245743 | Oregon, WI | 42.92839,-89.37927 | map way-1144245743 | courts: 6
+34. pickleball-court-1051042978 | Oshkosh, WI | 44.02035,-88.52048 | map way-1051042978 | courts: 2
+35. pickleball-court-1147127726 | Oshkosh, WI | 44.07485,-88.53262 | map way-1147127726 | courts: 3
+36. pickleball-court-1147128214 | Oshkosh, WI | 44.02019,-88.52048 | map way-1147128214 | courts: 2
+37. pickleball-court-1206484650 | Oshkosh, WI | 44.00748,-88.55514 | map way-1206484650 | courts: 4
+38. pickleball-court-1143808633 | Racine, WI | 42.7419,-87.81565 | map way-1143808633 | courts: 2
+39. pickleball-court-1143813689 | Racine, WI | 42.70314,-87.8205 | map way-1143813689 | courts: 4
+40. pickleball-court-1211935656 | Racine, WI | 42.69905,-87.83776 | map way-1211935656 | courts: 4
+41. pickleball-court-375084225 | Racine, WI | 42.7033,-87.82068 | map way-375084225 | courts: 2
+42. pickleball-court-1148631377 | Reedsburg, WI | 43.54408,-89.98546 | map way-1148631377 | courts: 4
+43. pickleball-court-1321437167 | Rhinelander, WI | 45.63173,-89.40821 | map way-1321437167 | courts: 4
+44. pickleball-court-1321437169 | Rhinelander, WI | 45.63173,-89.408 | map way-1321437169 | courts: 4
+45. pickleball-court-181117939 | Richland Center, WI | 43.34601,-90.38795 | map way-181117939 | courts: 6
+46. pickleball-court-1146826868 | River Falls, WI | 44.86003,-92.61323 | map way-1146826868 | courts: 4
+47. pickleball-court-1146826870 | River Falls, WI | 44.85986,-92.61308 | map way-1146826870 | courts: 4
+48. pickleball-court-1144102566 | Sheboygan Falls, WI | 43.72584,-87.80384 | map way-1144102566 | courts: 4
+49. pickleball-court-1147145862 | South Milwaukee, WI | 42.92622,-87.87936 | map way-1147145862 | courts: 2
+50. pickleball-court-1147431330 | Sturgeon Bay, WI | 44.8461,-87.38482 | map way-1147431330 | courts: 7
+51. pickleball-court-435397465 | Suamico, WI | 44.62246,-88.04005 | map way-435397465 | courts: 4
+52. pickleball-court-1422752596 | Sun Prairie, WI | 43.19641,-89.25063 | map way-1422752596 | courts: 2
+53. pickleball-court-1279779303 | Town of Barnes, WI | 46.34621,-91.50234 | map way-1279779303 | courts: 3
+54. pickleball-court-1218918488 | Town of Boulder Junction, WI | 46.10519,-89.64246 | map way-1218918488 | courts: 2
+55. pickleball-court-1215474766 | Town of Egg Harbor, WI | 45.04102,-87.29753 | map way-1215474766 | courts: 2
+56. pickleball-court-1147125181 | Town of Farmington, WI | 44.33614,-89.10774 | map way-1147125181 | courts: 2
+57. pickleball-court-575605317 | Town of Grand Chute, WI | 44.25489,-88.45536 | map way-575605317 | courts: 6
+58. pickleball-court-1180134448 | Town of Lafayette, WI | 44.9259,-91.27347 | map way-1180134448 | courts: 3
+59. pickleball-court-1442450902 | Town of Plum Lake, WI | 45.99294,-89.53103 | map way-1442450902 | courts: 2
+60. pickleball-court-1448288308 | Town of Seymour, WI | 44.83006,-91.39695 | map way-1448288308 | courts: 2

@@ -1,0 +1,60 @@
+1. pickleball-court-260391582 | Clive, IA | 41.60923,-93.83044 | map way-260391582 | courts: 5
+2. pickleball-court-1422761237 | Council Bluffs, IA | 41.26035,-95.87586 | map way-1422761237 | courts: 5
+3. pickleball-court-1219059511 | Cresco, IA | 43.36601,-92.11669 | map way-1219059511 | courts: 4
+4. pickleball-court-1221447343 | Dakota Dunes, IA | 42.4856,-96.49012 | map way-1221447343 | courts: 2
+5. pickleball-court-798021675 | Davenport, IA | 41.55354,-90.60439 | map way-798021675 | courts: 8
+6. pickleball-court-575773575 | Dubuque, IA | 42.50152,-90.70553 | map way-575773575 | courts: 2
+7. pickleball-court-860793428 | Dubuque, IA | 42.5013,-90.70569 | map way-860793428 | courts: 4
+8. pickleball-court-860793442 | Dubuque, IA | 42.5219,-90.70163 | map way-860793442 | courts: 8
+9. pickleball-court-1247963366 | Fairfield, IA | 41.01581,-91.97478 | map way-1247963366 | courts: 2
+10. pickleball-court-1247963368 | Fairfield, IA | 41.01581,-91.97498 | map way-1247963368 | courts: 2
+11. pickleball-court-908876615 | Forest City, IA | 43.26159,-93.64573 | map way-908876615 | courts: 3
+12. pickleball-court-1141856187 | Hampton, IA | 42.74665,-93.20961 | map way-1141856187 | courts: 2
+13. pickleball-court-853864436 | Iowa City, IA | 41.64402,-91.49702 | map way-853864436 | courts: 8
+14. pickleball-court-1215475539 | Kalona, IA | 41.48453,-91.69727 | map way-1215475539 | courts: 4
+15. pickleball-court-1355231836 | Lake Park, IA | 43.4471,-95.32505 | map way-1355231836 | courts: 2
+16. pickleball-court-860087075 | Le Mars, IA | 42.8011,-96.15326 | map way-860087075 | courts: 4
+17. pickleball-court-235402273 | Manchester, IA | 42.48826,-91.45965 | map way-235402273 | courts: 2
+18. pickleball-court-1068028448 | Marshalltown, IA | 42.03129,-92.90791 | map way-1068028448 | courts: 2
+19. pickleball-court-1279779607 | Monroe, IA | 41.52519,-93.10254 | map way-1279779607 | courts: 2
+20. pickleball-court-1050341749 | Omaha, IA | 41.31433,-95.95423 | map way-1050341749 | courts: 2
+21. pickleball-court-1133889953 | Orange City, IA | 43.00162,-96.06841 | map way-1133889953 | courts: 4
+22. pickleball-court-804292176 | Scott County, IA | 41.66356,-90.58274 | map way-804292176 | courts: 6
+23. pickleball-court-851910233 | Sibley, IA | 43.40303,-95.74517 | map way-851910233 | courts: 2
+24. pickleball-court-1354992695 | Spirit Lake, IA | 43.41576,-95.09809 | map way-1354992695 | courts: 2
+25. pickleball-court-1354992696 | Spirit Lake, IA | 43.41575,-95.09796 | map way-1354992696 | courts: 2
+26. pickleball-court-1321580515 | Waterloo, IA | 42.45953,-92.38446 | map way-1321580515 | courts: 2
+27. pickleball-court-779737709 | Waukee, IA | 41.6232,-93.86161 | map way-779737709 | courts: 3
+28. pickleball-court-1173569102 | West Des Moines, IA | 41.56995,-93.82575 | map way-1173569102 | courts: 3
+29. pickleball-court-1173569103 | West Des Moines, IA | 41.56995,-93.82609 | map way-1173569103 | courts: 5
+30. pickleball-court-1074392532 | Boise, ID | 43.64465,-116.24761 | map way-1074392532 | courts: 7
+31. pickleball-court-1453089688 | Boise, ID | 43.65579,-116.23067 | map way-1453089688 | courts: 6
+32. pickleball-court-1453089692 | Boise, ID | 43.65579,-116.2303 | map way-1453089692 | courts: 2
+33. pickleball-court-737131344 | Boise, ID | 43.58677,-116.19986 | map way-737131344 | courts: 4
+34. pickleball-court-968923149 | Boise, ID | 43.60751,-116.21935 | map way-968923149 | courts: 4
+35. pickleball-court-1321727151 | Bonner County, ID | 48.01018,-116.99182 | map way-1321727151 | courts: 6
+36. pickleball-court-934913116 | Canyon County, ID | 43.58035,-116.63413 | map way-934913116 | courts: 6
+37. pickleball-court-1283358977 | Coeur d'Alene, ID | 47.71623,-116.83114 | map way-1283358977 | courts: 6
+38. pickleball-court-1283359024 | Coeur d'Alene, ID | 47.67741,-116.79051 | map way-1283359024 | courts: 4
+39. pickleball-court-1137494357 | Fruitland, ID | 44.02279,-116.91312 | map way-1137494357 | courts: 2
+40. pickleball-court-1255466529 | Garden City, ID | 43.66003,-116.27239 | map way-1255466529 | courts: 6
+41. pickleball-court-1255466533 | Garden City, ID | 43.65992,-116.27257 | map way-1255466533 | courts: 2
+42. pickleball-court-1437034713 | Idaho Falls, ID | 43.51098,-111.98877 | map way-1437034713 | courts: 5
+43. pickleball-court-1239182844 | Kuna, ID | 43.49779,-116.32723 | map way-1239182844 | courts: 2
+44. pickleball-court-1239182846 | Kuna, ID | 43.49767,-116.32746 | map way-1239182846 | courts: 2
+45. pickleball-court-1251495741 | Kuna, ID | 43.48554,-116.38493 | map way-1251495741 | courts: 4
+46. pickleball-court-319418518 | McCall, ID | 44.91324,-116.12175 | map way-319418518 | courts: 2
+47. pickleball-court-1170400215 | Meridian, ID | 43.62597,-116.34888 | map way-1170400215 | courts: 4
+48. pickleball-court-1218080432 | Meridian, ID | 43.54394,-116.36858 | map way-1218080432 | courts: 6
+49. pickleball-court-1345286262 | Meridian, ID | 43.66085,-116.44108 | map way-1345286262 | courts: 2
+50. pickleball-court-856582074 | Meridian, ID | 43.63461,-116.39653 | map way-856582074 | courts: 1
+51. pickleball-court-1232536057 | Nampa, ID | 43.5606,-116.56849 | map way-1232536057 | courts: 3
+52. pickleball-court-1232536058 | Nampa, ID | 43.5606,-116.56836 | map way-1232536058 | courts: 5
+53. pickleball-court-1443854719 | Parma, ID | 43.78935,-116.93598 | map way-1443854719 | courts: 2
+54. pickleball-court-1443854720 | Parma, ID | 43.78935,-116.93587 | map way-1443854720 | courts: 4
+55. pickleball-court-1255697769 | Post Falls, ID | 47.72758,-116.94781 | map way-1255697769 | courts: 2
+56. pickleball-court-1256661853 | Post Falls, ID | 47.73561,-116.97546 | map way-1256661853 | courts: 3
+57. pickleball-court-1357698797 | Rathdrum, ID | 47.80574,-116.89907 | map way-1357698797 | courts: 2
+58. pickleball-court-1378573212 | Sandpoint, ID | 48.27238,-116.57648 | map way-1378573212 | courts: 2
+59. pickleball-court-1210621939 | Sun Valley, ID | 43.67797,-114.33209 | map way-1210621939 | courts: 3
+60. pickleball-court-237570846 | Sun Valley, ID | 43.67783,-114.33245 | map way-237570846 | courts: 5

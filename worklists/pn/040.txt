@@ -1,0 +1,60 @@
+1. pickleball-court-64847764 | Lavallette, NJ | 39.97266,-74.07278 | map way-64847764 | courts: 8
+2. pickleball-court-1446193419 | Little Falls, NJ | 40.88656,-74.2205 | map way-1446193419 | courts: 4
+3. pickleball-court-1289379187 | Long Beach Township, NJ | 39.73002,-74.12497 | map way-1289379187 | courts: 2
+4. pickleball-court-1117686959 | Lower Township, NJ | 38.9559,-74.90342 | map way-1117686959 | courts: 2
+5. pickleball-court-1135345752 | Manchester Township, NJ | 40.00671,-74.28221 | map way-1135345752 | courts: 2
+6. pickleball-court-995717810 | Manchester Township, NJ | 40.027,-74.30346 | map way-995717810 | courts: 4
+7. pickleball-court-953984268 | Maplewood, NJ | 40.73178,-74.27134 | map way-953984268 | courts: 2
+8. pickleball-court-1329507060 | Middle Township, NJ | 39.03988,-74.86189 | map way-1329507060 | courts: 2
+9. pickleball-court-1329507061 | Middle Township, NJ | 39.03974,-74.86199 | map way-1329507061 | courts: 2
+10. pickleball-court-969448889 | Middletown Township, NJ | 40.33015,-74.1359 | map way-969448889 | courts: 2
+11. pickleball-court-890859489 | Monmouth Beach, NJ | 40.33357,-73.97407 | map way-890859489 | courts: 4
+12. pickleball-court-990065484 | Monroe Township, NJ | 40.34343,-74.46076 | map way-990065484 | courts: 3
+13. pickleball-court-1155720819 | Montgomery Township, NJ | 40.40992,-74.65816 | map way-1155720819 | courts: 4
+14. pickleball-court-395701605 | Montville Township, NJ | 40.89717,-74.36309 | map way-395701605 | courts: 3
+15. pickleball-court-80914961 | Mount Arlington, NJ | 40.92519,-74.63808 | map way-80914961 | courts: 2
+16. pickleball-court-1325479359 | Mount Olive, NJ | 40.83186,-74.69738 | map way-1325479359 | courts: 2
+17. pickleball-court-972607522 | Neptune Township, NJ | 40.19778,-74.02066 | map way-972607522 | courts: 4
+18. pickleball-court-1422114163 | Newark, NJ | 40.77984,-74.17351 | map way-1422114163 | courts: 4
+19. pickleball-court-479816091 | North Arlington, NJ | 40.8005,-74.13634 | map way-479816091 | courts: 2
+20. pickleball-court-1081629759 | Ocean Gate, NJ | 39.92553,-74.13498 | map way-1081629759 | courts: 3
+21. pickleball-court-947857349 | Ocean Township, NJ | 39.80813,-74.18474 | map way-947857349 | courts: 4
+22. pickleball-court-1220057777 | Old Bridge Township, NJ | 40.41356,-74.33546 | map way-1220057777 | courts: 5
+23. pickleball-court-1356801393 | Old Bridge Township, NJ | 40.40135,-74.27127 | map way-1356801393 | courts: 4
+24. pickleball-court-1108588741 | Piscataway Township, NJ | 40.55095,-74.50279 | map way-1108588741 | courts: 2
+25. pickleball-court-995878075 | Rahway, NJ | 40.62143,-74.28704 | map way-995878075 | courts: 2
+26. pickleball-court-1322412319 | Raritan Township, NJ | 40.51608,-74.83129 | map way-1322412319 | courts: 4
+27. pickleball-court-1281911662 | Red Bank, NJ | 40.3444,-74.0693 | map way-1281911662 | courts: 6
+28. pickleball-court-1433180243 | Ridgefield Park, NJ | 40.86021,-74.00984 | map way-1433180243 | courts: 6
+29. pickleball-court-1433692136 | Ridgewood, NJ | 40.98463,-74.0854 | map way-1433692136 | courts: 4
+30. pickleball-court-1430648555 | River Vale, NJ | 41.00702,-74.01545 | map way-1430648555 | courts: 2
+31. pickleball-court-1148356141 | Rockaway Township, NJ | 40.91019,-74.54232 | map way-1148356141 | courts: 4
+32. pickleball-court-1392846385 | Ship Bottom, NJ | 39.65309,-74.17821 | map way-1392846385 | courts: 2
+33. pickleball-court-1382995682 | Short Hills, NJ | 40.73566,-74.35658 | map way-1382995682 | courts: 2
+34. pickleball-court-1382995684 | Short Hills, NJ | 40.73548,-74.35656 | map way-1382995684 | courts: 2
+35. pickleball-court-1218777474 | Somerville, NJ | 40.56528,-74.60569 | map way-1218777474 | courts: 2
+36. pickleball-court-840389631 | Stone Harbor, NJ | 39.06186,-74.75009 | map way-840389631 | courts: 10
+37. pickleball-court-1338755835 | Toms River, NJ | 39.95596,-74.07277 | map way-1338755835 | courts: 3
+38. pickleball-court-1430092122 | Ventnor City, NJ | 39.3401,-74.47281 | map way-1430092122 | courts: 2
+39. pickleball-court-1235398685 | West Orange, NJ | 40.81572,-74.24241 | map way-1235398685 | courts: 3
+40. pickleball-court-1443064068 | West Orange, NJ | 40.77389,-74.28132 | map way-1443064068 | courts: 8
+41. pickleball-court-945261648 | West Windsor, NJ | 40.30446,-74.6089 | map way-945261648 | courts: 2
+42. pickleball-court-1207322862 | Weymouth Township, NJ | 39.43489,-74.75566 | map way-1207322862 | courts: 4
+43. pickleball-court-1431883184 | Artesia, NM | 32.82589,-104.43934 | map way-1431883184 | courts: 5
+44. pickleball-court-1410470766 | Aztec, NM | 36.8231,-108.00649 | map way-1410470766 | courts: 2
+45. pickleball-court-867918131 | Bernalillo County, NM | 35.06466,-106.52613 | map way-867918131 | courts: 18
+46. pickleball-court-1443065751 | Carlsbad, NM | 32.42591,-104.22086 | map way-1443065751 | courts: 4
+47. pickleball-court-1320907305 | Las Campanas, NM | 35.71505,-106.05529 | map way-1320907305 | courts: 4
+48. pickleball-court-192685388 | Santa Fe, NM | 35.69647,-105.93625 | map way-192685388 | courts: 2
+49. pickleball-court-192685389 | Santa Fe, NM | 35.69642,-105.93602 | map way-192685389 | courts: 4
+50. pickleball-court-708348549 | Santa Fe, NM | 35.66082,-105.92952 | map way-708348549 | courts: 2
+51. pickleball-court-1448527950 | Carson City, NV | 39.16841,-119.75892 | map way-1448527950 | courts: 5
+52. pickleball-court-1448527954 | Carson City, NV | 39.16857,-119.75863 | map way-1448527954 | courts: 3
+53. pickleball-court-1379329972 | Clark County, NV | 35.99557,-115.19847 | map way-1379329972 | courts: 2
+54. pickleball-court-1443438633 | Clark County, NV | 36.05839,-115.10174 | map way-1443438633 | courts: 2
+55. pickleball-court-1447183722 | Clark County, NV | 36.06959,-115.11691 | map way-1447183722 | courts: 19
+56. pickleball-court-1447183742 | Clark County, NV | 36.0694,-115.11613 | map way-1447183742 | courts: 4
+57. pickleball-court-456222524 | Clark County, NV | 36.10899,-115.32095 | map way-456222524 | courts: 2
+58. pickleball-court-13195688950 | Henderson, NV | 36.07383,-115.07535 | map node-13195688950 | courts: 1
+59. pickleball-court-13293572451 | Henderson, NV | 35.96763,-115.08112 | map node-13293572451 | courts: 2
+60. pickleball-court-13293572453 | Henderson, NV | 35.96747,-115.08105 | map node-13293572453 | courts: 2

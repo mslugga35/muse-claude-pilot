@@ -1,0 +1,60 @@
+1. pickleball-court-1271292484 | Spokane Valley, WA | 47.6462,-117.18972 | map way-1271292484 | courts: none
+2. pickleball-court-1446821957 | Spokane Valley, WA | 47.64985,-117.30469 | map way-1446821957 | courts: none
+3. pickleball-court-1297705866 | Sumner, WA | 47.19514,-122.24181 | map way-1297705866 | courts: none
+4. pickleball-court-1096326799 | Tacoma, WA | 47.26739,-122.45739 | map way-1096326799 | courts: none
+5. pickleball-court-1147518762 | Tacoma, WA | 47.2504,-122.53773 | map way-1147518762 | courts: none
+6. pickleball-court-1147518773 | Tacoma, WA | 47.24476,-122.54122 | map way-1147518773 | courts: none
+7. pickleball-court-1275774615 | Tacoma, WA | 47.28889,-122.4027 | map way-1275774615 | courts: none
+8. pickleball-court-1446513918 | Tacoma, WA | 47.24813,-122.53498 | map way-1446513918 | courts: none
+9. pickleball-court-1029905429 | Thatcher, WA | 48.53762,-122.80894 | map way-1029905429 | courts: none
+10. pickleball-court-1447173381 | Thurston County, WA | 47.07366,-122.97183 | map way-1447173381 | courts: none
+11. pickleball-court-472274575 | Thurston County, WA | 46.81296,-123.11164 | map way-472274575 | courts: none
+12. pickleball-court-623370715 | Thurston County, WA | 47.11357,-122.93644 | map way-623370715 | courts: none
+13. pickleball-court-628955359 | Thurston County, WA | 47.05245,-122.96657 | map way-628955359 | courts: none
+14. pickleball-court-629856603 | Thurston County, WA | 47.03513,-122.95747 | map way-629856603 | courts: none
+15. pickleball-court-635890721 | Thurston County, WA | 47.00566,-122.87447 | map way-635890721 | courts: none
+16. pickleball-court-635795557 | Tumwater, WA | 47.00328,-122.88405 | map way-635795557 | courts: none
+17. pickleball-court-1025768667 | Union Hill-Novelty Hill, WA | 47.67045,-122.06078 | map way-1025768667 | courts: none
+18. pickleball-court-1446528211 | University Place, WA | 47.21417,-122.56287 | map way-1446528211 | courts: none
+19. pickleball-court-1109900041 | Vancouver, WA | 45.6229,-122.6056 | map way-1109900041 | courts: none
+20. pickleball-court-1209280911 | Vancouver, WA | 45.66988,-122.64214 | map way-1209280911 | courts: none
+21. pickleball-court-1353997680 | Vancouver, WA | 45.61174,-122.57199 | map way-1353997680 | courts: none
+22. pickleball-court-1385670722 | Vancouver, WA | 45.67634,-122.59701 | map way-1385670722 | courts: none
+23. pickleball-court-1385670723 | Vancouver, WA | 45.67618,-122.59709 | map way-1385670723 | courts: none
+24. pickleball-court-180633491 | Victoria, WA | 48.41476,-123.36311 | map way-180633491 | courts: none
+25. pickleball-court-712564713 | Victoria, WA | 48.42807,-123.354 | map way-712564713 | courts: none
+26. pickleball-court-1176356481 | Walla Walla, WA | 46.05269,-118.32032 | map way-1176356481 | courts: none
+27. pickleball-court-1446827855 | Walla Walla, WA | 46.06714,-118.31569 | map way-1446827855 | courts: none
+28. pickleball-court-1446404411 | Waller, WA | 47.19,-122.37334 | map way-1446404411 | courts: none
+29. pickleball-court-1446404425 | Waller, WA | 47.19088,-122.37474 | map way-1446404425 | courts: none
+30. pickleball-court-1446531666 | Waller, WA | 47.20104,-122.36878 | map way-1446531666 | courts: none
+31. pickleball-court-1446531667 | Waller, WA | 47.19915,-122.36472 | map way-1446531667 | courts: none
+32. pickleball-court-1446531668 | Waller, WA | 47.20381,-122.36347 | map way-1446531668 | courts: none
+33. pickleball-court-1446531669 | Waller, WA | 47.20689,-122.36332 | map way-1446531669 | courts: none
+34. pickleball-court-1446546909 | Waller, WA | 47.20383,-122.38563 | map way-1446546909 | courts: none
+35. pickleball-court-1102695804 | Washougal, WA | 45.58345,-122.34219 | map way-1102695804 | courts: none
+36. pickleball-court-1446826160 | Wenatchee, WA | 47.41737,-120.3105 | map way-1446826160 | courts: none
+37. pickleball-court-1446827352 | Wenatchee, WA | 47.43082,-120.34004 | map way-1446827352 | courts: none
+38. pickleball-court-1446827353 | Wenatchee, WA | 47.43082,-120.33982 | map way-1446827353 | courts: none
+39. pickleball-court-1311911612 | West Richland, WA | 46.29681,-119.36174 | map way-1311911612 | courts: none
+40. pickleball-court-492275438 | Westport, WA | 46.89403,-124.10074 | map way-492275438 | courts: none
+41. pickleball-court-1374830405 | Whatcom County, WA | 48.89932,-121.92088 | map way-1374830405 | courts: none
+42. pickleball-court-1453800726 | Whatcom County, WA | 48.90535,-122.7545 | map way-1453800726 | courts: none
+43. pickleball-court-1150106258 | Yakima, WA | 46.575,-120.54375 | map way-1150106258 | courts: none
+44. pickleball-court-1413073570 | Yakima, WA | 46.59457,-120.53641 | map way-1413073570 | courts: none
+45. pickleball-court-1447059496 | Yakima, WA | 46.58007,-120.57377 | map way-1447059496 | courts: none
+46. pickleball-courts-999735061 | , WI | 44.30001,-88.47629 | map way-999735061 | courts: none
+47. pickleball-court-1147430697 | Algoma, WI | 44.59834,-87.4461 | map way-1147430697 | courts: none
+48. pickleball-court-1146827377 | Amery, WI | 45.30946,-92.36677 | map way-1146827377 | courts: none
+49. pickleball-court-1303893346 | Belgium, WI | 43.5004,-87.85139 | map way-1303893346 | courts: none
+50. pickleball-court-1381560818 | Brookfield, WI | 43.07814,-88.13747 | map way-1381560818 | courts: none
+51. pickleball-court-1141865562 | Brown Deer, WI | 43.1547,-87.96553 | map way-1141865562 | courts: none
+52. pickleball-court-1443749498 | Clayton, WI | 45.3306,-92.17487 | map way-1443749498 | courts: none
+53. pickleball-court-1147138620 | De Pere, WI | 44.44736,-88.05303 | map way-1147138620 | courts: none
+54. pickleball-court-1147138621 | De Pere, WI | 44.44753,-88.05303 | map way-1147138621 | courts: none
+55. pickleball-court-1124995656 | Deerfield, WI | 43.05348,-89.07096 | map way-1124995656 | courts: none
+56. pickleball-court-1267188510 | Eau Claire, WI | 44.75834,-91.41318 | map way-1267188510 | courts: none
+57. pickleball-court-485236452 | Eau Claire, WI | 44.82355,-91.48886 | map way-485236452 | courts: none
+58. pickleball-court-1224655605 | Franklin, WI | 42.91598,-88.05821 | map way-1224655605 | courts: none
+59. pickleball-court-341823920 | Franklin, WI | 42.90067,-88.02291 | map way-341823920 | courts: none
+60. pickleball-court-1141868458 | Greendale, WI | 42.93262,-87.99928 | map way-1141868458 | courts: none

@@ -1,0 +1,60 @@
+1. pickleball-court-1423601733 | Cathedral City, CA | 33.80725,-116.4518 | map way-1423601733 | courts: 5
+2. pickleball-court-580965800 | Cathedral City, CA | 33.8404,-116.47745 | map way-580965800 | courts: 6
+3. pickleball-court-1442052507 | Cerritos, CA | 33.84856,-118.05786 | map way-1442052507 | courts: 10
+4. pickleball-court-1414521260 | Chico, CA | 39.75996,-121.80943 | map way-1414521260 | courts: 8
+5. pickleball-court-1431650724 | Chico, CA | 39.72933,-121.79128 | map way-1431650724 | courts: 3
+6. pickleball-court-1414516153 | Chula Vista, CA | 32.66002,-116.96928 | map way-1414516153 | courts: 8
+7. pickleball-court-1355996378 | Citrus Heights, CA | 38.66548,-121.28557 | map way-1355996378 | courts: 3
+8. pickleball-court-1420420726 | Citrus Heights, CA | 38.70792,-121.29202 | map way-1420420726 | courts: 9
+9. pickleball-court-1420420730 | Citrus Heights, CA | 38.70792,-121.29155 | map way-1420420730 | courts: 3
+10. pickleball-court-1223636650 | Claremont, CA | 34.11499,-117.6992 | map way-1223636650 | courts: 4
+11. pickleball-court-1223636662 | Claremont, CA | 34.11542,-117.69988 | map way-1223636662 | courts: 2
+12. pickleball-court-305804470 | Claremont, CA | 34.11484,-117.6992 | map way-305804470 | courts: 4
+13. pickleball-court-1423266831 | Concord, CA | 37.9514,-121.98739 | map way-1423266831 | courts: 6
+14. pickleball-court-1422144852 | Cool, CA | 38.90214,-120.99578 | map way-1422144852 | courts: 4
+15. pickleball-court-1436484177 | Corona, CA | 33.88243,-117.66522 | map way-1436484177 | courts: 2
+16. pickleball-court-1441724148 | Corona, CA | 33.85736,-117.60507 | map way-1441724148 | courts: 10
+17. pickleball-court-1131309830 | Coronado, CA | 32.69376,-117.16654 | map way-1131309830 | courts: 10
+18. pickleball-court-1276162908 | Costa Mesa, CA | 33.683,-117.87855 | map way-1276162908 | courts: 4
+19. pickleball-court-1412296927 | Costa Mesa, CA | 33.67959,-117.93725 | map way-1412296927 | courts: 3
+20. pickleball-court-1412296932 | Costa Mesa, CA | 33.6802,-117.93718 | map way-1412296932 | courts: 3
+21. pickleball-court-1369833477 | Cupertino, CA | 37.31058,-122.05281 | map way-1369833477 | courts: 4
+22. pickleball-court-1369833483 | Cupertino, CA | 37.31118,-122.05254 | map way-1369833483 | courts: 2
+23. pickleball-court-1223568723 | Cypress, CA | 33.80886,-118.05187 | map way-1223568723 | courts: 2
+24. pickleball-court-1412292185 | Cypress, CA | 33.82532,-118.02208 | map way-1412292185 | courts: 7
+25. pickleball-court-1412292188 | Cypress, CA | 33.82517,-118.02199 | map way-1412292188 | courts: 7
+26. pickleball-court-1412292199 | Cypress, CA | 33.82517,-118.02139 | map way-1412292199 | courts: 2
+27. pickleball-court-1157278272 | Dana Point, CA | 33.47553,-117.71309 | map way-1157278272 | courts: 4
+28. pickleball-court-842882054 | Davis, CA | 38.53974,-121.7214 | map way-842882054 | courts: 2
+29. pickleball-court-842882055 | Davis, CA | 38.53974,-121.72131 | map way-842882055 | courts: 2
+30. pickleball-court-189986770 | Desert Palms, CA | 33.77369,-116.29304 | map way-189986770 | courts: 4
+31. pickleball-court-1226026778 | Discovery Bay, CA | 37.90297,-121.6004 | map way-1226026778 | courts: 6
+32. pickleball-court-1391264433 | Dixon, CA | 38.44125,-121.85164 | map way-1391264433 | courts: 2
+33. pickleball-court-1391264435 | Dixon, CA | 38.44088,-121.85164 | map way-1391264435 | courts: 2
+34. pickleball-court-1423540162 | East Palo Alto, CA | 37.47327,-122.14479 | map way-1423540162 | courts: 4
+35. pickleball-court-1358210814 | El Segundo, CA | 33.91569,-118.39146 | map way-1358210814 | courts: 2
+36. pickleball-court-1422320565 | Elders Corner, CA | 38.95346,-121.10716 | map way-1422320565 | courts: 6
+37. pickleball-court-1044571832 | Elk Grove, CA | 38.39376,-121.40805 | map way-1044571832 | courts: 6
+38. pickleball-court-1264368811 | Encinitas, CA | 33.04389,-117.19241 | map way-1264368811 | courts: 2
+39. pickleball-court-1421480065 | Encinitas, CA | 33.04506,-117.24173 | map way-1421480065 | courts: 2
+40. pickleball-court-1423808754 | Encinitas, CA | 33.03507,-117.27378 | map way-1423808754 | courts: 3
+41. pickleball-court-1423808756 | Encinitas, CA | 33.03507,-117.27345 | map way-1423808756 | courts: 9
+42. pickleball-court-1423808760 | Encinitas, CA | 33.0354,-117.2738 | map way-1423808760 | courts: 8
+43. pickleball-court-1006617335 | Escondido, CA | 33.08263,-117.08364 | map way-1006617335 | courts: 2
+44. pickleball-court-1412899395 | Fairbanks Ranch, CA | 32.9903,-117.18825 | map way-1412899395 | courts: 4
+45. pickleball-court-953140653 | Fairbanks Ranch, CA | 32.97748,-117.19379 | map way-953140653 | courts: 4
+46. pickleball-court-1422542099 | Folsom, CA | 38.66807,-121.16282 | map way-1422542099 | courts: 2
+47. pickleball-court-1422542101 | Folsom, CA | 38.66789,-121.16273 | map way-1422542101 | courts: 2
+48. pickleball-court-1115292312 | Fontana, CA | 34.15338,-117.44256 | map way-1115292312 | courts: 2
+49. pickleball-court-922352180 | Fontana, CA | 34.11646,-117.417 | map way-922352180 | courts: 6
+50. pickleball-court-922352181 | Fontana, CA | 34.11646,-117.4169 | map way-922352181 | courts: 6
+51. pickleball-court-1423312992 | Foster City, CA | 37.54645,-122.26862 | map way-1423312992 | courts: 2
+52. pickleball-court-963507843 | Fountain Valley, CA | 33.72745,-117.95418 | map way-963507843 | courts: 4
+53. pickleball-court-1375995598 | Fremont, CA | 37.52844,-121.96593 | map way-1375995598 | courts: 2
+54. pickleball-court-1375995600 | Fremont, CA | 37.52846,-121.96576 | map way-1375995600 | courts: 2
+55. pickleball-court-1375995602 | Fremont, CA | 37.52848,-121.96558 | map way-1375995602 | courts: 5
+56. pickleball-court-1085252300 | Garden Grove, CA | 33.78265,-118.01299 | map way-1085252300 | courts: 3
+57. pickleball-court-1419965948 | Goleta, CA | 34.45249,-119.82411 | map way-1419965948 | courts: 4
+58. pickleball-court-1419966156 | Goleta, CA | 34.45019,-119.8156 | map way-1419966156 | courts: 4
+59. pickleball-court-1279861098 | Greenacres, CA | 35.37786,-119.10681 | map way-1279861098 | courts: 6
+60. pickleball-court-1279861100 | Greenacres, CA | 35.37786,-119.1067 | map way-1279861100 | courts: 2

@@ -1,0 +1,60 @@
+1. pickleball-court-1246122446 | Cary, NC | 35.80354,-78.78578 | map way-1246122446 | courts: none
+2. pickleball-court-1252079944 | Cary, NC | 35.82968,-78.91435 | map way-1252079944 | courts: none
+3. pickleball-court-1257514122 | Cary, NC | 35.82731,-78.89937 | map way-1257514122 | courts: none
+4. pickleball-court-1257514123 | Cary, NC | 35.82717,-78.89979 | map way-1257514123 | courts: none
+5. pickleball-court-215291951 | Cary, NC | 35.77513,-78.85983 | map way-215291951 | courts: none
+6. pickleball-court-1442978567 | Caswell Beach, NC | 33.90916,-78.06368 | map way-1442978567 | courts: none
+7. pickleball-court-1066282167 | Catawba Colony, NC | 35.22697,-80.99447 | map way-1066282167 | courts: none
+8. pickleball-court-1069998313 | Catawba County, NC | 35.59897,-81.02925 | map way-1069998313 | courts: none
+9. pickleball-court-1303155404 | Chapel Hill, NC | 35.93402,-79.01432 | map way-1303155404 | courts: none
+10. pickleball-court-1447176562 | Chapel Hill, NC | 35.92167,-79.00744 | map way-1447176562 | courts: none
+11. pickleball-court-251721102 | Chapel Hill, NC | 35.9011,-79.04317 | map way-251721102 | courts: none
+12. pickleball-court-1126800863 | Charlotte, NC | 35.14645,-80.78522 | map way-1126800863 | courts: none
+13. pickleball-court-120522553 | Charlotte, NC | 35.23016,-80.79394 | map way-120522553 | courts: none
+14. pickleball-court-120522568 | Charlotte, NC | 35.22982,-80.79404 | map way-120522568 | courts: none
+15. pickleball-court-1249366923 | Charlotte, NC | 35.24351,-80.81176 | map way-1249366923 | courts: none
+16. pickleball-court-1285451301 | Charlotte, NC | 35.17928,-80.81305 | map way-1285451301 | courts: none
+17. pickleball-court-1320747526 | Charlotte, NC | 35.16683,-80.82572 | map way-1320747526 | courts: none
+18. pickleball-court-1356376382 | Charlotte, NC | 35.09441,-80.80732 | map way-1356376382 | courts: none
+19. pickleball-court-1356376383 | Charlotte, NC | 35.09454,-80.80735 | map way-1356376383 | courts: none
+20. pickleball-court-1377491973 | Charlotte, NC | 35.11417,-80.84612 | map way-1377491973 | courts: none
+21. pickleball-court-1395034857 | Charlotte, NC | 35.06711,-80.84859 | map way-1395034857 | courts: none
+22. pickleball-court-1418531730 | Charlotte, NC | 35.13402,-80.86526 | map way-1418531730 | courts: none
+23. pickleball-court-1426124196 | Charlotte, NC | 35.3746,-80.78399 | map way-1426124196 | courts: none
+24. pickleball-court-1450374711 | Charlotte, NC | 35.1438,-80.87759 | map way-1450374711 | courts: none
+25. pickleball-court-709066880 | Concord, NC | 35.39953,-80.55848 | map way-709066880 | courts: none
+26. pickleball-court-1447067184 | Conover, NC | 35.70005,-81.21844 | map way-1447067184 | courts: none
+27. pickleball-court-1447067185 | Conover, NC | 35.69994,-81.21829 | map way-1447067185 | courts: none
+28. pickleball-court-1419915898 | Corolla, NC | 36.34523,-75.8211 | map way-1419915898 | courts: none
+29. pickleball-court-1086566458 | Craven County, NC | 35.07237,-76.97087 | map way-1086566458 | courts: none
+30. pickleball-court-1208651788 | Craven County, NC | 34.87695,-76.75777 | map way-1208651788 | courts: none
+31. pickleball-court-1359250311 | Craven County, NC | 35.06244,-77.03897 | map way-1359250311 | courts: none
+32. pickleball-court-1327140293 | Deerwoods Estates, NC | 35.20796,-82.73786 | map way-1327140293 | courts: none
+33. pickleball-court-1331113982 | Duck, NC | 36.1883,-75.75974 | map way-1331113982 | courts: none
+34. pickleball-court-1285006397 | Durham, NC | 36.01394,-78.89228 | map way-1285006397 | courts: none
+35. pickleball-court-1324828188 | Durham, NC | 35.94359,-78.85377 | map way-1324828188 | courts: none
+36. pickleball-court-889390889 | Durham, NC | 35.89991,-78.82873 | map way-889390889 | courts: none
+37. pickleball-court-1445451677 | Elon, NC | 36.08979,-79.52009 | map way-1445451677 | courts: none
+38. pickleball-court-1445451678 | Elon, NC | 36.08995,-79.52012 | map way-1445451678 | courts: none
+39. pickleball-court-882564602 | Fayetteville, NC | 35.08347,-78.95597 | map way-882564602 | courts: none
+40. pickleball-court-1327254700 | Flat Rock, NC | 35.25397,-82.45107 | map way-1327254700 | courts: none
+41. pickleball-court-1356860293 | Four Oaks, NC | 35.45188,-78.38786 | map way-1356860293 | courts: none
+42. pickleball-court-1356860294 | Four Oaks, NC | 35.45189,-78.38777 | map way-1356860294 | courts: none
+43. pickleball-court-282086761 | Greensboro, NC | 36.09486,-79.88605 | map way-282086761 | courts: none
+44. pickleball-court-1325284799 | Guilford County, NC | 36.23576,-79.83334 | map way-1325284799 | courts: none
+45. pickleball-court-1258701504 | Hayesville, NC | 35.04679,-83.81113 | map way-1258701504 | courts: none
+46. pickleball-court-1301657839 | Henderson County, NC | 35.18821,-82.47621 | map way-1301657839 | courts: none
+47. pickleball-court-1301659347 | Henderson County, NC | 35.18821,-82.47621 | map way-1301659347 | courts: none
+48. pickleball-court-1423333607 | Holden Beach, NC | 33.91371,-78.28731 | map way-1423333607 | courts: none
+49. pickleball-court-1423333608 | Holden Beach, NC | 33.91355,-78.28729 | map way-1423333608 | courts: none
+50. pickleball-court-894079896 | Leland, NC | 34.16909,-78.01787 | map way-894079896 | courts: none
+51. pickleball-court-1356849578 | Louisburg, NC | 36.09919,-78.29928 | map way-1356849578 | courts: none
+52. pickleball-court-1118409613 | Macon County, NC | 35.06766,-83.18081 | map way-1118409613 | courts: none
+53. pickleball-court-431093454 | Mebane, NC | 36.09411,-79.2713 | map way-431093454 | courts: none
+54. pickleball-court-1144117200 | Mecklenburg County, NC | 35.14308,-81.00722 | map way-1144117200 | courts: none
+55. pickleball-court-1447175647 | New Hanover County, NC | 34.28547,-77.77576 | map way-1447175647 | courts: none
+56. pickleball-court-1447175648 | New Hanover County, NC | 34.28547,-77.77587 | map way-1447175648 | courts: none
+57. pickleball-court-439967089 | Oakboro, NC | 35.22909,-80.32805 | map way-439967089 | courts: none
+58. pickleball-court-1415455542 | Pamlico County, NC | 35.10773,-76.63671 | map way-1415455542 | courts: none
+59. pickleball-court-1208654340 | Pine Knoll Shores, NC | 34.69232,-76.84916 | map way-1208654340 | courts: none
+60. pickleball-court-1273804014 | Raleigh, NC | 35.92476,-78.56585 | map way-1273804014 | courts: none

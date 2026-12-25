@@ -1,0 +1,60 @@
+1. pickleball-court-921523550 | Phoenix, AZ | 33.45671,-111.98594 | map way-921523550 | courts: none
+2. pickleball-court-1053450659 | Pima County, AZ | 32.27406,-110.80402 | map way-1053450659 | courts: none
+3. pickleball-court-1280346970 | Prescott, AZ | 34.62308,-112.39673 | map way-1280346970 | courts: none
+4. pickleball-court-1280346976 | Prescott, AZ | 34.6231,-112.39663 | map way-1280346976 | courts: none
+5. pickleball-court-573745374 | Saddlebrooke, AZ | 32.5252,-110.87434 | map way-573745374 | courts: none
+6. pickleball-court-1089873304 | Sahuarita, AZ | 31.89736,-110.96515 | map way-1089873304 | courts: none
+7. pickleball-court-1267017671 | Sahuarita, AZ | 31.97022,-110.96935 | map way-1267017671 | courts: none
+8. pickleball-court-612410067 | Scottsdale, AZ | 33.60066,-111.91032 | map way-612410067 | courts: none
+9. pickleball-court-1174560108 | Sun City West, AZ | 33.66455,-112.35488 | map way-1174560108 | courts: none
+10. pickleball-court-1355821189 | Sun Lakes, AZ | 33.21378,-111.86758 | map way-1355821189 | courts: none
+11. pickleball-court-1417661074 | Sun Lakes, AZ | 33.21209,-111.88405 | map way-1417661074 | courts: none
+12. pickleball-court-858618855 | Sun Lakes, AZ | 33.22163,-111.84322 | map way-858618855 | courts: none
+13. pickleball-court-1126415184 | Surprise, AZ | 33.64427,-112.42957 | map way-1126415184 | courts: none
+14. pickleball-court-1163695498 | Surprise, AZ | 33.64259,-112.36446 | map way-1163695498 | courts: none
+15. pickleball-court-1163695499 | Surprise, AZ | 33.64251,-112.36442 | map way-1163695499 | courts: none
+16. pickleball-court-1189079883 | Surprise, AZ | 33.69203,-112.44008 | map way-1189079883 | courts: none
+17. pickleball-court-1189927820 | Surprise, AZ | 33.70135,-112.40216 | map way-1189927820 | courts: none
+18. pickleball-court-1189927821 | Surprise, AZ | 33.70139,-112.40195 | map way-1189927821 | courts: none
+19. pickleball-court-1189927822 | Surprise, AZ | 33.7012,-112.40205 | map way-1189927822 | courts: none
+20. pickleball-court-1456175289 | Surprise, AZ | 33.71672,-112.40679 | map way-1456175289 | courts: none
+21. pickleball-court-1434972155 | Tempe, AZ | 33.33986,-111.9288 | map way-1434972155 | courts: none
+22. pickleball-court-1302929117 | Thatcher, AZ | 32.83989,-109.76126 | map way-1302929117 | courts: none
+23. pickleball-court-1304155522 | Thatcher, AZ | 32.80166,-109.76695 | map way-1304155522 | courts: none
+24. pickleball-court-1163101295 | Tucson, AZ | 32.26015,-110.87188 | map way-1163101295 | courts: none
+25. pickleball-court-1163101296 | Tucson, AZ | 32.26014,-110.8721 | map way-1163101296 | courts: none
+26. pickleball-court-1355087911 | Tucson, AZ | 32.11441,-110.84823 | map way-1355087911 | courts: none
+27. pickleball-court-1355087912 | Tucson, AZ | 32.11435,-110.84815 | map way-1355087912 | courts: none
+28. pickleball-court-785494362 | Tucson, AZ | 32.22595,-110.82744 | map way-785494362 | courts: none
+29. pickleball-court-785494363 | Tucson, AZ | 32.22595,-110.82736 | map way-785494363 | courts: none
+30. pickleball-court-785494364 | Tucson, AZ | 32.22595,-110.82728 | map way-785494364 | courts: none
+31. pickleball-court-785494365 | Tucson, AZ | 32.22595,-110.8272 | map way-785494365 | courts: none
+32. pickleball-court-903223200 | Tucson, AZ | 32.13015,-110.93221 | map way-903223200 | courts: none
+33. pickleball-court-163340503 | Wickenburg, AZ | 33.96463,-112.79704 | map way-163340503 | courts: none
+34. pickleball-court-1368676492 | Yavapai County, AZ | 34.91476,-111.85318 | map way-1368676492 | courts: none
+35. chatsworth-park-south-pickleball-courts-1288239273 | , CA | 34.2603,-118.61594 | map way-1288239273 | courts: none
+36. enchanted-valley-pickleball-court-12193659717 | , CA | 37.05875,-121.94206 | map node-12193659717 | courts: none
+37. heritage-pickleball-court-1293518992 | , CA | 38.68224,-121.519 | map way-1293518992 | courts: none
+38. montclair-pickleball-courts-22916669 | , CA | 37.8286,-122.2111 | map way-22916669 | courts: none
+39. pickleball-courts-12111396048 | , CA | 37.92845,-122.02442 | map node-12111396048 | courts: none
+40. pickleball-courts-1288240913 | , CA | 34.28898,-118.58198 | map way-1288240913 | courts: none
+41. pickleball-court-1106224576 | Alameda, CA | 37.72841,-122.24105 | map way-1106224576 | courts: none
+42. pickleball-court-285290164 | Alameda, CA | 37.74757,-122.23822 | map way-285290164 | courts: none
+43. pickleball-court-466210865 | Alameda County, CA | 37.71328,-122.02726 | map way-466210865 | courts: none
+44. pickleball-court-1295837954 | Atherton, CA | 37.46176,-122.1824 | map way-1295837954 | courts: none
+45. pickleball-court-1295837957 | Atherton, CA | 37.46169,-122.18079 | map way-1295837957 | courts: none
+46. pickleball-court-1299099791 | Atherton, CA | 37.45563,-122.21108 | map way-1299099791 | courts: none
+47. pickleball-court-1299124714 | Atherton, CA | 37.46674,-122.19395 | map way-1299124714 | courts: none
+48. pickleball-court-849987482 | Bakersfield, CA | 35.37381,-119.0361 | map way-849987482 | courts: none
+49. pickleball-court-1041682341 | Berkeley, CA | 37.87803,-122.28835 | map way-1041682341 | courts: none
+50. pickleball-court-1068363461 | Berkeley, CA | 37.87555,-122.28719 | map way-1068363461 | courts: none
+51. pickleball-court-821897352 | Berkeley, CA | 37.87229,-122.29775 | map way-821897352 | courts: none
+52. pickleball-court-1423596629 | Bermuda Dunes, CA | 33.73392,-116.28358 | map way-1423596629 | courts: none
+53. pickleball-court-1423596630 | Bermuda Dunes, CA | 33.73391,-116.28338 | map way-1423596630 | courts: none
+54. pickleball-court-1165031308 | Beverly Hills, CA | 34.08313,-118.42042 | map way-1165031308 | courts: none
+55. pickleball-court-1249731165 | Beverly Hills, CA | 34.091,-118.40723 | map way-1249731165 | courts: none
+56. pickleball-court-636148693 | Beverly Hills, CA | 34.08932,-118.41594 | map way-636148693 | courts: none
+57. pickleball-court-636148717 | Beverly Hills, CA | 34.08902,-118.41651 | map way-636148717 | courts: none
+58. pickleball-court-1242793514 | Bonita, CA | 32.67548,-117.02421 | map way-1242793514 | courts: none
+59. pickleball-court-1412295602 | Brea, CA | 33.92246,-117.87836 | map way-1412295602 | courts: none
+60. pickleball-court-405969369 | Brentwood, CA | 37.9001,-121.7301 | map way-405969369 | courts: none

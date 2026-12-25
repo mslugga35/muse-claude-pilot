@@ -1,0 +1,60 @@
+1. pickleball-court-1442051148 | San Francisco, CA | 37.79521,-122.39511 | map way-1442051148 | courts: none
+2. pickleball-court-225179123 | San Francisco, CA | 37.76366,-122.43834 | map way-225179123 | courts: none
+3. pickleball-court-1018982147 | San Jose, CA | 37.24135,-121.9022 | map way-1018982147 | courts: none
+4. pickleball-court-1028241707 | San Jose, CA | 37.25907,-121.88313 | map way-1028241707 | courts: none
+5. pickleball-court-1028241712 | San Jose, CA | 37.25928,-121.88264 | map way-1028241712 | courts: none
+6. pickleball-court-1081873425 | San Jose, CA | 37.25364,-121.90743 | map way-1081873425 | courts: none
+7. pickleball-court-1215910120 | San Jose, CA | 37.23538,-121.8719 | map way-1215910120 | courts: none
+8. pickleball-court-1254451303 | San Jose, CA | 37.24422,-121.91013 | map way-1254451303 | courts: none
+9. pickleball-court-1455946644 | San Jose, CA | 37.21544,-121.86695 | map way-1455946644 | courts: none
+10. pickleball-court-155396139 | San Luis Obispo, CA | 35.24686,-120.63687 | map way-155396139 | courts: none
+11. pickleball-court-1395376095 | San Marcos, CA | 33.20268,-117.17827 | map way-1395376095 | courts: none
+12. pickleball-court-1373924545 | Santa Barbara, CA | 34.4236,-119.75147 | map way-1373924545 | courts: none
+13. pickleball-court-1375730935 | Santa Barbara, CA | 34.41297,-119.74819 | map way-1375730935 | courts: none
+14. pickleball-court-1375991870 | Santa Barbara, CA | 34.41226,-119.75116 | map way-1375991870 | courts: none
+15. pickleball-court-957440982 | Santa Barbara, CA | 34.44796,-119.6932 | map way-957440982 | courts: none
+16. pickleball-court-1420454036 | Santa Barbara County, CA | 34.45116,-119.79577 | map way-1420454036 | courts: none
+17. pickleball-court-1443555383 | Santa Clara, CA | 37.37568,-121.98645 | map way-1443555383 | courts: none
+18. pickleball-court-1122819443 | Santa Clara County, CA | 37.34185,-122.09355 | map way-1122819443 | courts: none
+19. pickleball-court-1442259933 | Santa Clara County, CA | 37.3822,-122.19283 | map way-1442259933 | courts: none
+20. pickleball-court-1419310747 | Santa Clarita, CA | 34.41634,-118.42969 | map way-1419310747 | courts: none
+21. pickleball-court-1450740581 | Santa Rosa, CA | 38.43947,-122.66467 | map way-1450740581 | courts: none
+22. pickleball-court-1169422001 | Saratoga, CA | 37.25876,-122.00842 | map way-1169422001 | courts: none
+23. pickleball-court-1350133109 | Seal Beach, CA | 33.77496,-118.06311 | map way-1350133109 | courts: none
+24. pickleball-court-1350133110 | Seal Beach, CA | 33.77496,-118.0629 | map way-1350133110 | courts: none
+25. pickleball-court-1263367926 | Simi Valley, CA | 34.29315,-118.76581 | map way-1263367926 | courts: none
+26. pickleball-court-1289693473 | Simi Valley, CA | 34.24536,-118.77073 | map way-1289693473 | courts: none
+27. pickleball-court-1291519900 | Simi Valley, CA | 34.2511,-118.79086 | map way-1291519900 | courts: none
+28. pickleball-court-1291519914 | Simi Valley, CA | 34.25065,-118.7889 | map way-1291519914 | courts: none
+29. pickleball-court-1291531237 | Simi Valley, CA | 34.2501,-118.79813 | map way-1291531237 | courts: none
+30. pickleball-court-1267879784 | Sky Valley, CA | 33.90134,-116.36442 | map way-1267879784 | courts: none
+31. pickleball-court-1341281657 | Solana Beach, CA | 32.98601,-117.25173 | map way-1341281657 | courts: none
+32. pickleball-court-1423809513 | Solana Beach, CA | 32.99445,-117.23995 | map way-1423809513 | courts: none
+33. pickleball-court-955497672 | Solana Beach, CA | 32.98717,-117.259 | map way-955497672 | courts: none
+34. pickleball-court-402198452 | Solano County, CA | 38.48315,-121.98142 | map way-402198452 | courts: none
+35. pickleball-court-1426912208 | Sonoma County, CA | 38.34653,-122.47505 | map way-1426912208 | courts: none
+36. pickleball-court-1450031721 | Sonoma County, CA | 38.74305,-122.92001 | map way-1450031721 | courts: none
+37. pickleball-court-533227925 | Sonoma County, CA | 38.52647,-122.61657 | map way-533227925 | courts: none
+38. pickleball-court-1035027723 | Spring Valley, CA | 32.74749,-116.99042 | map way-1035027723 | courts: none
+39. pickleball-court-1413622442 | Spring Valley, CA | 32.73467,-116.97326 | map way-1413622442 | courts: none
+40. pickleball-court-1413622444 | Spring Valley, CA | 32.73451,-116.97326 | map way-1413622444 | courts: none
+41. pickleball-court-1108844412 | Sunnyvale, CA | 37.40591,-122.02505 | map way-1108844412 | courts: none
+42. pickleball-court-1108844413 | Sunnyvale, CA | 37.40574,-122.02507 | map way-1108844413 | courts: none
+43. pickleball-court-229798957 | Sunnyvale, CA | 37.42036,-122.03338 | map way-229798957 | courts: none
+44. pickleball-court-346600799 | Sunnyvale, CA | 37.36578,-122.03878 | map way-346600799 | courts: none
+45. pickleball-court-1254239618 | Temecula, CA | 33.50513,-117.12344 | map way-1254239618 | courts: none
+46. pickleball-court-843273020 | Temescal Valley, CA | 33.76243,-117.50518 | map way-843273020 | courts: none
+47. pickleball-court-1412889626 | Thousand Oaks, CA | 34.19017,-118.85519 | map way-1412889626 | courts: none
+48. pickleball-court-1414801473 | Thousand Oaks, CA | 34.15463,-118.94855 | map way-1414801473 | courts: none
+49. pickleball-court-1250150202 | Tijuana, CA | 32.51473,-116.98911 | map way-1250150202 | courts: none
+50. pickleball-court-1110812341 | Tustin, CA | 33.72546,-117.82927 | map way-1110812341 | courts: none
+51. pickleball-court-1154353974 | Tustin, CA | 33.7154,-117.82661 | map way-1154353974 | courts: none
+52. pickleball-court-1154353975 | Tustin, CA | 33.71539,-117.82651 | map way-1154353975 | courts: none
+53. pickleball-court-1154353976 | Tustin, CA | 33.71557,-117.82659 | map way-1154353976 | courts: none
+54. pickleball-court-1154353977 | Tustin, CA | 33.71556,-117.82648 | map way-1154353977 | courts: none
+55. pickleball-court-1154353978 | Tustin, CA | 33.71559,-117.82669 | map way-1154353978 | courts: none
+56. pickleball-court-1154353979 | Tustin, CA | 33.71541,-117.82672 | map way-1154353979 | courts: none
+57. pickleball-court-1423836855 | Unincorporated Santa Monica Mountains, CA | 34.12805,-118.72486 | map way-1423836855 | courts: none
+58. pickleball-court-1314946641 | Vacaville, CA | 38.363,-122.01073 | map way-1314946641 | courts: none
+59. pickleball-court-1164822220 | Vallejo, CA | 38.10367,-122.24377 | map way-1164822220 | courts: none
+60. pickleball-court-1164822221 | Vallejo, CA | 38.10382,-122.24377 | map way-1164822221 | courts: none

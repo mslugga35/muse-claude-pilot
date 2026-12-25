@@ -1,0 +1,60 @@
+1. pickleball-court-1335208679 | Sanibel, FL | 26.42891,-82.05911 | map way-1335208679 | courts: 2
+2. pickleball-court-1335208694 | Sanibel, FL | 26.42374,-82.07687 | map way-1335208694 | courts: 2
+3. pickleball-court-1335208727 | Sanibel, FL | 26.4271,-82.0985 | map way-1335208727 | courts: 2
+4. pickleball-court-1052087180 | Sarasota County, FL | 27.36887,-82.40861 | map way-1052087180 | courts: 2
+5. pickleball-court-1052087182 | Sarasota County, FL | 27.36868,-82.40864 | map way-1052087182 | courts: 2
+6. pickleball-court-1445742662 | Sarasota County, FL | 27.22949,-82.48701 | map way-1445742662 | courts: 5
+7. pickleball-court-1451814710 | Sarasota County, FL | 27.34049,-82.43521 | map way-1451814710 | courts: 3
+8. pickleball-court-1455315157 | Sarasota County, FL | 27.09885,-82.38298 | map way-1455315157 | courts: 4
+9. pickleball-court-676673922 | Sarasota County, FL | 27.34066,-82.43457 | map way-676673922 | courts: 8
+10. pickleball-court-676673930 | Sarasota County, FL | 27.34032,-82.43458 | map way-676673930 | courts: 4
+11. pickleball-court-884520075 | Sarasota County, FL | 26.96948,-82.33146 | map way-884520075 | courts: 6
+12. pickleball-court-1263556797 | Sebastian, FL | 27.8122,-80.48813 | map way-1263556797 | courts: 3
+13. pickleball-court-1263556801 | Sebastian, FL | 27.81243,-80.48839 | map way-1263556801 | courts: 2
+14. pickleball-court-1355299408 | Sebastian, FL | 27.77741,-80.45249 | map way-1355299408 | courts: 2
+15. pickleball-court-1424484806 | Sebastian, FL | 27.75811,-80.51529 | map way-1424484806 | courts: 2
+16. pickleball-court-1343220659 | Selhaven, FL | 26.92578,-80.08715 | map way-1343220659 | courts: 3
+17. pickleball-court-1103206002 | Siesta Key, FL | 27.25429,-82.53677 | map way-1103206002 | courts: 2
+18. pickleball-court-1104080852 | Siesta Key, FL | 27.26278,-82.54288 | map way-1104080852 | courts: 2
+19. pickleball-court-1006893844 | Silverleaf, FL | 30.01818,-81.50859 | map way-1006893844 | courts: 6
+20. pickleball-court-776572252 | South Venice, FL | 27.0279,-82.40246 | map way-776572252 | courts: 2
+21. pickleball-court-820667075 | Spring Hill, FL | 28.44439,-82.51142 | map way-820667075 | courts: 3
+22. pickleball-court-1047689467 | Starkey Ranch, FL | 28.18567,-82.62367 | map way-1047689467 | courts: 3
+23. pickleball-court-903431589 | Starkey Ranch, FL | 28.21047,-82.62695 | map way-903431589 | courts: 4
+24. pickleball-court-590297338 | Sun City Center, FL | 27.71173,-82.36199 | map way-590297338 | courts: 8
+25. pickleball-court-1220150836 | Tallahassee, FL | 30.38044,-84.22689 | map way-1220150836 | courts: 6
+26. pickleball-court-849291410 | Tallahassee, FL | 30.44492,-84.21555 | map way-849291410 | courts: 4
+27. pickleball-court-1334245286 | The Villages, FL | 28.79369,-81.99597 | map way-1334245286 | courts: 6
+28. pickleball-court-1334245618 | The Villages, FL | 28.80263,-82.00397 | map way-1334245618 | courts: 5
+29. pickleball-court-1433891548 | The Villages, FL | 28.94371,-81.95067 | map way-1433891548 | courts: 6
+30. pickleball-court-166672333 | The Villages, FL | 28.82258,-81.986 | map way-166672333 | courts: 4
+31. pickleball-court-585509160 | The Villages, FL | 28.89771,-81.98007 | map way-585509160 | courts: 6
+32. pickleball-court-602692685 | The Villages, FL | 28.82514,-81.97288 | map way-602692685 | courts: 6
+33. pickleball-court-602692707 | The Villages, FL | 28.82525,-81.97218 | map way-602692707 | courts: 9
+34. pickleball-court-602692712 | The Villages, FL | 28.82526,-81.97228 | map way-602692712 | courts: 3
+35. pickleball-court-602692744 | The Villages, FL | 28.82575,-81.9721 | map way-602692744 | courts: 4
+36. pickleball-court-1447036718 | Union Park, FL | 28.56571,-81.24067 | map way-1447036718 | courts: 6
+37. pickleball-court-1447036722 | Union Park, FL | 28.56571,-81.24029 | map way-1447036722 | courts: 2
+38. pickleball-court-1447181862 | Venice, FL | 27.0927,-82.43103 | map way-1447181862 | courts: 6
+39. pickleball-court-1447548909 | Venice, FL | 27.09339,-82.43039 | map way-1447548909 | courts: 4
+40. pickleball-court-828558737 | Venice, FL | 27.11226,-82.42735 | map way-828558737 | courts: 3
+41. pickleball-court-699467554 | Vero Beach, FL | 27.64077,-80.39858 | map way-699467554 | courts: 7
+42. pickleball-court-1092481976 | Verona Walk, FL | 26.08906,-81.67794 | map way-1092481976 | courts: 2
+43. pickleball-court-1092481986 | Verona Walk, FL | 26.0897,-81.67844 | map way-1092481986 | courts: 3
+44. pickleball-court-1250385938 | Volusia County, FL | 29.34869,-81.1238 | map way-1250385938 | courts: 4
+45. pickleball-court-1456282808 | Volusia County, FL | 28.83997,-81.17083 | map way-1456282808 | courts: 4
+46. pickleball-court-1183045944 | Wards Creek, FL | 29.96066,-81.51576 | map way-1183045944 | courts: 4
+47. pickleball-court-685649985 | Waveland, FL | 27.26884,-80.20679 | map way-685649985 | courts: 2
+48. pickleball-court-1447549523 | Wekiwa Springs, FL | 28.70548,-81.42108 | map way-1447549523 | courts: 7
+49. pickleball-court-1089706454 | Wellington, FL | 26.63803,-80.21141 | map way-1089706454 | courts: 2
+50. pickleball-court-1099895531 | West Palm Beach, FL | 26.72025,-80.05119 | map way-1099895531 | courts: 2
+51. pickleball-court-1100610187 | West Palm Beach, FL | 26.718,-80.04995 | map way-1100610187 | courts: 2
+52. pickleball-court-1245122919 | Weston, FL | 26.10319,-80.41986 | map way-1245122919 | courts: 6
+53. pickleball-court-1102724973 | White Beach, FL | 27.22246,-82.5164 | map way-1102724973 | courts: 2
+54. pickleball-court-1102851122 | White Beach, FL | 27.22321,-82.51714 | map way-1102851122 | courts: 2
+55. pickleball-court-1435996862 | Wildwood, FL | 28.83488,-82.02489 | map way-1435996862 | courts: 5
+56. pickleball-court-1334238852 | Winter Garden, FL | 28.56001,-81.59453 | map way-1334238852 | courts: 6
+57. pickleball-court-1106672532 | Winter Haven, FL | 28.02846,-81.72963 | map way-1106672532 | courts: 2
+58. pickleball-court-1106672534 | Winter Haven, FL | 28.0283,-81.72954 | map way-1106672534 | courts: 2
+59. pickleball-court-1408811721 | Winter Park, FL | 28.60977,-81.33036 | map way-1408811721 | courts: 2
+60. pickleball-court-1409536889 | Winter Park, FL | 28.59636,-81.31715 | map way-1409536889 | courts: 6

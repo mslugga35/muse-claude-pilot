@@ -1,0 +1,60 @@
+1. pickleball-court-1215494030 | Longboat Key, FL | 27.38873,-82.63987 | map way-1215494030 | courts: 2
+2. pickleball-court-1450066479 | Longboat Key, FL | 27.38057,-82.63573 | map way-1450066479 | courts: 2
+3. pickleball-court-1313382983 | Manatee County, FL | 27.56429,-82.53628 | map way-1313382983 | courts: 4
+4. pickleball-court-1388420402 | Manatee County, FL | 27.40569,-82.51823 | map way-1388420402 | courts: 2
+5. pickleball-court-1443352450 | Manatee County, FL | 27.50722,-82.4763 | map way-1443352450 | courts: 7
+6. pickleball-court-469808414 | Manatee County, FL | 27.44513,-82.43504 | map way-469808414 | courts: 5
+7. pickleball-court-745468808 | Manatee County, FL | 27.40554,-82.37388 | map way-745468808 | courts: 2
+8. pickleball-court-1094893590 | Marco Island, FL | 25.93621,-81.70802 | map way-1094893590 | courts: 5
+9. pickleball-court-1094894367 | Marco Island, FL | 25.93654,-81.71477 | map way-1094894367 | courts: 5
+10. pickleball-court-1094894372 | Marco Island, FL | 25.93638,-81.71495 | map way-1094894372 | courts: 3
+11. pickleball-court-1094896088 | Marco Island, FL | 25.91362,-81.71799 | map way-1094896088 | courts: 3
+12. pickleball-court-1095181084 | Marco Island, FL | 25.93527,-81.72934 | map way-1095181084 | courts: 2
+13. pickleball-court-1095181096 | Marco Island, FL | 25.93359,-81.7308 | map way-1095181096 | courts: 2
+14. pickleball-court-1095181100 | Marco Island, FL | 25.93313,-81.7303 | map way-1095181100 | courts: 2
+15. pickleball-court-1095181116 | Marco Island, FL | 25.92652,-81.72796 | map way-1095181116 | courts: 2
+16. pickleball-court-1095181128 | Marco Island, FL | 25.92309,-81.72766 | map way-1095181128 | courts: 2
+17. pickleball-court-1095181137 | Marco Island, FL | 25.91854,-81.72711 | map way-1095181137 | courts: 3
+18. pickleball-court-1095181142 | Marco Island, FL | 25.91807,-81.72712 | map way-1095181142 | courts: 3
+19. pickleball-court-1095181169 | Marco Island, FL | 25.91499,-81.72706 | map way-1095181169 | courts: 2
+20. pickleball-court-1095181174 | Marco Island, FL | 25.91434,-81.72731 | map way-1095181174 | courts: 2
+21. pickleball-court-1095181190 | Marco Island, FL | 25.91364,-81.72613 | map way-1095181190 | courts: 2
+22. pickleball-court-1095181220 | Marco Island, FL | 25.90926,-81.71851 | map way-1095181220 | courts: 2
+23. pickleball-court-1095184247 | Marco Island, FL | 25.94058,-81.71248 | map way-1095184247 | courts: 2
+24. pickleball-court-1095186711 | Marco Island, FL | 25.94586,-81.73731 | map way-1095186711 | courts: 6
+25. pickleball-court-1247009451 | Marco Island, FL | 25.93964,-81.7172 | map way-1247009451 | courts: 2
+26. pickleball-court-1443992009 | Marco Island, FL | 25.95526,-81.72727 | map way-1443992009 | courts: 3
+27. pickleball-court-1095194869 | Marco Shores–Hammock Bay, FL | 26.00146,-81.69287 | map way-1095194869 | courts: 3
+28. pickleball-court-1442162084 | Melbourne, FL | 28.16614,-80.66951 | map way-1442162084 | courts: 2
+29. pickleball-court-1361186420 | Miami, FL | 25.73928,-80.25287 | map way-1361186420 | courts: 2
+30. pickleball-court-1310859876 | Miami Springs, FL | 25.82184,-80.28757 | map way-1310859876 | courts: 4
+31. pickleball-court-1340670113 | Miami-Dade County, FL | 25.75887,-80.14091 | map way-1340670113 | courts: 5
+32. pickleball-court-1432378330 | Miami-Dade County, FL | 25.90917,-80.1241 | map way-1432378330 | courts: 8
+33. pickleball-court-1436710482 | Miami-Dade County, FL | 25.72907,-80.32515 | map way-1436710482 | courts: 4
+34. pickleball-court-1436710495 | Miami-Dade County, FL | 25.73036,-80.32548 | map way-1436710495 | courts: 7
+35. pickleball-court-1425517623 | Monroe County, FL | 25.32294,-80.27592 | map way-1425517623 | courts: 8
+36. pickleball-court-557051194 | Mount Dora, FL | 28.80109,-81.64431 | map way-557051194 | courts: 4
+37. pickleball-court-1027404891 | Naples, FL | 26.10541,-81.76387 | map way-1027404891 | courts: 2
+38. pickleball-court-1027404934 | Naples, FL | 26.108,-81.7643 | map way-1027404934 | courts: 4
+39. pickleball-court-1027404977 | Naples, FL | 26.10683,-81.76424 | map way-1027404977 | courts: 2
+40. pickleball-court-1029062781 | Naples, FL | 26.16771,-81.79312 | map way-1029062781 | courts: 6
+41. pickleball-court-1078554186 | Naples, FL | 26.19886,-81.80346 | map way-1078554186 | courts: 4
+42. pickleball-court-1092466742 | Naples, FL | 26.20632,-81.81473 | map way-1092466742 | courts: 2
+43. pickleball-court-1092483653 | Naples, FL | 26.04615,-81.67602 | map way-1092483653 | courts: 2
+44. pickleball-court-1092657514 | Naples, FL | 26.12957,-81.78165 | map way-1092657514 | courts: 2
+45. pickleball-court-1092661597 | Naples, FL | 26.25097,-81.65445 | map way-1092661597 | courts: 2
+46. pickleball-court-1092999894 | Naples, FL | 26.19694,-81.77837 | map way-1092999894 | courts: 3
+47. pickleball-court-1094536477 | Naples, FL | 26.12607,-81.75613 | map way-1094536477 | courts: 2
+48. pickleball-court-1095194895 | Naples, FL | 26.03744,-81.66502 | map way-1095194895 | courts: 2
+49. pickleball-court-1092659726 | Naples Manor, FL | 26.08748,-81.71844 | map way-1092659726 | courts: 2
+50. pickleball-court-1106310885 | New Smyrna Beach, FL | 29.02586,-81.02645 | map way-1106310885 | courts: 2
+51. pickleball-court-533242869 | North Fort Myers, FL | 26.68175,-81.86715 | map way-533242869 | courts: 4
+52. pickleball-court-1429888923 | Oakhurst Shores, FL | 27.81931,-82.7964 | map way-1429888923 | courts: 3
+53. pickleball-court-1383905442 | Ocala, FL | 29.17008,-82.0929 | map way-1383905442 | courts: 4
+54. pickleball-court-1142114766 | Olga, FL | 26.70001,-81.70083 | map way-1142114766 | courts: 4
+55. pickleball-court-1412292634 | Orange County, FL | 28.60172,-81.26636 | map way-1412292634 | courts: 2
+56. pickleball-court-229320120 | Orange County, FL | 28.72943,-81.54309 | map way-229320120 | courts: 2
+57. pickleball-court-837471689 | Orange County, FL | 28.36362,-81.50709 | map way-837471689 | courts: 2
+58. pickleball-court-1211109075 | Orlando, FL | 28.39805,-81.26049 | map way-1211109075 | courts: 2
+59. pickleball-court-1326387183 | Orlando, FL | 28.35524,-81.24315 | map way-1326387183 | courts: 2
+60. pickleball-court-1354309652 | Orlando, FL | 28.47608,-81.30842 | map way-1354309652 | courts: 2

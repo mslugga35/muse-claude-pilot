@@ -1,0 +1,60 @@
+1. pickleball-court-1246204822 | Young America, MN | 44.78019,-93.92036 | map way-1246204822 | courts: 2
+2. pickleball-court-1206491274 | Ballwin, MO | 38.61421,-90.5663 | map way-1206491274 | courts: 3
+3. pickleball-court-1206491319 | Ballwin, MO | 38.60878,-90.53929 | map way-1206491319 | courts: 4
+4. pickleball-court-1211471470 | Blue Springs, MO | 39.00747,-94.2903 | map way-1211471470 | courts: 2
+5. pickleball-court-1211471471 | Blue Springs, MO | 39.00755,-94.29011 | map way-1211471471 | courts: 2
+6. pickleball-court-1212162098 | Blue Springs, MO | 39.02055,-94.27024 | map way-1212162098 | courts: 3
+7. pickleball-court-1387477879 | Blue Springs, MO | 39.0298,-94.289 | map way-1387477879 | courts: 2
+8. pickleball-court-1425507933 | Bridgeton, MO | 38.77798,-90.42997 | map way-1425507933 | courts: 4
+9. pickleball-court-1456944385 | California, MO | 38.6185,-92.56193 | map way-1456944385 | courts: 4
+10. pickleball-court-1422757076 | Camden County, MO | 38.13049,-92.71808 | map way-1422757076 | courts: 6
+11. pickleball-court-1447244619 | Campbellton, MO | 38.54699,-91.13656 | map way-1447244619 | courts: 2
+12. pickleball-court-1144255815 | Cape Girardeau, MO | 37.31006,-89.55917 | map way-1144255815 | courts: 8
+13. pickleball-court-1144255821 | Cape Girardeau, MO | 37.31007,-89.55969 | map way-1144255821 | courts: 2
+14. pickleball-court-377316469 | Carl Junction, MO | 37.17185,-94.54798 | map way-377316469 | courts: 7
+15. pickleball-court-1375064101 | Carthage, MO | 37.16175,-94.31409 | map way-1375064101 | courts: 7
+16. pickleball-court-1246204647 | Cassville, MO | 36.6764,-93.86497 | map way-1246204647 | courts: 2
+17. pickleball-court-1315480460 | Chesterfield, MO | 38.61471,-90.54647 | map way-1315480460 | courts: 3
+18. pickleball-court-1385401640 | Chesterfield, MO | 38.68117,-90.48906 | map way-1385401640 | courts: 2
+19. pickleball-court-1059057327 | Columbia, MO | 38.98332,-92.30908 | map way-1059057327 | courts: 6
+20. pickleball-court-1238919233 | Columbia, MO | 38.91101,-92.31103 | map way-1238919233 | courts: 2
+21. pickleball-court-1369346040 | Columbia, MO | 38.98378,-92.30924 | map way-1369346040 | courts: 6
+22. pickleball-court-1422750185 | Columbia, MO | 38.88986,-92.37032 | map way-1422750185 | courts: 2
+23. pickleball-court-1422750187 | Columbia, MO | 38.88975,-92.37014 | map way-1422750187 | courts: 2
+24. pickleball-court-1422754006 | Columbia, MO | 38.91661,-92.361 | map way-1422754006 | courts: 3
+25. pickleball-court-1210611694 | Creve Coeur, MO | 38.64993,-90.46716 | map way-1210611694 | courts: 2
+26. pickleball-court-1211153281 | Creve Coeur, MO | 38.66726,-90.45133 | map way-1211153281 | courts: 2
+27. pickleball-court-1208099509 | Ferguson, MO | 38.73889,-90.28839 | map way-1208099509 | courts: 3
+28. pickleball-court-1238916552 | Florissant, MO | 38.80128,-90.32745 | map way-1238916552 | courts: 4
+29. pickleball-court-1205392343 | Independence, MO | 39.07346,-94.37172 | map way-1205392343 | courts: 5
+30. pickleball-court-1207940683 | Independence, MO | 39.1094,-94.42234 | map way-1207940683 | courts: 2
+31. pickleball-court-1207940685 | Independence, MO | 39.1094,-94.42267 | map way-1207940685 | courts: 2
+32. pickleball-court-1192669454 | Innsbrook, MO | 38.76602,-91.05611 | map way-1192669454 | courts: 2
+33. pickleball-court-1192669456 | Innsbrook, MO | 38.76548,-91.05663 | map way-1192669456 | courts: 2
+34. pickleball-court-1208099165 | Jennings, MO | 38.72228,-90.28655 | map way-1208099165 | courts: 5
+35. pickleball-court-1014577392 | Joplin, MO | 37.09489,-94.50957 | map way-1014577392 | courts: 5
+36. pickleball-court-1381560464 | Joplin, MO | 37.09474,-94.50965 | map way-1381560464 | courts: 3
+37. pickleball-court-377406725 | Joplin, MO | 37.10235,-94.47471 | map way-377406725 | courts: 8
+38. pickleball-court-1144152626 | Kansas City, MO | 39.23761,-94.5914 | map way-1144152626 | courts: 3
+39. pickleball-court-1195080936 | Kansas City, MO | 39.02505,-94.58421 | map way-1195080936 | courts: 2
+40. pickleball-court-1197886021 | Kansas City, MO | 39.10619,-94.55543 | map way-1197886021 | courts: 2
+41. pickleball-court-1340910303 | Kansas City, MO | 38.92145,-94.57062 | map way-1340910303 | courts: 6
+42. pickleball-court-315837550 | Kansas City, MO | 38.94842,-94.55467 | map way-315837550 | courts: 2
+43. pickleball-court-1206489484 | Kirkwood, MO | 38.58299,-90.41588 | map way-1206489484 | courts: 4
+44. pickleball-court-1206489488 | Kirkwood, MO | 38.58283,-90.41623 | map way-1206489488 | courts: 12
+45. pickleball-court-1346724293 | Ladue, MO | 38.6158,-90.38534 | map way-1346724293 | courts: 2
+46. pickleball-court-1346724294 | Ladue, MO | 38.61579,-90.38522 | map way-1346724294 | courts: 2
+47. pickleball-court-1265037395 | Lake Lotawana, MO | 38.94116,-94.24601 | map way-1265037395 | courts: 2
+48. pickleball-court-1221092517 | Lake Saint Louis, MO | 38.79674,-90.79479 | map way-1221092517 | courts: 2
+49. pickleball-court-1221092519 | Lake Saint Louis, MO | 38.79674,-90.79522 | map way-1221092519 | courts: 2
+50. pickleball-court-1105021539 | Liberty, MO | 39.23216,-94.43717 | map way-1105021539 | courts: 4
+51. pickleball-court-1207942011 | Liberty, MO | 39.28251,-94.43298 | map way-1207942011 | courts: 2
+52. pickleball-court-1303747333 | Liberty, MO | 39.2639,-94.45366 | map way-1303747333 | courts: 2
+53. pickleball-court-1422758963 | Liberty, MO | 39.24709,-94.43051 | map way-1422758963 | courts: 2
+54. pickleball-court-1422758966 | Liberty, MO | 39.24695,-94.43127 | map way-1422758966 | courts: 2
+55. pickleball-court-1422758969 | Liberty, MO | 39.24705,-94.43127 | map way-1422758969 | courts: 2
+56. pickleball-court-1218918876 | Loch Lloyd, MO | 38.82794,-94.58884 | map way-1218918876 | courts: 2
+57. pickleball-court-1210611273 | Manchester, MO | 38.5779,-90.51262 | map way-1210611273 | courts: 2
+58. pickleball-court-1210827277 | Manchester, MO | 38.58756,-90.51082 | map way-1210827277 | courts: 4
+59. pickleball-court-41565882 | Manchester, MO | 38.57787,-90.51353 | map way-41565882 | courts: 4
+60. pickleball-court-1144257465 | Mexico, MO | 39.15895,-91.89809 | map way-1144257465 | courts: 3

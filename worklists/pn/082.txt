@@ -1,0 +1,60 @@
+1. stonebridge-hoa-pickleball-court-167866754 | , KS | 38.83012,-94.78287 | map way-167866754 | courts: none
+2. pickleball-court-1414513817 | Andover, KS | 37.71367,-97.12294 | map way-1414513817 | courts: none
+3. pickleball-court-1219068716 | Arkansas City, KS | 37.06079,-97.04665 | map way-1219068716 | courts: none
+4. pickleball-court-1219068717 | Arkansas City, KS | 37.06079,-97.04682 | map way-1219068717 | courts: none
+5. pickleball-court-1146139750 | Bonner Springs, KS | 39.10421,-94.86678 | map way-1146139750 | courts: none
+6. pickleball-court-1145476850 | Chapman, KS | 38.9716,-97.01992 | map way-1145476850 | courts: none
+7. pickleball-court-1145013299 | Concordia, KS | 39.56596,-97.66202 | map way-1145013299 | courts: none
+8. pickleball-court-1177327194 | Hesston, KS | 38.13912,-97.42737 | map way-1177327194 | courts: none
+9. pickleball-court-1063729066 | Lawrence, KS | 38.98098,-95.22357 | map way-1063729066 | courts: none
+10. pickleball-court-1129731817 | Lawrence, KS | 38.97959,-95.32447 | map way-1129731817 | courts: none
+11. pickleball-court-1198075314 | Lawrence, KS | 38.98103,-95.28423 | map way-1198075314 | courts: none
+12. pickleball-court-1385398992 | Lawrence, KS | 38.96527,-95.24115 | map way-1385398992 | courts: none
+13. pickleball-court-1097141275 | Leawood, KS | 38.95754,-94.6124 | map way-1097141275 | courts: none
+14. pickleball-court-1246204545 | Leawood, KS | 38.92281,-94.61012 | map way-1246204545 | courts: none
+15. pickleball-court-1145478078 | Manhattan, KS | 39.17757,-96.57033 | map way-1145478078 | courts: none
+16. pickleball-court-1146824702 | Mission Hills, KS | 39.03101,-94.61451 | map way-1146824702 | courts: none
+17. pickleball-court-1199633409 | Mission Hills, KS | 39.02396,-94.60957 | map way-1199633409 | courts: none
+18. pickleball-court-1247967460 | Montgomery County, KS | 37.05681,-95.67922 | map way-1247967460 | courts: none
+19. pickleball-court-1447533673 | North Newton, KS | 38.08061,-97.35483 | map way-1447533673 | courts: none
+20. pickleball-court-1151117044 | Olathe, KS | 38.91519,-94.83354 | map way-1151117044 | courts: none
+21. pickleball-court-1188360864 | Olathe, KS | 38.81552,-94.76422 | map way-1188360864 | courts: none
+22. pickleball-court-1216029030 | Olathe, KS | 38.93919,-94.8843 | map way-1216029030 | courts: none
+23. pickleball-court-1047186352 | Overland Park, KS | 38.81638,-94.73748 | map way-1047186352 | courts: none
+24. pickleball-court-1215469629 | Overland Park, KS | 38.86006,-94.6871 | map way-1215469629 | courts: none
+25. pickleball-court-1215469630 | Overland Park, KS | 38.86004,-94.68726 | map way-1215469630 | courts: none
+26. pickleball-court-1224894581 | Overland Park, KS | 38.82567,-94.71287 | map way-1224894581 | courts: none
+27. pickleball-court-1375630373 | Overland Park, KS | 38.86568,-94.66472 | map way-1375630373 | courts: none
+28. pickleball-court-1216052273 | Parkville, KS | 39.20356,-94.74686 | map way-1216052273 | courts: none
+29. pickleball-court-1234205342 | Phillipsburg, KS | 39.75389,-99.3335 | map way-1234205342 | courts: none
+30. pickleball-court-318127674 | Prairie Village, KS | 39.01204,-94.63424 | map way-318127674 | courts: none
+31. pickleball-court-883961695 | Spring Hill, KS | 38.74054,-94.82148 | map way-883961695 | courts: none
+32. pickleball-court-883969323 | Spring Hill, KS | 38.78257,-94.82936 | map way-883969323 | courts: none
+33. pickleball-court-1145478853 | Topeka, KS | 39.05531,-95.72092 | map way-1145478853 | courts: none
+34. pickleball-court-1216926095 | Wichita, KS | 37.70265,-97.47371 | map way-1216926095 | courts: none
+35. pickleball-court-1216926096 | Wichita, KS | 37.70281,-97.47369 | map way-1216926096 | courts: none
+36. pickleball-court-667914451 | Wichita, KS | 37.7364,-97.2347 | map way-667914451 | courts: none
+37. pickleball-court-667933683 | Wichita, KS | 37.70913,-97.2352 | map way-667933683 | courts: none
+38. pickleball-court-1145477280 | Winfield, KS | 37.23488,-96.98026 | map way-1145477280 | courts: none
+39. pickleball-court-1035149570 | Frankfort, KY | 38.19457,-84.84305 | map way-1035149570 | courts: none
+40. pickleball-court-1383906871 | Frankfort, KY | 38.1953,-84.87074 | map way-1383906871 | courts: none
+41. pickleball-court-1365994713 | Franklin, KY | 36.75842,-86.56463 | map way-1365994713 | courts: none
+42. pickleball-court-1150171161 | Lexington, KY | 38.08383,-84.44 | map way-1150171161 | courts: none
+43. pickleball-court-1150171162 | Lexington, KY | 38.08387,-84.43993 | map way-1150171162 | courts: none
+44. pickleball-court-1182666244 | Lexington, KY | 38.13117,-84.50578 | map way-1182666244 | courts: none
+45. pickleball-court-815139582 | Louisville, KY | 38.25909,-85.66568 | map way-815139582 | courts: none
+46. pickleball-court-1428925970 | Russellville, KY | 36.86024,-86.9156 | map way-1428925970 | courts: none
+47. pickleball-court-1365994714 | Simpson County, KY | 36.75842,-86.56447 | map way-1365994714 | courts: none
+48. pickleball-court-1457365127 | Union, KY | 38.94089,-84.67978 | map way-1457365127 | courts: none
+49. pickleball-court-1457289347 | Versailles, KY | 38.04797,-84.76006 | map way-1457289347 | courts: none
+50. pickleball-court-1293450789 | Shreveport, LA | 32.33634,-93.72419 | map way-1293450789 | courts: none
+51. pickleball-court-1293450790 | Shreveport, LA | 32.33634,-93.72411 | map way-1293450790 | courts: none
+52. jerome-smith-pickleball-courts-1190830834 | , MA | 42.05537,-70.19433 | map way-1190830834 | courts: none
+53. mashpee-pickleball-courts-1238757360 | , MA | 41.65316,-70.50199 | map way-1238757360 | courts: none
+54. mashpee-pickleball-courts-1238757361 | , MA | 41.65313,-70.50211 | map way-1238757361 | courts: none
+55. mashpee-pickleball-courts-1238757362 | , MA | 41.6531,-70.50223 | map way-1238757362 | courts: none
+56. mashpee-pickleball-courts-1238757363 | , MA | 41.65307,-70.50235 | map way-1238757363 | courts: none
+57. mashpee-pickleball-courts-1238757364 | , MA | 41.65304,-70.50247 | map way-1238757364 | courts: none
+58. mashpee-pickleball-courts-1238757365 | , MA | 41.65301,-70.50259 | map way-1238757365 | courts: none
+59. mashpee-pickleball-courts-1238757366 | , MA | 41.65298,-70.5027 | map way-1238757366 | courts: none
+60. mashpee-pickleball-courts-973578826 | , MA | 41.65319,-70.50188 | map way-973578826 | courts: none

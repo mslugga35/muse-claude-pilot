@@ -1,0 +1,60 @@
+1. pickleball-court-1447566941 | Melville, NY | 40.79956,-73.40676 | map way-1447566941 | courts: 2
+2. pickleball-court-1447566943 | Melville, NY | 40.79936,-73.40672 | map way-1447566943 | courts: 2
+3. pickleball-court-1212125614 | Milford, NY | 41.20767,-73.01914 | map way-1212125614 | courts: 4
+4. pickleball-court-1174634405 | Monroe County, NY | 43.10947,-77.4235 | map way-1174634405 | courts: 7
+5. pickleball-court-1383906553 | Montvale, NY | 41.04281,-74.03352 | map way-1383906553 | courts: 3
+6. pickleball-court-1455002145 | North Wantagh, NY | 40.69685,-73.52259 | map way-1455002145 | courts: 2
+7. pickleball-court-1072474761 | Oakville, NY | 43.49388,-79.72049 | map way-1072474761 | courts: 3
+8. pickleball-court-1144154567 | Oakville, NY | 43.4863,-79.73138 | map way-1144154567 | courts: 3
+9. pickleball-court-1210348755 | Oshawa, NY | 43.88793,-78.83563 | map way-1210348755 | courts: 3
+10. pickleball-court-1332455766 | Oshawa, NY | 43.88873,-78.87586 | map way-1332455766 | courts: 4
+11. pickleball-court-1332554812 | Oshawa, NY | 43.85857,-78.84523 | map way-1332554812 | courts: 4
+12. pickleball-court-1443510832 | Oyster Bay, NY | 40.8768,-73.53523 | map way-1443510832 | courts: 2
+13. pickleball-court-1443810340 | Oyster Bay, NY | 40.85317,-73.52398 | map way-1443810340 | courts: 3
+14. pickleball-court-1421374366 | Plainview, NY | 40.78866,-73.44727 | map way-1421374366 | courts: 2
+15. pickleball-court-1071858958 | Port Colborne, NY | 42.87135,-79.13802 | map way-1071858958 | courts: 2
+16. pickleball-court-1307804707 | Port Washington, NY | 40.82794,-73.70259 | map way-1307804707 | courts: 2
+17. pickleball-court-1172651705 | Richmond Hill, NY | 43.84563,-79.40011 | map way-1172651705 | courts: 2
+18. pickleball-court-1212136976 | Ridgefield, NY | 41.25055,-73.5064 | map way-1212136976 | courts: 2
+19. pickleball-court-1206240182 | Sharon, NY | 41.86407,-73.48738 | map way-1206240182 | courts: 2
+20. pickleball-court-1163050392 | South Huntington, NY | 40.81092,-73.38308 | map way-1163050392 | courts: 4
+21. pickleball-court-1167481416 | Springs, NY | 40.9982,-72.19716 | map way-1167481416 | courts: 2
+22. pickleball-court-1385640095 | Toronto, NY | 43.68185,-79.51957 | map way-1385640095 | courts: 3
+23. pickleball-court-1416783511 | Town of Cicero, NY | 43.12435,-76.10989 | map way-1416783511 | courts: 2
+24. pickleball-court-1416783513 | Town of Cicero, NY | 43.1243,-76.10967 | map way-1416783513 | courts: 2
+25. pickleball-court-1057615476 | Town of Clarence, NY | 42.9921,-78.63948 | map way-1057615476 | courts: 2
+26. pickleball-court-1208366880 | Town of Cornwall, NY | 41.43921,-74.02785 | map way-1208366880 | courts: 2
+27. pickleball-court-138658762 | Town of East Fishkill, NY | 41.53783,-73.81177 | map way-138658762 | courts: 6
+28. pickleball-court-1354310472 | Town of Grand Island, NY | 43.05138,-78.97118 | map way-1354310472 | courts: 2
+29. pickleball-court-1207797217 | Town of Henrietta, NY | 43.06584,-77.62541 | map way-1207797217 | courts: 2
+30. pickleball-court-1329930628 | Town of Islip, NY | 40.80705,-73.16254 | map way-1329930628 | courts: 2
+31. pickleball-court-1447566373 | Town of Marcy, NY | 43.18658,-75.26086 | map way-1447566373 | courts: 3
+32. pickleball-court-1354307228 | Town of Moriah, NY | 44.04504,-73.50462 | map way-1354307228 | courts: 3
+33. pickleball-court-1286083690 | Town of New Hartford, NY | 43.07781,-75.30753 | map way-1286083690 | courts: 3
+34. pickleball-court-1242528450 | Town of New Windsor, NY | 41.46921,-74.01715 | map way-1242528450 | courts: 2
+35. pickleball-court-1174634400 | Town of Penfield, NY | 43.15427,-77.44615 | map way-1174634400 | courts: 2
+36. pickleball-court-954323222 | Town of Penfield, NY | 43.13557,-77.49356 | map way-954323222 | courts: 2
+37. pickleball-court-1084559977 | Town of Pittsford, NY | 43.05823,-77.51756 | map way-1084559977 | courts: 4
+38. pickleball-court-1354307185 | Town of Queensbury, NY | 43.26585,-73.67389 | map way-1354307185 | courts: 3
+39. pickleball-court-1445697686 | Town of Riverhead, NY | 40.96627,-72.7478 | map way-1445697686 | courts: 2
+40. pickleball-court-1445697688 | Town of Riverhead, NY | 40.96611,-72.74779 | map way-1445697688 | courts: 2
+41. pickleball-court-1354307762 | Town of Saranac, NY | 44.66008,-73.73312 | map way-1354307762 | courts: 2
+42. pickleball-court-1189507738 | Town of South Bristol, NY | 42.74911,-77.34101 | map way-1189507738 | courts: 2
+43. pickleball-court-1341616856 | Town of Southampton, NY | 40.84165,-72.66281 | map way-1341616856 | courts: 3
+44. pickleball-court-1341616859 | Town of Southampton, NY | 40.8418,-72.66278 | map way-1341616859 | courts: 2
+45. pickleball-court-1425580320 | Town of Southampton, NY | 40.81949,-72.59685 | map way-1425580320 | courts: 2
+46. pickleball-court-1425580324 | Town of Southampton, NY | 40.81961,-72.59672 | map way-1425580324 | courts: 2
+47. pickleball-court-1425741623 | Town of Southampton, NY | 40.78385,-72.68695 | map way-1425741623 | courts: 2
+48. pickleball-court-1425789380 | Town of Southampton, NY | 40.81903,-72.68572 | map way-1425789380 | courts: 3
+49. pickleball-court-1425789384 | Town of Southampton, NY | 40.81884,-72.68567 | map way-1425789384 | courts: 2
+50. pickleball-court-1426567817 | Town of Southampton, NY | 40.82909,-72.65039 | map way-1426567817 | courts: 16
+51. pickleball-court-1447567340 | Town of Southampton, NY | 40.78971,-72.66321 | map way-1447567340 | courts: 3
+52. pickleball-court-1447567053 | Town of Southold, NY | 41.04561,-72.45952 | map way-1447567053 | courts: 6
+53. pickleball-court-1240792173 | Town of Victor, NY | 43.00666,-77.47088 | map way-1240792173 | courts: 8
+54. pickleball-court-935467745 | Town of Warwick, NY | 41.20958,-74.37628 | map way-935467745 | courts: 4
+55. pickleball-court-555572054 | Town of Webster, NY | 43.22785,-77.42522 | map way-555572054 | courts: 4
+56. pickleball-court-1304434740 | Town of Yorktown, NY | 41.29298,-73.77648 | map way-1304434740 | courts: 3
+57. pickleball-court-1266670957 | Town/Village of East Rochester, NY | 43.11595,-77.48218 | map way-1266670957 | courts: 4
+58. pickleball-court-1432479413 | Village of Alfred, NY | 42.2594,-77.78724 | map way-1432479413 | courts: 2
+59. pickleball-court-1441993524 | Village of Bayville, NY | 40.90483,-73.54365 | map way-1441993524 | courts: 2
+60. pickleball-court-1195201886 | Village of Bemus Point, NY | 42.15786,-79.39487 | map way-1195201886 | courts: 4

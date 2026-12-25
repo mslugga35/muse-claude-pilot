@@ -1,0 +1,60 @@
+1. pickleball-court-1391262690 | Norwood, CO | 38.12888,-108.29028 | map way-1391262690 | courts: none
+2. pickleball-court-1252993190 | Parker, CO | 39.47672,-104.7343 | map way-1252993190 | courts: none
+3. pickleball-court-1223910070 | Silver Cliff, CO | 38.13254,-105.43816 | map way-1223910070 | courts: none
+4. pickleball-court-1287826764 | Timnath, CO | 40.51573,-104.96698 | map way-1287826764 | courts: none
+5. pickleball-court-1416873895 | Timnath, CO | 40.5094,-104.95403 | map way-1416873895 | courts: none
+6. pickleball-court-697058625 | Vail, CO | 39.63976,-106.36896 | map way-697058625 | courts: none
+7. pickleball-court-1457356977 | Windsor, CO | 40.4511,-104.93902 | map way-1457356977 | courts: none
+8. pickleball-court-1207679959 | Avon, CT | 41.79387,-72.84827 | map way-1207679959 | courts: none
+9. pickleball-court-1207679963 | Avon, CT | 41.79359,-72.84837 | map way-1207679963 | courts: none
+10. pickleball-court-1207837034 | Avon, CT | 41.76884,-72.87404 | map way-1207837034 | courts: none
+11. pickleball-court-358262639 | Clinton, CT | 41.30944,-72.53516 | map way-358262639 | courts: none
+12. pickleball-court-1212397015 | Darien, CT | 41.10156,-73.47828 | map way-1212397015 | courts: none
+13. pickleball-court-1212516775 | Darien, CT | 41.10553,-73.50436 | map way-1212516775 | courts: none
+14. pickleball-court-1054264460 | Farmington, CT | 41.74989,-72.84946 | map way-1054264460 | courts: none
+15. pickleball-court-1212794384 | Greenwich, CT | 41.08796,-73.61222 | map way-1212794384 | courts: none
+16. pickleball-court-971846350 | Guilford, CT | 41.26368,-72.72263 | map way-971846350 | courts: none
+17. pickleball-court-1281236324 | New Hartford, CT | 41.82911,-72.97539 | map way-1281236324 | courts: none
+18. pickleball-court-1442162757 | Newington, CT | 41.65372,-72.70835 | map way-1442162757 | courts: none
+19. pickleball-court-1211089903 | Stratford, CT | 41.25438,-73.11325 | map way-1211089903 | courts: none
+20. pickleball-court-1206736045 | Suffield, CT | 41.98999,-72.64965 | map way-1206736045 | courts: none
+21. pickleball-court-1206736046 | Suffield, CT | 41.98988,-72.64973 | map way-1206736046 | courts: none
+22. pickleball-court-1212049585 | Weston, CT | 41.22598,-73.32998 | map way-1212049585 | courts: none
+23. pickleball-court-1212049610 | Weston, CT | 41.22506,-73.32974 | map way-1212049610 | courts: none
+24. pickleball-court-915384007 | Westport, CT | 41.12723,-73.37493 | map way-915384007 | courts: none
+25. pickleball-court-915384008 | Westport, CT | 41.12732,-73.37498 | map way-915384008 | courts: none
+26. pickleball-court-1279662453 | Washington, DC | 38.88118,-77.00499 | map way-1279662453 | courts: none
+27. pickleball-court-1205029689 | Bayside Hamlet, DE | 38.58375,-75.07512 | map way-1205029689 | courts: none
+28. pickleball-court-1053612133 | Bayville, DE | 38.46776,-75.08518 | map way-1053612133 | courts: none
+29. pickleball-court-1053612134 | Bayville, DE | 38.46777,-75.08535 | map way-1053612134 | courts: none
+30. pickleball-court-1412641218 | Bethany Beach, DE | 38.53781,-75.06368 | map way-1412641218 | courts: none
+31. pickleball-court-1226559902 | Millsboro, DE | 38.59364,-75.32834 | map way-1226559902 | courts: none
+32. pickleball-court-1156037320 | New Castle County, DE | 39.49807,-75.66822 | map way-1156037320 | courts: none
+33. pickleball-court-688495500 | Ocean City, DE | 38.43467,-75.05701 | map way-688495500 | courts: none
+34. pickleball-court-1151075711 | Rehoboth Beach, DE | 38.70983,-75.08676 | map way-1151075711 | courts: none
+35. pickleball-court-1151075713 | Rehoboth Beach, DE | 38.70969,-75.08664 | map way-1151075713 | courts: none
+36. pickleball-court-1382656362 | Sand Dunes Village, DE | 38.75264,-75.17835 | map way-1382656362 | courts: none
+37. pickleball-court-1382656363 | Sand Dunes Village, DE | 38.75264,-75.17825 | map way-1382656363 | courts: none
+38. pickleball-court-1008925476 | Sussex County, DE | 38.46089,-75.11838 | map way-1008925476 | courts: none
+39. pickleball-court-1008925477 | Sussex County, DE | 38.46088,-75.11847 | map way-1008925477 | courts: none
+40. pickleball-court-1188218526 | Sussex County, DE | 38.55413,-75.0581 | map way-1188218526 | courts: none
+41. pickleball-court-1188218527 | Sussex County, DE | 38.55397,-75.05806 | map way-1188218527 | courts: none
+42. pickleball-court-1298906718 | Sussex County, DE | 38.7956,-75.38144 | map way-1298906718 | courts: none
+43. pickleball-court-1303750022 | Sussex County, DE | 38.46105,-75.11724 | map way-1303750022 | courts: none
+44. pickleball-court-1303750023 | Sussex County, DE | 38.46091,-75.11721 | map way-1303750023 | courts: none
+45. pickleball-court-1447549622 | Sussex County, DE | 38.52606,-75.0643 | map way-1447549622 | courts: none
+46. pickleball-court-983674190 | Sussex County, DE | 38.4609,-75.11729 | map way-983674190 | courts: none
+47. pickleball-court-983674191 | Sussex County, DE | 38.46092,-75.11707 | map way-983674191 | courts: none
+48. pickleball-court-983674192 | Sussex County, DE | 38.46108,-75.11711 | map way-983674192 | courts: none
+49. pickleball-court-983674193 | Sussex County, DE | 38.46104,-75.11732 | map way-983674193 | courts: none
+50. crescent-lake-pickleball-courts-1191862348 | , FL | 27.78519,-82.64258 | map way-1191862348 | courts: none
+51. flynn-park-pickleball-court-1088046878 | , FL | 30.14922,-81.63978 | map way-1088046878 | courts: none
+52. pickleball-courts-1367420477 | , FL | 29.28625,-81.08593 | map way-1367420477 | courts: none
+53. weston-regional-pickleball-court-1356689483 | , FL | 26.10338,-80.41949 | map way-1356689483 | courts: none
+54. pickleball-court-192292713 | Altamonte Springs, FL | 28.64238,-81.38861 | map way-192292713 | courts: none
+55. pickleball-court-826784791 | Altamonte Springs, FL | 28.64234,-81.38868 | map way-826784791 | courts: none
+56. pickleball-court-1422758281 | Alys Beach, FL | 30.29437,-86.00605 | map way-1422758281 | courts: none
+57. pickleball-court-1422758284 | Alys Beach, FL | 30.2946,-86.00605 | map way-1422758284 | courts: none
+58. pickleball-court-1310964616 | Anclote, FL | 28.17493,-82.78648 | map way-1310964616 | courts: none
+59. pickleball-court-229320119 | Apopka, FL | 28.72956,-81.54309 | map way-229320119 | courts: none
+60. pickleball-court-765850315 | Arbor Grande, FL | 27.47548,-82.42594 | map way-765850315 | courts: none

@@ -1,0 +1,60 @@
+1. pickleball-court-1092483650 | Collier County, FL | 26.04598,-81.67585 | map way-1092483650 | courts: 3
+2. pickleball-court-1092646712 | Collier County, FL | 26.30938,-81.76853 | map way-1092646712 | courts: 5
+3. pickleball-court-1092649403 | Collier County, FL | 26.29591,-81.7307 | map way-1092649403 | courts: 5
+4. pickleball-court-1092653154 | Collier County, FL | 26.29294,-81.74062 | map way-1092653154 | courts: 7
+5. pickleball-court-1092653174 | Collier County, FL | 26.29237,-81.7458 | map way-1092653174 | courts: 3
+6. pickleball-court-1092653182 | Collier County, FL | 26.28548,-81.75821 | map way-1092653182 | courts: 2
+7. pickleball-court-1092664725 | Collier County, FL | 26.22806,-81.73143 | map way-1092664725 | courts: 2
+8. pickleball-court-1092666652 | Collier County, FL | 26.23815,-81.77311 | map way-1092666652 | courts: 2
+9. pickleball-court-1092699201 | Collier County, FL | 26.26684,-81.67885 | map way-1092699201 | courts: 5
+10. pickleball-court-1092701480 | Collier County, FL | 26.31248,-81.80235 | map way-1092701480 | courts: 2
+11. pickleball-court-1092704649 | Collier County, FL | 26.30293,-81.82308 | map way-1092704649 | courts: 2
+12. pickleball-court-1092708147 | Collier County, FL | 26.25685,-81.78728 | map way-1092708147 | courts: 3
+13. pickleball-court-1092708727 | Collier County, FL | 26.23234,-81.77852 | map way-1092708727 | courts: 4
+14. pickleball-court-1092711990 | Collier County, FL | 26.22647,-81.75962 | map way-1092711990 | courts: 2
+15. pickleball-court-1092948032 | Collier County, FL | 26.26301,-81.7395 | map way-1092948032 | courts: 2
+16. pickleball-court-1092986804 | Collier County, FL | 26.31022,-81.82021 | map way-1092986804 | courts: 2
+17. pickleball-court-1092996723 | Collier County, FL | 26.27573,-81.7211 | map way-1092996723 | courts: 2
+18. pickleball-court-1093003612 | Collier County, FL | 26.14538,-81.72088 | map way-1093003612 | courts: 2
+19. pickleball-court-1093003620 | Collier County, FL | 26.1497,-81.72374 | map way-1093003620 | courts: 2
+20. pickleball-court-1094775693 | Collier County, FL | 26.04838,-81.68648 | map way-1094775693 | courts: 2
+21. pickleball-court-1094778223 | Collier County, FL | 26.04512,-81.68555 | map way-1094778223 | courts: 2
+22. pickleball-court-1095194891 | Collier County, FL | 26.02324,-81.6814 | map way-1095194891 | courts: 2
+23. pickleball-court-1095195501 | Collier County, FL | 25.96012,-81.50914 | map way-1095195501 | courts: 2
+24. pickleball-court-1095195939 | Collier County, FL | 26.05516,-81.68981 | map way-1095195939 | courts: 3
+25. pickleball-court-1095220169 | Collier County, FL | 26.32643,-81.82746 | map way-1095220169 | courts: 2
+26. pickleball-court-1133506991 | Collier County, FL | 26.10494,-81.76431 | map way-1133506991 | courts: 5
+27. pickleball-court-1192201257 | Collier County, FL | 26.15434,-81.66916 | map way-1192201257 | courts: 2
+28. pickleball-court-1250004817 | Collier County, FL | 26.08622,-81.74702 | map way-1250004817 | courts: 8
+29. pickleball-court-1333671534 | Collier County, FL | 26.05484,-81.71835 | map way-1333671534 | courts: 2
+30. pickleball-court-1335200668 | Collier County, FL | 26.28561,-81.66149 | map way-1335200668 | courts: 2
+31. pickleball-court-1335201070 | Collier County, FL | 26.27126,-81.67261 | map way-1335201070 | courts: 2
+32. pickleball-court-1415456544 | Collier County, FL | 26.20065,-81.77169 | map way-1415456544 | courts: 3
+33. pickleball-court-1452962917 | Collier County, FL | 26.1136,-81.72955 | map way-1452962917 | courts: 2
+34. pickleball-court-498543834 | Collier County, FL | 26.03754,-81.66519 | map way-498543834 | courts: 3
+35. pickleball-court-615496353 | Collier County, FL | 26.10103,-81.75315 | map way-615496353 | courts: 8
+36. pickleball-court-759943781 | Collier County, FL | 26.3009,-81.81988 | map way-759943781 | courts: 8
+37. pickleball-court-1005665504 | Cooper City, FL | 26.04309,-80.28667 | map way-1005665504 | courts: 6
+38. pickleball-court-1238691749 | Cooper City, FL | 26.0393,-80.25158 | map way-1238691749 | courts: 2
+39. pickleball-court-468565599 | Coral Gables, FL | 25.74761,-80.27844 | map way-468565599 | courts: 2
+40. pickleball-court-901047929 | Corkscrew Lakes, FL | 26.44961,-81.71477 | map way-901047929 | courts: 2
+41. pickleball-court-1333703477 | Cubitis, FL | 27.29361,-81.82915 | map way-1333703477 | courts: 3
+42. pickleball-court-435560194 | Cypress Cove Villas, FL | 26.49668,-81.91471 | map way-435560194 | courts: 4
+43. pickleball-court-1103222976 | Dania Beach, FL | 26.05495,-80.17947 | map way-1103222976 | courts: 7
+44. pickleball-court-1007087041 | Davie, FL | 26.04754,-80.2577 | map way-1007087041 | courts: 3
+45. pickleball-court-1215492784 | Davie, FL | 26.07414,-80.23628 | map way-1215492784 | courts: 2
+46. pickleball-court-1013576449 | Daytona Beach, FL | 29.14653,-81.04553 | map way-1013576449 | courts: 4
+47. pickleball-court-1206699153 | Daytona Beach, FL | 29.21992,-81.12564 | map way-1206699153 | courts: 7
+48. pickleball-court-1206699160 | Daytona Beach, FL | 29.22019,-81.12524 | map way-1206699160 | courts: 3
+49. pickleball-court-1334461972 | Daytona Beach, FL | 29.24434,-81.01707 | map way-1334461972 | courts: 3
+50. pickleball-court-960115699 | Daytona Beach, FL | 29.20663,-81.0179 | map way-960115699 | courts: 2
+51. pickleball-court-960115701 | Daytona Beach, FL | 29.20675,-81.01759 | map way-960115701 | courts: 2
+52. pickleball-court-407386098 | Daytona Beach Shores, FL | 29.1659,-80.97937 | map way-407386098 | courts: 2
+53. pickleball-court-925779678 | Daytona Beach Shores, FL | 29.1658,-80.97865 | map way-925779678 | courts: 8
+54. pickleball-court-1118078408 | Deep Creek, FL | 27.01657,-82.00397 | map way-1118078408 | courts: 4
+55. pickleball-court-918329369 | Deerfield Beach, FL | 26.31059,-80.15233 | map way-918329369 | courts: 2
+56. pickleball-court-918328651 | Delray Beach, FL | 26.46382,-80.07559 | map way-918328651 | courts: 8
+57. pickleball-court-1027404933 | East Naples, FL | 26.108,-81.76438 | map way-1027404933 | courts: 3
+58. pickleball-court-1094535320 | East Naples, FL | 26.13751,-81.7618 | map way-1094535320 | courts: 4
+59. pickleball-court-1095202287 | East Naples, FL | 26.14875,-81.74556 | map way-1095202287 | courts: 2
+60. pickleball-court-1452628813 | Escambia County, FL | 30.43381,-87.25819 | map way-1452628813 | courts: 2

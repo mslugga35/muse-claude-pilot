@@ -1,0 +1,60 @@
+1. pickleball-court-1425281712 | Sandy, UT | 40.55053,-111.81948 | map way-1425281712 | courts: none
+2. pickleball-court-1425282499 | Sandy, UT | 40.55,-111.81791 | map way-1425282499 | courts: none
+3. pickleball-court-1437038548 | Sandy, UT | 40.56913,-111.81731 | map way-1437038548 | courts: none
+4. pickleball-court-1437038549 | Sandy, UT | 40.56883,-111.81736 | map way-1437038549 | courts: none
+5. pickleball-court-966788273 | Sandy, UT | 40.57175,-111.88441 | map way-966788273 | courts: none
+6. pickleball-court-1245638540 | Santa Clara, UT | 37.12919,-113.64862 | map way-1245638540 | courts: none
+7. pickleball-court-1296754116 | Santaquin, UT | 39.95315,-111.81455 | map way-1296754116 | courts: none
+8. pickleball-court-1296754117 | Santaquin, UT | 39.95315,-111.81485 | map way-1296754117 | courts: none
+9. pickleball-court-1296754118 | Santaquin, UT | 39.95315,-111.81518 | map way-1296754118 | courts: none
+10. pickleball-court-1296754119 | Santaquin, UT | 39.95314,-111.81548 | map way-1296754119 | courts: none
+11. pickleball-court-1067408169 | Saratoga Springs, UT | 40.34218,-111.91815 | map way-1067408169 | courts: none
+12. pickleball-court-1330092809 | Saratoga Springs, UT | 40.3065,-111.89528 | map way-1330092809 | courts: none
+13. pickleball-court-1333524117 | Saratoga Springs, UT | 40.36529,-111.89072 | map way-1333524117 | courts: none
+14. pickleball-court-1359746908 | Saratoga Springs, UT | 40.32259,-111.89737 | map way-1359746908 | courts: none
+15. pickleball-court-1362097284 | Saratoga Springs, UT | 40.36311,-111.89383 | map way-1362097284 | courts: none
+16. pickleball-court-709703386 | Saratoga Springs, UT | 40.35631,-111.90628 | map way-709703386 | courts: none
+17. pickleball-court-709703387 | Saratoga Springs, UT | 40.35641,-111.9055 | map way-709703387 | courts: none
+18. pickleball-court-1176044543 | Smithfield, UT | 41.8226,-111.81971 | map way-1176044543 | courts: none
+19. pickleball-court-872795059 | Smithfield, UT | 41.8379,-111.84961 | map way-872795059 | courts: none
+20. pickleball-court-1047773408 | South Jordan, UT | 40.53955,-112.03653 | map way-1047773408 | courts: none
+21. pickleball-court-1047773410 | South Jordan, UT | 40.53971,-112.03663 | map way-1047773410 | courts: none
+22. pickleball-court-1432651441 | South Jordan, UT | 40.57056,-111.96052 | map way-1432651441 | courts: none
+23. pickleball-court-1432651442 | South Jordan, UT | 40.56972,-111.95876 | map way-1432651442 | courts: none
+24. pickleball-court-1447066609 | South Jordan, UT | 40.53739,-111.91831 | map way-1447066609 | courts: none
+25. pickleball-court-1445491938 | South Salt Lake, UT | 40.71616,-111.87765 | map way-1445491938 | courts: none
+26. pickleball-court-984502407 | South Salt Lake, UT | 40.71017,-111.88432 | map way-984502407 | courts: none
+27. pickleball-court-989711963 | South Salt Lake, UT | 40.71616,-111.87729 | map way-989711963 | courts: none
+28. pickleball-court-1372301586 | Spanish Fork, UT | 40.10846,-111.60261 | map way-1372301586 | courts: none
+29. pickleball-court-1372302061 | Spanish Fork, UT | 40.10885,-111.60528 | map way-1372302061 | courts: none
+30. pickleball-court-1372328880 | Spanish Fork, UT | 40.11276,-111.61328 | map way-1372328880 | courts: none
+31. pickleball-court-1372328881 | Spanish Fork, UT | 40.11257,-111.61221 | map way-1372328881 | courts: none
+32. pickleball-court-1372586876 | Spanish Fork, UT | 40.1119,-111.62345 | map way-1372586876 | courts: none
+33. pickleball-court-1372600585 | Spanish Fork, UT | 40.1112,-111.62068 | map way-1372600585 | courts: none
+34. pickleball-court-1372603222 | Spanish Fork, UT | 40.09695,-111.64172 | map way-1372603222 | courts: none
+35. pickleball-court-1372604868 | Spanish Fork, UT | 40.09845,-111.62727 | map way-1372604868 | courts: none
+36. pickleball-court-1372610988 | Spanish Fork, UT | 40.09543,-111.63352 | map way-1372610988 | courts: none
+37. pickleball-court-1372611225 | Spanish Fork, UT | 40.09727,-111.63239 | map way-1372611225 | courts: none
+38. pickleball-court-775051680 | Spanish Fork, UT | 40.0995,-111.66656 | map way-775051680 | courts: none
+39. pickleball-court-775051681 | Spanish Fork, UT | 40.09951,-111.66588 | map way-775051681 | courts: none
+40. pickleball-court-1387762247 | Springville, UT | 40.14951,-111.5714 | map way-1387762247 | courts: none
+41. pickleball-court-1387762427 | Springville, UT | 40.14976,-111.56779 | map way-1387762427 | courts: none
+42. pickleball-court-1387762660 | Springville, UT | 40.15078,-111.56512 | map way-1387762660 | courts: none
+43. pickleball-court-682812439 | Springville, UT | 40.153,-111.64119 | map way-682812439 | courts: none
+44. pickleball-court-1030800721 | St. George, UT | 37.01186,-113.50784 | map way-1030800721 | courts: none
+45. pickleball-court-1037369214 | St. George, UT | 37.05293,-113.59969 | map way-1037369214 | courts: none
+46. pickleball-court-1039481958 | St. George, UT | 37.09248,-113.52741 | map way-1039481958 | courts: none
+47. pickleball-court-1040034690 | St. George, UT | 37.1953,-113.6196 | map way-1040034690 | courts: none
+48. pickleball-court-1245638531 | St. George, UT | 37.08859,-113.62258 | map way-1245638531 | courts: none
+49. pickleball-court-1245638532 | St. George, UT | 37.08978,-113.62633 | map way-1245638532 | courts: none
+50. pickleball-court-1245638533 | St. George, UT | 37.09098,-113.6244 | map way-1245638533 | courts: none
+51. pickleball-court-1245638534 | St. George, UT | 37.09031,-113.62377 | map way-1245638534 | courts: none
+52. pickleball-court-1245638535 | St. George, UT | 37.09077,-113.62416 | map way-1245638535 | courts: none
+53. pickleball-court-1245638536 | St. George, UT | 37.09063,-113.62237 | map way-1245638536 | courts: none
+54. pickleball-court-1245638537 | St. George, UT | 37.09354,-113.62525 | map way-1245638537 | courts: none
+55. pickleball-court-1245638538 | St. George, UT | 37.09728,-113.61726 | map way-1245638538 | courts: none
+56. pickleball-court-1245638541 | St. George, UT | 37.1084,-113.62155 | map way-1245638541 | courts: none
+57. pickleball-court-1447182172 | St. George, UT | 37.1033,-113.56814 | map way-1447182172 | courts: none
+58. pickleball-court-359902045 | St. George, UT | 37.10461,-113.57513 | map way-359902045 | courts: none
+59. pickleball-court-612826645 | St. George, UT | 37.10599,-113.63723 | map way-612826645 | courts: none
+60. pickleball-court-612826654 | St. George, UT | 37.10418,-113.62948 | map way-612826654 | courts: none

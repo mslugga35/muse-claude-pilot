@@ -1,0 +1,60 @@
+1. pickleball-court-1448502763 | Warren, MI | 42.48066,-83.05615 | map way-1448502763 | courts: 6
+2. pickleball-court-1206487190 | Washington Charter Township, MI | 42.71998,-83.03363 | map way-1206487190 | courts: 4
+3. pickleball-court-1210590643 | West Bloomfield Township, MI | 42.56288,-83.35642 | map way-1210590643 | courts: 4
+4. pickleball-court-1210655411 | West Bloomfield Township, MI | 42.54451,-83.33099 | map way-1210655411 | courts: 2
+5. pickleball-court-1211156819 | West Bloomfield Township, MI | 42.53649,-83.39859 | map way-1211156819 | courts: 2
+6. pickleball-court-1212158284 | West Bloomfield Township, MI | 42.56969,-83.33531 | map way-1212158284 | courts: 4
+7. pickleball-court-1216046403 | West Bloomfield Township, MI | 42.58239,-83.43018 | map way-1216046403 | courts: 2
+8. pickleball-court-153301732 | West Bloomfield Township, MI | 42.56304,-83.35639 | map way-153301732 | courts: 2
+9. pickleball-court-1149027474 | West Traverse Township, MI | 45.44278,-85.02648 | map way-1149027474 | courts: 2
+10. pickleball-court-1143814172 | Wind Point, MI | 42.78343,-87.76751 | map way-1143814172 | courts: 2
+11. pickleball-court-1416578292 | Windsor, MI | 42.30347,-82.91482 | map way-1416578292 | courts: 10
+12. pickleball-court-1418720852 | Windsor, MI | 42.29609,-82.95281 | map way-1418720852 | courts: 4
+13. pickleball-court-1057046021 | Wyandotte, MI | 42.2278,-83.16099 | map way-1057046021 | courts: 4
+14. pickleball-court-1422752327 | Wyoming, MI | 42.87152,-85.66853 | map way-1422752327 | courts: 2
+15. pickleball-court-1314962961 | Yankee Springs Township, MI | 42.63206,-85.54062 | map way-1314962961 | courts: 6
+16. pickleball-court-594767793 | Yankee Springs Township, MI | 42.62855,-85.52866 | map way-594767793 | courts: 2
+17. pickleball-court-1328426926 | Ypsilanti, MI | 42.25106,-83.6256 | map way-1328426926 | courts: 2
+18. pickleball-court-919780767 | Ypsilanti Charter Township, MI | 42.2108,-83.57846 | map way-919780767 | courts: 6
+19. pickleball-court-1354308560 | Zeeland, MI | 42.80312,-86.02768 | map way-1354308560 | courts: 3
+20. pickleball-court-1362849167 | Zilwaukee, MI | 43.48289,-83.92533 | map way-1362849167 | courts: 6
+21. pickleball-court-1321714247 | Albany, MN | 45.63927,-94.56444 | map way-1321714247 | courts: 6
+22. pickleball-court-1223119444 | Albert Lea, MN | 43.64482,-93.36327 | map way-1223119444 | courts: 10
+23. pickleball-court-1221444253 | Alexandria, MN | 45.89806,-95.35453 | map way-1221444253 | courts: 2
+24. pickleball-court-1221444255 | Alexandria, MN | 45.89807,-95.3549 | map way-1221444255 | courts: 2
+25. pickleball-court-1223298639 | Alexandria, MN | 45.89841,-95.37001 | map way-1223298639 | courts: 2
+26. pickleball-court-587608292 | Alexandria, MN | 45.89864,-95.37035 | map way-587608292 | courts: 6
+27. pickleball-court-1221177017 | Annandale, MN | 45.26517,-94.10896 | map way-1221177017 | courts: 4
+28. pickleball-court-1059930534 | Anoka, MN | 45.21588,-93.36986 | map way-1059930534 | courts: 4
+29. pickleball-court-1247974162 | Anoka, MN | 45.21721,-93.40069 | map way-1247974162 | courts: 4
+30. pickleball-court-1215906752 | Apple Valley, MN | 44.74522,-93.20793 | map way-1215906752 | courts: 2
+31. pickleball-court-1246243715 | Apple Valley, MN | 44.74176,-93.1924 | map way-1246243715 | courts: 8
+32. pickleball-court-137361946 | Apple Valley, MN | 44.73616,-93.23567 | map way-137361946 | courts: 6
+33. pickleball-court-1238917108 | Appleton, MN | 45.19636,-96.0144 | map way-1238917108 | courts: 2
+34. pickleball-court-1247976070 | Arden Hills, MN | 45.07225,-93.15154 | map way-1247976070 | courts: 2
+35. pickleball-court-1221621242 | Austin, MN | 43.67815,-92.9276 | map way-1221621242 | courts: 2
+36. pickleball-court-1293987502 | Avon Township, MN | 45.60685,-94.45422 | map way-1293987502 | courts: 3
+37. pickleball-court-1293987504 | Avon Township, MN | 45.60685,-94.45444 | map way-1293987504 | courts: 3
+38. pickleball-court-1356687266 | Becker, MN | 45.40112,-93.87302 | map way-1356687266 | courts: 2
+39. pickleball-court-1221579529 | Belgrade, MN | 45.44724,-95.00071 | map way-1221579529 | courts: 2
+40. pickleball-court-713490198 | Bemidji, MN | 47.50185,-94.88255 | map way-713490198 | courts: 3
+41. pickleball-court-713490200 | Bemidji, MN | 47.50184,-94.88225 | map way-713490200 | courts: 3
+42. pickleball-court-1221128014 | Big Lake, MN | 45.33763,-93.73925 | map way-1221128014 | courts: 2
+43. pickleball-court-1221128018 | Big Lake, MN | 45.33796,-93.73924 | map way-1221128018 | courts: 2
+44. pickleball-court-1221206646 | Blaine, MN | 45.18902,-93.15817 | map way-1221206646 | courts: 4
+45. pickleball-court-1298236722 | Blaine, MN | 45.15908,-93.25649 | map way-1298236722 | courts: 2
+46. pickleball-court-1104514468 | Bloomington, MN | 44.80462,-93.38612 | map way-1104514468 | courts: 2
+47. pickleball-court-1104514469 | Bloomington, MN | 44.80462,-93.38598 | map way-1104514469 | courts: 4
+48. pickleball-court-1104978984 | Bloomington, MN | 44.80813,-93.32409 | map way-1104978984 | courts: 8
+49. pickleball-court-1247969320 | Bloomington, MN | 44.83675,-93.29226 | map way-1247969320 | courts: 2
+50. pickleball-court-1300632737 | Bloomington, MN | 44.85812,-93.3264 | map way-1300632737 | courts: 3
+51. pickleball-court-1221207361 | Breezy Point, MN | 46.58848,-94.21692 | map way-1221207361 | courts: 2
+52. pickleball-court-1298684395 | Brooklyn Center, MN | 45.08467,-93.29218 | map way-1298684395 | courts: 2
+53. pickleball-court-1298683941 | Brooklyn Park, MN | 45.07603,-93.39173 | map way-1298683941 | courts: 4
+54. pickleball-court-1298685138 | Brooklyn Park, MN | 45.10289,-93.30787 | map way-1298685138 | courts: 7
+55. pickleball-court-1298685145 | Brooklyn Park, MN | 45.10284,-93.30726 | map way-1298685145 | courts: 2
+56. pickleball-court-1298685147 | Brooklyn Park, MN | 45.10301,-93.30711 | map way-1298685147 | courts: 3
+57. pickleball-court-1191955564 | Buffalo, MN | 45.19683,-93.82787 | map way-1191955564 | courts: 4
+58. pickleball-court-1215491535 | Buffalo, MN | 45.1908,-93.87043 | map way-1215491535 | courts: 4
+59. pickleball-court-1215491539 | Buffalo, MN | 45.19114,-93.87043 | map way-1215491539 | courts: 4
+60. pickleball-court-1215906677 | Burnsville, MN | 44.72143,-93.25175 | map way-1215906677 | courts: 2

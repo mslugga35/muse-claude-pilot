@@ -1,0 +1,60 @@
+1. pickleball-court-1454575889 | Spokane, WA | 47.72604,-117.45496 | map way-1454575889 | courts: 2
+2. pickleball-court-1454577349 | Spokane, WA | 47.61897,-117.38144 | map way-1454577349 | courts: 2
+3. pickleball-court-1338166919 | Spokane County, WA | 47.62245,-117.2264 | map way-1338166919 | courts: 2
+4. pickleball-court-1354305637 | Spokane County, WA | 47.80318,-117.33573 | map way-1354305637 | courts: 2
+5. pickleball-court-1446045469 | Tacoma, WA | 47.28065,-122.5209 | map way-1446045469 | courts: 2
+6. pickleball-court-1446521478 | Tacoma, WA | 47.25764,-122.49349 | map way-1446521478 | courts: 4
+7. pickleball-court-1446523136 | Tacoma, WA | 47.30531,-122.51608 | map way-1446523136 | courts: 2
+8. pickleball-court-1446523138 | Tacoma, WA | 47.30515,-122.51586 | map way-1446523138 | courts: 2
+9. pickleball-court-1446526059 | Tacoma, WA | 47.20526,-122.42603 | map way-1446526059 | courts: 4
+10. pickleball-court-1446527089 | Tacoma, WA | 47.1979,-122.49006 | map way-1446527089 | courts: 3
+11. pickleball-court-1361902763 | Tumwater, WA | 47.0039,-122.9054 | map way-1361902763 | courts: 2
+12. pickleball-court-1361902764 | Tumwater, WA | 47.0039,-122.90527 | map way-1361902764 | courts: 2
+13. pickleball-court-1446827856 | Walla Walla, WA | 46.06714,-118.31555 | map way-1446827856 | courts: 5
+14. pickleball-court-375739901 | Washougal, WA | 45.58338,-122.34203 | map way-375739901 | courts: 6
+15. pickleball-court-1453800450 | Whatcom County, WA | 48.93373,-122.74011 | map way-1453800450 | courts: 2
+16. pickleball-court-1453801173 | Whatcom County, WA | 48.93999,-122.77849 | map way-1453801173 | courts: 5
+17. pickleball-court-1413073566 | Yakima, WA | 46.59457,-120.53656 | map way-1413073566 | courts: 7
+18. pickleball-court-1447059052 | Yakima, WA | 46.57516,-120.54228 | map way-1447059052 | courts: 5
+19. pickleball-court-1447059271 | Yakima, WA | 46.59395,-120.53686 | map way-1447059271 | courts: 6
+20. pickleball-court-1447059913 | Yakima County, WA | 46.74636,-120.65959 | map way-1447059913 | courts: 2
+21. pickleball-court-1453476034 | Yakima County, WA | 46.59614,-120.43149 | map way-1453476034 | courts: 4
+22. pickleball-court-1147430695 | Algoma, WI | 44.59833,-87.44571 | map way-1147430695 | courts: 2
+23. pickleball-court-205662509 | Allouez, WI | 44.45408,-88.02109 | map way-205662509 | courts: 6
+24. pickleball-court-482907928 | Amery, WI | 45.30946,-92.36711 | map way-482907928 | courts: 5
+25. pickleball-court-1077129341 | Appleton, WI | 44.26326,-88.38063 | map way-1077129341 | courts: 2
+26. pickleball-court-1448292141 | Appleton, WI | 44.3132,-88.36809 | map way-1448292141 | courts: 2
+27. pickleball-court-1303893343 | Belgium, WI | 43.50055,-87.85149 | map way-1303893343 | courts: 3
+28. pickleball-court-1219069639 | Bellevue, WI | 44.45825,-87.96979 | map way-1219069639 | courts: 2
+29. pickleball-court-1381560820 | Brookfield, WI | 43.06975,-88.17518 | map way-1381560820 | courts: 2
+30. pickleball-court-1381559638 | Brownsville, WI | 43.61354,-88.4878 | map way-1381559638 | courts: 2
+31. pickleball-court-1356679195 | Burlington, WI | 42.69238,-88.25193 | map way-1356679195 | courts: 4
+32. pickleball-court-1224655511 | Cedarburg, WI | 43.29694,-87.98348 | map way-1224655511 | courts: 4
+33. pickleball-court-1299162734 | City of Green Lake, WI | 43.84712,-88.95902 | map way-1299162734 | courts: 2
+34. pickleball-court-1422756223 | City of Pewaukee, WI | 43.07796,-88.21197 | map way-1422756223 | courts: 8
+35. pickleball-court-1146828321 | Colfax, WI | 45.00333,-91.72161 | map way-1146828321 | courts: 12
+36. pickleball-court-1218917564 | Crandon, WI | 45.5691,-88.89771 | map way-1218917564 | courts: 2
+37. pickleball-court-1305935063 | Dane County, WI | 43.18989,-89.28087 | map way-1305935063 | courts: 10
+38. pickleball-court-1215474893 | Egg Harbor, WI | 45.05097,-87.27348 | map way-1215474893 | courts: 2
+39. pickleball-court-1215474921 | Egg Harbor, WI | 45.06562,-87.2796 | map way-1215474921 | courts: 2
+40. pickleball-court-1177700145 | Fitchburg, WI | 42.99604,-89.40751 | map way-1177700145 | courts: 4
+41. pickleball-court-1422758216 | Fitchburg, WI | 42.99775,-89.44413 | map way-1422758216 | courts: 2
+42. pickleball-court-986375875 | Fitchburg, WI | 42.99604,-89.40775 | map way-986375875 | courts: 4
+43. pickleball-court-1087627406 | Fontana-on-Geneva Lake, WI | 42.54505,-88.55429 | map way-1087627406 | courts: 3
+44. pickleball-court-1247958644 | Fox Crossing, WI | 44.20909,-88.50836 | map way-1247958644 | courts: 4
+45. pickleball-court-1147145137 | Fox Point, WI | 43.15797,-87.90136 | map way-1147145137 | courts: 4
+46. pickleball-court-1224655604 | Franklin, WI | 42.9159,-88.05844 | map way-1224655604 | courts: 2
+47. pickleball-court-341824221 | Franklin, WI | 42.89966,-88.02648 | map way-341824221 | courts: 3
+48. pickleball-court-1408907077 | Glover, WI | 44.92259,-92.69655 | map way-1408907077 | courts: 2
+49. pickleball-court-1147143878 | Green Bay, WI | 44.49138,-87.94989 | map way-1147143878 | courts: 10
+50. pickleball-court-1141868902 | Greendale, WI | 42.93105,-88.006 | map way-1141868902 | courts: 2
+51. pickleball-court-1141869107 | Greendale, WI | 42.93259,-88.00668 | map way-1141869107 | courts: 3
+52. pickleball-court-1141869110 | Greendale, WI | 42.9326,-88.00726 | map way-1141869110 | courts: 3
+53. pickleball-court-1144100744 | Hartford, WI | 43.31714,-88.3701 | map way-1144100744 | courts: 6
+54. pickleball-court-1382986379 | Janesville, WI | 42.71686,-89.0405 | map way-1382986379 | courts: 6
+55. pickleball-court-1143813121 | Kenosha, WI | 42.5687,-87.98004 | map way-1143813121 | courts: 4
+56. pickleball-court-1143813532 | Kenosha, WI | 42.60276,-87.81936 | map way-1143813532 | courts: 4
+57. pickleball-court-1339404052 | Lake Hallie, WI | 44.8692,-91.43775 | map way-1339404052 | courts: 6
+58. pickleball-court-1144245846 | Madison, WI | 43.09278,-89.36773 | map way-1144245846 | courts: 2
+59. pickleball-court-1216032831 | Madison, WI | 43.07002,-89.51074 | map way-1216032831 | courts: 2
+60. pickleball-court-1247952242 | Madison, WI | 43.07901,-89.27299 | map way-1247952242 | courts: 2

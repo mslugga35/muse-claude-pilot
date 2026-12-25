@@ -1,0 +1,60 @@
+1. pickleball-court-1446825803 | Douglas County, WA | 47.76356,-120.16418 | map way-1446825803 | courts: none
+2. pickleball-court-1446825804 | Douglas County, WA | 47.76339,-120.16458 | map way-1446825804 | courts: none
+3. pickleball-court-1446825807 | Douglas County, WA | 47.7635,-120.16469 | map way-1446825807 | courts: none
+4. pickleball-court-1446825825 | Douglas County, WA | 47.53787,-120.28261 | map way-1446825825 | courts: none
+5. pickleball-court-1442152708 | East Wenatchee, WA | 47.40818,-120.27588 | map way-1442152708 | courts: none
+6. pickleball-court-1132130487 | Eastmont, WA | 47.89107,-122.19119 | map way-1132130487 | courts: none
+7. pickleball-court-842288272 | Edgewood, WA | 47.23806,-122.2906 | map way-842288272 | courts: none
+8. pickleball-court-1446584040 | Enumclaw, WA | 47.1919,-122.00812 | map way-1446584040 | courts: none
+9. pickleball-court-1026269515 | Everett, WA | 47.98585,-122.1877 | map way-1026269515 | courts: none
+10. pickleball-court-1446549994 | Federal Way, WA | 47.32738,-122.37184 | map way-1446549994 | courts: none
+11. pickleball-court-1446549995 | Federal Way, WA | 47.32769,-122.37201 | map way-1446549995 | courts: none
+12. pickleball-court-1447064253 | Federal Way, WA | 47.30275,-122.34211 | map way-1447064253 | courts: none
+13. pickleball-court-162504846 | Federal Way, WA | 47.32257,-122.34967 | map way-162504846 | courts: none
+14. pickleball-court-1446529513 | Fircrest, WA | 47.23302,-122.51176 | map way-1446529513 | courts: none
+15. pickleball-court-1446529514 | Fircrest, WA | 47.2352,-122.51145 | map way-1446529514 | courts: none
+16. pickleball-court-1370922545 | Frederickson, WA | 47.09769,-122.36957 | map way-1370922545 | courts: none
+17. pickleball-court-1453797495 | Friday Harbor, WA | 48.53587,-123.02325 | map way-1453797495 | courts: none
+18. pickleball-court-914300518 | Hollywood Hill, WA | 47.74015,-122.13711 | map way-914300518 | courts: none
+19. pickleball-court-1014445334 | Island County, WA | 47.97638,-122.38631 | map way-1014445334 | courts: none
+20. pickleball-court-1080869605 | Island County, WA | 47.9859,-122.50762 | map way-1080869605 | courts: none
+21. pickleball-court-1212629411 | Issaquah, WA | 47.568,-122.08901 | map way-1212629411 | courts: none
+22. pickleball-court-1446330904 | Issaquah, WA | 47.56484,-122.08305 | map way-1446330904 | courts: none
+23. pickleball-court-1446330905 | Issaquah, WA | 47.56468,-122.08305 | map way-1446330905 | courts: none
+24. pickleball-court-1446330906 | Issaquah, WA | 47.56476,-122.08286 | map way-1446330906 | courts: none
+25. pickleball-court-626294380 | Issaquah, WA | 47.56859,-122.08537 | map way-626294380 | courts: none
+26. pickleball-court-1368459281 | Jefferson County, WA | 47.6966,-122.78844 | map way-1368459281 | courts: none
+27. pickleball-court-1079109172 | Kennewick, WA | 46.17189,-119.16562 | map way-1079109172 | courts: none
+28. pickleball-court-895673643 | Kennewick, WA | 46.19701,-119.18523 | map way-895673643 | courts: none
+29. pickleball-court-1208625309 | Kent, WA | 47.40448,-122.27096 | map way-1208625309 | courts: none
+30. pickleball-court-306336939 | King County, WA | 47.32109,-122.04635 | map way-306336939 | courts: none
+31. pickleball-court-853077882 | King County, WA | 47.66309,-121.955 | map way-853077882 | courts: none
+32. pickleball-court-1180154432 | Kirkland, WA | 47.67086,-122.19776 | map way-1180154432 | courts: none
+33. pickleball-court-1351118927 | Kirkland, WA | 47.70122,-122.24305 | map way-1351118927 | courts: none
+34. pickleball-court-1373922498 | Kirkland, WA | 47.68718,-122.16882 | map way-1373922498 | courts: none
+35. pickleball-court-1187579310 | Kitsap County, WA | 47.80432,-122.53946 | map way-1187579310 | courts: none
+36. pickleball-court-1279129574 | Kitsap County, WA | 47.50561,-122.65759 | map way-1279129574 | courts: none
+37. pickleball-court-1343478438 | Kitsap County, WA | 47.63015,-122.63271 | map way-1343478438 | courts: none
+38. pickleball-court-1366332581 | Kitsap County, WA | 47.68527,-122.63961 | map way-1366332581 | courts: none
+39. pickleball-court-679290700 | Lacey, WA | 46.993,-122.79468 | map way-679290700 | courts: none
+40. pickleball-court-998299869 | Lacey, WA | 47.00433,-122.8116 | map way-998299869 | courts: none
+41. pickleball-court-1090833621 | Ladysmith, WA | 48.98924,-123.82636 | map way-1090833621 | courts: none
+42. pickleball-court-1090833622 | Ladysmith, WA | 48.98915,-123.8262 | map way-1090833622 | courts: none
+43. pickleball-court-1082453496 | Lake Forest Park, WA | 47.74777,-122.28258 | map way-1082453496 | courts: none
+44. pickleball-court-1446546475 | Lakewood, WA | 47.18312,-122.54049 | map way-1446546475 | courts: none
+45. pickleball-court-640484231 | Lakewood, WA | 47.15455,-122.51529 | map way-640484231 | courts: none
+46. pickleball-court-1263600929 | Langford, WA | 48.43117,-123.52031 | map way-1263600929 | courts: none
+47. pickleball-court-762159665 | Liberty Lake, WA | 47.68358,-117.10358 | map way-762159665 | courts: none
+48. pickleball-court-1052040234 | Lynden, WA | 48.94862,-122.45071 | map way-1052040234 | courts: none
+49. pickleball-court-1447057913 | Mabton, WA | 46.21285,-119.99636 | map way-1447057913 | courts: none
+50. pickleball-court-1417446166 | Maple Valley, WA | 47.36736,-122.04884 | map way-1417446166 | courts: none
+51. pickleball-court-449480200 | Maple Valley, WA | 47.3669,-122.06226 | map way-449480200 | courts: none
+52. pickleball-court-1096865552 | Marysville, WA | 48.0587,-122.15759 | map way-1096865552 | courts: none
+53. pickleball-court-1453802266 | Marysville, WA | 48.0733,-122.1445 | map way-1453802266 | courts: none
+54. pickleball-court-1453802275 | Marysville, WA | 48.07356,-122.14497 | map way-1453802275 | courts: none
+55. pickleball-court-1327121627 | Mason County, WA | 47.35892,-122.92158 | map way-1327121627 | courts: none
+56. pickleball-court-1453692908 | Mason County, WA | 47.29094,-122.86292 | map way-1453692908 | courts: none
+57. pickleball-court-1412958877 | Mazama, WA | 48.59191,-120.40255 | map way-1412958877 | courts: none
+58. pickleball-court-111663479 | Mercer Island, WA | 47.53502,-122.24282 | map way-111663479 | courts: none
+59. pickleball-court-111663504 | Mercer Island, WA | 47.59393,-122.24716 | map way-111663504 | courts: none
+60. pickleball-court-1447233751 | Mercer Island, WA | 47.59212,-122.24581 | map way-1447233751 | courts: none

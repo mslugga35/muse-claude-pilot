@@ -1,0 +1,60 @@
+1. pickleball-court-515349603 | Arab, AL | 34.31883,-86.48107 | map way-515349603 | courts: 2
+2. pickleball-court-1055228890 | Daphne, AL | 30.60638,-87.90195 | map way-1055228890 | courts: 6
+3. pickleball-court-1390238214 | Daphne, AL | 30.6063,-87.90123 | map way-1390238214 | courts: 6
+4. pickleball-court-1379403219 | Gardendale, AL | 33.67407,-86.81564 | map way-1379403219 | courts: 11
+5. pickleball-court-1235146361 | Gulf Shores, AL | 30.32383,-87.66543 | map way-1235146361 | courts: 2
+6. pickleball-court-1349647090 | Huntsville, AL | 34.74009,-86.52739 | map way-1349647090 | courts: 2
+7. pickleball-court-1015360746 | Madison, AL | 34.70953,-86.73458 | map way-1015360746 | courts: 4
+8. pickleball-court-361585578 | Mobile, AL | 30.64602,-88.15605 | map way-361585578 | courts: 2
+9. pickleball-court-1377787916 | Mountain Brook, AL | 33.49464,-86.74376 | map way-1377787916 | courts: 3
+10. pickleball-court-1447596931 | Trussville, AL | 33.62891,-86.60598 | map way-1447596931 | courts: 6
+11. pickleball-court-1364341228 | Benton, AR | 34.56269,-92.57733 | map way-1364341228 | courts: 3
+12. pickleball-court-1164982245 | Bentonville, AR | 36.3402,-94.23708 | map way-1164982245 | courts: 8
+13. pickleball-court-1248632772 | Bentonville, AR | 36.36616,-94.19296 | map way-1248632772 | courts: 3
+14. pickleball-court-766135999 | Bentonville, AR | 36.35515,-94.21707 | map way-766135999 | courts: 8
+15. pickleball-court-1447565697 | Collierville, AR | 35.01934,-89.68944 | map way-1447565697 | courts: 2
+16. pickleball-court-1223299958 | Cotter, AR | 36.27085,-92.53573 | map way-1223299958 | courts: 2
+17. pickleball-court-1219652130 | Fort Smith, AR | 35.34783,-94.31793 | map way-1219652130 | courts: 4
+18. pickleball-court-1354061879 | Fort Smith, AR | 35.34825,-94.37315 | map way-1354061879 | courts: 2
+19. pickleball-court-1221077611 | Harrison, AR | 36.26373,-93.12808 | map way-1221077611 | courts: 2
+20. pickleball-court-1221626927 | Haskell, AR | 34.53029,-92.65613 | map way-1221626927 | courts: 6
+21. pickleball-court-1221626932 | Haskell, AR | 34.53045,-92.65624 | map way-1221626932 | courts: 2
+22. pickleball-court-1339746760 | Hot Springs, AR | 34.47915,-93.0284 | map way-1339746760 | courts: 3
+23. pickleball-court-1425385022 | Jacksonville, AR | 34.86504,-92.13013 | map way-1425385022 | courts: 2
+24. pickleball-court-13286430303 | Jonesboro, AR | 35.82923,-90.69191 | map node-13286430303 | courts: 3
+25. pickleball-court-1313596238 | Lake Hamilton, AR | 34.42666,-93.09457 | map way-1313596238 | courts: 2
+26. pickleball-court-1160490339 | Little Rock, AR | 34.77999,-92.40437 | map way-1160490339 | courts: 4
+27. pickleball-court-1219650409 | Little Rock, AR | 34.7786,-92.36386 | map way-1219650409 | courts: 3
+28. pickleball-court-1224654336 | Little Rock, AR | 34.77008,-92.32272 | map way-1224654336 | courts: 4
+29. pickleball-court-1219652372 | Marion, AR | 35.19703,-90.19686 | map way-1219652372 | courts: 2
+30. pickleball-court-1219652373 | Marion, AR | 35.19702,-90.1967 | map way-1219652373 | courts: 2
+31. pickleball-court-1092392725 | Maumelle, AR | 34.84319,-92.42021 | map way-1092392725 | courts: 2
+32. pickleball-court-1450737072 | Morrilton, AR | 35.15298,-92.73511 | map way-1450737072 | courts: 4
+33. pickleball-court-1121933942 | Rogers, AR | 36.27457,-94.19758 | map way-1121933942 | courts: 8
+34. pickleball-court-1381551561 | Rogers, AR | 36.2668,-94.18676 | map way-1381551561 | courts: 3
+35. pickleball-court-1354309189 | Searcy, AR | 35.25259,-91.71686 | map way-1354309189 | courts: 2
+36. pickleball-court-944795221 | Anthem, AZ | 33.85882,-112.13344 | map way-944795221 | courts: 9
+37. pickleball-court-163944002 | Apache Junction, AZ | 33.38241,-111.5056 | map way-163944002 | courts: 2
+38. pickleball-court-733801317 | Apache Junction, AZ | 33.38225,-111.50562 | map way-733801317 | courts: 2
+39. pickleball-court-1164715538 | Avondale, AZ | 33.42017,-112.35132 | map way-1164715538 | courts: 4
+40. pickleball-court-1281352660 | Avondale, AZ | 33.40907,-112.32155 | map way-1281352660 | courts: 4
+41. pickleball-court-1160491337 | Buckeye, AZ | 33.66363,-112.62118 | map way-1160491337 | courts: 4
+42. pickleball-court-1174692951 | Buckeye, AZ | 33.66346,-112.62122 | map way-1174692951 | courts: 8
+43. pickleball-court-1174776136 | Buckeye, AZ | 33.67246,-112.64452 | map way-1174776136 | courts: 12
+44. pickleball-court-1174776144 | Buckeye, AZ | 33.6727,-112.64392 | map way-1174776144 | courts: 3
+45. pickleball-court-1437027475 | Bullhead City, AZ | 35.06442,-114.56841 | map way-1437027475 | courts: 2
+46. pickleball-court-1283102186 | El Mirage, AZ | 33.59413,-112.32074 | map way-1283102186 | courts: 11
+47. pickleball-court-1283102204 | El Mirage, AZ | 33.59395,-112.32019 | map way-1283102204 | courts: 10
+48. pickleball-court-1331374681 | El Mirage, AZ | 33.62796,-112.3227 | map way-1331374681 | courts: 2
+49. pickleball-court-264171095 | Florence, AZ | 33.06955,-111.46656 | map way-264171095 | courts: 8
+50. pickleball-court-214402134 | Gilbert, AZ | 33.22852,-111.70495 | map way-214402134 | courts: 3
+51. pickleball-court-847298649 | Gilbert, AZ | 33.25844,-111.72323 | map way-847298649 | courts: 16
+52. pickleball-court-166140412 | Gold Canyon, AZ | 33.35102,-111.46346 | map way-166140412 | courts: 3
+53. pickleball-court-1212373177 | Goodyear, AZ | 33.47976,-112.40795 | map way-1212373177 | courts: 19
+54. pickleball-court-1280663027 | Goodyear, AZ | 33.43942,-112.39634 | map way-1280663027 | courts: 6
+55. pickleball-court-1168176237 | Kingman, AZ | 35.21964,-114.02624 | map way-1168176237 | courts: 4
+56. pickleball-court-1432674471 | Lake Havasu City, AZ | 34.52344,-114.33593 | map way-1432674471 | courts: 5
+57. pickleball-court-1446948934 | Maricopa, AZ | 33.05056,-111.96646 | map way-1446948934 | courts: 3
+58. pickleball-court-961112194 | Maricopa, AZ | 33.0689,-112.02731 | map way-961112194 | courts: 9
+59. pickleball-court-1333156969 | Maricopa County, AZ | 33.40021,-111.68843 | map way-1333156969 | courts: 2
+60. pickleball-court-1333156970 | Maricopa County, AZ | 33.40023,-111.68834 | map way-1333156970 | courts: 6

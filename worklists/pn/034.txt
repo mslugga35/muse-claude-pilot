@@ -1,0 +1,60 @@
+1. pickleball-court-1295487129 | High Forest Township, MN | 43.8454,-92.5866 | map way-1295487129 | courts: 5
+2. pickleball-court-1094124376 | Hopkins, MN | 44.9282,-93.405 | map way-1094124376 | courts: 2
+3. pickleball-court-1293729812 | Hopkins, MN | 44.92315,-93.41759 | map way-1293729812 | courts: 2
+4. pickleball-court-1293729815 | Hopkins, MN | 44.92315,-93.41799 | map way-1293729815 | courts: 2
+5. pickleball-court-1299162380 | Hudson, MN | 44.97191,-92.73193 | map way-1299162380 | courts: 2
+6. pickleball-court-1272576047 | Hugo, MN | 45.16321,-92.99594 | map way-1272576047 | courts: 2
+7. pickleball-court-1293481748 | Hugo, MN | 45.14225,-92.99344 | map way-1293481748 | courts: 2
+8. pickleball-court-1299327458 | Inver Grove Heights, MN | 44.84882,-93.05052 | map way-1299327458 | courts: 5
+9. pickleball-court-1299328643 | Inver Grove Heights, MN | 44.86635,-93.07343 | map way-1299328643 | courts: 2
+10. pickleball-court-1297735452 | Isle, MN | 46.13129,-93.47306 | map way-1297735452 | courts: 4
+11. pickleball-court-1297735454 | Isle, MN | 46.13112,-93.47294 | map way-1297735454 | courts: 2
+12. pickleball-court-1293991519 | Lake Elmo, MN | 45.0003,-92.87719 | map way-1293991519 | courts: 4
+13. pickleball-court-1302727577 | Lake Elmo, MN | 45.00748,-92.94166 | map way-1302727577 | courts: 6
+14. pickleball-court-805169817 | Lake Elmo, MN | 44.99099,-92.92868 | map way-805169817 | courts: 3
+15. pickleball-court-1201831951 | Lakeville, MN | 44.64798,-93.22181 | map way-1201831951 | courts: 2
+16. pickleball-court-1224655428 | Lakeville, MN | 44.71444,-93.27729 | map way-1224655428 | courts: 2
+17. pickleball-court-1300714460 | Lakeville, MN | 44.70518,-93.21313 | map way-1300714460 | courts: 5
+18. pickleball-court-1296493094 | Lindström, MN | 45.39204,-92.83099 | map way-1296493094 | courts: 6
+19. pickleball-court-1296241089 | Litchfield, MN | 45.12283,-94.53139 | map way-1296241089 | courts: 2
+20. pickleball-court-1296241091 | Litchfield, MN | 45.123,-94.53128 | map way-1296241091 | courts: 2
+21. pickleball-court-1223295719 | Long Prairie, MN | 45.97118,-94.86101 | map way-1223295719 | courts: 4
+22. pickleball-court-1022435899 | Maple Grove, MN | 45.1243,-93.46442 | map way-1022435899 | courts: 6
+23. pickleball-court-1221128082 | Maple Grove, MN | 45.08177,-93.42542 | map way-1221128082 | courts: 2
+24. pickleball-court-1221128086 | Maple Grove, MN | 45.08177,-93.42579 | map way-1221128086 | courts: 2
+25. pickleball-court-1221219886 | Maple Grove, MN | 45.10407,-93.50002 | map way-1221219886 | courts: 4
+26. pickleball-court-1251366305 | Maple Grove, MN | 45.07504,-93.51877 | map way-1251366305 | courts: 2
+27. pickleball-court-1221449601 | Maplewood, MN | 45.00392,-93.03344 | map way-1221449601 | courts: 2
+28. pickleball-court-1221449603 | Maplewood, MN | 45.00392,-93.03381 | map way-1221449603 | courts: 2
+29. pickleball-court-1221449605 | Maplewood, MN | 45.00429,-93.03344 | map way-1221449605 | courts: 3
+30. pickleball-court-1247971257 | Maplewood, MN | 45.00888,-93.03068 | map way-1247971257 | courts: 2
+31. pickleball-court-1296671312 | Marcell Township, MN | 47.58537,-93.67794 | map way-1296671312 | courts: 3
+32. pickleball-court-1273172446 | Minneapolis, MN | 44.91562,-93.23594 | map way-1273172446 | courts: 6
+33. pickleball-court-1383905315 | Minneapolis, MN | 44.99431,-93.26387 | map way-1383905315 | courts: 2
+34. pickleball-court-240334489 | Minneapolis, MN | 44.94421,-93.32352 | map way-240334489 | courts: 4
+35. pickleball-court-1015282090 | Minnetonka, MN | 44.95191,-93.44992 | map way-1015282090 | courts: 4
+36. pickleball-court-1221127855 | Minnetonka Beach, MN | 44.94108,-93.59313 | map way-1221127855 | courts: 6
+37. pickleball-court-874908117 | Minnetonka Beach, MN | 44.94254,-93.59205 | map way-874908117 | courts: 2
+38. pickleball-court-1296484099 | Minnetrista, MN | 44.89574,-93.75353 | map way-1296484099 | courts: 4
+39. pickleball-court-1221188358 | Monticello, MN | 45.29924,-93.78403 | map way-1221188358 | courts: 6
+40. pickleball-court-1295786353 | Mountain Lake, MN | 43.94342,-94.9181 | map way-1295786353 | courts: 3
+41. pickleball-court-1390970656 | New Brighton, MN | 45.04261,-93.20052 | map way-1390970656 | courts: 3
+42. pickleball-court-1221621441 | New Hope, MN | 45.01515,-93.39162 | map way-1221621441 | courts: 2
+43. pickleball-court-1221585760 | New London, MN | 45.2912,-94.94526 | map way-1221585760 | courts: 2
+44. pickleball-court-1221585763 | New London Township, MN | 45.29122,-94.94545 | map way-1221585763 | courts: 14
+45. pickleball-court-1221448872 | New Prague, MN | 44.54986,-93.57969 | map way-1221448872 | courts: 9
+46. pickleball-court-1221448881 | New Prague, MN | 44.54934,-93.57991 | map way-1221448881 | courts: 3
+47. pickleball-court-1295781769 | New Ulm, MN | 44.30418,-94.45511 | map way-1295781769 | courts: 6
+48. pickleball-court-1296529802 | Newfolden, MN | 48.3575,-96.33174 | map way-1296529802 | courts: 2
+49. pickleball-court-1221588825 | North Branch, MN | 45.50505,-92.96904 | map way-1221588825 | courts: 2
+50. pickleball-court-1221588829 | North Branch, MN | 45.50506,-92.96942 | map way-1221588829 | courts: 2
+51. pickleball-court-1221588833 | North Branch, MN | 45.50506,-92.96984 | map way-1221588833 | courts: 2
+52. pickleball-court-1223249106 | North Oaks, MN | 45.08581,-93.09456 | map way-1223249106 | courts: 3
+53. pickleball-court-1274975498 | North Oaks, MN | 45.09034,-93.07555 | map way-1274975498 | courts: 6
+54. pickleball-court-1215490180 | Northfield, MN | 44.43353,-93.16297 | map way-1215490180 | courts: 3
+55. pickleball-court-1296484595 | Oak Park Heights, MN | 45.03266,-92.81542 | map way-1296484595 | courts: 2
+56. pickleball-court-1221204800 | Oakdale, MN | 44.96097,-92.97496 | map way-1221204800 | courts: 5
+57. pickleball-court-1221625683 | Oakdale, MN | 44.97266,-92.96726 | map way-1221625683 | courts: 6
+58. pickleball-court-1299332605 | Oakdale, MN | 44.95391,-92.97787 | map way-1299332605 | courts: 4
+59. pickleball-court-1074287748 | Ortonville, MN | 45.31284,-96.43796 | map way-1074287748 | courts: 4
+60. pickleball-court-487881715 | Otsego, MN | 45.27992,-93.61441 | map way-487881715 | courts: 4

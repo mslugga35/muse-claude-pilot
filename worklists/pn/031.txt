@@ -1,0 +1,60 @@
+1. pickleball-court-1231096837 | Odessa Township, MI | 42.78944,-85.13479 | map way-1231096837 | courts: 8
+2. pickleball-court-1218919736 | Oronoko Charter Township, MI | 41.9465,-86.34412 | map way-1218919736 | courts: 2
+3. pickleball-court-1218919737 | Oronoko Charter Township, MI | 41.9465,-86.34435 | map way-1218919737 | courts: 6
+4. pickleball-court-1218919744 | Oronoko Charter Township, MI | 41.94697,-86.34466 | map way-1218919744 | courts: 3
+5. pickleball-court-1422754342 | Oscoda Township, MI | 44.50333,-83.33159 | map way-1422754342 | courts: 2
+6. pickleball-court-1455206108 | Oshtemo Charter Township, MI | 42.29303,-85.69245 | map way-1455206108 | courts: 2
+7. pickleball-court-1212165463 | Ossineke Township, MI | 44.86255,-83.58956 | map way-1212165463 | courts: 2
+8. pickleball-court-1149030456 | Otsego Lake Township, MI | 44.94206,-84.63319 | map way-1149030456 | courts: 2
+9. pickleball-court-1369956304 | Owosso, MI | 42.99149,-84.1762 | map way-1369956304 | courts: 8
+10. pickleball-court-1211153343 | Oxford Charter Township, MI | 42.82236,-83.32479 | map way-1211153343 | courts: 4
+11. pickleball-court-1238330986 | Park Township, MI | 42.79606,-86.18093 | map way-1238330986 | courts: 4
+12. pickleball-court-1389418123 | Park Township, MI | 42.79538,-86.16046 | map way-1389418123 | courts: 10
+13. pickleball-court-539648489 | Park Township, MI | 42.7709,-86.17864 | map way-539648489 | courts: 3
+14. pickleball-court-1422760571 | Pittsfield Charter Township, MI | 42.23186,-83.67293 | map way-1422760571 | courts: 4
+15. pickleball-court-1206488359 | Pointe Aux Barques Township, MI | 44.05722,-82.95199 | map way-1206488359 | courts: 2
+16. pickleball-court-1213928772 | Portage, MI | 42.19092,-85.53636 | map way-1213928772 | courts: 2
+17. pickleball-court-258826318 | Portage, MI | 42.19118,-85.53568 | map way-258826318 | courts: 12
+18. pickleball-court-972399982 | Portage, MI | 42.23399,-85.53306 | map way-972399982 | courts: 3
+19. pickleball-court-1210597562 | Portland, MI | 42.87968,-84.92132 | map way-1210597562 | courts: 3
+20. pickleball-court-1314956596 | Prairieville Township, MI | 42.48658,-85.54006 | map way-1314956596 | courts: 4
+21. pickleball-court-1211155439 | Redford Township, MI | 42.39389,-83.29779 | map way-1211155439 | courts: 2
+22. pickleball-court-652772062 | Riverview, MI | 42.18218,-83.18186 | map way-652772062 | courts: 3
+23. pickleball-court-1211155639 | Rochester, MI | 42.68461,-83.14964 | map way-1211155639 | courts: 2
+24. pickleball-court-1211154889 | Rochester Hills, MI | 42.65224,-83.10937 | map way-1211154889 | courts: 8
+25. pickleball-court-1212170984 | Rochester Hills, MI | 42.66612,-83.17027 | map way-1212170984 | courts: 2
+26. pickleball-court-1205246990 | Rogers City, MI | 45.41577,-83.82276 | map way-1205246990 | courts: 5
+27. pickleball-court-674119526 | Royal Oak, MI | 42.49382,-83.13546 | map way-674119526 | courts: 7
+28. pickleball-court-966564456 | Royal Oak, MI | 42.52836,-83.1861 | map way-966564456 | courts: 6
+29. pickleball-court-966564458 | Royal Oak, MI | 42.52837,-83.18588 | map way-966564458 | courts: 2
+30. pickleball-court-1212164960 | Saginaw, MI | 43.41317,-83.95984 | map way-1212164960 | courts: 8
+31. pickleball-court-1149327919 | Saginaw Charter Township, MI | 43.45353,-84.0143 | map way-1149327919 | courts: 3
+32. pickleball-court-1149327922 | Saginaw Charter Township, MI | 43.45368,-84.0143 | map way-1149327922 | courts: 3
+33. pickleball-court-1018608790 | Saint Clair Shores, MI | 42.4588,-82.87875 | map way-1018608790 | courts: 2
+34. pickleball-court-1219057250 | Saint Joseph Charter Township, MI | 42.06306,-86.508 | map way-1219057250 | courts: 2
+35. pickleball-court-1070807803 | Salem Township, MI | 42.69282,-85.8034 | map way-1070807803 | courts: 4
+36. pickleball-court-1210830529 | Saline, MI | 42.18126,-83.78475 | map way-1210830529 | courts: 2
+37. pickleball-court-1210830088 | Scio Township, MI | 42.28079,-83.82145 | map way-1210830088 | courts: 3
+38. pickleball-court-1299162874 | Segwun, MI | 42.94359,-85.47772 | map way-1299162874 | courts: 6
+39. pickleball-court-1081958471 | Solon Township, MI | 44.84773,-85.79178 | map way-1081958471 | courts: 2
+40. pickleball-court-1213497378 | South Lyon, MI | 42.45491,-83.63858 | map way-1213497378 | courts: 3
+41. pickleball-court-1247954027 | South Lyon, MI | 42.44861,-83.65149 | map way-1247954027 | courts: 2
+42. pickleball-court-1247954030 | South Lyon, MI | 42.44828,-83.65146 | map way-1247954030 | courts: 2
+43. pickleball-court-273634148 | Southfield, MI | 42.51002,-83.22689 | map way-273634148 | courts: 4
+44. pickleball-court-1147440236 | Spring Lake, MI | 43.07778,-86.1783 | map way-1147440236 | courts: 3
+45. pickleball-court-1456338821 | Spring Lake, MI | 43.08186,-86.17433 | map way-1456338821 | courts: 2
+46. pickleball-court-1422755965 | Sterling Heights, MI | 42.58465,-83.06214 | map way-1422755965 | courts: 3
+47. pickleball-court-1246203243 | Summit Township, MI | 42.18515,-84.45061 | map way-1246203243 | courts: 2
+48. pickleball-court-893155621 | Suttons Bay Township, MI | 44.96529,-85.65673 | map way-893155621 | courts: 2
+49. pickleball-court-1195039986 | Texas Charter Township, MI | 42.19788,-85.70476 | map way-1195039986 | courts: 2
+50. pickleball-court-1215122482 | Texas Charter Township, MI | 42.22604,-85.70345 | map way-1215122482 | courts: 8
+51. pickleball-court-1297698730 | Town of Essex, MI | 42.16722,-82.81442 | map way-1297698730 | courts: 3
+52. pickleball-court-1299163033 | Traverse City, MI | 44.74678,-85.62106 | map way-1299163033 | courts: 2
+53. pickleball-court-944714911 | Traverse City, MI | 44.76833,-85.63554 | map way-944714911 | courts: 3
+54. pickleball-court-944714913 | Traverse City, MI | 44.76832,-85.63529 | map way-944714913 | courts: 3
+55. pickleball-court-1210601397 | Trenton, MI | 42.14392,-83.21315 | map way-1210601397 | courts: 2
+56. pickleball-court-1212165039 | Trenton, MI | 42.13456,-83.2181 | map way-1212165039 | courts: 2
+57. pickleball-court-1212165041 | Trenton, MI | 42.13457,-83.21791 | map way-1212165041 | courts: 3
+58. pickleball-court-1212160894 | Troy, MI | 42.57225,-83.1731 | map way-1212160894 | courts: 4
+59. pickleball-court-1211155630 | Van Buren Charter Township, MI | 42.21171,-83.50748 | map way-1211155630 | courts: 4
+60. pickleball-court-1247712918 | Vienna Charter Township, MI | 43.1787,-83.72057 | map way-1247712918 | courts: 3

@@ -1,0 +1,60 @@
+1. pickleball-court-1055236224 | Tigard, OR | 45.41626,-122.79548 | map way-1055236224 | courts: none
+2. pickleball-court-1422374543 | Tigard, OR | 45.42359,-122.74618 | map way-1422374543 | courts: none
+3. pickleball-court-988794886 | Tualatin, OR | 45.38155,-122.73893 | map way-988794886 | courts: none
+4. pickleball-court-988794887 | Tualatin, OR | 45.38155,-122.73883 | map way-988794887 | courts: none
+5. pickleball-court-1027231700 | Washington County, OR | 45.53324,-122.82059 | map way-1027231700 | courts: none
+6. pickleball-court-1027232630 | Washington County, OR | 45.5499,-122.81199 | map way-1027232630 | courts: none
+7. pickleball-court-1027287587 | Washington County, OR | 45.53776,-122.83396 | map way-1027287587 | courts: none
+8. pickleball-court-1027287588 | Washington County, OR | 45.53791,-122.83384 | map way-1027287588 | courts: none
+9. pickleball-court-1027290015 | Washington County, OR | 45.54259,-122.8585 | map way-1027290015 | courts: none
+10. pickleball-court-1050922711 | Washington County, OR | 45.50638,-122.82903 | map way-1050922711 | courts: none
+11. pickleball-court-1061953767 | Washington County, OR | 45.46845,-122.88617 | map way-1061953767 | courts: none
+12. pickleball-court-1354311106 | Washington County, OR | 45.57598,-122.84948 | map way-1354311106 | courts: none
+13. pickleball-court-1354311107 | Washington County, OR | 45.57598,-122.8496 | map way-1354311107 | courts: none
+14. pickleball-court-376623793 | Washington County, OR | 45.48428,-122.88058 | map way-376623793 | courts: none
+15. pickleball-court-502091013 | Washington County, OR | 45.53057,-122.80585 | map way-502091013 | courts: none
+16. pickleball-court-503656240 | Washington County, OR | 45.54003,-122.81592 | map way-503656240 | courts: none
+17. pickleball-court-503703036 | Washington County, OR | 45.54247,-122.79255 | map way-503703036 | courts: none
+18. pickleball-court-504183832 | Washington County, OR | 45.55155,-122.88503 | map way-504183832 | courts: none
+19. pickleball-court-504183855 | Washington County, OR | 45.55152,-122.88099 | map way-504183855 | courts: none
+20. pickleball-court-670613504 | Washington County, OR | 45.64352,-123.0238 | map way-670613504 | courts: none
+21. pickleball-court-752083173 | Washington County, OR | 45.47684,-122.97512 | map way-752083173 | courts: none
+22. pickleball-court-998278993 | Washington County, OR | 45.54394,-122.81189 | map way-998278993 | courts: none
+23. pickleball-court-1153121248 | West Linn, OR | 45.35452,-122.63486 | map way-1153121248 | courts: none
+24. pickleball-court-1233778733 | West Linn, OR | 45.37798,-122.6546 | map way-1233778733 | courts: none
+25. pickleball-court-472387093 | Wilsonville, OR | 45.31358,-122.7969 | map way-472387093 | courts: none
+26. pickleball-court-472457479 | Wilsonville, OR | 45.31314,-122.7931 | map way-472457479 | courts: none
+27. pickleball-court-1234232974 | Woodburn, OR | 45.14054,-122.85948 | map way-1234232974 | courts: none
+28. pickleball-court-1234232975 | Woodburn, OR | 45.14045,-122.85934 | map way-1234232975 | courts: none
+29. crabapple-pickleball-court-1418690698 | , PA | 40.2586,-79.7217 | map way-1418690698 | courts: none
+30. devlin-park-pickleball-courts-1409281785 | , PA | 40.59025,-80.02022 | map way-1409281785 | courts: none
+31. meadowcroft-park-pickleball-courts-1295766613 | , PA | 40.38841,-80.04736 | map way-1295766613 | courts: none
+32. pickleball-courts-1186362672 | , PA | 40.92917,-76.14246 | map way-1186362672 | courts: none
+33. pickleball-court-1144154976 | Bethlehem, PA | 40.61687,-75.40157 | map way-1144154976 | courts: none
+34. pickleball-court-1144154977 | Bethlehem, PA | 40.61713,-75.40168 | map way-1144154977 | courts: none
+35. pickleball-court-1281323126 | Bethlehem, PA | 40.63711,-75.42065 | map way-1281323126 | courts: none
+36. pickleball-court-840240983 | Blooming Grove Township, PA | 41.33959,-75.04517 | map way-840240983 | courts: none
+37. pickleball-court-1289213972 | Brecknock Township, PA | 40.17666,-76.04844 | map way-1289213972 | courts: none
+38. pickleball-court-1210805287 | Chambersburg, PA | 39.96401,-77.59118 | map way-1210805287 | courts: none
+39. pickleball-court-1144154633 | Collier Township, PA | 40.39834,-80.16115 | map way-1144154633 | courts: none
+40. pickleball-court-1436746662 | Eagles Mere, PA | 41.40963,-76.59498 | map way-1436746662 | courts: none
+41. pickleball-court-1007403580 | East Coventry Township, PA | 40.1981,-75.61662 | map way-1007403580 | courts: none
+42. pickleball-court-1434532797 | Easttown Township, PA | 40.03082,-75.43824 | map way-1434532797 | courts: none
+43. pickleball-court-860116009 | Erie, PA | 42.09784,-80.11546 | map way-860116009 | courts: none
+44. pickleball-court-860116010 | Erie, PA | 42.09787,-80.11537 | map way-860116010 | courts: none
+45. pickleball-court-1017911007 | Falls Township, PA | 40.20097,-74.81934 | map way-1017911007 | courts: none
+46. pickleball-court-553652693 | Ferguson Township, PA | 40.7865,-77.89574 | map way-553652693 | courts: none
+47. pickleball-court-1296649973 | Forest Hills, PA | 40.42781,-79.85016 | map way-1296649973 | courts: none
+48. pickleball-court-256909538 | Fox Chapel, PA | 40.51049,-79.89195 | map way-256909538 | courts: none
+49. pickleball-court-257044067 | Fox Chapel, PA | 40.51361,-79.89129 | map way-257044067 | courts: none
+50. pickleball-court-257044069 | Fox Chapel, PA | 40.51381,-79.89158 | map way-257044069 | courts: none
+51. pickleball-court-1446017734 | Franconia Township, PA | 40.3187,-75.39812 | map way-1446017734 | courts: none
+52. pickleball-court-1381831200 | Franklin Park, PA | 40.5798,-80.09924 | map way-1381831200 | courts: none
+53. pickleball-court-1360394969 | Hanover, PA | 39.81962,-76.97993 | map way-1360394969 | courts: none
+54. pickleball-court-1360394970 | Hanover, PA | 39.81958,-76.97985 | map way-1360394970 | courts: none
+55. pickleball-court-1360394971 | Hanover, PA | 39.81953,-76.97977 | map way-1360394971 | courts: none
+56. pickleball-court-552937441 | Haverford Township, PA | 39.9716,-75.33119 | map way-552937441 | courts: none
+57. pickleball-court-958288110 | Hermitage, PA | 41.25085,-80.49022 | map way-958288110 | courts: none
+58. pickleball-court-1226753471 | Horsham Township, PA | 40.20672,-75.17991 | map way-1226753471 | courts: none
+59. pickleball-court-645166481 | Hummelstown, PA | 40.26848,-76.70016 | map way-645166481 | courts: none
+60. pickleball-court-1335002412 | Kutztown, PA | 40.52242,-75.76797 | map way-1335002412 | courts: none

@@ -1,0 +1,60 @@
+1. pickleball-court-1240800833 | Manatee County, FL | 27.5619,-82.53276 | map way-1240800833 | courts: none
+2. pickleball-court-1443352449 | Manatee County, FL | 27.50724,-82.47639 | map way-1443352449 | courts: none
+3. pickleball-court-1094893598 | Marco Island, FL | 25.93603,-81.70766 | map way-1094893598 | courts: none
+4. pickleball-court-1095181088 | Marco Island, FL | 25.93449,-81.73137 | map way-1095181088 | courts: none
+5. pickleball-court-1095181113 | Marco Island, FL | 25.92891,-81.72719 | map way-1095181113 | courts: none
+6. pickleball-court-1095181123 | Marco Island, FL | 25.92489,-81.72771 | map way-1095181123 | courts: none
+7. pickleball-court-1095181136 | Marco Island, FL | 25.91874,-81.72711 | map way-1095181136 | courts: none
+8. pickleball-court-1095181143 | Marco Island, FL | 25.91791,-81.72712 | map way-1095181143 | courts: none
+9. pickleball-court-1095181151 | Marco Island, FL | 25.91731,-81.72682 | map way-1095181151 | courts: none
+10. pickleball-court-1095181152 | Marco Island, FL | 25.91714,-81.72683 | map way-1095181152 | courts: none
+11. pickleball-court-1095181156 | Marco Island, FL | 25.91685,-81.72586 | map way-1095181156 | courts: none
+12. pickleball-court-1095181158 | Marco Island, FL | 25.91655,-81.72688 | map way-1095181158 | courts: none
+13. pickleball-court-1095181159 | Marco Island, FL | 25.91638,-81.72689 | map way-1095181159 | courts: none
+14. pickleball-court-1095181162 | Marco Island, FL | 25.91565,-81.72624 | map way-1095181162 | courts: none
+15. pickleball-court-1095181182 | Marco Island, FL | 25.91348,-81.72712 | map way-1095181182 | courts: none
+16. pickleball-court-1095181209 | Marco Island, FL | 25.90997,-81.72177 | map way-1095181209 | courts: none
+17. pickleball-court-1095181214 | Marco Island, FL | 25.90979,-81.72095 | map way-1095181214 | courts: none
+18. pickleball-court-1095185610 | Marco Island, FL | 25.96097,-81.74434 | map way-1095185610 | courts: none
+19. pickleball-court-1095186695 | Marco Island, FL | 25.94387,-81.73324 | map way-1095186695 | courts: none
+20. pickleball-court-1095188614 | Marco Island, FL | 25.92551,-81.70334 | map way-1095188614 | courts: none
+21. pickleball-court-1135012154 | Marion County, FL | 29.02763,-82.16769 | map way-1135012154 | courts: none
+22. pickleball-court-1442162085 | Melbourne, FL | 28.16614,-80.66961 | map way-1442162085 | courts: none
+23. pickleball-court-1436710498 | Miami-Dade County, FL | 25.73037,-80.32513 | map way-1436710498 | courts: none
+24. pickleball-courts-1417947318 | Milton, FL | 30.58357,-86.94909 | map way-1417947318 | courts: none
+25. pickleball-court-1355443780 | Miramar, FL | 25.99229,-80.30086 | map way-1355443780 | courts: none
+26. pickleball-court-1027404889 | Naples, FL | 26.1057,-81.76398 | map way-1027404889 | courts: none
+27. pickleball-court-1027404906 | Naples, FL | 26.10632,-81.76389 | map way-1027404906 | courts: none
+28. pickleball-court-1027404910 | Naples, FL | 26.10645,-81.76282 | map way-1027404910 | courts: none
+29. pickleball-court-1027404913 | Naples, FL | 26.10628,-81.76304 | map way-1027404913 | courts: none
+30. pickleball-court-1027404917 | Naples, FL | 26.10608,-81.76282 | map way-1027404917 | courts: none
+31. pickleball-court-1027404929 | Naples, FL | 26.10645,-81.76243 | map way-1027404929 | courts: none
+32. pickleball-court-1078554185 | Naples, FL | 26.19919,-81.80335 | map way-1078554185 | courts: none
+33. pickleball-court-1092409636 | Naples, FL | 26.19189,-81.80272 | map way-1092409636 | courts: none
+34. pickleball-court-1092409637 | Naples, FL | 26.19173,-81.80277 | map way-1092409637 | courts: none
+35. pickleball-court-1092469833 | Naples, FL | 26.26854,-81.82534 | map way-1092469833 | courts: none
+36. pickleball-court-1092470299 | Naples, FL | 26.27416,-81.82448 | map way-1092470299 | courts: none
+37. pickleball-court-1092470310 | Naples, FL | 26.27185,-81.82441 | map way-1092470310 | courts: none
+38. pickleball-court-1092473302 | Naples, FL | 26.17618,-81.70566 | map way-1092473302 | courts: none
+39. pickleball-court-1092475269 | Naples, FL | 26.20985,-81.77799 | map way-1092475269 | courts: none
+40. pickleball-court-1092477625 | Naples, FL | 26.17213,-81.77455 | map way-1092477625 | courts: none
+41. pickleball-court-1092480926 | Naples, FL | 26.08842,-81.69633 | map way-1092480926 | courts: none
+42. pickleball-court-1092481978 | Naples, FL | 26.08891,-81.67794 | map way-1092481978 | courts: none
+43. pickleball-court-1092481983 | Naples, FL | 26.08926,-81.6785 | map way-1092481983 | courts: none
+44. pickleball-court-1092481985 | Naples, FL | 26.0897,-81.67855 | map way-1092481985 | courts: none
+45. pickleball-court-1092483644 | Naples, FL | 26.04613,-81.67559 | map way-1092483644 | courts: none
+46. pickleball-court-1092644338 | Naples, FL | 26.29996,-81.59277 | map way-1092644338 | courts: none
+47. pickleball-court-1092649402 | Naples, FL | 26.29587,-81.7308 | map way-1092649402 | courts: none
+48. pickleball-court-1092653158 | Naples, FL | 26.29278,-81.74045 | map way-1092653158 | courts: none
+49. pickleball-court-1092664724 | Naples, FL | 26.22806,-81.73134 | map way-1092664724 | courts: none
+50. pickleball-court-1092666653 | Naples, FL | 26.23815,-81.77321 | map way-1092666653 | courts: none
+51. pickleball-court-1092699166 | Naples, FL | 26.26873,-81.68783 | map way-1092699166 | courts: none
+52. pickleball-court-1092699204 | Naples, FL | 26.26666,-81.67874 | map way-1092699204 | courts: none
+53. pickleball-court-1092699212 | Naples, FL | 26.27127,-81.67723 | map way-1092699212 | courts: none
+54. pickleball-court-1092701479 | Naples, FL | 26.31248,-81.80248 | map way-1092701479 | courts: none
+55. pickleball-court-1092704639 | Naples, FL | 26.31512,-81.8137 | map way-1092704639 | courts: none
+56. pickleball-court-1092708149 | Naples, FL | 26.25668,-81.78726 | map way-1092708149 | courts: none
+57. pickleball-court-1092711983 | Naples, FL | 26.22931,-81.76439 | map way-1092711983 | courts: none
+58. pickleball-court-1092711992 | Naples, FL | 26.2263,-81.75962 | map way-1092711992 | courts: none
+59. pickleball-court-1092943290 | Naples, FL | 26.28205,-81.79378 | map way-1092943290 | courts: none
+60. pickleball-court-1092945204 | Naples, FL | 26.26741,-81.78319 | map way-1092945204 | courts: none

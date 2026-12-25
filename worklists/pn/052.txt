@@ -1,0 +1,60 @@
+1. pickleball-court-1333422294 | Tyler, TX | 32.28213,-95.32475 | map way-1333422294 | courts: 2
+2. pickleball-court-664310787 | Tyler, TX | 32.27521,-95.3206 | map way-664310787 | courts: 2
+3. pickleball-court-1330226769 | Victoria, TX | 28.79052,-96.97593 | map way-1330226769 | courts: 6
+4. pickleball-court-1385623150 | Weslaco, TX | 26.1428,-97.97242 | map way-1385623150 | courts: 2
+5. pickleball-court-1298226888 | West Lake Hills, TX | 30.27935,-97.81853 | map way-1298226888 | courts: 2
+6. pickleball-court-1253447697 | Williamson County, TX | 30.54159,-97.83391 | map way-1253447697 | courts: 4
+7. pickleball-court-1298165659 | Williamson County, TX | 30.63898,-97.79552 | map way-1298165659 | courts: 2
+8. pickleball-court-1437048492 | Williamson County, TX | 30.55851,-97.7648 | map way-1437048492 | courts: 6
+9. pickleball-court-1424248133 | Windcrest, TX | 29.51784,-98.38845 | map way-1424248133 | courts: 2
+10. pickleball-court-1283035487 | American Fork, UT | 40.39728,-111.78545 | map way-1283035487 | courts: 2
+11. pickleball-court-1283035488 | American Fork, UT | 40.39728,-111.78534 | map way-1283035488 | courts: 4
+12. pickleball-court-1301427775 | Bluffdale, UT | 40.49455,-111.95915 | map way-1301427775 | courts: 16
+13. pickleball-court-1447550257 | Bluffdale, UT | 40.47236,-111.92492 | map way-1447550257 | courts: 8
+14. pickleball-court-1386331031 | Bountiful, UT | 40.88251,-111.89124 | map way-1386331031 | courts: 5
+15. pickleball-court-1426458176 | Bountiful, UT | 40.87651,-111.84181 | map way-1426458176 | courts: 2
+16. pickleball-court-917142466 | Brigham City, UT | 41.51538,-112.02691 | map way-917142466 | courts: 15
+17. pickleball-court-917142469 | Brigham City, UT | 41.51545,-112.02757 | map way-917142469 | courts: 5
+18. pickleball-court-917142493 | Brigham City, UT | 41.51527,-112.02666 | map way-917142493 | courts: 3
+19. pickleball-court-1425278942 | Cottonwood Heights, UT | 40.59837,-111.79831 | map way-1425278942 | courts: 3
+20. pickleball-court-1446540277 | Draper, UT | 40.53554,-111.91568 | map way-1446540277 | courts: 4
+21. pickleball-court-1447067024 | Draper, UT | 40.49643,-111.8825 | map way-1447067024 | courts: 4
+22. pickleball-court-1447067027 | Draper, UT | 40.49643,-111.88206 | map way-1447067027 | courts: 8
+23. pickleball-court-1447548062 | Draper, UT | 40.4853,-111.89002 | map way-1447548062 | courts: 3
+24. pickleball-court-1085177201 | Eagle Mountain, UT | 40.31509,-112.03756 | map way-1085177201 | courts: 2
+25. pickleball-court-1110080309 | Eagle Mountain, UT | 40.33256,-112.01408 | map way-1110080309 | courts: 7
+26. pickleball-court-1110080316 | Eagle Mountain, UT | 40.33233,-112.0137 | map way-1110080316 | courts: 3
+27. pickleball-court-1380088188 | Eagle Mountain, UT | 40.29218,-112.08722 | map way-1380088188 | courts: 3
+28. pickleball-court-739820768 | Eagle Mountain, UT | 40.33174,-112.01537 | map way-739820768 | courts: 2
+29. pickleball-court-1064727767 | Hurricane, UT | 37.1758,-113.29161 | map way-1064727767 | courts: 4
+30. pickleball-court-1064727770 | Hurricane, UT | 37.17567,-113.29144 | map way-1064727770 | courts: 2
+31. pickleball-court-460584952 | Hyde Park, UT | 41.79985,-111.81593 | map way-460584952 | courts: 2
+32. pickleball-court-1153811799 | Ivins, UT | 37.1727,-113.66275 | map way-1153811799 | courts: 2
+33. pickleball-court-1160262695 | Ivins, UT | 37.15032,-113.67362 | map way-1160262695 | courts: 2
+34. pickleball-court-1192522690 | Ivins, UT | 37.169,-113.6612 | map way-1192522690 | courts: 2
+35. pickleball-court-1354305348 | Ivins, UT | 37.18144,-113.70568 | map way-1354305348 | courts: 2
+36. pickleball-court-1119456100 | Layton, UT | 41.07343,-112.00482 | map way-1119456100 | courts: 2
+37. pickleball-court-1175175557 | Layton, UT | 41.07478,-111.93355 | map way-1175175557 | courts: 2
+38. pickleball-court-1415718644 | Layton, UT | 41.05685,-111.94928 | map way-1415718644 | courts: 3
+39. pickleball-court-1416108849 | Layton, UT | 41.05646,-112.01242 | map way-1416108849 | courts: 2
+40. pickleball-court-459400938 | Layton, UT | 41.11212,-111.92597 | map way-459400938 | courts: 2
+41. pickleball-court-1284176477 | Lehi, UT | 40.41069,-111.91447 | map way-1284176477 | courts: 2
+42. pickleball-court-1284176479 | Lehi, UT | 40.41053,-111.91437 | map way-1284176479 | courts: 2
+43. pickleball-court-1306191428 | Lehi, UT | 40.4189,-111.91345 | map way-1306191428 | courts: 5
+44. pickleball-court-1346909375 | Lehi, UT | 40.39579,-111.90607 | map way-1346909375 | courts: 2
+45. pickleball-court-1346909382 | Lehi, UT | 40.39436,-111.90236 | map way-1346909382 | courts: 4
+46. pickleball-court-1359930628 | Lehi, UT | 40.43393,-111.88955 | map way-1359930628 | courts: 2
+47. pickleball-court-1454034645 | Lewiston, UT | 41.97348,-111.85574 | map way-1454034645 | courts: 2
+48. pickleball-court-865543069 | Logan, UT | 41.75439,-111.84707 | map way-865543069 | courts: 8
+49. pickleball-court-1351980478 | Magna, UT | 40.68779,-112.0978 | map way-1351980478 | courts: 2
+50. pickleball-court-1378473591 | Mantua, UT | 41.49058,-111.93761 | map way-1378473591 | courts: 2
+51. pickleball-court-1372247039 | Mapleton, UT | 40.12982,-111.60866 | map way-1372247039 | courts: 2
+52. pickleball-court-1317411050 | Midvale, UT | 40.60557,-111.91329 | map way-1317411050 | courts: 2
+53. pickleball-court-1293276555 | Murray, UT | 40.66107,-111.88616 | map way-1293276555 | courts: 5
+54. pickleball-court-1408142830 | Ogden, UT | 41.19064,-111.9427 | map way-1408142830 | courts: 3
+55. pickleball-court-230897815 | Ogden, UT | 41.21035,-111.93912 | map way-230897815 | courts: 2
+56. pickleball-court-1124001905 | Orem, UT | 40.3067,-111.68937 | map way-1124001905 | courts: 6
+57. pickleball-court-1330215982 | Orem, UT | 40.27293,-111.68012 | map way-1330215982 | courts: 8
+58. pickleball-court-1389684658 | Orem, UT | 40.3245,-111.71484 | map way-1389684658 | courts: 4
+59. pickleball-court-1213651527 | Park City, UT | 40.67251,-111.50283 | map way-1213651527 | courts: 2
+60. pickleball-court-97120528 | Payson, UT | 40.04006,-111.72984 | map way-97120528 | courts: 7

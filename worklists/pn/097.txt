@@ -1,0 +1,60 @@
+1. pickleball-court-1354308135 | Town of Hamburg, NY | 42.79198,-78.82814 | map way-1354308135 | courts: none
+2. pickleball-court-1354308136 | Town of Hamburg, NY | 42.79191,-78.82814 | map way-1354308136 | courts: none
+3. pickleball-court-440740960 | Town of Henderson, NY | 43.8744,-76.26861 | map way-440740960 | courts: none
+4. pickleball-court-1271806876 | Town of Huntington, NY | 40.88021,-73.46129 | map way-1271806876 | courts: none
+5. pickleball-court-1441492420 | Town of Huntington, NY | 40.87656,-73.46919 | map way-1441492420 | courts: none
+6. pickleball-court-1449874591 | Town of Huntington, NY | 40.9042,-73.40694 | map way-1449874591 | courts: none
+7. pickleball-court-1424436191 | Town of Nassau, NY | 42.55905,-73.51477 | map way-1424436191 | courts: none
+8. pickleball-court-1175990275 | Town of Pittsford, NY | 43.09631,-77.49483 | map way-1175990275 | courts: none
+9. pickleball-court-1175990276 | Town of Pittsford, NY | 43.09619,-77.49483 | map way-1175990276 | courts: none
+10. pickleball-court-849296452 | Town of Richmond, NY | 42.78437,-77.51754 | map way-849296452 | courts: none
+11. pickleball-court-1192160567 | Town of Riga, NY | 43.11112,-77.88401 | map way-1192160567 | courts: none
+12. pickleball-court-1395821097 | Town of Riverhead, NY | 40.91978,-72.81817 | map way-1395821097 | courts: none
+13. pickleball-court-1445697933 | Town of Riverhead, NY | 40.98769,-72.60896 | map way-1445697933 | courts: none
+14. pickleball-court-1445697934 | Town of Riverhead, NY | 40.98755,-72.60885 | map way-1445697934 | courts: none
+15. pickleball-court-1445697935 | Town of Riverhead, NY | 40.98748,-72.60899 | map way-1445697935 | courts: none
+16. pickleball-court-1445697936 | Town of Riverhead, NY | 40.98762,-72.60911 | map way-1445697936 | courts: none
+17. pickleball-court-1447567202 | Town of Riverhead, NY | 40.96419,-72.76153 | map way-1447567202 | courts: none
+18. pickleball-court-1354307956 | Town of South Bristol, NY | 42.73518,-77.36995 | map way-1354307956 | courts: none
+19. pickleball-court-1341616861 | Town of Southampton, NY | 40.84161,-72.66247 | map way-1341616861 | courts: none
+20. pickleball-court-1425582858 | Town of Southampton, NY | 40.81879,-72.71073 | map way-1425582858 | courts: none
+21. pickleball-court-1425586803 | Town of Southampton, NY | 40.80497,-72.64326 | map way-1425586803 | courts: none
+22. pickleball-court-1425788590 | Town of Southampton, NY | 40.80456,-72.68909 | map way-1425788590 | courts: none
+23. pickleball-court-1425789382 | Town of Southampton, NY | 40.81898,-72.68551 | map way-1425789382 | courts: none
+24. pickleball-court-1425790156 | Town of Southampton, NY | 40.8119,-72.67912 | map way-1425790156 | courts: none
+25. pickleball-court-1426393084 | Town of Southampton, NY | 40.79867,-72.65104 | map way-1426393084 | courts: none
+26. pickleball-court-1426568241 | Town of Southampton, NY | 40.80812,-72.65739 | map way-1426568241 | courts: none
+27. pickleball-court-1426570363 | Town of Southampton, NY | 40.80212,-72.64491 | map way-1426570363 | courts: none
+28. pickleball-court-1426632631 | Town of Southampton, NY | 40.81987,-72.61667 | map way-1426632631 | courts: none
+29. pickleball-court-1426778793 | Town of Southampton, NY | 40.83358,-72.59881 | map way-1426778793 | courts: none
+30. pickleball-court-1445698308 | Town of Southampton, NY | 40.96941,-72.34876 | map way-1445698308 | courts: none
+31. pickleball-court-1416530544 | Town of Southold, NY | 41.01223,-72.4895 | map way-1416530544 | courts: none
+32. pickleball-court-1415497068 | Town of Tonawanda, NY | 43.00292,-78.83877 | map way-1415497068 | courts: none
+33. pickleball-court-1447549414 | Town of Vestal, NY | 42.08431,-76.04275 | map way-1447549414 | courts: none
+34. pickleball-court-1447549415 | Town of Vestal, NY | 42.08432,-76.04264 | map way-1447549415 | courts: none
+35. pickleball-court-1447549416 | Town of Vestal, NY | 42.08416,-76.04273 | map way-1447549416 | courts: none
+36. pickleball-court-1447549417 | Town of Vestal, NY | 42.08418,-76.04262 | map way-1447549417 | courts: none
+37. pickleball-court-688268827 | Town of Webster, NY | 43.25653,-77.45066 | map way-688268827 | courts: none
+38. pickleball-court-1354701728 | Town of Westfield, NY | 42.32345,-79.62607 | map way-1354701728 | courts: none
+39. pickleball-court-1446582675 | Village of Centre Island, NY | 40.90278,-73.51526 | map way-1446582675 | courts: none
+40. pickleball-court-1446582676 | Village of Centre Island, NY | 40.90265,-73.51514 | map way-1446582676 | courts: none
+41. pickleball-court-1219785829 | Village of Lattingtown, NY | 40.88386,-73.57937 | map way-1219785829 | courts: none
+42. pickleball-court-1279504897 | Village of Lattingtown, NY | 40.88894,-73.57671 | map way-1279504897 | courts: none
+43. pickleball-court-1445906234 | Village of Laurel Hollow, NY | 40.85488,-73.4771 | map way-1445906234 | courts: none
+44. pickleball-court-544357805 | Village of Laurel Hollow, NY | 40.85606,-73.46563 | map way-544357805 | courts: none
+45. pickleball-court-1423697543 | Village of Lawrence, NY | 40.60874,-73.72568 | map way-1423697543 | courts: none
+46. pickleball-court-1423697553 | Village of Lawrence, NY | 40.60871,-73.72576 | map way-1423697553 | courts: none
+47. pickleball-court-1180061664 | Village of Massapequa Park, NY | 40.67936,-73.46115 | map way-1180061664 | courts: none
+48. pickleball-court-1275878743 | Village of Montgomery, NY | 41.52595,-74.2411 | map way-1275878743 | courts: none
+49. pickleball-court-1441488691 | Village of Muttontown, NY | 40.84196,-73.55244 | map way-1441488691 | courts: none
+50. pickleball-court-1441488692 | Village of Muttontown, NY | 40.84199,-73.55236 | map way-1441488692 | courts: none
+51. pickleball-court-1108870014 | Village of New Paltz, NY | 41.73758,-74.08148 | map way-1108870014 | courts: none
+52. pickleball-court-1108870015 | Village of New Paltz, NY | 41.73742,-74.08149 | map way-1108870015 | courts: none
+53. pickleball-court-1447133482 | Village of North Hills, NY | 40.77407,-73.68232 | map way-1447133482 | courts: none
+54. pickleball-court-1457387636 | Village of North Hills, NY | 40.78112,-73.66717 | map way-1457387636 | courts: none
+55. pickleball-court-1457387637 | Village of North Hills, NY | 40.78097,-73.66714 | map way-1457387637 | courts: none
+56. pickleball-court-1444786763 | Village of Old Westbury, NY | 40.76571,-73.61756 | map way-1444786763 | courts: none
+57. pickleball-court-1271776901 | Village of Oyster Bay Cove, NY | 40.86274,-73.51906 | map way-1271776901 | courts: none
+58. pickleball-court-591094134 | Village of Plandome, NY | 40.81024,-73.69591 | map way-591094134 | courts: none
+59. pickleball-court-1311867309 | Village of Pulaski, NY | 43.57232,-76.13527 | map way-1311867309 | courts: none
+60. pickleball-court-965424302 | Village of Rouses Point, NY | 44.9973,-73.36409 | map way-965424302 | courts: none

@@ -1,0 +1,60 @@
+1. pickleball-court-1092945208 | Naples, FL | 26.26862,-81.78353 | map way-1092945208 | courts: none
+2. pickleball-court-1092945214 | Naples, FL | 26.26846,-81.7832 | map way-1092945214 | courts: none
+3. pickleball-court-1092945220 | Naples, FL | 26.2685,-81.78464 | map way-1092945220 | courts: none
+4. pickleball-court-1092996343 | Naples, FL | 26.26473,-81.71118 | map way-1092996343 | courts: none
+5. pickleball-court-1093000118 | Naples, FL | 26.18566,-81.79776 | map way-1093000118 | courts: none
+6. pickleball-court-1093003617 | Naples, FL | 26.14804,-81.72095 | map way-1093003617 | courts: none
+7. pickleball-court-1094778222 | Naples, FL | 26.04509,-81.68565 | map way-1094778222 | courts: none
+8. pickleball-court-1095194870 | Naples, FL | 26.00145,-81.69301 | map way-1095194870 | courts: none
+9. pickleball-court-1095194889 | Naples, FL | 26.02342,-81.6814 | map way-1095194889 | courts: none
+10. pickleball-court-1095194890 | Naples, FL | 26.02342,-81.68131 | map way-1095194890 | courts: none
+11. pickleball-court-1095194906 | Naples, FL | 26.04103,-81.66159 | map way-1095194906 | courts: none
+12. pickleball-court-1095195503 | Naples, FL | 25.95879,-81.51179 | map way-1095195503 | courts: none
+13. pickleball-court-1415455336 | Neptune Beach, FL | 30.31559,-81.39962 | map way-1415455336 | courts: none
+14. pickleball-court-1058723894 | New Port Richey, FL | 28.189,-82.61143 | map way-1058723894 | courts: none
+15. pickleball-court-1067740114 | New Port Richey, FL | 28.28863,-82.61852 | map way-1067740114 | courts: none
+16. pickleball-court-1309472357 | Northdale, FL | 28.10408,-82.49917 | map way-1309472357 | courts: none
+17. pickleball-court-1429888926 | Oakhurst Shores, FL | 27.81932,-82.79626 | map way-1429888926 | courts: none
+18. pickleball-court-1193202380 | Oakland, FL | 28.55916,-81.6284 | map way-1193202380 | courts: none
+19. pickleball-court-1072030653 | Orange City, FL | 28.91263,-81.30046 | map way-1072030653 | courts: none
+20. pickleball-court-1446059699 | Orange County, FL | 28.40238,-81.47039 | map way-1446059699 | courts: none
+21. pickleball-court-1425825683 | Orangetree, FL | 26.29471,-81.5885 | map way-1425825683 | courts: none
+22. pickleball-court-1425825684 | Orangetree, FL | 26.29471,-81.58841 | map way-1425825684 | courts: none
+23. pickleball-court-1317789014 | Orlando, FL | 28.39929,-81.27997 | map way-1317789014 | courts: none
+24. pickleball-court-1317789015 | Orlando, FL | 28.39962,-81.27997 | map way-1317789015 | courts: none
+25. pickleball-court-1319978114 | Orlando, FL | 28.36899,-81.26963 | map way-1319978114 | courts: none
+26. pickleball-court-1319992038 | Orlando, FL | 28.35947,-81.24581 | map way-1319992038 | courts: none
+27. pickleball-court-1339611916 | Osceola County, FL | 28.30823,-81.4611 | map way-1339611916 | courts: none
+28. pickleball-court-1445466792 | Osprey, FL | 27.19302,-82.49086 | map way-1445466792 | courts: none
+29. pickleball-court-11553228733 | Palm Bay, FL | 27.90673,-80.63967 | map node-11553228733 | courts: none
+30. pickleball-court-1382898390 | Palm Beach County, FL | 26.58908,-80.18641 | map way-1382898390 | courts: none
+31. pickleball-court-1441556041 | Palm Coast, FL | 29.49522,-81.21544 | map way-1441556041 | courts: none
+32. pickleball-court-1092945219 | Palm River Shores, FL | 26.26849,-81.78482 | map way-1092945219 | courts: none
+33. pickleball-court-1456827527 | Palm River Shores, FL | 26.27056,-81.79183 | map way-1456827527 | courts: none
+34. pickleball-court-1019249327 | Parkland, FL | 26.32526,-80.215 | map way-1019249327 | courts: none
+35. pickleball-court-1456759125 | Pasco County, FL | 28.28155,-82.54034 | map way-1456759125 | courts: none
+36. pickleball-court-1092409562 | Pelican Bay, FL | 26.25027,-81.80868 | map way-1092409562 | courts: none
+37. pickleball-court-1092467035 | Pelican Bay, FL | 26.21578,-81.811 | map way-1092467035 | courts: none
+38. pickleball-court-1245408803 | Pembroke Pines, FL | 26.01329,-80.28537 | map way-1245408803 | courts: none
+39. pickleball-court-782275581 | Pembroke Pines, FL | 26.01745,-80.37358 | map way-782275581 | courts: none
+40. pickleball-court-1131306221 | Pensacola, FL | 30.42992,-87.21587 | map way-1131306221 | courts: none
+41. pickleball-court-1131306222 | Pensacola, FL | 30.43025,-87.21592 | map way-1131306222 | courts: none
+42. pickleball-court-1131306223 | Pensacola, FL | 30.42959,-87.21581 | map way-1131306223 | courts: none
+43. pickleball-court-343362310 | Pensacola, FL | 30.547,-87.22065 | map way-343362310 | courts: none
+44. pickleball-court-1288203691 | Pinecrest, FL | 25.68079,-80.31029 | map way-1288203691 | courts: none
+45. pickleball-court-209199512 | Plantation, FL | 26.12782,-80.27119 | map way-209199512 | courts: none
+46. pickleball-court-982218986 | Plantation, FL | 26.13973,-80.27469 | map way-982218986 | courts: none
+47. pickleball-court-1103519089 | Point O'Rocks, FL | 27.24175,-82.5313 | map way-1103519089 | courts: none
+48. pickleball-court-1206685414 | Port Orange, FL | 29.06604,-81.03849 | map way-1206685414 | courts: none
+49. pickleball-court-1215494065 | Port Saint John, FL | 28.4875,-80.77268 | map way-1215494065 | courts: none
+50. pickleball-court-1215494066 | Port Saint John, FL | 28.48755,-80.77255 | map way-1215494066 | courts: none
+51. pickleball-court-1042207301 | Punta Gorda, FL | 26.78358,-81.73876 | map way-1042207301 | courts: none
+52. pickleball-court-1094592352 | Punta Rassa, FL | 26.5193,-81.99714 | map way-1094592352 | courts: none
+53. pickleball-court-388557527 | Safety Harbor, FL | 28.00217,-82.69583 | map way-388557527 | courts: none
+54. pickleball-court-1246466836 | Saint Johns County, FL | 29.71805,-81.23315 | map way-1246466836 | courts: none
+55. pickleball-court-1246466837 | Saint Johns County, FL | 29.71809,-81.23307 | map way-1246466837 | courts: none
+56. pickleball-court-1033762898 | Saint Lucie County, FL | 27.52534,-80.31445 | map way-1033762898 | courts: none
+57. pickleball-court-1380315096 | Saint Petersburg, FL | 27.78241,-82.66447 | map way-1380315096 | courts: none
+58. pickleball-court-1207040343 | Samsula-Spruce Creek, FL | 29.07636,-81.04888 | map way-1207040343 | courts: none
+59. pickleball-court-1335208610 | Sanibel, FL | 26.45118,-82.02016 | map way-1335208610 | courts: none
+60. pickleball-court-1335208614 | Sanibel, FL | 26.45038,-82.02836 | map way-1335208614 | courts: none

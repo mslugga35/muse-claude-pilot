@@ -1,0 +1,60 @@
+1. pickleball-court-1208809018 | World Commerce Center, FL | 29.97034,-81.4832 | map way-1208809018 | courts: 2
+2. pickleball-court-1058914297 | Alpharetta, GA | 34.07783,-84.23788 | map way-1058914297 | courts: 6
+3. pickleball-court-1058914303 | Alpharetta, GA | 34.07878,-84.23931 | map way-1058914303 | courts: 4
+4. pickleball-court-358552818 | Alpharetta, GA | 34.06763,-84.21552 | map way-358552818 | courts: 6
+5. pickleball-court-1194467254 | Athens, GA | 33.93044,-83.3748 | map way-1194467254 | courts: 4
+6. pickleball-court-1194467258 | Athens, GA | 33.93003,-83.37454 | map way-1194467258 | courts: 2
+7. pickleball-court-1445692187 | Atlanta, GA | 33.85488,-84.44201 | map way-1445692187 | courts: 2
+8. pickleball-court-1082517478 | Auburn, GA | 34.00824,-83.84458 | map way-1082517478 | courts: 2
+9. pickleball-court-1315282123 | Augusta, GA | 33.47802,-82.06987 | map way-1315282123 | courts: 3
+10. pickleball-court-1083820538 | Ball Ground, GA | 34.3379,-84.37304 | map way-1083820538 | courts: 2
+11. pickleball-court-1194962114 | Barrow County, GA | 33.93466,-83.62508 | map way-1194962114 | courts: 2
+12. pickleball-court-1194963091 | Barrow County, GA | 33.92971,-83.60566 | map way-1194963091 | courts: 4
+13. pickleball-court-1082514831 | Braselton, GA | 34.10674,-83.85862 | map way-1082514831 | courts: 6
+14. pickleball-court-1056694701 | Buford, GA | 34.09511,-84.01662 | map way-1056694701 | courts: 2
+15. pickleball-court-1096784778 | Burke County, GA | 33.07577,-81.99484 | map way-1096784778 | courts: 6
+16. pickleball-court-1321999614 | Byron, GA | 32.64823,-83.74891 | map way-1321999614 | courts: 4
+17. pickleball-court-1223204898 | Calhoun, GA | 34.51845,-84.93646 | map way-1223204898 | courts: 2
+18. pickleball-court-1056944331 | Canton, GA | 34.26683,-84.51688 | map way-1056944331 | courts: 6
+19. pickleball-court-1123746503 | Canton, GA | 34.26255,-84.52477 | map way-1123746503 | courts: 5
+20. pickleball-court-1155876117 | Canton, GA | 34.27353,-84.46758 | map way-1155876117 | courts: 3
+21. pickleball-court-1155876139 | Canton, GA | 34.27626,-84.48552 | map way-1155876139 | courts: 4
+22. pickleball-court-1433102248 | Carrollton, GA | 33.57124,-85.08863 | map way-1433102248 | courts: 4
+23. pickleball-court-1433102250 | Carrollton, GA | 33.57126,-85.08842 | map way-1433102250 | courts: 2
+24. pickleball-court-1045114935 | Cherokee County, GA | 34.1813,-84.43473 | map way-1045114935 | courts: 2
+25. pickleball-court-1132618225 | Cherokee County, GA | 34.18777,-84.54832 | map way-1132618225 | courts: 2
+26. pickleball-court-1320062940 | Cherokee County, GA | 34.14393,-84.56598 | map way-1320062940 | courts: 5
+27. pickleball-court-1429352824 | Cherokee County, GA | 34.18441,-84.54859 | map way-1429352824 | courts: 6
+28. pickleball-court-1192476386 | Cobb County, GA | 34.03924,-84.46893 | map way-1192476386 | courts: 3
+29. pickleball-court-1192476387 | Cobb County, GA | 34.03953,-84.46859 | map way-1192476387 | courts: 3
+30. pickleball-court-1327081626 | Cobb County, GA | 34.03629,-84.42608 | map way-1327081626 | courts: 2
+31. pickleball-court-1355801997 | Cobb County, GA | 33.96205,-84.40517 | map way-1355801997 | courts: 2
+32. pickleball-court-1418158961 | Cobb County, GA | 34.02558,-84.52503 | map way-1418158961 | courts: 3
+33. pickleball-court-1418158964 | Cobb County, GA | 34.02607,-84.52567 | map way-1418158964 | courts: 6
+34. pickleball-court-1420067528 | Cobb County, GA | 34.00207,-84.47338 | map way-1420067528 | courts: 2
+35. pickleball-court-993172522 | Cobb County, GA | 34.00243,-84.56557 | map way-993172522 | courts: 2
+36. pickleball-court-1029481326 | Columbia County, GA | 33.51838,-82.17906 | map way-1029481326 | courts: 2
+37. pickleball-court-1393554953 | Columbus, GA | 32.48872,-84.96313 | map way-1393554953 | courts: 4
+38. pickleball-court-1349232286 | Dacula, GA | 33.96968,-83.90039 | map way-1349232286 | courts: 2
+39. pickleball-court-1084005811 | Dawson County, GA | 34.3637,-84.11989 | map way-1084005811 | courts: 2
+40. pickleball-court-1213892579 | DeKalb County, GA | 33.88781,-84.2614 | map way-1213892579 | courts: 14
+41. pickleball-court-1213892580 | DeKalb County, GA | 33.88781,-84.26149 | map way-1213892580 | courts: 5
+42. pickleball-court-1082513281 | Flowery Branch, GA | 34.14213,-83.9045 | map way-1082513281 | courts: 5
+43. pickleball-court-1083056502 | Forsyth County, GA | 34.11131,-84.19744 | map way-1083056502 | courts: 2
+44. pickleball-court-1153334411 | Forsyth County, GA | 34.30135,-84.0632 | map way-1153334411 | courts: 4
+45. pickleball-court-1199896309 | Forsyth County, GA | 34.25418,-84.19093 | map way-1199896309 | courts: 2
+46. pickleball-court-1388683338 | Fort Oglethorpe, GA | 34.94981,-85.2542 | map way-1388683338 | courts: 6
+47. pickleball-court-1388683340 | Fort Oglethorpe, GA | 34.94972,-85.25402 | map way-1388683340 | courts: 4
+48. pickleball-court-1388683344 | Fort Oglethorpe, GA | 34.94972,-85.2545 | map way-1388683344 | courts: 3
+49. pickleball-court-1207322890 | Glynn County, GA | 31.25587,-81.36464 | map way-1207322890 | courts: 2
+50. pickleball-court-1287029926 | Greene County, GA | 33.48827,-83.25783 | map way-1287029926 | courts: 2
+51. pickleball-court-1287029935 | Greene County, GA | 33.4898,-83.25728 | map way-1287029935 | courts: 4
+52. pickleball-court-1056064674 | Gwinnett County, GA | 34.03368,-84.10243 | map way-1056064674 | courts: 2
+53. pickleball-court-1288489641 | Habersham County, GA | 34.70029,-83.45619 | map way-1288489641 | courts: 2
+54. pickleball-court-1288489642 | Habersham County, GA | 34.70029,-83.45608 | map way-1288489642 | courts: 4
+55. pickleball-court-1359352542 | Habersham Hills, GA | 34.05166,-83.99107 | map way-1359352542 | courts: 4
+56. pickleball-court-1066738608 | Hall County, GA | 34.12454,-83.84195 | map way-1066738608 | courts: 8
+57. pickleball-court-1092707121 | Hampton, GA | 33.38868,-84.28639 | map way-1092707121 | courts: 3
+58. pickleball-court-1060286580 | Hoschton, GA | 34.08606,-83.76016 | map way-1060286580 | courts: 20
+59. pickleball-court-1295833908 | Jackson County, GA | 34.08352,-83.68519 | map way-1295833908 | courts: 3
+60. pickleball-court-1083822824 | Jasper, GA | 34.41662,-84.43131 | map way-1083822824 | courts: 4

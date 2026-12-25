@@ -1,0 +1,60 @@
+1. pickleball-court-1242081466 | Meridian, ID | 43.66794,-116.46097 | map way-1242081466 | courts: none
+2. pickleball-court-1245446356 | Meridian, ID | 43.55016,-116.34476 | map way-1245446356 | courts: none
+3. pickleball-court-1245446358 | Meridian, ID | 43.55902,-116.352 | map way-1245446358 | courts: none
+4. pickleball-court-1245446369 | Meridian, ID | 43.59913,-116.34191 | map way-1245446369 | courts: none
+5. pickleball-court-1245446370 | Meridian, ID | 43.59927,-116.34178 | map way-1245446370 | courts: none
+6. pickleball-court-1246136328 | Meridian, ID | 43.65731,-116.37701 | map way-1246136328 | courts: none
+7. pickleball-court-1246136334 | Meridian, ID | 43.65078,-116.38215 | map way-1246136334 | courts: none
+8. pickleball-court-1246136349 | Meridian, ID | 43.63785,-116.41895 | map way-1246136349 | courts: none
+9. pickleball-court-1246136351 | Meridian, ID | 43.64021,-116.41899 | map way-1246136351 | courts: none
+10. pickleball-court-1246136356 | Meridian, ID | 43.64307,-116.41891 | map way-1246136356 | courts: none
+11. pickleball-court-1246136376 | Meridian, ID | 43.63923,-116.42213 | map way-1246136376 | courts: none
+12. pickleball-court-1256777708 | Meridian, ID | 43.61381,-116.36826 | map way-1256777708 | courts: none
+13. pickleball-court-964462164 | Meridian, ID | 43.65811,-116.3661 | map way-964462164 | courts: none
+14. pickleball-court-979382280 | Meridian, ID | 43.63461,-116.39664 | map way-979382280 | courts: none
+15. pickleball-court-979382282 | Meridian, ID | 43.63461,-116.39641 | map way-979382282 | courts: none
+16. pickleball-court-1446537335 | Middleton, ID | 43.70137,-116.60118 | map way-1446537335 | courts: none
+17. pickleball-court-1148057663 | Nampa, ID | 43.56987,-116.56302 | map way-1148057663 | courts: none
+18. pickleball-court-1218916573 | Nampa, ID | 43.63824,-116.57217 | map way-1218916573 | courts: none
+19. pickleball-court-1020712139 | Post Falls, ID | 47.73538,-116.89768 | map way-1020712139 | courts: none
+20. pickleball-court-1356610934 | Post Falls, ID | 47.7372,-116.97018 | map way-1356610934 | courts: none
+21. pickleball-court-1392025526 | Post Falls, ID | 47.74958,-116.94959 | map way-1392025526 | courts: none
+22. pickleball-court-1408712625 | Post Falls, ID | 47.73191,-116.89098 | map way-1408712625 | courts: none
+23. pickleball-court-1123017169 | Rathdrum, ID | 47.78888,-116.90443 | map way-1123017169 | courts: none
+24. pickleball-court-1391759443 | Rathdrum, ID | 47.79362,-116.90074 | map way-1391759443 | courts: none
+25. pickleball-court-1396764381 | Rathdrum, ID | 47.78896,-116.86413 | map way-1396764381 | courts: none
+26. pickleball-court-1206479925 | Rexburg, ID | 43.80019,-111.77806 | map way-1206479925 | courts: none
+27. pickleball-court-1240858491 | Star, ID | 43.7183,-116.5039 | map way-1240858491 | courts: none
+28. pickleball-court-1251506946 | Star, ID | 43.72361,-116.47368 | map way-1251506946 | courts: none
+29. pickleball-court-1349900565 | Vans Corner, ID | 48.52242,-116.93451 | map way-1349900565 | courts: none
+30. fabbrini-park-pickleball-courts-71589868 | , IL | 42.05966,-88.11064 | map way-71589868 | courts: none
+31. pickleball-courts-188162396 | , IL | 41.85248,-88.07875 | map way-188162396 | courts: none
+32. roosevelt-park-pickleball-court-1268873255 | , IL | 41.86786,-87.63015 | map way-1268873255 | courts: none
+33. saint-boniface-park-pickleball-court-1105893716 | , IL | 41.59454,-87.78449 | map way-1105893716 | courts: none
+34. pickleball-court-1139090676 | Addison, IL | 41.92687,-87.99259 | map way-1139090676 | courts: none
+35. pickleball-court-1259101321 | Alton, IL | 38.90181,-90.11578 | map way-1259101321 | courts: none
+36. pickleball-court-1144236574 | Arcola, IL | 39.67998,-88.30028 | map way-1144236574 | courts: none
+37. pickleball-court-134971908 | Arlington Heights, IL | 42.08638,-87.99476 | map way-134971908 | courts: none
+38. pickleball-court-1138556838 | Aurora, IL | 41.78445,-88.26376 | map way-1138556838 | courts: none
+39. pickleball-court-1138557007 | Aurora, IL | 41.78719,-88.24956 | map way-1138557007 | courts: none
+40. pickleball-court-1219061803 | Barrington, IL | 42.15886,-88.07471 | map way-1219061803 | courts: none
+41. pickleball-court-1381863803 | Bartonville, IL | 40.6539,-89.66248 | map way-1381863803 | courts: none
+42. pickleball-court-1408897437 | Bensenville, IL | 41.93573,-87.93146 | map way-1408897437 | courts: none
+43. pickleball-court-1326297815 | Bloomington, IL | 40.47887,-88.93354 | map way-1326297815 | courts: none
+44. pickleball-court-485103558 | Bloomington, IL | 40.45672,-88.98814 | map way-485103558 | courts: none
+45. pickleball-court-1138566427 | Bolingbrook, IL | 41.69327,-88.05826 | map way-1138566427 | courts: none
+46. pickleball-court-607215695 | Buffalo Grove, IL | 42.18194,-87.96618 | map way-607215695 | courts: none
+47. pickleball-court-1354519946 | Bunker Hill, IL | 39.05269,-89.94877 | map way-1354519946 | courts: none
+48. pickleball-court-1140701081 | Burr Ridge, IL | 41.7807,-87.91278 | map way-1140701081 | courts: none
+49. pickleball-court-1144173004 | Burr Ridge, IL | 41.75542,-87.89576 | map way-1144173004 | courts: none
+50. pickleball-court-1216030702 | Camanche, IL | 41.79302,-90.26287 | map way-1216030702 | courts: none
+51. pickleball-court-1389937424 | Campton Hills, IL | 41.89751,-88.42973 | map way-1389937424 | courts: none
+52. pickleball-court-330881321 | Carol Stream, IL | 41.91848,-88.13139 | map way-330881321 | courts: none
+53. pickleball-court-1283379647 | Champaign, IL | 40.07187,-88.31864 | map way-1283379647 | courts: none
+54. pickleball-court-1316184827 | Champaign, IL | 40.13228,-88.31273 | map way-1316184827 | courts: none
+55. pickleball-court-1316185217 | Champaign, IL | 40.10734,-88.26217 | map way-1316185217 | courts: none
+56. pickleball-court-1316185218 | Champaign, IL | 40.10762,-88.26218 | map way-1316185218 | courts: none
+57. pickleball-court-1372115049 | Champaign, IL | 40.10161,-88.32525 | map way-1372115049 | courts: none
+58. pickleball-court-1372681507 | Champaign, IL | 40.14845,-88.25295 | map way-1372681507 | courts: none
+59. pickleball-court-1123165526 | Chicago, IL | 41.8736,-87.64633 | map way-1123165526 | courts: none
+60. pickleball-court-1138574568 | Chicago, IL | 41.72762,-87.67547 | map way-1138574568 | courts: none

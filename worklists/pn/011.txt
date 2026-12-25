@@ -1,0 +1,60 @@
+1. pickleball-court-1095209407 | Bonita Springs, FL | 26.32806,-81.71329 | map way-1095209407 | courts: 3
+2. pickleball-court-1095209418 | Bonita Springs, FL | 26.32793,-81.71043 | map way-1095209418 | courts: 2
+3. pickleball-court-1095219126 | Bonita Springs, FL | 26.324,-81.69826 | map way-1095219126 | courts: 3
+4. pickleball-court-1095219146 | Bonita Springs, FL | 26.32245,-81.68452 | map way-1095219146 | courts: 8
+5. pickleball-court-1095219170 | Bonita Springs, FL | 26.32781,-81.67971 | map way-1095219170 | courts: 8
+6. pickleball-court-1095221451 | Bonita Springs, FL | 26.33187,-81.84231 | map way-1095221451 | courts: 2
+7. pickleball-court-1095221949 | Bonita Springs, FL | 26.33806,-81.81706 | map way-1095221949 | courts: 4
+8. pickleball-court-1249991198 | Bonita Springs, FL | 26.35047,-81.8105 | map way-1249991198 | courts: 5
+9. pickleball-court-924442064 | Bonita Springs, FL | 26.35038,-81.81016 | map way-924442064 | courts: 6
+10. pickleball-court-1207891199 | Boynton Beach, FL | 26.52736,-80.15549 | map way-1207891199 | courts: 2
+11. pickleball-court-1362041063 | Boynton Beach, FL | 26.55383,-80.09564 | map way-1362041063 | courts: 2
+12. pickleball-court-1364224292 | Boynton Beach, FL | 26.54574,-80.10338 | map way-1364224292 | courts: 4
+13. pickleball-court-1366380315 | Boynton Beach, FL | 26.55974,-80.14222 | map way-1366380315 | courts: 2
+14. pickleball-court-1366380316 | Boynton Beach, FL | 26.55964,-80.14221 | map way-1366380316 | courts: 2
+15. pickleball-court-832628898 | Boynton Beach, FL | 26.49224,-80.10129 | map way-832628898 | courts: 11
+16. pickleball-court-758541734 | Bradenton, FL | 27.48687,-82.63244 | map way-758541734 | courts: 2
+17. pickleball-court-1263553673 | Brevard County, FL | 28.52282,-80.86488 | map way-1263553673 | courts: 6
+18. pickleball-court-1420458139 | Brevard County, FL | 28.67889,-80.90036 | map way-1420458139 | courts: 2
+19. pickleball-court-842289748 | Brevard County, FL | 27.88709,-80.51586 | map way-842289748 | courts: 5
+20. pickleball-court-1334464396 | Brooksville, FL | 28.50878,-82.40768 | map way-1334464396 | courts: 2
+21. pickleball-court-1334464398 | Brooksville, FL | 28.50866,-82.40751 | map way-1334464398 | courts: 2
+22. pickleball-court-1333703474 | Brownville, FL | 27.2938,-81.82924 | map way-1333703474 | courts: 5
+23. pickleball-court-1209144045 | Bunnell, FL | 29.48021,-81.25106 | map way-1209144045 | courts: 5
+24. pickleball-court-627052225 | Burnt Store Marina, FL | 26.7604,-82.05372 | map way-627052225 | courts: 8
+25. pickleball-court-1334245852 | Bushnell, FL | 28.68927,-82.11107 | map way-1334245852 | courts: 4
+26. pickleball-court-1333672245 | Cape Coral, FL | 26.62216,-82.02755 | map way-1333672245 | courts: 3
+27. pickleball-court-1361554249 | Cape Coral, FL | 26.66297,-81.99117 | map way-1361554249 | courts: 4
+28. pickleball-court-1324847514 | Charlotte County, FL | 26.9842,-82.20789 | map way-1324847514 | courts: 6
+29. pickleball-court-1324849852 | Charlotte County, FL | 26.98348,-82.21182 | map way-1324849852 | courts: 2
+30. pickleball-court-1333672305 | Charlotte County, FL | 26.89537,-81.9923 | map way-1333672305 | courts: 3
+31. pickleball-court-1333672547 | Charlotte County, FL | 26.92487,-82.02369 | map way-1333672547 | courts: 4
+32. pickleball-court-1333704782 | Charlotte County, FL | 26.8691,-82.30343 | map way-1333704782 | courts: 2
+33. pickleball-court-1333704969 | Charlotte County, FL | 26.86638,-82.30744 | map way-1333704969 | courts: 2
+34. pickleball-court-627457932 | Charlotte County, FL | 26.8022,-82.03384 | map way-627457932 | courts: 4
+35. pickleball-court-981088100 | Charlotte County, FL | 26.99566,-82.04943 | map way-981088100 | courts: 2
+36. pickleball-court-1112150927 | Clay County, FL | 30.04693,-81.75381 | map way-1112150927 | courts: 2
+37. pickleball-court-1334239850 | Clermont, FL | 28.57939,-81.70716 | map way-1334239850 | courts: 4
+38. pickleball-court-918312520 | Clermont, FL | 28.51369,-81.69574 | map way-918312520 | courts: 2
+39. pickleball-court-1027404886 | Collier County, FL | 26.1057,-81.76432 | map way-1027404886 | courts: 2
+40. pickleball-court-1027404888 | Collier County, FL | 26.1057,-81.7641 | map way-1027404888 | courts: 2
+41. pickleball-court-1027404893 | Collier County, FL | 26.10541,-81.76409 | map way-1027404893 | courts: 8
+42. pickleball-court-1027404896 | Collier County, FL | 26.10614,-81.76398 | map way-1027404896 | courts: 11
+43. pickleball-court-1027404908 | Collier County, FL | 26.10644,-81.76304 | map way-1027404908 | courts: 20
+44. pickleball-court-1027404965 | Collier County, FL | 26.10692,-81.76366 | map way-1027404965 | courts: 4
+45. pickleball-court-1027404972 | Collier County, FL | 26.10665,-81.76423 | map way-1027404972 | courts: 4
+46. pickleball-court-1027404974 | Collier County, FL | 26.10665,-81.76403 | map way-1027404974 | courts: 2
+47. pickleball-court-1092470303 | Collier County, FL | 26.27539,-81.82518 | map way-1092470303 | courts: 2
+48. pickleball-court-1092470308 | Collier County, FL | 26.272,-81.82425 | map way-1092470308 | courts: 3
+49. pickleball-court-1092470792 | Collier County, FL | 26.26488,-81.52314 | map way-1092470792 | courts: 4
+50. pickleball-court-1092473291 | Collier County, FL | 26.17922,-81.69161 | map way-1092473291 | courts: 4
+51. pickleball-court-1092473298 | Collier County, FL | 26.17634,-81.70551 | map way-1092473298 | courts: 3
+52. pickleball-court-1092473299 | Collier County, FL | 26.17634,-81.70566 | map way-1092473299 | courts: 2
+53. pickleball-court-1092474309 | Collier County, FL | 26.16797,-81.71802 | map way-1092474309 | courts: 2
+54. pickleball-court-1092476349 | Collier County, FL | 26.21088,-81.76101 | map way-1092476349 | courts: 2
+55. pickleball-court-1092479819 | Collier County, FL | 26.29144,-81.82094 | map way-1092479819 | courts: 5
+56. pickleball-court-1092480230 | Collier County, FL | 26.28988,-81.81884 | map way-1092480230 | courts: 2
+57. pickleball-court-1092482514 | Collier County, FL | 26.10598,-81.67562 | map way-1092482514 | courts: 2
+58. pickleball-court-1092482516 | Collier County, FL | 26.1058,-81.67561 | map way-1092482516 | courts: 2
+59. pickleball-court-1092483190 | Collier County, FL | 26.04119,-81.66159 | map way-1092483190 | courts: 2
+60. pickleball-court-1092483645 | Collier County, FL | 26.04613,-81.6755 | map way-1092483645 | courts: 8

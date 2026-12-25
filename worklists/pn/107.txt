@@ -1,0 +1,60 @@
+1. pickleball-court-1445235768 | San Antonio, TX | 29.32138,-98.54921 | map way-1445235768 | courts: none
+2. pickleball-court-1447138703 | San Antonio, TX | 29.63713,-98.59872 | map way-1447138703 | courts: none
+3. pickleball-court-1448472573 | San Antonio, TX | 29.62689,-98.49833 | map way-1448472573 | courts: none
+4. pickleball-court-1448623585 | San Antonio, TX | 29.65859,-98.50172 | map way-1448623585 | courts: none
+5. pickleball-court-1448643687 | San Antonio, TX | 29.67239,-98.49518 | map way-1448643687 | courts: none
+6. pickleball-court-1450305045 | San Antonio, TX | 29.52206,-98.42524 | map way-1450305045 | courts: none
+7. pickleball-court-1450305049 | San Antonio, TX | 29.52288,-98.42387 | map way-1450305049 | courts: none
+8. pickleball-court-923020155 | San Antonio, TX | 29.59498,-98.59243 | map way-923020155 | courts: none
+9. pickleball-court-971488062 | San Antonio, TX | 29.37381,-98.48346 | map way-971488062 | courts: none
+10. pickleball-court-1377274997 | Sarita, TX | 27.2186,-97.68729 | map way-1377274997 | courts: none
+11. pickleball-court-1427892810 | Silsbee, TX | 30.33368,-94.16975 | map way-1427892810 | courts: none
+12. pickleball-court-1419743116 | South Padre Island, TX | 26.14822,-97.17326 | map way-1419743116 | courts: none
+13. pickleball-court-1443580111 | Southlake, TX | 32.96879,-97.16701 | map way-1443580111 | courts: none
+14. pickleball-court-1196426065 | Spring, TX | 30.05513,-95.43658 | map way-1196426065 | courts: none
+15. pickleball-court-1196426069 | Spring, TX | 30.05501,-95.43697 | map way-1196426069 | courts: none
+16. pickleball-court-1196426070 | Spring, TX | 30.05513,-95.43716 | map way-1196426070 | courts: none
+17. pickleball-court-1196426071 | Spring, TX | 30.05519,-95.43721 | map way-1196426071 | courts: none
+18. pickleball-court-1335589746 | Sugar Land, TX | 29.62656,-95.64768 | map way-1335589746 | courts: none
+19. pickleball-court-1256742991 | Tomball, TX | 30.11036,-95.61971 | map way-1256742991 | courts: none
+20. pickleball-court-1266266501 | Travis County, TX | 30.30195,-97.83318 | map way-1266266501 | courts: none
+21. pickleball-court-1266769501 | Travis County, TX | 30.30263,-97.87254 | map way-1266769501 | courts: none
+22. pickleball-court-1297690971 | Travis County, TX | 30.29457,-97.85257 | map way-1297690971 | courts: none
+23. pickleball-court-1298795128 | Travis County, TX | 30.26895,-97.81391 | map way-1298795128 | courts: none
+24. pickleball-court-1298874922 | Travis County, TX | 30.30487,-97.78586 | map way-1298874922 | courts: none
+25. pickleball-court-1299076235 | Travis County, TX | 30.35627,-97.49582 | map way-1299076235 | courts: none
+26. pickleball-court-1310584163 | Travis County, TX | 30.33435,-97.9259 | map way-1310584163 | courts: none
+27. pickleball-court-1310753466 | Travis County, TX | 30.35092,-97.88749 | map way-1310753466 | courts: none
+28. pickleball-court-1310753468 | Travis County, TX | 30.34463,-97.8961 | map way-1310753468 | courts: none
+29. pickleball-court-1311066573 | Travis County, TX | 30.36068,-97.89043 | map way-1311066573 | courts: none
+30. pickleball-court-1311066574 | Travis County, TX | 30.36064,-97.89035 | map way-1311066574 | courts: none
+31. pickleball-court-1312260016 | Travis County, TX | 30.36514,-97.84467 | map way-1312260016 | courts: none
+32. pickleball-court-1312621489 | Travis County, TX | 30.43243,-97.88634 | map way-1312621489 | courts: none
+33. pickleball-court-1312662043 | Travis County, TX | 30.41618,-97.7941 | map way-1312662043 | courts: none
+34. pickleball-court-1313516137 | Travis County, TX | 30.34767,-97.80724 | map way-1313516137 | courts: none
+35. pickleball-court-1375325647 | Travis County, TX | 30.24328,-97.90487 | map way-1375325647 | courts: none
+36. pickleball-court-1417414944 | Travis County, TX | 30.25348,-97.92417 | map way-1417414944 | courts: none
+37. pickleball-court-1430045175 | Travis County, TX | 30.28415,-97.81639 | map way-1430045175 | courts: none
+38. pickleball-court-1221211851 | Tyler, TX | 32.27516,-95.32026 | map way-1221211851 | courts: none
+39. pickleball-court-1318830775 | Wells Branch, TX | 30.43994,-97.67141 | map way-1318830775 | courts: none
+40. pickleball-court-1266206327 | West Lake Hills, TX | 30.28771,-97.82001 | map way-1266206327 | courts: none
+41. pickleball-court-1430039370 | West Lake Hills, TX | 30.27923,-97.81502 | map way-1430039370 | courts: none
+42. pickleball-court-1430039372 | West Lake Hills, TX | 30.27892,-97.81488 | map way-1430039372 | courts: none
+43. pickleball-court-1430039380 | West Lake Hills, TX | 30.28103,-97.81588 | map way-1430039380 | courts: none
+44. pickleball-court-1198141326 | Westlake, TX | 32.97547,-97.1768 | map way-1198141326 | courts: none
+45. pickleball-court-1441927187 | Westlake, TX | 32.96643,-97.19749 | map way-1441927187 | courts: none
+46. pickleball-court-1424248135 | Windcrest, TX | 29.51807,-98.38794 | map way-1424248135 | courts: none
+47. pickleball-court-1307112808 | Wylie, TX | 33.00306,-96.53079 | map way-1307112808 | courts: none
+48. bloomington-pickleball-court-663068615 | , UT | 37.05322,-113.59976 | map way-663068615 | courts: none
+49. clearfield-city-pickleball-courts-1028758178 | , UT | 41.11907,-112.04142 | map way-1028758178 | courts: none
+50. clearfield-city-pickleball-courts-1028758179 | , UT | 41.11952,-112.0417 | map way-1028758179 | courts: none
+51. clinton-pickleball-courts-27990183 | , UT | 41.14764,-112.03767 | map way-27990183 | courts: none
+52. elton-park-pickleball-courts-378541832 | , UT | 40.53733,-112.28705 | map way-378541832 | courts: none
+53. heritage-point-pickleball-court-1216107561 | , UT | 37.12511,-113.63465 | map way-1216107561 | courts: none
+54. high-star-ranch-pickleball-courts-1090350852 | , UT | 40.66161,-111.27512 | map way-1090350852 | courts: none
+55. huntsville-town-pickleball-courts-1076922547 | , UT | 41.26183,-111.76884 | map way-1076922547 | courts: none
+56. hurricane-pickleball-courts-1064728865 | , UT | 37.17571,-113.2915 | map way-1064728865 | courts: none
+57. mountain-ridge-pickleball-court-1312884575 | , UT | 40.42035,-111.79357 | map way-1312884575 | courts: none
+58. pickleball-courts-594757606 | , UT | 40.46932,-111.93487 | map way-594757606 | courts: none
+59. pickleball-court-1412321580 | Alpine, UT | 40.45348,-111.7684 | map way-1412321580 | courts: none
+60. pickleball-court-816982792 | Alpine, UT | 40.45256,-111.78289 | map way-816982792 | courts: none

@@ -1,0 +1,60 @@
+1. pickleball-court-1139094683 | Lake County, IL | 42.16272,-87.87324 | map way-1139094683 | courts: 3
+2. pickleball-court-1219062038 | Lake County, IL | 42.16022,-88.08573 | map way-1219062038 | courts: 2
+3. pickleball-court-1279778766 | Lake Forest, IL | 42.25666,-87.83582 | map way-1279778766 | courts: 6
+4. pickleball-court-1351587429 | Lake Forest, IL | 42.2445,-87.84271 | map way-1351587429 | courts: 5
+5. pickleball-court-1351587430 | Lake Forest, IL | 42.24451,-87.84261 | map way-1351587430 | courts: 3
+6. pickleball-court-1374873124 | Lake Forest, IL | 42.2474,-87.85199 | map way-1374873124 | courts: 6
+7. pickleball-court-1381559582 | Lake Forest, IL | 42.22588,-87.87082 | map way-1381559582 | courts: 2
+8. pickleball-court-373355031 | Lake Forest, IL | 42.2474,-87.85211 | map way-373355031 | courts: 2
+9. pickleball-court-1216043470 | Lake Zurich, IL | 42.19004,-88.08633 | map way-1216043470 | courts: 2
+10. pickleball-court-368849368 | Lawrenceville, IL | 38.72157,-87.69419 | map way-368849368 | courts: 3
+11. pickleball-court-1025959863 | Leland Grove, IL | 39.78296,-89.68263 | map way-1025959863 | courts: 2
+12. pickleball-court-1246216675 | Libertyville, IL | 42.27781,-87.96746 | map way-1246216675 | courts: 4
+13. pickleball-court-1328029304 | Lombard, IL | 41.85146,-88.01911 | map way-1328029304 | courts: 3
+14. pickleball-court-1227619995 | Long Grove, IL | 42.18681,-88.00014 | map way-1227619995 | courts: 2
+15. pickleball-court-1238912621 | Long Grove, IL | 42.18665,-88.00003 | map way-1238912621 | courts: 2
+16. pickleball-court-1448292019 | Loves Park, IL | 42.30749,-89.05021 | map way-1448292019 | courts: 6
+17. pickleball-court-1148995352 | Manhattan, IL | 41.41968,-87.988 | map way-1148995352 | courts: 2
+18. pickleball-court-1235967574 | Mapleton, IL | 40.57514,-89.7253 | map way-1235967574 | courts: 2
+19. pickleball-court-1444606035 | Maryville, IL | 38.72781,-89.94875 | map way-1444606035 | courts: 1
+20. pickleball-court-1144236125 | Mattoon, IL | 39.47541,-88.36956 | map way-1144236125 | courts: 4
+21. pickleball-court-1314965784 | Mettawa, IL | 42.2201,-87.90323 | map way-1314965784 | courts: 2
+22. pickleball-court-1394022262 | Minooka, IL | 41.46709,-88.30324 | map way-1394022262 | courts: 2
+23. pickleball-court-262725574 | Mokena, IL | 41.54198,-87.84138 | map way-262725574 | courts: 6
+24. pickleball-court-1143811718 | Monmouth, IL | 40.92632,-90.62756 | map way-1143811718 | courts: 3
+25. pickleball-court-619246159 | Montgomery, IL | 41.7202,-88.33811 | map way-619246159 | courts: 6
+26. pickleball-court-1144187094 | Morris, IL | 41.36338,-88.43022 | map way-1144187094 | courts: 2
+27. pickleball-court-1219063227 | Morrison, IL | 41.80571,-89.976 | map way-1219063227 | courts: 4
+28. pickleball-court-238120209 | Morton, IL | 40.60598,-89.47139 | map way-238120209 | courts: 3
+29. pickleball-court-1075239653 | Naperville, IL | 41.74834,-88.16075 | map way-1075239653 | courts: 2
+30. pickleball-court-1091747841 | Naperville, IL | 41.77655,-88.10883 | map way-1091747841 | courts: 2
+31. pickleball-court-1337641586 | Naperville, IL | 41.73203,-88.126 | map way-1337641586 | courts: 2
+32. pickleball-court-1337641588 | Naperville, IL | 41.73235,-88.12589 | map way-1337641588 | courts: 2
+33. pickleball-court-1385657128 | Naperville, IL | 41.72284,-88.19382 | map way-1385657128 | courts: 3
+34. pickleball-court-1385690188 | Naperville, IL | 41.69133,-88.17011 | map way-1385690188 | courts: 6
+35. pickleball-court-1385691638 | Naperville, IL | 41.78537,-88.19254 | map way-1385691638 | courts: 3
+36. pickleball-court-1419705245 | Naperville, IL | 41.7046,-88.18398 | map way-1419705245 | courts: 4
+37. pickleball-court-1419708671 | Naperville, IL | 41.70422,-88.18868 | map way-1419708671 | courts: 6
+38. pickleball-court-1419719649 | Naperville, IL | 41.79196,-88.16257 | map way-1419719649 | courts: 6
+39. pickleball-court-872004069 | Naperville, IL | 41.79892,-88.15236 | map way-872004069 | courts: 4
+40. pickleball-court-875652752 | Naperville, IL | 41.76432,-88.15659 | map way-875652752 | courts: 3
+41. pickleball-court-1341094498 | Niles, IL | 42.03383,-87.81873 | map way-1341094498 | courts: 2
+42. pickleball-court-201484905 | Niles, IL | 42.02145,-87.80154 | map way-201484905 | courts: 4
+43. pickleball-court-494291362 | North Aurora, IL | 41.8043,-88.3431 | map way-494291362 | courts: 2
+44. pickleball-court-1204720466 | North Barrington, IL | 42.1988,-88.13843 | map way-1204720466 | courts: 2
+45. pickleball-court-1144247424 | Northbrook, IL | 42.14937,-87.81246 | map way-1144247424 | courts: 3
+46. pickleball-court-1144248610 | Northbrook, IL | 42.13033,-87.88279 | map way-1144248610 | courts: 3
+47. pickleball-court-1140688211 | Northfield, IL | 42.10329,-87.77883 | map way-1140688211 | courts: 5
+48. pickleball-court-1146830266 | O'Fallon, IL | 38.58612,-89.90621 | map way-1146830266 | courts: 2
+49. pickleball-court-1146830267 | O'Fallon, IL | 38.58612,-89.90638 | map way-1146830267 | courts: 2
+50. pickleball-court-168927531 | Oak Brook, IL | 41.83849,-87.95531 | map way-168927531 | courts: 3
+51. pickleball-court-1385398519 | Oak Lawn, IL | 41.69671,-87.72804 | map way-1385398519 | courts: 5
+52. pickleball-court-1144170757 | Oak Park, IL | 41.87023,-87.78685 | map way-1144170757 | courts: 2
+53. pickleball-court-1144171003 | Oak Park, IL | 41.86676,-87.7916 | map way-1144171003 | courts: 4
+54. pickleball-court-1140675584 | Oregon, IL | 42.01268,-89.34732 | map way-1140675584 | courts: 4
+55. pickleball-court-1138565462 | Orland Park, IL | 41.60925,-87.82347 | map way-1138565462 | courts: 3
+56. pickleball-court-1138565797 | Orland Park, IL | 41.6291,-87.8204 | map way-1138565797 | courts: 2
+57. pickleball-court-1138566127 | Orland Park, IL | 41.61381,-87.88094 | map way-1138566127 | courts: 4
+58. pickleball-court-1144180774 | Orland Park, IL | 41.61022,-87.80794 | map way-1144180774 | courts: 3
+59. pickleball-court-1219061424 | Palos Heights, IL | 41.65032,-87.80674 | map way-1219061424 | courts: 2
+60. pickleball-court-1139092232 | Park Ridge, IL | 42.02326,-87.8254 | map way-1139092232 | courts: 2

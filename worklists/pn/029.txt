@@ -1,0 +1,60 @@
+1. pickleball-court-1287679008 | Lewiston, ME | 44.03506,-70.14826 | map way-1287679008 | courts: 2
+2. pickleball-court-536383439 | Paroisse de Madawaska, ME | 47.40184,-68.34781 | map way-536383439 | courts: 3
+3. pickleball-court-1032689859 | Saco, ME | 43.52485,-70.46667 | map way-1032689859 | courts: 2
+4. pickleball-court-1199235260 | Saint-Georges, ME | 46.10686,-70.64974 | map way-1199235260 | courts: 4
+5. pickleball-court-1072352574 | Scarborough, ME | 43.59153,-70.34217 | map way-1072352574 | courts: 2
+6. pickleball-court-1286492716 | Southwest Harbor, ME | 44.29281,-68.32629 | map way-1286492716 | courts: 2
+7. pickleball-court-1238913865 | Acme Township, MI | 44.83939,-85.45094 | map way-1238913865 | courts: 2
+8. pickleball-court-1210596952 | Alpena, MI | 45.05844,-83.43337 | map way-1210596952 | courts: 3
+9. pickleball-court-1210827862 | Ann Arbor, MI | 42.26519,-83.72787 | map way-1210827862 | courts: 2
+10. pickleball-court-1238919198 | Ann Arbor, MI | 42.28434,-83.7002 | map way-1238919198 | courts: 2
+11. pickleball-court-1216034816 | Ann Arbor Charter Township, MI | 42.2917,-83.66832 | map way-1216034816 | courts: 2
+12. pickleball-court-1213924915 | Au Gres, MI | 44.05147,-83.68899 | map way-1213924915 | courts: 2
+13. pickleball-court-1211157774 | Bad Axe, MI | 43.80011,-82.99678 | map way-1211157774 | courts: 4
+14. pickleball-court-1312269087 | Bagley Township, MI | 45.01074,-84.6814 | map way-1312269087 | courts: 3
+15. pickleball-court-1284205537 | Barry Township, MI | 42.5007,-85.40531 | map way-1284205537 | courts: 2
+16. pickleball-court-1310961304 | Battle Creek, MI | 42.33854,-85.17896 | map way-1310961304 | courts: 6
+17. pickleball-court-1328428031 | Bay City, MI | 43.59279,-83.88992 | map way-1328428031 | courts: 2
+18. pickleball-court-1279779639 | Beaver Creek Township, MI | 44.55741,-84.71168 | map way-1279779639 | courts: 2
+19. pickleball-court-1207222092 | Benton Township, MI | 45.55761,-84.38907 | map way-1207222092 | courts: 2
+20. pickleball-court-1200986281 | Bertrand Township, MI | 41.81003,-86.23072 | map way-1200986281 | courts: 2
+21. pickleball-court-326995910 | Bertrand Township, MI | 41.79725,-86.25309 | map way-326995910 | courts: 7
+22. pickleball-court-1144244498 | Big Rapids, MI | 43.69991,-85.47842 | map way-1144244498 | courts: 4
+23. pickleball-court-1422751911 | Birch Run Township, MI | 43.23207,-83.79363 | map way-1422751911 | courts: 3
+24. pickleball-court-1279777827 | Bloomfield Township, MI | 42.55937,-83.29429 | map way-1279777827 | courts: 2
+25. pickleball-court-997464975 | Boardman Township, MI | 44.62264,-85.29598 | map way-997464975 | courts: 2
+26. pickleball-court-1212162057 | Bridgeport Charter Township, MI | 43.35684,-83.86971 | map way-1212162057 | courts: 2
+27. pickleball-court-1212162060 | Bridgeport Charter Township, MI | 43.35649,-83.86969 | map way-1212162060 | courts: 2
+28. pickleball-court-1433081883 | Butman Township, MI | 44.13088,-84.44562 | map way-1433081883 | courts: 2
+29. pickleball-court-1144242369 | Byron Township, MI | 42.84186,-85.66752 | map way-1144242369 | courts: 2
+30. pickleball-court-1299162463 | Byron Township, MI | 42.82309,-85.6953 | map way-1299162463 | courts: 2
+31. pickleball-court-1152573938 | Caledonia, MI | 42.79608,-85.50912 | map way-1152573938 | courts: 3
+32. pickleball-court-891498701 | Centerville Township, MI | 44.93405,-85.72738 | map way-891498701 | courts: 3
+33. pickleball-court-1149012566 | Charlevoix Township, MI | 45.33332,-85.22997 | map way-1149012566 | courts: 2
+34. pickleball-court-1210828360 | City of Frankenmuth, MI | 43.33385,-83.72724 | map way-1210828360 | courts: 4
+35. pickleball-court-1149030161 | Clare, MI | 43.8245,-84.77938 | map way-1149030161 | courts: 2
+36. pickleball-court-1277354744 | Clinton Township, MI | 42.59488,-82.93106 | map way-1277354744 | courts: 2
+37. pickleball-court-1277354746 | Clinton Township, MI | 42.5949,-82.93081 | map way-1277354746 | courts: 4
+38. pickleball-court-1230668737 | Clyde Township, MI | 42.99921,-82.54978 | map way-1230668737 | courts: 2
+39. pickleball-court-1209151411 | Coldwater, MI | 41.94948,-85.00881 | map way-1209151411 | courts: 4
+40. pickleball-court-1205674192 | Comins Township, MI | 44.72435,-84.04667 | map way-1205674192 | courts: 2
+41. pickleball-court-1385216794 | Commerce Charter Township, MI | 42.55865,-83.50298 | map way-1385216794 | courts: 4
+42. pickleball-court-380698251 | Commerce Charter Township, MI | 42.57015,-83.47433 | map way-380698251 | courts: 8
+43. pickleball-court-1215470790 | Constantine Township, MI | 41.83427,-85.67022 | map way-1215470790 | courts: 3
+44. pickleball-court-1149029735 | Crystal Township, MI | 43.26273,-84.90688 | map way-1149029735 | courts: 4
+45. pickleball-court-1036025495 | Detroit, MI | 42.42302,-83.11014 | map way-1036025495 | courts: 6
+46. pickleball-court-1075141681 | Detroit, MI | 42.39236,-82.97412 | map way-1075141681 | courts: 2
+47. pickleball-court-1196674124 | Detroit, MI | 42.32477,-83.14092 | map way-1196674124 | courts: 2
+48. pickleball-court-1210602114 | Detroit, MI | 42.39216,-82.974 | map way-1210602114 | courts: 2
+49. pickleball-court-1144091408 | Douglas, MI | 42.64125,-86.19164 | map way-1144091408 | courts: 5
+50. pickleball-court-583103005 | Douglas, MI | 42.64141,-86.19195 | map way-583103005 | courts: 3
+51. pickleball-court-406269123 | East Bay Township, MI | 44.68484,-85.50928 | map way-406269123 | courts: 2
+52. pickleball-court-845223747 | East Lansing, MI | 42.74365,-84.47005 | map way-845223747 | courts: 5
+53. pickleball-court-159832015 | Eaton County, MI | 42.75881,-84.65061 | map way-159832015 | courts: 6
+54. pickleball-court-907180432 | Empire Township, MI | 44.81338,-86.06258 | map way-907180432 | courts: 2
+55. pickleball-court-1154814096 | Farmington Hills, MI | 42.49681,-83.34432 | map way-1154814096 | courts: 11
+56. pickleball-court-1211155669 | Farmington Hills, MI | 42.47186,-83.41485 | map way-1211155669 | courts: 3
+57. pickleball-court-1362895564 | Frankenlust Township, MI | 43.56046,-83.98689 | map way-1362895564 | courts: 5
+58. pickleball-court-1108628411 | Garfield Township, MI | 44.72913,-85.61672 | map way-1108628411 | courts: 8
+59. pickleball-court-971215593 | Gaylord, MI | 45.02519,-84.67286 | map way-971215593 | courts: 3
+60. pickleball-court-1276476673 | Geneva Township, MI | 42.39889,-86.19067 | map way-1276476673 | courts: 7

@@ -1,0 +1,60 @@
+1. pickleball-court-1221613527 | Sturgis, SD | 44.41727,-103.51785 | map way-1221613527 | courts: 3
+2. pickleball-court-1422758749 | Tea, SD | 43.44234,-96.83565 | map way-1422758749 | courts: 2
+3. pickleball-court-1442711569 | Toronto, SD | 44.57215,-96.64173 | map way-1442711569 | courts: 4
+4. pickleball-court-1221207688 | Vermillion, SD | 42.78471,-96.9416 | map way-1221207688 | courts: 2
+5. pickleball-court-1336272907 | Bartlett, TN | 35.25396,-89.81205 | map way-1336272907 | courts: 6
+6. pickleball-court-1316564382 | Brentwood, TN | 36.00176,-86.78799 | map way-1316564382 | courts: 2
+7. pickleball-court-1316564384 | Brentwood, TN | 36.00214,-86.78793 | map way-1316564384 | courts: 2
+8. pickleball-court-1445770116 | Cleveland, TN | 35.19914,-84.85429 | map way-1445770116 | courts: 5
+9. pickleball-court-1132085026 | Cookeville, TN | 36.17342,-85.51087 | map way-1132085026 | courts: 2
+10. pickleball-court-1416991947 | Franklin, TN | 35.94471,-86.80697 | map way-1416991947 | courts: 2
+11. pickleball-court-1261907244 | Germantown, TN | 35.09998,-89.77163 | map way-1261907244 | courts: 8
+12. pickleball-court-1413620177 | Knoxville, TN | 35.93847,-83.9363 | map way-1413620177 | courts: 2
+13. pickleball-court-1316225876 | McDaniel, TN | 35.83001,-86.67719 | map way-1316225876 | courts: 2
+14. pickleball-court-1253785297 | Memphis, TN | 35.11472,-89.85548 | map way-1253785297 | courts: 2
+15. pickleball-court-13363727829 | Memphis, TN | 35.16663,-89.98999 | map node-13363727829 | courts: 4
+16. pickleball-court-1447244763 | Memphis, TN | 35.13613,-89.77133 | map way-1447244763 | courts: 6
+17. pickleball-court-1339397133 | Monteagle, TN | 35.24685,-85.83897 | map way-1339397133 | courts: 2
+18. pickleball-court-1223793743 | Mount Juliet, TN | 36.22284,-86.50968 | map way-1223793743 | courts: 2
+19. pickleball-court-1426382706 | Mount Juliet, TN | 36.17412,-86.47887 | map way-1426382706 | courts: 4
+20. pickleball-court-1158009876 | Nashville, TN | 36.19776,-86.73808 | map way-1158009876 | courts: 2
+21. pickleball-court-347331035 | Nashville, TN | 36.15178,-86.80887 | map way-347331035 | courts: 4
+22. pickleball-court-1185422561 | Oak Ridge, TN | 36.02351,-84.20414 | map way-1185422561 | courts: 2
+23. pickleball-court-225616415 | Soddy-Daisy, TN | 35.28997,-85.15748 | map way-225616415 | courts: 2
+24. pickleball-court-1334983480 | Warren County, TN | 35.61506,-85.8019 | map way-1334983480 | courts: 2
+25. pickleball-court-1316225877 | Williamson County, TN | 35.83001,-86.67729 | map way-1316225877 | courts: 2
+26. pickleball-court-866485239 | Abilene, TX | 32.40324,-99.73991 | map way-866485239 | courts: 3
+27. pickleball-court-1116158489 | Alamo Heights, TX | 29.4709,-98.46976 | map way-1116158489 | courts: 2
+28. pickleball-court-857977356 | Amarillo, TX | 35.23719,-101.83352 | map way-857977356 | courts: 3
+29. pickleball-court-1052118605 | Arlington, TX | 32.80893,-97.07252 | map way-1052118605 | courts: 2
+30. pickleball-court-1333189509 | Arlington, TX | 32.68922,-97.11212 | map way-1333189509 | courts: 8
+31. pickleball-court-1167402440 | Austin, TX | 30.40733,-97.65341 | map way-1167402440 | courts: 3
+32. pickleball-court-1222263161 | Austin, TX | 30.34433,-97.70285 | map way-1222263161 | courts: 3
+33. pickleball-court-1232074485 | Austin, TX | 30.2593,-97.72321 | map way-1232074485 | courts: 2
+34. pickleball-court-1232074486 | Austin, TX | 30.25927,-97.72312 | map way-1232074486 | courts: 2
+35. pickleball-court-1266596007 | Austin, TX | 30.24803,-97.76883 | map way-1266596007 | courts: 2
+36. pickleball-court-1267544598 | Austin, TX | 30.17779,-97.78085 | map way-1267544598 | courts: 2
+37. pickleball-court-12857890846 | Austin, TX | 30.39671,-97.63078 | map node-12857890846 | courts: 4
+38. pickleball-court-1297742122 | Austin, TX | 30.31483,-97.77319 | map way-1297742122 | courts: 3
+39. pickleball-court-1298200518 | Austin, TX | 30.2742,-97.85112 | map way-1298200518 | courts: 6
+40. pickleball-court-1316925054 | Austin, TX | 30.27624,-97.76627 | map way-1316925054 | courts: 4
+41. pickleball-court-1316925058 | Austin, TX | 30.27626,-97.76591 | map way-1316925058 | courts: 2
+42. pickleball-court-1333167702 | Austin, TX | 30.23768,-97.6901 | map way-1333167702 | courts: 4
+43. pickleball-court-1425089552 | Austin, TX | 30.37842,-97.62812 | map way-1425089552 | courts: 2
+44. pickleball-court-917453587 | Austin, TX | 30.31255,-97.63791 | map way-917453587 | courts: 7
+45. pickleball-court-1387353528 | Bastrop, TX | 30.11939,-97.33753 | map way-1387353528 | courts: 3
+46. pickleball-court-1286624146 | Bastrop County, TX | 30.12446,-97.38057 | map way-1286624146 | courts: 2
+47. pickleball-court-1311641423 | Bastrop County, TX | 30.16349,-97.44773 | map way-1311641423 | courts: 3
+48. pickleball-court-549992067 | Bay City, TX | 28.97551,-95.95528 | map way-549992067 | courts: 3
+49. pickleball-court-1374795153 | Bellville, TX | 29.9439,-96.25902 | map way-1374795153 | courts: 4
+50. pickleball-court-1442138457 | Bexar County, TX | 29.40203,-98.78791 | map way-1442138457 | courts: 2
+51. pickleball-court-1442743278 | Bexar County, TX | 29.59497,-98.71453 | map way-1442743278 | courts: 2
+52. pickleball-court-1385587364 | Brownsville, TX | 25.95381,-97.57577 | map way-1385587364 | courts: 4
+53. pickleball-court-1333169987 | Bryan, TX | 30.68095,-96.33426 | map way-1333169987 | courts: 3
+54. pickleball-court-1152843895 | Carrollton, TX | 32.98945,-96.88222 | map way-1152843895 | courts: 2
+55. pickleball-court-1152843913 | Carrollton, TX | 32.94998,-96.87738 | map way-1152843913 | courts: 2
+56. pickleball-court-1354309993 | Cedar Park, TX | 30.52122,-97.87012 | map way-1354309993 | courts: 8
+57. pickleball-court-1453752903 | Cedar Park, TX | 30.53576,-97.81496 | map way-1453752903 | courts: 2
+58. pickleball-court-1319918959 | College Station, TX | 30.56723,-96.32956 | map way-1319918959 | courts: 2
+59. pickleball-court-592109532 | Collin County, TX | 33.27552,-96.80073 | map way-592109532 | courts: 4
+60. pickleball-court-1307312297 | Colorado County, TX | 29.81721,-96.66665 | map way-1307312297 | courts: 2

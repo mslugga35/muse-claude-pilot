@@ -1,0 +1,60 @@
+1. pickleball-court-1376455174 | Hillsborough Township, NJ | 40.52558,-74.61766 | map way-1376455174 | courts: none
+2. pickleball-court-1376455175 | Hillsborough Township, NJ | 40.52563,-74.61739 | map way-1376455175 | courts: none
+3. pickleball-court-1314415940 | Lawrence Township, NJ | 40.3059,-74.74564 | map way-1314415940 | courts: none
+4. pickleball-court-1113472834 | Little Egg Harbor Township, NJ | 39.59121,-74.35425 | map way-1113472834 | courts: none
+5. pickleball-court-621348988 | Livingston, NJ | 40.78695,-74.34253 | map way-621348988 | courts: none
+6. pickleball-court-1086524434 | Mahwah, NJ | 41.02795,-74.15106 | map way-1086524434 | courts: none
+7. pickleball-court-795042505 | Margate City, NJ | 39.33302,-74.50784 | map way-795042505 | courts: none
+8. pickleball-court-902166278 | Middletown Township, NJ | 40.37461,-74.05728 | map way-902166278 | courts: none
+9. pickleball-court-902166285 | Middletown Township, NJ | 40.37458,-74.05765 | map way-902166285 | courts: none
+10. pickleball-court-902166286 | Middletown Township, NJ | 40.37452,-74.05774 | map way-902166286 | courts: none
+11. pickleball-court-1098082864 | Monroe Township, NJ | 40.32409,-74.47465 | map way-1098082864 | courts: none
+12. pickleball-court-990065483 | Monroe Township, NJ | 40.34345,-74.46085 | map way-990065483 | courts: none
+13. pickleball-court-1055662240 | Montgomery Township, NJ | 40.39403,-74.6637 | map way-1055662240 | courts: none
+14. pickleball-court-956350463 | Moorestown Township, NJ | 39.994,-74.88412 | map way-956350463 | courts: none
+15. pickleball-court-343462841 | Mount Laurel Township, NJ | 39.96744,-74.90171 | map way-343462841 | courts: none
+16. pickleball-court-1414344268 | New Egypt, NJ | 40.07638,-74.54393 | map way-1414344268 | courts: none
+17. pickleball-court-1447244761 | New Hope, NJ | 40.35784,-74.95785 | map way-1447244761 | courts: none
+18. pickleball-court-911386163 | Ocean City, NJ | 39.27032,-74.59159 | map way-911386163 | courts: none
+19. pickleball-court-1004071747 | Ocean Township, NJ | 39.79478,-74.20921 | map way-1004071747 | courts: none
+20. pickleball-court-968271515 | Point Pleasant, NJ | 40.08105,-74.09084 | map way-968271515 | courts: none
+21. pickleball-court-1041161547 | Princeton, NJ | 40.37858,-74.69551 | map way-1041161547 | courts: none
+22. pickleball-court-1379327636 | Princeton, NJ | 40.3233,-74.69253 | map way-1379327636 | courts: none
+23. pickleball-court-1305855715 | Randolph Township, NJ | 40.82762,-74.60826 | map way-1305855715 | courts: none
+24. pickleball-court-1447552184 | Riverside Township, NJ | 40.02874,-74.96343 | map way-1447552184 | courts: none
+25. pickleball-court-1447552185 | Riverside Township, NJ | 40.02875,-74.96333 | map way-1447552185 | courts: none
+26. pickleball-court-253134498 | Rutherford, NJ | 40.82018,-74.11716 | map way-253134498 | courts: none
+27. pickleball-court-1290278541 | Sea Isle City, NJ | 39.15813,-74.69735 | map way-1290278541 | courts: none
+28. pickleball-court-1382995686 | Short Hills, NJ | 40.73548,-74.35613 | map way-1382995686 | courts: none
+29. pickleball-court-1218777473 | Somerville, NJ | 40.56517,-74.60573 | map way-1218777473 | courts: none
+30. pickleball-court-999751441 | Stafford Township, NJ | 39.69541,-74.27097 | map way-999751441 | courts: none
+31. pickleball-court-1267816850 | Toms River, NJ | 39.99427,-74.06431 | map way-1267816850 | courts: none
+32. pickleball-court-1223636127 | Totowa, NJ | 40.91367,-74.20422 | map way-1223636127 | courts: none
+33. pickleball-court-972728176 | Tuckerton, NJ | 39.60165,-74.34575 | map way-972728176 | courts: none
+34. pickleball-court-972728177 | Tuckerton, NJ | 39.60159,-74.3459 | map way-972728177 | courts: none
+35. pickleball-court-1205926341 | Vernon Township, NJ | 41.16728,-74.45395 | map way-1205926341 | courts: none
+36. pickleball-court-1454314488 | Wallington, NJ | 40.84767,-74.11133 | map way-1454314488 | courts: none
+37. pickleball-court-1324862565 | Warren Township, NJ | 40.63751,-74.50257 | map way-1324862565 | courts: none
+38. pickleball-court-1235398688 | West Orange, NJ | 40.81559,-74.24216 | map way-1235398688 | courts: none
+39. pickleball-court-1443065011 | West Orange, NJ | 40.77232,-74.29425 | map way-1443065011 | courts: none
+40. pickleball-court-50462603 | West Windsor, NJ | 40.2617,-74.63165 | map way-50462603 | courts: none
+41. pickleball-court-1321544060 | White Township, NJ | 40.84275,-75.02574 | map way-1321544060 | courts: none
+42. east-mesa-pickleball-courts-1304703827 | , NM | 32.33951,-106.72085 | map way-1304703827 | courts: none
+43. pickleball-court-1012901208 | Albuquerque, NM | 35.10842,-106.74758 | map way-1012901208 | courts: none
+44. pickleball-court-1012901209 | Albuquerque, NM | 35.10861,-106.74757 | map way-1012901209 | courts: none
+45. pickleball-court-1066865921 | Bernalillo County, NM | 35.05256,-106.49229 | map way-1066865921 | courts: none
+46. pickleball-court-1389424618 | Bernalillo County, NM | 35.19124,-106.51346 | map way-1389424618 | courts: none
+47. pickleball-court-1389424620 | Bernalillo County, NM | 35.18094,-106.53517 | map way-1389424620 | courts: none
+48. pickleball-court-1394902107 | Bernalillo County, NM | 35.16016,-106.50185 | map way-1394902107 | courts: none
+49. pickleball-court-728946534 | Bernalillo County, NM | 35.18666,-106.52585 | map way-728946534 | courts: none
+50. pickleball-court-848985688 | Bernalillo County, NM | 35.10123,-106.52475 | map way-848985688 | courts: none
+51. pickleball-court-848985689 | Bernalillo County, NM | 35.1014,-106.52475 | map way-848985689 | courts: none
+52. pickleball-court-1409623471 | Corrales, NM | 35.23069,-106.60207 | map way-1409623471 | courts: none
+53. pickleball-court-1059826357 | Las Campanas, NM | 35.70979,-106.04573 | map way-1059826357 | courts: none
+54. pickleball-court-190516661 | Portales, NM | 34.17383,-103.34945 | map way-190516661 | courts: none
+55. pickleball-court-1122812986 | Rio Rancho, NM | 35.32437,-106.58151 | map way-1122812986 | courts: none
+56. pickleball-court-1059173040 | Rowe, NM | 35.49176,-105.6514 | map way-1059173040 | courts: none
+57. pickleball-court-1148134191 | Santa Fe, NM | 35.66934,-105.95 | map way-1148134191 | courts: none
+58. pickleball-court-1168175884 | Santa Fe, NM | 35.65746,-105.93246 | map way-1168175884 | courts: none
+59. pickleball-court-1395652432 | Santa Fe, NM | 35.67171,-105.94219 | map way-1395652432 | courts: none
+60. pickleball-court-1408632893 | Santa Fe, NM | 35.61885,-106.02116 | map way-1408632893 | courts: none

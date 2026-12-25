@@ -1,0 +1,60 @@
+1. pickleball-court-1313320745 | Johns Creek, GA | 34.00708,-84.19209 | map way-1313320745 | courts: 2
+2. pickleball-court-1432482264 | Jones County, GA | 32.94125,-83.65982 | map way-1432482264 | courts: 3
+3. pickleball-court-1446816473 | Lawrenceville, GA | 33.96455,-83.97826 | map way-1446816473 | courts: 6
+4. pickleball-court-1087797095 | Macon, GA | 32.70944,-83.69889 | map way-1087797095 | courts: 8
+5. pickleball-court-1265256853 | Macon, GA | 32.82582,-83.78669 | map way-1265256853 | courts: 4
+6. pickleball-court-1379379074 | Macon, GA | 32.86387,-83.71328 | map way-1379379074 | courts: 9
+7. pickleball-court-1380078291 | Macon, GA | 32.87365,-83.75114 | map way-1380078291 | courts: 7
+8. pickleball-court-1302287264 | Madison, GA | 33.58858,-83.47428 | map way-1302287264 | courts: 6
+9. pickleball-court-1293462445 | Marietta, GA | 33.95733,-84.66544 | map way-1293462445 | courts: 6
+10. pickleball-court-1393810103 | Milton, GA | 34.10938,-84.27921 | map way-1393810103 | courts: 6
+11. pickleball-court-1123910316 | Mulberry, GA | 34.07127,-83.91563 | map way-1123910316 | courts: 6
+12. pickleball-court-1295833914 | Mulberry, GA | 34.07418,-83.87432 | map way-1295833914 | courts: 2
+13. pickleball-court-1225925519 | New Hope, GA | 33.94874,-84.783 | map way-1225925519 | courts: 8
+14. pickleball-court-1305339544 | Newnan, GA | 33.38092,-84.79534 | map way-1305339544 | courts: 2
+15. pickleball-court-1159455343 | North Druid Hills, GA | 33.80683,-84.30502 | map way-1159455343 | courts: 3
+16. pickleball-court-1159455346 | North Druid Hills, GA | 33.80683,-84.30486 | map way-1159455346 | courts: 3
+17. pickleball-court-1305088864 | Oakwood, GA | 34.23546,-83.87063 | map way-1305088864 | courts: 2
+18. pickleball-court-1305088865 | Oakwood, GA | 34.23541,-83.87054 | map way-1305088865 | courts: 2
+19. pickleball-court-1206212285 | Oconee County, GA | 33.89329,-83.41326 | map way-1206212285 | courts: 2
+20. pickleball-court-1299297680 | Oconee County, GA | 33.92065,-83.47031 | map way-1299297680 | courts: 8
+21. pickleball-court-1446644713 | Oconee County, GA | 33.85386,-83.51267 | map way-1446644713 | courts: 2
+22. pickleball-court-1415078980 | Paulding County, GA | 33.95512,-84.83301 | map way-1415078980 | courts: 2
+23. pickleball-court-921336987 | Paulding County, GA | 34.05135,-84.77775 | map way-921336987 | courts: 4
+24. pickleball-court-464230764 | Peachtree Corners, GA | 33.96526,-84.24362 | map way-464230764 | courts: 2
+25. pickleball-court-464230765 | Peachtree Corners, GA | 33.96527,-84.24353 | map way-464230765 | courts: 2
+26. pickleball-court-1147680002 | Pickens County, GA | 34.45884,-84.29071 | map way-1147680002 | courts: 2
+27. pickleball-court-1162808657 | Richmond Hill, GA | 31.93407,-81.28815 | map way-1162808657 | courts: 4
+28. pickleball-court-1334499628 | Rome, GA | 34.28243,-85.23949 | map way-1334499628 | courts: 2
+29. pickleball-court-833914079 | Roswell, GA | 33.982,-84.29703 | map way-833914079 | courts: 4
+30. pickleball-court-1017013970 | Sky Valley, GA | 34.98124,-83.31965 | map way-1017013970 | courts: 2
+31. pickleball-court-619908680 | Smyrna, GA | 33.8891,-84.49093 | map way-619908680 | courts: 6
+32. pickleball-court-1323372272 | South Fulton, GA | 33.60289,-84.54766 | map way-1323372272 | courts: 4
+33. pickleball-court-1055151417 | Spalding County, GA | 33.28106,-84.31094 | map way-1055151417 | courts: 8
+34. pickleball-court-1055151425 | Spalding County, GA | 33.28048,-84.31062 | map way-1055151425 | courts: 6
+35. pickleball-court-1069624052 | Spalding County, GA | 33.3156,-84.24036 | map way-1069624052 | courts: 5
+36. pickleball-court-1056063220 | Sugar Hill, GA | 34.09789,-84.0429 | map way-1056063220 | courts: 4
+37. pickleball-court-1447550213 | Thomasville, GA | 30.84787,-83.95281 | map way-1447550213 | courts: 3
+38. pickleball-court-1361215463 | Thomson, GA | 33.47319,-82.50511 | map way-1361215463 | courts: 2
+39. pickleball-court-1095922360 | Vinings, GA | 33.84202,-84.48039 | map way-1095922360 | courts: 2
+40. pickleball-court-1445677492 | Vinings, GA | 33.87567,-84.48431 | map way-1445677492 | courts: 2
+41. pickleball-court-1105142832 | Walton County, GA | 33.74177,-83.74549 | map way-1105142832 | courts: 4
+42. pickleball-court-1273883499 | Warner Robins, GA | 32.56356,-83.6268 | map way-1273883499 | courts: 12
+43. pickleball-court-1045345108 | White City, GA | 34.2517,-84.37745 | map way-1045345108 | courts: 2
+44. pickleball-court-1032959301 | Whitemarsh Island, GA | 32.01856,-81.01656 | map way-1032959301 | courts: 4
+45. pickleball-court-1456774804 | Winder, GA | 33.99152,-83.74242 | map way-1456774804 | courts: 4
+46. pickleball-court-1089100005 | East Honolulu, HI | 21.28295,-157.80061 | map way-1089100005 | courts: 2
+47. pickleball-court-1089100006 | East Honolulu, HI | 21.28325,-157.80044 | map way-1089100006 | courts: 2
+48. pickleball-court-1297709325 | Honolulu, HI | 21.33363,-157.89704 | map way-1297709325 | courts: 4
+49. pickleball-court-1184783756 | Kahaluu-Keauhou, HI | 19.55647,-155.96292 | map way-1184783756 | courts: 3
+50. pickleball-court-1184783760 | Kahaluu-Keauhou, HI | 19.55594,-155.96326 | map way-1184783760 | courts: 3
+51. pickleball-court-878625092 | Lahaina, HI | 20.90251,-156.68357 | map way-878625092 | courts: 4
+52. pickleball-court-230155252 | Poʻipū, HI | 21.87925,-159.45568 | map way-230155252 | courts: 3
+53. pickleball-court-1144257994 | Ankeny, IA | 41.73959,-93.61165 | map way-1144257994 | courts: 2
+54. pickleball-court-1357588373 | Asbury, IA | 42.52036,-90.76339 | map way-1357588373 | courts: 2
+55. pickleball-court-1144946141 | Belmond, IA | 42.84364,-93.60602 | map way-1144946141 | courts: 4
+56. pickleball-court-1235902376 | Bettendorf, IA | 41.59183,-90.44635 | map way-1235902376 | courts: 4
+57. pickleball-court-1235902380 | Bettendorf, IA | 41.59093,-90.44633 | map way-1235902380 | courts: 4
+58. pickleball-court-472267698 | Bettendorf, IA | 41.56514,-90.50523 | map way-472267698 | courts: 6
+59. pickleball-court-1213889959 | Cedar Falls, IA | 42.50326,-92.42419 | map way-1213889959 | courts: 8
+60. pickleball-court-1417422253 | Cedar Falls, IA | 42.49035,-92.44037 | map way-1417422253 | courts: 3

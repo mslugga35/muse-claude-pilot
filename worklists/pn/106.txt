@@ -1,0 +1,60 @@
+1. pickleball-court-1391745677 | Houston, TX | 29.74974,-95.57431 | map way-1391745677 | courts: none
+2. pickleball-court-1391745678 | Houston, TX | 29.74975,-95.57398 | map way-1391745678 | courts: none
+3. pickleball-court-1391745679 | Houston, TX | 29.74983,-95.57398 | map way-1391745679 | courts: none
+4. pickleball-court-1391745680 | Houston, TX | 29.74991,-95.57398 | map way-1391745680 | courts: none
+5. pickleball-court-1391745681 | Houston, TX | 29.74999,-95.57399 | map way-1391745681 | courts: none
+6. pickleball-court-1391745682 | Houston, TX | 29.74995,-95.57415 | map way-1391745682 | courts: none
+7. pickleball-court-1391745683 | Houston, TX | 29.74987,-95.57415 | map way-1391745683 | courts: none
+8. pickleball-court-1426709214 | Houston, TX | 29.76126,-95.57748 | map way-1426709214 | courts: none
+9. pickleball-court-1427239973 | Houston, TX | 29.68977,-95.37364 | map way-1427239973 | courts: none
+10. pickleball-court-1436741410 | Houston, TX | 29.63411,-95.40572 | map way-1436741410 | courts: none
+11. pickleball-court-958710350 | Houston, TX | 29.78197,-95.38866 | map way-958710350 | courts: none
+12. pickleball-court-1442512723 | Hurst, TX | 32.82015,-97.17639 | map way-1442512723 | courts: none
+13. pickleball-court-1426772188 | Irving, TX | 32.90766,-96.9427 | map way-1426772188 | courts: none
+14. pickleball-court-1342502495 | Kerr County, TX | 30.16003,-99.34693 | map way-1342502495 | courts: none
+15. pickleball-court-1414332962 | Kerr County, TX | 30.11905,-99.2011 | map way-1414332962 | courts: none
+16. pickleball-court-1414332963 | Kerr County, TX | 30.11904,-99.20101 | map way-1414332963 | courts: none
+17. pickleball-court-1414332964 | Kerr County, TX | 30.11889,-99.20105 | map way-1414332964 | courts: none
+18. pickleball-court-1414332965 | Kerr County, TX | 30.1189,-99.20114 | map way-1414332965 | courts: none
+19. pickleball-court-1414751197 | Kerr County, TX | 29.9571,-99.23407 | map way-1414751197 | courts: none
+20. pickleball-court-1414925803 | Kerr County, TX | 30.0434,-99.1892 | map way-1414925803 | courts: none
+21. pickleball-court-1285596128 | Kyle, TX | 30.0255,-97.87354 | map way-1285596128 | courts: none
+22. pickleball-court-1373367896 | Lake Tanglewood, TX | 35.06958,-101.78567 | map way-1373367896 | courts: none
+23. pickleball-court-1267903810 | Lakeway, TX | 30.34114,-97.9767 | map way-1267903810 | courts: none
+24. pickleball-court-384927728 | Lakeway, TX | 30.3512,-97.99838 | map way-384927728 | courts: none
+25. pickleball-court-1430564028 | Leander, TX | 30.55288,-97.90782 | map way-1430564028 | courts: none
+26. pickleball-court-1430564036 | Leander, TX | 30.53357,-97.89015 | map way-1430564036 | courts: none
+27. pickleball-court-1284276333 | Lewisville, TX | 33.03435,-96.89637 | map way-1284276333 | courts: none
+28. pickleball-court-1372812159 | Lewisville, TX | 33.06322,-97.01826 | map way-1372812159 | courts: none
+29. pickleball-court-1379450671 | Longview, TX | 32.54142,-94.76499 | map way-1379450671 | courts: none
+30. pickleball-court-1307771472 | Lubbock, TX | 33.57335,-101.93381 | map way-1307771472 | courts: none
+31. pickleball-court-1144083888 | Lucas, TX | 33.09297,-96.61055 | map way-1144083888 | courts: none
+32. pickleball-court-1190287703 | Manor, TX | 30.35054,-97.56404 | map way-1190287703 | courts: none
+33. pickleball-court-1299076234 | Manor, TX | 30.35635,-97.49587 | map way-1299076234 | courts: none
+34. pickleball-court-1416596388 | Mansfield, TX | 32.55326,-97.13486 | map way-1416596388 | courts: none
+35. pickleball-court-1365809043 | McKinney, TX | 33.1428,-96.7184 | map way-1365809043 | courts: none
+36. pickleball-court-1308665959 | Meadowlakes, TX | 30.56425,-98.29279 | map way-1308665959 | courts: none
+37. pickleball-court-1308665960 | Meadowlakes, TX | 30.56425,-98.2927 | map way-1308665960 | courts: none
+38. pickleball-court-1308665961 | Meadowlakes, TX | 30.56408,-98.29278 | map way-1308665961 | courts: none
+39. pickleball-court-1308665962 | Meadowlakes, TX | 30.56409,-98.29268 | map way-1308665962 | courts: none
+40. pickleball-court-1433892364 | Midland, TX | 32.02358,-102.10346 | map way-1433892364 | courts: none
+41. pickleball-court-1457579894 | Milam County, TX | 30.6066,-96.95932 | map way-1457579894 | courts: none
+42. pickleball-court-1255288395 | New Braunfels, TX | 29.70607,-98.07619 | map way-1255288395 | courts: none
+43. pickleball-court-1324738568 | New Braunfels, TX | 29.70188,-98.15399 | map way-1324738568 | courts: none
+44. pickleball-court-1444564543 | New Braunfels, TX | 29.72087,-98.1448 | map way-1444564543 | courts: none
+45. pickleball-court-1452683104 | Plainview, TX | 34.19266,-101.72773 | map way-1452683104 | courts: none
+46. pickleball-court-1386719272 | Plano, TX | 33.10351,-96.76264 | map way-1386719272 | courts: none
+47. pickleball-court-1326669833 | Port Aransas, TX | 27.81182,-97.0722 | map way-1326669833 | courts: none
+48. pickleball-court-1302803681 | Richardson, TX | 33.0013,-96.73921 | map way-1302803681 | courts: none
+49. pickleball-court-1447049295 | Richardson, TX | 32.99848,-96.70698 | map way-1447049295 | courts: none
+50. pickleball-court-1308003488 | Rockwall, TX | 32.93096,-96.45104 | map way-1308003488 | courts: none
+51. pickleball-court-1317024829 | Rockwall, TX | 32.90093,-96.43236 | map way-1317024829 | courts: none
+52. pickleball-court-1228693659 | Round Rock, TX | 30.57837,-97.64431 | map way-1228693659 | courts: none
+53. pickleball-court-914016167 | Round Rock, TX | 30.50175,-97.69288 | map way-914016167 | courts: none
+54. pickleball-court-1417652411 | Round Top, TX | 30.06886,-96.69229 | map way-1417652411 | courts: none
+55. pickleball-court-1113221271 | San Antonio, TX | 29.46716,-98.45865 | map way-1113221271 | courts: none
+56. pickleball-court-1116158499 | San Antonio, TX | 29.47073,-98.46987 | map way-1116158499 | courts: none
+57. pickleball-court-1225478113 | San Antonio, TX | 29.53403,-98.57244 | map way-1225478113 | courts: none
+58. pickleball-court-1362362778 | San Antonio, TX | 29.48633,-98.66041 | map way-1362362778 | courts: none
+59. pickleball-court-1392443598 | San Antonio, TX | 29.54692,-98.54295 | map way-1392443598 | courts: none
+60. pickleball-court-1427346144 | San Antonio, TX | 29.43066,-98.49976 | map way-1427346144 | courts: none

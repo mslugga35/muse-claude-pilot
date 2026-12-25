@@ -1,0 +1,60 @@
+1. pickleball-court-1415456540 | Collier County, FL | 26.19374,-81.76873 | map way-1415456540 | courts: none
+2. pickleball-court-1415456543 | Collier County, FL | 26.20064,-81.77185 | map way-1415456543 | courts: none
+3. pickleball-court-901047930 | Corkscrew Lakes, FL | 26.44962,-81.71468 | map way-901047930 | courts: none
+4. pickleball-court-587692344 | Crystal River, FL | 28.89135,-82.58172 | map way-587692344 | courts: none
+5. pickleball-court-1215492783 | Davie, FL | 26.07414,-80.23603 | map way-1215492783 | courts: none
+6. pickleball-court-1417153257 | Daytona Beach, FL | 29.24416,-81.01754 | map way-1417153257 | courts: none
+7. pickleball-court-779591963 | DeSoto County, FL | 27.05083,-81.97901 | map way-779591963 | courts: none
+8. pickleball-court-1092153533 | Duck Key, FL | 24.77043,-80.9111 | map way-1092153533 | courts: none
+9. pickleball-court-1027404979 | East Naples, FL | 26.10701,-81.76414 | map way-1027404979 | courts: none
+10. pickleball-court-1092657517 | East Naples, FL | 26.12895,-81.78026 | map way-1092657517 | courts: none
+11. pickleball-court-1094536478 | East Naples, FL | 26.126,-81.75613 | map way-1094536478 | courts: none
+12. pickleball-court-1184306649 | East Naples, FL | 26.1209,-81.76865 | map way-1184306649 | courts: none
+13. pickleball-court-1240021904 | East Naples, FL | 26.13628,-81.74088 | map way-1240021904 | courts: none
+14. pickleball-court-1390988458 | East Naples, FL | 26.12376,-81.76484 | map way-1390988458 | courts: none
+15. pickleball-court-1390998950 | East Naples, FL | 26.12923,-81.77348 | map way-1390998950 | courts: none
+16. pickleball-court-1215494896 | Eloise Woods, FL | 27.99594,-81.69998 | map way-1215494896 | courts: none
+17. pickleball-court-1236342044 | Estero, FL | 26.40752,-81.81358 | map way-1236342044 | courts: none
+18. pickleball-court-1365312242 | Fernandina Beach, FL | 30.66918,-81.45421 | map way-1365312242 | courts: none
+19. pickleball-court-1332853617 | Florida Gardens, FL | 26.60542,-80.17989 | map way-1332853617 | courts: none
+20. pickleball-court-1031870783 | Fort Lauderdale, FL | 26.13343,-80.1329 | map way-1031870783 | courts: none
+21. pickleball-court-1094570399 | Fort Myers, FL | 26.50764,-81.98694 | map way-1094570399 | courts: none
+22. pickleball-court-1110102315 | Fort Myers, FL | 26.66389,-81.84203 | map way-1110102315 | courts: none
+23. pickleball-court-1434798034 | Fort Myers, FL | 26.55497,-81.77839 | map way-1434798034 | courts: none
+24. pickleball-court-1434798035 | Fort Myers, FL | 26.55495,-81.7783 | map way-1434798035 | courts: none
+25. pickleball-court-129284892 | Four Corners, FL | 28.39188,-81.68851 | map way-129284892 | courts: none
+26. pickleball-court-932597514 | Franklintown, FL | 30.56187,-81.44975 | map way-932597514 | courts: none
+27. pickleball-court-1106959638 | Glencoe, FL | 29.02696,-80.98955 | map way-1106959638 | courts: none
+28. pickleball-court-1171745796 | Harmony, FL | 28.19132,-81.1441 | map way-1171745796 | courts: none
+29. pickleball-court-1374214482 | Hernando County, FL | 28.56987,-82.5617 | map way-1374214482 | courts: none
+30. pickleball-court-524538827 | Hernando County, FL | 28.54125,-82.52333 | map way-524538827 | courts: none
+31. pickleball-court-1031835291 | Hillsborough County, FL | 27.85478,-82.19181 | map way-1031835291 | courts: none
+32. pickleball-court-1347719270 | Holly Hill, FL | 29.24392,-81.04253 | map way-1347719270 | courts: none
+33. pickleball-court-1347719272 | Holly Hill, FL | 29.2434,-81.04244 | map way-1347719272 | courts: none
+34. pickleball-court-1347719273 | Holly Hill, FL | 29.24374,-81.04191 | map way-1347719273 | courts: none
+35. pickleball-court-1347719274 | Holly Hill, FL | 29.24294,-81.04158 | map way-1347719274 | courts: none
+36. pickleball-court-1347719275 | Holly Hill, FL | 29.2424,-81.0416 | map way-1347719275 | courts: none
+37. pickleball-court-1334241741 | Howey-in-the-Hills, FL | 28.72546,-81.78097 | map way-1334241741 | courts: none
+38. pickleball-court-1052338529 | Hudson, FL | 28.35757,-82.71622 | map way-1052338529 | courts: none
+39. pickleball-court-1360490815 | Hypoluxo, FL | 26.56712,-80.05255 | map way-1360490815 | courts: none
+40. pickleball-court-1029370040 | Indian River County, FL | 27.69135,-80.4335 | map way-1029370040 | courts: none
+41. pickleball-court-1094570398 | Iona, FL | 26.50807,-81.98684 | map way-1094570398 | courts: none
+42. pickleball-court-673134164 | Jacksonville, FL | 30.13728,-81.6495 | map way-673134164 | courts: none
+43. pickleball-court-817701015 | Jacksonville, FL | 30.19803,-81.8417 | map way-817701015 | courts: none
+44. pickleball-court-1444764279 | Kendall, FL | 25.69565,-80.38119 | map way-1444764279 | courts: none
+45. pickleball-court-1106353191 | Key Largo, FL | 25.09397,-80.43808 | map way-1106353191 | courts: none
+46. pickleball-court-481171278 | Key Largo, FL | 25.07273,-80.46581 | map way-481171278 | courts: none
+47. pickleball-court-1351999875 | Lady Lake, FL | 28.923,-81.93596 | map way-1351999875 | courts: none
+48. pickleball-court-1177413594 | Lake Arrowhead, FL | 26.71468,-81.89167 | map way-1177413594 | courts: none
+49. pickleball-court-975509016 | Lake County, FL | 28.92872,-81.7636 | map way-975509016 | courts: none
+50. pickleball-court-1334460577 | Lake Mary, FL | 28.75464,-81.32118 | map way-1334460577 | courts: none
+51. pickleball-court-1361306303 | Lantana, FL | 26.56517,-80.04084 | map way-1361306303 | courts: none
+52. pickleball-court-1072741059 | Layton, FL | 24.80615,-80.84541 | map way-1072741059 | courts: none
+53. pickleball-court-1343335941 | Lee County, FL | 26.62466,-82.03253 | map way-1343335941 | courts: none
+54. pickleball-court-1343335942 | Lee County, FL | 26.62482,-82.03253 | map way-1343335942 | courts: none
+55. pickleball-court-1334244387 | Leesburg, FL | 28.73599,-81.87032 | map way-1334244387 | courts: none
+56. pickleball-court-1452962916 | Lely, FL | 26.11307,-81.72956 | map way-1452962916 | courts: none
+57. pickleball-court-1092480925 | Lely Resort, FL | 26.08841,-81.69641 | map way-1092480925 | courts: none
+58. pickleball-court-462174157 | Lighthouse Point, FL | 26.2878,-80.09329 | map way-462174157 | courts: none
+59. pickleball-court-979438609 | Lutz, FL | 28.16664,-82.44531 | map way-979438609 | courts: none
+60. pickleball-court-1034305417 | Manatee County, FL | 27.57689,-82.4191 | map way-1034305417 | courts: none

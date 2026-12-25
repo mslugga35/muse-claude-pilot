@@ -1,0 +1,60 @@
+1. pickleball-court-1445692175 | Atlanta, GA | 33.86052,-84.44399 | map way-1445692175 | courts: none
+2. pickleball-court-1446192482 | Atlanta, GA | 33.86761,-84.37426 | map way-1446192482 | courts: none
+3. pickleball-court-1315282126 | Augusta, GA | 33.47815,-82.07008 | map way-1315282126 | courts: none
+4. pickleball-court-679241691 | Augusta, GA | 33.48199,-82.01294 | map way-679241691 | courts: none
+5. pickleball-court-1123746504 | Canton, GA | 34.26251,-84.5247 | map way-1123746504 | courts: none
+6. pickleball-court-1320062945 | Cherokee County, GA | 34.14391,-84.56588 | map way-1320062945 | courts: none
+7. pickleball-court-1370107799 | Cherokee County, GA | 34.29238,-84.60321 | map way-1370107799 | courts: none
+8. pickleball-court-1056361039 | Cobb County, GA | 34.07404,-84.6021 | map way-1056361039 | courts: none
+9. pickleball-court-1365414778 | Cobb County, GA | 34.07002,-84.61172 | map way-1365414778 | courts: none
+10. pickleball-court-1365565268 | Cobb County, GA | 34.0739,-84.60199 | map way-1365565268 | courts: none
+11. pickleball-court-1420067527 | Cobb County, GA | 34.00208,-84.47355 | map way-1420067527 | courts: none
+12. pickleball-court-1421261168 | Cobb County, GA | 34.00557,-84.44461 | map way-1421261168 | courts: none
+13. pickleball-court-1421261221 | Cobb County, GA | 33.99505,-84.45615 | map way-1421261221 | courts: none
+14. pickleball-court-1071376542 | Crooked Creek, GA | 33.26245,-83.25014 | map way-1071376542 | courts: none
+15. pickleball-court-1354732574 | Dade County, GA | 34.96115,-85.37455 | map way-1354732574 | courts: none
+16. pickleball-court-1250177357 | Fayette County, GA | 33.36727,-84.51863 | map way-1250177357 | courts: none
+17. pickleball-court-1082513283 | Flowery Branch, GA | 34.14209,-83.90429 | map way-1082513283 | courts: none
+18. pickleball-court-1157173086 | Forsyth County, GA | 34.2283,-84.14504 | map way-1157173086 | courts: none
+19. pickleball-court-1264367761 | Glynn County, GA | 31.28673,-81.49992 | map way-1264367761 | courts: none
+20. pickleball-court-1264367762 | Glynn County, GA | 31.28684,-81.50003 | map way-1264367762 | courts: none
+21. pickleball-court-1300097069 | Gwinnett County, GA | 34.08624,-83.94204 | map way-1300097069 | courts: none
+22. pickleball-court-1086447813 | Hall County, GA | 34.11412,-83.90512 | map way-1086447813 | courts: none
+23. pickleball-court-1225922333 | Hiram, GA | 33.91299,-84.77799 | map way-1225922333 | courts: none
+24. pickleball-court-1060286579 | Hoschton, GA | 34.08633,-83.75958 | map way-1060286579 | courts: none
+25. pickleball-court-1295833907 | Jackson County, GA | 34.08284,-83.68639 | map way-1295833907 | courts: none
+26. pickleball-court-1313320744 | Johns Creek, GA | 34.00701,-84.19215 | map way-1313320744 | courts: none
+27. pickleball-court-1313320747 | Johns Creek, GA | 34.00722,-84.19199 | map way-1313320747 | courts: none
+28. pickleball-court-1315728887 | LaGrange, GA | 33.0374,-85.00702 | map way-1315728887 | courts: none
+29. pickleball-court-1315728888 | LaGrange, GA | 33.03741,-85.0069 | map way-1315728888 | courts: none
+30. pickleball-court-1215490791 | Lookout Mountain, GA | 34.98373,-85.3494 | map way-1215490791 | courts: none
+31. pickleball-court-1218284041 | Mableton, GA | 33.85638,-84.6127 | map way-1218284041 | courts: none
+32. pickleball-court-1432482266 | Macon, GA | 32.94109,-83.65965 | map way-1432482266 | courts: none
+33. pickleball-court-1104049941 | Marietta, GA | 33.92531,-84.48314 | map way-1104049941 | courts: none
+34. pickleball-court-1253800164 | Marietta, GA | 33.98505,-84.50891 | map way-1253800164 | courts: none
+35. pickleball-court-1305339542 | Newnan, GA | 33.38091,-84.79615 | map way-1305339542 | courts: none
+36. pickleball-court-1305339543 | Newnan, GA | 33.38092,-84.79575 | map way-1305339543 | courts: none
+37. pickleball-court-1305339545 | Newnan, GA | 33.38067,-84.79591 | map way-1305339545 | courts: none
+38. pickleball-court-1250177373 | Peachtree City, GA | 33.41242,-84.57549 | map way-1250177373 | courts: none
+39. pickleball-court-1147680001 | Pickens County, GA | 34.45883,-84.29062 | map way-1147680001 | courts: none
+40. pickleball-court-1147680004 | Pickens County, GA | 34.45886,-84.29091 | map way-1147680004 | courts: none
+41. pickleball-court-1308504044 | Smarr, GA | 32.98786,-83.88377 | map way-1308504044 | courts: none
+42. pickleball-court-1118890895 | Snellville, GA | 33.87154,-83.99669 | map way-1118890895 | courts: none
+43. pickleball-court-1420018122 | Valdosta, GA | 30.8645,-83.29181 | map way-1420018122 | courts: none
+44. pickleball-court-602291187 | Yonah, GA | 34.63332,-83.75398 | map way-602291187 | courts: none
+45. pickleball-court-800277876 | East Honolulu, HI | 21.27849,-157.75777 | map way-800277876 | courts: none
+46. pickleball-court-1352292276 | Hawaiʻi County, HI | 19.82767,-155.98943 | map way-1352292276 | courts: none
+47. pickleball-court-1415821352 | Hilo, HI | 19.69721,-155.07584 | map way-1415821352 | courts: none
+48. pickleball-court-1204731385 | Honolulu, HI | 21.28652,-157.82387 | map way-1204731385 | courts: none
+49. pickleball-court-1184783755 | Kahaluu-Keauhou, HI | 19.55664,-155.96292 | map way-1184783755 | courts: none
+50. pickleball-court-1184783759 | Kahaluu-Keauhou, HI | 19.55594,-155.96334 | map way-1184783759 | courts: none
+51. pickleball-court-1311167152 | Lahaina, HI | 20.86057,-156.6682 | map way-1311167152 | courts: none
+52. pickleball-court-1049465951 | Ankeny, IA | 41.75882,-93.63658 | map way-1049465951 | courts: none
+53. pickleball-court-1442001291 | Asbury, IA | 42.51671,-90.80351 | map way-1442001291 | courts: none
+54. pickleball-court-860793421 | Asbury, IA | 42.5106,-90.75638 | map way-860793421 | courts: none
+55. pickleball-court-860793422 | Asbury, IA | 42.51061,-90.75654 | map way-860793422 | courts: none
+56. pickleball-court-805419087 | Bettendorf, IA | 41.57936,-90.45731 | map way-805419087 | courts: none
+57. pickleball-court-1213889967 | Cedar Falls, IA | 42.5033,-92.42539 | map way-1213889967 | courts: none
+58. pickleball-court-1213889968 | Cedar Falls, IA | 42.50329,-92.42561 | map way-1213889968 | courts: none
+59. pickleball-court-193628863 | Council Bluffs, IA | 41.28237,-95.83354 | map way-193628863 | courts: none
+60. pickleball-court-904472456 | Delaware County, IA | 42.41358,-91.3733 | map way-904472456 | courts: none

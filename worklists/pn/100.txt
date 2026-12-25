@@ -1,0 +1,60 @@
+1. pickleball-court-1107921783 | Beaverton, OR | 45.4512,-122.81596 | map way-1107921783 | courts: none
+2. pickleball-court-1108457188 | Beaverton, OR | 45.47973,-122.80291 | map way-1108457188 | courts: none
+3. pickleball-court-369252416 | Beaverton, OR | 45.52368,-122.85071 | map way-369252416 | courts: none
+4. pickleball-court-980375186 | Beaverton, OR | 45.50336,-122.80114 | map way-980375186 | courts: none
+5. pickleball-court-554183158 | Bend, OR | 44.0453,-121.28533 | map way-554183158 | courts: none
+6. pickleball-court-1061937805 | Clackamas County, OR | 45.42768,-122.64726 | map way-1061937805 | courts: none
+7. pickleball-court-1215853934 | Clackamas County, OR | 45.43393,-122.5558 | map way-1215853934 | courts: none
+8. pickleball-court-1424715941 | Clackamas County, OR | 45.45861,-122.28452 | map way-1424715941 | courts: none
+9. pickleball-court-1250556989 | Cottage Grove, OR | 43.79703,-123.05302 | map way-1250556989 | courts: none
+10. pickleball-court-1396702284 | Crook County, OR | 44.1569,-121.04598 | map way-1396702284 | courts: none
+11. pickleball-court-1137374455 | Dallas, OR | 44.91902,-123.29973 | map way-1137374455 | courts: none
+12. pickleball-court-1421254557 | Estacada, OR | 45.29267,-122.33317 | map way-1421254557 | courts: none
+13. pickleball-court-1228788196 | Eugene, OR | 44.03745,-123.11254 | map way-1228788196 | courts: none
+14. pickleball-court-964425441 | Eugene, OR | 44.01546,-123.06439 | map way-964425441 | courts: none
+15. pickleball-court-1263010103 | Gresham, OR | 45.53986,-122.49469 | map way-1263010103 | courts: none
+16. pickleball-court-1306711746 | Gresham, OR | 45.50706,-122.43078 | map way-1306711746 | courts: none
+17. pickleball-court-1306711749 | Gresham, OR | 45.50738,-122.43078 | map way-1306711749 | courts: none
+18. pickleball-court-1306711750 | Gresham, OR | 45.50738,-122.43059 | map way-1306711750 | courts: none
+19. pickleball-court-1306711751 | Gresham, OR | 45.50738,-122.4304 | map way-1306711751 | courts: none
+20. pickleball-court-1022145448 | Hillsboro, OR | 45.5159,-122.97427 | map way-1022145448 | courts: none
+21. pickleball-court-1116495886 | Hillsboro, OR | 45.54128,-122.98836 | map way-1116495886 | courts: none
+22. pickleball-court-1183234353 | Hillsboro, OR | 45.52745,-122.88574 | map way-1183234353 | courts: none
+23. pickleball-court-369424100 | Hillsboro, OR | 45.5402,-122.87075 | map way-369424100 | courts: none
+24. pickleball-court-373585131 | Hillsboro, OR | 45.51263,-122.9139 | map way-373585131 | courts: none
+25. pickleball-court-647898610 | Hillsboro, OR | 45.5646,-122.95235 | map way-647898610 | courts: none
+26. pickleball-court-978030655 | Hillsboro, OR | 45.48049,-122.90115 | map way-978030655 | courts: none
+27. pickleball-court-1058034860 | Lake Oswego, OR | 45.39689,-122.6672 | map way-1058034860 | courts: none
+28. pickleball-court-1421497357 | Lake Oswego, OR | 45.42598,-122.68683 | map way-1421497357 | courts: none
+29. pickleball-court-1050441006 | Langlois, OR | 42.92496,-124.44928 | map way-1050441006 | courts: none
+30. pickleball-court-1130787577 | Lincoln City, OR | 44.98459,-124.00834 | map way-1130787577 | courts: none
+31. pickleball-court-1136012117 | Medford, OR | 42.33491,-122.78339 | map way-1136012117 | courts: none
+32. pickleball-court-954077731 | Medford, OR | 42.34586,-122.84865 | map way-954077731 | courts: none
+33. pickleball-court-954077740 | Medford, OR | 42.34586,-122.84812 | map way-954077740 | courts: none
+34. pickleball-court-1061937806 | Milwaukie, OR | 45.42765,-122.64717 | map way-1061937806 | courts: none
+35. pickleball-court-1122105458 | Multnomah County, OR | 45.43332,-122.66365 | map way-1122105458 | courts: none
+36. pickleball-court-1279129345 | Multnomah County, OR | 45.43433,-122.66502 | map way-1279129345 | courts: none
+37. pickleball-court-1279129362 | Multnomah County, OR | 45.44342,-122.65569 | map way-1279129362 | courts: none
+38. pickleball-court-1181251971 | North Plains, OR | 45.6042,-122.99591 | map way-1181251971 | courts: none
+39. pickleball-court-1050151515 | Port Orford, OR | 42.74833,-124.49662 | map way-1050151515 | courts: none
+40. pickleball-court-1054531426 | Portland, OR | 45.49997,-122.59132 | map way-1054531426 | courts: none
+41. pickleball-court-1125973912 | Portland, OR | 45.51026,-122.73974 | map way-1125973912 | courts: none
+42. pickleball-court-1174495367 | Portland, OR | 45.47809,-122.68935 | map way-1174495367 | courts: none
+43. pickleball-court-1222627497 | Portland, OR | 45.49423,-122.58424 | map way-1222627497 | courts: none
+44. pickleball-court-1269193132 | Portland, OR | 45.46453,-122.63072 | map way-1269193132 | courts: none
+45. pickleball-court-1269193133 | Portland, OR | 45.46453,-122.63082 | map way-1269193133 | courts: none
+46. pickleball-court-1306691397 | Portland, OR | 45.54168,-122.57865 | map way-1306691397 | courts: none
+47. pickleball-court-133800050 | Portland, OR | 45.46459,-122.6287 | map way-133800050 | courts: none
+48. pickleball-court-1390314843 | Portland, OR | 45.47447,-122.57202 | map way-1390314843 | courts: none
+49. pickleball-court-1423407991 | Portland, OR | 45.46681,-122.71208 | map way-1423407991 | courts: none
+50. pickleball-court-1450078587 | Portland, OR | 45.5018,-122.60489 | map way-1450078587 | courts: none
+51. pickleball-court-1450078588 | Portland, OR | 45.5018,-122.60531 | map way-1450078588 | courts: none
+52. pickleball-court-1450137358 | Portland, OR | 45.56332,-122.59508 | map way-1450137358 | courts: none
+53. pickleball-court-502507582 | Portland, OR | 45.53844,-122.76868 | map way-502507582 | courts: none
+54. pickleball-court-539930261 | Portland, OR | 45.55483,-122.68169 | map way-539930261 | courts: none
+55. pickleball-court-1409908284 | Redmond, OR | 44.37619,-121.1561 | map way-1409908284 | courts: none
+56. pickleball-court-1295554759 | Salem, OR | 44.86518,-123.02665 | map way-1295554759 | courts: none
+57. pickleball-court-1355499897 | Salem, OR | 44.8699,-123.01947 | map way-1355499897 | courts: none
+58. pickleball-court-1395517258 | Salem, OR | 44.89373,-123.0714 | map way-1395517258 | courts: none
+59. pickleball-court-1395517266 | Salem, OR | 44.90726,-123.0683 | map way-1395517266 | courts: none
+60. pickleball-court-997998853 | Sunriver, OR | 43.87334,-121.44294 | map way-997998853 | courts: none

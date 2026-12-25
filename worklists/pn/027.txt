@@ -1,0 +1,60 @@
+1. pickleball-court-1446635714 | Cross Gates, LA | 30.29558,-89.71998 | map way-1446635714 | courts: 3
+2. pickleball-court-1293450787 | Shreveport, LA | 32.33617,-93.72411 | map way-1293450787 | courts: 2
+3. pickleball-court-1412351641 | Shreveport, LA | 32.47772,-93.72829 | map way-1412351641 | courts: 2
+4. pickleball-court-1433494868 | Shreveport, LA | 32.43226,-93.73785 | map way-1433494868 | courts: 4
+5. pickleball-court-1433494870 | Shreveport, LA | 32.43226,-93.73775 | map way-1433494870 | courts: 2
+6. pickleball-court-1117526087 | St. Tammany Parish, LA | 30.35592,-90.02488 | map way-1117526087 | courts: 8
+7. pickleball-court-1446635715 | Willow Wood, LA | 30.2956,-89.7199 | map way-1446635715 | courts: 5
+8. pickleball-court-1099740491 | Abington, MA | 42.10214,-70.93217 | map way-1099740491 | courts: 6
+9. pickleball-court-1179771672 | Barrington, MA | 41.7539,-71.2984 | map way-1179771672 | courts: 4
+10. pickleball-court-1319077163 | Boston, MA | 42.24412,-71.126 | map way-1319077163 | courts: 4
+11. pickleball-court-1319077169 | Boston, MA | 42.24503,-71.12677 | map way-1319077169 | courts: 4
+12. pickleball-court-1221530446 | Brewster, MA | 41.76205,-70.0542 | map way-1221530446 | courts: 5
+13. pickleball-court-1430164070 | Concord, MA | 42.46411,-71.32394 | map way-1430164070 | courts: 2
+14. pickleball-court-1430164536 | Concord, MA | 42.4994,-71.36262 | map way-1430164536 | courts: 3
+15. pickleball-court-1051440209 | Danvers, MA | 42.56438,-70.95826 | map way-1051440209 | courts: 4
+16. pickleball-court-1051440210 | Danvers, MA | 42.56427,-70.95824 | map way-1051440210 | courts: 2
+17. pickleball-court-1089712769 | Duxbury, MA | 42.03523,-70.74047 | map way-1089712769 | courts: 6
+18. pickleball-court-1447187658 | East Providence, MA | 41.77694,-71.33373 | map way-1447187658 | courts: 2
+19. pickleball-court-918716850 | Eastham, MA | 41.83047,-69.97277 | map way-918716850 | courts: 2
+20. pickleball-court-1228879198 | Easthampton, MA | 42.25219,-72.66281 | map way-1228879198 | courts: 2
+21. pickleball-court-1273169355 | Essex County, MA | 42.69191,-71.09159 | map way-1273169355 | courts: 3
+22. pickleball-court-1434882536 | Falmouth, MA | 41.57772,-70.51681 | map way-1434882536 | courts: 2
+23. pickleball-court-1261975314 | Gloucester, MA | 42.61463,-70.64034 | map way-1261975314 | courts: 2
+24. pickleball-court-1260763637 | Groton, MA | 42.60268,-71.55329 | map way-1260763637 | courts: 4
+25. pickleball-court-1260763639 | Groton, MA | 42.60272,-71.55305 | map way-1260763639 | courts: 4
+26. pickleball-court-1219397666 | Hudson, MA | 42.38254,-71.50546 | map way-1219397666 | courts: 3
+27. pickleball-court-1226024937 | Hudson, MA | 42.37735,-71.5816 | map way-1226024937 | courts: 6
+28. pickleball-court-1394560484 | Hyannis, MA | 41.67354,-70.31176 | map way-1394560484 | courts: 4
+29. pickleball-court-1137659399 | Lynn, MA | 42.49709,-70.95763 | map way-1137659399 | courts: 3
+30. pickleball-court-1223967439 | Marlborough, MA | 42.34238,-71.55369 | map way-1223967439 | courts: 3
+31. pickleball-court-1233441459 | Marlborough, MA | 42.32374,-71.58462 | map way-1233441459 | courts: 2
+32. pickleball-court-1221563338 | Mashpee, MA | 41.61106,-70.49301 | map way-1221563338 | courts: 4
+33. pickleball-court-1049386239 | Millis, MA | 42.18389,-71.39371 | map way-1049386239 | courts: 2
+34. pickleball-court-1049386240 | Millis, MA | 42.18402,-71.39385 | map way-1049386240 | courts: 2
+35. pickleball-court-1144114227 | Millis, MA | 42.16339,-71.35716 | map way-1144114227 | courts: 4
+36. pickleball-court-920613963 | Millis, MA | 42.1638,-71.35716 | map way-920613963 | courts: 2
+37. pickleball-court-1062419531 | Nantucket, MA | 41.26518,-70.06297 | map way-1062419531 | courts: 4
+38. pickleball-court-1271934185 | Newton, MA | 42.30617,-71.19552 | map way-1271934185 | courts: 3
+39. pickleball-court-1114773492 | North Adams, MA | 42.69218,-73.11345 | map way-1114773492 | courts: 2
+40. pickleball-court-1324721137 | Northborough, MA | 42.29901,-71.63879 | map way-1324721137 | courts: 6
+41. pickleball-court-806490987 | Norwood, MA | 42.19993,-71.21026 | map way-806490987 | courts: 2
+42. pickleball-court-287906447 | Osterville, MA | 41.61662,-70.37286 | map way-287906447 | courts: 2
+43. pickleball-court-1290075822 | Oxford, MA | 42.14869,-71.87158 | map way-1290075822 | courts: 2
+44. pickleball-court-1049706997 | Peabody, MA | 42.5163,-70.927 | map way-1049706997 | courts: 3
+45. pickleball-court-853565793 | Randolph, MA | 42.16991,-71.03888 | map way-853565793 | courts: 2
+46. pickleball-court-1290253466 | Reading, MA | 42.53412,-71.11058 | map way-1290253466 | courts: 4
+47. pickleball-court-1073436556 | Sandwich, MA | 41.69878,-70.48551 | map way-1073436556 | courts: 6
+48. pickleball-court-1306390385 | Shrewsbury, MA | 42.26536,-71.74649 | map way-1306390385 | courts: 3
+49. pickleball-court-1307815924 | Shrewsbury, MA | 42.29254,-71.72811 | map way-1307815924 | courts: 2
+50. pickleball-court-1332527620 | Somerville, MA | 42.37574,-71.09114 | map way-1332527620 | courts: 3
+51. pickleball-court-1376048560 | Somerville, MA | 42.39263,-71.07976 | map way-1376048560 | courts: 3
+52. pickleball-court-1376048563 | Somerville, MA | 42.39238,-71.07969 | map way-1376048563 | courts: 3
+53. pickleball-court-1376048568 | Somerville, MA | 42.39224,-71.07955 | map way-1376048568 | courts: 4
+54. pickleball-court-1294881998 | Stow, MA | 42.43394,-71.54358 | map way-1294881998 | courts: 2
+55. pickleball-court-1353060570 | Waltham, MA | 42.37357,-71.21989 | map way-1353060570 | courts: 4
+56. pickleball-court-572964696 | Wareham, MA | 41.74383,-70.65888 | map way-572964696 | courts: 4
+57. pickleball-court-1432481110 | Wellfleet, MA | 41.93088,-70.03269 | map way-1432481110 | courts: 4
+58. pickleball-court-1313388860 | West Springfield, MA | 42.10286,-72.65221 | map way-1313388860 | courts: 4
+59. pickleball-court-1225472446 | Westfield, MA | 42.12747,-72.76211 | map way-1225472446 | courts: 3
+60. pickleball-court-1225472449 | Westfield, MA | 42.12732,-72.76221 | map way-1225472449 | courts: 2

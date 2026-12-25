@@ -1,0 +1,60 @@
+1. pickleball-court-1085252303 | Garden Grove, CA | 33.78265,-118.01343 | map way-1085252303 | courts: none
+2. pickleball-court-1447562929 | Hanford, CA | 36.3589,-119.6519 | map way-1447562929 | courts: none
+3. pickleball-court-1447562930 | Hanford, CA | 36.35893,-119.65172 | map way-1447562930 | courts: none
+4. pickleball-court-1359236158 | Hermosa Beach, CA | 33.87074,-118.39521 | map way-1359236158 | courts: none
+5. pickleball-court-1423832723 | Hidden Hills, CA | 34.15818,-118.67411 | map way-1423832723 | courts: none
+6. pickleball-court-997290334 | Highland Springs, CA | 33.96302,-116.94779 | map way-997290334 | courts: none
+7. pickleball-court-997290335 | Highland Springs, CA | 33.97008,-116.94563 | map way-997290335 | courts: none
+8. pickleball-court-1087276600 | Hillsborough, CA | 37.5652,-122.33712 | map way-1087276600 | courts: none
+9. pickleball-court-1198133159 | Huntington Beach, CA | 33.66023,-117.97628 | map way-1198133159 | courts: none
+10. pickleball-court-1415211577 | Huntington Beach, CA | 33.67782,-117.94656 | map way-1415211577 | courts: none
+11. pickleball-court-939600137 | Idyllwild, CA | 33.74082,-116.71973 | map way-939600137 | courts: none
+12. pickleball-court-1414517713 | Indian Wells, CA | 33.72251,-116.33297 | map way-1414517713 | courts: none
+13. pickleball-court-638874370 | Indian Wells, CA | 33.71705,-116.35955 | map way-638874370 | courts: none
+14. pickleball-court-1355785392 | Indio, CA | 33.72781,-116.26333 | map way-1355785392 | courts: none
+15. pickleball-court-184685030 | Indio, CA | 33.72409,-116.19221 | map way-184685030 | courts: none
+16. pickleball-court-584284981 | Indio, CA | 33.73141,-116.19708 | map way-584284981 | courts: none
+17. pickleball-court-1177128031 | Inglewood, CA | 33.95549,-118.32958 | map way-1177128031 | courts: none
+18. pickleball-court-1236152987 | Irvine, CA | 33.6942,-117.76111 | map way-1236152987 | courts: none
+19. pickleball-court-1236152994 | Irvine, CA | 33.69463,-117.76069 | map way-1236152994 | courts: none
+20. pickleball-court-1249269936 | Irvine, CA | 33.66292,-117.80703 | map way-1249269936 | courts: none
+21. pickleball-court-1249269940 | Irvine, CA | 33.66319,-117.80726 | map way-1249269940 | courts: none
+22. pickleball-court-1249269953 | Irvine, CA | 33.66361,-117.80736 | map way-1249269953 | courts: none
+23. pickleball-court-1279749572 | Irvine, CA | 33.64598,-117.82011 | map way-1279749572 | courts: none
+24. pickleball-court-1434406845 | Irvine, CA | 33.69289,-117.71203 | map way-1434406845 | courts: none
+25. pickleball-court-1420910740 | La Mesa, CA | 32.78866,-117.00579 | map way-1420910740 | courts: none
+26. pickleball-court-1420910741 | La Mesa, CA | 32.78866,-117.00571 | map way-1420910741 | courts: none
+27. pickleball-court-1420910742 | La Mesa, CA | 32.78849,-117.0058 | map way-1420910742 | courts: none
+28. pickleball-court-1420910743 | La Mesa, CA | 32.78849,-117.00571 | map way-1420910743 | courts: none
+29. pickleball-court-1354311038 | La Palma, CA | 33.83733,-118.04061 | map way-1354311038 | courts: none
+30. pickleball-court-1355564044 | La Quinta, CA | 33.69615,-116.29953 | map way-1355564044 | courts: none
+31. pickleball-court-1355564045 | La Quinta, CA | 33.69614,-116.29933 | map way-1355564045 | courts: none
+32. pickleball-court-1355564054 | La Quinta, CA | 33.69744,-116.28067 | map way-1355564054 | courts: none
+33. pickleball-court-1027598550 | Lafayette, CA | 37.86631,-122.09864 | map way-1027598550 | courts: none
+34. pickleball-court-1410839183 | Lake Forest, CA | 33.65881,-117.68744 | map way-1410839183 | courts: none
+35. pickleball-court-1410839184 | Lake Forest, CA | 33.65864,-117.68741 | map way-1410839184 | courts: none
+36. pickleball-court-346937134 | Lake Forest, CA | 33.6303,-117.70388 | map way-346937134 | courts: none
+37. pickleball-court-1303168264 | Lancaster, CA | 34.69512,-118.0567 | map way-1303168264 | courts: none
+38. pickleball-court-659836621 | Lancaster, CA | 34.66455,-118.15012 | map way-659836621 | courts: none
+39. pickleball-court-1180548403 | Lincoln, CA | 38.86812,-121.24429 | map way-1180548403 | courts: none
+40. pickleball-court-801979533 | Livermore, CA | 37.6963,-121.78298 | map way-801979533 | courts: none
+41. pickleball-court-1414186803 | Loma Linda, CA | 34.05497,-117.25773 | map way-1414186803 | courts: none
+42. pickleball-court-1443554893 | Loma Linda, CA | 34.059,-117.23037 | map way-1443554893 | courts: none
+43. pickleball-court-1416225851 | Long Beach, CA | 33.82403,-118.09747 | map way-1416225851 | courts: none
+44. pickleball-court-1416225855 | Long Beach, CA | 33.82375,-118.09747 | map way-1416225855 | courts: none
+45. pickleball-court-1416225858 | Long Beach, CA | 33.82463,-118.09723 | map way-1416225858 | courts: none
+46. pickleball-court-1416225859 | Long Beach, CA | 33.82463,-118.09702 | map way-1416225859 | courts: none
+47. pickleball-court-1420894246 | Long Beach, CA | 33.83881,-118.19589 | map way-1420894246 | courts: none
+48. pickleball-court-1420894247 | Long Beach, CA | 33.83867,-118.19592 | map way-1420894247 | courts: none
+49. pickleball-court-1423540682 | Los Altos, CA | 37.34314,-122.07609 | map way-1423540682 | courts: none
+50. pickleball-court-1408399002 | Los Altos Hills, CA | 37.38063,-122.12832 | map way-1408399002 | courts: none
+51. pickleball-court-1057767197 | Los Angeles, CA | 34.144,-118.43741 | map way-1057767197 | courts: none
+52. pickleball-court-1293005946 | Los Angeles, CA | 34.26555,-118.54201 | map way-1293005946 | courts: none
+53. pickleball-court-1364273846 | Los Angeles, CA | 34.0511,-118.49829 | map way-1364273846 | courts: none
+54. pickleball-court-1412120937 | Los Angeles, CA | 34.07311,-118.47668 | map way-1412120937 | courts: none
+55. pickleball-court-1412121498 | Los Angeles, CA | 34.0578,-118.48741 | map way-1412121498 | courts: none
+56. pickleball-court-1412335697 | Los Angeles, CA | 34.0555,-118.25153 | map way-1412335697 | courts: none
+57. pickleball-court-1420902249 | Los Angeles, CA | 34.14396,-118.54403 | map way-1420902249 | courts: none
+58. pickleball-court-1420902250 | Los Angeles, CA | 34.14397,-118.5444 | map way-1420902250 | courts: none
+59. pickleball-court-1423555991 | Los Angeles, CA | 34.03917,-118.54457 | map way-1423555991 | courts: none
+60. pickleball-court-1425245125 | Los Angeles, CA | 34.15611,-118.53608 | map way-1425245125 | courts: none

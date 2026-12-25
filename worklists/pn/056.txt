@@ -1,0 +1,60 @@
+1. pickleball-court-1446042324 | Mercer Island, WA | 47.54017,-122.22272 | map way-1446042324 | courts: 2
+2. pickleball-court-1446042326 | Mercer Island, WA | 47.54002,-122.22252 | map way-1446042326 | courts: 2
+3. pickleball-court-1447234316 | Mercer Island, WA | 47.59212,-122.2517 | map way-1447234316 | courts: 4
+4. pickleball-court-1447235280 | Mercer Island, WA | 47.52684,-122.2251 | map way-1447235280 | courts: 3
+5. pickleball-court-1050606430 | Mount Vernon, WA | 48.43723,-122.30616 | map way-1050606430 | courts: 10
+6. pickleball-court-1453798647 | Mount Vernon, WA | 48.40979,-122.3271 | map way-1453798647 | courts: 2
+7. pickleball-court-1453798698 | Mount Vernon, WA | 48.40847,-122.32563 | map way-1453798698 | courts: 6
+8. pickleball-court-1150233138 | North Cowichan, WA | 48.86292,-123.64837 | map way-1150233138 | courts: 2
+9. pickleball-court-1448045701 | North Cowichan, WA | 48.90651,-123.72517 | map way-1448045701 | courts: 6
+10. pickleball-court-964171468 | North Saanich, WA | 48.67864,-123.46144 | map way-964171468 | courts: 4
+11. pickleball-court-1163489581 | Oak Bay, WA | 48.44008,-123.31824 | map way-1163489581 | courts: 5
+12. pickleball-court-562377800 | Ocean Shores, WA | 46.97415,-124.16446 | map way-562377800 | courts: 3
+13. pickleball-court-1447172531 | Olympia, WA | 47.04694,-122.92091 | map way-1447172531 | courts: 4
+14. pickleball-court-1270778739 | Omak, WA | 48.41534,-119.51302 | map way-1270778739 | courts: 2
+15. pickleball-court-1270778740 | Omak, WA | 48.41533,-119.51291 | map way-1270778740 | courts: 2
+16. pickleball-court-1056508033 | Pasco, WA | 46.2677,-119.14216 | map way-1056508033 | courts: 4
+17. pickleball-court-1446549548 | Pierce County, WA | 47.31191,-122.57155 | map way-1446549548 | courts: 2
+18. pickleball-court-1324009964 | Port Angeles, WA | 48.11242,-123.45289 | map way-1324009964 | courts: 4
+19. pickleball-court-1324009968 | Port Angeles, WA | 48.11223,-123.4529 | map way-1324009968 | courts: 2
+20. pickleball-court-1278933214 | Port Orchard, WA | 47.49937,-122.69418 | map way-1278933214 | courts: 2
+21. pickleball-court-1453681604 | Port Orchard, WA | 47.52497,-122.64429 | map way-1453681604 | courts: 4
+22. pickleball-court-1056535724 | Port Townsend, WA | 48.11418,-122.77244 | map way-1056535724 | courts: 2
+23. pickleball-court-1363967776 | Port Townsend, WA | 48.11751,-122.76679 | map way-1363967776 | courts: 2
+24. pickleball-court-1363967778 | Port Townsend, WA | 48.11769,-122.76683 | map way-1363967778 | courts: 2
+25. pickleball-court-398440111 | Portland, WA | 45.61348,-122.67612 | map way-398440111 | courts: 2
+26. pickleball-court-1434926676 | Pullman, WA | 46.7249,-117.17505 | map way-1434926676 | courts: 6
+27. pickleball-court-1447174632 | Pullman, WA | 46.72947,-117.19404 | map way-1447174632 | courts: 6
+28. pickleball-court-1050688552 | Puyallup, WA | 47.18463,-122.32091 | map way-1050688552 | courts: 2
+29. pickleball-court-1050688554 | Puyallup, WA | 47.1843,-122.32094 | map way-1050688554 | courts: 2
+30. pickleball-court-1446551334 | Redmond, WA | 47.65218,-122.14048 | map way-1446551334 | courts: 2
+31. pickleball-court-469222427 | Redmond, WA | 47.69569,-122.12621 | map way-469222427 | courts: 2
+32. pickleball-court-1450438676 | Renton, WA | 47.46635,-122.19049 | map way-1450438676 | courts: 2
+33. pickleball-court-1450439216 | Renton, WA | 47.45999,-122.2004 | map way-1450439216 | courts: 2
+34. pickleball-court-1450439421 | Renton, WA | 47.46172,-122.2088 | map way-1450439421 | courts: 2
+35. pickleball-court-683983734 | Renton, WA | 47.48279,-122.16891 | map way-683983734 | courts: 4
+36. pickleball-court-1306696000 | Ridgefield, WA | 45.79613,-122.71294 | map way-1306696000 | courts: 2
+37. pickleball-court-1446335512 | Roslyn, WA | 47.20471,-120.97819 | map way-1446335512 | courts: 3
+38. pickleball-court-1302774838 | Sammamish, WA | 47.62422,-122.05514 | map way-1302774838 | courts: 4
+39. pickleball-court-1446330346 | Sammamish, WA | 47.56648,-122.01992 | map way-1446330346 | courts: 2
+40. pickleball-court-310858663 | Sammamish, WA | 47.5674,-122.00175 | map way-310858663 | courts: 2
+41. pickleball-court-469847790 | SeaTac, WA | 47.45515,-122.28453 | map way-469847790 | courts: 2
+42. pickleball-court-1080168677 | Seattle, WA | 47.7236,-122.35009 | map way-1080168677 | courts: 8
+43. pickleball-court-1264652838 | Seattle, WA | 47.68163,-122.32845 | map way-1264652838 | courts: 3
+44. pickleball-court-1264653054 | Seattle, WA | 47.68146,-122.2525 | map way-1264653054 | courts: 2
+45. pickleball-court-1264657076 | Seattle, WA | 47.54801,-122.28283 | map way-1264657076 | courts: 4
+46. pickleball-court-1446044849 | Seattle, WA | 47.57933,-122.40779 | map way-1446044849 | courts: 3
+47. pickleball-court-1447237038 | Seattle, WA | 47.56337,-122.36486 | map way-1447237038 | courts: 4
+48. pickleball-court-1447237597 | Seattle, WA | 47.54034,-122.37482 | map way-1447237597 | courts: 4
+49. pickleball-court-1447452164 | Seattle, WA | 47.64335,-122.40644 | map way-1447452164 | courts: 2
+50. pickleball-court-1447455234 | Seattle, WA | 47.64815,-122.27727 | map way-1447455234 | courts: 2
+51. pickleball-court-1450712417 | Seattle, WA | 47.62085,-122.30689 | map way-1450712417 | courts: 2
+52. pickleball-court-290618180 | Seattle, WA | 47.69098,-122.31701 | map way-290618180 | courts: 3
+53. pickleball-court-88026100 | Seattle, WA | 47.52396,-122.27368 | map way-88026100 | courts: 2
+54. pickleball-court-1447060037 | Selah, WA | 46.66162,-120.52475 | map way-1447060037 | courts: 4
+55. pickleball-court-1080168970 | Shoreline, WA | 47.73815,-122.33032 | map way-1080168970 | courts: 2
+56. pickleball-court-1081802550 | Shoreline, WA | 47.7501,-122.36607 | map way-1081802550 | courts: 6
+57. pickleball-court-1264652186 | Shoreline, WA | 47.76677,-122.32939 | map way-1264652186 | courts: 12
+58. pickleball-court-1446334427 | Shoreline, WA | 47.76859,-122.36366 | map way-1446334427 | courts: 3
+59. pickleball-court-1453798285 | Skagit County, WA | 48.38017,-122.51746 | map way-1453798285 | courts: 3
+60. pickleball-court-1446827988 | Spokane, WA | 47.73511,-117.44455 | map way-1446827988 | courts: 4

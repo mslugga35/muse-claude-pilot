@@ -1,0 +1,60 @@
+1. pickleball-court-1210592887 | Oakland County, MI | 42.84698,-83.44259 | map way-1210592887 | courts: none
+2. pickleball-court-1149327483 | Okemos, MI | 42.71041,-84.44406 | map way-1149327483 | courts: none
+3. pickleball-court-1218919746 | Oronoko Charter Township, MI | 41.94714,-86.34465 | map way-1218919746 | courts: none
+4. pickleball-court-1218919748 | Oronoko Charter Township, MI | 41.94705,-86.34435 | map way-1218919748 | courts: none
+5. pickleball-court-1218919749 | Oronoko Charter Township, MI | 41.94705,-86.34413 | map way-1218919749 | courts: none
+6. pickleball-court-1218919750 | Oronoko Charter Township, MI | 41.94722,-86.34413 | map way-1218919750 | courts: none
+7. pickleball-court-1218919751 | Oronoko Charter Township, MI | 41.94722,-86.34435 | map way-1218919751 | courts: none
+8. pickleball-court-1144091653 | Park Township, MI | 42.79199,-86.16222 | map way-1144091653 | courts: none
+9. pickleball-court-1381564111 | Park Township, MI | 42.77106,-86.17865 | map way-1381564111 | courts: none
+10. pickleball-court-1386150674 | Parkers Corners, MI | 42.56647,-84.11338 | map way-1386150674 | courts: none
+11. pickleball-court-1215469932 | Peninsula Township, MI | 44.8486,-85.51138 | map way-1215469932 | courts: none
+12. pickleball-court-1149028823 | Petoskey, MI | 45.37249,-84.93865 | map way-1149028823 | courts: none
+13. pickleball-court-1281198001 | Petoskey, MI | 45.3582,-84.95832 | map way-1281198001 | courts: none
+14. pickleball-court-1211153873 | Port Austin Township, MI | 44.04416,-83.00169 | map way-1211153873 | courts: none
+15. pickleball-court-290091361 | Portage, MI | 42.18075,-85.56312 | map way-290091361 | courts: none
+16. pickleball-court-1210597563 | Portland, MI | 42.87967,-84.92142 | map way-1210597563 | courts: none
+17. pickleball-court-1428156979 | Presque Isle Township, MI | 45.22135,-83.50306 | map way-1428156979 | courts: none
+18. pickleball-court-1212170985 | Rochester Hills, MI | 42.6662,-83.17045 | map way-1212170985 | courts: none
+19. pickleball-court-1205246994 | Rogers City, MI | 45.41615,-83.82318 | map way-1205246994 | courts: none
+20. pickleball-court-674119533 | Royal Oak, MI | 42.49365,-83.13545 | map way-674119533 | courts: none
+21. pickleball-court-282232531 | Saline, MI | 42.18124,-83.78519 | map way-282232531 | courts: none
+22. pickleball-court-1455839491 | Saugatuck Township, MI | 42.67784,-86.18206 | map way-1455839491 | courts: none
+23. pickleball-court-1210830094 | Scio Township, MI | 42.28122,-83.82177 | map way-1210830094 | courts: none
+24. pickleball-court-1217663159 | Shelby Charter Township, MI | 42.67202,-83.08687 | map way-1217663159 | courts: none
+25. pickleball-court-702336673 | Shelby Charter Township, MI | 42.64749,-83.06944 | map way-702336673 | courts: none
+26. pickleball-court-1215474955 | Sister Bay, MI | 45.1909,-87.14465 | map way-1215474955 | courts: none
+27. pickleball-court-1215474964 | Sister Bay, MI | 45.19055,-87.14355 | map way-1215474964 | courts: none
+28. pickleball-court-1215475083 | Sister Bay, MI | 45.18986,-87.14353 | map way-1215475083 | courts: none
+29. pickleball-court-1422756374 | Southfield, MI | 42.51303,-83.24204 | map way-1422756374 | courts: none
+30. pickleball-court-1211154832 | Southfield Township, MI | 42.51626,-83.26681 | map way-1211154832 | courts: none
+31. pickleball-court-1211154833 | Southfield Township, MI | 42.51642,-83.26682 | map way-1211154833 | courts: none
+32. pickleball-court-1042692610 | Sterling Heights, MI | 42.56326,-83.0604 | map way-1042692610 | courts: none
+33. pickleball-court-1216043894 | Stockbridge Township, MI | 42.45362,-84.18174 | map way-1216043894 | courts: none
+34. pickleball-court-1385403878 | Sylvan Township, MI | 42.30629,-84.11567 | map way-1385403878 | courts: none
+35. pickleball-court-1323948741 | Tallmadge Charter Township, MI | 42.99156,-85.8229 | map way-1323948741 | courts: none
+36. pickleball-court-658267134 | Tecumseh, MI | 42.31719,-82.87302 | map way-658267134 | courts: none
+37. pickleball-court-1354041002 | Three Rivers, MI | 41.93105,-85.64815 | map way-1354041002 | courts: none
+38. pickleball-court-1247954589 | Troy, MI | 42.55554,-83.10215 | map way-1247954589 | courts: none
+39. pickleball-court-704209927 | Troy, MI | 42.54173,-83.12212 | map way-704209927 | courts: none
+40. pickleball-court-1213925927 | Van Buren Charter Township, MI | 42.18576,-83.42699 | map way-1213925927 | courts: none
+41. pickleball-court-1388103338 | Vienna Charter Township, MI | 43.18133,-83.71179 | map way-1388103338 | courts: none
+42. pickleball-court-1246203147 | Weldon Township, MI | 44.51802,-86.00472 | map way-1246203147 | courts: none
+43. pickleball-court-1212158285 | West Bloomfield Township, MI | 42.56969,-83.33547 | map way-1212158285 | courts: none
+44. pickleball-court-339175241 | West Bloomfield Township, MI | 42.53737,-83.39691 | map way-339175241 | courts: none
+45. pickleball-court-1024631852 | Wixom, MI | 42.54937,-83.51938 | map way-1024631852 | courts: none
+46. pickleball-court-1212165040 | Woodhaven, MI | 42.13473,-83.21811 | map way-1212165040 | courts: none
+47. pickleball-court-1148099382 | Wyoming, MI | 42.88982,-85.7232 | map way-1148099382 | courts: none
+48. pickleball-court-1354308563 | Zeeland, MI | 42.80312,-86.02781 | map way-1354308563 | courts: none
+49. pickleball-court-1429997259 | Zeeland, MI | 42.80929,-86.02226 | map way-1429997259 | courts: none
+50. city-hall-park-pickleball-courts-1290780296 | , MN | 45.19755,-93.08391 | map way-1290780296 | courts: none
+51. pickleball-courts-1008130085 | , MN | 45.24361,-92.9959 | map way-1008130085 | courts: none
+52. watermark-way-pickleball-courts-1282309813 | , MN | 45.177,-93.0376 | map way-1282309813 | courts: none
+53. pickleball-court-1295791729 | Adrian, MN | 43.63102,-95.93056 | map way-1295791729 | courts: none
+54. pickleball-court-1221220491 | Andover, MN | 45.25087,-93.3103 | map way-1221220491 | courts: none
+55. pickleball-court-1295479649 | Apple Valley, MN | 44.72626,-93.20989 | map way-1295479649 | courts: none
+56. pickleball-court-1221445161 | Austin, MN | 43.667,-92.99191 | map way-1221445161 | courts: none
+57. pickleball-court-1221445162 | Austin, MN | 43.667,-92.99174 | map way-1221445162 | courts: none
+58. pickleball-court-1245898952 | Bloomington, MN | 44.82384,-93.29343 | map way-1245898952 | courts: none
+59. pickleball-court-1245898953 | Bloomington, MN | 44.82398,-93.29343 | map way-1245898953 | courts: none
+60. pickleball-court-1247976134 | Bloomington, MN | 44.82394,-93.25769 | map way-1247976134 | courts: none

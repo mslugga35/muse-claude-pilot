@@ -1,0 +1,60 @@
+1. pickleball-court-1331505157 | Placer County, CA | 38.74607,-121.15322 | map way-1331505157 | courts: none
+2. pickleball-court-1331505159 | Placer County, CA | 38.75973,-121.15229 | map way-1331505159 | courts: none
+3. pickleball-court-1377290098 | Placer County, CA | 39.19606,-120.09725 | map way-1377290098 | courts: none
+4. pickleball-court-1420084922 | Portola Valley, CA | 37.3789,-122.20288 | map way-1420084922 | courts: none
+5. pickleball-court-1420781298 | Portola Valley, CA | 37.38306,-122.21346 | map way-1420781298 | courts: none
+6. pickleball-court-1420795082 | Portola Valley, CA | 37.38216,-122.19756 | map way-1420795082 | courts: none
+7. pickleball-court-1442436682 | Portola Valley, CA | 37.38669,-122.22751 | map way-1442436682 | courts: none
+8. pickleball-court-1009019833 | Poway, CA | 32.97457,-117.06161 | map way-1009019833 | courts: none
+9. pickleball-court-1443403982 | Rancho Cordova, CA | 38.54811,-121.23669 | map way-1443403982 | courts: none
+10. pickleball-court-468578936 | Rancho Cordova, CA | 38.54811,-121.2369 | map way-468578936 | courts: none
+11. pickleball-court-1422147546 | Rancho Cucamonga, CA | 34.10348,-117.60802 | map way-1422147546 | courts: none
+12. pickleball-court-549421707 | Rancho Cucamonga, CA | 34.14919,-117.59298 | map way-549421707 | courts: none
+13. pickleball-court-1385712610 | Rancho Mirage, CA | 33.76067,-116.40213 | map way-1385712610 | courts: none
+14. pickleball-court-748837955 | Rancho Mirage, CA | 33.7678,-116.41226 | map way-748837955 | courts: none
+15. pickleball-court-748837956 | Rancho Mirage, CA | 33.76763,-116.41226 | map way-748837956 | courts: none
+16. pickleball-court-748839850 | Rancho Mirage, CA | 33.75312,-116.39822 | map way-748839850 | courts: none
+17. pickleball-court-748839851 | Rancho Mirage, CA | 33.75312,-116.39812 | map way-748839851 | courts: none
+18. pickleball-court-1349551511 | Rancho Santa Fe, CA | 32.99899,-117.22191 | map way-1349551511 | courts: none
+19. pickleball-court-1349556266 | Rancho Santa Fe, CA | 33.01357,-117.20701 | map way-1349556266 | courts: none
+20. pickleball-court-855293635 | Redlands, CA | 34.05684,-117.14974 | map way-855293635 | courts: none
+21. pickleball-court-1420925913 | Riverside County, CA | 33.73882,-117.4465 | map way-1420925913 | courts: none
+22. pickleball-court-1358282024 | Rocklin, CA | 38.82152,-121.25413 | map way-1358282024 | courts: none
+23. pickleball-court-1328260978 | Roseville, CA | 38.77841,-121.28203 | map way-1328260978 | courts: none
+24. pickleball-court-795502276 | Roseville, CA | 38.77324,-121.39198 | map way-795502276 | courts: none
+25. pickleball-court-810074005 | Roseville, CA | 38.77833,-121.39015 | map way-810074005 | courts: none
+26. pickleball-court-1052759211 | Ross, CA | 37.95925,-122.55364 | map way-1052759211 | courts: none
+27. pickleball-court-1286930653 | Ross, CA | 37.9612,-122.56746 | map way-1286930653 | courts: none
+28. pickleball-court-1356528266 | Sacramento County, CA | 38.66927,-121.24614 | map way-1356528266 | courts: none
+29. pickleball-court-1414694914 | Sacramento County, CA | 38.62928,-121.32935 | map way-1414694914 | courts: none
+30. pickleball-court-1414694915 | Sacramento County, CA | 38.62927,-121.32916 | map way-1414694915 | courts: none
+31. pickleball-court-1422543143 | Sacramento County, CA | 38.6425,-121.30243 | map way-1422543143 | courts: none
+32. pickleball-court-486950420 | Sacramento County, CA | 38.6972,-121.22491 | map way-486950420 | courts: none
+33. pickleball-court-1414186509 | San Bernardino, CA | 34.15093,-117.31729 | map way-1414186509 | courts: none
+34. pickleball-court-1253721603 | San Clemente, CA | 33.48221,-117.58427 | map way-1253721603 | courts: none
+35. pickleball-court-1131310994 | San Diego, CA | 32.83334,-117.26915 | map way-1131310994 | courts: none
+36. pickleball-court-1131310999 | San Diego, CA | 32.83356,-117.26886 | map way-1131310999 | courts: none
+37. pickleball-court-1131311014 | San Diego, CA | 32.82625,-117.25983 | map way-1131311014 | courts: none
+38. pickleball-court-1131311017 | San Diego, CA | 32.82612,-117.26029 | map way-1131311017 | courts: none
+39. pickleball-court-1290056773 | San Diego, CA | 32.85617,-117.25571 | map way-1290056773 | courts: none
+40. pickleball-court-1302320630 | San Diego, CA | 32.83941,-117.23014 | map way-1302320630 | courts: none
+41. pickleball-court-13239278418 | San Diego, CA | 32.82387,-117.14219 | map node-13239278418 | courts: none
+42. pickleball-court-1370111921 | San Diego, CA | 32.74399,-117.22362 | map way-1370111921 | courts: none
+43. pickleball-court-1413415470 | San Diego, CA | 32.72165,-117.23294 | map way-1413415470 | courts: none
+44. pickleball-court-1413415471 | San Diego, CA | 32.72139,-117.23301 | map way-1413415471 | courts: none
+45. pickleball-court-1421440163 | San Diego, CA | 32.98679,-117.0868 | map way-1421440163 | courts: none
+46. pickleball-court-1421586717 | San Diego, CA | 32.85307,-117.25806 | map way-1421586717 | courts: none
+47. pickleball-court-1421586718 | San Diego, CA | 32.85301,-117.25815 | map way-1421586718 | courts: none
+48. pickleball-court-1443382642 | San Diego, CA | 32.82106,-117.24879 | map way-1443382642 | courts: none
+49. pickleball-court-1447534750 | San Diego, CA | 32.82691,-117.14104 | map way-1447534750 | courts: none
+50. pickleball-court-1447863574 | San Diego, CA | 32.9126,-117.08108 | map way-1447863574 | courts: none
+51. pickleball-court-1447863575 | San Diego, CA | 32.91255,-117.0809 | map way-1447863575 | courts: none
+52. pickleball-court-1447863576 | San Diego, CA | 32.91261,-117.08062 | map way-1447863576 | courts: none
+53. pickleball-court-1447863577 | San Diego, CA | 32.91296,-117.0805 | map way-1447863577 | courts: none
+54. pickleball-court-1447863578 | San Diego, CA | 32.9129,-117.08083 | map way-1447863578 | courts: none
+55. pickleball-court-761351722 | San Diego, CA | 33.00698,-117.07572 | map way-761351722 | courts: none
+56. pickleball-court-970192177 | San Diego, CA | 33.00616,-117.14276 | map way-970192177 | courts: none
+57. pickleball-court-1091060023 | San Francisco, CA | 37.77068,-122.45897 | map way-1091060023 | courts: none
+58. pickleball-court-1091060025 | San Francisco, CA | 37.77065,-122.45878 | map way-1091060025 | courts: none
+59. pickleball-court-1167088623 | San Francisco, CA | 37.79043,-122.45474 | map way-1167088623 | courts: none
+60. pickleball-court-1442051147 | San Francisco, CA | 37.79524,-122.39536 | map way-1442051147 | courts: none

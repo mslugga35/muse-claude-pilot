@@ -1,0 +1,60 @@
+1. pickleball-court-1170416361 | Millville, UT | 41.67434,-111.81005 | map way-1170416361 | courts: none
+2. pickleball-court-1293276559 | Murray, UT | 40.66072,-111.88616 | map way-1293276559 | courts: none
+3. pickleball-court-1383905327 | Nibley, UT | 41.67738,-111.84286 | map way-1383905327 | courts: none
+4. pickleball-court-1383905328 | Nibley, UT | 41.67739,-111.84298 | map way-1383905328 | courts: none
+5. pickleball-court-451940989 | Nibley, UT | 41.67357,-111.84022 | map way-451940989 | courts: none
+6. pickleball-court-1071114171 | North Logan, UT | 41.79479,-111.78746 | map way-1071114171 | courts: none
+7. pickleball-court-1322377038 | North Logan, UT | 41.76923,-111.82911 | map way-1322377038 | courts: none
+8. pickleball-court-1425110591 | North Ogden, UT | 41.32787,-111.95659 | map way-1425110591 | courts: none
+9. pickleball-court-1425183571 | North Ogden, UT | 41.3288,-111.94743 | map way-1425183571 | courts: none
+10. pickleball-court-1425183572 | North Ogden, UT | 41.33116,-111.94729 | map way-1425183572 | courts: none
+11. pickleball-court-1425183573 | North Ogden, UT | 41.33037,-111.95369 | map way-1425183573 | courts: none
+12. pickleball-court-1425197349 | North Ogden, UT | 41.33134,-111.95271 | map way-1425197349 | courts: none
+13. pickleball-court-1408142833 | Ogden, UT | 41.19064,-111.94254 | map way-1408142833 | courts: none
+14. pickleball-court-1422782181 | Ogden, UT | 41.20288,-112.00886 | map way-1422782181 | courts: none
+15. pickleball-court-1416418629 | Orem, UT | 40.27843,-111.70752 | map way-1416418629 | courts: none
+16. pickleball-court-1416418630 | Orem, UT | 40.27775,-111.70756 | map way-1416418630 | courts: none
+17. pickleball-court-1430363290 | Orem, UT | 40.27734,-111.72596 | map way-1430363290 | courts: none
+18. pickleball-court-1089600042 | Panguitch, UT | 37.81838,-112.42591 | map way-1089600042 | courts: none
+19. pickleball-court-1213651525 | Park City, UT | 40.67185,-111.50322 | map way-1213651525 | courts: none
+20. pickleball-court-1213651526 | Park City, UT | 40.6717,-111.5033 | map way-1213651526 | courts: none
+21. pickleball-court-1275724041 | Park City, UT | 40.67336,-111.46388 | map way-1275724041 | courts: none
+22. pickleball-court-1162632143 | Parowan, UT | 37.83947,-112.82661 | map way-1162632143 | courts: none
+23. pickleball-court-1279677707 | Parowan, UT | 37.84953,-112.83109 | map way-1279677707 | courts: none
+24. pickleball-court-1447168987 | Pleasant Grove, UT | 40.36697,-111.7326 | map way-1447168987 | courts: none
+25. pickleball-court-1447169486 | Pleasant Grove, UT | 40.38395,-111.74266 | map way-1447169486 | courts: none
+26. pickleball-court-1447549009 | Pleasant Grove, UT | 40.38846,-111.74629 | map way-1447549009 | courts: none
+27. pickleball-court-1447550574 | Pleasant Grove, UT | 40.40169,-111.75124 | map way-1447550574 | courts: none
+28. pickleball-court-1447553780 | Pleasant Grove, UT | 40.38856,-111.74763 | map way-1447553780 | courts: none
+29. pickleball-court-1447553785 | Pleasant Grove, UT | 40.39037,-111.75385 | map way-1447553785 | courts: none
+30. pickleball-court-1447553786 | Pleasant Grove, UT | 40.38939,-111.7579 | map way-1447553786 | courts: none
+31. pickleball-court-1447553787 | Pleasant Grove, UT | 40.38935,-111.75852 | map way-1447553787 | courts: none
+32. pickleball-court-1447553790 | Pleasant Grove, UT | 40.38747,-111.76046 | map way-1447553790 | courts: none
+33. pickleball-court-1447554236 | Pleasant Grove, UT | 40.39436,-111.75009 | map way-1447554236 | courts: none
+34. pickleball-court-1447554237 | Pleasant Grove, UT | 40.39433,-111.74952 | map way-1447554237 | courts: none
+35. pickleball-court-1447554238 | Pleasant Grove, UT | 40.39485,-111.74914 | map way-1447554238 | courts: none
+36. pickleball-court-1447554239 | Pleasant Grove, UT | 40.39553,-111.74999 | map way-1447554239 | courts: none
+37. pickleball-court-1447554240 | Pleasant Grove, UT | 40.39552,-111.75115 | map way-1447554240 | courts: none
+38. pickleball-court-1447554241 | Pleasant Grove, UT | 40.39554,-111.75382 | map way-1447554241 | courts: none
+39. pickleball-court-1447554646 | Pleasant Grove, UT | 40.39737,-111.75326 | map way-1447554646 | courts: none
+40. pickleball-court-1425398307 | Pleasant View, UT | 41.31896,-111.99682 | map way-1425398307 | courts: none
+41. pickleball-court-1425398314 | Pleasant View, UT | 41.31631,-111.99951 | map way-1425398314 | courts: none
+42. pickleball-court-1425666032 | Pleasant View, UT | 41.31711,-111.99088 | map way-1425666032 | courts: none
+43. pickleball-court-1392687091 | Price, UT | 39.57904,-110.8145 | map way-1392687091 | courts: none
+44. pickleball-court-1069804727 | Providence, UT | 41.71271,-111.82654 | map way-1069804727 | courts: none
+45. pickleball-court-1378370654 | Providence, UT | 41.70789,-111.82595 | map way-1378370654 | courts: none
+46. pickleball-court-1195445106 | Provo, UT | 40.25465,-111.63051 | map way-1195445106 | courts: none
+47. pickleball-court-1414419395 | Provo, UT | 40.21737,-111.63896 | map way-1414419395 | courts: none
+48. pickleball-court-1363024861 | Riverton, UT | 40.53567,-111.94336 | map way-1363024861 | courts: none
+49. pickleball-court-463015154 | Riverton, UT | 40.52091,-111.93115 | map way-463015154 | courts: none
+50. pickleball-court-1118747090 | Salt Lake City, UT | 40.78348,-111.86213 | map way-1118747090 | courts: none
+51. pickleball-court-1388377110 | Salt Lake City, UT | 40.80001,-111.9251 | map way-1388377110 | courts: none
+52. pickleball-court-361950633 | Salt Lake City, UT | 40.76441,-111.88917 | map way-361950633 | courts: none
+53. pickleball-court-1363349788 | Sandy, UT | 40.59715,-111.84084 | map way-1363349788 | courts: none
+54. pickleball-court-1373546489 | Sandy, UT | 40.57417,-111.83839 | map way-1373546489 | courts: none
+55. pickleball-court-1425257629 | Sandy, UT | 40.53349,-111.82144 | map way-1425257629 | courts: none
+56. pickleball-court-1425257757 | Sandy, UT | 40.54084,-111.82223 | map way-1425257757 | courts: none
+57. pickleball-court-1425257953 | Sandy, UT | 40.54015,-111.82484 | map way-1425257953 | courts: none
+58. pickleball-court-1425279611 | Sandy, UT | 40.5694,-111.79713 | map way-1425279611 | courts: none
+59. pickleball-court-1425279612 | Sandy, UT | 40.56921,-111.79716 | map way-1425279612 | courts: none
+60. pickleball-court-1425279838 | Sandy, UT | 40.54878,-111.81406 | map way-1425279838 | courts: none

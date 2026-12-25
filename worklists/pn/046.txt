@@ -1,0 +1,60 @@
+1. pickleball-court-1130787573 | Lincoln City, OR | 44.98493,-124.00846 | map way-1130787573 | courts: 4
+2. pickleball-court-1130787579 | Lincoln City, OR | 44.98475,-124.00844 | map way-1130787579 | courts: 3
+3. pickleball-court-1392216534 | Lincoln County, OR | 44.88618,-124.01641 | map way-1392216534 | courts: 2
+4. pickleball-court-1270327211 | Marion County, OR | 44.83085,-123.00138 | map way-1270327211 | courts: 5
+5. pickleball-court-1055473170 | Medford, OR | 42.32043,-122.80546 | map way-1055473170 | courts: 2
+6. pickleball-court-1366777832 | Medford, OR | 42.32583,-122.8404 | map way-1366777832 | courts: 4
+7. pickleball-court-954077732 | Medford, OR | 42.34586,-122.84883 | map way-954077732 | courts: 16
+8. pickleball-court-954077744 | Medford, OR | 42.34623,-122.8483 | map way-954077744 | courts: 2
+9. pickleball-court-954090268 | Medford, OR | 42.31152,-122.86906 | map way-954090268 | courts: 5
+10. pickleball-court-954090272 | Medford, OR | 42.3117,-122.86884 | map way-954090272 | courts: 3
+11. pickleball-court-954463697 | Medford, OR | 42.33304,-122.88822 | map way-954463697 | courts: 2
+12. pickleball-court-1282053633 | Newberg, OR | 45.30871,-122.97609 | map way-1282053633 | courts: 8
+13. pickleball-court-1282053636 | Newberg, OR | 45.30855,-122.9759 | map way-1282053636 | courts: 2
+14. pickleball-court-1282053638 | Newberg, OR | 45.30871,-122.97628 | map way-1282053638 | courts: 2
+15. pickleball-court-1123533528 | Oregon City, OR | 45.32137,-122.56413 | map way-1123533528 | courts: 2
+16. pickleball-court-1046752396 | Portland, OR | 45.52007,-122.69353 | map way-1046752396 | courts: 1
+17. pickleball-court-1125973896 | Portland, OR | 45.50992,-122.72207 | map way-1125973896 | courts: 2
+18. pickleball-court-1174495363 | Portland, OR | 45.47793,-122.68935 | map way-1174495363 | courts: 3
+19. pickleball-court-1174495365 | Portland, OR | 45.47793,-122.68923 | map way-1174495365 | courts: 2
+20. pickleball-court-1233772915 | Portland, OR | 45.55723,-122.66201 | map way-1233772915 | courts: 2
+21. pickleball-court-1233774677 | Portland, OR | 45.46658,-122.6615 | map way-1233774677 | courts: 8
+22. pickleball-court-1233775702 | Portland, OR | 45.53857,-122.59857 | map way-1233775702 | courts: 2
+23. pickleball-court-1233776623 | Portland, OR | 45.58038,-122.70962 | map way-1233776623 | courts: 8
+24. pickleball-court-1233777048 | Portland, OR | 45.60119,-122.75348 | map way-1233777048 | courts: 4
+25. pickleball-court-1233777259 | Portland, OR | 45.58972,-122.72472 | map way-1233777259 | courts: 6
+26. pickleball-court-1306691398 | Portland, OR | 45.54168,-122.57852 | map way-1306691398 | courts: 5
+27. pickleball-court-1327162886 | Portland, OR | 45.51294,-122.59927 | map way-1327162886 | courts: 3
+28. pickleball-court-133800052 | Portland, OR | 45.46468,-122.63071 | map way-133800052 | courts: 2
+29. pickleball-court-1390634048 | Portland, OR | 45.52027,-122.6187 | map way-1390634048 | courts: 2
+30. pickleball-court-1454746852 | Portland, OR | 45.53922,-122.50676 | map way-1454746852 | courts: 2
+31. pickleball-court-507809162 | Portland, OR | 45.48293,-122.61138 | map way-507809162 | courts: 3
+32. pickleball-court-52559635 | Portland, OR | 45.47332,-122.72144 | map way-52559635 | courts: 7
+33. pickleball-court-601957896 | Prineville, OR | 44.30399,-120.83544 | map way-601957896 | courts: 7
+34. pickleball-court-1050457172 | Sherwood, OR | 45.35231,-122.83455 | map way-1050457172 | courts: 4
+35. pickleball-court-1077024690 | Silverton, OR | 45.01371,-122.78954 | map way-1077024690 | courts: 3
+36. pickleball-court-934466335 | Springfield, OR | 44.05295,-123.0248 | map way-934466335 | courts: 4
+37. pickleball-court-934466336 | Springfield, OR | 44.05295,-123.02491 | map way-934466336 | courts: 4
+38. pickleball-court-181699011 | Sunriver, OR | 43.88961,-121.42941 | map way-181699011 | courts: 7
+39. pickleball-court-997998851 | Sunriver, OR | 43.8733,-121.44258 | map way-997998851 | courts: 3
+40. pickleball-court-997998856 | Sunriver, OR | 43.87112,-121.44441 | map way-997998856 | courts: 2
+41. pickleball-court-997998857 | Sunriver, OR | 43.87112,-121.44431 | map way-997998857 | courts: 2
+42. pickleball-court-1233918023 | Tigard, OR | 45.40574,-122.78555 | map way-1233918023 | courts: 2
+43. pickleball-court-1233918024 | Tigard, OR | 45.40558,-122.78555 | map way-1233918024 | courts: 2
+44. pickleball-court-1082357632 | Tualatin, OR | 45.39674,-122.78366 | map way-1082357632 | courts: 6
+45. pickleball-court-1084057277 | Tualatin, OR | 45.38558,-122.76309 | map way-1084057277 | courts: 7
+46. pickleball-court-961819607 | Tualatin, OR | 45.36184,-122.78292 | map way-961819607 | courts: 2
+47. pickleball-court-1027287586 | Washington County, OR | 45.5378,-122.83405 | map way-1027287586 | courts: 2
+48. pickleball-court-1027290013 | Washington County, OR | 45.54261,-122.85878 | map way-1027290013 | courts: 2
+49. pickleball-court-1060173335 | Washington County, OR | 45.53195,-122.80325 | map way-1060173335 | courts: 1
+50. pickleball-court-1061545629 | Washington County, OR | 45.51335,-122.76037 | map way-1061545629 | courts: 1
+51. pickleball-court-1216155724 | Washington County, OR | 45.47634,-122.76407 | map way-1216155724 | courts: 4
+52. pickleball-court-1265732063 | Washington County, OR | 45.50628,-122.82908 | map way-1265732063 | courts: 4
+53. pickleball-court-1454827640 | Washington County, OR | 45.47728,-122.85304 | map way-1454827640 | courts: 3
+54. pickleball-court-845764724 | Washington County, OR | 45.49466,-122.75618 | map way-845764724 | courts: 5
+55. pickleball-court-1058036465 | West Linn, OR | 45.39014,-122.66295 | map way-1058036465 | courts: 2
+56. pickleball-court-111041580 | West Linn, OR | 45.36936,-122.61811 | map way-111041580 | courts: 3
+57. pickleball-court-1233778589 | West Linn, OR | 45.36347,-122.64387 | map way-1233778589 | courts: 4
+58. pickleball-court-1234233586 | Wilsonville, OR | 45.29806,-122.76052 | map way-1234233586 | courts: 2
+59. pickleball-court-1234233587 | Wilsonville, OR | 45.2979,-122.76052 | map way-1234233587 | courts: 2
+60. pickleball-court-133234384 | Wilsonville, OR | 45.29793,-122.75964 | map way-133234384 | courts: 2

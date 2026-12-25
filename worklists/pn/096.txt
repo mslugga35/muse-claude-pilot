@@ -1,0 +1,60 @@
+1. pickleball-court-1303174390 | Edgewater, NY | 40.82968,-73.97043 | map way-1303174390 | courts: none
+2. pickleball-court-1386659917 | Glen Head, NY | 40.8528,-73.60976 | map way-1386659917 | courts: none
+3. pickleball-court-1212988350 | Greenwich, NY | 41.07231,-73.69627 | map way-1212988350 | courts: none
+4. pickleball-court-1213039308 | Greenwich, NY | 41.06207,-73.68895 | map way-1213039308 | courts: none
+5. pickleball-court-1213039309 | Greenwich, NY | 41.06203,-73.68913 | map way-1213039309 | courts: none
+6. pickleball-court-1213039310 | Greenwich, NY | 41.06239,-73.68907 | map way-1213039310 | courts: none
+7. pickleball-court-1213039311 | Greenwich, NY | 41.06235,-73.68926 | map way-1213039311 | courts: none
+8. pickleball-court-1213039312 | Greenwich, NY | 41.06271,-73.6892 | map way-1213039312 | courts: none
+9. pickleball-court-1213039313 | Greenwich, NY | 41.06266,-73.68938 | map way-1213039313 | courts: none
+10. pickleball-court-1110254997 | Grimsby, NY | 43.19492,-79.5355 | map way-1110254997 | courts: none
+11. pickleball-court-1388868118 | Groton, NY | 41.31066,-72.00919 | map way-1388868118 | courts: none
+12. pickleball-court-1028540921 | Hamilton, NY | 43.24286,-79.73702 | map way-1028540921 | courts: none
+13. pickleball-court-1420885110 | Holtsville, NY | 40.81934,-73.03979 | map way-1420885110 | courts: none
+14. pickleball-court-614112152 | Lake Erie Beach, NY | 42.63239,-79.08149 | map way-614112152 | courts: none
+15. pickleball-court-11065841668 | Lakeview, NY | 40.68634,-73.65119 | map node-11065841668 | courts: none
+16. pickleball-court-1234350747 | Longmeadow, NY | 42.03904,-72.53577 | map way-1234350747 | courts: none
+17. pickleball-court-1234350748 | Longmeadow, NY | 42.03905,-72.53596 | map way-1234350748 | courts: none
+18. pickleball-court-1234516271 | Longmeadow, NY | 42.04085,-72.53391 | map way-1234516271 | courts: none
+19. pickleball-court-1163242777 | Markham, NY | 43.89082,-79.22423 | map way-1163242777 | courts: none
+20. pickleball-court-1220029771 | Markham, NY | 43.80941,-79.38725 | map way-1220029771 | courts: none
+21. pickleball-court-1271874030 | Markham, NY | 43.81141,-79.39627 | map way-1271874030 | courts: none
+22. pickleball-court-1445899710 | Melville, NY | 40.77341,-73.4282 | map way-1445899710 | courts: none
+23. pickleball-court-1447549101 | Melville, NY | 40.77504,-73.40032 | map way-1447549101 | courts: none
+24. pickleball-court-1447567353 | Melville, NY | 40.77593,-73.398 | map way-1447567353 | courts: none
+25. pickleball-court-1447567818 | Melville, NY | 40.77681,-73.39946 | map way-1447567818 | courts: none
+26. pickleball-court-1341617329 | Middle Island, NY | 40.87999,-72.93344 | map way-1341617329 | courts: none
+27. pickleball-court-1383906556 | Montvale, NY | 41.04286,-74.03393 | map way-1383906556 | courts: none
+28. pickleball-court-1183843246 | Nassau County, NY | 40.59019,-73.74414 | map way-1183843246 | courts: none
+29. pickleball-court-1150481036 | Niagara Falls, NY | 43.05941,-79.03905 | map way-1150481036 | courts: none
+30. pickleball-court-1093991810 | North Creek, NY | 43.6949,-73.98958 | map way-1093991810 | courts: none
+31. pickleball-court-1144154568 | Oakville, NY | 43.4863,-79.73149 | map way-1144154568 | courts: none
+32. pickleball-court-1269255231 | Orillia, NY | 44.59939,-79.46141 | map way-1269255231 | courts: none
+33. pickleball-court-1210348758 | Oshawa, NY | 43.88801,-78.83526 | map way-1210348758 | courts: none
+34. pickleball-court-1071858959 | Port Colborne, NY | 42.87126,-79.13801 | map way-1071858959 | courts: none
+35. pickleball-court-1268823910 | Port Washington, NY | 40.8247,-73.70464 | map way-1268823910 | courts: none
+36. pickleball-court-1307804709 | Port Washington, NY | 40.82784,-73.70259 | map way-1307804709 | courts: none
+37. pickleball-court-1212136974 | Ridgefield, NY | 41.25081,-73.50608 | map way-1212136974 | courts: none
+38. pickleball-court-1212136975 | Ridgefield, NY | 41.25071,-73.50605 | map way-1212136975 | courts: none
+39. pickleball-court-1212136978 | Ridgefield, NY | 41.25075,-73.50645 | map way-1212136978 | courts: none
+40. pickleball-court-948021939 | Spackenkill, NY | 41.65308,-73.90627 | map way-948021939 | courts: none
+41. pickleball-court-1333103870 | Springwater, NY | 44.38727,-79.76614 | map way-1333103870 | courts: none
+42. pickleball-court-1385635929 | Toronto, NY | 43.65025,-79.52426 | map way-1385635929 | courts: none
+43. pickleball-court-1385635930 | Toronto, NY | 43.65035,-79.52415 | map way-1385635930 | courts: none
+44. pickleball-court-1385637802 | Toronto, NY | 43.65813,-79.50741 | map way-1385637802 | courts: none
+45. pickleball-court-1385638598 | Toronto, NY | 43.66429,-79.52482 | map way-1385638598 | courts: none
+46. pickleball-court-1385638599 | Toronto, NY | 43.6644,-79.52472 | map way-1385638599 | courts: none
+47. pickleball-court-1419698315 | Toronto, NY | 43.65066,-79.40495 | map way-1419698315 | courts: none
+48. pickleball-court-1423596549 | Toronto, NY | 43.68741,-79.40336 | map way-1423596549 | courts: none
+49. pickleball-court-1426761386 | Toronto, NY | 43.62808,-79.35613 | map way-1426761386 | courts: none
+50. pickleball-court-1445238556 | Town of Big Flats, NY | 42.12874,-76.93038 | map way-1445238556 | courts: none
+51. pickleball-court-1265639350 | Town of Brighton, NY | 43.14752,-77.51958 | map way-1265639350 | courts: none
+52. pickleball-court-1132325556 | Town of Camillus, NY | 43.04364,-76.28281 | map way-1132325556 | courts: none
+53. pickleball-court-1171688245 | Town of Canandaigua, NY | 42.7606,-77.32481 | map way-1171688245 | courts: none
+54. pickleball-court-1199478952 | Town of Chautauqua, NY | 42.2115,-79.47428 | map way-1199478952 | courts: none
+55. pickleball-court-1354310429 | Town of Chautauqua, NY | 42.24654,-79.46247 | map way-1354310429 | courts: none
+56. pickleball-court-1354700296 | Town of Chazy, NY | 44.81884,-73.50637 | map way-1354700296 | courts: none
+57. pickleball-court-1354700297 | Town of Chazy, NY | 44.81868,-73.50636 | map way-1354700297 | courts: none
+58. pickleball-court-995268393 | Town of Cheektowaga, NY | 42.90748,-78.77059 | map way-995268393 | courts: none
+59. pickleball-court-1057615480 | Town of Clarence, NY | 42.99217,-78.63904 | map way-1057615480 | courts: none
+60. pickleball-court-1388431516 | Town of Cochecton, NY | 41.67876,-74.994 | map way-1388431516 | courts: none

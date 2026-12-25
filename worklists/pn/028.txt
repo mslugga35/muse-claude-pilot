@@ -1,0 +1,60 @@
+1. pickleball-court-1290252536 | Woburn, MA | 42.48029,-71.15515 | map way-1290252536 | courts: 4
+2. pickleball-court-1349066054 | Worcester, MA | 42.29503,-71.83983 | map way-1349066054 | courts: 6
+3. pickleball-court-1303115401 | Annapolis, MD | 38.97022,-76.4949 | map way-1303115401 | courts: 2
+4. pickleball-court-1303115403 | Annapolis, MD | 38.97002,-76.49497 | map way-1303115403 | courts: 2
+5. pickleball-court-1303121016 | Annapolis, MD | 38.96339,-76.50158 | map way-1303121016 | courts: 4
+6. pickleball-court-1303121022 | Annapolis, MD | 38.96382,-76.50208 | map way-1303121022 | courts: 10
+7. pickleball-court-1420662040 | Arlington, MD | 38.89562,-77.07726 | map way-1420662040 | courts: 2
+8. pickleball-court-1420663906 | Arlington, MD | 38.91113,-77.1088 | map way-1420663906 | courts: 2
+9. pickleball-court-1420663908 | Arlington, MD | 38.91112,-77.10897 | map way-1420663908 | courts: 2
+10. pickleball-court-1420663910 | Arlington, MD | 38.84653,-77.05893 | map way-1420663910 | courts: 4
+11. pickleball-court-1420663914 | Arlington, MD | 38.88986,-77.1041 | map way-1420663914 | courts: 2
+12. pickleball-court-1420663915 | Arlington, MD | 38.89001,-77.10411 | map way-1420663915 | courts: 2
+13. pickleball-court-1421771908 | Arlington, MD | 38.85802,-77.06056 | map way-1421771908 | courts: 2
+14. pickleball-court-1432381510 | Arlington, MD | 38.85762,-77.07515 | map way-1432381510 | courts: 6
+15. pickleball-court-1432381511 | Arlington County, MD | 38.85764,-77.07506 | map way-1432381511 | courts: 2
+16. pickleball-court-1417963513 | Baltimore, MD | 39.37326,-76.62823 | map way-1417963513 | courts: 3
+17. pickleball-court-1427996193 | Bethesda, MD | 38.96989,-77.10957 | map way-1427996193 | courts: 2
+18. pickleball-court-670832732 | Butler, MD | 39.52812,-76.73213 | map way-670832732 | courts: 2
+19. pickleball-court-1425527234 | Catonsville, MD | 39.27874,-76.75277 | map way-1425527234 | courts: 4
+20. pickleball-court-1445847730 | Clinton, MD | 38.77522,-76.87492 | map way-1445847730 | courts: 4
+21. pickleball-court-1312742098 | Cockeysville, MD | 39.47731,-76.63989 | map way-1312742098 | courts: 4
+22. pickleball-court-508496818 | Colesville, MD | 39.07513,-77.01389 | map way-508496818 | courts: 2
+23. pickleball-court-744549972 | Dar, MD | 39.69098,-76.70347 | map way-744549972 | courts: 3
+24. pickleball-court-960154435 | Darlington, MD | 39.63814,-76.19928 | map way-960154435 | courts: 2
+25. pickleball-court-541909324 | Garrison, MD | 39.40494,-76.75534 | map way-541909324 | courts: 2
+26. pickleball-court-1436609562 | Gibson Island, MD | 39.07703,-76.42476 | map way-1436609562 | courts: 4
+27. pickleball-court-744549974 | Grimesville, MD | 39.69083,-76.7036 | map way-744549974 | courts: 3
+28. pickleball-court-317568158 | Harford County, MD | 39.52865,-76.43589 | map way-317568158 | courts: 5
+29. pickleball-court-978868877 | Largo, MD | 38.88551,-76.8293 | map way-978868877 | courts: 2
+30. pickleball-court-1354306100 | Leonardtown, MD | 38.31393,-76.63477 | map way-1354306100 | courts: 4
+31. pickleball-court-1421774424 | McLean, MD | 38.9248,-77.15397 | map way-1421774424 | courts: 2
+32. pickleball-court-1457616781 | Montgomery County, MD | 39.10036,-77.22598 | map way-1457616781 | courts: 2
+33. pickleball-court-1457616782 | Montgomery County, MD | 39.10032,-77.22606 | map way-1457616782 | courts: 2
+34. pickleball-court-1415657476 | Ocean Pines, MD | 38.38024,-75.15735 | map way-1415657476 | courts: 8
+35. pickleball-court-568372960 | Ocean Pines, MD | 38.37948,-75.15724 | map way-568372960 | courts: 6
+36. pickleball-court-1056775595 | Parkville, MD | 39.39271,-76.57279 | map way-1056775595 | courts: 4
+37. pickleball-court-1056779371 | Perry Hall, MD | 39.40612,-76.48825 | map way-1056779371 | courts: 2
+38. pickleball-court-1056779372 | Perry Hall, MD | 39.40597,-76.48826 | map way-1056779372 | courts: 3
+39. pickleball-court-1098637671 | Riderwood, MD | 39.4173,-76.64286 | map way-1098637671 | courts: 4
+40. pickleball-court-1084397153 | Solomons, MD | 38.33891,-76.45394 | map way-1084397153 | courts: 5
+41. pickleball-court-1444098312 | Thurmont, MD | 39.62164,-77.41405 | map way-1444098312 | courts: 2
+42. pickleball-court-1189023450 | Timonium, MD | 39.4228,-76.63771 | map way-1189023450 | courts: 4
+43. pickleball-court-1008651721 | Towson, MD | 39.37546,-76.62334 | map way-1008651721 | courts: 4
+44. pickleball-court-1060882683 | Towson, MD | 39.38201,-76.61129 | map way-1060882683 | courts: 3
+45. pickleball-court-1060882684 | Towson, MD | 39.38201,-76.61121 | map way-1060882684 | courts: 2
+46. pickleball-court-1430923651 | Towson, MD | 39.38508,-76.57068 | map way-1430923651 | courts: 5
+47. pickleball-court-1412349237 | Washington, MD | 38.96955,-77.01744 | map way-1412349237 | courts: 2
+48. pickleball-court-982098869 | Washington, MD | 38.93914,-76.99167 | map way-982098869 | courts: 4
+49. pickleball-court-1431014432 | Washington County, MD | 39.60871,-77.75644 | map way-1431014432 | courts: 2
+50. pickleball-court-362658101 | Augusta, ME | 44.32983,-69.77746 | map way-362658101 | courts: 2
+51. pickleball-court-971377654 | Belfast, ME | 44.41558,-68.99356 | map way-971377654 | courts: 4
+52. pickleball-court-1025373607 | Biddeford, ME | 43.48533,-70.47517 | map way-1025373607 | courts: 2
+53. pickleball-court-1282246347 | Brunswick, ME | 43.89376,-69.92506 | map way-1282246347 | courts: 3
+54. pickleball-court-1282246350 | Brunswick, ME | 43.89394,-69.92487 | map way-1282246350 | courts: 3
+55. pickleball-court-1388035741 | Brunswick, ME | 43.89279,-69.929 | map way-1388035741 | courts: 3
+56. pickleball-court-1388035742 | Brunswick, ME | 43.8928,-69.92888 | map way-1388035742 | courts: 5
+57. pickleball-court-1202381595 | Dover, ME | 43.16573,-70.86843 | map way-1202381595 | courts: 5
+58. pickleball-court-1202381597 | Dover, ME | 43.16573,-70.86864 | map way-1202381597 | courts: 3
+59. pickleball-court-1239426126 | Falmouth, ME | 43.70909,-70.23058 | map way-1239426126 | courts: 2
+60. pickleball-court-1082496614 | Gorham, ME | 43.72324,-70.42354 | map way-1082496614 | courts: 3

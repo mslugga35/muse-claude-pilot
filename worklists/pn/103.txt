@@ -1,0 +1,60 @@
+1. pickleball-court-1334861493 | Youngsville, PA | 41.85035,-79.31978 | map way-1334861493 | courts: none
+2. pickleball-court-1383081103 | Charlestown, RI | 41.37441,-71.64975 | map way-1383081103 | courts: none
+3. pickleball-court-1375645988 | Hopkinton, RI | 41.44979,-71.73447 | map way-1375645988 | courts: none
+4. pickleball-court-1309962525 | Little Compton, RI | 41.46934,-71.18745 | map way-1309962525 | courts: none
+5. pickleball-court-1309962526 | Little Compton, RI | 41.46923,-71.18743 | map way-1309962526 | courts: none
+6. pickleball-court-1426068742 | Narragansett, RI | 41.38901,-71.48544 | map way-1426068742 | courts: none
+7. pickleball-court-1435715712 | Narragansett, RI | 41.47144,-71.43485 | map way-1435715712 | courts: none
+8. pickleball-court-1447274340 | Narragansett, RI | 41.5001,-71.43157 | map way-1447274340 | courts: none
+9. pickleball-court-1444790839 | Newport, RI | 41.47263,-71.30669 | map way-1444790839 | courts: none
+10. pickleball-court-288107042 | Newport, RI | 41.49984,-71.31908 | map way-288107042 | courts: none
+11. pickleball-court-1394231500 | South Kingstown, RI | 41.43593,-71.55553 | map way-1394231500 | courts: none
+12. pickleball-court-1416145606 | South Kingstown, RI | 41.45252,-71.52633 | map way-1416145606 | courts: none
+13. pickleball-court-1432486063 | South Kingstown, RI | 41.46045,-71.52198 | map way-1432486063 | courts: none
+14. pickleball-court-1432486064 | South Kingstown, RI | 41.46046,-71.52176 | map way-1432486064 | courts: none
+15. pickleball-court-1366027448 | Westerly, RI | 41.35162,-71.73474 | map way-1366027448 | courts: none
+16. stoney-creek-pickleball-courts-394514754 | , SC | 34.87928,-82.26287 | map way-394514754 | courts: none
+17. pickleball-court-1330518790 | Anderson County, SC | 34.62342,-82.78585 | map way-1330518790 | courts: none
+18. pickleball-court-1206695133 | Bluffton, SC | 32.25748,-80.95337 | map way-1206695133 | courts: none
+19. pickleball-court-1334986866 | Bluffton, SC | 32.28631,-80.93886 | map way-1334986866 | courts: none
+20. pickleball-court-1091401653 | Boiling Springs, SC | 35.03152,-81.9895 | map way-1091401653 | courts: none
+21. pickleball-court-264694555 | Camden, SC | 34.24135,-80.6113 | map way-264694555 | courts: none
+22. pickleball-court-981288633 | Five Points, SC | 35.09979,-81.102 | map way-981288633 | courts: none
+23. pickleball-court-1076554283 | Greenville, SC | 34.86653,-82.42025 | map way-1076554283 | courts: none
+24. pickleball-court-1336906641 | Greenville, SC | 34.852,-82.41493 | map way-1336906641 | courts: none
+25. pickleball-court-1425699343 | Greenville, SC | 34.86593,-82.37514 | map way-1425699343 | courts: none
+26. pickleball-court-1323666128 | Greenwood County, SC | 34.20894,-82.04014 | map way-1323666128 | courts: none
+27. pickleball-court-1313099236 | Greer, SC | 34.91055,-82.27536 | map way-1313099236 | courts: none
+28. pickleball-court-1313099339 | Greer, SC | 34.86892,-82.21197 | map way-1313099339 | courts: none
+29. pickleball-court-1315729080 | Hardeeville, SC | 32.3092,-80.95415 | map way-1315729080 | courts: none
+30. pickleball-court-1356275305 | Hardeeville, SC | 32.28651,-81.02395 | map way-1356275305 | courts: none
+31. pickleball-court-1356275325 | Hardeeville, SC | 32.28603,-81.01307 | map way-1356275325 | courts: none
+32. pickleball-court-1230681734 | Hilton Head Island, SC | 32.11475,-80.82589 | map way-1230681734 | courts: none
+33. pickleball-court-1230681740 | Hilton Head Island, SC | 32.11417,-80.82564 | map way-1230681740 | courts: none
+34. pickleball-court-1192184137 | Horry County, SC | 33.84458,-78.84544 | map way-1192184137 | courts: none
+35. pickleball-court-1321825266 | Indian Hills, SC | 34.7044,-82.91993 | map way-1321825266 | courts: none
+36. pickleball-court-1107039733 | Newberry, SC | 34.25867,-81.59311 | map way-1107039733 | courts: none
+37. pickleball-court-507634196 | Richland County, SC | 34.14816,-80.88783 | map way-507634196 | courts: none
+38. pickleball-court-1086104131 | Spartanburg County, SC | 34.84575,-82.08 | map way-1086104131 | courts: none
+39. pickleball-court-1343096017 | Spartanburg County, SC | 34.9334,-81.87769 | map way-1343096017 | courts: none
+40. pickleball-court-1418239216 | Wellford, SC | 34.93938,-82.07157 | map way-1418239216 | courts: none
+41. pickleball-court-324370406 | Williamston, SC | 34.61688,-82.47869 | map way-324370406 | courts: none
+42. pickleball-court-1298247448 | Woodruff, SC | 34.77083,-82.06899 | map way-1298247448 | courts: none
+43. pickleball-court-1221444360 | Aberdeen, SD | 45.48704,-98.47097 | map way-1221444360 | courts: none
+44. pickleball-court-1221599069 | Canistota, SD | 43.59633,-97.29586 | map way-1221599069 | courts: none
+45. pickleball-court-1156336237 | Crooks, SD | 43.65922,-96.80763 | map way-1156336237 | courts: none
+46. pickleball-court-1435171476 | Ethan, SD | 43.54835,-97.97958 | map way-1435171476 | courts: none
+47. pickleball-court-1435171477 | Ethan, SD | 43.54824,-97.97958 | map way-1435171477 | courts: none
+48. pickleball-court-1435171478 | Ethan, SD | 43.54814,-97.97958 | map way-1435171478 | courts: none
+49. pickleball-court-1006300449 | Rapid City, SD | 44.02428,-103.28078 | map way-1006300449 | courts: none
+50. pickleball-court-1223298027 | Sioux Falls, SD | 43.53221,-96.76812 | map way-1223298027 | courts: none
+51. pickleball-court-292383354 | Spearfish, SD | 44.48411,-103.86088 | map way-292383354 | courts: none
+52. pickleball-court-1221613526 | Sturgis, SD | 44.41719,-103.51785 | map way-1221613526 | courts: none
+53. pickleball-courts-1-2-1420451741 | , TN | 35.84656,-84.1907 | map way-1420451741 | courts: none
+54. pickleball-courts-3-4-1420451742 | , TN | 35.84662,-84.1905 | map way-1420451742 | courts: none
+55. pickleball-courts-583280567 | , TN | 35.05954,-85.07062 | map way-583280567 | courts: none
+56. pickleball-court-1455878975 | Alcoa, TN | 35.76634,-83.97721 | map way-1455878975 | courts: none
+57. pickleball-court-1423415735 | Birchwood, TN | 35.3578,-84.99144 | map way-1423415735 | courts: none
+58. pickleball-court-1445770121 | Cleveland, TN | 35.19896,-84.85382 | map way-1445770121 | courts: none
+59. pickleball-court-1193449442 | Dandridge, TN | 35.97264,-83.52153 | map way-1193449442 | courts: none
+60. pickleball-court-1193449443 | Dandridge, TN | 35.97262,-83.52162 | map way-1193449443 | courts: none

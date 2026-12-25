@@ -1,0 +1,60 @@
+1. pickleball-court-1214422089 | Kansas City, MO | 39.25139,-94.58578 | map way-1214422089 | courts: none
+2. pickleball-court-1352015356 | Kansas City, MO | 39.11479,-94.57581 | map way-1352015356 | courts: none
+3. pickleball-court-1385399389 | Kansas City, MO | 39.03677,-94.58168 | map way-1385399389 | courts: none
+4. pickleball-court-544042202 | Kansas City, MO | 39.25662,-94.63136 | map way-544042202 | courts: none
+5. pickleball-court-1190490829 | Ladue, MO | 38.6502,-90.38137 | map way-1190490829 | courts: none
+6. pickleball-court-1190490831 | Ladue, MO | 38.65009,-90.38102 | map way-1190490831 | courts: none
+7. pickleball-court-1381552731 | Lee's Summit, MO | 38.92085,-94.34975 | map way-1381552731 | courts: none
+8. pickleball-court-1210611272 | Manchester, MO | 38.57793,-90.51246 | map way-1210611272 | courts: none
+9. pickleball-court-1350493152 | Maryland Heights, MO | 38.69498,-90.45303 | map way-1350493152 | courts: none
+10. pickleball-court-1144257464 | Mexico, MO | 39.15894,-91.89792 | map way-1144257464 | courts: none
+11. pickleball-court-589341179 | Mexico, MO | 39.15991,-91.8985 | map way-589341179 | courts: none
+12. pickleball-court-1448291312 | Osage Beach, MO | 38.14961,-92.5978 | map way-1448291312 | courts: none
+13. pickleball-court-1448291313 | Osage Beach, MO | 38.14967,-92.59789 | map way-1448291313 | courts: none
+14. pickleball-court-1217730503 | O’Fallon, MO | 38.83478,-90.72528 | map way-1217730503 | courts: none
+15. pickleball-court-1217730504 | O’Fallon, MO | 38.83477,-90.72518 | map way-1217730504 | courts: none
+16. pickleball-court-386240535 | Palmyra, MO | 39.80446,-91.53514 | map way-386240535 | courts: none
+17. pickleball-court-1389452055 | Parkville, MO | 39.2267,-94.72631 | map way-1389452055 | courts: none
+18. pickleball-court-914686226 | Pulaski County, MO | 37.87047,-92.25671 | map way-914686226 | courts: none
+19. pickleball-court-1206490652 | Saint Charles, MO | 38.7992,-90.52707 | map way-1206490652 | courts: none
+20. pickleball-court-1212166034 | Saint Charles, MO | 38.79593,-90.49963 | map way-1212166034 | courts: none
+21. pickleball-court-1190490824 | Saint Louis, MO | 38.65167,-90.37879 | map way-1190490824 | courts: none
+22. pickleball-court-1190490828 | Saint Louis, MO | 38.65009,-90.38137 | map way-1190490828 | courts: none
+23. pickleball-court-1190490830 | Saint Louis, MO | 38.6502,-90.38102 | map way-1190490830 | courts: none
+24. pickleball-court-1202675780 | Saint Louis, MO | 38.64297,-90.28561 | map way-1202675780 | courts: none
+25. pickleball-court-1206489989 | Saint Louis, MO | 38.64237,-90.28478 | map way-1206489989 | courts: none
+26. pickleball-court-1206489993 | Saint Louis, MO | 38.64239,-90.28519 | map way-1206489993 | courts: none
+27. pickleball-court-1208099169 | Saint Louis, MO | 38.72246,-90.28643 | map way-1208099169 | courts: none
+28. pickleball-court-1414516600 | Saint Louis, MO | 38.61858,-90.24248 | map way-1414516600 | courts: none
+29. pickleball-court-1206488991 | Saint Louis County, MO | 38.46541,-90.38213 | map way-1206488991 | courts: none
+30. pickleball-court-1434379411 | Saint Louis County, MO | 38.51116,-90.48834 | map way-1434379411 | courts: none
+31. pickleball-court-1434379412 | Saint Louis County, MO | 38.5113,-90.48823 | map way-1434379412 | courts: none
+32. pickleball-court-1247968296 | Springfield, MO | 37.12447,-93.28223 | map way-1247968296 | courts: none
+33. pickleball-court-1212160957 | Village of Four Seasons, MO | 38.18959,-92.69433 | map way-1212160957 | courts: none
+34. pickleball-court-1247952220 | West Plains, MO | 36.74154,-91.87946 | map way-1247952220 | courts: none
+35. pickleball-court-1381553584 | Wildwood, MO | 38.59566,-90.63395 | map way-1381553584 | courts: none
+36. pickleball-court-1381553585 | Wildwood, MO | 38.59566,-90.63412 | map way-1381553585 | courts: none
+37. pickleball-court-1359714711 | Lamar County, MS | 31.2855,-89.48235 | map way-1359714711 | courts: none
+38. pickleball-court-909449333 | Bigfork, MT | 48.0754,-114.11072 | map way-909449333 | courts: none
+39. pickleball-court-1453595869 | Billings, MT | 45.80768,-108.66072 | map way-1453595869 | courts: none
+40. pickleball-court-1453595870 | Billings, MT | 45.80761,-108.66063 | map way-1453595870 | courts: none
+41. pickleball-court-1179849812 | Missoula, MT | 46.84998,-114.02721 | map way-1179849812 | courts: none
+42. pickleball-court-1430404937 | Polson, MT | 47.68733,-114.1584 | map way-1430404937 | courts: none
+43. pickleball-court-1340465488 | Ravalli County, MT | 46.14058,-114.16383 | map way-1340465488 | courts: none
+44. 12-oaks-pickleball-courts-728415439 | , NC | 35.67091,-78.87949 | map way-728415439 | courts: none
+45. civitan-pickleball-courts-1197455704 | , NC | 36.12732,-80.0728 | map way-1197455704 | courts: none
+46. greater-wilson-rotary-park-pickleball-courts-1411555204 | , NC | 35.74851,-77.93181 | map way-1411555204 | courts: none
+47. lockwood-folly-pickleball-court-1124147239 | , NC | 33.93172,-78.22216 | map way-1124147239 | courts: none
+48. pickleball-courts-813219934 | , NC | 35.35059,-80.81097 | map way-813219934 | courts: none
+49. pickleball-courts-846099840 | , NC | 35.99328,-78.48186 | map way-846099840 | courts: none
+50. pickleball-courts-846099841 | , NC | 35.99315,-78.48198 | map way-846099841 | courts: none
+51. pickleball-court-1354309634 | Albemarle, NC | 35.38245,-80.30901 | map way-1354309634 | courts: none
+52. pickleball-court-1219894454 | Apex, NC | 35.68949,-78.93311 | map way-1219894454 | courts: none
+53. pickleball-court-426157085 | Apex, NC | 35.71988,-78.85635 | map way-426157085 | courts: none
+54. pickleball-court-1446638923 | Avery County, NC | 36.07444,-81.89402 | map way-1446638923 | courts: none
+55. pickleball-court-1151550885 | Balsam, NC | 35.42544,-83.08551 | map way-1151550885 | courts: none
+56. pickleball-court-1424152924 | Belmont, NC | 35.21492,-81.05707 | map way-1424152924 | courts: none
+57. pickleball-court-1412087440 | Boone, NC | 36.2046,-81.65367 | map way-1412087440 | courts: none
+58. pickleball-court-1412087441 | Boone, NC | 36.20465,-81.65359 | map way-1412087441 | courts: none
+59. pickleball-court-1314713960 | Bowman Bluff, NC | 35.30342,-82.56096 | map way-1314713960 | courts: none
+60. pickleball-court-1332873810 | Burlingame, NC | 35.10753,-82.98114 | map way-1332873810 | courts: none

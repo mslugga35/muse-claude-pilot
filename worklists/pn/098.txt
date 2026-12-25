@@ -1,0 +1,60 @@
+1. pickleball-court-588171605 | Village of Valley Stream, NY | 40.66971,-73.69943 | map way-588171605 | courts: none
+2. pickleball-court-1250395734 | Walpole, NY | 43.08818,-72.4305 | map way-1250395734 | courts: none
+3. pickleball-court-1368172115 | Westerly, NY | 41.32393,-71.83484 | map way-1368172115 | courts: none
+4. pickleball-court-1369361225 | Westerly, NY | 41.31703,-71.84466 | map way-1369361225 | courts: none
+5. pickleball-court-1318194011 | Ashland, OH | 38.47083,-82.64888 | map way-1318194011 | courts: none
+6. pickleball-court-1344685366 | Ashland County, OH | 40.98557,-82.19004 | map way-1344685366 | courts: none
+7. pickleball-court-1244779836 | Athens, OH | 39.33606,-82.07566 | map way-1244779836 | courts: none
+8. pickleball-court-1421207599 | Avon, OH | 41.4252,-81.99071 | map way-1421207599 | courts: none
+9. pickleball-court-1334103363 | Batavia, OH | 39.10229,-84.14936 | map way-1334103363 | courts: none
+10. pickleball-court-999305380 | Bay Village, OH | 41.47869,-81.88158 | map way-999305380 | courts: none
+11. pickleball-court-1314958961 | Bratenahl, OH | 41.54715,-81.61466 | map way-1314958961 | courts: none
+12. pickleball-court-35800797 | Butler County, OH | 39.35197,-84.37266 | map way-35800797 | courts: none
+13. pickleball-court-1087063099 | Canal Fulton, OH | 40.88528,-81.59507 | map way-1087063099 | courts: none
+14. pickleball-court-1094544414 | Cincinnati, OH | 39.18224,-84.43034 | map way-1094544414 | courts: none
+15. pickleball-court-1131304978 | Cincinnati, OH | 39.10268,-84.49657 | map way-1131304978 | courts: none
+16. pickleball-court-1131304981 | Cincinnati, OH | 39.10286,-84.49663 | map way-1131304981 | courts: none
+17. pickleball-court-1131304984 | Cincinnati, OH | 39.10297,-84.49645 | map way-1131304984 | courts: none
+18. pickleball-court-1131304985 | Cincinnati, OH | 39.10292,-84.49654 | map way-1131304985 | courts: none
+19. pickleball-court-1131304988 | Cincinnati, OH | 39.10321,-84.49599 | map way-1131304988 | courts: none
+20. pickleball-court-1131304999 | Cincinnati, OH | 39.10251,-84.49679 | map way-1131304999 | courts: none
+21. pickleball-court-1138100241 | Cincinnati, OH | 39.16589,-84.39611 | map way-1138100241 | courts: none
+22. pickleball-court-1138100242 | Cincinnati, OH | 39.16571,-84.39613 | map way-1138100242 | courts: none
+23. pickleball-court-1138131365 | Cincinnati, OH | 39.15458,-84.49074 | map way-1138131365 | courts: none
+24. pickleball-court-1138131366 | Cincinnati, OH | 39.15443,-84.49065 | map way-1138131366 | courts: none
+25. pickleball-court-756815063 | Cincinnati, OH | 39.11334,-84.60911 | map way-756815063 | courts: none
+26. pickleball-court-919619939 | Cincinnati, OH | 39.21658,-84.39006 | map way-919619939 | courts: none
+27. pickleball-court-1426754019 | Claridon, OH | 40.56686,-82.99393 | map way-1426754019 | courts: none
+28. pickleball-court-1151095495 | Columbiana, OH | 40.88977,-80.68756 | map way-1151095495 | courts: none
+29. pickleball-court-1361480594 | Columbus, OH | 40.00018,-83.07524 | map way-1361480594 | courts: none
+30. pickleball-court-1362987967 | Columbus, OH | 39.9583,-83.01261 | map way-1362987967 | courts: none
+31. pickleball-court-1365840606 | Columbus, OH | 39.97268,-83.03807 | map way-1365840606 | courts: none
+32. pickleball-court-1390239443 | Columbus, OH | 39.98663,-83.03472 | map way-1390239443 | courts: none
+33. pickleball-court-1432580426 | Columbus, OH | 40.09371,-82.86308 | map way-1432580426 | courts: none
+34. pickleball-court-1432580427 | Columbus, OH | 40.09338,-82.8632 | map way-1432580427 | courts: none
+35. pickleball-court-1067003613 | Cortland, OH | 41.32931,-80.71904 | map way-1067003613 | courts: none
+36. pickleball-court-1275452819 | Cuyahoga Falls, OH | 41.1426,-81.55552 | map way-1275452819 | courts: none
+37. pickleball-court-1336995753 | Cuyahoga Falls, OH | 41.17753,-81.52675 | map way-1336995753 | courts: none
+38. pickleball-court-1348318180 | Cuyahoga Falls, OH | 41.12477,-81.47335 | map way-1348318180 | courts: none
+39. pickleball-court-1061542788 | Delaware County, OH | 40.16721,-82.94523 | map way-1061542788 | courts: none
+40. pickleball-court-1450145302 | Delaware County, OH | 40.21823,-83.09764 | map way-1450145302 | courts: none
+41. pickleball-court-1374701899 | Elyria, OH | 41.40865,-82.08321 | map way-1374701899 | courts: none
+42. pickleball-court-1374701900 | Elyria, OH | 41.40849,-82.08317 | map way-1374701900 | courts: none
+43. pickleball-court-52300854 | Fairfield, OH | 39.31035,-84.50493 | map way-52300854 | courts: none
+44. pickleball-court-57772060 | Forestville, OH | 39.08106,-84.3461 | map way-57772060 | courts: none
+45. pickleball-court-57772068 | Forestville, OH | 39.08088,-84.3461 | map way-57772068 | courts: none
+46. pickleball-court-10787280079 | Gallipolis, OH | 38.85242,-82.14567 | map node-10787280079 | courts: none
+47. pickleball-court-1094544415 | Golf Manor, OH | 39.18214,-84.43031 | map way-1094544415 | courts: none
+48. pickleball-court-1246163421 | Grove City, OH | 39.88848,-83.10307 | map way-1246163421 | courts: none
+49. pickleball-court-1138114286 | Hamilton County, OH | 39.16919,-84.40146 | map way-1138114286 | courts: none
+50. pickleball-court-1312715479 | Hamilton County, OH | 39.16913,-84.40072 | map way-1312715479 | courts: none
+51. pickleball-court-1380166048 | Hamilton County, OH | 39.16667,-84.59136 | map way-1380166048 | courts: none
+52. pickleball-court-61257080 | Huber Heights, OH | 39.8498,-84.13037 | map way-61257080 | courts: none
+53. pickleball-court-860196696 | Huntington, OH | 38.40632,-82.43416 | map way-860196696 | courts: none
+54. pickleball-court-723168530 | Independence, OH | 41.37698,-81.64512 | map way-723168530 | courts: none
+55. pickleball-court-1162664962 | Lakeside, OH | 41.54039,-82.74534 | map way-1162664962 | courts: none
+56. pickleball-court-1302535345 | Lancaster, OH | 39.72705,-82.63925 | map way-1302535345 | courts: none
+57. pickleball-court-1317279734 | Lancaster, OH | 39.70593,-82.62094 | map way-1317279734 | courts: none
+58. pickleball-court-1317279735 | Lancaster, OH | 39.70596,-82.62107 | map way-1317279735 | courts: none
+59. pickleball-court-1317279736 | Lancaster, OH | 39.7061,-82.62087 | map way-1317279736 | courts: none
+60. pickleball-court-1317279737 | Lancaster, OH | 39.70613,-82.621 | map way-1317279737 | courts: none

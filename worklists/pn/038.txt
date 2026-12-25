@@ -1,0 +1,60 @@
+1. pickleball-court-1178003730 | Brunswick County, NC | 33.95561,-78.02419 | map way-1178003730 | courts: 4
+2. pickleball-court-1356639665 | Brunswick County, NC | 33.91225,-78.468 | map way-1356639665 | courts: 2
+3. pickleball-court-1442978600 | Brunswick County, NC | 33.99469,-78.25914 | map way-1442978600 | courts: 2
+4. pickleball-court-984549882 | Brunswick County, NC | 34.27116,-78.08241 | map way-984549882 | courts: 4
+5. pickleball-court-1277944092 | Carolina Shores, NC | 33.91808,-78.5636 | map way-1277944092 | courts: 2
+6. pickleball-court-1447176560 | Chapel Hill, NC | 35.92182,-79.00754 | map way-1447176560 | courts: 3
+7. pickleball-court-1059941444 | Charlotte, NC | 35.21329,-80.83838 | map way-1059941444 | courts: 2
+8. pickleball-court-1072417627 | Charlotte, NC | 35.32947,-80.80197 | map way-1072417627 | courts: 2
+9. pickleball-court-1253802335 | Charlotte, NC | 35.18491,-80.87927 | map way-1253802335 | courts: 4
+10. pickleball-court-1268208611 | Charlotte, NC | 35.19455,-80.84393 | map way-1268208611 | courts: 6
+11. pickleball-court-1268214456 | Charlotte, NC | 35.12955,-80.86356 | map way-1268214456 | courts: 2
+12. pickleball-court-1287162581 | Charlotte, NC | 35.24047,-80.88385 | map way-1287162581 | courts: 2
+13. pickleball-court-1304017034 | Charlotte, NC | 35.14716,-80.83765 | map way-1304017034 | courts: 2
+14. pickleball-court-1327291391 | Charlotte, NC | 35.33947,-80.97295 | map way-1327291391 | courts: 4
+15. pickleball-court-1375346653 | Charlotte, NC | 35.24407,-80.87153 | map way-1375346653 | courts: 6
+16. pickleball-court-1418531731 | Charlotte, NC | 35.13395,-80.86528 | map way-1418531731 | courts: 3
+17. pickleball-court-1421259797 | Charlotte, NC | 35.34056,-80.78162 | map way-1421259797 | courts: 2
+18. pickleball-court-1457370660 | Cherokee Woods, NC | 36.10892,-81.77019 | map way-1457370660 | courts: 3
+19. pickleball-court-1162054458 | Corolla, NC | 36.36304,-75.82555 | map way-1162054458 | courts: 2
+20. pickleball-court-1162392223 | Corolla, NC | 36.37246,-75.82644 | map way-1162392223 | courts: 2
+21. pickleball-court-1196353143 | Corolla, NC | 36.38589,-75.83123 | map way-1196353143 | courts: 2
+22. pickleball-court-1331113990 | Corolla, NC | 36.28041,-75.79986 | map way-1331113990 | courts: 2
+23. pickleball-court-1086566459 | Craven County, NC | 35.07229,-76.97093 | map way-1086566459 | courts: 2
+24. pickleball-court-1420879391 | Danville, NC | 36.55175,-79.45805 | map way-1420879391 | courts: 4
+25. pickleball-court-1314017875 | Davidson, NC | 35.50408,-80.86823 | map way-1314017875 | courts: 6
+26. pickleball-court-1414377838 | Davidson County, NC | 35.60962,-80.2188 | map way-1414377838 | courts: 2
+27. pickleball-court-1240795571 | Duck, NC | 36.22408,-75.7721 | map way-1240795571 | courts: 2
+28. pickleball-court-1431225599 | Durham, NC | 35.93737,-78.98799 | map way-1431225599 | courts: 6
+29. pickleball-court-1454540684 | Durham, NC | 36.00756,-78.91649 | map way-1454540684 | courts: 6
+30. pickleball-court-918336252 | Durham, NC | 35.9305,-78.78828 | map way-918336252 | courts: 3
+31. pickleball-court-13293579122 | Fort Mill, NC | 35.0575,-80.92975 | map node-13293579122 | courts: 6
+32. pickleball-court-13293579126 | Fort Mill, NC | 35.05793,-80.92985 | map node-13293579126 | courts: 2
+33. pickleball-court-1436086630 | Fuquay-Varina, NC | 35.55569,-78.76569 | map way-1436086630 | courts: 4
+34. pickleball-court-1159084406 | Greensboro, NC | 36.08054,-79.86813 | map way-1159084406 | courts: 2
+35. pickleball-court-1159084410 | Greensboro, NC | 36.08038,-79.86796 | map way-1159084410 | courts: 2
+36. pickleball-court-1309926336 | Huntersville, NC | 35.41223,-80.84455 | map way-1309926336 | courts: 6
+37. pickleball-court-1443781594 | Huntersville, NC | 35.43379,-80.82441 | map way-1443781594 | courts: 4
+38. pickleball-court-921405966 | Jackson County, NC | 35.12209,-83.05625 | map way-921405966 | courts: 3
+39. pickleball-court-1356436319 | Kinston, NC | 35.27742,-77.60104 | map way-1356436319 | courts: 4
+40. pickleball-court-1447184059 | Leland, NC | 34.21012,-78.01374 | map way-1447184059 | courts: 2
+41. pickleball-court-894079893 | Leland, NC | 34.16928,-78.01798 | map way-894079893 | courts: 2
+42. pickleball-court-894079895 | Leland, NC | 34.16935,-78.01781 | map way-894079895 | courts: 3
+43. pickleball-court-1314701951 | Lincoln County, NC | 35.44688,-81.0281 | map way-1314701951 | courts: 4
+44. pickleball-court-1264582858 | Linville, NC | 36.06545,-81.8717 | map way-1264582858 | courts: 5
+45. pickleball-court-1118409615 | Macon County, NC | 35.06756,-83.18066 | map way-1118409615 | courts: 2
+46. pickleball-court-1447183938 | Macon County, NC | 35.15333,-83.45772 | map way-1447183938 | courts: 4
+47. pickleball-court-1455085863 | Macon County, NC | 35.09199,-83.14998 | map way-1455085863 | courts: 4
+48. pickleball-court-1412350112 | Mars Hill, NC | 35.81987,-82.55844 | map way-1412350112 | courts: 2
+49. pickleball-court-1429872558 | Mecklenburg County, NC | 35.08218,-81.03175 | map way-1429872558 | courts: 2
+50. pickleball-court-1377818630 | Mills River, NC | 35.42967,-82.5806 | map way-1377818630 | courts: 2
+51. pickleball-court-1322000963 | Mint Hill, NC | 35.17802,-80.63318 | map way-1322000963 | courts: 2
+52. pickleball-court-1301404464 | Mooresville, NC | 35.58133,-80.8084 | map way-1301404464 | courts: 8
+53. pickleball-court-1420989325 | Mooresville, NC | 35.59875,-80.85539 | map way-1420989325 | courts: 3
+54. pickleball-court-617281556 | Mooresville, NC | 35.5989,-80.85554 | map way-617281556 | courts: 3
+55. pickleball-court-1339382232 | Mount Airy, NC | 36.50344,-80.60184 | map way-1339382232 | courts: 6
+56. pickleball-court-1442978611 | New Bern, NC | 35.11123,-77.08612 | map way-1442978611 | courts: 6
+57. pickleball-court-1356803344 | New Hanover County, NC | 34.11564,-77.90566 | map way-1356803344 | courts: 6
+58. pickleball-court-1356803495 | New Hanover County, NC | 34.1357,-77.91357 | map way-1356803495 | courts: 6
+59. pickleball-court-1447176248 | New Hanover County, NC | 34.29553,-77.77074 | map way-1447176248 | courts: 2
+60. pickleball-court-1442978586 | Oak Island, NC | 33.91236,-78.11645 | map way-1442978586 | courts: 6

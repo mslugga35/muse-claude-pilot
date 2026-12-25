@@ -1,0 +1,60 @@
+1. pickleball-court-1447178907 | Upper Gwynedd Township, PA | 40.21046,-75.28515 | map way-1447178907 | courts: 6
+2. pickleball-court-1418169573 | Upper Moreland Township, PA | 40.15885,-75.07976 | map way-1418169573 | courts: 6
+3. pickleball-court-1301266055 | Upper Saucon, PA | 40.53649,-75.42716 | map way-1301266055 | courts: 3
+4. pickleball-court-1443792985 | Upper Saucon, PA | 40.54814,-75.3848 | map way-1443792985 | courts: 6
+5. pickleball-court-1443792996 | Upper Saucon, PA | 40.5472,-75.38419 | map way-1443792996 | courts: 5
+6. pickleball-court-613654484 | Warwick Township, PA | 40.25731,-75.10532 | map way-613654484 | courts: 5
+7. pickleball-court-1329720291 | West Brandywine Township, PA | 40.01466,-75.79535 | map way-1329720291 | courts: 2
+8. pickleball-court-1265695899 | West Goshen Township, PA | 39.98996,-75.61585 | map way-1265695899 | courts: 4
+9. pickleball-court-1275722834 | West Lampeter Township, PA | 40.01438,-76.30126 | map way-1275722834 | courts: 2
+10. pickleball-court-1275722836 | West Lampeter Township, PA | 40.01421,-76.30125 | map way-1275722836 | courts: 4
+11. pickleball-court-1432293494 | Whitemarsh Township, PA | 40.1397,-75.23735 | map way-1432293494 | courts: 2
+12. pickleball-court-1264080730 | York, PA | 39.9549,-76.713 | map way-1264080730 | courts: 4
+13. pickleball-court-1264080732 | York, PA | 39.95495,-76.71277 | map way-1264080732 | courts: 4
+14. pickleball-court-1314279019 | York, PA | 39.9527,-76.70447 | map way-1314279019 | courts: 2
+15. pickleball-court-1382633564 | Charlestown, RI | 41.37269,-71.66556 | map way-1382633564 | courts: 6
+16. pickleball-court-1218929837 | Narragansett, RI | 41.41078,-71.47022 | map way-1218929837 | courts: 2
+17. pickleball-court-1426068741 | Narragansett, RI | 41.38909,-71.48586 | map way-1426068741 | courts: 4
+18. pickleball-court-1427362314 | Narragansett, RI | 41.39913,-71.47653 | map way-1427362314 | courts: 4
+19. pickleball-court-1429373048 | Narragansett, RI | 41.43385,-71.47396 | map way-1429373048 | courts: 2
+20. pickleball-court-1442851345 | Narragansett, RI | 41.48485,-71.43001 | map way-1442851345 | courts: 2
+21. pickleball-court-1444721790 | Narragansett, RI | 41.47339,-71.42768 | map way-1444721790 | courts: 4
+22. pickleball-court-1444766720 | Narragansett, RI | 41.48947,-71.43901 | map way-1444766720 | courts: 4
+23. pickleball-court-1326333395 | Newport, RI | 41.49968,-71.31906 | map way-1326333395 | courts: 2
+24. pickleball-court-1396052753 | South Kingstown, RI | 41.48817,-71.56748 | map way-1396052753 | courts: 6
+25. pickleball-court-1408635979 | South Kingstown, RI | 41.48294,-71.53843 | map way-1408635979 | courts: 6
+26. pickleball-court-1408635981 | South Kingstown, RI | 41.48297,-71.53863 | map way-1408635981 | courts: 2
+27. pickleball-court-1432486067 | South Kingstown, RI | 41.46012,-71.52198 | map way-1432486067 | courts: 3
+28. pickleball-court-1432486618 | South Kingstown, RI | 41.44739,-71.48982 | map way-1432486618 | courts: 3
+29. pickleball-court-1432486621 | South Kingstown, RI | 41.44725,-71.48953 | map way-1432486621 | courts: 3
+30. pickleball-court-1446609237 | Warwick, RI | 41.68172,-71.4762 | map way-1446609237 | courts: 2
+31. pickleball-court-1366335013 | Westerly, RI | 41.33404,-71.75955 | map way-1366335013 | courts: 2
+32. pickleball-court-1366672408 | Westerly, RI | 41.34154,-71.78031 | map way-1366672408 | courts: 2
+33. pickleball-court-1080861095 | Aiken, SC | 33.56812,-81.73105 | map way-1080861095 | courts: 4
+34. pickleball-court-1192493306 | Aiken, SC | 33.488,-81.74171 | map way-1192493306 | courts: 4
+35. pickleball-court-223026574 | Anderson, SC | 34.54277,-82.68236 | map way-223026574 | courts: 8
+36. pickleball-court-1180906073 | Beaufort County, SC | 32.32854,-80.85143 | map way-1180906073 | courts: 4
+37. pickleball-court-1198214843 | Beaufort County, SC | 32.28087,-80.88228 | map way-1198214843 | courts: 4
+38. pickleball-court-1240711014 | Beaufort County, SC | 32.27805,-80.97254 | map way-1240711014 | courts: 3
+39. pickleball-court-1240711015 | Beaufort County, SC | 32.27808,-80.97245 | map way-1240711015 | courts: 3
+40. pickleball-court-1264369611 | Beaufort County, SC | 32.22787,-80.85239 | map way-1264369611 | courts: 2
+41. pickleball-court-1206695131 | Bluffton, SC | 32.25769,-80.95337 | map way-1206695131 | courts: 3
+42. pickleball-court-1447175240 | Chesterfield, SC | 34.73311,-80.05558 | map way-1447175240 | courts: 6
+43. pickleball-court-1113489463 | Gantt, SC | 34.80184,-82.40115 | map way-1113489463 | courts: 2
+44. pickleball-court-44807795 | Greenville, SC | 34.82974,-82.351 | map way-44807795 | courts: 10
+45. pickleball-court-70130390 | Greenville, SC | 34.8661,-82.37514 | map way-70130390 | courts: 7
+46. pickleball-court-1158571462 | Greer, SC | 34.90304,-82.24101 | map way-1158571462 | courts: 4
+47. pickleball-court-1315729077 | Hardeeville, SC | 32.30937,-80.95413 | map way-1315729077 | courts: 11
+48. pickleball-court-1356275326 | Hardeeville, SC | 32.28577,-81.01319 | map way-1356275326 | courts: 2
+49. pickleball-court-694681395 | Hilton Head Island, SC | 32.11458,-80.82594 | map way-694681395 | courts: 10
+50. pickleball-court-1321825265 | Indian Hills, SC | 34.70426,-82.92025 | map way-1321825265 | courts: 3
+51. pickleball-court-1206698379 | Little River, SC | 33.87328,-78.65947 | map way-1206698379 | courts: 2
+52. pickleball-court-1356852711 | North Myrtle Beach, SC | 33.81828,-78.69705 | map way-1356852711 | courts: 4
+53. pickleball-court-1339396607 | Walhalla, SC | 34.76941,-83.07961 | map way-1339396607 | courts: 3
+54. pickleball-court-1221444358 | Aberdeen, SD | 45.48704,-98.4706 | map way-1221444358 | courts: 2
+55. pickleball-court-1223298686 | Hot Springs, SD | 43.42578,-103.47583 | map way-1223298686 | courts: 2
+56. pickleball-court-1453130650 | Huron, SD | 44.34665,-98.20983 | map way-1453130650 | courts: 6
+57. pickleball-court-1223295627 | Rapid City, SD | 44.06945,-103.23362 | map way-1223295627 | courts: 2
+58. pickleball-court-1290593200 | Rapid City, SD | 44.07798,-103.26753 | map way-1290593200 | courts: 6
+59. pickleball-court-1456183285 | Sioux Falls, SD | 43.50639,-96.68568 | map way-1456183285 | courts: 5
+60. pickleball-court-1456183286 | Sioux Falls, SD | 43.5064,-96.68578 | map way-1456183286 | courts: 3

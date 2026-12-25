@@ -1,0 +1,60 @@
+1. pickleball-court-1255470826 | Temecula, CA | 33.48894,-117.11699 | map way-1255470826 | courts: 2
+2. pickleball-court-1213979772 | Temescal Valley, CA | 33.76787,-117.45711 | map way-1213979772 | courts: 6
+3. pickleball-court-843273019 | Temescal Valley, CA | 33.7625,-117.5052 | map way-843273019 | courts: 3
+4. pickleball-court-1138174968 | Thousand Oaks, CA | 34.23488,-118.84474 | map way-1138174968 | courts: 4
+5. pickleball-court-1153088481 | Thousand Oaks, CA | 34.17157,-118.97027 | map way-1153088481 | courts: 2
+6. pickleball-court-1412413039 | Thousand Oaks, CA | 34.19101,-118.84945 | map way-1412413039 | courts: 2
+7. pickleball-court-1250150203 | Tijuana, CA | 32.51466,-116.98912 | map way-1250150203 | courts: 3
+8. pickleball-court-1414662782 | Tuolumne County, CA | 37.85351,-120.21983 | map way-1414662782 | courts: 6
+9. pickleball-court-1154353980 | Tustin, CA | 33.71542,-117.82682 | map way-1154353980 | courts: 2
+10. pickleball-court-1424477283 | Tustin, CA | 33.70854,-117.82046 | map way-1424477283 | courts: 4
+11. pickleball-court-1424477284 | Tustin, CA | 33.70867,-117.82034 | map way-1424477284 | courts: 4
+12. pickleball-court-444172196 | Tustin, CA | 33.72567,-117.82926 | map way-444172196 | courts: 7
+13. pickleball-court-444172201 | Tustin, CA | 33.72582,-117.82916 | map way-444172201 | courts: 2
+14. pickleball-court-1414801469 | Ventura County, CA | 34.13476,-118.8855 | map way-1414801469 | courts: 3
+15. pickleball-court-1259491194 | Visalia, CA | 36.32429,-119.39164 | map way-1259491194 | courts: 8
+16. pickleball-court-1101878989 | Watsonville, CA | 36.94434,-121.79249 | map way-1101878989 | courts: 2
+17. pickleball-court-1413621405 | Windsor, CA | 38.51352,-122.78676 | map way-1413621405 | courts: 4
+18. pickleball-court-1074611586 | Woodland, CA | 38.66722,-121.77577 | map way-1074611586 | courts: 9
+19. pickleball-court-1074611587 | Woodland, CA | 38.66722,-121.77568 | map way-1074611587 | courts: 6
+20. pickleball-court-1427222585 | Yountville, CA | 38.40242,-122.35334 | map way-1427222585 | courts: 3
+21. pickleball-court-1414187209 | Yucaipa, CA | 34.04166,-117.09964 | map way-1414187209 | courts: 5
+22. pickleball-court-1414187320 | Yucaipa, CA | 34.00987,-117.05826 | map way-1414187320 | courts: 2
+23. pickleball-court-1414964843 | Yucca Valley, CA | 34.11346,-116.42541 | map way-1414964843 | courts: 2
+24. pickleball-court-1418358064 | Yucca Valley, CA | 34.11301,-116.44978 | map way-1418358064 | courts: 4
+25. pickleball-court-1333149605 | Yuma, CA | 32.7115,-114.65361 | map way-1333149605 | courts: 2
+26. pickleball-court-1354310671 | Arvada, CO | 39.85384,-105.16486 | map way-1354310671 | courts: 2
+27. pickleball-court-1427760504 | Aurora, CO | 39.62248,-104.70184 | map way-1427760504 | courts: 2
+28. pickleball-court-1427963253 | Aurora, CO | 39.69186,-104.77666 | map way-1427963253 | courts: 4
+29. pickleball-court-1446366579 | Aurora, CO | 39.5652,-104.71995 | map way-1446366579 | courts: 6
+30. pickleball-court-1042736746 | Berthoud, CO | 40.33817,-105.08629 | map way-1042736746 | courts: 2
+31. pickleball-court-551099303 | Broomfield, CO | 39.89463,-105.1426 | map way-551099303 | courts: 4
+32. pickleball-court-1126854687 | Castle Rock, CO | 39.3966,-104.88435 | map way-1126854687 | courts: 5
+33. pickleball-court-1077540221 | Colorado Springs, CO | 38.84424,-104.82915 | map way-1077540221 | courts: 9
+34. pickleball-court-1077540227 | Colorado Springs, CO | 38.84445,-104.82908 | map way-1077540227 | courts: 6
+35. pickleball-court-852229401 | Colorado Springs, CO | 38.93082,-104.6644 | map way-852229401 | courts: 8
+36. pickleball-court-1349691858 | Cortez, CO | 37.35127,-108.57375 | map way-1349691858 | courts: 6
+37. pickleball-court-1315828256 | Denver, CO | 39.65959,-104.93897 | map way-1315828256 | courts: 4
+38. pickleball-court-1126798941 | Douglas County, CO | 39.55946,-104.91503 | map way-1126798941 | courts: 4
+39. pickleball-court-1317025307 | Erie, CO | 40.03777,-105.05426 | map way-1317025307 | courts: 4
+40. pickleball-court-1317025310 | Erie, CO | 40.03777,-105.05395 | map way-1317025310 | courts: 3
+41. pickleball-court-940895214 | Fort Collins, CO | 40.53144,-105.08592 | map way-940895214 | courts: 8
+42. pickleball-court-941045663 | Fort Collins, CO | 40.50963,-105.014 | map way-941045663 | courts: 4
+43. pickleball-court-941051547 | Fort Collins, CO | 40.58534,-105.10424 | map way-941051547 | courts: 4
+44. pickleball-court-941140054 | Fort Collins, CO | 40.50644,-105.06056 | map way-941140054 | courts: 3
+45. pickleball-court-941143558 | Fort Collins, CO | 40.60461,-105.08652 | map way-941143558 | courts: 2
+46. pickleball-court-941148450 | Fort Collins, CO | 40.54353,-105.10623 | map way-941148450 | courts: 2
+47. pickleball-court-1266800083 | Grand Junction, CO | 39.07534,-108.54876 | map way-1266800083 | courts: 4
+48. pickleball-court-1266800087 | Grand Junction, CO | 39.07482,-108.54796 | map way-1266800087 | courts: 4
+49. pickleball-court-1301636984 | Grand Junction, CO | 39.11253,-108.6171 | map way-1301636984 | courts: 2
+50. pickleball-court-1194850997 | Greenwood Village, CO | 39.61087,-104.90795 | map way-1194850997 | courts: 2
+51. pickleball-court-1166298537 | Gypsum, CO | 39.6297,-106.9544 | map way-1166298537 | courts: 4
+52. pickleball-court-1166298538 | Gypsum, CO | 39.62969,-106.95429 | map way-1166298538 | courts: 2
+53. pickleball-court-1166298539 | Gypsum, CO | 39.62968,-106.95419 | map way-1166298539 | courts: 2
+54. pickleball-court-1359713244 | Jefferson County, CO | 39.60556,-105.0757 | map way-1359713244 | courts: 10
+55. pickleball-court-368339806 | Lakewood, CO | 39.69105,-105.1478 | map way-368339806 | courts: 2
+56. pickleball-court-813717676 | Lakewood, CO | 39.74252,-105.09458 | map way-813717676 | courts: 4
+57. pickleball-court-1446550396 | Larkspur, CO | 39.259,-104.89383 | map way-1446550396 | courts: 4
+58. pickleball-court-940877934 | Loveland, CO | 40.39717,-105.0645 | map way-940877934 | courts: 4
+59. pickleball-court-940891721 | Loveland, CO | 40.39327,-105.08939 | map way-940891721 | courts: 3
+60. pickleball-court-940894333 | Loveland, CO | 40.41976,-105.12565 | map way-940894333 | courts: 2

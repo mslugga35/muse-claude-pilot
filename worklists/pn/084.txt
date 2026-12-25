@@ -1,0 +1,60 @@
+1. pickleball-court-1383916894 | Wareham, MA | 41.74374,-70.65869 | map way-1383916894 | courts: none
+2. pickleball-court-1266607732 | Wellesley, MA | 42.29968,-71.26038 | map way-1266607732 | courts: none
+3. pickleball-court-1266607733 | Wellesley, MA | 42.29958,-71.2604 | map way-1266607733 | courts: none
+4. pickleball-court-1266607734 | Wellesley, MA | 42.29962,-71.26074 | map way-1266607734 | courts: none
+5. pickleball-court-1266607735 | Wellesley, MA | 42.29972,-71.26071 | map way-1266607735 | courts: none
+6. pickleball-court-171481394 | Wellfleet, MA | 41.9297,-70.05365 | map way-171481394 | courts: none
+7. pickleball-court-1144155483 | West Newbury, MA | 42.78156,-71.01434 | map way-1144155483 | courts: none
+8. pickleball-court-1225472451 | Westfield, MA | 42.12724,-72.762 | map way-1225472451 | courts: none
+9. pickleball-court-1255711546 | Worcester, MA | 42.27442,-71.86397 | map way-1255711546 | courts: none
+10. pickleball-court-1255711547 | Worcester, MA | 42.27432,-71.86394 | map way-1255711547 | courts: none
+11. pickleball-court-1275449043 | Yarmouth, MA | 41.66338,-70.23992 | map way-1275449043 | courts: none
+12. pickleball-court-1277838629 | Yarmouth, MA | 41.68515,-70.18642 | map way-1277838629 | courts: none
+13. owen-brown-pickleball-courts-879044329 | , MD | 39.18774,-76.84134 | map way-879044329 | courts: none
+14. pickleball-court-1271604257 | Aberdeen, MD | 39.52696,-76.14038 | map way-1271604257 | courts: none
+15. pickleball-court-1328917047 | Arbutus, MD | 39.25776,-76.69459 | map way-1328917047 | courts: none
+16. pickleball-court-250396641 | Arlington, MD | 38.9212,-77.12538 | map way-250396641 | courts: none
+17. pickleball-court-1420662039 | Arlington County, MD | 38.89274,-77.0747 | map way-1420662039 | courts: none
+18. pickleball-court-1304010366 | Ashburn, MD | 39.06832,-77.48066 | map way-1304010366 | courts: none
+19. pickleball-court-978175310 | Aspen Hill, MD | 39.08516,-77.05937 | map way-978175310 | courts: none
+20. pickleball-court-574961394 | Baltimore, MD | 39.26932,-76.60906 | map way-574961394 | courts: none
+21. pickleball-court-1208124497 | Baltimore County, MD | 39.37077,-76.35445 | map way-1208124497 | courts: none
+22. pickleball-court-1417963512 | Baltimore County, MD | 39.37326,-76.62833 | map way-1417963512 | courts: none
+23. pickleball-court-550166863 | Berlin, MD | 38.32101,-75.21519 | map way-550166863 | courts: none
+24. pickleball-court-1356800537 | Bethesda, MD | 39.01098,-77.15274 | map way-1356800537 | courts: none
+25. pickleball-court-1356800538 | Bethesda, MD | 39.01107,-77.15268 | map way-1356800538 | courts: none
+26. pickleball-court-1356800539 | Bethesda, MD | 39.01127,-77.15232 | map way-1356800539 | courts: none
+27. pickleball-court-1356800677 | Bethesda, MD | 39.0132,-77.15086 | map way-1356800677 | courts: none
+28. pickleball-court-1356800678 | Bethesda, MD | 39.01322,-77.15076 | map way-1356800678 | courts: none
+29. pickleball-court-1449553890 | Bethesda, MD | 38.97898,-77.10287 | map way-1449553890 | courts: none
+30. pickleball-court-1070750276 | Bozman, MD | 38.74565,-76.27451 | map way-1070750276 | courts: none
+31. pickleball-court-1436609687 | Cape Saint Claire, MD | 39.03877,-76.44331 | map way-1436609687 | courts: none
+32. pickleball-court-120711653 | Catonsville, MD | 39.26899,-76.732 | map way-120711653 | courts: none
+33. pickleball-court-12100723319 | Cockeysville, MD | 39.45794,-76.66753 | map node-12100723319 | courts: none
+34. pickleball-court-13106017950 | Crownsville, MD | 39.02988,-76.59449 | map node-13106017950 | courts: none
+35. pickleball-court-1335280127 | Fairland, MD | 39.05055,-76.96055 | map way-1335280127 | courts: none
+36. pickleball-court-285154123 | Glen Burnie, MD | 39.09684,-76.59123 | map way-285154123 | courts: none
+37. pickleball-court-232849028 | Groveton, MD | 38.77342,-77.07467 | map way-232849028 | courts: none
+38. pickleball-court-1421455398 | Herald Harbor, MD | 39.05408,-76.56881 | map way-1421455398 | courts: none
+39. pickleball-court-1421455399 | Herald Harbor, MD | 39.05392,-76.56878 | map way-1421455399 | courts: none
+40. pickleball-court-112940302 | Howard County, MD | 39.2959,-76.88747 | map way-112940302 | courts: none
+41. pickleball-court-1270734262 | Huntington, MD | 38.78929,-77.06026 | map way-1270734262 | courts: none
+42. pickleball-court-1432683167 | Indian Acres, MD | 39.38658,-75.91577 | map way-1432683167 | courts: none
+43. pickleball-court-1326813188 | Lansdowne, MD | 39.09054,-77.48332 | map way-1326813188 | courts: none
+44. pickleball-court-13126321461 | Montgomery County, MD | 39.22271,-77.3011 | map node-13126321461 | courts: none
+45. pickleball-court-1219121899 | Mount Airy, MD | 39.38118,-77.15605 | map way-1219121899 | courts: none
+46. pickleball-court-978823810 | North Bethesda, MD | 39.05415,-77.14189 | map way-978823810 | courts: none
+47. pickleball-court-1430923650 | Parkville, MD | 39.38507,-76.5705 | map way-1430923650 | courts: none
+48. pickleball-court-1056779376 | Perry Hall, MD | 39.40578,-76.48837 | map way-1056779376 | courts: none
+49. pickleball-court-1206226868 | Pikesville, MD | 39.35933,-76.72723 | map way-1206226868 | courts: none
+50. pickleball-court-1206226869 | Pikesville, MD | 39.35936,-76.72711 | map way-1206226869 | courts: none
+51. pickleball-court-1445305942 | Pikesville, MD | 39.38931,-76.7275 | map way-1445305942 | courts: none
+52. pickleball-court-1445305943 | Pikesville, MD | 39.38917,-76.72741 | map way-1445305943 | courts: none
+53. pickleball-court-1008653771 | Riderwood, MD | 39.41097,-76.65094 | map way-1008653771 | courts: none
+54. pickleball-court-978823811 | Rockville, MD | 39.05407,-77.14188 | map way-978823811 | courts: none
+55. pickleball-court-719547861 | Salisbury, MD | 38.33918,-75.59738 | map way-719547861 | courts: none
+56. pickleball-court-1427330295 | Silver Spring, MD | 39.08501,-77.05944 | map way-1427330295 | courts: none
+57. pickleball-court-1383918007 | Solomons, MD | 38.33896,-76.45411 | map way-1383918007 | courts: none
+58. pickleball-court-1218552803 | Towson, MD | 39.41081,-76.72152 | map way-1218552803 | courts: none
+59. pickleball-court-1285649326 | Towson, MD | 39.42369,-76.58831 | map way-1285649326 | courts: none
+60. pickleball-court-1285649327 | Towson, MD | 39.42479,-76.58482 | map way-1285649327 | courts: none

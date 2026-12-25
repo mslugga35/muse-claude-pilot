@@ -1,0 +1,60 @@
+1. pickleball-court-1419928536 | Houston, TX | 29.76731,-95.56101 | map way-1419928536 | courts: 2
+2. pickleball-court-752870770 | Houston, TX | 29.79464,-95.43684 | map way-752870770 | courts: 2
+3. pickleball-court-768705439 | Houston, TX | 29.82357,-95.61338 | map way-768705439 | courts: 2
+4. pickleball-court-1442512716 | Hurst, TX | 32.82031,-97.17639 | map way-1442512716 | courts: 7
+5. pickleball-court-1442513628 | Irving, TX | 32.86552,-96.95748 | map way-1442513628 | courts: 4
+6. pickleball-court-1333177154 | Jasper, TX | 30.93272,-93.99852 | map way-1333177154 | courts: 2
+7. pickleball-court-1333177156 | Jasper, TX | 30.93288,-93.99837 | map way-1333177156 | courts: 2
+8. pickleball-court-1417022477 | Jonestown, TX | 30.46317,-97.9563 | map way-1417022477 | courts: 10
+9. pickleball-court-1333173410 | Katy, TX | 29.78337,-95.81822 | map way-1333173410 | courts: 2
+10. pickleball-court-1441927185 | Keller, TX | 32.96626,-97.19749 | map way-1441927185 | courts: 2
+11. pickleball-court-604098416 | Keller, TX | 32.92542,-97.24819 | map way-604098416 | courts: 4
+12. pickleball-court-1442743230 | Kendall County, TX | 29.83897,-98.60986 | map way-1442743230 | courts: 4
+13. pickleball-court-1442743231 | Kendall County, TX | 29.83897,-98.60996 | map way-1442743231 | courts: 2
+14. pickleball-court-1414279240 | Kerr County, TX | 30.06197,-99.36539 | map way-1414279240 | courts: 3
+15. pickleball-court-1414284846 | Kerr County, TX | 30.06244,-99.39559 | map way-1414284846 | courts: 3
+16. pickleball-court-1414284848 | Kerr County, TX | 30.06251,-99.39547 | map way-1414284848 | courts: 2
+17. pickleball-court-1294994095 | Kyle, TX | 29.99913,-97.90025 | map way-1294994095 | courts: 2
+18. pickleball-court-1410604403 | Kyle, TX | 30.02457,-97.88952 | map way-1410604403 | courts: 2
+19. pickleball-court-1417022492 | Lago Vista, TX | 30.46036,-97.96405 | map way-1417022492 | courts: 3
+20. pickleball-court-1177733302 | Lakeway, TX | 30.36645,-97.97461 | map way-1177733302 | courts: 3
+21. pickleball-court-1348159269 | Laredo, TX | 27.53047,-99.5176 | map way-1348159269 | courts: 2
+22. pickleball-court-1348159271 | Laredo, TX | 27.53032,-99.5176 | map way-1348159271 | courts: 2
+23. pickleball-court-1284276342 | Lewisville, TX | 33.03693,-96.90789 | map way-1284276342 | courts: 2
+24. pickleball-court-1379450672 | Longview, TX | 32.54144,-94.76485 | map way-1379450672 | courts: 11
+25. pickleball-court-1280052019 | McLendon-Chisholm, TX | 32.86953,-96.41327 | map way-1280052019 | courts: 32
+26. pickleball-court-1280052023 | McLendon-Chisholm, TX | 32.87026,-96.41216 | map way-1280052023 | courts: 2
+27. pickleball-court-1393682835 | Mercedes, TX | 26.13425,-97.94451 | map way-1393682835 | courts: 4
+28. pickleball-court-1433892362 | Midland, TX | 32.02378,-102.10345 | map way-1433892362 | courts: 3
+29. pickleball-court-1220619281 | Montgomery County, TX | 30.22083,-95.5368 | map way-1220619281 | courts: 4
+30. pickleball-court-390815638 | Nassau Bay, TX | 29.53298,-95.08929 | map way-390815638 | courts: 4
+31. pickleball-court-1441929883 | North Richland Hills, TX | 32.86722,-97.22537 | map way-1441929883 | courts: 4
+32. pickleball-court-1139122727 | Plano, TX | 33.02901,-96.80783 | map way-1139122727 | courts: 2
+33. pickleball-court-1139122729 | Plano, TX | 33.02902,-96.80764 | map way-1139122729 | courts: 2
+34. pickleball-court-449027673 | Plano, TX | 33.05804,-96.70085 | map way-449027673 | courts: 13
+35. pickleball-court-449027680 | Plano, TX | 33.05806,-96.70145 | map way-449027680 | courts: 3
+36. pickleball-court-1332427071 | Port Aransas, TX | 27.80302,-97.08038 | map way-1332427071 | courts: 3
+37. pickleball-court-1332432836 | Port Aransas, TX | 27.83253,-97.0752 | map way-1332432836 | courts: 5
+38. pickleball-court-1426525233 | Red Oak, TX | 32.53811,-96.8249 | map way-1426525233 | courts: 4
+39. pickleball-court-1336884406 | Remuda RV Park Colonia, TX | 26.17286,-98.09035 | map way-1336884406 | courts: 2
+40. pickleball-court-1222436602 | Rockwall, TX | 32.93852,-96.44024 | map way-1222436602 | courts: 2
+41. pickleball-court-1308003487 | Rockwall, TX | 32.93102,-96.45086 | map way-1308003487 | courts: 2
+42. pickleball-court-1317024830 | Rockwall, TX | 32.90094,-96.43246 | map way-1317024830 | courts: 2
+43. pickleball-court-1228693639 | Round Rock, TX | 30.58251,-97.63747 | map way-1228693639 | courts: 6
+44. pickleball-court-1113221257 | San Antonio, TX | 29.46713,-98.45844 | map way-1113221257 | courts: 5
+45. pickleball-court-1202408095 | San Antonio, TX | 29.42233,-98.46898 | map way-1202408095 | courts: 6
+46. pickleball-court-1202408530 | San Antonio, TX | 29.42319,-98.46846 | map way-1202408530 | courts: 8
+47. pickleball-court-1225478111 | San Antonio, TX | 29.5338,-98.57246 | map way-1225478111 | courts: 5
+48. pickleball-court-1332986849 | San Antonio, TX | 29.61494,-98.49703 | map way-1332986849 | courts: 8
+49. pickleball-court-1356670933 | San Antonio, TX | 29.38173,-98.53938 | map way-1356670933 | courts: 2
+50. pickleball-court-1442200013 | San Antonio, TX | 29.49993,-98.46846 | map way-1442200013 | courts: 2
+51. pickleball-court-847920188 | San Antonio, TX | 29.57937,-98.59044 | map way-847920188 | courts: 5
+52. pickleball-court-1324231173 | San Marcos, TX | 29.81271,-97.96235 | map way-1324231173 | courts: 4
+53. pickleball-court-1419743117 | South Padre Island, TX | 26.14823,-97.17318 | map way-1419743117 | courts: 3
+54. pickleball-court-1196426064 | Spring, TX | 30.0552,-95.43663 | map way-1196426064 | courts: 4
+55. pickleball-court-1049745954 | Stringtown, TX | 29.83986,-97.99498 | map way-1049745954 | courts: 8
+56. pickleball-court-1353052769 | Sugar Land, TX | 29.63062,-95.62178 | map way-1353052769 | courts: 2
+57. pickleball-court-1290280531 | Travis County, TX | 30.39615,-97.93089 | map way-1290280531 | courts: 2
+58. pickleball-court-1386873314 | Travis County, TX | 30.32842,-98.02291 | map way-1386873314 | courts: 3
+59. pickleball-court-1355566201 | Trinity County, TX | 30.93462,-95.33325 | map way-1355566201 | courts: 6
+60. pickleball-court-1221211848 | Tyler, TX | 32.27524,-95.32052 | map way-1221211848 | courts: 5

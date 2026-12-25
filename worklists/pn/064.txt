@@ -1,0 +1,60 @@
+1. pickleball-court-1425248291 | Los Angeles, CA | 34.1711,-118.56053 | map way-1425248291 | courts: none
+2. pickleball-court-1425248515 | Los Angeles, CA | 34.16994,-118.54912 | map way-1425248515 | courts: none
+3. pickleball-court-1447546775 | Los Angeles, CA | 34.16125,-118.54491 | map way-1447546775 | courts: none
+4. pickleball-court-1447546776 | Los Angeles, CA | 34.16127,-118.54462 | map way-1447546776 | courts: none
+5. pickleball-court-1447563753 | Los Angeles, CA | 34.16839,-118.54554 | map way-1447563753 | courts: none
+6. pickleball-court-1447563754 | Los Angeles, CA | 34.16838,-118.54479 | map way-1447563754 | courts: none
+7. pickleball-court-1447563760 | Los Angeles, CA | 34.17013,-118.54552 | map way-1447563760 | courts: none
+8. pickleball-court-1447563764 | Los Angeles, CA | 34.17036,-118.5476 | map way-1447563764 | courts: none
+9. pickleball-court-386456067 | Los Angeles, CA | 34.08397,-118.44091 | map way-386456067 | courts: none
+10. pickleball-court-926955298 | Los Angeles, CA | 34.11573,-118.28222 | map way-926955298 | courts: none
+11. pickleball-court-1392879912 | Los Angeles County, CA | 33.76355,-118.41128 | map way-1392879912 | courts: none
+12. pickleball-court-1392879954 | Los Angeles County, CA | 33.79192,-118.36265 | map way-1392879954 | courts: none
+13. pickleball-court-1392879955 | Los Angeles County, CA | 33.79238,-118.36388 | map way-1392879955 | courts: none
+14. pickleball-court-1392879957 | Los Angeles County, CA | 33.79273,-118.35963 | map way-1392879957 | courts: none
+15. pickleball-court-1392879958 | Los Angeles County, CA | 33.79373,-118.36005 | map way-1392879958 | courts: none
+16. pickleball-court-1425742288 | Los Gatos, CA | 37.22687,-121.95265 | map way-1425742288 | courts: none
+17. pickleball-court-1192222089 | Malibu, CA | 34.04506,-118.91206 | map way-1192222089 | courts: none
+18. pickleball-court-1192341034 | Malibu, CA | 34.01452,-118.79516 | map way-1192341034 | courts: none
+19. pickleball-court-921003800 | Malibu, CA | 34.00771,-118.79792 | map way-921003800 | courts: none
+20. pickleball-court-466946782 | Mammoth Lakes, CA | 37.63927,-118.96225 | map way-466946782 | courts: none
+21. pickleball-court-1303161003 | Manhattan Beach, CA | 33.87542,-118.38969 | map way-1303161003 | courts: none
+22. pickleball-court-13311636118 | Manteca, CA | 37.81528,-121.20491 | map node-13311636118 | courts: none
+23. pickleball-court-13311636119 | Manteca, CA | 37.81529,-121.20503 | map node-13311636119 | courts: none
+24. pickleball-court-726048363 | Menifee, CA | 33.67998,-117.23555 | map way-726048363 | courts: none
+25. pickleball-court-1093910555 | Menlo Park, CA | 37.43982,-122.20024 | map way-1093910555 | courts: none
+26. pickleball-court-1097130556 | Menlo Park, CA | 37.46654,-122.16399 | map way-1097130556 | courts: none
+27. pickleball-court-129256021 | Menlo Park, CA | 37.44728,-122.18062 | map way-129256021 | courts: none
+28. pickleball-court-1216593138 | Milpitas, CA | 37.45182,-121.9046 | map way-1216593138 | courts: none
+29. pickleball-court-1216593146 | Milpitas, CA | 37.452,-121.90379 | map way-1216593146 | courts: none
+30. pickleball-court-1412292031 | Mission Viejo, CA | 33.57242,-117.65618 | map way-1412292031 | courts: none
+31. pickleball-court-1412292032 | Mission Viejo, CA | 33.57243,-117.6561 | map way-1412292032 | courts: none
+32. pickleball-court-1412292033 | Mission Viejo, CA | 33.57228,-117.65607 | map way-1412292033 | courts: none
+33. pickleball-court-1412292034 | Mission Viejo, CA | 33.57227,-117.65616 | map way-1412292034 | courts: none
+34. pickleball-court-1446799535 | Montague, CA | 41.72826,-122.53218 | map way-1446799535 | courts: none
+35. pickleball-court-1052852601 | Monterey, CA | 36.59547,-121.87261 | map way-1052852601 | courts: none
+36. pickleball-court-1284747282 | Moorpark, CA | 34.2678,-118.88094 | map way-1284747282 | courts: none
+37. pickleball-court-1284747283 | Moorpark, CA | 34.2678,-118.88083 | map way-1284747283 | courts: none
+38. pickleball-court-1254064585 | Murrieta, CA | 33.59636,-117.16717 | map way-1254064585 | courts: none
+39. pickleball-court-1429873120 | Napa County, CA | 38.34152,-122.41067 | map way-1429873120 | courts: none
+40. pickleball-court-1433102123 | Napa County, CA | 38.32053,-122.23381 | map way-1433102123 | courts: none
+41. pickleball-court-1442448094 | Napa County, CA | 38.52274,-122.52829 | map way-1442448094 | courts: none
+42. pickleball-court-1414515081 | National City, CA | 32.67734,-117.11173 | map way-1414515081 | courts: none
+43. pickleball-court-1415923087 | Newport Beach, CA | 33.61089,-117.87996 | map way-1415923087 | courts: none
+44. pickleball-court-1426090965 | Newport Beach, CA | 33.62246,-117.90079 | map way-1426090965 | courts: none
+45. pickleball-court-1236508109 | Ontario, CA | 34.00238,-117.57294 | map way-1236508109 | courts: none
+46. pickleball-court-1412291169 | Orange, CA | 33.79125,-117.78181 | map way-1412291169 | courts: none
+47. pickleball-court-1425505561 | Orange, CA | 33.80809,-117.77221 | map way-1425505561 | courts: none
+48. pickleball-court-1425505569 | Orange, CA | 33.81413,-117.77353 | map way-1425505569 | courts: none
+49. pickleball-court-1425505586 | Orange, CA | 33.80002,-117.77558 | map way-1425505586 | courts: none
+50. pickleball-court-899344711 | Orinda, CA | 37.90177,-122.1927 | map way-899344711 | courts: none
+51. pickleball-court-1414964252 | Palm Springs, CA | 33.80729,-116.5216 | map way-1414964252 | courts: none
+52. pickleball-court-1420419135 | Palm Springs, CA | 33.80305,-116.53456 | map way-1420419135 | courts: none
+53. pickleball-court-1423599885 | Palm Springs, CA | 33.80633,-116.52663 | map way-1423599885 | courts: none
+54. pickleball-court-1423599886 | Palm Springs, CA | 33.80616,-116.52663 | map way-1423599886 | courts: none
+55. pickleball-court-1450987987 | Palm Springs, CA | 33.83603,-116.54215 | map way-1450987987 | courts: none
+56. pickleball-court-1451198301 | Palm Springs, CA | 33.84925,-116.51879 | map way-1451198301 | courts: none
+57. pickleball-court-1383621829 | Palo Alto, CA | 37.4095,-122.14176 | map way-1383621829 | courts: none
+58. pickleball-court-325147930 | Palo Alto, CA | 37.42143,-122.11405 | map way-325147930 | courts: none
+59. pickleball-court-1443578602 | Piedmont, CA | 37.82309,-122.24599 | map way-1443578602 | courts: none
+60. pickleball-court-1443578603 | Piedmont, CA | 37.823,-122.24591 | map way-1443578603 | courts: none

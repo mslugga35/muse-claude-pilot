@@ -1,0 +1,60 @@
+1. pickleball-court-1246203676 | Indianapolis, IN | 39.90318,-86.01881 | map way-1246203676 | courts: 2
+2. pickleball-court-1246204116 | Indianapolis, IN | 39.88213,-86.1644 | map way-1246204116 | courts: 3
+3. pickleball-court-1247968804 | Indianapolis, IN | 39.92436,-86.17912 | map way-1247968804 | courts: 3
+4. pickleball-court-1279779063 | Indianapolis, IN | 39.91504,-86.1897 | map way-1279779063 | courts: 2
+5. pickleball-court-1332924373 | Indianapolis, IN | 39.89777,-86.05997 | map way-1332924373 | courts: 2
+6. pickleball-court-1422758305 | Indianapolis, IN | 39.77528,-86.31764 | map way-1422758305 | courts: 2
+7. pickleball-court-234163708 | Indianapolis, IN | 39.83959,-86.04867 | map way-234163708 | courts: 3
+8. pickleball-court-1385402979 | Jasper, IN | 38.41147,-86.94234 | map way-1385402979 | courts: 6
+9. pickleball-court-1334984811 | Jeffersonville, IN | 38.28685,-85.74589 | map way-1334984811 | courts: 3
+10. pickleball-court-1147439624 | Johnson County, IN | 39.61722,-86.19867 | map way-1147439624 | courts: 2
+11. pickleball-court-1147439627 | Johnson County, IN | 39.61755,-86.19832 | map way-1147439627 | courts: 5
+12. pickleball-court-1144188714 | Kalorama Park, IN | 41.33863,-85.76644 | map way-1144188714 | courts: 2
+13. pickleball-court-1144239616 | Kokomo, IN | 40.46844,-86.1401 | map way-1144239616 | courts: 2
+14. pickleball-court-1144239618 | Kokomo, IN | 40.46842,-86.1406 | map way-1144239618 | courts: 2
+15. pickleball-court-1144239859 | Kokomo, IN | 40.48471,-86.13691 | map way-1144239859 | courts: 5
+16. pickleball-court-1210598131 | Lebanon, IN | 40.03459,-86.46377 | map way-1210598131 | courts: 4
+17. pickleball-court-683446401 | Lebanon, IN | 40.0604,-86.46731 | map way-683446401 | courts: 8
+18. pickleball-court-1066973858 | Linton, IN | 39.04085,-87.14903 | map way-1066973858 | courts: 2
+19. pickleball-court-1085646617 | Loogootee, IN | 38.67674,-86.92355 | map way-1085646617 | courts: 2
+20. pickleball-court-1334985609 | Louisville, IN | 38.30889,-85.63847 | map way-1334985609 | courts: 2
+21. pickleball-court-949196786 | Marion, IN | 40.58516,-85.66504 | map way-949196786 | courts: 3
+22. pickleball-court-949196787 | Marion, IN | 40.58515,-85.66487 | map way-949196787 | courts: 3
+23. pickleball-court-1246204118 | Meridian Hills, IN | 39.88213,-86.16462 | map way-1246204118 | courts: 3
+24. pickleball-court-1139089947 | Michigan City, IN | 41.70831,-86.89704 | map way-1139089947 | courts: 3
+25. pickleball-court-1148103840 | Muncie, IN | 40.19828,-85.4119 | map way-1148103840 | courts: 4
+26. pickleball-court-1149012111 | Muncie, IN | 40.19023,-85.32755 | map way-1149012111 | courts: 2
+27. pickleball-court-1149027627 | New Haven, IN | 41.06443,-85.00441 | map way-1149027627 | courts: 3
+28. pickleball-court-1448291223 | New Haven, IN | 41.0798,-85.01298 | map way-1448291223 | courts: 2
+29. pickleball-court-1360928611 | Plainfield, IN | 39.7068,-86.40713 | map way-1360928611 | courts: 8
+30. pickleball-court-761545163 | Plainfield, IN | 39.69295,-86.39378 | map way-761545163 | courts: 8
+31. pickleball-court-850232118 | Plainfield, IN | 39.69787,-86.43961 | map way-850232118 | courts: 4
+32. pickleball-court-1144252724 | Princeton, IN | 38.35963,-87.57447 | map way-1144252724 | courts: 4
+33. pickleball-court-13338636600 | Richmond, IN | 39.82725,-84.91948 | map node-13338636600 | courts: 7
+34. pickleball-court-1189982768 | Seymour, IN | 38.94732,-85.88892 | map way-1189982768 | courts: 2
+35. pickleball-court-1216032327 | Shelbyville, IN | 39.55947,-85.77816 | map way-1216032327 | courts: 2
+36. pickleball-court-1010841886 | Terre Haute, IN | 39.47303,-87.41161 | map way-1010841886 | courts: 2
+37. pickleball-court-1144503640 | Terre Haute, IN | 39.46818,-87.35104 | map way-1144503640 | courts: 3
+38. pickleball-court-263822725 | Terre Haute, IN | 39.4732,-87.41184 | map way-263822725 | courts: 4
+39. pickleball-court-1149030043 | Union City, IN | 40.20181,-84.83149 | map way-1149030043 | courts: 3
+40. pickleball-court-1424485890 | Upland, IN | 40.45652,-85.5044 | map way-1424485890 | courts: 5
+41. pickleball-court-1424485891 | Upland, IN | 40.45652,-85.50428 | map way-1424485891 | courts: 2
+42. pickleball-court-1144088912 | Valparaiso, IN | 41.47273,-87.04557 | map way-1144088912 | courts: 2
+43. pickleball-court-1144252398 | Washington, IN | 38.66074,-87.16632 | map way-1144252398 | courts: 2
+44. pickleball-court-1144252400 | Washington, IN | 38.66057,-87.16649 | map way-1144252400 | courts: 2
+45. pickleball-court-1268138336 | Winamac, IN | 41.05193,-86.59969 | map way-1268138336 | courts: 4
+46. pickleball-court-1411719013 | Winona Lake, IN | 41.22299,-85.8215 | map way-1411719013 | courts: 5
+47. pickleball-court-530433736 | Yorktown, IN | 40.17746,-85.49329 | map way-530433736 | courts: 2
+48. pickleball-court-1414513814 | Andover, KS | 37.71348,-97.12284 | map way-1414513814 | courts: 3
+49. pickleball-court-1145476747 | Arkansas City, KS | 37.06971,-97.03982 | map way-1145476747 | courts: 2
+50. pickleball-court-1247961977 | Burlington, KS | 38.18806,-95.75118 | map way-1247961977 | courts: 2
+51. pickleball-court-1311138120 | Columbus, KS | 37.16434,-94.83313 | map way-1311138120 | courts: 2
+52. pickleball-court-1382787882 | Derby, KS | 37.57296,-97.24278 | map way-1382787882 | courts: 6
+53. pickleball-court-1145011624 | Great Bend, KS | 38.36955,-98.80119 | map way-1145011624 | courts: 3
+54. pickleball-court-1145010701 | Hays, KS | 38.86516,-99.33348 | map way-1145010701 | courts: 2
+55. pickleball-court-1287102594 | Hoisington, KS | 38.51912,-98.78667 | map way-1287102594 | courts: 2
+56. pickleball-court-1145012368 | Hutchinson, KS | 38.06698,-97.91997 | map way-1145012368 | courts: 2
+57. pickleball-court-245991121 | Iola, KS | 37.93179,-95.39926 | map way-245991121 | courts: 8
+58. pickleball-court-1279779316 | Johnson County, KS | 38.83862,-94.65896 | map way-1279779316 | courts: 2
+59. pickleball-court-1216035125 | Lake Quivira, KS | 39.04762,-94.77285 | map way-1216035125 | courts: 4
+60. pickleball-court-1063729065 | Lawrence, KS | 38.98099,-95.22348 | map way-1063729065 | courts: 7

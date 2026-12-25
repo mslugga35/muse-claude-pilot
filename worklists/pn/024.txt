@@ -1,0 +1,60 @@
+1. pickleball-court-1370076297 | Bargersville, IN | 39.53128,-86.1745 | map way-1370076297 | courts: 8
+2. pickleball-court-1148095752 | Bartholomew County, IN | 39.19116,-86.02213 | map way-1148095752 | courts: 2
+3. pickleball-court-1148095754 | Bartholomew County, IN | 39.19085,-86.02199 | map way-1148095754 | courts: 2
+4. pickleball-court-1168421025 | Bloomington, IN | 39.15218,-86.53616 | map way-1168421025 | courts: 4
+5. pickleball-court-1196655235 | Bloomington, IN | 39.14435,-86.54616 | map way-1196655235 | courts: 6
+6. pickleball-court-482307874 | Bloomington, IN | 39.17283,-86.49259 | map way-482307874 | courts: 3
+7. pickleball-court-1144187744 | Bourbon, IN | 41.29921,-86.10953 | map way-1144187744 | courts: 2
+8. pickleball-court-1144187746 | Bourbon, IN | 41.29954,-86.10953 | map way-1144187746 | courts: 2
+9. pickleball-court-1144503056 | Brazil, IN | 39.51476,-87.12378 | map way-1144503056 | courts: 3
+10. pickleball-court-671012284 | Bristol, IN | 41.72237,-85.82058 | map way-671012284 | courts: 7
+11. pickleball-court-1147433825 | Brownsburg, IN | 39.8308,-86.38991 | map way-1147433825 | courts: 6
+12. pickleball-court-1354309216 | Brownsburg, IN | 39.83375,-86.40274 | map way-1354309216 | courts: 6
+13. pickleball-court-1147440916 | Carmel, IN | 39.98639,-86.16028 | map way-1147440916 | courts: 2
+14. pickleball-court-1148072580 | Carmel, IN | 39.92862,-86.14066 | map way-1148072580 | courts: 8
+15. pickleball-court-1148094172 | Carmel, IN | 39.96296,-86.0811 | map way-1148094172 | courts: 4
+16. pickleball-court-1155680433 | Carmel, IN | 39.96454,-86.17059 | map way-1155680433 | courts: 2
+17. pickleball-court-1216051686 | Carmel, IN | 39.98737,-86.14662 | map way-1216051686 | courts: 2
+18. pickleball-court-1144252941 | Chandler, IN | 38.00911,-87.37515 | map way-1144252941 | courts: 2
+19. pickleball-court-1124732369 | Clarksville, IN | 38.30972,-85.76005 | map way-1124732369 | courts: 4
+20. pickleball-court-1124732373 | Clarksville, IN | 38.30943,-85.75998 | map way-1124732373 | courts: 4
+21. pickleball-court-1155681113 | Clear Lake, IN | 41.74128,-84.85142 | map way-1155681113 | courts: 4
+22. pickleball-court-546839446 | Columbus, IN | 39.21628,-85.91767 | map way-546839446 | courts: 5
+23. pickleball-court-1149014566 | Connersville, IN | 39.671,-85.1276 | map way-1149014566 | courts: 6
+24. pickleball-court-242958936 | Connersville, IN | 39.67141,-85.12707 | map way-242958936 | courts: 2
+25. pickleball-court-1160393938 | Covington, IN | 40.14691,-87.39841 | map way-1160393938 | courts: 2
+26. pickleball-court-1218919373 | Crown Point, IN | 41.39313,-87.36379 | map way-1218919373 | courts: 4
+27. pickleball-court-1218919377 | Crown Point, IN | 41.39381,-87.36369 | map way-1218919377 | courts: 2
+28. pickleball-court-1094549282 | Danville, IN | 39.76153,-86.51622 | map way-1094549282 | courts: 6
+29. pickleball-court-1149029636 | Decatur, IN | 40.83639,-84.91158 | map way-1149029636 | courts: 2
+30. pickleball-court-1149029639 | Decatur, IN | 40.83671,-84.91159 | map way-1149029639 | courts: 2
+31. pickleball-court-1354041261 | Edgewood, IN | 40.10515,-85.74052 | map way-1354041261 | courts: 2
+32. pickleball-court-1247968834 | Fishers, IN | 39.97613,-85.90527 | map way-1247968834 | courts: 2
+33. pickleball-court-1149012963 | Fort Wayne, IN | 41.05353,-85.20817 | map way-1149012963 | courts: 2
+34. pickleball-court-1149013974 | Fort Wayne, IN | 41.14683,-85.14225 | map way-1149013974 | courts: 5
+35. pickleball-court-1149013977 | Fort Wayne, IN | 41.147,-85.14208 | map way-1149013977 | courts: 3
+36. pickleball-court-1149027286 | Fort Wayne, IN | 41.02899,-85.07349 | map way-1149027286 | courts: 2
+37. pickleball-court-1149027288 | Fort Wayne, IN | 41.02869,-85.07349 | map way-1149027288 | courts: 2
+38. pickleball-court-1155680760 | Fort Wayne, IN | 41.10688,-85.10987 | map way-1155680760 | courts: 5
+39. pickleball-court-1215468500 | Fort Wayne, IN | 41.10957,-85.11327 | map way-1215468500 | courts: 4
+40. pickleball-court-1422757062 | Fort Wayne, IN | 41.156,-85.13045 | map way-1422757062 | courts: 2
+41. pickleball-court-781903213 | Fort Wayne, IN | 41.0487,-85.16326 | map way-781903213 | courts: 3
+42. pickleball-court-954074499 | Fort Wayne, IN | 41.04026,-85.27902 | map way-954074499 | courts: 8
+43. pickleball-court-991726736 | Fort Wayne, IN | 41.05386,-85.20695 | map way-991726736 | courts: 4
+44. pickleball-court-1148095034 | Franklin, IN | 39.48615,-86.06103 | map way-1148095034 | courts: 4
+45. pickleball-court-1221395985 | Franklin, IN | 39.47958,-86.05946 | map way-1221395985 | courts: 7
+46. pickleball-court-1143814732 | Gary, IN | 41.59335,-87.40943 | map way-1143814732 | courts: 2
+47. pickleball-court-1144188933 | Goshen, IN | 41.60337,-85.82029 | map way-1144188933 | courts: 2
+48. pickleball-court-645446055 | Goshen, IN | 41.58345,-85.86701 | map way-645446055 | courts: 7
+49. pickleball-court-1143810629 | Greencastle, IN | 39.63915,-86.85121 | map way-1143810629 | courts: 7
+50. pickleball-court-1209432444 | Greensburg, IN | 39.33912,-85.46518 | map way-1209432444 | courts: 2
+51. pickleball-court-177401723 | Griffith, IN | 41.53067,-87.42127 | map way-177401723 | courts: 6
+52. pickleball-court-1169430189 | Harrison, IN | 39.25921,-84.81007 | map way-1169430189 | courts: 2
+53. pickleball-court-1364545454 | Hidden Valley, IN | 39.17128,-84.83904 | map way-1364545454 | courts: 2
+54. pickleball-court-1149013761 | Huntertown, IN | 41.202,-85.19503 | map way-1149013761 | courts: 3
+55. pickleball-court-1334860268 | Indian Hills, IN | 38.2912,-85.67509 | map way-1334860268 | courts: 6
+56. pickleball-court-1148073723 | Indianapolis, IN | 39.87314,-86.1284 | map way-1148073723 | courts: 2
+57. pickleball-court-1148073725 | Indianapolis, IN | 39.87281,-86.12862 | map way-1148073725 | courts: 2
+58. pickleball-court-1148092972 | Indianapolis, IN | 39.89243,-86.11093 | map way-1148092972 | courts: 2
+59. pickleball-court-1148094775 | Indianapolis, IN | 39.7764,-86.07577 | map way-1148094775 | courts: 3
+60. pickleball-court-1224655929 | Indianapolis, IN | 39.63756,-86.31753 | map way-1224655929 | courts: 2

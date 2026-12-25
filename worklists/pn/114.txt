@@ -1,0 +1,60 @@
+1. pickleball-court-1169249713 | Bainbridge Island, WA | 47.66357,-122.54338 | map way-1169249713 | courts: none
+2. pickleball-court-1222306166 | Bainbridge Island, WA | 47.71342,-122.56139 | map way-1222306166 | courts: none
+3. pickleball-court-1230499864 | Bainbridge Island, WA | 47.65581,-122.58625 | map way-1230499864 | courts: none
+4. pickleball-court-1251914681 | Bainbridge Island, WA | 47.60984,-122.49799 | map way-1251914681 | courts: none
+5. pickleball-court-1252211981 | Bainbridge Island, WA | 47.59633,-122.53526 | map way-1252211981 | courts: none
+6. pickleball-court-1275880420 | Bainbridge Island, WA | 47.64411,-122.55126 | map way-1275880420 | courts: none
+7. pickleball-court-1337618800 | Bainbridge Island, WA | 47.66339,-122.56996 | map way-1337618800 | courts: none
+8. pickleball-court-1349479133 | Bainbridge Island, WA | 47.67021,-122.54674 | map way-1349479133 | courts: none
+9. pickleball-court-1353050405 | Bainbridge Island, WA | 47.65671,-122.51771 | map way-1353050405 | courts: none
+10. pickleball-court-1353057775 | Bainbridge Island, WA | 47.66638,-122.51101 | map way-1353057775 | courts: none
+11. pickleball-court-1365255405 | Bainbridge Island, WA | 47.59439,-122.51718 | map way-1365255405 | courts: none
+12. pickleball-court-1378715100 | Bainbridge Island, WA | 47.63804,-122.5068 | map way-1378715100 | courts: none
+13. pickleball-court-1379007409 | Bainbridge Island, WA | 47.66291,-122.50745 | map way-1379007409 | courts: none
+14. pickleball-court-1379018020 | Bainbridge Island, WA | 47.60249,-122.55523 | map way-1379018020 | courts: none
+15. pickleball-court-1379018042 | Bainbridge Island, WA | 47.59948,-122.55872 | map way-1379018042 | courts: none
+16. pickleball-court-1379257071 | Bainbridge Island, WA | 47.64563,-122.55612 | map way-1379257071 | courts: none
+17. pickleball-court-1380484680 | Bainbridge Island, WA | 47.60764,-122.49916 | map way-1380484680 | courts: none
+18. pickleball-court-1382548492 | Bainbridge Island, WA | 47.64794,-122.52852 | map way-1382548492 | courts: none
+19. pickleball-court-1384439613 | Bainbridge Island, WA | 47.68321,-122.51364 | map way-1384439613 | courts: none
+20. pickleball-court-1385278527 | Bainbridge Island, WA | 47.6853,-122.50598 | map way-1385278527 | courts: none
+21. pickleball-court-1385284294 | Bainbridge Island, WA | 47.6803,-122.51256 | map way-1385284294 | courts: none
+22. pickleball-court-1394194919 | Bainbridge Island, WA | 47.59823,-122.57498 | map way-1394194919 | courts: none
+23. pickleball-court-1394206688 | Bainbridge Island, WA | 47.59677,-122.56385 | map way-1394206688 | courts: none
+24. pickleball-court-1395443540 | Bainbridge Island, WA | 47.62701,-122.49585 | map way-1395443540 | courts: none
+25. pickleball-court-1211140514 | Bellevue, WA | 47.54263,-122.1395 | map way-1211140514 | courts: none
+26. pickleball-court-235891440 | Bellevue, WA | 47.61477,-122.1294 | map way-235891440 | courts: none
+27. pickleball-court-485399659 | Bellevue, WA | 47.61902,-122.13618 | map way-485399659 | courts: none
+28. pickleball-court-800150096 | Bellevue, WA | 47.56848,-122.11085 | map way-800150096 | courts: none
+29. pickleball-court-254942325 | Bothell, WA | 47.77059,-122.18114 | map way-254942325 | courts: none
+30. pickleball-court-1265214429 | Bothell East, WA | 47.80119,-122.18554 | map way-1265214429 | courts: none
+31. pickleball-court-628984562 | Burien, WA | 47.4529,-122.35626 | map way-628984562 | courts: none
+32. pickleball-court-1447461313 | Burton, WA | 47.39284,-122.45547 | map way-1447461313 | courts: none
+33. pickleball-court-1021338493 | Centralia, WA | 46.72346,-122.93328 | map way-1021338493 | courts: none
+34. pickleball-court-1024761990 | Centralia, WA | 46.73824,-122.96708 | map way-1024761990 | courts: none
+35. pickleball-court-1034274125 | Chehalis, WA | 46.64359,-122.94335 | map way-1034274125 | courts: none
+36. pickleball-court-1284239108 | Chelan, WA | 47.84662,-120.02962 | map way-1284239108 | courts: none
+37. pickleball-court-1284239109 | Chelan, WA | 47.84662,-120.0295 | map way-1284239109 | courts: none
+38. pickleball-court-1284239113 | Chelan, WA | 47.84662,-120.02938 | map way-1284239113 | courts: none
+39. pickleball-court-1418247438 | Chelan, WA | 47.84847,-120.04127 | map way-1418247438 | courts: none
+40. pickleball-court-1418247452 | Chelan, WA | 47.84619,-120.04212 | map way-1418247452 | courts: none
+41. pickleball-court-1446824483 | Chelan, WA | 47.84519,-120.02635 | map way-1446824483 | courts: none
+42. pickleball-court-1446824484 | Chelan, WA | 47.84519,-120.02616 | map way-1446824484 | courts: none
+43. pickleball-court-1223115816 | Chelan County, WA | 47.47647,-120.37583 | map way-1223115816 | courts: none
+44. pickleball-court-1223119328 | Chelan County, WA | 47.4798,-120.36762 | map way-1223119328 | courts: none
+45. pickleball-court-1265287956 | Chelan County, WA | 47.47568,-120.38606 | map way-1265287956 | courts: none
+46. pickleball-court-1266196217 | Chelan County, WA | 47.39031,-120.42274 | map way-1266196217 | courts: none
+47. pickleball-court-1263965322 | Clallam County, WA | 48.23923,-124.28482 | map way-1263965322 | courts: none
+48. pickleball-court-1263965323 | Clallam County, WA | 48.23907,-124.28473 | map way-1263965323 | courts: none
+49. pickleball-court-1117008091 | Clark County, WA | 45.717,-122.64145 | map way-1117008091 | courts: none
+50. pickleball-court-1408713701 | Cle Elum, WA | 47.21518,-121.09705 | map way-1408713701 | courts: none
+51. pickleball-court-1014445335 | Clinton, WA | 47.97633,-122.38644 | map way-1014445335 | courts: none
+52. pickleball-court-611889860 | Cosmopolis, WA | 46.95339,-123.78552 | map way-611889860 | courts: none
+53. pickleball-court-1164894348 | Cottage Lake, WA | 47.74769,-122.0449 | map way-1164894348 | courts: none
+54. pickleball-court-1164894415 | Cottage Lake, WA | 47.74783,-122.04682 | map way-1164894415 | courts: none
+55. pickleball-court-1446820999 | Coulee Dam, WA | 47.96524,-118.98705 | map way-1446820999 | courts: none
+56. pickleball-court-1446321322 | Des Moines, WA | 47.40531,-122.32053 | map way-1446321322 | courts: none
+57. pickleball-court-1446321323 | Des Moines, WA | 47.40531,-122.32035 | map way-1446321323 | courts: none
+58. pickleball-court-1450441242 | Des Moines, WA | 47.38982,-122.30938 | map way-1450441242 | courts: none
+59. pickleball-court-1075812459 | Douglas County, WA | 47.44519,-120.30565 | map way-1075812459 | courts: none
+60. pickleball-court-1431434245 | Douglas County, WA | 47.25371,-120.08438 | map way-1431434245 | courts: none

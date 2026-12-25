@@ -1,0 +1,60 @@
+1. pickleball-court-1238918677 | Columbus, IN | 39.21629,-85.91712 | map way-1238918677 | courts: none
+2. pickleball-court-1149029635 | Decatur, IN | 40.83639,-84.91137 | map way-1149029635 | courts: none
+3. pickleball-court-1149029638 | Decatur, IN | 40.83672,-84.91138 | map way-1149029638 | courts: none
+4. pickleball-court-1415080158 | Decatur, IN | 40.83275,-84.92068 | map way-1415080158 | courts: none
+5. pickleball-court-1206399021 | Fairland, IN | 39.58488,-85.8666 | map way-1206399021 | courts: none
+6. pickleball-court-1138444001 | Fishers, IN | 39.97124,-85.87643 | map way-1138444001 | courts: none
+7. pickleball-court-1314962706 | Fishers, IN | 39.96199,-86.00701 | map way-1314962706 | courts: none
+8. pickleball-court-1097114349 | Fort Wayne, IN | 41.08913,-85.12032 | map way-1097114349 | courts: none
+9. pickleball-court-1149012585 | Fort Wayne, IN | 41.05565,-85.22964 | map way-1149012585 | courts: none
+10. pickleball-court-1155680939 | Fort Wayne, IN | 41.124,-85.10381 | map way-1155680939 | courts: none
+11. pickleball-court-1299162843 | Fort Wayne, IN | 41.10407,-85.07011 | map way-1299162843 | courts: none
+12. pickleball-court-1433891617 | Fort Wayne, IN | 41.04435,-85.23384 | map way-1433891617 | courts: none
+13. pickleball-court-1354309306 | Frankfort, IN | 40.27372,-86.50768 | map way-1354309306 | courts: none
+14. pickleball-court-1354309307 | Frankfort, IN | 40.27371,-86.50752 | map way-1354309307 | courts: none
+15. pickleball-court-1148095038 | Franklin, IN | 39.48616,-86.06168 | map way-1148095038 | courts: none
+16. pickleball-court-1221395990 | Franklin, IN | 39.47937,-86.0593 | map way-1221395990 | courts: none
+17. pickleball-court-1143814734 | Gary, IN | 41.59377,-87.40943 | map way-1143814734 | courts: none
+18. pickleball-court-1143814735 | Gary, IN | 41.59377,-87.40964 | map way-1143814735 | courts: none
+19. pickleball-court-1340088367 | Gary, IN | 41.55965,-87.34844 | map way-1340088367 | courts: none
+20. pickleball-court-1347974978 | Gas City, IN | 40.48122,-85.61986 | map way-1347974978 | courts: none
+21. pickleball-court-838803554 | Goshen, IN | 41.58329,-85.867 | map way-838803554 | courts: none
+22. pickleball-court-721247920 | Granger, IN | 41.74565,-86.13844 | map way-721247920 | courts: none
+23. pickleball-court-1149029883 | Greendale, IN | 39.11757,-84.86912 | map way-1149029883 | courts: none
+24. pickleball-court-1213924969 | Greensburg, IN | 39.32892,-85.51779 | map way-1213924969 | courts: none
+25. pickleball-court-1149013760 | Huntertown, IN | 41.20239,-85.19504 | map way-1149013760 | courts: none
+26. pickleball-court-1147439965 | Indianapolis, IN | 39.82204,-86.18561 | map way-1147439965 | courts: none
+27. pickleball-court-1148072731 | Indianapolis, IN | 39.73066,-86.14055 | map way-1148072731 | courts: none
+28. pickleball-court-1148072732 | Indianapolis, IN | 39.73099,-86.14055 | map way-1148072732 | courts: none
+29. pickleball-court-1148095981 | Indianapolis, IN | 39.68074,-86.01458 | map way-1148095981 | courts: none
+30. pickleball-court-1148095982 | Indianapolis, IN | 39.68064,-86.0146 | map way-1148095982 | courts: none
+31. pickleball-court-1224655432 | Indianapolis, IN | 39.88653,-86.1179 | map way-1224655432 | courts: none
+32. pickleball-court-1247968808 | Indianapolis, IN | 39.92436,-86.17891 | map way-1247968808 | courts: none
+33. pickleball-court-1365415298 | Indianapolis, IN | 39.83963,-86.13542 | map way-1365415298 | courts: none
+34. pickleball-court-1381559978 | Indianapolis, IN | 39.92353,-85.98923 | map way-1381559978 | courts: none
+35. pickleball-court-1381559979 | Indianapolis, IN | 39.92349,-85.98939 | map way-1381559979 | courts: none
+36. pickleball-court-1413485364 | Indianapolis, IN | 39.91011,-86.05267 | map way-1413485364 | courts: none
+37. pickleball-court-960574156 | Indianapolis, IN | 39.77608,-86.07544 | map way-960574156 | courts: none
+38. pickleball-court-1334984814 | Jeffersonville, IN | 38.28664,-85.74573 | map way-1334984814 | courts: none
+39. pickleball-court-1042657867 | Johnson County, IN | 39.57909,-86.1727 | map way-1042657867 | courts: none
+40. pickleball-court-1147439626 | Johnson County, IN | 39.61722,-86.199 | map way-1147439626 | courts: none
+41. pickleball-court-1318821597 | Mishawaka, IN | 41.66465,-86.17616 | map way-1318821597 | courts: none
+42. pickleball-court-1255671482 | Nappanee, IN | 41.43474,-86.00024 | map way-1255671482 | courts: none
+43. pickleball-court-1149027629 | New Haven, IN | 41.0646,-85.00451 | map way-1149027629 | courts: none
+44. pickleball-court-1144252942 | Newburgh, IN | 38.00914,-87.37531 | map way-1144252942 | courts: none
+45. pickleball-court-1298616838 | Noblesville, IN | 40.02424,-85.93901 | map way-1298616838 | courts: none
+46. pickleball-court-1148101653 | North Vernon, IN | 39.00956,-85.63344 | map way-1148101653 | courts: none
+47. pickleball-court-1308888435 | Owen County, IN | 39.29705,-86.68839 | map way-1308888435 | courts: none
+48. pickleball-court-1207043385 | Pittsboro, IN | 39.86461,-86.46376 | map way-1207043385 | courts: none
+49. pickleball-court-1144251915 | Plainville, IN | 38.79892,-87.15265 | map way-1144251915 | courts: none
+50. pickleball-court-1296700350 | Richmond, IN | 39.80778,-84.90061 | map way-1296700350 | courts: none
+51. pickleball-court-13338673204 | Richmond, IN | 39.8271,-84.91915 | map node-13338673204 | courts: none
+52. pickleball-court-1149029901 | Rising Sun, IN | 38.95037,-84.86616 | map way-1149029901 | courts: none
+53. pickleball-court-1381565830 | South Bend, IN | 41.67474,-86.23323 | map way-1381565830 | courts: none
+54. pickleball-court-887546543 | Tippecanoe County, IN | 40.45964,-86.89444 | map way-887546543 | courts: none
+55. pickleball-court-1424485897 | Upland, IN | 40.4564,-85.50402 | map way-1424485897 | courts: none
+56. pickleball-court-947882375 | Valparaiso, IN | 41.47776,-87.05854 | map way-947882375 | courts: none
+57. pickleball-court-1148098014 | Wabash, IN | 40.81138,-85.82621 | map way-1148098014 | courts: none
+58. pickleball-court-1148098015 | Wabash, IN | 40.81138,-85.82638 | map way-1148098015 | courts: none
+59. pickleball-court-1155680477 | Warsaw, IN | 41.2432,-85.85348 | map way-1155680477 | courts: none
+60. pickleball-court-1190698201 | Zionsville, IN | 39.95106,-86.25971 | map way-1190698201 | courts: none

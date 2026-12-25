@@ -1,0 +1,60 @@
+1. pickleball-court-1218895238 | San Diego, CA | 33.01781,-117.12096 | map way-1218895238 | courts: 4
+2. pickleball-court-1421586714 | San Diego, CA | 32.85417,-117.25794 | map way-1421586714 | courts: 3
+3. pickleball-court-1423811811 | San Diego, CA | 32.763,-117.19031 | map way-1423811811 | courts: 2
+4. pickleball-court-1443382641 | San Diego, CA | 32.82122,-117.24878 | map way-1443382641 | courts: 3
+5. pickleball-court-970192178 | San Diego, CA | 33.00671,-117.14432 | map way-970192178 | courts: 2
+6. pickleball-court-1423308496 | San Diego Country Estates, CA | 33.00285,-116.78006 | map way-1423308496 | courts: 5
+7. pickleball-court-1420795380 | San Diego County, CA | 33.28476,-116.40127 | map way-1420795380 | courts: 2
+8. pickleball-court-1423806881 | San Diego County, CA | 33.19284,-116.32614 | map way-1423806881 | courts: 8
+9. pickleball-court-964704636 | San Diego County, CA | 33.03279,-117.15674 | map way-964704636 | courts: 4
+10. pickleball-court-1106813479 | San Francisco, CA | 37.79111,-122.45475 | map way-1106813479 | courts: 6
+11. pickleball-court-1309603044 | San Francisco, CA | 37.78965,-122.39354 | map way-1309603044 | courts: 3
+12. pickleball-court-1381832974 | San Francisco, CA | 37.79781,-122.39711 | map way-1381832974 | courts: 4
+13. pickleball-court-1381832975 | San Francisco, CA | 37.7978,-122.39723 | map way-1381832975 | courts: 2
+14. pickleball-court-66645682 | San Francisco, CA | 37.72238,-122.41347 | map way-66645682 | courts: 6
+15. pickleball-court-846978075 | San Francisco, CA | 37.7706,-122.45917 | map way-846978075 | courts: 3
+16. pickleball-court-1414187506 | San Jacinto, CA | 33.80021,-116.93343 | map way-1414187506 | courts: 6
+17. pickleball-court-1011913182 | San Jose, CA | 37.31688,-121.99073 | map way-1011913182 | courts: 4
+18. pickleball-court-1018982146 | San Jose, CA | 37.24124,-121.90202 | map way-1018982146 | courts: 2
+19. pickleball-court-1028241706 | San Jose, CA | 37.25914,-121.88317 | map way-1028241706 | courts: 3
+20. pickleball-court-1028241710 | San Jose, CA | 37.25924,-121.88281 | map way-1028241710 | courts: 3
+21. pickleball-court-1254451301 | San Jose, CA | 37.24438,-121.91025 | map way-1254451301 | courts: 2
+22. pickleball-court-1455900210 | San Jose, CA | 37.3017,-122.02453 | map way-1455900210 | courts: 6
+23. pickleball-court-1455946649 | San Jose, CA | 37.2142,-121.86701 | map way-1455946649 | courts: 2
+24. pickleball-court-99361036 | San Jose, CA | 37.24138,-121.90212 | map way-99361036 | courts: 2
+25. pickleball-court-1418812756 | San Luis Obispo County, CA | 35.56384,-120.7085 | map way-1418812756 | courts: 8
+26. pickleball-court-1421758073 | San Marcos, CA | 33.23115,-117.14283 | map way-1421758073 | courts: 2
+27. pickleball-court-1135813253 | Santa Ana, CA | 33.71922,-117.87829 | map way-1135813253 | courts: 2
+28. pickleball-court-1425206379 | Santa Ana, CA | 33.75705,-117.88938 | map way-1425206379 | courts: 5
+29. pickleball-court-1425206382 | Santa Ana, CA | 33.75705,-117.88967 | map way-1425206382 | courts: 3
+30. pickleball-court-1425206386 | Santa Ana, CA | 33.74512,-117.87618 | map way-1425206386 | courts: 2
+31. pickleball-court-1425206388 | Santa Ana, CA | 33.7448,-117.87617 | map way-1425206388 | courts: 5
+32. pickleball-court-1425206392 | Santa Ana, CA | 33.74503,-117.87578 | map way-1425206392 | courts: 2
+33. pickleball-court-1433630451 | Santa Ana, CA | 33.77282,-117.86154 | map way-1433630451 | courts: 2
+34. pickleball-court-1375730285 | Santa Barbara, CA | 34.41379,-119.74893 | map way-1375730285 | courts: 2
+35. pickleball-court-1447175515 | Santa Barbara County, CA | 34.90207,-120.44299 | map way-1447175515 | courts: 6
+36. pickleball-court-1443555385 | Santa Clara, CA | 37.37585,-121.98655 | map way-1443555385 | courts: 3
+37. pickleball-court-38084916 | Santa Clara, CA | 37.37568,-121.98655 | map way-38084916 | courts: 6
+38. pickleball-court-1413415727 | Santa Clarita, CA | 34.43657,-118.56244 | map way-1413415727 | courts: 7
+39. pickleball-court-1413415731 | Santa Clarita, CA | 34.4364,-118.56252 | map way-1413415731 | courts: 4
+40. pickleball-court-1065199550 | Santa Rosa, CA | 38.44487,-122.74768 | map way-1065199550 | courts: 4
+41. pickleball-court-1413620885 | Santa Rosa, CA | 38.44346,-122.61346 | map way-1413620885 | courts: 2
+42. pickleball-court-1299352159 | Saratoga, CA | 37.26757,-122.01633 | map way-1299352159 | courts: 4
+43. pickleball-court-1270468153 | Seal Beach, CA | 33.76437,-118.09175 | map way-1270468153 | courts: 4
+44. pickleball-court-1108430199 | Shafter, CA | 35.45351,-119.11414 | map way-1108430199 | courts: 2
+45. pickleball-court-1211671244 | Simi Valley, CA | 34.2875,-118.72397 | map way-1211671244 | courts: 4
+46. pickleball-court-1211671251 | Simi Valley, CA | 34.28739,-118.72455 | map way-1211671251 | courts: 4
+47. pickleball-court-1271013121 | Simi Valley, CA | 34.25701,-118.75483 | map way-1271013121 | courts: 6
+48. pickleball-court-1271013122 | Simi Valley, CA | 34.25692,-118.75483 | map way-1271013122 | courts: 3
+49. pickleball-court-1417151223 | Simi Valley, CA | 34.26515,-118.76246 | map way-1417151223 | courts: 3
+50. pickleball-court-1417151225 | Simi Valley, CA | 34.26515,-118.76223 | map way-1417151225 | courts: 3
+51. pickleball-court-1420170708 | Simi Valley, CA | 34.26528,-118.78606 | map way-1420170708 | courts: 12
+52. pickleball-court-1447297646 | Simi Valley, CA | 34.29504,-118.71001 | map way-1447297646 | courts: 7
+53. pickleball-court-1447297647 | Simi Valley, CA | 34.29504,-118.70977 | map way-1447297647 | courts: 5
+54. pickleball-court-1423809514 | Solana Beach, CA | 32.99446,-117.23988 | map way-1423809514 | courts: 3
+55. pickleball-court-1419965186 | Solvang, CA | 34.59735,-120.14605 | map way-1419965186 | courts: 2
+56. pickleball-court-1413622441 | Spring Valley, CA | 32.73468,-116.97357 | map way-1413622441 | courts: 2
+57. pickleball-court-1412547192 | Stockton, CA | 38.00078,-121.30982 | map way-1412547192 | courts: 2
+58. pickleball-court-1249726050 | Temecula, CA | 33.54193,-117.095 | map way-1249726050 | courts: 2
+59. pickleball-court-1255470822 | Temecula, CA | 33.48813,-117.1155 | map way-1255470822 | courts: 3
+60. pickleball-court-1255470824 | Temecula, CA | 33.48804,-117.1238 | map way-1255470824 | courts: 4

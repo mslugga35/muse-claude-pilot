@@ -1,0 +1,60 @@
+1. pickleball-court-1442467874 | Ottertail, MN | 46.42484,-95.55804 | map way-1442467874 | courts: 2
+2. pickleball-court-1221210444 | Owatonna, MN | 44.07257,-93.20656 | map way-1221210444 | courts: 2
+3. pickleball-court-1297788219 | Pelican Rapids, MN | 46.56143,-96.08052 | map way-1297788219 | courts: 3
+4. pickleball-court-1190273130 | Pine Island, MN | 44.20293,-92.64591 | map way-1190273130 | courts: 3
+5. pickleball-court-1215898243 | Pipestone, MN | 43.99435,-96.30805 | map way-1215898243 | courts: 2
+6. pickleball-court-1221220503 | Plymouth, MN | 45.03565,-93.42256 | map way-1221220503 | courts: 2
+7. pickleball-court-1279741104 | Prior Lake, MN | 44.71729,-93.47471 | map way-1279741104 | courts: 3
+8. pickleball-court-1279741106 | Prior Lake, MN | 44.71729,-93.47445 | map way-1279741106 | courts: 5
+9. pickleball-court-1300636484 | Prior Lake, MN | 44.71919,-93.4194 | map way-1300636484 | courts: 7
+10. pickleball-court-1221193772 | Richfield, MN | 44.86788,-93.29973 | map way-1221193772 | courts: 2
+11. pickleball-court-1221193774 | Richfield, MN | 44.86788,-93.3001 | map way-1221193774 | courts: 2
+12. pickleball-court-1221203710 | Richfield, MN | 44.87769,-93.25419 | map way-1221203710 | courts: 2
+13. pickleball-court-1221203712 | Richfield, MN | 44.87737,-93.25437 | map way-1221203712 | courts: 2
+14. pickleball-court-1293721260 | Richfield, MN | 44.86514,-93.25054 | map way-1293721260 | courts: 8
+15. pickleball-court-1298151187 | Richmond, MN | 45.4554,-94.50769 | map way-1298151187 | courts: 4
+16. pickleball-court-1190272736 | Rochester, MN | 44.0308,-92.47463 | map way-1190272736 | courts: 6
+17. pickleball-court-1215906780 | Rosemount, MN | 44.72903,-93.1415 | map way-1215906780 | courts: 6
+18. pickleball-court-1199977778 | Roseville, MN | 45.00585,-93.17658 | map way-1199977778 | courts: 4
+19. pickleball-court-1199977780 | Roseville, MN | 45.00585,-93.17634 | map way-1199977780 | courts: 2
+20. pickleball-court-1298236287 | Saint Anthony, MN | 45.04251,-93.21929 | map way-1298236287 | courts: 2
+21. pickleball-court-1188959849 | Saint Louis Park, MN | 44.93622,-93.34312 | map way-1188959849 | courts: 5
+22. pickleball-court-1221203804 | Saint Louis Park, MN | 44.9637,-93.37993 | map way-1221203804 | courts: 5
+23. pickleball-court-1221203809 | Saint Louis Park, MN | 44.96386,-93.38011 | map way-1221203809 | courts: 3
+24. pickleball-court-1253832455 | Saint Michael, MN | 45.1904,-93.67086 | map way-1253832455 | courts: 2
+25. pickleball-court-1261914009 | Saint Paul, MN | 44.91415,-93.19611 | map way-1261914009 | courts: 2
+26. pickleball-court-1299333891 | Saint Paul, MN | 44.93192,-93.15005 | map way-1299333891 | courts: 4
+27. pickleball-court-1299850613 | Saint Paul, MN | 44.97179,-93.04801 | map way-1299850613 | courts: 2
+28. pickleball-court-1221562763 | Saint Peter, MN | 44.33012,-93.95917 | map way-1221562763 | courts: 2
+29. pickleball-court-1221562765 | Saint Peter, MN | 44.3298,-93.95916 | map way-1221562765 | courts: 2
+30. pickleball-court-1292926150 | Sandstone, MN | 46.10999,-92.85296 | map way-1292926150 | courts: 2
+31. pickleball-court-1298158296 | Sartell, MN | 45.61826,-94.19175 | map way-1298158296 | courts: 6
+32. pickleball-court-1221411708 | Sauk Centre, MN | 45.73213,-94.94038 | map way-1221411708 | courts: 3
+33. pickleball-court-1238918639 | Savage, MN | 44.75992,-93.33264 | map way-1238918639 | courts: 4
+34. pickleball-court-1246216803 | Shakopee, MN | 44.77013,-93.42 | map way-1246216803 | courts: 2
+35. pickleball-court-1221223001 | Shoreview, MN | 45.04925,-93.13866 | map way-1221223001 | courts: 8
+36. pickleball-court-1223306847 | Shoreview, MN | 45.08247,-93.12985 | map way-1223306847 | courts: 6
+37. pickleball-court-1375415300 | Spring Park, MN | 44.93792,-93.62059 | map way-1375415300 | courts: 2
+38. pickleball-court-1221221276 | Stewartville, MN | 43.85912,-92.50247 | map way-1221221276 | courts: 2
+39. pickleball-court-1381559307 | Town of Troy, MN | 44.91013,-92.74835 | map way-1381559307 | courts: 2
+40. pickleball-court-1299096141 | Vadnais Heights, MN | 45.06923,-93.0623 | map way-1299096141 | courts: 6
+41. pickleball-court-1296484085 | Waconia, MN | 44.85239,-93.79319 | map way-1296484085 | courts: 2
+42. pickleball-court-1298157742 | Waite Park, MN | 45.55936,-94.2304 | map way-1298157742 | courts: 6
+43. pickleball-court-1293959616 | Walker, MN | 47.10178,-94.57435 | map way-1293959616 | courts: 3
+44. pickleball-court-1293972256 | Waseca, MN | 44.07392,-93.50002 | map way-1293972256 | courts: 6
+45. pickleball-court-1221564162 | Wayzata, MN | 44.97613,-93.5182 | map way-1221564162 | courts: 2
+46. pickleball-court-1221613041 | Wayzata, MN | 44.97453,-93.51361 | map way-1221613041 | courts: 2
+47. pickleball-court-1221194427 | White Bear Lake, MN | 45.05863,-93.00102 | map way-1221194427 | courts: 3
+48. pickleball-court-1221194430 | White Bear Lake, MN | 45.05863,-93.00155 | map way-1221194430 | courts: 2
+49. pickleball-court-1247962941 | White Bear Lake, MN | 45.09148,-93.01437 | map way-1247962941 | courts: 3
+50. pickleball-court-1247962947 | White Bear Lake, MN | 45.09149,-93.01492 | map way-1247962947 | courts: 2
+51. pickleball-court-1247962951 | White Bear Lake, MN | 45.09187,-93.01432 | map way-1247962951 | courts: 3
+52. pickleball-court-1247962955 | White Bear Lake, MN | 45.09187,-93.01469 | map way-1247962955 | courts: 2
+53. pickleball-court-1144578611 | Winona, MN | 44.04209,-91.64245 | map way-1144578611 | courts: 3
+54. pickleball-court-1295484925 | Winona, MN | 44.04102,-91.61471 | map way-1295484925 | courts: 2
+55. pickleball-court-1383904595 | Winona, MN | 44.04595,-91.70886 | map way-1383904595 | courts: 2
+56. pickleball-court-1090516681 | Woodbury, MN | 44.93879,-92.97422 | map way-1090516681 | courts: 6
+57. pickleball-court-1293951079 | Woodbury, MN | 44.91079,-92.92053 | map way-1293951079 | courts: 3
+58. pickleball-court-1299332067 | Woodbury, MN | 44.92474,-92.98286 | map way-1299332067 | courts: 2
+59. pickleball-court-863456248 | Woodbury, MN | 44.87765,-92.92569 | map way-863456248 | courts: 2
+60. pickleball-court-1295791087 | Worthington, MN | 43.62693,-95.61423 | map way-1295791087 | courts: 4

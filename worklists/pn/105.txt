@@ -1,0 +1,60 @@
+1. pickleball-court-1311037710 | Bella Mar, TX | 30.33879,-97.92115 | map way-1311037710 | courts: none
+2. pickleball-court-1018159322 | Brownsville, TX | 25.98487,-97.44337 | map way-1018159322 | courts: none
+3. pickleball-court-1018159323 | Brownsville, TX | 25.98481,-97.4433 | map way-1018159323 | courts: none
+4. pickleball-court-1018159324 | Brownsville, TX | 25.98476,-97.44324 | map way-1018159324 | courts: none
+5. pickleball-court-1018159325 | Brownsville, TX | 25.9847,-97.44317 | map way-1018159325 | courts: none
+6. pickleball-court-1333169986 | Bryan, TX | 30.68089,-96.33418 | map way-1333169986 | courts: none
+7. pickleball-court-1412124836 | Bryan, TX | 30.65826,-96.33553 | map way-1412124836 | courts: none
+8. pickleball-court-1412124837 | Bryan, TX | 30.65826,-96.33545 | map way-1412124837 | courts: none
+9. pickleball-court-1063361073 | Bunker Hill Village, TX | 29.7638,-95.54077 | map way-1063361073 | courts: none
+10. pickleball-court-1420057851 | Cameron County, TX | 26.07149,-97.15788 | map way-1420057851 | courts: none
+11. pickleball-court-1420057852 | Cameron County, TX | 26.07143,-97.15782 | map way-1420057852 | courts: none
+12. pickleball-court-1318801857 | Cedar Park, TX | 30.48227,-97.82504 | map way-1318801857 | courts: none
+13. pickleball-court-815785999 | Cibolo, TX | 29.58059,-98.25758 | map way-815785999 | courts: none
+14. pickleball-court-1318884792 | Colorado County, TX | 29.81181,-96.6692 | map way-1318884792 | courts: none
+15. pickleball-court-1320222473 | Colorado County, TX | 29.81227,-96.66642 | map way-1320222473 | courts: none
+16. pickleball-court-1368597604 | Coppell, TX | 32.98985,-96.9747 | map way-1368597604 | courts: none
+17. pickleball-court-1089885361 | Corpus Christi, TX | 27.78781,-97.3998 | map way-1089885361 | courts: none
+18. pickleball-court-1457597224 | Dallas, TX | 32.9839,-96.82283 | map way-1457597224 | courts: none
+19. pickleball-court-753116459 | Dallas, TX | 32.84249,-96.8656 | map way-753116459 | courts: none
+20. pickleball-court-1311919900 | Denison, TX | 33.74048,-96.56578 | map way-1311919900 | courts: none
+21. pickleball-court-1210751943 | Denton, TX | 33.13836,-97.24218 | map way-1210751943 | courts: none
+22. pickleball-court-953096097 | Denton, TX | 33.22598,-97.16732 | map way-953096097 | courts: none
+23. pickleball-court-1343834747 | El Paso, TX | 31.81719,-106.58093 | map way-1343834747 | courts: none
+24. pickleball-court-1167150628 | El Paso County, TX | 31.80614,-106.4384 | map way-1167150628 | courts: none
+25. pickleball-court-1017308535 | Fairview, TX | 33.13874,-96.59293 | map way-1017308535 | courts: none
+26. pickleball-court-1355501057 | Fairview, TX | 33.14069,-96.59886 | map way-1355501057 | courts: none
+27. pickleball-court-1413054422 | Flower Mound, TX | 33.05054,-97.1723 | map way-1413054422 | courts: none
+28. pickleball-court-1102775662 | Fort Bend County, TX | 29.72736,-95.78722 | map way-1102775662 | courts: none
+29. pickleball-court-1322413174 | Fort Bend County, TX | 29.63191,-95.68395 | map way-1322413174 | courts: none
+30. pickleball-court-1322729197 | Fort Bend County, TX | 29.66666,-95.67927 | map way-1322729197 | courts: none
+31. pickleball-court-1338887785 | Fort Bend County, TX | 29.61136,-95.68299 | map way-1338887785 | courts: none
+32. pickleball-court-1333189313 | Fort Worth, TX | 32.72716,-97.36396 | map way-1333189313 | courts: none
+33. pickleball-court-1333189314 | Fort Worth, TX | 32.7272,-97.36381 | map way-1333189314 | courts: none
+34. pickleball-court-1364119335 | Fort Worth, TX | 32.71871,-97.37364 | map way-1364119335 | courts: none
+35. pickleball-court-1389177565 | Fort Worth, TX | 32.61029,-97.40827 | map way-1389177565 | courts: none
+36. pickleball-court-1443590884 | Fort Worth, TX | 32.71751,-97.37866 | map way-1443590884 | courts: none
+37. pickleball-court-13171811928 | Frisco, TX | 33.16721,-96.8345 | map node-13171811928 | courts: none
+38. pickleball-court-874927062 | Georgetown, TX | 30.73011,-97.69517 | map way-874927062 | courts: none
+39. pickleball-court-874927063 | Georgetown, TX | 30.73009,-97.69506 | map way-874927063 | courts: none
+40. pickleball-courts-sun-city-12026567769 | Georgetown, TX | 30.73093,-97.7701 | map node-12026567769 | courts: none
+41. pickleball-court-842401175 | Harlingen, TX | 26.23176,-97.71622 | map way-842401175 | courts: none
+42. pickleball-court-1083365446 | Harris County, TX | 29.86453,-95.78791 | map way-1083365446 | courts: none
+43. pickleball-court-1290647403 | Hays County, TX | 30.02414,-97.81634 | map way-1290647403 | courts: none
+44. pickleball-court-1323017873 | Hays County, TX | 30.10631,-97.90334 | map way-1323017873 | courts: none
+45. pickleball-court-1323217191 | Hays County, TX | 30.21743,-97.98122 | map way-1323217191 | courts: none
+46. pickleball-court-1457534430 | Hays County, TX | 30.15138,-98.02738 | map way-1457534430 | courts: none
+47. pickleball-court-1272738441 | Highland Haven, TX | 30.60803,-98.40135 | map way-1272738441 | courts: none
+48. pickleball-court-1272738445 | Highland Haven, TX | 30.60784,-98.40133 | map way-1272738445 | courts: none
+49. pickleball-court-1272738446 | Highland Haven, TX | 30.60781,-98.40125 | map way-1272738446 | courts: none
+50. pickleball-court-1272738447 | Highland Haven, TX | 30.60758,-98.4008 | map way-1272738447 | courts: none
+51. pickleball-court-1272738448 | Highland Haven, TX | 30.6075,-98.4008 | map way-1272738448 | courts: none
+52. pickleball-court-1272738450 | Highland Haven, TX | 30.60757,-98.40246 | map way-1272738450 | courts: none
+53. pickleball-court-1062235575 | Houston, TX | 29.76829,-95.37963 | map way-1062235575 | courts: none
+54. pickleball-court-1105968694 | Houston, TX | 29.77878,-95.43351 | map way-1105968694 | courts: none
+55. pickleball-court-1109715998 | Houston, TX | 29.70109,-95.58941 | map way-1109715998 | courts: none
+56. pickleball-court-1332536575 | Houston, TX | 29.76562,-95.42336 | map way-1332536575 | courts: none
+57. pickleball-court-1336523496 | Houston, TX | 29.74327,-95.44038 | map way-1336523496 | courts: none
+58. pickleball-court-1391745674 | Houston, TX | 29.74999,-95.57431 | map way-1391745674 | courts: none
+59. pickleball-court-1391745675 | Houston, TX | 29.74991,-95.57431 | map way-1391745675 | courts: none
+60. pickleball-court-1391745676 | Houston, TX | 29.74982,-95.57431 | map way-1391745676 | courts: none

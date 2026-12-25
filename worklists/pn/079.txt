@@ -1,0 +1,60 @@
+1. pickleball-court-1144247358 | Lake County, IL | 42.16258,-87.92771 | map way-1144247358 | courts: none
+2. pickleball-court-1222873703 | Lake County, IL | 42.40106,-87.95981 | map way-1222873703 | courts: none
+3. pickleball-court-1246203329 | Lake Forest, IL | 42.27473,-87.88148 | map way-1246203329 | courts: none
+4. pickleball-court-1219063602 | Lake Villa, IL | 42.41078,-88.08455 | map way-1219063602 | courts: none
+5. pickleball-court-1427385506 | Lake Zurich, IL | 42.19439,-88.10777 | map way-1427385506 | courts: none
+6. pickleball-court-1422756255 | Lake in the Hills, IL | 42.17213,-88.38608 | map way-1422756255 | courts: none
+7. pickleball-court-1328430741 | Libertyville, IL | 42.26934,-87.96785 | map way-1328430741 | courts: none
+8. pickleball-court-1140689721 | Lincolnwood, IL | 42.00126,-87.72923 | map way-1140689721 | courts: none
+9. pickleball-court-1147423680 | Lincolnwood, IL | 42.0071,-87.73645 | map way-1147423680 | courts: none
+10. pickleball-court-1077501535 | Lisle, IL | 41.77183,-88.09855 | map way-1077501535 | courts: none
+11. pickleball-court-1077501536 | Lisle, IL | 41.77197,-88.09845 | map way-1077501536 | courts: none
+12. pickleball-court-1138555926 | Lisle, IL | 41.76127,-88.09965 | map way-1138555926 | courts: none
+13. pickleball-court-1385691477 | Lisle, IL | 41.80115,-88.10411 | map way-1385691477 | courts: none
+14. pickleball-court-1385691478 | Lisle, IL | 41.80114,-88.10433 | map way-1385691478 | courts: none
+15. pickleball-court-1078966858 | Lockport, IL | 41.58363,-88.04787 | map way-1078966858 | courts: none
+16. pickleball-court-1221223032 | Long Grove, IL | 42.19529,-87.97256 | map way-1221223032 | courts: none
+17. pickleball-court-1144085097 | Macomb, IL | 40.47546,-90.66333 | map way-1144085097 | courts: none
+18. pickleball-court-295771682 | Macomb, IL | 40.4755,-90.66321 | map way-295771682 | courts: none
+19. pickleball-court-1422747082 | Mansfield, IL | 40.21006,-88.50996 | map way-1422747082 | courts: none
+20. pickleball-court-1385667299 | McHenry County, IL | 42.22123,-88.47101 | map way-1385667299 | courts: none
+21. pickleball-court-1144175896 | Medinah, IL | 41.9827,-88.05479 | map way-1144175896 | courts: none
+22. pickleball-court-1138563018 | Minooka, IL | 41.4304,-88.26711 | map way-1138563018 | courts: none
+23. pickleball-court-1055859078 | Moline, IL | 41.50972,-90.49347 | map way-1055859078 | courts: none
+24. pickleball-court-1143811719 | Monmouth, IL | 40.92631,-90.62743 | map way-1143811719 | courts: none
+25. pickleball-court-1311839188 | Montgomery, IL | 41.71006,-88.41781 | map way-1311839188 | courts: none
+26. pickleball-court-887553022 | Morrison, IL | 41.8129,-89.96043 | map way-887553022 | courts: none
+27. pickleball-court-1314394847 | Mount Carmel, IL | 38.43919,-87.78098 | map way-1314394847 | courts: none
+28. pickleball-court-1205574891 | Mount Prospect, IL | 42.07277,-87.93438 | map way-1205574891 | courts: none
+29. pickleball-court-1144248712 | Mundelein, IL | 42.26456,-88.02707 | map way-1144248712 | courts: none
+30. pickleball-court-1144248713 | Mundelein, IL | 42.26474,-88.02707 | map way-1144248713 | courts: none
+31. pickleball-court-1144182599 | Munster, IL | 41.54432,-87.49947 | map way-1144182599 | courts: none
+32. pickleball-court-1092198028 | Naperville, IL | 41.78767,-88.15288 | map way-1092198028 | courts: none
+33. pickleball-court-1099935627 | Naperville, IL | 41.71309,-88.12966 | map way-1099935627 | courts: none
+34. pickleball-court-1238483932 | Naperville, IL | 41.69365,-88.22111 | map way-1238483932 | courts: none
+35. pickleball-court-1337638204 | Naperville, IL | 41.76449,-88.15669 | map way-1337638204 | courts: none
+36. pickleball-court-1385655833 | Naperville, IL | 41.67835,-88.19193 | map way-1385655833 | courts: none
+37. pickleball-court-1385691641 | Naperville, IL | 41.78553,-88.19301 | map way-1385691641 | courts: none
+38. pickleball-court-1385691644 | Naperville, IL | 41.79604,-88.1978 | map way-1385691644 | courts: none
+39. pickleball-court-1385691666 | Naperville, IL | 41.78623,-88.18192 | map way-1385691666 | courts: none
+40. pickleball-court-1412413025 | Naperville, IL | 41.69148,-88.23048 | map way-1412413025 | courts: none
+41. pickleball-court-1421473688 | Naperville, IL | 41.77597,-88.11813 | map way-1421473688 | courts: none
+42. pickleball-court-1391027777 | New Lenox, IL | 41.47758,-87.91682 | map way-1391027777 | courts: none
+43. pickleball-court-561591944 | Normal, IL | 40.49952,-88.98049 | map way-561591944 | courts: none
+44. pickleball-court-906607856 | Normal, IL | 40.54003,-88.98122 | map way-906607856 | courts: none
+45. pickleball-court-906607857 | Normal, IL | 40.54004,-88.98111 | map way-906607857 | courts: none
+46. pickleball-court-906607858 | Normal, IL | 40.54004,-88.981 | map way-906607858 | courts: none
+47. pickleball-court-906607859 | Normal, IL | 40.53987,-88.98121 | map way-906607859 | courts: none
+48. pickleball-court-906607860 | Normal, IL | 40.53987,-88.9811 | map way-906607860 | courts: none
+49. pickleball-court-906607861 | Normal, IL | 40.53988,-88.98099 | map way-906607861 | courts: none
+50. pickleball-court-906607863 | Normal, IL | 40.54276,-88.9777 | map way-906607863 | courts: none
+51. pickleball-court-1391663006 | North Aurora, IL | 41.82177,-88.31575 | map way-1391663006 | courts: none
+52. pickleball-court-1144248609 | Northbrook, IL | 42.13033,-87.88261 | map way-1144248609 | courts: none
+53. pickleball-court-1140688210 | Northfield, IL | 42.10329,-87.77896 | map way-1140688210 | courts: none
+54. pickleball-court-1138553074 | Oak Brook, IL | 41.83981,-87.96467 | map way-1138553074 | courts: none
+55. pickleball-court-1138553075 | Oak Brook, IL | 41.8398,-87.96495 | map way-1138553075 | courts: none
+56. pickleball-court-204022054 | Olney, IL | 38.7374,-88.09076 | map way-204022054 | courts: none
+57. pickleball-court-246087045 | Orland Hills, IL | 41.58947,-87.84307 | map way-246087045 | courts: none
+58. pickleball-court-1138565652 | Orland Park, IL | 41.64266,-87.83741 | map way-1138565652 | courts: none
+59. pickleball-court-1224656245 | Palos Heights, IL | 41.66774,-87.79995 | map way-1224656245 | courts: none
+60. pickleball-court-1224656246 | Palos Heights, IL | 41.66757,-87.79995 | map way-1224656246 | courts: none

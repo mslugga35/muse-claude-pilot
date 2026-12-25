@@ -1,0 +1,60 @@
+1. pickleball-court-1447169303 | Pleasant Grove, UT | 40.38001,-111.74042 | map way-1447169303 | courts: 6
+2. pickleball-court-1447553783 | Pleasant Grove, UT | 40.39065,-111.75205 | map way-1447553783 | courts: 2
+3. pickleball-court-1447553788 | Pleasant Grove, UT | 40.39063,-111.75845 | map way-1447553788 | courts: 2
+4. pickleball-court-1447554242 | Pleasant Grove, UT | 40.39718,-111.7512 | map way-1447554242 | courts: 2
+5. pickleball-court-844336054 | Pleasant View, UT | 41.31985,-112.0001 | map way-844336054 | courts: 4
+6. pickleball-court-1339387064 | Provo, UT | 40.2659,-111.6663 | map way-1339387064 | courts: 4
+7. pickleball-court-1414418387 | Provo, UT | 40.28492,-111.65178 | map way-1414418387 | courts: 4
+8. pickleball-court-1450437040 | Provo, UT | 40.25368,-111.71886 | map way-1450437040 | courts: 2
+9. pickleball-court-1422783247 | Roy, UT | 41.18306,-112.02111 | map way-1422783247 | courts: 2
+10. pickleball-court-1207245741 | Salem, UT | 40.04588,-111.68191 | map way-1207245741 | courts: 4
+11. pickleball-court-1299616207 | Salt Lake City, UT | 40.72007,-111.86268 | map way-1299616207 | courts: 6
+12. pickleball-court-1376162003 | Salt Lake City, UT | 40.73283,-111.93058 | map way-1376162003 | courts: 12
+13. pickleball-court-264198318 | Salt Lake City, UT | 40.77484,-111.88022 | map way-264198318 | courts: 3
+14. pickleball-court-1363349789 | Sandy, UT | 40.59715,-111.84071 | map way-1363349789 | courts: 4
+15. pickleball-court-1425282500 | Sandy, UT | 40.55,-111.81779 | map way-1425282500 | courts: 2
+16. pickleball-court-1425282510 | Sandy, UT | 40.55049,-111.81737 | map way-1425282510 | courts: 2
+17. pickleball-court-1446538466 | Sandy, UT | 40.57644,-111.89505 | map way-1446538466 | courts: 2
+18. pickleball-court-1047773409 | South Jordan, UT | 40.5395,-112.03668 | map way-1047773409 | courts: 2
+19. pickleball-court-1047773517 | South Jordan, UT | 40.54614,-112.03506 | map way-1047773517 | courts: 6
+20. pickleball-court-1431528476 | South Ogden, UT | 41.1817,-111.96245 | map way-1431528476 | courts: 2
+21. pickleball-court-1431528477 | South Ogden, UT | 41.1817,-111.96216 | map way-1431528477 | courts: 2
+22. pickleball-court-1423696672 | South Weber, UT | 41.14205,-111.96794 | map way-1423696672 | courts: 8
+23. pickleball-court-1372607536 | Spanish Fork, UT | 40.08753,-111.63143 | map way-1372607536 | courts: 2
+24. pickleball-court-1387762658 | Springville, UT | 40.15069,-111.56569 | map way-1387762658 | courts: 2
+25. pickleball-court-1245638529 | St. George, UT | 37.0886,-113.62176 | map way-1245638529 | courts: 2
+26. pickleball-court-1447182170 | St. George, UT | 37.10343,-113.56803 | map way-1447182170 | courts: 3
+27. pickleball-court-1451734272 | St. George, UT | 37.11335,-113.53425 | map way-1451734272 | courts: 2
+28. pickleball-court-1451734286 | St. George, UT | 37.11239,-113.53144 | map way-1451734286 | courts: 2
+29. pickleball-court-613235479 | St. George, UT | 37.15745,-113.63702 | map way-613235479 | courts: 3
+30. pickleball-court-661038935 | St. George, UT | 37.05489,-113.5402 | map way-661038935 | courts: 2
+31. pickleball-court-661038937 | St. George, UT | 37.05441,-113.5405 | map way-661038937 | courts: 2
+32. pickleball-court-664881460 | St. George, UT | 37.0553,-113.53309 | map way-664881460 | courts: 2
+33. pickleball-court-664881462 | St. George, UT | 37.05512,-113.5328 | map way-664881462 | courts: 3
+34. pickleball-court-1382122068 | Stansbury Park, UT | 40.64611,-112.30662 | map way-1382122068 | courts: 3
+35. pickleball-court-1382122071 | Stansbury Park, UT | 40.64593,-112.30648 | map way-1382122071 | courts: 3
+36. pickleball-court-1312289679 | Summit County, UT | 40.62307,-111.29574 | map way-1312289679 | courts: 2
+37. pickleball-court-1124221966 | Taylorsville, UT | 40.6433,-111.96957 | map way-1124221966 | courts: 2
+38. pickleball-court-1124221967 | Taylorsville, UT | 40.6433,-111.96945 | map way-1124221967 | courts: 2
+39. pickleball-court-1301427455 | Taylorsville, UT | 40.64008,-111.96794 | map way-1301427455 | courts: 4
+40. pickleball-court-1453212645 | Utah County, UT | 40.06579,-111.63958 | map way-1453212645 | courts: 3
+41. pickleball-court-990880915 | Vineyard, UT | 40.30775,-111.76231 | map way-990880915 | courts: 4
+42. pickleball-court-1189904939 | Washington, UT | 37.14588,-113.47343 | map way-1189904939 | courts: 2
+43. pickleball-court-553157210 | Washington, UT | 37.14246,-113.51195 | map way-553157210 | courts: 8
+44. pickleball-court-1394064583 | West Bountiful, UT | 40.89511,-111.90166 | map way-1394064583 | courts: 2
+45. pickleball-court-1394064585 | West Bountiful, UT | 40.89512,-111.90121 | map way-1394064585 | courts: 2
+46. pickleball-court-865499065 | West Jordan, UT | 40.62306,-111.97035 | map way-865499065 | courts: 8
+47. pickleball-court-1205362005 | West Valley City, UT | 40.70125,-112.01885 | map way-1205362005 | courts: 12
+48. pickleball-court-1427404672 | West Valley City, UT | 40.70997,-111.94921 | map way-1427404672 | courts: 2
+49. pickleball-court-535314413 | West Valley City, UT | 40.64045,-112.04027 | map way-535314413 | courts: 2
+50. pickleball-court-1413272404 | Woods Cross, UT | 40.87396,-111.90101 | map way-1413272404 | courts: 5
+51. pickleball-court-1420655550 | Arlington, VA | 38.873,-77.11406 | map way-1420655550 | courts: 3
+52. pickleball-court-1420657658 | Arlington County, VA | 38.85718,-77.08679 | map way-1420657658 | courts: 6
+53. pickleball-court-1320728037 | Bailey's Crossroads, VA | 38.8613,-77.13576 | map way-1320728037 | courts: 2
+54. pickleball-court-1447182706 | Bedford County, VA | 37.39815,-79.3263 | map way-1447182706 | courts: 6
+55. pickleball-court-1299387841 | Bethel Manor, VA | 37.10033,-76.44666 | map way-1299387841 | courts: 2
+56. pickleball-court-1390044771 | Buchanan, VA | 37.518,-79.70171 | map way-1390044771 | courts: 3
+57. pickleball-court-1451656578 | Charles City County, VA | 37.36929,-77.17864 | map way-1451656578 | courts: 2
+58. pickleball-court-1137674567 | Chesterfield, VA | 37.36074,-77.48532 | map way-1137674567 | courts: 2
+59. pickleball-court-1234203740 | Chesterfield, VA | 37.36403,-77.55258 | map way-1234203740 | courts: 2
+60. pickleball-court-233694703 | Chesterfield, VA | 37.39685,-77.50808 | map way-233694703 | courts: 6

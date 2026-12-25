@@ -1,0 +1,60 @@
+1. pickleball-court-1288218326 | Sammamish, WA | 47.59701,-121.98296 | map way-1288218326 | courts: none
+2. pickleball-court-1288218331 | Sammamish, WA | 47.5988,-121.98086 | map way-1288218331 | courts: none
+3. pickleball-court-231175086 | Sammamish, WA | 47.59055,-122.00501 | map way-231175086 | courts: none
+4. pickleball-court-556914844 | Sammamish, WA | 47.61315,-122.05507 | map way-556914844 | courts: none
+5. pickleball-court-1245158219 | San Juan County, WA | 48.48643,-123.01559 | map way-1245158219 | courts: none
+6. pickleball-court-1355513174 | San Juan County, WA | 48.49971,-123.1236 | map way-1355513174 | courts: none
+7. pickleball-court-1359239962 | San Juan County, WA | 48.53518,-122.98432 | map way-1359239962 | courts: none
+8. pickleball-court-1364328902 | San Juan County, WA | 48.47496,-123.0109 | map way-1364328902 | courts: none
+9. pickleball-court-1201561918 | Seabeck, WA | 47.63615,-122.83189 | map way-1201561918 | courts: none
+10. pickleball-court-562933738 | Seabeck, WA | 47.63763,-122.83078 | map way-562933738 | courts: none
+11. pickleball-court-1446824716 | Seabrook, WA | 47.19795,-124.19071 | map way-1446824716 | courts: none
+12. pickleball-court-916789875 | Seabrook, WA | 47.19329,-124.19803 | map way-916789875 | courts: none
+13. pickleball-court-1060362398 | Seattle, WA | 47.64674,-122.41246 | map way-1060362398 | courts: none
+14. pickleball-court-1212977989 | Seattle, WA | 47.61832,-122.34628 | map way-1212977989 | courts: none
+15. pickleball-court-1264652839 | Seattle, WA | 47.68163,-122.32834 | map way-1264652839 | courts: none
+16. pickleball-court-1295515170 | Seattle, WA | 47.67291,-122.31109 | map way-1295515170 | courts: none
+17. pickleball-court-1304294783 | Seattle, WA | 47.71062,-122.28071 | map way-1304294783 | courts: none
+18. pickleball-court-1429757014 | Seattle, WA | 47.65959,-122.27899 | map way-1429757014 | courts: none
+19. pickleball-court-1446044850 | Seattle, WA | 47.57917,-122.4078 | map way-1446044850 | courts: none
+20. pickleball-court-1447452163 | Seattle, WA | 47.64528,-122.41538 | map way-1447452163 | courts: none
+21. pickleball-court-1447452166 | Seattle, WA | 47.64384,-122.40644 | map way-1447452166 | courts: none
+22. pickleball-court-1447452167 | Seattle, WA | 47.64418,-122.40649 | map way-1447452167 | courts: none
+23. pickleball-court-1447452169 | Seattle, WA | 47.6445,-122.40644 | map way-1447452169 | courts: none
+24. pickleball-court-1447452170 | Seattle, WA | 47.64309,-122.40449 | map way-1447452170 | courts: none
+25. pickleball-court-1447452171 | Seattle, WA | 47.64252,-122.39108 | map way-1447452171 | courts: none
+26. pickleball-court-1447455236 | Seattle, WA | 47.65517,-122.27915 | map way-1447455236 | courts: none
+27. pickleball-court-1447455238 | Seattle, WA | 47.65813,-122.26888 | map way-1447455238 | courts: none
+28. pickleball-court-1447455241 | Seattle, WA | 47.66055,-122.26807 | map way-1447455241 | courts: none
+29. pickleball-court-1447577702 | Seattle, WA | 47.62802,-122.27992 | map way-1447577702 | courts: none
+30. pickleball-court-1447577703 | Seattle, WA | 47.62785,-122.27992 | map way-1447577703 | courts: none
+31. pickleball-court-1447577704 | Seattle, WA | 47.62802,-122.27968 | map way-1447577704 | courts: none
+32. pickleball-court-1447577706 | Seattle, WA | 47.62785,-122.27969 | map way-1447577706 | courts: none
+33. pickleball-court-1450711802 | Seattle, WA | 47.61094,-122.32312 | map way-1450711802 | courts: none
+34. pickleball-court-1450712094 | Seattle, WA | 47.6134,-122.32651 | map way-1450712094 | courts: none
+35. pickleball-court-1450712419 | Seattle, WA | 47.62085,-122.30708 | map way-1450712419 | courts: none
+36. pickleball-court-1450712420 | Seattle, WA | 47.62069,-122.30709 | map way-1450712420 | courts: none
+37. pickleball-court-1450712421 | Seattle, WA | 47.62069,-122.30689 | map way-1450712421 | courts: none
+38. pickleball-court-1450712907 | Seattle, WA | 47.72962,-122.31035 | map way-1450712907 | courts: none
+39. pickleball-court-1450713080 | Seattle, WA | 47.73241,-122.31309 | map way-1450713080 | courts: none
+40. pickleball-court-1450713081 | Seattle, WA | 47.73262,-122.31309 | map way-1450713081 | courts: none
+41. pickleball-court-240881208 | Seattle, WA | 47.63499,-122.28871 | map way-240881208 | courts: none
+42. pickleball-court-246237222 | Seattle, WA | 47.64875,-122.27559 | map way-246237222 | courts: none
+43. pickleball-court-246237225 | Seattle, WA | 47.6488,-122.2766 | map way-246237225 | courts: none
+44. pickleball-court-713722113 | Seattle, WA | 47.54031,-122.26328 | map way-713722113 | courts: none
+45. pickleball-court-88026044 | Seattle, WA | 47.52396,-122.27328 | map way-88026044 | courts: none
+46. pickleball-court-88026067 | Seattle, WA | 47.52396,-122.2739 | map way-88026067 | courts: none
+47. pickleball-court-1447059932 | Selah, WA | 46.65851,-120.55241 | map way-1447059932 | courts: none
+48. pickleball-court-1446334430 | Shoreline, WA | 47.76859,-122.36347 | map way-1446334430 | courts: none
+49. pickleball-court-1369724820 | Silverdale, WA | 47.69236,-122.66949 | map way-1369724820 | courts: none
+50. pickleball-court-255477955 | Skagit County, WA | 48.37746,-122.5238 | map way-255477955 | courts: none
+51. pickleball-court-1084409147 | Snohomish County, WA | 47.81726,-122.10151 | map way-1084409147 | courts: none
+52. pickleball-court-1295131399 | South Hill, WA | 47.08762,-122.31114 | map way-1295131399 | courts: none
+53. pickleball-court-1322393809 | South Hill, WA | 47.14103,-122.27985 | map way-1322393809 | courts: none
+54. pickleball-court-1334469073 | South Hill, WA | 47.12547,-122.32216 | map way-1334469073 | courts: none
+55. pickleball-court-1334567268 | South Hill, WA | 47.10454,-122.3099 | map way-1334567268 | courts: none
+56. pickleball-court-1372584822 | South Hill, WA | 47.09627,-122.26966 | map way-1372584822 | courts: none
+57. pickleball-court-1302096399 | Southern Gulf Islands Electoral Area, WA | 48.59529,-123.34053 | map way-1302096399 | courts: none
+58. pickleball-court-310856348 | Spokane, WA | 47.67665,-117.45482 | map way-310856348 | courts: none
+59. pickleball-court-1389156221 | Spokane County, WA | 47.58341,-117.54281 | map way-1389156221 | courts: none
+60. pickleball-court-1446827909 | Spokane County, WA | 47.58335,-117.54313 | map way-1446827909 | courts: none

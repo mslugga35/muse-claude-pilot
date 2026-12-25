@@ -1,0 +1,60 @@
+1. pickleball-court-547784989 | Crozet, VA | 38.06539,-78.69435 | map way-547784989 | courts: none
+2. pickleball-court-1237329280 | Culpeper County, VA | 38.481,-78.06868 | map way-1237329280 | courts: none
+3. pickleball-court-1421834686 | Falls Church, VA | 38.88084,-77.1655 | map way-1421834686 | courts: none
+4. pickleball-court-1341924169 | Fluvanna County, VA | 37.96251,-78.33763 | map way-1341924169 | courts: none
+5. pickleball-court-1337282357 | Fredericksburg, VA | 38.30545,-77.4702 | map way-1337282357 | courts: none
+6. pickleball-court-1447238473 | Greenbriar, VA | 38.8695,-77.39384 | map way-1447238473 | courts: none
+7. pickleball-court-1098713754 | Hanover County, VA | 37.61629,-77.30673 | map way-1098713754 | courts: none
+8. pickleball-court-1435948971 | Henrico County, VA | 37.59146,-77.50952 | map way-1435948971 | courts: none
+9. pickleball-court-163475519 | Hollins, VA | 37.35117,-79.96058 | map way-163475519 | courts: none
+10. pickleball-court-1324230655 | Hurt, VA | 37.09014,-79.32171 | map way-1324230655 | courts: none
+11. pickleball-court-1420662046 | Idylwood, VA | 38.8912,-77.19546 | map way-1420662046 | courts: none
+12. pickleball-court-1012915034 | Leesylvania, VA | 38.60922,-77.29533 | map way-1012915034 | courts: none
+13. pickleball-court-1383906330 | Luray, VA | 38.64285,-78.53837 | map way-1383906330 | courts: none
+14. pickleball-court-1433221199 | Massanutten, VA | 38.40782,-78.75001 | map way-1433221199 | courts: none
+15. pickleball-court-1433221204 | Massanutten, VA | 38.40777,-78.74966 | map way-1433221204 | courts: none
+16. pickleball-court-1055784496 | Norfolk, VA | 36.85019,-76.28904 | map way-1055784496 | courts: none
+17. pickleball-court-1436189745 | Poplar, VA | 38.00194,-77.41159 | map way-1436189745 | courts: none
+18. pickleball-court-1172809214 | Prince William County, VA | 38.57317,-77.27311 | map way-1172809214 | courts: none
+19. pickleball-court-1430041855 | Radford, VA | 37.13808,-80.5727 | map way-1430041855 | courts: none
+20. pickleball-court-1430041856 | Radford, VA | 37.13814,-80.57258 | map way-1430041856 | courts: none
+21. pickleball-court-1430041862 | Radford, VA | 37.13794,-80.57259 | map way-1430041862 | courts: none
+22. pickleball-court-1446991307 | Reston, VA | 38.86578,-77.40385 | map way-1446991307 | courts: none
+23. pickleball-court-1122793619 | Richmond, VA | 37.54457,-77.46266 | map way-1122793619 | courts: none
+24. pickleball-court-1352103778 | Richmond, VA | 37.52944,-77.40559 | map way-1352103778 | courts: none
+25. pickleball-court-1414201040 | Richmond, VA | 37.58034,-77.53544 | map way-1414201040 | courts: none
+26. pickleball-court-1414201044 | Richmond, VA | 37.58007,-77.53514 | map way-1414201044 | courts: none
+27. pickleball-court-466521329 | Richmond, VA | 37.57015,-77.53033 | map way-466521329 | courts: none
+28. pickleball-court-1353493197 | Roanoke, VA | 37.24557,-79.97559 | map way-1353493197 | courts: none
+29. pickleball-court-1443476289 | Roanoke County, VA | 37.24172,-80.00885 | map way-1443476289 | courts: none
+30. pickleball-court-1447240941 | Salem, VA | 37.30039,-80.0689 | map way-1447240941 | courts: none
+31. pickleball-court-1447773003 | Salem, VA | 37.28184,-80.05812 | map way-1447773003 | courts: none
+32. pickleball-court-1414503520 | Sandston, VA | 37.52515,-77.31445 | map way-1414503520 | courts: none
+33. pickleball-court-293931644 | Staunton, VA | 38.14449,-79.09144 | map way-293931644 | courts: none
+34. pickleball-court-1094636440 | Tysons, VA | 38.9258,-77.24579 | map way-1094636440 | courts: none
+35. pickleball-court-1420655554 | Tysons, VA | 38.91814,-77.21146 | map way-1420655554 | courts: none
+36. pickleball-court-1453963163 | Tysons, VA | 38.9256,-77.20977 | map way-1453963163 | courts: none
+37. pickleball-court-1246765262 | Virginia Beach, VA | 36.79808,-76.19203 | map way-1246765262 | courts: none
+38. pickleball-court-1246765263 | Virginia Beach, VA | 36.79771,-76.19222 | map way-1246765263 | courts: none
+39. pickleball-court-1334960015 | Virginia Beach, VA | 36.90774,-76.0892 | map way-1334960015 | courts: none
+40. pickleball-court-1451097505 | Winchester, VA | 39.16938,-78.15863 | map way-1451097505 | courts: none
+41. pickleball-court-1424612210 | Woodlake, VA | 37.40797,-77.66303 | map way-1424612210 | courts: none
+42. converted-tennis-court-now-pickleball-courts-1052865255 | , VT | 44.43602,-73.19937 | map way-1052865255 | courts: none
+43. pickleball-court-424110134 | Manchester, VT | 43.16234,-73.06687 | map way-424110134 | courts: none
+44. pickleball-court-1021021621 | Warren, VT | 44.13704,-72.83509 | map way-1021021621 | courts: none
+45. pickleball-court-1034528105 | Woodstock, VT | 43.62091,-72.51694 | map way-1034528105 | courts: none
+46. bidwell-pickleball-courts-893162677 | , WA | 47.82223,-117.39814 | map way-893162677 | courts: none
+47. clearidge-park-pickleball-courts-1427040669 | , WA | 48.4967,-122.66479 | map way-1427040669 | courts: none
+48. heritage-park-pickleball-court-1171027694 | , WA | 48.24645,-122.36047 | map way-1171027694 | courts: none
+49. pickleball-court-1299855373 | Alderton, WA | 47.17772,-122.2252 | map way-1299855373 | courts: none
+50. pickleball-court-1136094563 | Argyle, WA | 48.51841,-123.01888 | map way-1136094563 | courts: none
+51. pickleball-court-1153397660 | Bainbridge Island, WA | 47.66493,-122.56682 | map way-1153397660 | courts: none
+52. pickleball-court-1155356071 | Bainbridge Island, WA | 47.64737,-122.5802 | map way-1155356071 | courts: none
+53. pickleball-court-1155358162 | Bainbridge Island, WA | 47.64592,-122.57974 | map way-1155358162 | courts: none
+54. pickleball-court-1155358166 | Bainbridge Island, WA | 47.64655,-122.57578 | map way-1155358166 | courts: none
+55. pickleball-court-1155372703 | Bainbridge Island, WA | 47.6544,-122.58515 | map way-1155372703 | courts: none
+56. pickleball-court-1158019692 | Bainbridge Island, WA | 47.59819,-122.54502 | map way-1158019692 | courts: none
+57. pickleball-court-1158037334 | Bainbridge Island, WA | 47.59597,-122.53909 | map way-1158037334 | courts: none
+58. pickleball-court-1158037337 | Bainbridge Island, WA | 47.5964,-122.53968 | map way-1158037337 | courts: none
+59. pickleball-court-1160154055 | Bainbridge Island, WA | 47.70471,-122.53621 | map way-1160154055 | courts: none
+60. pickleball-court-1160637761 | Bainbridge Island, WA | 47.72102,-122.55228 | map way-1160637761 | courts: none

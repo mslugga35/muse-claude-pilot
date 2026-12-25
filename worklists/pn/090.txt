@@ -1,0 +1,60 @@
+1. pickleball-court-1215486246 | Saint Paul, MN | 44.90112,-93.17762 | map way-1215486246 | courts: none
+2. pickleball-court-1215486247 | Saint Paul, MN | 44.90112,-93.17781 | map way-1215486247 | courts: none
+3. pickleball-court-1223119800 | Saint Paul, MN | 44.97174,-93.1485 | map way-1223119800 | courts: none
+4. pickleball-court-1261914008 | Saint Paul, MN | 44.91411,-93.19622 | map way-1261914008 | courts: none
+5. pickleball-court-1299162148 | Saint Paul, MN | 44.98157,-93.03062 | map way-1299162148 | courts: none
+6. pickleball-court-1299162149 | Saint Paul, MN | 44.98156,-93.0308 | map way-1299162149 | courts: none
+7. pickleball-court-1299850614 | Saint Paul, MN | 44.97179,-93.04771 | map way-1299850614 | courts: none
+8. pickleball-court-1435087098 | Saint Paul, MN | 44.96037,-93.03005 | map way-1435087098 | courts: none
+9. pickleball-court-283541567 | Saint Paul, MN | 44.94114,-93.1167 | map way-283541567 | courts: none
+10. pickleball-court-490530012 | Saint Paul, MN | 44.91777,-93.15264 | map way-490530012 | courts: none
+11. pickleball-court-1292926149 | Sandstone, MN | 46.10999,-92.85286 | map way-1292926149 | courts: none
+12. pickleball-court-1298159526 | Sartell, MN | 45.61912,-94.20576 | map way-1298159526 | courts: none
+13. pickleball-court-1221219639 | Savage, MN | 44.77222,-93.34057 | map way-1221219639 | courts: none
+14. pickleball-court-1279190759 | Savage, MN | 44.72054,-93.37311 | map way-1279190759 | courts: none
+15. pickleball-court-1279190788 | Savage, MN | 44.73122,-93.38247 | map way-1279190788 | courts: none
+16. pickleball-court-1280570519 | Savage, MN | 44.73138,-93.35392 | map way-1280570519 | courts: none
+17. pickleball-court-1223118303 | Silver Bay, MN | 47.29003,-91.27235 | map way-1223118303 | courts: none
+18. pickleball-court-954466936 | Silver Creek Township, MN | 47.09196,-91.57112 | map way-954466936 | courts: none
+19. pickleball-court-1221449837 | Sleepy Eye, MN | 44.2933,-94.73201 | map way-1221449837 | courts: none
+20. pickleball-court-455806654 | Town of Troy, MN | 44.93541,-92.73406 | map way-455806654 | courts: none
+21. pickleball-court-1247971571 | Tracy, MN | 44.22465,-95.62933 | map way-1247971571 | courts: none
+22. pickleball-court-1296483518 | Waconia, MN | 44.83803,-93.76545 | map way-1296483518 | courts: none
+23. pickleball-court-1221564164 | Wayzata, MN | 44.97613,-93.51857 | map way-1221564164 | courts: none
+24. pickleball-court-1221564165 | Wayzata, MN | 44.97614,-93.51876 | map way-1221564165 | courts: none
+25. pickleball-court-1221194426 | White Bear Lake, MN | 45.05864,-93.00084 | map way-1221194426 | courts: none
+26. pickleball-court-1221194432 | White Bear Lake, MN | 45.05863,-93.00191 | map way-1221194432 | courts: none
+27. pickleball-court-331468640 | Willmar, MN | 45.12724,-95.03833 | map way-331468640 | courts: none
+28. pickleball-court-1144578614 | Winona, MN | 44.04196,-91.64196 | map way-1144578614 | courts: none
+29. pickleball-court-1293951082 | Woodbury, MN | 44.91094,-92.92046 | map way-1293951082 | courts: none
+30. pickleball-court-1144255414 | Bernie, MO | 36.67999,-89.97147 | map way-1144255414 | courts: none
+31. pickleball-court-1144255415 | Bernie, MO | 36.67966,-89.97146 | map way-1144255415 | courts: none
+32. pickleball-court-1256711842 | Billings, MO | 37.05762,-93.55565 | map way-1256711842 | courts: none
+33. pickleball-court-1192702729 | Brentwood, MO | 38.62089,-90.3428 | map way-1192702729 | courts: none
+34. pickleball-court-1218917632 | Brookfield, MO | 39.78288,-93.06445 | map way-1218917632 | courts: none
+35. pickleball-court-1247952308 | Carl Junction, MO | 37.17167,-94.5477 | map way-1247952308 | courts: none
+36. pickleball-court-1375064106 | Carthage, MO | 37.16159,-94.31409 | map way-1375064106 | courts: none
+37. pickleball-court-1215908573 | Chesterfield, MO | 38.62085,-90.54037 | map way-1215908573 | courts: none
+38. pickleball-court-1189719752 | Clay County, MO | 39.292,-94.3576 | map way-1189719752 | courts: none
+39. pickleball-court-1144529808 | Columbia, MO | 38.94011,-92.36746 | map way-1144529808 | courts: none
+40. pickleball-court-1247953599 | Columbia, MO | 38.94308,-92.29869 | map way-1247953599 | courts: none
+41. pickleball-court-1415660643 | Columbia, MO | 38.91679,-92.36111 | map way-1415660643 | courts: none
+42. pickleball-court-1208102046 | Creve Coeur, MO | 38.64505,-90.44971 | map way-1208102046 | courts: none
+43. pickleball-court-1208102047 | Creve Coeur, MO | 38.64521,-90.44971 | map way-1208102047 | courts: none
+44. pickleball-court-1422756488 | Eureka, MO | 38.50014,-90.65749 | map way-1422756488 | courts: none
+45. pickleball-court-1274499379 | Fayette, MO | 39.15217,-92.68507 | map way-1274499379 | courts: none
+46. pickleball-court-1274499380 | Fayette, MO | 39.15219,-92.68496 | map way-1274499380 | courts: none
+47. pickleball-court-1274499381 | Fayette, MO | 39.15221,-92.68485 | map way-1274499381 | courts: none
+48. pickleball-court-1208099512 | Ferguson, MO | 38.7389,-90.2889 | map way-1208099512 | courts: none
+49. pickleball-court-1303777033 | Gladstone, MO | 39.23086,-94.5774 | map way-1303777033 | courts: none
+50. pickleball-court-1354309088 | Grandview, MO | 38.84568,-94.51764 | map way-1354309088 | courts: none
+51. pickleball-court-1205392346 | Independence, MO | 39.07361,-94.3715 | map way-1205392346 | courts: none
+52. pickleball-court-1192669450 | Innsbrook, MO | 38.75489,-91.05729 | map way-1192669450 | courts: none
+53. pickleball-court-1078358133 | Kansas City, MO | 39.11574,-94.57337 | map way-1078358133 | courts: none
+54. pickleball-court-1123454530 | Kansas City, MO | 39.23372,-94.48149 | map way-1123454530 | courts: none
+55. pickleball-court-1144152629 | Kansas City, MO | 39.23743,-94.59143 | map way-1144152629 | courts: none
+56. pickleball-court-1199952405 | Kansas City, MO | 39.01237,-94.58471 | map way-1199952405 | courts: none
+57. pickleball-court-1207938947 | Kansas City, MO | 38.94817,-94.55434 | map way-1207938947 | courts: none
+58. pickleball-court-1207938948 | Kansas City, MO | 38.94834,-94.55432 | map way-1207938948 | courts: none
+59. pickleball-court-1207938949 | Kansas City, MO | 38.94822,-94.5546 | map way-1207938949 | courts: none
+60. pickleball-court-1207938951 | Kansas City, MO | 38.94841,-94.55457 | map way-1207938951 | courts: none

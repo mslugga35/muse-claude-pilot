@@ -1,0 +1,60 @@
+1. pickleball-court-849056750 | Lackawaxen Township, PA | 41.51638,-75.08863 | map way-849056750 | courts: none
+2. pickleball-court-1290297442 | Lake Township, PA | 41.4281,-75.3521 | map way-1290297442 | courts: none
+3. pickleball-court-1307843038 | Lehighton, PA | 40.83021,-75.71972 | map way-1307843038 | courts: none
+4. pickleball-court-1447627259 | Lower Allen Township, PA | 40.21491,-76.97181 | map way-1447627259 | courts: none
+5. pickleball-court-1278946336 | Lower Macungie Township, PA | 40.56746,-75.54475 | map way-1278946336 | courts: none
+6. pickleball-court-637024251 | Lower Macungie Township, PA | 40.52598,-75.54713 | map way-637024251 | courts: none
+7. pickleball-court-1299152593 | Lower Makefield Township, PA | 40.25547,-74.88683 | map way-1299152593 | courts: none
+8. pickleball-court-1237341012 | Lower Merion Township, PA | 40.01591,-75.29534 | map way-1237341012 | courts: none
+9. pickleball-court-755569564 | Lower Merion Township, PA | 40.03162,-75.29608 | map way-755569564 | courts: none
+10. pickleball-court-1354306705 | Lower Pottsgrove Township, PA | 40.25458,-75.62563 | map way-1354306705 | courts: none
+11. pickleball-court-689013112 | Lower Salford Township, PA | 40.26928,-75.35955 | map way-689013112 | courts: none
+12. pickleball-court-1409309978 | Millvale, PA | 40.46868,-79.97413 | map way-1409309978 | courts: none
+13. pickleball-court-1319370323 | Montgomery Township, PA | 40.21577,-75.22372 | map way-1319370323 | courts: none
+14. pickleball-court-1383905294 | Moon Township, PA | 40.52458,-80.20869 | map way-1383905294 | courts: none
+15. pickleball-court-1383905295 | Moon Township, PA | 40.52458,-80.20879 | map way-1383905295 | courts: none
+16. pickleball-court-1383905296 | Moon Township, PA | 40.52458,-80.20888 | map way-1383905296 | courts: none
+17. pickleball-court-1204499428 | Mt. Lebanon, PA | 40.3883,-80.04746 | map way-1204499428 | courts: none
+18. pickleball-court-1204499430 | Mt. Lebanon, PA | 40.38845,-80.04751 | map way-1204499430 | courts: none
+19. pickleball-court-1204499431 | Mt. Lebanon, PA | 40.38848,-80.04739 | map way-1204499431 | courts: none
+20. pickleball-court-1204499433 | Mt. Lebanon, PA | 40.38836,-80.04721 | map way-1204499433 | courts: none
+21. pickleball-court-886345464 | Mt. Lebanon, PA | 40.37532,-80.05573 | map way-886345464 | courts: none
+22. pickleball-court-886345465 | Mt. Lebanon, PA | 40.37542,-80.05567 | map way-886345465 | courts: none
+23. pickleball-court-886345471 | Mt. Lebanon, PA | 40.37525,-80.05494 | map way-886345471 | courts: none
+24. pickleball-court-886345472 | Mt. Lebanon, PA | 40.37535,-80.05496 | map way-886345472 | courts: none
+25. pickleball-court-732148813 | Nether Providence Township, PA | 39.88748,-75.36994 | map way-732148813 | courts: none
+26. pickleball-court-1167740982 | New London Township, PA | 39.77032,-75.91491 | map way-1167740982 | courts: none
+27. pickleball-court-1231785273 | North Whitehall Township, PA | 40.66544,-75.60166 | map way-1231785273 | courts: none
+28. pickleball-court-770083811 | Philadelphia, PA | 40.06358,-75.20914 | map way-770083811 | courts: none
+29. pickleball-court-964843348 | Philadelphia, PA | 39.88837,-75.23077 | map way-964843348 | courts: none
+30. pickleball-court-973194395 | Philadelphia, PA | 40.04732,-75.23367 | map way-973194395 | courts: none
+31. pickleball-court-975815038 | Philadelphia, PA | 40.09352,-75.03739 | map way-975815038 | courts: none
+32. pickleball-court-978178403 | Philadelphia, PA | 40.02297,-75.2216 | map way-978178403 | courts: none
+33. pickleball-court-1002857130 | Pittsburgh, PA | 40.44332,-79.94419 | map way-1002857130 | courts: none
+34. pickleball-court-1192200461 | Pittsburgh, PA | 40.42992,-79.91402 | map way-1192200461 | courts: none
+35. pickleball-court-1334160284 | Pittsburgh, PA | 40.46164,-80.00401 | map way-1334160284 | courts: none
+36. pickleball-court-1409309979 | Pittsburgh, PA | 40.46864,-79.97422 | map way-1409309979 | courts: none
+37. pickleball-court-302198432 | Pittsburgh, PA | 40.42119,-79.94625 | map way-302198432 | courts: none
+38. pickleball-court-1354306704 | Pottstown, PA | 40.25444,-75.6257 | map way-1354306704 | courts: none
+39. pickleball-court-961460582 | Reading, PA | 40.32618,-75.94876 | map way-961460582 | courts: none
+40. pickleball-court-1144154632 | Rennerdale, PA | 40.3982,-80.16105 | map way-1144154632 | courts: none
+41. pickleball-court-287117118 | Scott Township, PA | 40.38271,-80.08642 | map way-287117118 | courts: none
+42. pickleball-court-1389199026 | South Whitehall Township, PA | 40.6137,-75.55424 | map way-1389199026 | courts: none
+43. pickleball-court-1098962151 | State College, PA | 40.77405,-77.85563 | map way-1098962151 | courts: none
+44. pickleball-court-1385693680 | Sugarcreek, PA | 41.40959,-79.83128 | map way-1385693680 | courts: none
+45. pickleball-court-483707411 | Tredyffrin Township, PA | 40.06257,-75.44336 | map way-483707411 | courts: none
+46. pickleball-court-1344634719 | Upper Hanover Township, PA | 40.40003,-75.49334 | map way-1344634719 | courts: none
+47. pickleball-court-1098380053 | Upper Macungie Township, PA | 40.56955,-75.59592 | map way-1098380053 | courts: none
+48. pickleball-court-1385969641 | Upper Macungie Township, PA | 40.60954,-75.62292 | map way-1385969641 | courts: none
+49. pickleball-court-1283811497 | Upper Milford Township, PA | 40.5314,-75.51751 | map way-1283811497 | courts: none
+50. pickleball-court-1348131300 | Upper Saucon, PA | 40.49738,-75.40011 | map way-1348131300 | courts: none
+51. pickleball-court-1388421332 | Upper Saucon, PA | 40.54497,-75.44945 | map way-1388421332 | courts: none
+52. pickleball-court-1171566218 | Upper Uwchlan Township, PA | 40.0891,-75.7076 | map way-1171566218 | courts: none
+53. pickleball-court-1301869281 | Uwchlan Township, PA | 40.04637,-75.6621 | map way-1301869281 | courts: none
+54. pickleball-court-613654489 | Warwick Township, PA | 40.25744,-75.10552 | map way-613654489 | courts: none
+55. pickleball-court-1305331124 | Washington Township, PA | 40.83204,-75.22337 | map way-1305331124 | courts: none
+56. pickleball-court-1334999525 | Washington Township, PA | 39.74843,-77.5637 | map way-1334999525 | courts: none
+57. pickleball-court-600939685 | Washington Township, PA | 40.74208,-75.65327 | map way-600939685 | courts: none
+58. pickleball-court-1357907021 | West Mifflin, PA | 40.36328,-79.88846 | map way-1357907021 | courts: none
+59. pickleball-court-1308510585 | Westtown Township, PA | 39.93405,-75.5727 | map way-1308510585 | courts: none
+60. pickleball-court-1334861492 | Youngsville, PA | 41.85043,-79.31985 | map way-1334861492 | courts: none

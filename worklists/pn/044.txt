@@ -1,0 +1,60 @@
+1. pickleball-court-185542861 | Green, OH | 40.91749,-81.46528 | map way-185542861 | courts: 4
+2. pickleball-court-1124322999 | Grove City, OH | 39.87433,-83.09638 | map way-1124322999 | courts: 6
+3. pickleball-court-1246163408 | Grove City, OH | 39.88851,-83.10377 | map way-1246163408 | courts: 6
+4. pickleball-court-1138114283 | Hamilton County, OH | 39.16956,-84.40151 | map way-1138114283 | courts: 3
+5. pickleball-court-1442636550 | Holland, OH | 41.63589,-83.75462 | map way-1442636550 | courts: 3
+6. pickleball-court-1122304480 | Hudson, OH | 41.27132,-81.43646 | map way-1122304480 | courts: 2
+7. pickleball-court-1122304481 | Hudson, OH | 41.27132,-81.43628 | map way-1122304481 | courts: 2
+8. pickleball-court-1122304484 | Hudson, OH | 41.27159,-81.43646 | map way-1122304484 | courts: 2
+9. pickleball-court-860196692 | Huntington, OH | 38.40708,-82.43502 | map way-860196692 | courts: 2
+10. pickleball-court-860196694 | Huntington, OH | 38.40679,-82.43475 | map way-860196694 | courts: 2
+11. pickleball-court-860196697 | Huntington, OH | 38.40647,-82.43465 | map way-860196697 | courts: 2
+12. pickleball-court-723168528 | Independence, OH | 41.37699,-81.64488 | map way-723168528 | courts: 5
+13. pickleball-court-728914420 | Kettering, OH | 39.67116,-84.12881 | map way-728914420 | courts: 4
+14. pickleball-court-728914430 | Kettering, OH | 39.67118,-84.12916 | map way-728914430 | courts: 8
+15. pickleball-court-1162664958 | Lakeside, OH | 41.54054,-82.74477 | map way-1162664958 | courts: 5
+16. pickleball-court-1162664960 | Lakeside, OH | 41.54048,-82.7451 | map way-1162664960 | courts: 2
+17. pickleball-court-516917328 | Lancaster, OH | 39.72692,-82.59558 | map way-516917328 | courts: 2
+18. pickleball-court-1255306802 | Liberty Township, OH | 41.14319,-80.63332 | map way-1255306802 | courts: 2
+19. pickleball-court-1167208868 | Lucas County, OH | 41.5562,-83.712 | map way-1167208868 | courts: 4
+20. pickleball-court-518919291 | Lucas County, OH | 41.6868,-83.69886 | map way-518919291 | courts: 4
+21. pickleball-court-1155435193 | Lyndhurst, OH | 41.51013,-81.47941 | map way-1155435193 | courts: 2
+22. pickleball-court-1165292131 | Mahoning County, OH | 41.02051,-80.64927 | map way-1165292131 | courts: 2
+23. pickleball-court-1085701460 | Marion County, OH | 40.60164,-83.06667 | map way-1085701460 | courts: 2
+24. pickleball-court-1366380482 | Mayfield, OH | 41.55761,-81.4421 | map way-1366380482 | courts: 6
+25. pickleball-court-341659909 | Mentor, OH | 41.69784,-81.33117 | map way-341659909 | courts: 12
+26. pickleball-court-1442171044 | Mount Repose, OH | 39.19392,-84.22291 | map way-1442171044 | courts: 2
+27. pickleball-court-1088220898 | Mount Vernon, OH | 40.38475,-82.47347 | map way-1088220898 | courts: 4
+28. pickleball-court-1389894212 | New Albany, OH | 40.11319,-82.79115 | map way-1389894212 | courts: 7
+29. pickleball-court-1389894219 | New Albany, OH | 40.11298,-82.79062 | map way-1389894219 | courts: 9
+30. pickleball-court-566608414 | Newtown, OH | 39.12459,-84.37337 | map way-566608414 | courts: 6
+31. pickleball-court-473862026 | Niles, OH | 41.19258,-80.7419 | map way-473862026 | courts: 4
+32. pickleball-court-1017264240 | Niles Beach, OH | 41.68255,-83.3699 | map way-1017264240 | courts: 2
+33. pickleball-court-595573978 | North Canton, OH | 40.86948,-81.39806 | map way-595573978 | courts: 4
+34. pickleball-court-1262944774 | North Ridgeville, OH | 41.35375,-82.05512 | map way-1262944774 | courts: 3
+35. pickleball-court-1309491780 | Orrville, OH | 40.84475,-81.77017 | map way-1309491780 | courts: 2
+36. pickleball-court-1447539695 | Ottawa County, OH | 41.57661,-82.84711 | map way-1447539695 | courts: 2
+37. pickleball-court-1017255959 | Parma Heights, OH | 41.39312,-81.76242 | map way-1017255959 | courts: 2
+38. pickleball-court-723235335 | Perrysburg, OH | 41.56245,-83.61963 | map way-723235335 | courts: 4
+39. pickleball-court-816510504 | Perrysburg, OH | 41.54949,-83.61939 | map way-816510504 | courts: 6
+40. pickleball-court-1128112412 | Pickerington, OH | 39.87828,-82.74362 | map way-1128112412 | courts: 2
+41. pickleball-court-1445855389 | Plainville, OH | 39.13869,-84.35437 | map way-1445855389 | courts: 3
+42. pickleball-court-1042670880 | Portsmouth, OH | 38.74375,-82.97632 | map way-1042670880 | courts: 8
+43. pickleball-court-1417435722 | Powell, OH | 40.18723,-83.09918 | map way-1417435722 | courts: 4
+44. pickleball-court-1417435723 | Powell, OH | 40.18722,-83.09908 | map way-1417435723 | courts: 2
+45. pickleball-court-1313881975 | Reynoldsburg, OH | 39.95269,-82.80425 | map way-1313881975 | courts: 2
+46. pickleball-court-1000377901 | Rocky River, OH | 41.45384,-81.87328 | map way-1000377901 | courts: 6
+47. pickleball-court-1287172958 | Saint Marys, OH | 40.53769,-84.38134 | map way-1287172958 | courts: 7
+48. pickleball-court-920902121 | Shaker Heights, OH | 41.46315,-81.53899 | map way-920902121 | courts: 2
+49. pickleball-court-1297139919 | Silver Lake, OH | 41.16262,-81.46829 | map way-1297139919 | courts: 2
+50. pickleball-court-681285601 | Solon, OH | 41.37725,-81.43238 | map way-681285601 | courts: 2
+51. pickleball-court-1318795147 | South Bloomfield, OH | 39.71989,-82.99149 | map way-1318795147 | courts: 4
+52. pickleball-court-1436824576 | Springfield, OH | 39.95478,-83.80939 | map way-1436824576 | courts: 2
+53. pickleball-court-1164179007 | St. Clairsville, OH | 40.08517,-80.88266 | map way-1164179007 | courts: 4
+54. pickleball-court-1165944134 | Sylvania, OH | 41.72151,-83.70601 | map way-1165944134 | courts: 5
+55. pickleball-court-1275033616 | Waite Hill, OH | 41.6317,-81.37682 | map way-1275033616 | courts: 3
+56. pickleball-court-1318485279 | Washington Court House, OH | 39.53942,-83.4455 | map way-1318485279 | courts: 4
+57. pickleball-court-1167208895 | Waterville, OH | 41.50438,-83.72224 | map way-1167208895 | courts: 2
+58. pickleball-court-187636188 | Westerville, OH | 40.14094,-82.91744 | map way-187636188 | courts: 4
+59. pickleball-court-1334996763 | Whitehall, OH | 39.96266,-82.87027 | map way-1334996763 | courts: 4
+60. pickleball-court-1068545455 | Whitehouse, OH | 41.51822,-83.79901 | map way-1068545455 | courts: 3

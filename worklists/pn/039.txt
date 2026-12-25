@@ -1,0 +1,60 @@
+1. pickleball-court-1356640107 | Ocean Isle Beach, NC | 33.92567,-78.46165 | map way-1356640107 | courts: 6
+2. pickleball-court-1443075764 | Salisbury, NC | 35.67859,-80.46297 | map way-1443075764 | courts: 6
+3. pickleball-court-1106990346 | Shallotte, NC | 33.96251,-78.37988 | map way-1106990346 | courts: 3
+4. pickleball-court-1315903634 | Spear, NC | 36.01216,-82.02113 | map way-1315903634 | courts: 2
+5. pickleball-court-1346184176 | Spindale, NC | 35.35624,-81.93067 | map way-1346184176 | courts: 4
+6. pickleball-court-1442978592 | St. James, NC | 33.9539,-78.13097 | map way-1442978592 | courts: 2
+7. pickleball-court-1447181336 | St. James, NC | 33.95731,-78.0883 | map way-1447181336 | courts: 8
+8. pickleball-court-1383906020 | Statesville, NC | 35.78859,-80.87655 | map way-1383906020 | courts: 4
+9. pickleball-court-1383906023 | Statesville, NC | 35.78874,-80.87662 | map way-1383906023 | courts: 2
+10. pickleball-court-1271447161 | Transylvania County, NC | 35.14031,-82.9528 | map way-1271447161 | courts: 3
+11. pickleball-court-918337565 | Wake County, NC | 35.90597,-78.69438 | map way-918337565 | courts: 2
+12. pickleball-court-1339710033 | Weaverville, NC | 35.69925,-82.52191 | map way-1339710033 | courts: 3
+13. pickleball-court-682792421 | Weaverville, NC | 35.69928,-82.52211 | map way-682792421 | courts: 3
+14. pickleball-court-1356433454 | Wilmington, NC | 34.22121,-77.91815 | map way-1356433454 | courts: 4
+15. pickleball-court-921501149 | Wilmington, NC | 34.2296,-77.82648 | map way-921501149 | courts: 8
+16. pickleball-court-1299259569 | Winston-Salem, NC | 36.10337,-80.30434 | map way-1299259569 | courts: 2
+17. pickleball-court-1442199417 | Wrightsville Beach, NC | 34.21609,-77.80299 | map way-1442199417 | courts: 8
+18. pickleball-court-1422755973 | Burleigh County, ND | 46.85076,-100.82308 | map way-1422755973 | courts: 6
+19. pickleball-court-1388314595 | West Fargo, ND | 46.80637,-96.91368 | map way-1388314595 | courts: 2
+20. pickleball-court-1274115609 | Central City, NE | 41.11466,-97.99652 | map way-1274115609 | courts: 2
+21. pickleball-court-1431985733 | Douglas County, NE | 41.25528,-96.20908 | map way-1431985733 | courts: 4
+22. pickleball-court-1215490479 | Kearney, NE | 40.70923,-99.09064 | map way-1215490479 | courts: 2
+23. pickleball-court-1443898246 | Lincoln, NE | 40.78588,-96.69294 | map way-1443898246 | courts: 2
+24. pickleball-court-1293468845 | Omaha, NE | 41.29799,-96.1076 | map way-1293468845 | courts: 4
+25. pickleball-court-1367388781 | Omaha, NE | 41.22927,-96.09473 | map way-1367388781 | courts: 6
+26. pickleball-court-1367388784 | Omaha, NE | 41.22927,-96.09495 | map way-1367388784 | courts: 4
+27. pickleball-court-1161212080 | Durham, NH | 43.13995,-70.93971 | map way-1161212080 | courts: 2
+28. pickleball-court-1161212081 | Durham, NH | 43.13981,-70.9398 | map way-1161212081 | courts: 2
+29. pickleball-court-1432481455 | Gilford, NH | 43.61173,-71.42077 | map way-1432481455 | courts: 4
+30. pickleball-court-1422937843 | Hampton, NH | 42.9319,-70.80182 | map way-1422937843 | courts: 2
+31. pickleball-court-1431028809 | Laconia, NH | 43.57282,-71.47856 | map way-1431028809 | courts: 2
+32. pickleball-court-1158874597 | Lee, NH | 43.11926,-71.01434 | map way-1158874597 | courts: 2
+33. pickleball-court-1219919257 | Moultonborough, NH | 43.72238,-71.42868 | map way-1219919257 | courts: 2
+34. pickleball-court-1221077168 | Moultonborough, NH | 43.73696,-71.48357 | map way-1221077168 | courts: 2
+35. pickleball-court-1174269836 | New London, NH | 43.41472,-71.99414 | map way-1174269836 | courts: 2
+36. pickleball-court-478085909 | Plymouth, NH | 43.76249,-71.69939 | map way-478085909 | courts: 6
+37. pickleball-court-1352448892 | Portsmouth, NH | 43.03917,-70.78439 | map way-1352448892 | courts: 8
+38. pickleball-court-1352449013 | Portsmouth, NH | 43.07185,-70.75718 | map way-1352449013 | courts: 8
+39. pickleball-court-1095523931 | Waterville Valley, NH | 43.94655,-71.5015 | map way-1095523931 | courts: 2
+40. pickleball-court-1158537500 | Barnegat Light, NJ | 39.7564,-74.10905 | map way-1158537500 | courts: 3
+41. pickleball-court-967677505 | Barnegat Township, NJ | 39.76603,-74.2663 | map way-967677505 | courts: 2
+42. pickleball-court-967686275 | Barnegat Township, NJ | 39.76642,-74.30256 | map way-967686275 | courts: 2
+43. pickleball-court-700379122 | Beach Haven, NJ | 39.5485,-74.25143 | map way-700379122 | courts: 4
+44. pickleball-court-700379123 | Beach Haven, NJ | 39.54856,-74.25138 | map way-700379123 | courts: 2
+45. pickleball-court-1038584805 | Bernardsville, NJ | 40.72369,-74.58963 | map way-1038584805 | courts: 2
+46. pickleball-court-862849224 | Byram Township, NJ | 40.92993,-74.73668 | map way-862849224 | courts: 3
+47. pickleball-court-1413835859 | Cherry Hill Township, NJ | 39.86634,-74.95785 | map way-1413835859 | courts: 3
+48. pickleball-court-1413835862 | Cherry Hill Township, NJ | 39.86629,-74.95749 | map way-1413835862 | courts: 3
+49. pickleball-court-1444624394 | Clark, NJ | 40.62131,-74.31401 | map way-1444624394 | courts: 2
+50. pickleball-court-1118801771 | Denville, NJ | 40.89698,-74.48462 | map way-1118801771 | courts: 2
+51. pickleball-court-902176781 | Eatontown, NJ | 40.30295,-74.06277 | map way-902176781 | courts: 4
+52. pickleball-court-789590320 | Egg Harbor Township, NJ | 39.42644,-74.58943 | map way-789590320 | courts: 3
+53. pickleball-court-673694495 | Emerson, NJ | 40.96762,-74.04161 | map way-673694495 | courts: 3
+54. pickleball-court-1140699559 | Fair Haven, NJ | 40.35509,-74.03554 | map way-1140699559 | courts: 2
+55. pickleball-court-1140699561 | Fair Haven, NJ | 40.35494,-74.03594 | map way-1140699561 | courts: 2
+56. pickleball-court-1058400662 | Far Hills, NJ | 40.69555,-74.61983 | map way-1058400662 | courts: 6
+57. pickleball-court-1104818554 | Hamilton Township, NJ | 40.22328,-74.66567 | map way-1104818554 | courts: 2
+58. pickleball-court-1178328598 | Harvey Cedars, NJ | 39.69413,-74.14261 | map way-1178328598 | courts: 2
+59. pickleball-court-1328235153 | Hillsborough Township, NJ | 40.47833,-74.59331 | map way-1328235153 | courts: 4
+60. pickleball-court-1304369948 | Hopatcong, NJ | 40.92357,-74.65873 | map way-1304369948 | courts: 4

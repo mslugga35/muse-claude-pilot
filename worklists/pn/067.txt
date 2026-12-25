@@ -1,0 +1,60 @@
+1. pickleball-court-1380179687 | Valley Center, CA | 33.21904,-117.03961 | map way-1380179687 | courts: none
+2. pickleball-court-1145570644 | Ventura County, CA | 34.38218,-119.30231 | map way-1145570644 | courts: none
+3. pickleball-court-1296753038 | Visalia, CA | 36.30367,-119.29745 | map way-1296753038 | courts: none
+4. pickleball-court-1107177712 | West Hollywood, CA | 34.09352,-118.35092 | map way-1107177712 | courts: none
+5. pickleball-court-1074611600 | Woodland, CA | 38.66739,-121.77528 | map way-1074611600 | courts: none
+6. pickleball-court-1305630802 | Woodside, CA | 37.4399,-122.2641 | map way-1305630802 | courts: none
+7. pickleball-court-1416220693 | Woodside, CA | 37.44385,-122.24771 | map way-1416220693 | courts: none
+8. pickleball-court-1416651493 | Woodside, CA | 37.43647,-122.2707 | map way-1416651493 | courts: none
+9. pickleball-court-1436274963 | Woodside, CA | 37.39276,-122.25838 | map way-1436274963 | courts: none
+10. pickleball-court-1437155049 | Woodside, CA | 37.4218,-122.24574 | map way-1437155049 | courts: none
+11. pickleball-court-1437329630 | Woodside, CA | 37.42476,-122.25508 | map way-1437329630 | courts: none
+12. pickleball-court-1442044810 | Woodside, CA | 37.40719,-122.25516 | map way-1442044810 | courts: none
+13. pickleball-court-1443565356 | Woodside, CA | 37.43345,-122.2519 | map way-1443565356 | courts: none
+14. pickleball-court-1427222588 | Yountville, CA | 38.40225,-122.35325 | map way-1427222588 | courts: none
+15. pickleball-court-1414187213 | Yucaipa, CA | 34.04162,-117.09949 | map way-1414187213 | courts: none
+16. pickleball-court-1414187319 | Yucaipa, CA | 34.00986,-117.05846 | map way-1414187319 | courts: none
+17. pickleball-court-1414964845 | Yucca Valley, CA | 34.11321,-116.4254 | map way-1414964845 | courts: none
+18. autrey-pickleball-court-852565469 | , CO | 39.93626,-105.14255 | map way-852565469 | courts: none
+19. clear-creek-valley-park-pickleball-courts-1329400719 | , CO | 39.80244,-105.03622 | map way-1329400719 | courts: none
+20. rex-ranch-pickleball-court-1391977980 | , CO | 40.02599,-105.08211 | map way-1391977980 | courts: none
+21. woodglen-pickleball-courts-47183172 | , CO | 39.90618,-104.94677 | map way-47183172 | courts: none
+22. pickleball-court-661848524 | Alamosa, CO | 37.461,-105.86256 | map way-661848524 | courts: none
+23. pickleball-court-1262900140 | Aurora, CO | 39.63731,-104.73111 | map way-1262900140 | courts: none
+24. pickleball-court-362807044 | Aurora, CO | 39.57016,-104.72014 | map way-362807044 | courts: none
+25. pickleball-court-1262365729 | Castle Pines, CO | 39.46914,-104.8978 | map way-1262365729 | courts: none
+26. pickleball-court-1126854692 | Castle Rock, CO | 39.39644,-104.88414 | map way-1126854692 | courts: none
+27. pickleball-court-1427994943 | Castle Rock, CO | 39.32503,-104.86043 | map way-1427994943 | courts: none
+28. pickleball-court-1280203027 | Centennial, CO | 39.60278,-104.81786 | map way-1280203027 | courts: none
+29. pickleball-court-1204780719 | Colorado Springs, CO | 38.922,-104.6609 | map way-1204780719 | courts: none
+30. pickleball-court-1204780720 | Colorado Springs, CO | 38.92202,-104.66062 | map way-1204780720 | courts: none
+31. pickleball-court-1283412354 | Colorado Springs, CO | 38.8392,-104.8007 | map way-1283412354 | courts: none
+32. pickleball-court-1012622546 | Denver, CO | 39.79783,-104.87867 | map way-1012622546 | courts: none
+33. pickleball-court-1169778889 | Denver, CO | 39.66028,-105.07625 | map way-1169778889 | courts: none
+34. pickleball-court-1204008765 | Denver, CO | 39.81052,-104.87432 | map way-1204008765 | courts: none
+35. pickleball-court-1382491715 | Denver, CO | 39.68068,-104.96372 | map way-1382491715 | courts: none
+36. pickleball-court-1382491716 | Denver, CO | 39.68054,-104.96372 | map way-1382491716 | courts: none
+37. pickleball-court-516006837 | Denver, CO | 39.71203,-104.95079 | map way-516006837 | courts: none
+38. pickleball-court-576954335 | Denver, CO | 39.66363,-104.88123 | map way-576954335 | courts: none
+39. pickleball-court-701474238 | Denver, CO | 39.76241,-105.0192 | map way-701474238 | courts: none
+40. pickleball-court-1317025314 | Erie, CO | 40.03794,-105.05426 | map way-1317025314 | courts: none
+41. pickleball-court-941140053 | Fort Collins, CO | 40.50629,-105.0603 | map way-941140053 | courts: none
+42. pickleball-court-941140669 | Fort Collins, CO | 40.59033,-105.08152 | map way-941140669 | courts: none
+43. pickleball-court-941142232 | Fort Collins, CO | 40.59563,-105.08281 | map way-941142232 | courts: none
+44. pickleball-court-941144551 | Fort Collins, CO | 40.54388,-105.13023 | map way-941144551 | courts: none
+45. pickleball-court-941144552 | Fort Collins, CO | 40.54388,-105.13009 | map way-941144552 | courts: none
+46. pickleball-court-941145559 | Fort Collins, CO | 40.48731,-105.08555 | map way-941145559 | courts: none
+47. pickleball-court-941145560 | Fort Collins, CO | 40.48731,-105.08534 | map way-941145560 | courts: none
+48. pickleball-court-970801600 | Fort Collins, CO | 40.53023,-105.02818 | map way-970801600 | courts: none
+49. pickleball-court-1199966879 | Fort Morgan, CO | 40.26032,-103.78287 | map way-1199966879 | courts: none
+50. pickleball-court-1199966880 | Fort Morgan, CO | 40.26032,-103.78301 | map way-1199966880 | courts: none
+51. pickleball-court-1449942214 | Greeley, CO | 40.41961,-104.82105 | map way-1449942214 | courts: none
+52. pickleball-court-1456776747 | Greenwood Village, CO | 39.62366,-104.9776 | map way-1456776747 | courts: none
+53. pickleball-court-1171018366 | Highlands Ranch, CO | 39.52826,-104.98889 | map way-1171018366 | courts: none
+54. pickleball-court-1089983799 | Lafayette, CO | 39.99385,-105.11626 | map way-1089983799 | courts: none
+55. pickleball-court-864522071 | Lakewood, CO | 39.72638,-105.06557 | map way-864522071 | courts: none
+56. pickleball-court-940780477 | Laporte, CO | 40.61457,-105.10732 | map way-940780477 | courts: none
+57. pickleball-court-428829305 | Larimer County, CO | 40.57717,-104.99361 | map way-428829305 | courts: none
+58. pickleball-court-766788238 | Larimer County, CO | 40.49246,-105.0353 | map way-766788238 | courts: none
+59. pickleball-court-1453925173 | Louisville, CO | 39.98482,-105.16298 | map way-1453925173 | courts: none
+60. pickleball-court-940891722 | Loveland, CO | 40.3931,-105.08948 | map way-940891722 | courts: none

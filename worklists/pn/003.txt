@@ -1,0 +1,60 @@
+1. pickleball-court-780248255 | Sedona, AZ | 34.85486,-111.79791 | map way-780248255 | courts: 2
+2. pickleball-court-1174345441 | Sun City West, AZ | 33.68732,-112.35833 | map way-1174345441 | courts: 8
+3. pickleball-court-1174345447 | Sun City West, AZ | 33.68739,-112.3587 | map way-1174345447 | courts: 10
+4. pickleball-court-1174346214 | Sun City West, AZ | 33.6865,-112.34605 | map way-1174346214 | courts: 8
+5. pickleball-court-1174560109 | Sun City West, AZ | 33.66455,-112.35477 | map way-1174560109 | courts: 3
+6. pickleball-court-1176509218 | Sun City West, AZ | 33.66346,-112.35728 | map way-1176509218 | courts: 8
+7. pickleball-court-688048575 | Sun Lakes, AZ | 33.21192,-111.88441 | map way-688048575 | courts: 5
+8. pickleball-court-1120883689 | Surprise, AZ | 33.66594,-112.42533 | map way-1120883689 | courts: 4
+9. pickleball-court-1120883692 | Surprise, AZ | 33.66582,-112.42516 | map way-1120883692 | courts: 18
+10. pickleball-court-1125859444 | Surprise, AZ | 33.64997,-112.44531 | map way-1125859444 | courts: 6
+11. pickleball-court-1126408726 | Surprise, AZ | 33.64864,-112.43299 | map way-1126408726 | courts: 4
+12. pickleball-court-1126415181 | Surprise, AZ | 33.64409,-112.42962 | map way-1126415181 | courts: 2
+13. pickleball-court-1126415182 | Surprise, AZ | 33.64411,-112.42952 | map way-1126415182 | courts: 2
+14. pickleball-court-1126415186 | Surprise, AZ | 33.64445,-112.42952 | map way-1126415186 | courts: 5
+15. pickleball-court-1132071508 | Surprise, AZ | 33.62854,-112.37429 | map way-1132071508 | courts: 16
+16. pickleball-court-1162705118 | Surprise, AZ | 33.65586,-112.30884 | map way-1162705118 | courts: 3
+17. pickleball-court-1162853927 | Surprise, AZ | 33.59061,-112.43684 | map way-1162853927 | courts: 2
+18. pickleball-court-1162853929 | Surprise, AZ | 33.59068,-112.43652 | map way-1162853929 | courts: 16
+19. pickleball-court-1163695494 | Surprise, AZ | 33.64307,-112.36347 | map way-1163695494 | courts: 4
+20. pickleball-court-1173115138 | Surprise, AZ | 33.63555,-112.41122 | map way-1173115138 | courts: 2
+21. pickleball-court-1191529541 | Surprise, AZ | 33.70739,-112.43144 | map way-1191529541 | courts: 4
+22. pickleball-court-1191529545 | Surprise, AZ | 33.70756,-112.43114 | map way-1191529545 | courts: 8
+23. pickleball-court-1056654042 | Tucson, AZ | 32.24861,-110.83661 | map way-1056654042 | courts: 12
+24. pickleball-court-1057272610 | Tucson, AZ | 32.21636,-110.98134 | map way-1057272610 | courts: 2
+25. pickleball-court-1163101294 | Tucson, AZ | 32.26015,-110.87172 | map way-1163101294 | courts: 2
+26. pickleball-court-1163101297 | Tucson, AZ | 32.25981,-110.87209 | map way-1163101297 | courts: 2
+27. pickleball-court-1163101299 | Tucson, AZ | 32.25981,-110.87172 | map way-1163101299 | courts: 2
+28. pickleball-court-780302774 | Tucson, AZ | 32.17814,-110.7996 | map way-780302774 | courts: 2
+29. pickleball-court-824689286 | Tucson, AZ | 32.16714,-110.93484 | map way-824689286 | courts: 6
+30. pickleball-court-824689287 | Tucson, AZ | 32.16714,-110.93473 | map way-824689287 | courts: 9
+31. pickleball-court-824689295 | Tucson, AZ | 32.16673,-110.93424 | map way-824689295 | courts: 5
+32. pickleball-court-1218895237 | 4S Ranch, CA | 33.01779,-117.12105 | map way-1218895237 | courts: 6
+33. pickleball-court-1422462198 | Altadena, CA | 34.20083,-118.13249 | map way-1422462198 | courts: 4
+34. pickleball-court-1423265545 | American Canyon, CA | 38.16359,-122.26184 | map way-1423265545 | courts: 2
+35. pickleball-court-846188031 | Anaheim, CA | 33.82349,-117.99863 | map way-846188031 | courts: 3
+36. pickleball-court-1012173935 | Bakersfield, CA | 35.41117,-118.88838 | map way-1012173935 | courts: 2
+37. pickleball-court-1419952675 | Bakersfield, CA | 35.31488,-119.09937 | map way-1419952675 | courts: 3
+38. pickleball-court-849987478 | Bakersfield, CA | 35.37381,-119.03574 | map way-849987478 | courts: 2
+39. pickleball-court-849987480 | Bakersfield, CA | 35.37381,-119.03594 | map way-849987480 | courts: 3
+40. pickleball-court-1375914299 | Ballard, CA | 34.6148,-120.10753 | map way-1375914299 | courts: 2
+41. pickleball-court-1416670561 | Belmont, CA | 37.52673,-122.28036 | map way-1416670561 | courts: 2
+42. pickleball-court-1041682342 | Berkeley, CA | 37.878,-122.28844 | map way-1041682342 | courts: 3
+43. pickleball-court-1412548225 | Bermuda Dunes, CA | 33.74516,-116.28889 | map way-1412548225 | courts: 2
+44. pickleball-court-1420450676 | Bermuda Dunes, CA | 33.74732,-116.30298 | map way-1420450676 | courts: 2
+45. pickleball-court-1420932346 | Blackhawk, CA | 37.82054,-121.90234 | map way-1420932346 | courts: 6
+46. pickleball-court-1423806600 | Borrego Springs, CA | 33.26345,-116.36037 | map way-1423806600 | courts: 8
+47. pickleball-court-1409429418 | Brea, CA | 33.9148,-117.88921 | map way-1409429418 | courts: 2
+48. pickleball-court-1448108734 | Butte County, CA | 39.68356,-121.77467 | map way-1448108734 | courts: 3
+49. pickleball-court-1448108735 | Butte County, CA | 39.68358,-121.77457 | map way-1448108735 | courts: 2
+50. pickleball-court-1420983660 | Calabasas, CA | 34.15527,-118.63837 | map way-1420983660 | courts: 2
+51. pickleball-court-1171529900 | Camarillo, CA | 34.24427,-118.99881 | map way-1171529900 | courts: 2
+52. pickleball-court-1418954783 | Camarillo, CA | 34.22887,-119.02868 | map way-1418954783 | courts: 4
+53. pickleball-court-941911218 | Camarillo, CA | 34.21655,-119.00746 | map way-941911218 | courts: 2
+54. pickleball-court-1025776740 | Campbell, CA | 37.26541,-121.98709 | map way-1025776740 | courts: 4
+55. pickleball-court-1423807532 | Carlsbad, CA | 33.08902,-117.26711 | map way-1423807532 | courts: 2
+56. pickleball-court-1423807533 | Carlsbad, CA | 33.08905,-117.26704 | map way-1423807533 | courts: 2
+57. pickleball-court-1412375122 | Cathedral City, CA | 33.79501,-116.45959 | map way-1412375122 | courts: 2
+58. pickleball-court-1412377026 | Cathedral City, CA | 33.84036,-116.47721 | map way-1412377026 | courts: 4
+59. pickleball-court-1423601528 | Cathedral City, CA | 33.79979,-116.46439 | map way-1423601528 | courts: 2
+60. pickleball-court-1423601730 | Cathedral City, CA | 33.80741,-116.4518 | map way-1423601730 | courts: 6

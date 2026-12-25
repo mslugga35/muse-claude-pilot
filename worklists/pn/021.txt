@@ -1,0 +1,60 @@
+1. pickleball-court-1140699241 | Clarendon Hills, IL | 41.8035,-87.95488 | map way-1140699241 | courts: 3
+2. pickleball-court-1348781731 | Clinton, IL | 40.14524,-88.96118 | map way-1348781731 | courts: 6
+3. pickleball-court-1425508637 | Cook County, IL | 41.52142,-87.6854 | map way-1425508637 | courts: 2
+4. pickleball-court-1140700964 | Countryside, IL | 41.75597,-87.8876 | map way-1140700964 | courts: 2
+5. pickleball-court-1208101092 | Crystal City, IL | 38.23297,-90.38429 | map way-1208101092 | courts: 8
+6. pickleball-court-1270936834 | Decatur, IL | 39.81027,-88.94839 | map way-1270936834 | courts: 4
+7. pickleball-court-1381564281 | Decatur, IL | 39.88165,-88.92913 | map way-1381564281 | courts: 2
+8. pickleball-court-1247954187 | Deerfield, IL | 42.17005,-87.865 | map way-1247954187 | courts: 2
+9. pickleball-court-1141829920 | Des Plaines, IL | 41.99773,-87.87537 | map way-1141829920 | courts: 2
+10. pickleball-court-1144159820 | Des Plaines, IL | 42.05629,-87.90771 | map way-1144159820 | courts: 4
+11. pickleball-court-1308013357 | Des Plaines, IL | 42.02341,-87.87546 | map way-1308013357 | courts: 2
+12. pickleball-court-1140699003 | Downers Grove, IL | 41.81294,-88.01747 | map way-1140699003 | courts: 2
+13. pickleball-court-1424324515 | DuPage County, IL | 41.78034,-88.05637 | map way-1424324515 | courts: 2
+14. pickleball-court-1422757323 | Dubuque, IL | 42.48477,-90.68039 | map way-1422757323 | courts: 2
+15. pickleball-court-1422757324 | Dubuque, IL | 42.48483,-90.68048 | map way-1422757324 | courts: 3
+16. pickleball-court-1144950363 | Edwardsville, IL | 38.77847,-89.99761 | map way-1144950363 | courts: 2
+17. pickleball-court-1144950855 | Edwardsville, IL | 38.78493,-89.96719 | map way-1144950855 | courts: 5
+18. pickleball-court-1444828774 | Edwardsville, IL | 38.77831,-89.99761 | map way-1444828774 | courts: 4
+19. pickleball-court-923975736 | Edwardsville, IL | 38.78548,-89.9041 | map way-923975736 | courts: 2
+20. pickleball-court-976154659 | Edwardsville, IL | 38.78548,-89.90398 | map way-976154659 | courts: 5
+21. pickleball-court-976154661 | Edwardsville, IL | 38.78548,-89.90374 | map way-976154661 | courts: 4
+22. pickleball-court-1210826985 | Elgin, IL | 42.0507,-88.30549 | map way-1210826985 | courts: 2
+23. pickleball-court-1210826987 | Elgin, IL | 42.05038,-88.30556 | map way-1210826987 | courts: 2
+24. pickleball-court-1216065250 | Elgin, IL | 42.03355,-88.35874 | map way-1216065250 | courts: 2
+25. pickleball-court-1341204790 | Elgin, IL | 42.04762,-88.2806 | map way-1341204790 | courts: 2
+26. pickleball-court-1144194034 | Elk Grove Village, IL | 42.00541,-87.99659 | map way-1144194034 | courts: 2
+27. pickleball-court-1247974393 | Elk Grove Village, IL | 41.998,-87.98761 | map way-1247974393 | courts: 2
+28. pickleball-court-1140696293 | Elmwood Park, IL | 41.9163,-87.82858 | map way-1140696293 | courts: 5
+29. pickleball-court-1058970968 | Fairbury, IL | 40.75499,-88.5179 | map way-1058970968 | courts: 4
+30. pickleball-court-1139092954 | Glenview, IL | 42.08013,-87.84659 | map way-1139092954 | courts: 8
+31. pickleball-court-1293467391 | Glenview, IL | 42.09349,-87.82153 | map way-1293467391 | courts: 4
+32. pickleball-court-1314966693 | Glenview, IL | 42.10313,-87.8174 | map way-1314966693 | courts: 3
+33. pickleball-court-1359347423 | Godfrey, IL | 38.94738,-90.20195 | map way-1359347423 | courts: 8
+34. pickleball-court-1146828953 | Granite City, IL | 38.71629,-90.13481 | map way-1146828953 | courts: 6
+35. pickleball-court-1210099238 | Grayslake, IL | 42.3485,-88.03587 | map way-1210099238 | courts: 2
+36. pickleball-court-1448292943 | Grayslake, IL | 42.32544,-88.05214 | map way-1448292943 | courts: 2
+37. pickleball-court-1222873768 | Gurnee, IL | 42.38518,-87.93324 | map way-1222873768 | courts: 2
+38. pickleball-court-1450159416 | Hanover Park, IL | 41.97321,-88.1474 | map way-1450159416 | courts: 4
+39. pickleball-court-1141850333 | Highland Park, IL | 42.2086,-87.83266 | map way-1141850333 | courts: 6
+40. pickleball-court-1144153840 | Highland Park, IL | 42.16319,-87.78205 | map way-1144153840 | courts: 2
+41. pickleball-court-1219070207 | Highland Park, IL | 42.15486,-87.80662 | map way-1219070207 | courts: 3
+42. pickleball-court-920976176 | Highland Park, IL | 42.18572,-87.81992 | map way-920976176 | courts: 3
+43. pickleball-court-920976178 | Highland Park, IL | 42.18553,-87.81996 | map way-920976178 | courts: 2
+44. pickleball-court-1144178306 | Hinsdale, IL | 41.80014,-87.91054 | map way-1144178306 | courts: 6
+45. pickleball-court-1218918793 | Hinsdale, IL | 41.79297,-87.93437 | map way-1218918793 | courts: 2
+46. pickleball-court-222702407 | Hinsdale, IL | 41.80831,-87.9352 | map way-222702407 | courts: 2
+47. pickleball-court-1058955187 | Hoffman Estates, IL | 42.05781,-88.23734 | map way-1058955187 | courts: 4
+48. pickleball-court-1246203690 | Hoffman Estates, IL | 42.09013,-88.11483 | map way-1246203690 | courts: 4
+49. pickleball-court-1078716270 | Homer Glen, IL | 41.61773,-87.96466 | map way-1078716270 | courts: 2
+50. pickleball-court-1425508818 | Homewood, IL | 41.56104,-87.6438 | map way-1425508818 | courts: 2
+51. pickleball-court-1384164574 | Illiopolis, IL | 39.85003,-89.24297 | map way-1384164574 | courts: 2
+52. pickleball-court-1431016472 | Itasca, IL | 41.98006,-88.01996 | map way-1431016472 | courts: 2
+53. pickleball-court-1247954526 | Jacksonville, IL | 39.72678,-90.25504 | map way-1247954526 | courts: 4
+54. pickleball-court-1389410980 | Kane County, IL | 41.88161,-88.37351 | map way-1389410980 | courts: 8
+55. pickleball-court-1144171691 | La Grange, IL | 41.80483,-87.86174 | map way-1144171691 | courts: 4
+56. pickleball-court-1092682326 | La Grange Park, IL | 41.82488,-87.87082 | map way-1092682326 | courts: 3
+57. pickleball-court-1204720181 | Lake Barrington, IL | 42.21235,-88.14211 | map way-1204720181 | courts: 3
+58. pickleball-court-1204720184 | Lake Barrington, IL | 42.21281,-88.14221 | map way-1204720184 | courts: 2
+59. pickleball-court-1215476508 | Lake Bluff, IL | 42.28171,-87.85546 | map way-1215476508 | courts: 4
+60. pickleball-court-1215476509 | Lake Bluff, IL | 42.2817,-87.85557 | map way-1215476509 | courts: 2

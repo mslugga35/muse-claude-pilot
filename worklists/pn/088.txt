@@ -1,0 +1,60 @@
+1. pickleball-court-1250975781 | Bloomington, MN | 44.80901,-93.30655 | map way-1250975781 | courts: none
+2. pickleball-court-1250975782 | Bloomington, MN | 44.80917,-93.30656 | map way-1250975782 | courts: none
+3. pickleball-court-1292752258 | Bloomington, MN | 44.8551,-93.35548 | map way-1292752258 | courts: none
+4. pickleball-court-1330195923 | Bloomington, MN | 44.85428,-93.32709 | map way-1330195923 | courts: none
+5. pickleball-court-782503530 | Bloomington, MN | 44.84493,-93.39043 | map way-782503530 | courts: none
+6. pickleball-court-790942540 | Bloomington, MN | 44.83091,-93.38747 | map way-790942540 | courts: none
+7. pickleball-court-853994254 | Bloomington, MN | 44.79262,-93.37011 | map way-853994254 | courts: none
+8. pickleball-court-1221207363 | Breezy Point, MN | 46.58848,-94.21711 | map way-1221207363 | courts: none
+9. pickleball-court-1221207366 | Breezy Point, MN | 46.58849,-94.21749 | map way-1221207366 | courts: none
+10. pickleball-court-1221411095 | Burnsville, MN | 44.76333,-93.27179 | map way-1221411095 | courts: none
+11. pickleball-court-1221598736 | Burnsville, MN | 44.79652,-93.24793 | map way-1221598736 | courts: none
+12. pickleball-court-1221598737 | Burnsville, MN | 44.79652,-93.24812 | map way-1221598737 | courts: none
+13. pickleball-court-1267836415 | Burnsville, MN | 44.73293,-93.27983 | map way-1267836415 | courts: none
+14. pickleball-court-1221221335 | Byron, MN | 44.03443,-92.65724 | map way-1221221335 | courts: none
+15. pickleball-court-1296483301 | Carver, MN | 44.77008,-93.63152 | map way-1296483301 | courts: none
+16. pickleball-court-1194024086 | Champlin, MN | 45.17916,-93.38556 | map way-1194024086 | courts: none
+17. pickleball-court-1221203977 | Champlin, MN | 45.15345,-93.35 | map way-1221203977 | courts: none
+18. pickleball-court-1143805959 | Chatfield, MN | 43.85316,-92.19087 | map way-1143805959 | courts: none
+19. pickleball-court-1297733675 | Clover Township, MN | 46.00615,-92.6375 | map way-1297733675 | courts: none
+20. pickleball-court-1297733676 | Clover Township, MN | 46.00623,-92.63765 | map way-1297733676 | courts: none
+21. pickleball-court-1392359785 | Columbia Heights, MN | 45.03923,-93.23058 | map way-1392359785 | courts: none
+22. pickleball-court-1422755008 | Credit River, MN | 44.67398,-93.35152 | map way-1422755008 | courts: none
+23. pickleball-court-1223297254 | Dawson, MN | 44.9355,-96.04537 | map way-1223297254 | courts: none
+24. pickleball-court-1364087483 | Dent, MN | 46.55528,-95.72049 | map way-1364087483 | courts: none
+25. pickleball-court-1297787875 | Detroit Lakes, MN | 46.82994,-95.89993 | map way-1297787875 | courts: none
+26. pickleball-court-971777722 | Detroit Lakes, MN | 46.80835,-95.85111 | map way-971777722 | courts: none
+27. pickleball-court-1263960602 | Eagan, MN | 44.80386,-93.21899 | map way-1263960602 | courts: none
+28. pickleball-court-764202322 | Eagan, MN | 44.83671,-93.17908 | map way-764202322 | courts: none
+29. pickleball-court-1084474256 | Eden Prairie, MN | 44.831,-93.50601 | map way-1084474256 | courts: none
+30. pickleball-court-1136842630 | Eden Prairie, MN | 44.85272,-93.43599 | map way-1136842630 | courts: none
+31. pickleball-court-127935411 | Eden Prairie, MN | 44.86532,-93.51077 | map way-127935411 | courts: none
+32. pickleball-court-127986720 | Eden Prairie, MN | 44.84399,-93.50661 | map way-127986720 | courts: none
+33. pickleball-court-127986721 | Eden Prairie, MN | 44.84395,-93.50635 | map way-127986721 | courts: none
+34. pickleball-court-763486484 | Eden Prairie, MN | 44.87538,-93.44832 | map way-763486484 | courts: none
+35. pickleball-court-766771816 | Eden Prairie, MN | 44.84213,-93.45625 | map way-766771816 | courts: none
+36. pickleball-court-766771863 | Eden Prairie, MN | 44.84223,-93.45909 | map way-766771863 | courts: none
+37. pickleball-court-770528924 | Eden Prairie, MN | 44.84894,-93.48977 | map way-770528924 | courts: none
+38. pickleball-court-772752640 | Eden Prairie, MN | 44.83992,-93.49039 | map way-772752640 | courts: none
+39. pickleball-court-795505617 | Eden Prairie, MN | 44.82916,-93.41054 | map way-795505617 | courts: none
+40. pickleball-court-799222006 | Eden Prairie, MN | 44.82278,-93.48464 | map way-799222006 | courts: none
+41. pickleball-court-835930447 | Eden Prairie, MN | 44.8109,-93.41717 | map way-835930447 | courts: none
+42. pickleball-court-1223117289 | Edina, MN | 44.91598,-93.38265 | map way-1223117289 | courts: none
+43. pickleball-court-1319109995 | Edina, MN | 44.9184,-93.35239 | map way-1319109995 | courts: none
+44. pickleball-court-1322717945 | Edina, MN | 44.89575,-93.34114 | map way-1322717945 | courts: none
+45. pickleball-court-1323222610 | Edina, MN | 44.90555,-93.33271 | map way-1323222610 | courts: none
+46. pickleball-court-1323670229 | Edina, MN | 44.91275,-93.34622 | map way-1323670229 | courts: none
+47. pickleball-court-1323670246 | Edina, MN | 44.91426,-93.34851 | map way-1323670246 | courts: none
+48. pickleball-court-782479868 | Edina, MN | 44.86847,-93.37787 | map way-782479868 | courts: none
+49. pickleball-court-866029909 | Edina, MN | 44.87553,-93.37285 | map way-866029909 | courts: none
+50. pickleball-court-873217042 | Edina, MN | 44.89429,-93.38819 | map way-873217042 | courts: none
+51. pickleball-court-884520631 | Edina, MN | 44.90245,-93.36361 | map way-884520631 | courts: none
+52. pickleball-court-898104725 | Edina, MN | 44.90361,-93.39041 | map way-898104725 | courts: none
+53. pickleball-court-902056234 | Edina, MN | 44.91106,-93.38323 | map way-902056234 | courts: none
+54. pickleball-court-1295781204 | Fairmont, MN | 43.6545,-94.45657 | map way-1295781204 | courts: none
+55. pickleball-court-1295781205 | Fairmont, MN | 43.65467,-94.45657 | map way-1295781205 | courts: none
+56. pickleball-court-1121040109 | Fargo, MN | 46.91684,-96.77576 | map way-1121040109 | courts: none
+57. pickleball-court-1202337704 | Farmington, MN | 44.63565,-93.14155 | map way-1202337704 | courts: none
+58. pickleball-court-1436280624 | Fergus Falls, MN | 46.29219,-96.08183 | map way-1436280624 | courts: none
+59. pickleball-court-1296492607 | Forest Lake, MN | 45.26699,-92.97455 | map way-1296492607 | courts: none
+60. pickleball-court-1296492608 | Forest Lake, MN | 45.26699,-92.97436 | map way-1296492608 | courts: none

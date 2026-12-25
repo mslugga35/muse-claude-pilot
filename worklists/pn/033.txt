@@ -1,0 +1,60 @@
+1. pickleball-court-1221126749 | Burnsville, MN | 44.78627,-93.2339 | map way-1221126749 | courts: 8
+2. pickleball-court-1221411092 | Burnsville, MN | 44.76332,-93.27123 | map way-1221411092 | courts: 3
+3. pickleball-court-1221445495 | Burnsville, MN | 44.75606,-93.31265 | map way-1221445495 | courts: 2
+4. pickleball-court-1221598734 | Burnsville, MN | 44.79618,-93.24794 | map way-1221598734 | courts: 2
+5. pickleball-court-1279782875 | Burnsville, MN | 44.75437,-93.29546 | map way-1279782875 | courts: 2
+6. pickleball-court-1221221336 | Byron, MN | 44.03443,-92.65741 | map way-1221221336 | courts: 3
+7. pickleball-court-1221186998 | Cambridge, MN | 45.55954,-93.23316 | map way-1221186998 | courts: 2
+8. pickleball-court-1221187000 | Cambridge, MN | 45.55954,-93.23338 | map way-1221187000 | courts: 6
+9. pickleball-court-1223299460 | Chanhassen, MN | 44.87824,-93.62194 | map way-1223299460 | courts: 4
+10. pickleball-court-1300049900 | Chanhassen, MN | 44.86011,-93.5766 | map way-1300049900 | courts: 6
+11. pickleball-court-1293729645 | Chaska, MN | 44.80047,-93.58997 | map way-1293729645 | courts: 6
+12. pickleball-court-1143805957 | Chatfield, MN | 43.85316,-92.1905 | map way-1143805957 | courts: 3
+13. pickleball-court-251286735 | Chisholm, MN | 47.49118,-92.88843 | map way-251286735 | courts: 3
+14. pickleball-court-1298150652 | Clearwater, MN | 45.41195,-94.04658 | map way-1298150652 | courts: 3
+15. pickleball-court-1239924458 | Cloquet, MN | 46.73448,-92.45975 | map way-1239924458 | courts: 4
+16. pickleball-court-1296243375 | Cokato, MN | 45.07436,-94.19401 | map way-1296243375 | courts: 2
+17. pickleball-court-1296492767 | Columbus, MN | 45.2682,-93.0455 | map way-1296492767 | courts: 2
+18. pickleball-court-921326862 | Coon Rapids, MN | 45.18402,-93.33621 | map way-921326862 | courts: 6
+19. pickleball-court-1447177238 | Cottage Grove, MN | 44.85718,-92.90728 | map way-1447177238 | courts: 6
+20. pickleball-court-1296663986 | Crookston, MN | 47.7832,-96.61379 | map way-1296663986 | courts: 2
+21. pickleball-court-1221219755 | Crosby, MN | 46.47955,-93.96925 | map way-1221219755 | courts: 5
+22. pickleball-court-1221219758 | Crosby, MN | 46.47956,-93.96944 | map way-1221219758 | courts: 3
+23. pickleball-court-1293483380 | Crosslake, MN | 46.69717,-94.10674 | map way-1293483380 | courts: 6
+24. pickleball-court-1209635039 | Crystal, MN | 45.05317,-93.36161 | map way-1209635039 | courts: 8
+25. pickleball-court-1293495457 | Dayton, MN | 45.21965,-93.46772 | map way-1293495457 | courts: 2
+26. pickleball-court-1223119486 | Deephaven, MN | 44.92325,-93.53863 | map way-1223119486 | courts: 2
+27. pickleball-court-931173099 | Deer Lake, MN | 47.16294,-93.65274 | map way-931173099 | courts: 2
+28. pickleball-court-1376558124 | Delano, MN | 45.03913,-93.7907 | map way-1376558124 | courts: 4
+29. pickleball-court-1371241236 | Dellwood, MN | 45.09574,-92.97369 | map way-1371241236 | courts: 2
+30. pickleball-court-1371241240 | Dellwood, MN | 45.0957,-92.9736 | map way-1371241240 | courts: 2
+31. pickleball-court-971777720 | Detroit Lakes, MN | 46.80835,-95.85138 | map way-971777720 | courts: 5
+32. pickleball-court-1297729820 | Duluth, MN | 46.77627,-92.1039 | map way-1297729820 | courts: 4
+33. pickleball-court-1388558276 | Duluth, MN | 46.82607,-92.04965 | map way-1388558276 | courts: 2
+34. pickleball-court-1388558278 | Duluth, MN | 46.8259,-92.04968 | map way-1388558278 | courts: 2
+35. pickleball-court-1389210636 | Duluth, MN | 46.84365,-92.07974 | map way-1389210636 | courts: 2
+36. pickleball-court-1389210638 | Duluth, MN | 46.84366,-92.07986 | map way-1389210638 | courts: 6
+37. pickleball-court-1453371710 | Duluth, MN | 46.75679,-92.1452 | map way-1453371710 | courts: 8
+38. pickleball-court-201764204 | Eagan, MN | 44.79513,-93.2123 | map way-201764204 | courts: 9
+39. pickleball-court-1296511915 | East Bethel, MN | 45.40877,-93.24051 | map way-1296511915 | courts: 2
+40. pickleball-court-1368810021 | East Gull Lake, MN | 46.38546,-94.36958 | map way-1368810021 | courts: 3
+41. pickleball-court-1120462644 | Eden Prairie, MN | 44.84066,-93.48334 | map way-1120462644 | courts: 4
+42. pickleball-court-1221219827 | Eden Prairie, MN | 44.84346,-93.41849 | map way-1221219827 | courts: 4
+43. pickleball-court-1223298500 | Eden Prairie, MN | 44.81712,-93.4071 | map way-1223298500 | courts: 4
+44. pickleball-court-709778336 | Eden Prairie, MN | 44.83432,-93.46418 | map way-709778336 | courts: 8
+45. pickleball-court-1015126322 | Edina, MN | 44.90889,-93.36077 | map way-1015126322 | courts: 4
+46. pickleball-court-1221221400 | Edina, MN | 44.91133,-93.3438 | map way-1221221400 | courts: 2
+47. pickleball-court-1223117287 | Edina, MN | 44.91598,-93.38215 | map way-1223117287 | courts: 2
+48. pickleball-court-1293719615 | Edina, MN | 44.88645,-93.34027 | map way-1293719615 | courts: 5
+49. pickleball-court-1293726880 | Edina, MN | 44.9292,-93.33179 | map way-1293726880 | courts: 2
+50. pickleball-court-1207021200 | Ely, MN | 47.89972,-91.85715 | map way-1207021200 | courts: 4
+51. pickleball-court-1221445673 | Falcon Heights, MN | 44.98838,-93.18757 | map way-1221445673 | courts: 2
+52. pickleball-court-1202337701 | Farmington, MN | 44.63587,-93.14155 | map way-1202337701 | courts: 3
+53. pickleball-court-1223295124 | Fridley, MN | 45.08172,-93.25629 | map way-1223295124 | courts: 2
+54. pickleball-court-1223297856 | Golden Valley, MN | 45.00452,-93.39562 | map way-1223297856 | courts: 2
+55. pickleball-court-1293734594 | Golden Valley, MN | 44.99943,-93.37498 | map way-1293734594 | courts: 3
+56. pickleball-court-1293734596 | Golden Valley, MN | 44.99943,-93.37472 | map way-1293734596 | courts: 3
+57. pickleball-court-1285359612 | Harris Township, MN | 47.18736,-93.56588 | map way-1285359612 | courts: 2
+58. pickleball-court-1221219994 | Hastings, MN | 44.7365,-92.85695 | map way-1221219994 | courts: 3
+59. pickleball-court-1221182976 | Hermantown, MN | 46.82438,-92.24474 | map way-1221182976 | courts: 2
+60. pickleball-court-1221411944 | Hibbing, MN | 47.42212,-92.92608 | map way-1221411944 | courts: 4

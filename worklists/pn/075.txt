@@ -1,0 +1,60 @@
+1. pickleball-court-1039907458 | Des Moines, IA | 41.62499,-93.68058 | map way-1039907458 | courts: none
+2. pickleball-court-1175493488 | Des Moines, IA | 41.58599,-93.6263 | map way-1175493488 | courts: none
+3. pickleball-court-1197203473 | Dubuque, IA | 42.52205,-90.70106 | map way-1197203473 | courts: none
+4. pickleball-court-1144103801 | Dubuque County, IA | 42.45028,-90.81174 | map way-1144103801 | courts: none
+5. pickleball-court-1223300543 | Dubuque County, IA | 42.45756,-90.76653 | map way-1223300543 | courts: none
+6. pickleball-court-860789155 | Epworth, IA | 42.44655,-90.93526 | map way-860789155 | courts: none
+7. pickleball-court-908876616 | Forest City, IA | 43.26143,-93.64574 | map way-908876616 | courts: none
+8. pickleball-court-851719064 | Iowa City, IA | 41.65189,-91.46379 | map way-851719064 | courts: none
+9. pickleball-court-864655237 | Johnson County, IA | 41.74281,-91.5051 | map way-864655237 | courts: none
+10. pickleball-court-1068028447 | Marshalltown, IA | 42.0312,-92.90791 | map way-1068028447 | courts: none
+11. pickleball-court-1144103802 | Peosta, IA | 42.45043,-90.8117 | map way-1144103802 | courts: none
+12. pickleball-court-1141856379 | Prairie du Chien, IA | 43.03129,-91.14251 | map way-1141856379 | courts: none
+13. pickleball-court-1141856380 | Prairie du Chien, IA | 43.03095,-91.14242 | map way-1141856380 | courts: none
+14. pickleball-court-1035867445 | Sac City, IA | 42.41308,-94.99881 | map way-1035867445 | courts: none
+15. pickleball-court-1035867446 | Sac City, IA | 42.41291,-94.99881 | map way-1035867446 | courts: none
+16. pickleball-court-1219063336 | Sioux City, IA | 42.53912,-96.4052 | map way-1219063336 | courts: none
+17. pickleball-court-1390137614 | Walford, IA | 41.87872,-91.83523 | map way-1390137614 | courts: none
+18. pickleball-court-1040536894 | Waukee, IA | 41.64176,-93.86101 | map way-1040536894 | courts: none
+19. pickleball-court-779737711 | Waukee, IA | 41.62336,-93.86172 | map way-779737711 | courts: none
+20. pickleball-court-702319453 | West Burlington, IA | 40.80806,-91.17859 | map way-702319453 | courts: none
+21. pickleball-court-1336612050 | West Des Moines, IA | 41.59416,-93.81464 | map way-1336612050 | courts: none
+22. pickleball-court-1336612051 | West Des Moines, IA | 41.59414,-93.81487 | map way-1336612051 | courts: none
+23. pickleball-court-1336612052 | West Des Moines, IA | 41.59429,-93.8149 | map way-1336612052 | courts: none
+24. pickleball-court-1336612053 | West Des Moines, IA | 41.59431,-93.81478 | map way-1336612053 | courts: none
+25. pickleball-court-1336612054 | West Des Moines, IA | 41.59432,-93.81466 | map way-1336612054 | courts: none
+26. pickleball-court-903173991 | West Des Moines, IA | 41.5468,-93.7859 | map way-903173991 | courts: none
+27. pickleball-court-948436262 | West Des Moines, IA | 41.58604,-93.74358 | map way-948436262 | courts: none
+28. pickleball-court-1329742635 | Winthrop, IA | 42.47127,-91.73315 | map way-1329742635 | courts: none
+29. pickleball-court-1238969383 | Ada County, ID | 43.69929,-116.30712 | map way-1238969383 | courts: none
+30. pickleball-court-1238969503 | Ada County, ID | 43.72406,-116.35726 | map way-1238969503 | courts: none
+31. pickleball-court-1240858501 | Ada County, ID | 43.74193,-116.48426 | map way-1240858501 | courts: none
+32. pickleball-court-1241781972 | Ada County, ID | 43.59255,-116.44907 | map way-1241781972 | courts: none
+33. pickleball-court-1241781986 | Ada County, ID | 43.53914,-116.40166 | map way-1241781986 | courts: none
+34. pickleball-court-1242649396 | Ada County, ID | 43.73512,-116.29602 | map way-1242649396 | courts: none
+35. pickleball-court-1242649397 | Ada County, ID | 43.73298,-116.29575 | map way-1242649397 | courts: none
+36. pickleball-court-1242649402 | Ada County, ID | 43.73389,-116.29192 | map way-1242649402 | courts: none
+37. pickleball-court-1242649410 | Ada County, ID | 43.68426,-116.51002 | map way-1242649410 | courts: none
+38. pickleball-court-1246200402 | Ada County, ID | 43.52231,-116.27334 | map way-1246200402 | courts: none
+39. pickleball-court-1256782532 | Ada County, ID | 43.56016,-116.29651 | map way-1256782532 | courts: none
+40. pickleball-court-1300156776 | Ammon, ID | 43.47689,-111.97083 | map way-1300156776 | courts: none
+41. pickleball-court-1414299251 | Blaine County, ID | 43.62984,-114.34335 | map way-1414299251 | courts: none
+42. pickleball-court-1238969387 | Boise, ID | 43.67555,-116.2662 | map way-1238969387 | courts: none
+43. pickleball-court-1240270273 | Boise, ID | 43.57918,-116.32364 | map way-1240270273 | courts: none
+44. pickleball-court-1240366994 | Boise, ID | 43.6383,-116.34055 | map way-1240366994 | courts: none
+45. pickleball-court-1240380447 | Boise, ID | 43.58773,-116.28787 | map way-1240380447 | courts: none
+46. pickleball-court-1240876840 | Boise, ID | 43.57286,-116.15062 | map way-1240876840 | courts: none
+47. pickleball-court-1244823490 | Boise, ID | 43.56005,-116.12747 | map way-1244823490 | courts: none
+48. pickleball-court-1244823491 | Boise, ID | 43.55744,-116.1202 | map way-1244823491 | courts: none
+49. pickleball-court-1244823504 | Boise, ID | 43.54248,-116.13466 | map way-1244823504 | courts: none
+50. pickleball-court-1246136261 | Boise, ID | 43.65195,-116.31832 | map way-1246136261 | courts: none
+51. pickleball-court-1246451731 | Boise, ID | 43.59108,-116.18128 | map way-1246451731 | courts: none
+52. pickleball-court-1246451732 | Boise, ID | 43.58948,-116.1783 | map way-1246451732 | courts: none
+53. pickleball-court-1246968423 | Boise, ID | 43.67767,-116.28061 | map way-1246968423 | courts: none
+54. pickleball-court-1246976349 | Boise, ID | 43.58177,-116.21656 | map way-1246976349 | courts: none
+55. pickleball-court-1273530324 | Boise, ID | 43.55514,-116.15624 | map way-1273530324 | courts: none
+56. pickleball-court-1273530327 | Boise, ID | 43.55591,-116.15285 | map way-1273530327 | courts: none
+57. pickleball-court-683285224 | Boise, ID | 43.60448,-116.15082 | map way-683285224 | courts: none
+58. pickleball-court-738075056 | Boise, ID | 43.65915,-116.34308 | map way-738075056 | courts: none
+59. pickleball-court-738075057 | Boise, ID | 43.65915,-116.34295 | map way-738075057 | courts: none
+60. pickleball-court-738075058 | Boise, ID | 43.65897,-116.34295 | map way-738075058 | courts: none

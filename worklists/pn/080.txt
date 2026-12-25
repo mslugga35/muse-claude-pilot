@@ -1,0 +1,60 @@
+1. pickleball-court-1263798397 | Paxton, IL | 40.45282,-88.0824 | map way-1263798397 | courts: none
+2. pickleball-court-1263798398 | Paxton, IL | 40.45282,-88.08257 | map way-1263798398 | courts: none
+3. pickleball-court-1389210750 | Peoria, IL | 40.75843,-89.67901 | map way-1389210750 | courts: none
+4. pickleball-court-973549597 | Peoria, IL | 40.83528,-89.62605 | map way-973549597 | courts: none
+5. pickleball-court-64989771 | Peoria County, IL | 40.88187,-89.49974 | map way-64989771 | courts: none
+6. pickleball-court-1141850498 | Peru, IL | 41.33177,-89.1237 | map way-1141850498 | courts: none
+7. pickleball-court-1246203446 | Prospect Heights, IL | 42.1152,-87.94591 | map way-1246203446 | courts: none
+8. pickleball-court-1246203447 | Prospect Heights, IL | 42.11519,-87.94613 | map way-1246203447 | courts: none
+9. pickleball-court-213277125 | Quincy, IL | 39.94334,-91.39491 | map way-213277125 | courts: none
+10. pickleball-court-1140694902 | River Forest, IL | 41.89182,-87.8147 | map way-1140694902 | courts: none
+11. pickleball-court-1147421837 | Riverside, IL | 41.81797,-87.82724 | map way-1147421837 | courts: none
+12. pickleball-court-1020683990 | Rochelle, IL | 41.93453,-89.07058 | map way-1020683990 | courts: none
+13. pickleball-court-1215471201 | Rochelle, IL | 41.9342,-89.06999 | map way-1215471201 | courts: none
+14. pickleball-court-1215471202 | Rochelle, IL | 41.93419,-89.07017 | map way-1215471202 | courts: none
+15. pickleball-court-884246913 | Rock Island, IL | 41.50203,-90.54253 | map way-884246913 | courts: none
+16. pickleball-court-884246914 | Rock Island, IL | 41.50203,-90.54237 | map way-884246914 | courts: none
+17. pickleball-court-1455343926 | Rockford, IL | 42.25899,-89.12726 | map way-1455343926 | courts: none
+18. pickleball-court-292008363 | Rockford, IL | 42.28028,-89.06655 | map way-292008363 | courts: none
+19. pickleball-court-1216032788 | Rolling Meadows, IL | 42.08501,-88.02031 | map way-1216032788 | courts: none
+20. pickleball-court-1216032789 | Rolling Meadows, IL | 42.08517,-88.02031 | map way-1216032789 | courts: none
+21. pickleball-court-973092428 | Sheffield, IL | 41.35241,-89.7312 | map way-973092428 | courts: none
+22. pickleball-court-1025958994 | Springfield, IL | 39.81851,-89.63608 | map way-1025958994 | courts: none
+23. pickleball-court-1025959025 | Springfield, IL | 39.72033,-89.63379 | map way-1025959025 | courts: none
+24. pickleball-court-943710871 | St. Charles, IL | 41.91499,-88.32504 | map way-943710871 | courts: none
+25. pickleball-court-1238917514 | Taylorville, IL | 39.54826,-89.31701 | map way-1238917514 | courts: none
+26. pickleball-court-1144235665 | Urbana, IL | 40.12455,-88.2207 | map way-1144235665 | courts: none
+27. pickleball-court-1316183643 | Urbana, IL | 40.09959,-88.20606 | map way-1316183643 | courts: none
+28. pickleball-court-1373392043 | Urbana, IL | 40.1244,-88.2207 | map way-1373392043 | courts: none
+29. pickleball-court-179883716 | Urbana, IL | 40.12766,-88.22101 | map way-179883716 | courts: none
+30. pickleball-court-12075792635 | Vernon Hills, IL | 42.23874,-87.95341 | map node-12075792635 | courts: none
+31. pickleball-court-1163106844 | Volo, IL | 42.35532,-88.16311 | map way-1163106844 | courts: none
+32. pickleball-court-1039748101 | Warrenville, IL | 41.82574,-88.19944 | map way-1039748101 | courts: none
+33. pickleball-court-1144177626 | Westchester, IL | 41.83977,-87.89214 | map way-1144177626 | courts: none
+34. pickleball-court-1361476368 | Westchester, IL | 41.8339,-87.91338 | map way-1361476368 | courts: none
+35. pickleball-court-196030752 | Westmont, IL | 41.82049,-87.97035 | map way-196030752 | courts: none
+36. pickleball-court-1063074531 | Wheaton, IL | 41.86351,-88.11588 | map way-1063074531 | courts: none
+37. pickleball-court-1063074532 | Wheaton, IL | 41.86381,-88.11588 | map way-1063074532 | courts: none
+38. pickleball-court-1203827054 | Will County, IL | 41.60042,-87.985 | map way-1203827054 | courts: none
+39. pickleball-court-1424494715 | Will County, IL | 41.51866,-88.16167 | map way-1424494715 | courts: none
+40. pickleball-court-1148118184 | Willowbrook, IL | 41.76915,-87.92509 | map way-1148118184 | courts: none
+41. pickleball-court-1386847884 | Winfield, IL | 41.86506,-88.14856 | map way-1386847884 | courts: none
+42. pickleball-court-1138555923 | Woodridge, IL | 41.76476,-88.07761 | map way-1138555923 | courts: none
+43. pickleball-court-1424324628 | Woodridge, IL | 41.77235,-88.06892 | map way-1424324628 | courts: none
+44. pickleball-court-1173486943 | Yorkville, IL | 41.67812,-88.40457 | map way-1173486943 | courts: none
+45. mccaw-park-pickleball-courts-264517970 | , IN | 40.42346,-86.8425 | map way-264517970 | courts: none
+46. nfc-pickleball-court-1306216619 | , IN | 40.75913,-86.35592 | map way-1306216619 | courts: none
+47. pickleball-court-1224654351 | Allen County, IN | 41.18079,-85.06238 | map way-1224654351 | courts: none
+48. pickleball-court-1296122835 | Anderson, IN | 40.10575,-85.691 | map way-1296122835 | courts: none
+49. pickleball-court-1380047649 | Attica, IN | 40.28601,-87.23803 | map way-1380047649 | courts: none
+50. pickleball-court-1279779559 | Auburn, IN | 41.38529,-85.03396 | map way-1279779559 | courts: none
+51. pickleball-court-1144931285 | Boone County, IN | 39.97875,-86.34754 | map way-1144931285 | courts: none
+52. pickleball-court-1144503055 | Brazil, IN | 39.51484,-87.12426 | map way-1144503055 | courts: none
+53. pickleball-court-1109139331 | Carmel, IN | 39.95722,-86.14459 | map way-1109139331 | courts: none
+54. pickleball-court-1112164634 | Carmel, IN | 39.97927,-86.06317 | map way-1112164634 | courts: none
+55. pickleball-court-1112164644 | Carmel, IN | 39.98209,-86.13391 | map way-1112164644 | courts: none
+56. pickleball-court-1148093092 | Carmel, IN | 39.94378,-86.10639 | map way-1148093092 | courts: none
+57. pickleball-court-1238920834 | Carmel, IN | 39.99805,-86.15842 | map way-1238920834 | courts: none
+58. pickleball-court-1383904859 | Carmel, IN | 39.92873,-86.1482 | map way-1383904859 | courts: none
+59. pickleball-court-1383904860 | Carmel, IN | 39.92873,-86.14845 | map way-1383904860 | courts: none
+60. pickleball-court-1144240668 | Churubusco, IN | 41.23317,-85.32539 | map way-1144240668 | courts: none

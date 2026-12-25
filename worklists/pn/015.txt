@@ -1,0 +1,60 @@
+1. pickleball-court-670698437 | Orlando, FL | 28.4,-81.28023 | map way-670698437 | courts: 2
+2. pickleball-court-1334088847 | Osceola County, FL | 28.32416,-81.18821 | map way-1334088847 | courts: 2
+3. pickleball-court-1334088848 | Osceola County, FL | 28.32416,-81.18812 | map way-1334088848 | courts: 5
+4. pickleball-court-1339612660 | Osceola County, FL | 28.20883,-81.44407 | map way-1339612660 | courts: 4
+5. pickleball-court-1354310102 | Osceola County, FL | 28.15739,-81.43704 | map way-1354310102 | courts: 6
+6. pickleball-court-1105566499 | Osprey, FL | 27.17475,-82.48549 | map way-1105566499 | courts: 4
+7. pickleball-court-1445466791 | Osprey, FL | 27.19315,-82.49095 | map way-1445466791 | courts: 3
+8. pickleball-court-748888158 | Osprey, FL | 27.18085,-82.48658 | map way-748888158 | courts: 4
+9. pickleball-court-1354310311 | Palm Beach County, FL | 26.60091,-80.2042 | map way-1354310311 | courts: 2
+10. pickleball-court-832314737 | Palm Beach County, FL | 26.39072,-80.17738 | map way-832314737 | courts: 4
+11. pickleball-court-904263312 | Palm Beach County, FL | 26.46577,-80.14176 | map way-904263312 | courts: 6
+12. pickleball-court-918325458 | Palm City, FL | 27.1793,-80.29092 | map way-918325458 | courts: 2
+13. pickleball-court-958041113 | Palm Coast, FL | 29.5367,-81.16885 | map way-958041113 | courts: 4
+14. pickleball-court-1092943289 | Palm River Shores, FL | 26.28222,-81.79378 | map way-1092943289 | courts: 3
+15. pickleball-court-1092945199 | Palm River Shores, FL | 26.2676,-81.78336 | map way-1092945199 | courts: 7
+16. pickleball-court-1092945207 | Palm River Shores, FL | 26.26862,-81.78364 | map way-1092945207 | courts: 8
+17. pickleball-court-1456827523 | Palm River Shores, FL | 26.27091,-81.79189 | map way-1456827523 | courts: 4
+18. pickleball-court-1452344766 | Palm Valley, FL | 30.18768,-81.38255 | map way-1452344766 | courts: 4
+19. pickleball-court-1457612794 | Palmetto, FL | 27.52589,-82.61209 | map way-1457612794 | courts: 4
+20. pickleball-court-1019249324 | Parkland, FL | 26.32541,-80.21508 | map way-1019249324 | courts: 3
+21. pickleball-court-1321460789 | Parkland, FL | 26.32974,-80.22287 | map way-1321460789 | courts: 6
+22. pickleball-court-1053959941 | Pasco County, FL | 28.23538,-82.69915 | map way-1053959941 | courts: 3
+23. pickleball-court-1060243132 | Pasco County, FL | 28.31017,-82.29098 | map way-1060243132 | courts: 6
+24. pickleball-court-1123483061 | Pasco County, FL | 28.24032,-82.20324 | map way-1123483061 | courts: 8
+25. pickleball-court-1128100475 | Pasco County, FL | 28.25586,-82.46396 | map way-1128100475 | courts: 2
+26. pickleball-court-1288203692 | Pinecrest, FL | 25.68072,-80.31028 | map way-1288203692 | courts: 3
+27. pickleball-court-1341608602 | Pinellas County, FL | 28.06075,-82.81253 | map way-1341608602 | courts: 4
+28. pickleball-court-1116337702 | Placida, FL | 26.84339,-82.27959 | map way-1116337702 | courts: 2
+29. pickleball-court-1333705228 | Placida, FL | 26.86179,-82.30226 | map way-1333705228 | courts: 4
+30. pickleball-court-1117014945 | Polk County, FL | 28.17492,-81.62071 | map way-1117014945 | courts: 6
+31. pickleball-court-1334460155 | Polk County, FL | 28.1335,-81.4789 | map way-1334460155 | courts: 11
+32. pickleball-court-1334460166 | Polk County, FL | 28.13318,-81.47849 | map way-1334460166 | courts: 2
+33. pickleball-court-189753429 | Polk County, FL | 28.12793,-81.50279 | map way-189753429 | courts: 4
+34. pickleball-court-1206685411 | Port Orange, FL | 29.06604,-81.03873 | map way-1206685411 | courts: 7
+35. pickleball-court-1215497211 | Port Orange, FL | 29.11077,-81.04546 | map way-1215497211 | courts: 5
+36. pickleball-court-1442609667 | Port Orange, FL | 29.06542,-81.0237 | map way-1442609667 | courts: 2
+37. pickleball-court-925643673 | Port Orange, FL | 29.13475,-80.98453 | map way-925643673 | courts: 7
+38. pickleball-court-1185462459 | Port Saint Lucie, FL | 27.23144,-80.42609 | map way-1185462459 | courts: 8
+39. pickleball-court-1409256194 | Port Saint Lucie, FL | 27.36978,-80.38375 | map way-1409256194 | courts: 4
+40. pickleball-court-722706711 | Port Saint Lucie, FL | 27.24511,-80.31255 | map way-722706711 | courts: 3
+41. pickleball-court-1059315146 | River Ridge, FL | 28.25076,-82.65783 | map way-1059315146 | courts: 4
+42. pickleball-court-1279116646 | Rockledge, FL | 28.33535,-80.74304 | map way-1279116646 | courts: 5
+43. pickleball-court-302003262 | Rockledge, FL | 28.33525,-80.74295 | map way-302003262 | courts: 2
+44. pickleball-court-589969911 | Saint Augustine Beach, FL | 29.85813,-81.27926 | map way-589969911 | courts: 4
+45. pickleball-court-589969926 | Saint Augustine Beach, FL | 29.85791,-81.2791 | map way-589969926 | courts: 2
+46. pickleball-court-1230715815 | Saint Johns County, FL | 29.92756,-81.50641 | map way-1230715815 | courts: 2
+47. pickleball-court-1246466838 | Saint Johns County, FL | 29.71791,-81.23307 | map way-1246466838 | courts: 2
+48. pickleball-court-899689831 | Saint Lucie County, FL | 27.32777,-80.42473 | map way-899689831 | courts: 2
+49. pickleball-court-1110453862 | Saint Marys, FL | 30.74241,-81.51535 | map way-1110453862 | courts: 2
+50. pickleball-court-1432683698 | Saint Pete Beach, FL | 27.73862,-82.75299 | map way-1432683698 | courts: 2
+51. pickleball-court-1424839790 | Saint Petersburg, FL | 27.75056,-82.64068 | map way-1424839790 | courts: 6
+52. pickleball-court-1441523771 | Saint Petersburg, FL | 27.73716,-82.63134 | map way-1441523771 | courts: 6
+53. pickleball-court-1240983924 | Salt Springs, FL | 29.35613,-81.73945 | map way-1240983924 | courts: 4
+54. pickleball-court-1207040338 | Samsula-Spruce Creek, FL | 29.07649,-81.04901 | map way-1207040338 | courts: 5
+55. pickleball-court-1432485340 | San Carlos Park, FL | 26.45678,-81.81371 | map way-1432485340 | courts: 2
+56. pickleball-court-1236435956 | Sanibel, FL | 26.44049,-82.03759 | map way-1236435956 | courts: 2
+57. pickleball-court-1335208616 | Sanibel, FL | 26.44142,-82.03705 | map way-1335208616 | courts: 2
+58. pickleball-court-1335208622 | Sanibel, FL | 26.43978,-82.03878 | map way-1335208622 | courts: 5
+59. pickleball-court-1335208634 | Sanibel, FL | 26.43747,-82.0423 | map way-1335208634 | courts: 2
+60. pickleball-court-1335208659 | Sanibel, FL | 26.43208,-82.05373 | map way-1335208659 | courts: 12

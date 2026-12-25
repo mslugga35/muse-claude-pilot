@@ -1,0 +1,60 @@
+1. pickleball-court-1381552270 | Moberly, MO | 39.42562,-92.46869 | map way-1381552270 | courts: 2
+2. pickleball-court-1381552540 | Moberly, MO | 39.42455,-92.45828 | map way-1381552540 | courts: 3
+3. pickleball-court-1299161882 | Monett, MO | 36.91092,-93.92529 | map way-1299161882 | courts: 4
+4. pickleball-court-1208100111 | Normandy, MO | 38.69727,-90.30813 | map way-1208100111 | courts: 2
+5. pickleball-court-842882987 | North Kansas City, MO | 39.13974,-94.57978 | map way-842882987 | courts: 2
+6. pickleball-court-842882988 | North Kansas City, MO | 39.13974,-94.5799 | map way-842882988 | courts: 3
+7. pickleball-court-1213497879 | O’Fallon, MO | 38.81195,-90.68646 | map way-1213497879 | courts: 2
+8. pickleball-court-1289815754 | Parkville, MO | 39.21903,-94.71008 | map way-1289815754 | courts: 2
+9. pickleball-court-1216927968 | Poplar Bluff, MO | 36.76059,-90.39061 | map way-1216927968 | courts: 4
+10. pickleball-court-1385403720 | Raytown, MO | 39.0144,-94.47512 | map way-1385403720 | courts: 2
+11. pickleball-court-1206490608 | Saint Charles, MO | 38.79937,-90.48346 | map way-1206490608 | courts: 3
+12. pickleball-court-1206490649 | Saint Charles, MO | 38.79919,-90.52651 | map way-1206490649 | courts: 3
+13. pickleball-court-1212166035 | Saint Charles, MO | 38.796,-90.49949 | map way-1212166035 | courts: 3
+14. pickleball-court-1219061575 | Saint Charles, MO | 38.77149,-90.54968 | map way-1219061575 | courts: 2
+15. pickleball-court-1333225271 | Saint Charles, MO | 38.83294,-90.48182 | map way-1333225271 | courts: 11
+16. pickleball-court-1333225277 | Saint Charles, MO | 38.83316,-90.48128 | map way-1333225277 | courts: 4
+17. pickleball-court-1207939435 | Saint Joseph, MO | 39.70883,-94.84912 | map way-1207939435 | courts: 3
+18. pickleball-court-1385403307 | Saint Joseph, MO | 39.73774,-94.82879 | map way-1385403307 | courts: 7
+19. pickleball-court-1389201945 | Saint Joseph, MO | 39.76038,-94.78866 | map way-1389201945 | courts: 2
+20. pickleball-court-1202675778 | Saint Louis, MO | 38.64281,-90.28562 | map way-1202675778 | courts: 3
+21. pickleball-court-1206489988 | Saint Louis, MO | 38.64222,-90.28479 | map way-1206489988 | courts: 4
+22. pickleball-court-1208099611 | Saint Louis, MO | 38.56644,-90.29623 | map way-1208099611 | courts: 6
+23. pickleball-court-1408652557 | Saint Louis, MO | 38.60769,-90.25997 | map way-1408652557 | courts: 8
+24. pickleball-court-1206488992 | Saint Louis County, MO | 38.46541,-90.38196 | map way-1206488992 | courts: 2
+25. pickleball-court-1422759066 | Saint Louis County, MO | 38.60995,-90.48997 | map way-1422759066 | courts: 3
+26. pickleball-court-1144255703 | Sikeston, MO | 36.89643,-89.56995 | map way-1144255703 | courts: 6
+27. pickleball-court-1211156777 | Springfield, MO | 37.13766,-93.28185 | map way-1211156777 | courts: 6
+28. pickleball-court-1212162760 | Springfield, MO | 37.22178,-93.22193 | map way-1212162760 | courts: 3
+29. pickleball-court-1221066659 | Springfield, MO | 37.16593,-93.26941 | map way-1221066659 | courts: 6
+30. pickleball-court-1389210389 | Springfield, MO | 37.15506,-93.26829 | map way-1389210389 | courts: 2
+31. pickleball-court-1422750818 | Springfield, MO | 37.22015,-93.28646 | map way-1422750818 | courts: 6
+32. pickleball-court-1422750821 | Springfield, MO | 37.22048,-93.28634 | map way-1422750821 | courts: 2
+33. pickleball-court-264727196 | Springfield, MO | 37.13783,-93.28215 | map way-264727196 | courts: 2
+34. pickleball-court-1210593176 | Stone County, MO | 36.69318,-93.32455 | map way-1210593176 | courts: 3
+35. pickleball-court-1213496532 | Union, MO | 38.44901,-91.0123 | map way-1213496532 | courts: 2
+36. pickleball-court-1206489817 | Webster Groves, MO | 38.57631,-90.35668 | map way-1206489817 | courts: 4
+37. pickleball-court-1206489821 | Webster Groves, MO | 38.57646,-90.3576 | map way-1206489821 | courts: 8
+38. pickleball-court-1247952219 | West Plains, MO | 36.74154,-91.87936 | map way-1247952219 | courts: 3
+39. pickleball-court-1422357702 | Corinth, MS | 34.92643,-88.50399 | map way-1422357702 | courts: 6
+40. pickleball-court-1447172510 | Florence, MS | 32.14195,-90.13048 | map way-1447172510 | courts: 3
+41. pickleball-court-485980360 | Hattiesburg, MS | 31.32252,-89.31733 | map way-485980360 | courts: 3
+42. pickleball-court-1324958286 | Jackson, MS | 32.37819,-90.15342 | map way-1324958286 | courts: 2
+43. pickleball-court-1167718024 | Ridgeland, MS | 32.44394,-90.15475 | map way-1167718024 | courts: 4
+44. pickleball-court-1383911364 | Ridgeland, MS | 32.44368,-90.15485 | map way-1383911364 | courts: 4
+45. pickleball-court-1444097771 | Southaven, MS | 34.96446,-89.93377 | map way-1444097771 | courts: 6
+46. pickleball-court-408332558 | Bozeman, MT | 45.67667,-111.0308 | map way-408332558 | courts: 2
+47. pickleball-court-558097404 | Bozeman, MT | 45.68178,-111.0659 | map way-558097404 | courts: 2
+48. pickleball-court-1448356318 | Custer County, MT | 46.41148,-105.82184 | map way-1448356318 | courts: 2
+49. pickleball-court-1455825216 | Darby, MT | 46.02652,-114.18017 | map way-1455825216 | courts: 2
+50. pickleball-court-1452668552 | Great Falls, MT | 47.49538,-111.26022 | map way-1452668552 | courts: 2
+51. pickleball-court-1453422808 | Great Falls, MT | 47.52743,-111.30927 | map way-1453422808 | courts: 6
+52. pickleball-court-839134411 | Missoula, MT | 46.84434,-114.05217 | map way-839134411 | courts: 3
+53. pickleball-court-1321634309 | Missoula County, MT | 46.82552,-114.07927 | map way-1321634309 | courts: 4
+54. pickleball-court-1452397122 | Philipsburg, MT | 46.32254,-113.29713 | map way-1452397122 | courts: 3
+55. pickleball-court-1346972750 | Polson, MT | 47.69182,-114.12118 | map way-1346972750 | courts: 3
+56. pickleball-court-1452395987 | Sheridan, MT | 45.45637,-112.20557 | map way-1452395987 | courts: 2
+57. pickleball-court-1321583784 | Albemarle, NC | 35.337,-80.19524 | map way-1321583784 | courts: 11
+58. pickleball-court-1321426452 | Asheville, NC | 35.51112,-82.52967 | map way-1321426452 | courts: 8
+59. pickleball-court-1106993991 | Brunswick County, NC | 33.9427,-78.48884 | map way-1106993991 | courts: 4
+60. pickleball-court-1106993993 | Brunswick County, NC | 33.94257,-78.48869 | map way-1106993993 | courts: 2

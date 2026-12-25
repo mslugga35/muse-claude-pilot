@@ -1,0 +1,60 @@
+1. pickleball-court-1308816791 | Towson, MD | 39.47434,-76.61049 | map way-1308816791 | courts: none
+2. pickleball-court-1430923656 | Towson, MD | 39.38491,-76.57149 | map way-1430923656 | courts: none
+3. pickleball-court-1307615383 | White Marsh, MD | 39.38137,-76.48983 | map way-1307615383 | courts: none
+4. sherman-field-pickleball-court-1237978116 | , ME | 43.86325,-69.62808 | map way-1237978116 | courts: none
+5. pickleball-court-1238873115 | Andover, ME | 44.634,-70.7498 | map way-1238873115 | courts: none
+6. pickleball-court-1172762500 | Bar Harbor, ME | 44.38096,-68.2054 | map way-1172762500 | courts: none
+7. pickleball-court-1237980038 | Boothbay, ME | 43.87531,-69.63159 | map way-1237980038 | courts: none
+8. pickleball-court-1237980039 | Boothbay, ME | 43.87531,-69.6317 | map way-1237980039 | courts: none
+9. pickleball-court-1324868761 | Cumberland, ME | 43.77273,-70.26319 | map way-1324868761 | courts: none
+10. pickleball-court-515878606 | Ellsworth, ME | 44.55036,-68.4278 | map way-515878606 | courts: none
+11. pickleball-court-1163659024 | Falmouth, ME | 43.71018,-70.22223 | map way-1163659024 | courts: none
+12. pickleball-court-1416578170 | Freeport, ME | 43.81732,-70.14384 | map way-1416578170 | courts: none
+13. pickleball-court-1312245173 | Frye Island, ME | 43.83007,-70.5238 | map way-1312245173 | courts: none
+14. pickleball-court-1278630859 | Lovell, ME | 44.17585,-70.90553 | map way-1278630859 | courts: none
+15. pickleball-court-1207019069 | Naples, ME | 43.99519,-70.61405 | map way-1207019069 | courts: none
+16. pickleball-court-1207019072 | Naples, ME | 43.99419,-70.61434 | map way-1207019072 | courts: none
+17. pickleball-court-1312937769 | Otisfield, ME | 44.09224,-70.53236 | map way-1312937769 | courts: none
+18. pickleball-court-1286492718 | Southwest Harbor, ME | 44.29305,-68.32624 | map way-1286492718 | courts: none
+19. pickleball-court-1044743966 | Standish, ME | 43.81831,-70.63455 | map way-1044743966 | courts: none
+20. pickleball-court-1044743967 | Standish, ME | 43.81834,-70.63463 | map way-1044743967 | courts: none
+21. woodhaven-pickleball-courts-397330554 | , MI | 42.13605,-83.24399 | map way-397330554 | courts: none
+22. pickleball-court-1103013104 | Allendale Charter Township, MI | 42.97049,-85.95322 | map way-1103013104 | courts: none
+23. pickleball-court-1001507563 | Ann Arbor, MI | 42.2775,-83.71802 | map way-1001507563 | courts: none
+24. pickleball-court-1210830087 | Ann Arbor, MI | 42.28079,-83.82127 | map way-1210830087 | courts: none
+25. pickleball-court-1210830095 | Ann Arbor, MI | 42.28122,-83.82194 | map way-1210830095 | courts: none
+26. pickleball-court-394745576 | Ann Arbor, MI | 42.30968,-83.72636 | map way-394745576 | courts: none
+27. pickleball-court-1084402217 | Ann Arbor Charter Township, MI | 42.26663,-83.66299 | map way-1084402217 | courts: none
+28. pickleball-court-1185098499 | Ann Arbor Charter Township, MI | 42.32294,-83.76231 | map way-1185098499 | courts: none
+29. pickleball-court-1448029573 | Auburn Hills, MI | 42.68559,-83.23387 | map way-1448029573 | courts: none
+30. pickleball-court-1310961307 | Battle Creek, MI | 42.33853,-85.17914 | map way-1310961307 | courts: none
+31. pickleball-court-1310961311 | Battle Creek, MI | 42.33906,-85.17897 | map way-1310961311 | courts: none
+32. pickleball-court-997607156 | Bear Creek Township, MI | 45.39504,-84.89247 | map way-997607156 | courts: none
+33. pickleball-court-1422756373 | Beverly Hills, MI | 42.51304,-83.24186 | map way-1422756373 | courts: none
+34. pickleball-court-1279777831 | Bloomfield Hills, MI | 42.55936,-83.29462 | map way-1279777831 | courts: none
+35. pickleball-court-1260405800 | Bloomfield Township, MI | 42.55113,-83.28439 | map way-1260405800 | courts: none
+36. pickleball-court-1279777832 | Bloomfield Township, MI | 42.55935,-83.29479 | map way-1279777832 | courts: none
+37. pickleball-court-1212162056 | Bridgeport Charter Township, MI | 43.35685,-83.86952 | map way-1212162056 | courts: none
+38. pickleball-court-1212162059 | Bridgeport Charter Township, MI | 43.35649,-83.86951 | map way-1212162059 | courts: none
+39. pickleball-court-1305772582 | Brooks Township, MI | 43.40406,-85.74024 | map way-1305772582 | courts: none
+40. pickleball-court-958215917 | Burlington Township, MI | 42.10569,-85.12269 | map way-958215917 | courts: none
+41. pickleball-court-1165493847 | Byron Township, MI | 42.81649,-85.72517 | map way-1165493847 | courts: none
+42. pickleball-court-1152573939 | Caledonia, MI | 42.79608,-85.50898 | map way-1152573939 | courts: none
+43. pickleball-court-891498702 | Centerville Township, MI | 44.93406,-85.72748 | map way-891498702 | courts: none
+44. pickleball-court-1149030584 | Clinton County, MI | 42.8501,-84.58751 | map way-1149030584 | courts: none
+45. pickleball-court-1149030585 | Clinton County, MI | 42.84978,-84.58751 | map way-1149030585 | courts: none
+46. pickleball-court-1366971611 | Commerce Charter Township, MI | 42.56409,-83.49501 | map way-1366971611 | courts: none
+47. pickleball-court-1366971612 | Commerce Charter Township, MI | 42.56393,-83.49501 | map way-1366971612 | courts: none
+48. pickleball-court-371210501 | Dearborn, MI | 42.31457,-83.19472 | map way-371210501 | courts: none
+49. pickleball-court-1111579131 | Detroit, MI | 42.42137,-83.1099 | map way-1111579131 | courts: none
+50. pickleball-court-1210610777 | Detroit, MI | 42.39504,-83.23531 | map way-1210610777 | courts: none
+51. pickleball-court-1210610778 | Detroit, MI | 42.39504,-83.23548 | map way-1210610778 | courts: none
+52. pickleball-court-1334160083 | Detroit, MI | 42.27537,-83.15689 | map way-1334160083 | courts: none
+53. pickleball-court-60318983 | Detroit, MI | 42.3455,-83.02344 | map way-60318983 | courts: none
+54. pickleball-court-748870315 | Detroit, MI | 42.34554,-83.02335 | map way-748870315 | courts: none
+55. pickleball-court-1144190576 | Dowagiac, MI | 41.98939,-86.11897 | map way-1144190576 | courts: none
+56. pickleball-court-1144190577 | Dowagiac, MI | 41.98923,-86.11898 | map way-1144190577 | courts: none
+57. pickleball-court-1144190578 | Dowagiac, MI | 41.98922,-86.11839 | map way-1144190578 | courts: none
+58. pickleball-court-1144190579 | Dowagiac, MI | 41.98938,-86.11838 | map way-1144190579 | courts: none
+59. pickleball-court-1026456547 | East Bay Township, MI | 44.71459,-85.49351 | map way-1026456547 | courts: none
+60. pickleball-court-1239435526 | East Bay Township, MI | 44.73474,-85.50725 | map way-1239435526 | courts: none

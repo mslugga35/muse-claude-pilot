@@ -1,0 +1,60 @@
+1. pickleball-court-940894334 | Loveland, CO | 40.4196,-105.12576 | map way-940894334 | courts: 2
+2. pickleball-court-1443262577 | Northglenn, CO | 39.90782,-104.96672 | map way-1443262577 | courts: 4
+3. pickleball-court-780370317 | Palmer Lake, CO | 39.11317,-104.89776 | map way-780370317 | courts: 2
+4. pickleball-court-1354508706 | Parachute, CO | 39.44093,-108.02026 | map way-1354508706 | courts: 2
+5. pickleball-court-1194840374 | Parker, CO | 39.53482,-104.78543 | map way-1194840374 | courts: 4
+6. pickleball-court-1252993189 | Parker, CO | 39.47683,-104.7343 | map way-1252993189 | courts: 2
+7. pickleball-court-1354509230 | Rifle, CO | 39.54469,-107.78304 | map way-1354509230 | courts: 2
+8. pickleball-court-1361057926 | Superior, CO | 39.9525,-105.15923 | map way-1361057926 | courts: 3
+9. pickleball-court-1013227857 | Timnath, CO | 40.52938,-104.95159 | map way-1013227857 | courts: 2
+10. pickleball-court-1013227859 | Timnath, CO | 40.52939,-104.95113 | map way-1013227859 | courts: 2
+11. pickleball-court-224523209 | Vail, CO | 39.63999,-106.36896 | map way-224523209 | courts: 3
+12. pickleball-court-1125067011 | Windsor, CO | 40.47669,-104.89991 | map way-1125067011 | courts: 8
+13. pickleball-court-1446631262 | Windsor, CO | 40.47052,-104.87545 | map way-1446631262 | courts: 5
+14. pickleball-court-1446631263 | Windsor, CO | 40.47052,-104.87535 | map way-1446631263 | courts: 7
+15. pickleball-court-1446631274 | Windsor, CO | 40.47043,-104.87397 | map way-1446631274 | courts: 2
+16. pickleball-court-1446631275 | Windsor, CO | 40.47043,-104.87387 | map way-1446631275 | courts: 2
+17. pickleball-court-1136905680 | Yuma, CO | 40.12585,-102.72999 | map way-1136905680 | courts: 2
+18. pickleball-court-1006011736 | Zuni, CO | 39.80252,-105.03587 | map way-1006011736 | courts: 4
+19. pickleball-court-1207679944 | Avon, CT | 41.79414,-72.84817 | map way-1207679944 | courts: 5
+20. pickleball-court-1208747917 | Berlin, CT | 41.64233,-72.79734 | map way-1208747917 | courts: 2
+21. pickleball-court-1432182542 | Bloomfield, CT | 41.82027,-72.69893 | map way-1432182542 | courts: 4
+22. pickleball-court-1436316795 | Branford, CT | 41.299,-72.82049 | map way-1436316795 | courts: 8
+23. pickleball-court-1425534074 | Bristol, CT | 41.68619,-72.92711 | map way-1425534074 | courts: 4
+24. pickleball-court-1212397011 | Darien, CT | 41.10198,-73.47851 | map way-1212397011 | courts: 5
+25. pickleball-court-1212516777 | Darien, CT | 41.10545,-73.50447 | map way-1212516777 | courts: 2
+26. pickleball-court-1212516781 | Darien, CT | 41.10526,-73.50453 | map way-1212516781 | courts: 2
+27. pickleball-court-1211740639 | Fairfield, CT | 41.18414,-73.31094 | map way-1211740639 | courts: 3
+28. pickleball-court-1211740654 | Fairfield, CT | 41.18418,-73.31106 | map way-1211740654 | courts: 2
+29. pickleball-court-1212794377 | Greenwich, CT | 41.08767,-73.61227 | map way-1212794377 | courts: 3
+30. pickleball-court-1451841735 | Groton, CT | 41.3394,-72.01479 | map way-1451841735 | courts: 2
+31. pickleball-court-1210858404 | Milford, CT | 41.25002,-73.05424 | map way-1210858404 | courts: 8
+32. pickleball-court-945790946 | Old Saybrook, CT | 41.29033,-72.37739 | map way-945790946 | courts: 3
+33. pickleball-court-1421480045 | Ridgefield, CT | 41.28263,-73.49184 | map way-1421480045 | courts: 2
+34. pickleball-court-1211089904 | Stratford, CT | 41.25438,-73.11334 | map way-1211089904 | courts: 2
+35. pickleball-court-1211270576 | Stratford, CT | 41.16415,-73.11058 | map way-1211270576 | courts: 2
+36. pickleball-court-1215877443 | West Hartford, CT | 41.79768,-72.72662 | map way-1215877443 | courts: 3
+37. pickleball-court-1215877445 | West Hartford, CT | 41.79787,-72.72657 | map way-1215877445 | courts: 3
+38. pickleball-court-1212049586 | Weston, CT | 41.22615,-73.32996 | map way-1212049586 | courts: 3
+39. pickleball-court-1212049609 | Weston, CT | 41.22509,-73.32966 | map way-1212049609 | courts: 3
+40. pickleball-court-1208132403 | Woodbury, CT | 41.55138,-73.15155 | map way-1208132403 | courts: 2
+41. pickleball-court-1279662451 | Washington, DC | 38.88129,-77.00541 | map way-1279662451 | courts: 2
+42. pickleball-court-1184364130 | Millville, DE | 38.54473,-75.11253 | map way-1184364130 | courts: 3
+43. pickleball-court-1151075710 | Rehoboth Beach, DE | 38.70989,-75.08683 | map way-1151075710 | courts: 2
+44. pickleball-court-1443262509 | Sharptown, DE | 38.54342,-75.7187 | map way-1443262509 | courts: 4
+45. pickleball-court-1186563288 | Sussex County, DE | 38.55201,-75.07963 | map way-1186563288 | courts: 2
+46. pickleball-court-1188218528 | Sussex County, DE | 38.55339,-75.05913 | map way-1188218528 | courts: 2
+47. pickleball-court-1447549615 | Sussex County, DE | 38.52628,-75.06482 | map way-1447549615 | courts: 10
+48. pickleball-court-1447568034 | Sussex County, DE | 38.52605,-75.06387 | map way-1447568034 | courts: 3
+49. pickleball-court-1091502796 | Tuckahoe Acres, DE | 38.58928,-75.12031 | map way-1091502796 | courts: 2
+50. pickleball-court-1447551672 | Tuxedo Park, DE | 39.71622,-75.62506 | map way-1447551672 | courts: 2
+51. pickleball-court-1215498446 | Altamonte Springs, FL | 28.6692,-81.4091 | map way-1215498446 | courts: 3
+52. pickleball-court-920252337 | Altamonte Springs, FL | 28.66963,-81.40915 | map way-920252337 | courts: 2
+53. pickleball-court-920252338 | Altamonte Springs, FL | 28.66967,-81.40908 | map way-920252338 | courts: 2
+54. pickleball-court-1333703760 | Arcadia, FL | 27.23135,-81.84558 | map way-1333703760 | courts: 4
+55. pickleball-court-1042207302 | Babcock Ranch, FL | 26.78358,-81.73867 | map way-1042207302 | courts: 3
+56. pickleball-court-1095220178 | Barefoot Beach, FL | 26.32604,-81.84161 | map way-1095220178 | courts: 3
+57. pickleball-court-904897823 | Bloomingdale, FL | 27.88423,-82.26426 | map way-904897823 | courts: 2
+58. pickleball-court-1344686483 | Boca Raton, FL | 26.39594,-80.13739 | map way-1344686483 | courts: 4
+59. pickleball-court-1095220172 | Bonita Shores, FL | 26.33013,-81.83208 | map way-1095220172 | courts: 4
+60. pickleball-court-1092700234 | Bonita Springs, FL | 26.31646,-81.73332 | map way-1092700234 | courts: 4

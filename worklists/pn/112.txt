@@ -1,0 +1,60 @@
+1. pickleball-court-661038932 | St. George, UT | 37.05491,-113.53989 | map way-661038932 | courts: none
+2. pickleball-court-661038939 | St. George, UT | 37.0546,-113.53988 | map way-661038939 | courts: none
+3. pickleball-court-664881459 | St. George, UT | 37.05539,-113.53324 | map way-664881459 | courts: none
+4. pickleball-court-973889901 | St. George, UT | 37.1055,-113.56354 | map way-973889901 | courts: none
+5. pickleball-court-1258802801 | Syracuse, UT | 41.09024,-112.06041 | map way-1258802801 | courts: none
+6. pickleball-court-1286458203 | Taylorsville, UT | 40.65151,-111.93151 | map way-1286458203 | courts: none
+7. pickleball-court-1305164568 | Taylorsville, UT | 40.65922,-111.94561 | map way-1305164568 | courts: none
+8. pickleball-court-1305164569 | Taylorsville, UT | 40.65922,-111.94573 | map way-1305164569 | courts: none
+9. pickleball-court-1384439221 | Tooele, UT | 40.55777,-112.30476 | map way-1384439221 | courts: none
+10. pickleball-court-1453212648 | Utah County, UT | 40.06597,-111.63959 | map way-1453212648 | courts: none
+11. pickleball-court-1392853127 | Village at Wolf Creek, UT | 41.32818,-111.82419 | map way-1392853127 | courts: none
+12. pickleball-court-842507839 | Vineyard, UT | 40.30296,-111.75269 | map way-842507839 | courts: none
+13. pickleball-court-1037387382 | Washington, UT | 37.13025,-113.48387 | map way-1037387382 | courts: none
+14. pickleball-court-1037388939 | Washington, UT | 37.13211,-113.48461 | map way-1037388939 | courts: none
+15. pickleball-court-1037388940 | Washington, UT | 37.13335,-113.48271 | map way-1037388940 | courts: none
+16. pickleball-court-1037388941 | Washington, UT | 37.13437,-113.48239 | map way-1037388941 | courts: none
+17. pickleball-court-1189902650 | Washington, UT | 37.14101,-113.48786 | map way-1189902650 | courts: none
+18. pickleball-court-1189902651 | Washington, UT | 37.14101,-113.48775 | map way-1189902651 | courts: none
+19. pickleball-court-1323550077 | Washington, UT | 37.13449,-113.48293 | map way-1323550077 | courts: none
+20. pickleball-court-1323978148 | Washington, UT | 37.12109,-113.46435 | map way-1323978148 | courts: none
+21. pickleball-court-479618398 | Washington, UT | 37.12095,-113.49938 | map way-479618398 | courts: none
+22. pickleball-court-834092651 | Washington, UT | 37.13805,-113.51361 | map way-834092651 | courts: none
+23. pickleball-court-1446651712 | Weber County, UT | 41.33546,-111.83323 | map way-1446651712 | courts: none
+24. pickleball-court-1452249384 | Weber County, UT | 41.29229,-111.80798 | map way-1452249384 | courts: none
+25. pickleball-court-1393162960 | West Bountiful, UT | 40.91106,-111.90529 | map way-1393162960 | courts: none
+26. pickleball-court-1393162971 | West Bountiful, UT | 40.90996,-111.90984 | map way-1393162971 | courts: none
+27. pickleball-court-1393289215 | West Bountiful, UT | 40.88837,-111.9188 | map way-1393289215 | courts: none
+28. pickleball-court-1393289218 | West Bountiful, UT | 40.88939,-111.92016 | map way-1393289218 | courts: none
+29. pickleball-court-1393289219 | West Bountiful, UT | 40.88851,-111.92023 | map way-1393289219 | courts: none
+30. pickleball-court-27824320 | West Haven, UT | 41.20484,-112.04841 | map way-27824320 | courts: none
+31. pickleball-court-1184721639 | West Jordan, UT | 40.59399,-112.03491 | map way-1184721639 | courts: none
+32. pickleball-court-1303334963 | West Jordan, UT | 40.62971,-111.98223 | map way-1303334963 | courts: none
+33. pickleball-court-1374317703 | West Valley City, UT | 40.68988,-111.9558 | map way-1374317703 | courts: none
+34. pickleball-court-1413272403 | Woods Cross, UT | 40.87396,-111.90089 | map way-1413272403 | courts: none
+35. indoor-pickleball-court-1373214458 | , VA | 37.07698,-80.72609 | map way-1373214458 | courts: none
+36. indoor-pickleball-court-1373214459 | , VA | 37.07691,-80.72599 | map way-1373214459 | courts: none
+37. indoor-pickleball-court-1373214460 | , VA | 37.07685,-80.72622 | map way-1373214460 | courts: none
+38. indoor-pickleball-court-1373214461 | , VA | 37.07678,-80.72611 | map way-1373214461 | courts: none
+39. indoor-pickleball-court-1373214469 | , VA | 37.07605,-80.72679 | map way-1373214469 | courts: none
+40. indoor-pickleball-court-1373214470 | , VA | 37.07618,-80.72666 | map way-1373214470 | courts: none
+41. pickleball-courts-1094981802 | , VA | 37.64259,-77.30328 | map way-1094981802 | courts: none
+42. pickleball-courts-558149748 | , VA | 37.54472,-76.52631 | map way-558149748 | courts: none
+43. pickleball-court-1065755000 | Abingdon, VA | 36.72525,-81.95163 | map way-1065755000 | courts: none
+44. pickleball-court-1153606760 | Alexandria, VA | 38.80933,-77.12806 | map way-1153606760 | courts: none
+45. pickleball-court-1219121916 | Alexandria, VA | 38.81001,-77.12725 | map way-1219121916 | courts: none
+46. pickleball-court-1420655551 | Arlington County, VA | 38.87284,-77.11409 | map way-1420655551 | courts: none
+47. pickleball-court-1434934060 | Bedford County, VA | 37.37656,-79.54621 | map way-1434934060 | courts: none
+48. pickleball-court-1434934061 | Bedford County, VA | 37.37643,-79.54609 | map way-1434934061 | courts: none
+49. pickleball-court-1307866427 | Blacksburg, VA | 37.24252,-80.40751 | map way-1307866427 | courts: none
+50. pickleball-court-520714068 | Blacksburg, VA | 37.22403,-80.41669 | map way-520714068 | courts: none
+51. pickleball-court-1173531354 | Brambleton, VA | 38.96499,-77.52174 | map way-1173531354 | courts: none
+52. pickleball-court-1173531355 | Brambleton, VA | 38.96497,-77.52156 | map way-1173531355 | courts: none
+53. pickleball-court-1433372007 | Broadway, VA | 38.61736,-78.80333 | map way-1433372007 | courts: none
+54. pickleball-court-1445307400 | Carrollton, VA | 36.94025,-76.53214 | map way-1445307400 | courts: none
+55. pickleball-court-1234203742 | Chesterfield, VA | 37.36411,-77.55276 | map way-1234203742 | courts: none
+56. pickleball-court-1424612206 | Chesterfield County, VA | 37.40825,-77.66261 | map way-1424612206 | courts: none
+57. pickleball-court-232556855 | Chesterfield County, VA | 37.44637,-77.58174 | map way-232556855 | courts: none
+58. pickleball-court-232556857 | Chesterfield County, VA | 37.44674,-77.58035 | map way-232556857 | courts: none
+59. pickleball-court-232556856 | Chestnut Hill, VA | 37.44649,-77.58104 | map way-232556856 | courts: none
+60. pickleball-court-1227011178 | Chincoteague, VA | 37.93338,-75.37232 | map way-1227011178 | courts: none

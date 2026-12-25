@@ -1,0 +1,60 @@
+1. pickleball-court-1141868904 | Greendale, WI | 42.93094,-88.00504 | map way-1141868904 | courts: none
+2. pickleball-court-1141868905 | Greendale, WI | 42.93094,-88.00522 | map way-1141868905 | courts: none
+3. pickleball-court-1377278675 | Greenville, WI | 44.27546,-88.53793 | map way-1377278675 | courts: none
+4. pickleball-court-464240497 | Horicon, WI | 43.45821,-88.62805 | map way-464240497 | courts: none
+5. pickleball-court-498217807 | Howard, WI | 44.55991,-88.09833 | map way-498217807 | courts: none
+6. pickleball-court-1411955969 | Lake Nebagamon, WI | 46.5106,-91.70884 | map way-1411955969 | courts: none
+7. pickleball-court-1214395875 | Madison, WI | 43.14663,-89.38212 | map way-1214395875 | courts: none
+8. pickleball-court-1214395876 | Madison, WI | 43.14662,-89.3823 | map way-1214395876 | courts: none
+9. pickleball-court-1342560306 | Manitowoc, WI | 44.10536,-87.67473 | map way-1342560306 | courts: none
+10. pickleball-court-1144577639 | Medford, WI | 45.14184,-90.36322 | map way-1144577639 | courts: none
+11. pickleball-court-1144577640 | Medford, WI | 45.14185,-90.3634 | map way-1144577640 | courts: none
+12. pickleball-court-1216032604 | Medford, WI | 45.14827,-90.35862 | map way-1216032604 | courts: none
+13. pickleball-court-1216032605 | Medford, WI | 45.14827,-90.35881 | map way-1216032605 | courts: none
+14. pickleball-court-423462341 | Menasha, WI | 44.19866,-88.44133 | map way-423462341 | courts: none
+15. pickleball-court-1141863385 | Mequon, WI | 43.21229,-87.94731 | map way-1141863385 | courts: none
+16. pickleball-court-1212412463 | Mequon, WI | 43.21237,-87.94664 | map way-1212412463 | courts: none
+17. pickleball-court-1216043644 | Mequon, WI | 43.21188,-87.92746 | map way-1216043644 | courts: none
+18. pickleball-court-1219070438 | Mequon, WI | 43.24325,-87.95111 | map way-1219070438 | courts: none
+19. pickleball-court-1219070439 | Mequon, WI | 43.24328,-87.95128 | map way-1219070439 | courts: none
+20. pickleball-court-124480209 | Middleton, WI | 43.09436,-89.5273 | map way-124480209 | courts: none
+21. pickleball-court-1141865563 | Milwaukee, WI | 43.15486,-87.96552 | map way-1141865563 | courts: none
+22. pickleball-court-1206484587 | Milwaukee, WI | 43.14932,-87.98857 | map way-1206484587 | courts: none
+23. pickleball-court-1143808494 | Mount Pleasant, WI | 42.74638,-87.83157 | map way-1143808494 | courts: none
+24. pickleball-court-1247969104 | Mount Pleasant, WI | 42.72392,-87.88784 | map way-1247969104 | courts: none
+25. pickleball-court-948691704 | Neenah, WI | 44.1812,-88.47281 | map way-948691704 | courts: none
+26. pickleball-court-1206484910 | Oneida County, WI | 45.66357,-89.27714 | map way-1206484910 | courts: none
+27. pickleball-court-1144946945 | Park Falls, WI | 45.94099,-90.45111 | map way-1144946945 | courts: none
+28. pickleball-court-1144947524 | Phillips, WI | 45.69206,-90.41478 | map way-1144947524 | courts: none
+29. pickleball-court-1144947525 | Phillips, WI | 45.69205,-90.41497 | map way-1144947525 | courts: none
+30. pickleball-court-1144947526 | Phillips, WI | 45.69203,-90.41535 | map way-1144947526 | courts: none
+31. pickleball-court-1144947527 | Phillips, WI | 45.69203,-90.41556 | map way-1144947527 | courts: none
+32. pickleball-court-1143808493 | Racine, WI | 42.74624,-87.83168 | map way-1143808493 | courts: none
+33. pickleball-court-1143808635 | Racine, WI | 42.74207,-87.8155 | map way-1143808635 | courts: none
+34. pickleball-court-1143808636 | Racine, WI | 42.74205,-87.81568 | map way-1143808636 | courts: none
+35. pickleball-court-1146826867 | River Falls, WI | 44.86003,-92.61333 | map way-1146826867 | courts: none
+36. pickleball-court-1146826873 | River Falls, WI | 44.85954,-92.61309 | map way-1146826873 | courts: none
+37. pickleball-court-1182065010 | Summit, WI | 43.07124,-88.44438 | map way-1182065010 | courts: none
+38. pickleball-court-1216045723 | Thiensville, WI | 43.23233,-87.97719 | map way-1216045723 | courts: none
+39. pickleball-court-1216045724 | Thiensville, WI | 43.23232,-87.97737 | map way-1216045724 | courts: none
+40. pickleball-court-1064479250 | Tomahawk, WI | 45.47933,-89.70743 | map way-1064479250 | courts: none
+41. pickleball-court-1328429451 | Town of Brule, WI | 46.55154,-91.57568 | map way-1328429451 | courts: none
+42. pickleball-court-1215474768 | Town of Egg Harbor, WI | 45.04104,-87.29791 | map way-1215474768 | courts: none
+43. pickleball-court-1218919810 | Town of Egg Harbor, WI | 45.03653,-87.30603 | map way-1218919810 | courts: none
+44. pickleball-court-990591902 | Town of Freedom, WI | 44.39185,-88.33189 | map way-990591902 | courts: none
+45. pickleball-court-1202006308 | Town of La Pointe, WI | 46.78511,-90.78901 | map way-1202006308 | courts: none
+46. pickleball-court-1422758360 | Town of Linn, WI | 42.55875,-88.44911 | map way-1422758360 | courts: none
+47. pickleball-court-1422758361 | Town of Linn, WI | 42.55837,-88.4495 | map way-1422758361 | courts: none
+48. pickleball-court-1422758367 | Town of Linn, WI | 42.5611,-88.44655 | map way-1422758367 | courts: none
+49. pickleball-court-783485465 | Town of Verona, WI | 42.94329,-89.50267 | map way-783485465 | courts: none
+50. pickleball-court-1290445418 | Town of Wolf River, WI | 45.24934,-88.75041 | map way-1290445418 | courts: none
+51. pickleball-court-1363862002 | Town of Wolf River, WI | 44.16349,-88.76901 | map way-1363862002 | courts: none
+52. pickleball-court-1218917277 | Village of Germantown, WI | 43.20021,-88.10866 | map way-1218917277 | courts: none
+53. pickleball-court-1143808087 | Village of Somers, WI | 42.6581,-87.82683 | map way-1143808087 | courts: none
+54. pickleball-court-13012018366 | Watertown, WI | 43.19394,-88.73631 | map node-13012018366 | courts: none
+55. pickleball-court-286196357 | Waukesha, WI | 43.02976,-88.20411 | map way-286196357 | courts: none
+56. pickleball-court-1143813983 | Wind Point, WI | 42.77276,-87.77772 | map way-1143813983 | courts: none
+57. pickleball-court-1087360344 | Wisconsin Rapids, WI | 44.38556,-89.81778 | map way-1087360344 | courts: none
+58. pickleball-court-856100516 | Clarksburg, WV | 39.27103,-80.3641 | map way-856100516 | courts: none
+59. pickleball-court-1152768990 | Leewood Park, WV | 40.10301,-80.65619 | map way-1152768990 | courts: none
+60. pickleball-court-299167019 | Leewood Park, WV | 40.10387,-80.65611 | map way-299167019 | courts: none

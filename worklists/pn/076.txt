@@ -1,0 +1,60 @@
+1. pickleball-court-738075059 | Boise, ID | 43.65898,-116.34356 | map way-738075059 | courts: none
+2. pickleball-court-738075060 | Boise, ID | 43.65897,-116.34308 | map way-738075060 | courts: none
+3. pickleball-court-767916894 | Boise, ID | 43.64617,-116.18953 | map way-767916894 | courts: none
+4. pickleball-court-964160427 | Boise, ID | 43.65915,-116.34338 | map way-964160427 | courts: none
+5. pickleball-court-964160428 | Boise, ID | 43.65915,-116.34325 | map way-964160428 | courts: none
+6. pickleball-court-964160429 | Boise, ID | 43.65898,-116.34338 | map way-964160429 | courts: none
+7. pickleball-court-964160430 | Boise, ID | 43.65897,-116.34325 | map way-964160430 | courts: none
+8. pickleball-court-964160431 | Boise, ID | 43.65915,-116.34355 | map way-964160431 | courts: none
+9. pickleball-court-964160432 | Boise, ID | 43.65954,-116.34335 | map way-964160432 | courts: none
+10. pickleball-court-964160433 | Boise, ID | 43.65936,-116.34335 | map way-964160433 | courts: none
+11. pickleball-court-1431881544 | Boise County, ID | 43.7937,-116.26115 | map way-1431881544 | courts: none
+12. pickleball-court-1328310925 | Bonner County, ID | 48.73905,-116.85292 | map way-1328310925 | courts: none
+13. pickleball-court-1442951783 | Caldwell, ID | 43.67504,-116.67652 | map way-1442951783 | courts: none
+14. pickleball-court-1442951784 | Caldwell, ID | 43.67521,-116.6763 | map way-1442951784 | courts: none
+15. pickleball-court-1449416715 | Canyon County, ID | 43.57864,-116.66161 | map way-1449416715 | courts: none
+16. pickleball-court-1449416726 | Canyon County, ID | 43.58093,-116.64646 | map way-1449416726 | courts: none
+17. pickleball-court-1271238368 | Coeur d'Alene, ID | 47.7382,-116.81144 | map way-1271238368 | courts: none
+18. pickleball-court-1271252444 | Coeur d'Alene, ID | 47.73598,-116.84682 | map way-1271252444 | courts: none
+19. pickleball-court-1356610859 | Coeur d'Alene, ID | 47.72028,-116.81227 | map way-1356610859 | courts: none
+20. pickleball-court-1437055922 | Coeur d'Alene, ID | 47.73085,-116.81133 | map way-1437055922 | courts: none
+21. pickleball-court-1113173793 | Eagle, ID | 43.66721,-116.3583 | map way-1113173793 | courts: none
+22. pickleball-court-1233996555 | Eagle, ID | 43.71582,-116.32887 | map way-1233996555 | courts: none
+23. pickleball-court-1233996567 | Eagle, ID | 43.71584,-116.33673 | map way-1233996567 | courts: none
+24. pickleball-court-1234934210 | Eagle, ID | 43.71525,-116.3424 | map way-1234934210 | courts: none
+25. pickleball-court-1238969504 | Eagle, ID | 43.71761,-116.34736 | map way-1238969504 | courts: none
+26. pickleball-court-1242081436 | Eagle, ID | 43.66393,-116.38784 | map way-1242081436 | courts: none
+27. pickleball-court-1242081437 | Eagle, ID | 43.66564,-116.38926 | map way-1242081437 | courts: none
+28. pickleball-court-1242081445 | Eagle, ID | 43.6762,-116.38337 | map way-1242081445 | courts: none
+29. pickleball-court-1242081446 | Eagle, ID | 43.66661,-116.39862 | map way-1242081446 | courts: none
+30. pickleball-court-1242081447 | Eagle, ID | 43.66998,-116.40085 | map way-1242081447 | courts: none
+31. pickleball-court-1242081448 | Eagle, ID | 43.66994,-116.40758 | map way-1242081448 | courts: none
+32. pickleball-court-1246136400 | Eagle, ID | 43.6898,-116.37289 | map way-1246136400 | courts: none
+33. pickleball-court-1246136401 | Eagle, ID | 43.68795,-116.36975 | map way-1246136401 | courts: none
+34. pickleball-court-1246136405 | Eagle, ID | 43.67737,-116.34192 | map way-1246136405 | courts: none
+35. pickleball-court-1246239567 | Eagle, ID | 43.70414,-116.36916 | map way-1246239567 | courts: none
+36. pickleball-court-1246239576 | Eagle, ID | 43.71517,-116.38377 | map way-1246239576 | courts: none
+37. pickleball-court-1246239583 | Eagle, ID | 43.71443,-116.37583 | map way-1246239583 | courts: none
+38. pickleball-court-1246239584 | Eagle, ID | 43.71472,-116.37453 | map way-1246239584 | courts: none
+39. pickleball-court-1246239588 | Eagle, ID | 43.71263,-116.37222 | map way-1246239588 | courts: none
+40. pickleball-court-1448038931 | Eagle, ID | 43.71463,-116.40664 | map way-1448038931 | courts: none
+41. pickleball-court-1448038933 | Eagle, ID | 43.71335,-116.40449 | map way-1448038933 | courts: none
+42. pickleball-court-1448038936 | Eagle, ID | 43.71699,-116.41406 | map way-1448038936 | courts: none
+43. pickleball-court-749929613 | Eagle, ID | 43.66589,-116.35068 | map way-749929613 | courts: none
+44. pickleball-court-1173529682 | Fish Haven, ID | 42.05722,-111.39693 | map way-1173529682 | courts: none
+45. pickleball-court-1029875130 | Franklin, ID | 42.01586,-111.80045 | map way-1029875130 | courts: none
+46. pickleball-court-1137494360 | Fruitland, ID | 44.02246,-116.91332 | map way-1137494360 | courts: none
+47. pickleball-court-1137494363 | Fruitland, ID | 44.02246,-116.91312 | map way-1137494363 | courts: none
+48. pickleball-court-1408712580 | Hayden, ID | 47.75856,-116.84269 | map way-1408712580 | courts: none
+49. pickleball-court-296578162 | Hayden Lake, ID | 47.76094,-116.76113 | map way-296578162 | courts: none
+50. pickleball-court-1239489728 | Hidden Springs, ID | 43.71129,-116.23442 | map way-1239489728 | courts: none
+51. pickleball-court-1437034717 | Idaho Falls, ID | 43.51082,-111.98853 | map way-1437034717 | courts: none
+52. pickleball-court-1014039308 | Kootenai County, ID | 47.76989,-116.75361 | map way-1014039308 | courts: none
+53. pickleball-court-1239182848 | Kuna, ID | 43.49756,-116.32763 | map way-1239182848 | courts: none
+54. pickleball-court-1239182849 | Kuna, ID | 43.49751,-116.32771 | map way-1239182849 | courts: none
+55. pickleball-court-247975727 | McCall, ID | 44.91769,-116.08674 | map way-247975727 | courts: none
+56. pickleball-court-1119936031 | Meridian, ID | 43.6514,-116.46475 | map way-1119936031 | courts: none
+57. pickleball-court-1216967048 | Meridian, ID | 43.61377,-116.36844 | map way-1216967048 | courts: none
+58. pickleball-court-1238969370 | Meridian, ID | 43.64743,-116.47781 | map way-1238969370 | courts: none
+59. pickleball-court-1241781965 | Meridian, ID | 43.58959,-116.43641 | map way-1241781965 | courts: none
+60. pickleball-court-1242081433 | Meridian, ID | 43.6614,-116.37854 | map way-1242081433 | courts: none

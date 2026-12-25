@@ -1,0 +1,60 @@
+1. pickleball-court-1354699269 | Town of Sparta, WI | 43.95947,-90.80732 | map way-1354699269 | courts: 2
+2. pickleball-court-1144245868 | Town of Westport, WI | 43.15323,-89.42163 | map way-1144245868 | courts: 3
+3. pickleball-court-1219043551 | Village of Baldwin, WI | 44.96568,-92.36666 | map way-1219043551 | courts: 2
+4. pickleball-court-1347117071 | Village of Cottage Grove, WI | 43.07457,-89.20541 | map way-1347117071 | courts: 8
+5. pickleball-court-1218917278 | Village of Germantown, WI | 43.20021,-88.10847 | map way-1218917278 | courts: 3
+6. pickleball-court-52810182 | Village of Germantown, WI | 43.22862,-88.1202 | map way-52810182 | courts: 4
+7. pickleball-court-1143808088 | Village of Somers, WI | 42.65809,-87.82666 | map way-1143808088 | courts: 2
+8. pickleball-court-1299162609 | Walworth County, WI | 42.78308,-88.56118 | map way-1299162609 | courts: 2
+9. pickleball-court-1416193335 | Waukesha, WI | 43.00518,-88.21565 | map way-1416193335 | courts: 6
+10. pickleball-court-1416193341 | Waukesha, WI | 43.00501,-88.21545 | map way-1416193341 | courts: 2
+11. pickleball-court-1219043773 | Waunakee, WI | 43.18442,-89.4683 | map way-1219043773 | courts: 2
+12. pickleball-court-1354308898 | Waunakee, WI | 43.17409,-89.45055 | map way-1354308898 | courts: 3
+13. pickleball-court-1354308899 | Waunakee, WI | 43.17405,-89.45067 | map way-1354308899 | courts: 3
+14. pickleball-court-1124890701 | Wausau, WI | 44.94374,-89.64138 | map way-1124890701 | courts: 3
+15. pickleball-court-1447242584 | West Allis, WI | 43.00923,-88.0494 | map way-1447242584 | courts: 5
+16. pickleball-court-1448288681 | West Allis, WI | 43.00897,-88.04831 | map way-1448288681 | courts: 2
+17. pickleball-court-1144101892 | West Bend, WI | 43.43135,-88.18967 | map way-1144101892 | courts: 4
+18. pickleball-court-1087360345 | Wisconsin Rapids, WI | 44.38556,-89.8179 | map way-1087360345 | courts: 5
+19. pickleball-court-1327298210 | Fairmont, WV | 39.45998,-80.18708 | map way-1327298210 | courts: 2
+20. pickleball-court-1445451495 | Morgan County, WV | 39.57686,-78.27004 | map way-1445451495 | courts: 2
+21. pickleball-court-1341410032 | Nitro, WV | 38.42184,-81.84585 | map way-1341410032 | courts: 9
+22. pickleball-court-401316615 | Welch, WV | 37.42742,-81.58471 | map way-401316615 | courts: 4
+23. pickleball-court-1446550593 | Wheatland, WY | 42.04939,-104.95482 | map way-1446550593 | courts: 2
+24. pickleball-court-1422529839 | Juneau, AK | 58.30481,-134.41228 | map way-1422529839 | courts: none
+25. pickleball-court-1410975799 | Fairhope, AL | 30.5193,-87.89518 | map way-1410975799 | courts: none
+26. pickleball-court-1351238199 | Gulf Shores, AL | 30.31467,-87.6973 | map way-1351238199 | courts: none
+27. pickleball-court-1394852692 | Guntersville, AL | 34.35807,-86.31515 | map way-1394852692 | courts: none
+28. pickleball-court-1088542995 | Hoover, AL | 33.42329,-86.69906 | map way-1088542995 | courts: none
+29. pickleball-court-1099666260 | Hoover, AL | 33.41438,-86.72014 | map way-1099666260 | courts: none
+30. pickleball-court-1148098157 | Huntsville, AL | 34.75938,-86.61016 | map way-1148098157 | courts: none
+31. pickleball-court-1261258451 | Huntsville, AL | 34.66053,-86.53573 | map way-1261258451 | courts: none
+32. pickleball-court-1429109204 | Madison, AL | 34.70163,-86.74583 | map way-1429109204 | courts: none
+33. pickleball-court-1303123064 | Mobile, AL | 30.6655,-88.1124 | map way-1303123064 | courts: none
+34. pickleball-court-1413916954 | Mobile, AL | 30.67675,-88.06606 | map way-1413916954 | courts: none
+35. pickleball-court-1413954849 | Mobile, AL | 30.68656,-88.15303 | map way-1413954849 | courts: none
+36. pickleball-court-1413961920 | Mobile, AL | 30.6933,-88.16025 | map way-1413961920 | courts: none
+37. pickleball-court-1413961921 | Mobile, AL | 30.69359,-88.16025 | map way-1413961921 | courts: none
+38. pickleball-court-1442184307 | Mobile, AL | 30.70177,-88.20131 | map way-1442184307 | courts: none
+39. pickleball-court-337076263 | Mobile, AL | 30.66934,-88.14734 | map way-337076263 | courts: none
+40. pickleball-court-1377788251 | Mountain Brook, AL | 33.49464,-86.74385 | map way-1377788251 | courts: none
+41. pickleball-court-1434294502 | Opelika, AL | 32.67352,-85.34958 | map way-1434294502 | courts: none
+42. pickleball-court-1434294503 | Opelika, AL | 32.67292,-85.34957 | map way-1434294503 | courts: none
+43. pickleball-court-482958618 | Opelika, AL | 32.6598,-85.38749 | map way-482958618 | courts: none
+44. pickleball-court-1221626327 | Bella Vista, AR | 36.45532,-94.24946 | map way-1221626327 | courts: none
+45. pickleball-court-1326329239 | Bentonville, AR | 36.36616,-94.19306 | map way-1326329239 | courts: none
+46. pickleball-court-1427022020 | Bentonville, AR | 36.39349,-94.19801 | map way-1427022020 | courts: none
+47. pickleball-court-1296366479 | Clarksville, AR | 35.47781,-93.46529 | map way-1296366479 | courts: none
+48. pickleball-court-1296366480 | Clarksville, AR | 35.4777,-93.46529 | map way-1296366480 | courts: none
+49. pickleball-court-1339746763 | Hot Springs, AR | 34.47931,-93.02846 | map way-1339746763 | courts: none
+50. pickleball-court-1238912393 | Little Rock, AR | 34.75862,-92.41906 | map way-1238912393 | courts: none
+51. pickleball-court-376131512 | Little Rock, AR | 34.77877,-92.36395 | map way-376131512 | courts: none
+52. pickleball-court-78060558 | Little Rock, AR | 34.74414,-92.36076 | map way-78060558 | courts: none
+53. pickleball-court-1216927038 | Mountain Home, AR | 36.34532,-92.36617 | map way-1216927038 | courts: none
+54. pickleball-court-1123368183 | Rogers, AR | 36.29356,-94.18913 | map way-1123368183 | courts: none
+55. pickleball-court-1396600370 | Rogers, AR | 36.29437,-94.20584 | map way-1396600370 | courts: none
+56. pickleball-court-1354309191 | Searcy, AR | 35.25259,-91.71704 | map way-1354309191 | courts: none
+57. pickleball-court-1354309192 | Searcy, AR | 35.25224,-91.7169 | map way-1354309192 | courts: none
+58. pickleball-court-1354309193 | Searcy, AR | 35.25224,-91.71663 | map way-1354309193 | courts: none
+59. pickleball-court-1354309194 | Searcy, AR | 35.25192,-91.71675 | map way-1354309194 | courts: none
+60. pickleball-court-1354309195 | Searcy, AR | 35.25192,-91.71658 | map way-1354309195 | courts: none

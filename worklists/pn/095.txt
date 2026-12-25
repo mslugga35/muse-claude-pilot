@@ -1,0 +1,60 @@
+1. pickleball-court-1285631421 | Boulder City, NV | 35.96557,-114.86119 | map way-1285631421 | courts: none
+2. pickleball-court-1447183724 | Clark County, NV | 36.06959,-115.11724 | map way-1447183724 | courts: none
+3. pickleball-court-370192486 | Clark County, NV | 36.24189,-115.3093 | map way-370192486 | courts: none
+4. pickleball-court-1314959488 | Douglas County, NV | 39.07614,-119.9455 | map way-1314959488 | courts: none
+5. pickleball-court-1416976082 | Henderson, NV | 36.06848,-114.97382 | map way-1416976082 | courts: none
+6. pickleball-court-1416976083 | Henderson, NV | 36.06831,-114.97381 | map way-1416976083 | courts: none
+7. pickleball-court-1188773661 | Las Vegas, NV | 36.22539,-115.2796 | map way-1188773661 | courts: none
+8. pickleball-court-1237657272 | Las Vegas, NV | 36.2989,-115.33393 | map way-1237657272 | courts: none
+9. pickleball-court-1350986412 | Las Vegas, NV | 36.15913,-115.36812 | map way-1350986412 | courts: none
+10. pickleball-court-1076564791 | Mesquite, NV | 36.80952,-114.069 | map way-1076564791 | courts: none
+11. pickleball-court-1073199029 | Reno, NV | 39.44488,-119.72899 | map way-1073199029 | courts: none
+12. pickleball-court-1446635269 | Reno, NV | 39.48308,-119.74525 | map way-1446635269 | courts: none
+13. pickleball-court-1446635270 | Reno, NV | 39.48292,-119.74525 | map way-1446635270 | courts: none
+14. pickleball-court-1449650119 | Reno, NV | 39.47848,-119.80113 | map way-1449650119 | courts: none
+15. pickleball-court-1449650121 | Reno, NV | 39.47827,-119.80113 | map way-1449650121 | courts: none
+16. pickleball-court-1449716918 | Reno, NV | 39.48521,-119.79972 | map way-1449716918 | courts: none
+17. pickleball-court-1449716919 | Reno, NV | 39.48521,-119.79951 | map way-1449716919 | courts: none
+18. pickleball-court-1151992417 | Washoe County, NV | 39.4107,-119.72238 | map way-1151992417 | courts: none
+19. 2-pickleball-courts-1359770571 | , NY | 43.42079,-79.74661 | map way-1359770571 | courts: none
+20. pickleball-courts-1191952157 | , NY | 43.69352,-73.50522 | map way-1191952157 | courts: none
+21. pickleball-courts-978590705 | , NY | 43.25989,-77.69881 | map way-978590705 | courts: none
+22. pickleball-court-12660432643 | Barrie, NY | 44.35788,-79.64003 | map node-12660432643 | courts: none
+23. pickleball-court-12660432644 | Barrie, NY | 44.35785,-79.64036 | map node-12660432644 | courts: none
+24. pickleball-court-143672809 | Barrie, NY | 44.35722,-79.63981 | map way-143672809 | courts: none
+25. pickleball-court-1132754918 | Brampton, NY | 43.74476,-79.7787 | map way-1132754918 | courts: none
+26. pickleball-court-1421448385 | Brentwood, NY | 40.81565,-73.1753 | map way-1421448385 | courts: none
+27. pickleball-court-1421448386 | Brentwood, NY | 40.81549,-73.17529 | map way-1421448386 | courts: none
+28. pickleball-court-1070123523 | Buffalo, NY | 42.87562,-78.849 | map way-1070123523 | courts: none
+29. pickleball-court-1367201136 | Buffalo, NY | 42.9337,-78.86016 | map way-1367201136 | courts: none
+30. pickleball-court-1201514453 | Burlington, NY | 43.3792,-79.79901 | map way-1201514453 | courts: none
+31. pickleball-court-1314022760 | City of Albany, NY | 42.6899,-73.81926 | map way-1314022760 | courts: none
+32. pickleball-court-1364381712 | City of Albany, NY | 42.66331,-73.73745 | map way-1364381712 | courts: none
+33. pickleball-court-1436313037 | City of Cortland, NY | 42.59384,-76.17715 | map way-1436313037 | courts: none
+34. pickleball-court-1262702476 | City of Glen Cove, NY | 40.86671,-73.64383 | map way-1262702476 | courts: none
+35. pickleball-court-1443135305 | City of Glen Cove, NY | 40.8922,-73.62491 | map way-1443135305 | courts: none
+36. pickleball-court-1182584323 | City of Kingston, NY | 41.93829,-74.04079 | map way-1182584323 | courts: none
+37. pickleball-court-1079337849 | City of New York, NY | 40.71905,-73.98415 | map way-1079337849 | courts: none
+38. pickleball-court-1081563131 | City of New York, NY | 40.58179,-73.82178 | map way-1081563131 | courts: none
+39. pickleball-court-1111925941 | City of New York, NY | 40.58125,-73.84847 | map way-1111925941 | courts: none
+40. pickleball-court-1125511681 | City of New York, NY | 40.54554,-74.14562 | map way-1125511681 | courts: none
+41. pickleball-court-1181518933 | City of New York, NY | 40.8135,-73.93843 | map way-1181518933 | courts: none
+42. pickleball-court-1233866744 | City of New York, NY | 40.80565,-73.97021 | map way-1233866744 | courts: none
+43. pickleball-court-1256929313 | City of New York, NY | 40.70107,-73.99558 | map way-1256929313 | courts: none
+44. pickleball-court-1291940536 | City of New York, NY | 40.90345,-73.90234 | map way-1291940536 | courts: none
+45. pickleball-court-1307546878 | City of New York, NY | 40.60182,-74.08745 | map way-1307546878 | courts: none
+46. pickleball-court-1307546879 | City of New York, NY | 40.60165,-74.08744 | map way-1307546879 | courts: none
+47. pickleball-court-1355103358 | City of New York, NY | 40.69585,-73.90671 | map way-1355103358 | courts: none
+48. pickleball-court-328275677 | City of New York, NY | 40.69933,-73.9991 | map way-328275677 | courts: none
+49. pickleball-court-415712927 | City of New York, NY | 40.70947,-73.85655 | map way-415712927 | courts: none
+50. pickleball-court-906990771 | City of New York, NY | 40.56041,-73.91711 | map way-906990771 | courts: none
+51. pickleball-court-1240806918 | City of Rome, NY | 43.2739,-75.43611 | map way-1240806918 | courts: none
+52. pickleball-court-1054279217 | City of Saratoga Springs, NY | 43.08344,-73.76958 | map way-1054279217 | courts: none
+53. pickleball-court-1246472000 | City of Troy, NY | 42.72472,-73.6896 | map way-1246472000 | courts: none
+54. pickleball-court-1161563167 | Congers, NY | 41.13945,-73.93929 | map way-1161563167 | courts: none
+55. pickleball-court-1161563168 | Congers, NY | 41.14005,-73.93924 | map way-1161563168 | courts: none
+56. pickleball-court-1421448211 | Dix Hills, NY | 40.80716,-73.35175 | map way-1421448211 | courts: none
+57. pickleball-court-1445903420 | Dix Hills, NY | 40.80801,-73.32954 | map way-1445903420 | courts: none
+58. pickleball-court-1132624071 | Dutchess County, NY | 41.68713,-73.79512 | map way-1132624071 | courts: none
+59. pickleball-court-1340842949 | East Glenville, NY | 42.88684,-73.93749 | map way-1340842949 | courts: none
+60. pickleball-court-1215393321 | East Lyme, NY | 41.2912,-72.20551 | map way-1215393321 | courts: none
