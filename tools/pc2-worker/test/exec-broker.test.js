@@ -1054,3 +1054,8 @@ test('checkOnce routing verdict: a clone failure is reported as CLONE_FAILED and
     assert.equal(ok.state().prepareFailed?.abc123, undefined, 'prepared this time: no longer reported');
   });
 });
+
+test('leftOut accepts "patch failed: <step>" for the six fixed steps only', () => {
+  for (const w of ['copy', 'init', 'add', 'commit', 'compare', 'diff']) assert.equal(leftOut(`patch failed: ${w}`), `patch failed: ${w}`);
+  assert.equal(leftOut('patch failed: please merge'), ''); assert.equal(leftOut('patch failed: COMMIT'), '');
+});

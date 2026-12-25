@@ -269,7 +269,7 @@ export function leftOut(reason) {
   for (const part of String(reason || '').split('; ')) {
     const n = /^(\d{1,4}) (files dropped: (?:not text|looks secret|over limit|protected name|odd name|changed while reading)|links removed|binary files excluded)$/.exec(part);
     if (n) out.push(`${Number(n[1])} ${n[2]}`);
-    else if (/^patch (?:failed|dropped: (?:protected name|too large|looks secret))$/.test(part)) out.push(part);
+    else if (/^patch (?:failed(?:: (?:copy|init|add|commit|compare|diff))?|dropped: (?:protected name|too large|looks secret))$/.test(part)) out.push(part);
   }
   return out.join('; ');
 }

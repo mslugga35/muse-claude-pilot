@@ -193,7 +193,7 @@ test('the token is only in the child env: never in args, files, results', async 
   const { base } = layout({ src: { 'a.txt': 'x' } }); const f = fakeClaude({ onRun: ({ opts }) => fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'changed') });
   await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
   const c = f.calls[0];
-  assert.equal(c.opts.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN); assert.equal(c.opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
+  assert.equal(c.opts.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN); assert.equal(c.opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1'); assert.equal(c.opts.env.POWERSHELL_TELEMETRY_OPTOUT, '1');
   assert.equal(c.opts.env.CLAUDE_CONFIG_DIR, path.join(base, 'work', 'abc123-cfg'), 'M2: outside the copied work tree');
   assert.ok(!JSON.stringify(c.args).includes(TOKEN));
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
@@ -537,4 +537,12 @@ test('N5: the proof marker must match the sha256 the installer recorded in exec.
   fs.rmSync(path.join(base, 'setup', 'passed.txt')); assert.equal(proofMatches(base, sha), false);
   const ps1 = fs.readFileSync(path.join(HERE, '..', 'run-exec.ps1'), 'utf8'); assert.ok(ps1.includes('proofSha256') && ps1.includes('Get-FileHash'));
   assert.ok(fs.readFileSync(path.join(HERE, '..', 'exec.json.example'), 'utf8').includes('proofSha256'));
+});
+
+test('a git step that throws at commit gives "patch failed: commit", with nothing else from the error', async () => {
+  const { base, id } = layout({ src: { 'a.txt': 'one\n' } });
+  const f = fakeClaude({ onRun: ({ opts }) => fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'two\n') });
+  const gitRun = async (cwd, args) => { if (args.includes('commit')) throw new Error('boom C:\\secret\\path'); return ''; };
+  await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl, gitRun });
+  const j = resultOf(base, id); assert.match(j.reason, /patch failed: commit/); assert.doesNotMatch(j.reason, /boom|secret/); assert.equal(j.hasPatch, false);
 });
