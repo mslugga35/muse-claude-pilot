@@ -999,7 +999,7 @@ test('checkOnce (P0-1218 12-19): an [EXEC] task the shared key cannot claim is n
     const all = Object.values(r.boards).flatMap((b) => b.routes || []);
     const routes = all.filter((p) => !/QUEUE EMPTY/.test(p.brief));
     assert.equal(routes.length, 1, 'one verdict, not one per check');
-    assert.equal(all.length - routes.length, 1, 'and one QUEUE EMPTY post in that hour, through the real check');
+    assert.equal(all.length - routes.length, 2, 'and a QUEUE EMPTY post every 30 minutes: two in 57 minutes, through the real check');
     assert.match(routes[0].brief, /^\[ROUTE PC1\] 1 task\(s\) addressed to Claude Code PC1 will NOT run here: abc123 EXEC_ROUTE/);
     assert.match(r.log(), /"event":"ROUTE_POSTED"/);
   });
