@@ -10,7 +10,7 @@ import { PassThrough } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { usageInfo, runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
-  UNTRUSTED, MAX_FILES, MAX_BYTES } from '../exec-runner.js';
+  UNTRUSTED, MAX_FILES, MAX_BYTES, MAX_MASKED, maskCodes } from '../exec-runner.js';
 import { leftoversScript } from '../suite-runner.js';
 // A key-SHAPED test value, built at runtime so secret scanners never see a key literal (it is not a key).
 const FAKE_KEY = 'sk' + '-ant-' + 'abcdef' + 'ghijkl' + 'mnopqr' + 'stuvwx' + 'yz';
@@ -269,6 +269,22 @@ test('caps: extension, count, size, link, secret, odd name: counted, never named
   const cm = collectOut(many, mk()); assert.equal(cm.files.length, MAX_FILES); assert.equal(cm.tally.cap, 5);
   const big = mk(); fs.writeFileSync(path.join(big, 'a.txt'), 'a'.repeat(MAX_BYTES - 10)); fs.writeFileSync(path.join(big, 'b.txt'), 'b'.repeat(100));
   assert.deepEqual(collectOut(big, mk()).files, ['a.txt'], 'the file that would pass 1 MB is dropped');
+});
+
+test('a long code in a result is blanked out and the rest of the file is kept; a key, the token or many codes still drop the file', () => {
+  const slug = '360007279614-What-Is-Included-In-Premium'; // the end of a help-center address
+  const from = mk(); const to = mk();
+  fs.writeFileSync(path.join(from, 'findings.csv'), `product,page\nA,example.com/hc/${slug}\nB,example.com/pricing\n`);
+  fs.writeFileSync(path.join(from, 'key.csv'), `a,${slug}\nb,${FAKE_KEY}\n`);
+  fs.writeFileSync(path.join(from, 'tok.csv'), `a,${slug}\nb,${TOKEN}\n`);
+  fs.writeFileSync(path.join(from, 'many.csv'), Array.from({ length: MAX_MASKED + 1 }, (_, i) => `${slug}-${i}`).join('\n'));
+  const r = collectOut(from, to, { needles: tokenNeedles(TOKEN) });
+  assert.deepEqual(r.files, ['findings.csv']);
+  assert.equal(fs.readFileSync(path.join(to, 'findings.csv'), 'utf8'), 'product,page\nA,example.com/hc/(long code removed)\nB,example.com/pricing\n');
+  assert.equal(r.tally.masked, 1); assert.equal(r.tally.secret, 3);
+  assert.match(countsReason(r.tally).join('; '), /3 files dropped: looks secret; 1 long codes blanked out/);
+  assert.equal(maskCodes('nothing long here'), null, 'only called for a flagged text');
+  assert.equal(maskCodes(`x ${'Ab1'.repeat(20)} y`).text, 'x (long code removed) y');
 });
 
 test('H2/L1: reason is a fixed string plus counts; nothing the AI wrote is echoed', async () => {

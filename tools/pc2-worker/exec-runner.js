@@ -18,7 +18,7 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { nextJob, copyPlain, cleanEnv, networkClosed, endLeftovers, leftoversOk, leftoversReason } from './suite-runner.js';
-import { looksSecret, SAFE, AUTHOR } from './dev-run.js';
+import { looksSecret, keyShaped, SAFE, AUTHOR } from './dev-run.js';
 import { forbiddenPath } from './isolation.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -142,6 +142,20 @@ export function tokenHit(text, needles) {
 }
 const bad = (text, needles) => looksSecret(Buffer.isBuffer(text) ? text.toString('utf8') : String(text), {}) || tokenHit(text, needles);
 
+export const MAX_MASKED = 5;
+/**
+ * The text with its long mixed codes blanked out, or null when it must be dropped as before. One code, mostly the end of a help-center address,
+ * used to cost the whole file: three finished lists on 12-24. The code itself still never leaves the sandbox. Dropped as before: a known key
+ * shape, this run's own token, more than MAX_MASKED codes, or anything looksSecret still flags afterwards. The broker's own check is unchanged.
+ */
+export function maskCodes(text, needles = []) {
+  const s = Buffer.isBuffer(text) ? text.toString('utf8') : String(text);
+  if (keyShaped(s) || tokenHit(text, needles)) return null;
+  let n = 0;
+  const out = s.replace(/[A-Za-z0-9_+=-]{32,}/g, (m) => { if (!looksSecret(m, {})) return m; n += 1; return '(long code removed)'; });
+  return n > 0 && n <= MAX_MASKED && !bad(out, needles) ? { text: out, n } : null;
+}
+
 /** STATUS from the final line of the final result text. Missing or odd = FAILED. The `needs` text is for summary.md only. */
 export function parseStatus(text) {
   const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -152,7 +166,7 @@ export function parseStatus(text) {
   return { status: 'FAILED', reason: 'no STATUS line', needs: '' };
 }
 
-const newTally = () => ({ links: 0, nonText: 0, secret: 0, protectedName: 0, cap: 0, binary: 0, changed: 0, odd: 0 });
+const newTally = () => ({ links: 0, nonText: 0, secret: 0, protectedName: 0, cap: 0, binary: 0, changed: 0, odd: 0, masked: 0 });
 /** Counts only: nothing the AI named or wrote appears here. */
 export function countsReason(t) {
   const p = [];
@@ -161,6 +175,7 @@ export function countsReason(t) {
   if (t.protectedName) p.push(`${t.protectedName} files dropped: protected name`);
   if (t.odd) p.push(`${t.odd} files dropped: odd name`); if (t.changed) p.push(`${t.changed} files dropped: changed while reading`);
   if (t.binary) p.push(`${t.binary} binary files excluded`);
+  if (t.masked) p.push(`${t.masked} long codes blanked out`);
   return p;
 }
 
@@ -246,10 +261,14 @@ export function collectOut(from, to, { needles = [], tally = newTally() } = {}) 
       if (forbiddenPath(r)) { tally.protectedName += 1; continue; }
       if (!EXTENSIONS.has(path.extname(r).toLowerCase())) { tally.nonText += 1; continue; }
       if (files.length >= MAX_FILES || total + st.size > MAX_BYTES) { tally.cap += 1; continue; }
-      const buf = readChecked(p, MAX_BYTES);
+      let buf = readChecked(p, MAX_BYTES);
       if (!buf) { tally.changed += 1; continue; }
       if (buf.includes(0)) { tally.nonText += 1; continue; }
-      if (bad(buf, needles)) { tally.secret += 1; continue; }
+      if (bad(buf, needles)) {
+        const m = maskCodes(buf, needles);
+        if (!m) { tally.secret += 1; continue; }
+        buf = Buffer.from(m.text); tally.masked += m.n;
+      }
       fs.mkdirSync(path.dirname(path.join(to, r)), { recursive: true }); fs.writeFileSync(path.join(to, r), buf);
       total += buf.length; files.push(r);
     }
@@ -419,7 +438,10 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     let text = c.summary ? c.summary.toString('utf8') : '';
     let needsLine = '';
     if (st.status === 'BLOCKED') needsLine = `\n\nNeeds: ${bad(st.needs, needles) ? '(withheld)' : st.needs || '(not stated)'}\n`;
-    if (c.summary && bad(c.summary, needles)) { tally.secret += 1; text = ''; }
+    if (c.summary && bad(c.summary, needles)) {
+      const m = maskCodes(c.summary, needles);
+      if (m) { text = m.text; tally.masked += m.n; } else { tally.secret += 1; text = ''; }
+    }
     const room = MAX_SUMMARY - Buffer.byteLength(needsLine);
     if (Buffer.byteLength(text) > room) text = Buffer.from(text).subarray(0, room).toString('utf8').replace(/\uFFFD+$/, '');
     if (text || needsLine) fs.writeFileSync(path.join(pubTmp, 'summary.md'), text + needsLine);
