@@ -104,6 +104,7 @@ export function childEnv({ work, token, parentEnv = process.env, gitBashPath, co
   if (parentEnv.PATH) env.PATH = `${env.PATH}${path.delimiter}${parentEnv.PATH}`;
   if (gitBashPath) env.CLAUDE_CODE_GIT_BASH_PATH = gitBashPath; // from exec.json only, never inherited
   env.PSModulePath = path.join(parentEnv.SystemRoot || SYS, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules');
+  env.POWERSHELL_TELEMETRY_OPTOUT = '1'; // else pwsh writes AppData\Local\Microsoft\PowerShell\telemetry.uuid into the work copy, and so into the patch
   env.CLAUDE_CONFIG_DIR = configDir;
   env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1'; // tools (Bash...) never see the token
   env.CLAUDE_CODE_OAUTH_TOKEN = token;
@@ -225,25 +226,28 @@ function copyChecked(from, to, t, top = true) {
  * Nothing of the AI-writable .git is read. Returns { patch|null, drop } where drop is a fixed phrase for reason, or ''.
  */
 export async function makePatch({ src, work, priv, run: git, tally }) {
+  let step = ''; // fixed words only: copy, init, add, commit, compare, diff
+  try {
   const repo = path.join(priv, 'repo');
   // The git folder lies OUTSIDE the tree the run's files are copied into: no file name can reach its config, hooks or attributes.
   const run = (cwd, args) => git(cwd, [`--git-dir=${path.join(priv, 'gitdir')}`, `--work-tree=${repo}`, ...args]);
-  copyPlain(src, repo);
-  await run(repo, ['init', '--quiet', '-b', 'main']);
-  await run(repo, ['add', '--all']);
-  await run(repo, ['commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'initial']);
-  for (const e of fs.readdirSync(repo)) if (!skipTop(e)) fs.rmSync(path.join(repo, e), { recursive: true, force: true }); // skipped names stay as in src: no diff
+  step = 'copy'; copyPlain(src, repo);
+  step = 'init'; await run(repo, ['init', '--quiet', '-b', 'main']);
+  step = 'add'; await run(repo, ['add', '--all']);
+  step = 'commit'; await run(repo, ['commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'initial']);
+  step = 'copy'; for (const e of fs.readdirSync(repo)) if (!skipTop(e)) fs.rmSync(path.join(repo, e), { recursive: true, force: true }); // skipped names stay as in src: no diff
   copyChecked(work, repo, tally);
-  await run(repo, ['add', '--all']);
-  const names = (await run(repo, ['diff', '--cached', '--name-only', '-z', '--no-renames'])).split('\0').filter(Boolean);
+  step = 'add'; await run(repo, ['add', '--all']);
+  step = 'compare'; const names = (await run(repo, ['diff', '--cached', '--name-only', '-z', '--no-renames'])).split('\0').filter(Boolean);
   if (names.some((n) => forbiddenPath(n))) { tally.protectedName += names.filter((n) => forbiddenPath(n)).length; return { patch: null, drop: 'patch dropped: protected name' }; }
   const stat = (await run(repo, ['diff', '--cached', '--numstat', '-z', '--no-renames', '--no-ext-diff', '--no-textconv'])).split('\0').filter(Boolean);
   const binary = stat.filter((l) => l.startsWith('-\t-\t')).map((l) => l.split('\t').slice(2).join('\t'));
   tally.binary += binary.length;
-  const patch = await run(repo, ['diff', '--cached', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--', '.', ...binary.map((b) => `:(exclude,literal)${b}`)]);
+  step = 'diff'; const patch = await run(repo, ['diff', '--cached', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--', '.', ...binary.map((b) => `:(exclude,literal)${b}`)]);
   if (!patch.trim()) return { patch: null, drop: '' };
   if (Buffer.byteLength(patch) > MAX_BYTES) return { patch: null, drop: 'patch dropped: too large' };
   return { patch, drop: '' };
+  } catch (e) { throw Object.assign(new Error('patch step failed'), { step }); }
 }
 
 /** Copies the run's deliverables with the contract caps, token and secret checks. summary.md is returned separately. Counts go into `tally`. */
@@ -430,7 +434,7 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
         if (p.patch && tokenHit(p.patch, needles)) return result('ERROR', 'token found in output');
         if (p.patch && looksSecret(p.patch.split('\n').filter((l) => l.startsWith('+')).join('\n'), {})) extra.push('patch dropped: looks secret');
         else if (p.patch) { fs.writeFileSync(path.join(pubTmp, 'change.patch'), p.patch); hasPatch = true; } else if (p.drop) extra.push(p.drop);
-      } catch { extra.push('patch failed'); }
+      } catch (e) { extra.push(['copy', 'init', 'add', 'commit', 'compare', 'diff'].includes(e?.step) ? `patch failed: ${e.step}` : 'patch failed'); }
     }
     const c = collectOut(outDir, path.join(pubTmp, 'files'), { needles, tally });
     let text = c.summary ? c.summary.toString('utf8') : '';
