@@ -5,7 +5,7 @@ const fs = require('fs'); const path = require('path'); const crypto = require('
 const MACHINE = /^PC[12]$/.test(process.env.MACHINE || '') ? process.env.MACHINE : 'PC1';
 const REPO = process.env.REPO || path.resolve(__dirname, '..', '..', '..');
 const ROOT = process.env.P0_ROOT || 'C:/ProgramData/MuseOps'; // P0_ROOT: a scratch copy, for the rollback test
-const TARGETS = { app: `${ROOT}/${MACHINE}/app`, tests: `${ROOT}/${MACHINE}-tests/app` };
+const TARGETS = { app: `${ROOT}/${MACHINE}/app`, tests: `${ROOT}/${MACHINE}-tests/app`, exec: `${ROOT}/${MACHINE}-exec/app` };
 const TEST_FILES = ['run-suite.ps1', 'suite-runner.js', 'suite-job.ps1', 'suite-ports.cjs', 'suite-proof.ps1', 'proof-lib.ps1']; // setup-test-account.ps1:129
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const git = (...a) => execFileSync('git', ['-C', REPO, ...a], { maxBuffer: 64 << 20 });
@@ -48,6 +48,9 @@ for (const dir of ['pc2-worker', 'wake-poller']) for (const f of fs.readdirSync(
 }
 for (const f of ['run-worker.ps1', 'worker-gate.ps1']) add(`tools/pc2-worker/${f}`, `${TARGETS.app}/${f}`);
 for (const f of TEST_FILES) add(`tools/pc2-worker/${f}`, `${TARGETS.tests}/${f}`);
+// The sandbox runs its own copies (PC<n>-exec/app). Left out until 2026-12-24, so a fix in exec-runner.js could be "installed" and never run (P0-1218).
+// Only files that are there already; its settings (exec.json, package.json, wsl-targets.json) and claude.exe are not in the repository and stay.
+if (fs.existsSync(TARGETS.exec)) for (const f of fs.readdirSync(TARGETS.exec)) if (exists(`tools/pc2-worker/${f}`)) add(`tools/pc2-worker/${f}`, `${TARGETS.exec}/${f}`);
 
 for (const e of plan) { e.bytes = show(e.srcRel); e.newSha = sha(e.bytes); e.existed = fs.existsSync(e.target); e.oldSha = e.existed ? sha(fs.readFileSync(e.target)) : null; }
 const changed = plan.filter((e) => e.newSha !== e.oldSha);
@@ -55,8 +58,8 @@ console.log(`commit ${commit}: ${plan.length} files in scope, ${changed.length} 
 for (const e of changed) console.log(`  ${e.existed ? 'UPDATE' : 'ADD   '} ${e.target.replace(ROOT + '/', '')}`);
 if (!apply) { console.log('DRY RUN: nothing changed. Re-run with --apply.'); process.exit(0); }
 
-// The worker must not be mid-check: refuse while its node process is alive.
-const busy = process.env.P0_ROOT ? '0' : execFileSync('powershell', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'MuseOps\\\\${MACHINE}\\\\app\\\\pc2-worker\\\\worker.js' }).Count`], { encoding: 'utf8' }).trim();
+// The worker must not be mid-check, and the sandbox not mid-run: refuse while either process is alive.
+const busy = process.env.P0_ROOT ? '0' : execFileSync('powershell', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'MuseOps\\\\${MACHINE}(\\\\app\\\\pc2-worker\\\\worker.js|-exec\\\\app\\\\)' }).Count`], { encoding: 'utf8' }).trim();
 if (busy !== '0') { console.log(`REFUSED: worker process running (${busy}); try again between checks.`); process.exit(2); }
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-'); const bak = `${ROOT}/${MACHINE}-backup-p0-1218-${stamp}`;
