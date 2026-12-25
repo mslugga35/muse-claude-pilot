@@ -63,7 +63,9 @@ export const WORKER_DEFAULTS = Object.freeze({
   minGapMinutes: 10, // between run starts after a failed, killed or unfinished run (or near the usage ceiling)
   // After a clean run (EXITED_OK, ended) the next one may start this soon after it ENDED: 12-03 accounting showed the flat
   // 10-min gap idled PC2 ~3.3 h/day with ~3-min runs and tasks waiting. Budget is still guarded by usageCeiling + weeklyPace.
-  minGapAfterOkMinutes: 2,
+  // 0 since 12-24 (P0-1218): while PC1 worked alone in the week before, PC2 spent 48% of that time in this gap with tasks waiting.
+  // The scheduled task looks every 3 minutes, so a pause of up to 3 minutes remains without it.
+  minGapAfterOkMinutes: 0,
   claimLostMinutes: 30, // a task another agent holds is passed over this long, then asked for again
   retryAfterHours: 6, // a task the worker already attempted is not attempted again for this long
   crashResumeMinutes: 120, // a run that died with no outcome (PC crash, reboot) is resumed after this, once, instead
