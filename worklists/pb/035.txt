@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/tx/grand-prairie/chicken-n-pickle-grand-prairie-tx
-2. https://www.pickleballcourts.cc/courts/tx/harker-heights/armed-services-ymca-wellness-center-harker-heights-tx
-3. https://www.pickleballcourts.cc/courts/tx/houston-/lifetime-fitness-houston-tx
-4. https://www.pickleballcourts.cc/courts/tx/houston/life-time-galleria-tennis-and-athletic-center-houston-tx
-5. https://www.pickleballcourts.cc/courts/tx/houston/pac-gym-houston-tx
-6. https://www.pickleballcourts.cc/courts/tx/lubbock/burgess-rushing-tennis-center-lubbock-tx
-7. https://www.pickleballcourts.cc/courts/tx/lubbock/lubbock-country-club-lubbock-tx
-8. https://www.pickleballcourts.cc/courts/tx/lubbock/the-falls-tennis-athletic-club-lubbock-tx
-9. https://www.pickleballcourts.cc/courts/tx/mcdade/star-ranch-nudist-resort-mcdade-tx
-10. https://www.pickleballcourts.cc/courts/tx/mckinney/courts-of-mckinney-tennis-center-mckinney-tx
-11. https://www.pickleballcourts.cc/courts/tx/mckinney/mckinney-family-ymca-mckinney-tx
-12. https://www.pickleballcourts.cc/courts/tx/mckinney/the-sports-resort-mckinney-tx
-13. https://www.pickleballcourts.cc/courts/tx/mesquite/westlake-sports-center-mesquite-tx
-14. https://www.pickleballcourts.cc/courts/tx/midland/bush-tennis-center-midland-midland-tx
-15. https://www.pickleballcourts.cc/courts/tx/pearland/skylar-sun-sports-complex-pearland-tx
-16. https://www.pickleballcourts.cc/courts/tx/pearland/vic-coppinger-family-ymca-pearland-tx
-17. https://www.pickleballcourts.cc/courts/tx/plano/life-time-plano-plano-tx
-18. https://www.pickleballcourts.cc/courts/tx/round-rock/ymca-chasco-round-rock-tx
-19. https://www.pickleballcourts.cc/courts/tx/san-antonio-/thousand-oaks-family-ymca-san-antonio-tx
-20. https://www.pickleballcourts.cc/courts/tx/san-antonio/chicken-n-pickle-san-antonio
-21. https://www.pickleballcourts.cc/courts/tx/spring-branch/jumbo-evans-tennis-facility-spring-branch-tx
-22. https://www.pickleballcourts.cc/courts/tx/tyler/cascades-country-club-tyler-tx
-23. https://www.pickleballcourts.cc/courts/tx/tyler/tyler-athletic-swim-club-tyler-tx
-24. https://www.pickleballcourts.cc/courts/tx/universal-city/alamo-city-all-stars-inc-sportsplex-universal-city-tx
-25. https://www.pickleballcourts.cc/courts/tx/waco/dinkden-club-waco-tx
+1. https://www.pickleballcourts.cc/courts/tx/grand-prairie/chicken-n-pickle-grand-prairie-tx | name: Chicken N Pickle | courts: 11 | both | access: public | cost: $20/hour non prime time $40/hour after 5:00 and weekends | website: none
+2. https://www.pickleballcourts.cc/courts/tx/harker-heights/armed-services-ymca-wellness-center-harker-heights-tx | name: Armed Services YMCA Wellness Center | courts: 1 | indoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/tx/houston-/lifetime-fitness-houston-tx | name: Lifetime Fitness | courts: 3 | indoor | access: none | cost: Free for members. Membership required. | website: none
+4. https://www.pickleballcourts.cc/courts/tx/houston/life-time-galleria-tennis-and-athletic-center-houston-tx | name: Life Time Galleria Tennis and Athletic Center | courts: 4 | indoor | access: none | cost: Walk in fee available | website: none
+5. https://www.pickleballcourts.cc/courts/tx/houston/pac-gym-houston-tx | name: PAC GYM | courts: 6 | none | access: private | cost: $10 Day pass. MEMBERSHIP $39.99/month. All prices are per person | website: none
+6. https://www.pickleballcourts.cc/courts/tx/lubbock/burgess-rushing-tennis-center-lubbock-tx | name: Burgess-Rushing Tennis Center | courts: 4 | outdoor | access: public | cost: $2/person drop in for anyone, also can join club for annual fees starting about $50 annual | website: ci.lubbock.tx.us/departments/parks-recreation/recreation
+7. https://www.pickleballcourts.cc/courts/tx/lubbock/lubbock-country-club-lubbock-tx | name: Lubbock Country Club | courts: 1 | outdoor | access: private | cost: No fee to members. Visitors with member are allowed | website: www.lubbockcc.org
+8. https://www.pickleballcourts.cc/courts/tx/lubbock/the-falls-tennis-athletic-club-lubbock-tx | name: The Falls Tennis & Athletic Club | courts: 11 | both | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/tx/mcdade/star-ranch-nudist-resort-mcdade-tx | name: Star Ranch Nudist Resort. | courts: 1 | outdoor | access: public | cost: Gate Fee Required, Variable | website: none
+10. https://www.pickleballcourts.cc/courts/tx/mckinney/courts-of-mckinney-tennis-center-mckinney-tx | name: Courts of McKinney Tennis Center | courts: 6 | outdoor | access: public | cost: $17-19 monthly for an individual or $4 McKinney Resident drop in fee or $5 Non-Resident dr | website: none
+11. https://www.pickleballcourts.cc/courts/tx/mckinney/mckinney-family-ymca-mckinney-tx | name: McKinney Family YMCA | courts: 3 | indoor | access: public | cost: Day Pass $10, Senior membership $38@ mo, Silver Sneakers & Renew Active accepted - Check w | website: none
+12. https://www.pickleballcourts.cc/courts/tx/mckinney/the-sports-resort-mckinney-tx | name: The Sports Resort | courts: 4 | none | access: private | cost: $7 Craig Ranch Residents/$10 non members | website: none
+13. https://www.pickleballcourts.cc/courts/tx/mesquite/westlake-sports-center-mesquite-tx | name: Westlake Sports Center | courts: 4 | outdoor | access: public | cost: $4 for Residents of Mesquite $5 for Non-Residents (Reservation is preferred but not requir | website: www.cityofmesquite.com/3439/Pickleball
+14. https://www.pickleballcourts.cc/courts/tx/midland/bush-tennis-center-midland-midland-tx | name: Bush Tennis Center Midland | courts: 6 | outdoor | access: private | cost: Membership required= Individual $15 a month or $150 a year/Family $30 a month or $300 a ye | website: none
+15. https://www.pickleballcourts.cc/courts/tx/pearland/skylar-sun-sports-complex-pearland-tx | name: Skylar Sun Sports Complex | courts: 1 | none | access: private | cost: Call Us | website: none
+16. https://www.pickleballcourts.cc/courts/tx/pearland/vic-coppinger-family-ymca-pearland-tx | name: Vic Coppinger Family Ymca | courts: 3 | indoor | access: none | cost: Membership Or 7 Day Visitor Pass | website: none
+17. https://www.pickleballcourts.cc/courts/tx/plano/life-time-plano-plano-tx | name: Life Time Plano | courts: 3 | indoor | access: none | cost: none | website: www.lifetime.life/locations/tx/plano.html
+18. https://www.pickleballcourts.cc/courts/tx/round-rock/ymca-chasco-round-rock-tx | name: YMCA CHASCO | courts: 3 | indoor | access: public | cost: TBA | website: ymcactx.org/locations/round-rock/
+19. https://www.pickleballcourts.cc/courts/tx/san-antonio-/thousand-oaks-family-ymca-san-antonio-tx | name: Thousand Oaks Family YMCA | courts: 10 | outdoor | access: public | cost: first time free day pass, thereafter day pass is $10.00/ visit. the fees include full use  | website: none
+20. https://www.pickleballcourts.cc/courts/tx/san-antonio/chicken-n-pickle-san-antonio | name: Chicken N Pickle - San Antonio | courts: 10 | both | access: public | cost: none | website: chickennpickle.com/location/san-antonio/
+21. https://www.pickleballcourts.cc/courts/tx/spring-branch/jumbo-evans-tennis-facility-spring-branch-tx | name: Jumbo Evans Tennis Facility | courts: 6 | outdoor | access: public | cost: $3 | website: cceo.org/parks/jumbo-evans
+22. https://www.pickleballcourts.cc/courts/tx/tyler/cascades-country-club-tyler-tx | name: Cascades Country Club | courts: 8 | both | access: none | cost: Guest Fee for Indoor Play = $12, Outdoor Play = $8 | website: none
+23. https://www.pickleballcourts.cc/courts/tx/tyler/tyler-athletic-swim-club-tyler-tx | name: Tyler Athletic & Swim Club | courts: 2 | none | access: public | cost: 10.83 daily rate for non-members | website: www.tylerathleticandswimclub.com/
+24. https://www.pickleballcourts.cc/courts/tx/universal-city/alamo-city-all-stars-inc-sportsplex-universal-city-tx | name: Alamo City All-stars, Inc. Sportsplex | courts: 3 | indoor | access: public | cost: Group Fee - $30/hr. | website: none
+25. https://www.pickleballcourts.cc/courts/tx/waco/dinkden-club-waco-tx | name: Dinkden Club | courts: 6 | indoor | access: none | cost: membership or drop in fee! $8 before 5pm and $12 after 5pm | website: wacodinkdenfluid.com

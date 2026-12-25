@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ia/columbus-junction/columbus-community-high-school-columbus-junction-ia
-2. https://www.pickleballcourts.cc/courts/ia/fairfield/maharishi-school-fairfield-ia
-3. https://www.pickleballcourts.cc/courts/id/boise/frank-church-school-boise-id
-4. https://www.pickleballcourts.cc/courts/id/boise/st-joe-s-catholic-school-boise-id
-5. https://www.pickleballcourts.cc/courts/id/meridian/sawtooth-middle-school-meridian-id
-6. https://www.pickleballcourts.cc/courts/id/meridian/victory-middle-school-meridian-id
-7. https://www.pickleballcourts.cc/courts/id/new-meadows/meadows-valley-high-school-new-meadows-id
-8. https://www.pickleballcourts.cc/courts/il/buffalo-grove/buffalo-grove-park-district-ivy-hall-school-buffalo-grove-il
-9. https://www.pickleballcourts.cc/courts/il/chicago/the-school-house-chicago-il
-10. https://www.pickleballcourts.cc/courts/il/e-peoria-/illinois-central-college-cougarplex-e-peoria-il
-11. https://www.pickleballcourts.cc/courts/il/hoffman-estates/helen-keller-junior-high-hoffman-estates-il
-12. https://www.pickleballcourts.cc/courts/in/columbus/richards-elementary-school-columbus-in
-13. https://www.pickleballcourts.cc/courts/in/fort-wayne/bishop-dwenger-high-school-fort-wayne-in
-14. https://www.pickleballcourts.cc/courts/in/fort-wayne/blackhawk-christian-high-school-fort-wayne-in
-15. https://www.pickleballcourts.cc/courts/in/fort-wayne/blackhawk-middle-school-fort-wayne-in
-16. https://www.pickleballcourts.cc/courts/in/fort-wayne/northrop-high-school-fort-wayne-in
-17. https://www.pickleballcourts.cc/courts/in/fort-wayne/northwood-middle-school-fort-wayne-in
-18. https://www.pickleballcourts.cc/courts/in/fort-wayne/pau-harding-junior-high-school-fort-wayne-in
-19. https://www.pickleballcourts.cc/courts/in/fort-wayne/purdue-university-fort-wayne-fort-wayne-in
-20. https://www.pickleballcourts.cc/courts/in/fort-wayne/snider-high-school-fort-wayne-in
-21. https://www.pickleballcourts.cc/courts/in/fort-wayne/south-side-high-school-fort-wayne-in
-22. https://www.pickleballcourts.cc/courts/ks/overland-park/sunrise-point-elementary-school-overland-park-ks
-23. https://www.pickleballcourts.cc/courts/ky/ashland/old-boyd-county-high-school-ashland-ky
-24. https://www.pickleballcourts.cc/courts/ky/augusta/auguta-high-school-augusta-ky
-25. https://www.pickleballcourts.cc/courts/ky/hodgenville/old-hodgenville-elementary-hodgenville-ky
-26. https://www.pickleballcourts.cc/courts/ky/lexington/frederick-douglass-high-scholl-lexington-ky
-27. https://www.pickleballcourts.cc/courts/ky/lexington/tates-creek-high-school-lexington-ky
-28. https://www.pickleballcourts.cc/courts/la/new-orleans/cabrini-high-school-new-orleans-la
-29. https://www.pickleballcourts.cc/courts/md/baltimore/notre-dame-of-maryland-university-baltimore-md
-30. https://www.pickleballcourts.cc/courts/mi/ann-arbor/ann-arbor-rec-ed-scarlett-middle-school-ann-arbor-mi
-31. https://www.pickleballcourts.cc/courts/mi/chesterfield/austin-catholic-high-school-chesterfield-mi
-32. https://www.pickleballcourts.cc/courts/mi/crystal-falls/forest-park-school-crystal-falls-mi
-33. https://www.pickleballcourts.cc/courts/mi/fremont/fremont-rec-center-old-high-school-fremont-mi
-34. https://www.pickleballcourts.cc/courts/mi/new-buffalo/new-buffalo-high-school-new-buffalo-mi
-35. https://www.pickleballcourts.cc/courts/mn/alexandria/alexandria-area-high-school-alexandria-mn
+1. https://www.pickleballcourts.cc/courts/ia/columbus-junction/columbus-community-high-school-columbus-junction-ia | name: Columbus Community High School | courts: 4 | indoor | access: private | cost: None | website: none
+2. https://www.pickleballcourts.cc/courts/ia/fairfield/maharishi-school-fairfield-ia | name: Maharishi School | courts: 6 | indoor | access: private | cost: 0 | website: none
+3. https://www.pickleballcourts.cc/courts/id/boise/frank-church-school-boise-id | name: Frank Church School | courts: 2 | indoor | access: public | cost: Call Staff | website: none
+4. https://www.pickleballcourts.cc/courts/id/boise/st-joe-s-catholic-school-boise-id | name: St. Joe's Catholic School | courts: none | none | access: private | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/id/meridian/sawtooth-middle-school-meridian-id | name: Sawtooth Middle School | courts: 6 | outdoor | access: public | cost: None | website: boisepickleball.com
+6. https://www.pickleballcourts.cc/courts/id/meridian/victory-middle-school-meridian-id | name: Victory Middle School | courts: 6 | outdoor | access: public | cost: Call Staff | website: none
+7. https://www.pickleballcourts.cc/courts/id/new-meadows/meadows-valley-high-school-new-meadows-id | name: Meadows Valley High School | courts: 3 | indoor | access: public | cost: $5 Donation- all proceeds go towards Meadows Valley School Athletic Program! | website: none
+8. https://www.pickleballcourts.cc/courts/il/buffalo-grove/buffalo-grove-park-district-ivy-hall-school-buffalo-grove-il | name: Buffalo Grove Park District, Ivy Hall School | courts: 3 | indoor | access: public | cost: $5.00 Drop-in Fee | website: none
+9. https://www.pickleballcourts.cc/courts/il/chicago/the-school-house-chicago-il | name: The School House | courts: 3 | indoor | access: public | cost: $100 for 90 minutes | website: none
+10. https://www.pickleballcourts.cc/courts/il/e-peoria-/illinois-central-college-cougarplex-e-peoria-il | name: Illinois Central College, CougarPlex | courts: 4 | both | access: public | cost: $15 for 10 visits | website: none
+11. https://www.pickleballcourts.cc/courts/il/hoffman-estates/helen-keller-junior-high-hoffman-estates-il | name: Helen Keller junior high | courts: 8 | both | access: private | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/in/columbus/richards-elementary-school-columbus-in | name: Richards Elementary School | courts: 6 | outdoor | access: public | cost: Free | website: columbusparksandrec.com/programs-and-events/sports
+13. https://www.pickleballcourts.cc/courts/in/fort-wayne/bishop-dwenger-high-school-fort-wayne-in | name: Bishop Dwenger High School | courts: 10 | indoor | access: private | cost: 0 | website: none
+14. https://www.pickleballcourts.cc/courts/in/fort-wayne/blackhawk-christian-high-school-fort-wayne-in | name: Blackhawk Christian High School | courts: 8 | indoor | access: private | cost: $2 | website: www.blackhawkchristian.org/
+15. https://www.pickleballcourts.cc/courts/in/fort-wayne/blackhawk-middle-school-fort-wayne-in | name: Blackhawk Middle School | courts: 8 | indoor | access: private | cost: Contact school | website: none
+16. https://www.pickleballcourts.cc/courts/in/fort-wayne/northrop-high-school-fort-wayne-in | name: Northrop High School | courts: 14 | indoor | access: private | cost: $2 | website: fortwayneschools.org/schools/school-pages.php
+17. https://www.pickleballcourts.cc/courts/in/fort-wayne/northwood-middle-school-fort-wayne-in | name: Northwood Middle School | courts: 3 | indoor | access: public | cost: $2 | website: none
+18. https://www.pickleballcourts.cc/courts/in/fort-wayne/pau-harding-junior-high-school-fort-wayne-in | name: Pau Harding Junior High School | courts: 8 | indoor | access: private | cost: Contact school for more info | website: none
+19. https://www.pickleballcourts.cc/courts/in/fort-wayne/purdue-university-fort-wayne-fort-wayne-in | name: Purdue University Fort Wayne | courts: 6 | none | access: public | cost: $5 | website: none
+20. https://www.pickleballcourts.cc/courts/in/fort-wayne/snider-high-school-fort-wayne-in | name: Snider High School | courts: 20 | both | access: private | cost: 0 | website: none
+21. https://www.pickleballcourts.cc/courts/in/fort-wayne/south-side-high-school-fort-wayne-in | name: South Side High School | courts: 2 | both | access: private | cost: $0 | website: www.fwcs.k12.in.us/
+22. https://www.pickleballcourts.cc/courts/ks/overland-park/sunrise-point-elementary-school-overland-park-ks | name: Sunrise Point Elementary School | courts: 3 | indoor | access: private | cost: 0 | website: district.bluevalleyk12.org/schools/elementary/SPE/Pages/
+23. https://www.pickleballcourts.cc/courts/ky/ashland/old-boyd-county-high-school-ashland-ky | name: Old Boyd County High School | courts: 3 | indoor | access: public | cost: $2.00 | website: none
+24. https://www.pickleballcourts.cc/courts/ky/augusta/auguta-high-school-augusta-ky | name: Auguta High School | courts: 4 | indoor | access: private | cost: N.A | website: www.augusta.k12.ky.us/
+25. https://www.pickleballcourts.cc/courts/ky/hodgenville/old-hodgenville-elementary-hodgenville-ky | name: Old Hodgenville Elementary | courts: 2 | indoor | access: none | cost: Free | website: none
+26. https://www.pickleballcourts.cc/courts/ky/lexington/frederick-douglass-high-scholl-lexington-ky | name: Frederick Douglass High Scholl | courts: none | both | access: private | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/ky/lexington/tates-creek-high-school-lexington-ky | name: Tates Creek High School | courts: 6 | none | access: private | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/la/new-orleans/cabrini-high-school-new-orleans-la | name: Cabrini High School | courts: 3 | none | access: private | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/md/baltimore/notre-dame-of-maryland-university-baltimore-md | name: Notre Dame Of Maryland University | courts: none | none | access: private | cost: Included In Our Full-time Student Tuition, Only Current Students Are Eligible To Play | website: none
+30. https://www.pickleballcourts.cc/courts/mi/ann-arbor/ann-arbor-rec-ed-scarlett-middle-school-ann-arbor-mi | name: Ann Arbor Rec & Ed, Scarlett Middle School | courts: 6 | both | access: public | cost: $4 with punch card - $5 cash with no punch card. | website: www.aareced.com/reced.home/reced.adultsports/adult_pickle
+31. https://www.pickleballcourts.cc/courts/mi/chesterfield/austin-catholic-high-school-chesterfield-mi | name: Austin Catholic High School | courts: none | indoor | access: private | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/mi/crystal-falls/forest-park-school-crystal-falls-mi | name: Forest Park School | courts: 4 | both | access: public | cost: Free | website: www.RAICSports.com
+33. https://www.pickleballcourts.cc/courts/mi/fremont/fremont-rec-center-old-high-school-fremont-mi | name: Fremont Rec Center (old High School) | courts: 10 | both | access: public | cost: $20.00 month membership fee OR $5.00 p/p drop in. | website: none
+34. https://www.pickleballcourts.cc/courts/mi/new-buffalo/new-buffalo-high-school-new-buffalo-mi | name: New Buffalo High School | courts: 3 | outdoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/mn/alexandria/alexandria-area-high-school-alexandria-mn | name: Alexandria Area High School | courts: 6 | indoor | access: public | cost: $3 daily drop-in, $24 per month, Silver Sneakers accepted | website: www.alexschools.org/domain/36

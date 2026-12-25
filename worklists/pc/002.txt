@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/az/scottsdale/center-court-scottsdale-158999
-2. https://www.pickleballcourts.cc/courts/az/scottsdale/center-court-scottsdale-255775
-3. https://www.pickleballcourts.cc/courts/az/scottsdale/center-court-scottsdale-607763
-4. https://www.pickleballcourts.cc/courts/az/scottsdale/valley-of-the-sun-jewish-community-center-scottsdale-az
-5. https://www.pickleballcourts.cc/courts/az/tempe/escalante-community-center-tempe-az
-6. https://www.pickleballcourts.cc/courts/az/tempe/kiwanis-park-recreational-center-tempe-az
-7. https://www.pickleballcourts.cc/courts/az/tempe/north-tempe-multi-generational-center-tempe-az
-8. https://www.pickleballcourts.cc/courts/az/tucson/sporting-chance-center-tucson-az
-9. https://www.pickleballcourts.cc/courts/az/tucson/udall-rec-center-tucson-az
-10. https://www.pickleballcourts.cc/courts/bc/coquitlam/centennial-activity-centre-coquitlam
-11. https://www.pickleballcourts.cc/courts/bc/coquitlam/pinetree-community-centre-coquitlam
-12. https://www.pickleballcourts.cc/courts/bc/maple-ridge/maple-ridge-leisure-centre-maple-ridge
-13. https://www.pickleballcourts.cc/courts/bc/nanaimo/oliver-woods-community-centre-nanaimo
-14. https://www.pickleballcourts.cc/courts/bc/new-westminster/centennial-community-centre-new-westminster
-15. https://www.pickleballcourts.cc/courts/bc/north-saanich/panorama-recreation-centre-arena-b-north-saanich
-16. https://www.pickleballcourts.cc/courts/bc/north-vancouver/parkgate-community-centre-north-vancouver
-17. https://www.pickleballcourts.cc/courts/bc/oliver/oliver-community-centre-oliver
-18. https://www.pickleballcourts.cc/courts/ca/-stockton/oak-park-senior-center-stockton-ca
-19. https://www.pickleballcourts.cc/courts/ca/beaumont/albert-a-chetigny-community-center-beaumont-ca
-20. https://www.pickleballcourts.cc/courts/ca/blue-lake-/prasch-hall-blue-lake-ca
-21. https://www.pickleballcourts.cc/courts/ca/burbank/george-izay-park-olive-recreation-center-burbank-ca
-22. https://www.pickleballcourts.cc/courts/ca/carlsbad/pine-avenue-community-center-carlsbad-ca
-23. https://www.pickleballcourts.cc/courts/ca/carlsbad/stagecoach-community-center-carlsbad-ca
-24. https://www.pickleballcourts.cc/courts/ca/chula-vista-/montevalle-recreation-center-chula-vista-ca
-25. https://www.pickleballcourts.cc/courts/ca/costa-mesa/costa-mesa-downtown-recreation-center-costa-mesa-ca
-26. https://www.pickleballcourts.cc/courts/ca/daly-city/war-memorial-community-center-daly-city-ca
-27. https://www.pickleballcourts.cc/courts/ca/el-cajon/bostonia-recreation-center-el-cajon-ca
-28. https://www.pickleballcourts.cc/courts/ca/el-cajon/hangar-futsal-centers-el-cajon-ca
-29. https://www.pickleballcourts.cc/courts/ca/el-cajon/salvation-army-red-shield-center-el-cajon-ca
-30. https://www.pickleballcourts.cc/courts/ca/escondido/east-valley-community-center-escondido-ca
-31. https://www.pickleballcourts.cc/courts/ca/fremont/irvington-community-center-fremont-ca
-32. https://www.pickleballcourts.cc/courts/ca/ft-bragg/redwood-coast-senior-center-ft-bragg-ca
-33. https://www.pickleballcourts.cc/courts/ca/garden-grove/garden-grove-sports-and-recreation-center-garden-grove-ca
-34. https://www.pickleballcourts.cc/courts/ca/glendale/pacific-park-community-center-glendale-ca
-35. https://www.pickleballcourts.cc/courts/ca/hayward/hayward-senior-center-pickleball-hayward-ca
+1. https://www.pickleballcourts.cc/courts/az/scottsdale/center-court-scottsdale-158999 | name: Center Court Scottsdale | courts: none | indoor | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/az/scottsdale/center-court-scottsdale-255775 | name: Center Court Scottsdale | courts: 12 | indoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/az/scottsdale/center-court-scottsdale-607763 | name: Center Court Scottsdale | courts: 12 | indoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/az/scottsdale/valley-of-the-sun-jewish-community-center-scottsdale-az | name: Valley Of The Sun Jewish Community Center | courts: 6 | both | access: private | cost: none | website: www.vosjcc.org/
+5. https://www.pickleballcourts.cc/courts/az/tempe/escalante-community-center-tempe-az | name: Escalante Community Center | courts: 2 | indoor | access: public | cost: 1 Dollar Per Day. Yearly Passes Are Available. | website: none
+6. https://www.pickleballcourts.cc/courts/az/tempe/kiwanis-park-recreational-center-tempe-az | name: Kiwanis Park Recreational Center | courts: 2 | indoor | access: public | cost: $3.50 Tempe Residents And $4.00 Non-residents | website: www.tempe.gov/Home/Components/FacilityDirectory/FacilityDirectory/126/573
+7. https://www.pickleballcourts.cc/courts/az/tempe/north-tempe-multi-generational-center-tempe-az | name: North Tempe Multi-generational Center | courts: 2 | indoor | access: public | cost: $1 | website: www.tempe.gov/city-hall/community-services/community-recreation-centers/north-tempe
+8. https://www.pickleballcourts.cc/courts/az/tucson/sporting-chance-center-tucson-az | name: Sporting Chance Center | courts: 6 | indoor | access: public | cost: $10 | website: none
+9. https://www.pickleballcourts.cc/courts/az/tucson/udall-rec-center-tucson-az | name: Udall Rec Center | courts: 6 | indoor | access: public | cost: Nominal Fee To Play ($2, $1.50 seniors 62+) | website: none
+10. https://www.pickleballcourts.cc/courts/bc/coquitlam/centennial-activity-centre-coquitlam | name: Centennial Activity Centre | courts: 4 | indoor | access: public | cost: none | website: www.coquitlam.ca/
+11. https://www.pickleballcourts.cc/courts/bc/coquitlam/pinetree-community-centre-coquitlam | name: Pinetree Community Centre | courts: 4 | indoor | access: public | cost: none | website: www.coquitlam.ca/
+12. https://www.pickleballcourts.cc/courts/bc/maple-ridge/maple-ridge-leisure-centre-maple-ridge | name: Maple Ridge Leisure Centre | courts: 4 | indoor | access: public | cost: none | website: www.mapleridge.ca/DocumentCenter/View/13456
+13. https://www.pickleballcourts.cc/courts/bc/nanaimo/oliver-woods-community-centre-nanaimo | name: Oliver Woods Community Centre | courts: 8 | both | access: public | cost: none | website: www.nanaimo.ca/schedules/parks-recreation-culture/Location/Oliver_Woods_Community_C
+14. https://www.pickleballcourts.cc/courts/bc/new-westminster/centennial-community-centre-new-westminster | name: Centennial Community Centre | courts: 4 | indoor | access: none | cost: none | website: bcpickleball.com/
+15. https://www.pickleballcourts.cc/courts/bc/north-saanich/panorama-recreation-centre-arena-b-north-saanich | name: Panorama Recreation Centre Arena B | courts: 4 | indoor | access: public | cost: none | website: www.crd.bc.ca/panorama
+16. https://www.pickleballcourts.cc/courts/bc/north-vancouver/parkgate-community-centre-north-vancouver | name: Parkgate Community Centre | courts: 8 | indoor | access: public | cost: none | website: www.nvrc.ca/parkgate
+17. https://www.pickleballcourts.cc/courts/bc/oliver/oliver-community-centre-oliver | name: Oliver Community Centre | courts: 5 | indoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/ca/-stockton/oak-park-senior-center-stockton-ca | name: Oak Park Senior Center | courts: 1 | indoor | access: public | cost: Free with a City of Stockton Senior Membership ($25 per year) | website: www.stocktonca.gov/
+19. https://www.pickleballcourts.cc/courts/ca/beaumont/albert-a-chetigny-community-center-beaumont-ca | name: Albert A Chetigny Community Center | courts: 4 | indoor | access: public | cost: $0 | website: none
+20. https://www.pickleballcourts.cc/courts/ca/blue-lake-/prasch-hall-blue-lake-ca | name: Prasch Hall | courts: 2 | indoor | access: public | cost: $3 Drop-in Or Punch Card $40 For 15 Sessions | website: none
+21. https://www.pickleballcourts.cc/courts/ca/burbank/george-izay-park-olive-recreation-center-burbank-ca | name: George Izay Park (Olive Recreation Center) | courts: 11 | both | access: private | cost: None | website: none
+22. https://www.pickleballcourts.cc/courts/ca/carlsbad/pine-avenue-community-center-carlsbad-ca | name: Pine Avenue Community Center | courts: 3 | indoor | access: public | cost: $3 | website: www.carlsbadca.gov/services/depts/parks/programs/play.asp
+23. https://www.pickleballcourts.cc/courts/ca/carlsbad/stagecoach-community-center-carlsbad-ca | name: Stagecoach Community Center | courts: 3 | indoor | access: public | cost: $3.00 | website: www.carlsbadca.gov/services/depts/parks/programs/play.asp
+24. https://www.pickleballcourts.cc/courts/ca/chula-vista-/montevalle-recreation-center-chula-vista-ca | name: montevalle recreation center . | courts: 6 | indoor | access: public | cost: None | website: none
+25. https://www.pickleballcourts.cc/courts/ca/costa-mesa/costa-mesa-downtown-recreation-center-costa-mesa-ca | name: Costa Mesa Downtown Recreation Center | courts: 3 | indoor | access: public | cost: free | website: apm.activecommunities.com/costamesarec
+26. https://www.pickleballcourts.cc/courts/ca/daly-city/war-memorial-community-center-daly-city-ca | name: War Memorial Community Center | courts: 6 | indoor | access: public | cost: $4 | website: none
+27. https://www.pickleballcourts.cc/courts/ca/el-cajon/bostonia-recreation-center-el-cajon-ca | name: Bostonia Recreation Center | courts: 2 | indoor | access: public | cost: $13.00 annually | website: none
+28. https://www.pickleballcourts.cc/courts/ca/el-cajon/hangar-futsal-centers-el-cajon-ca | name: Hangar Futsal Centers | courts: 5 | none | access: none | cost: $5 Drop in | website: none
+29. https://www.pickleballcourts.cc/courts/ca/el-cajon/salvation-army-red-shield-center-el-cajon-ca | name: Salvation Army Red Shield Center | courts: 3 | indoor | access: public | cost: $5.00 drop in or $25 per month for Seniors | website: none
+30. https://www.pickleballcourts.cc/courts/ca/escondido/east-valley-community-center-escondido-ca | name: East Valley Community Center | courts: 6 | indoor | access: public | cost: $5 | website: recreation.escondido.org/
+31. https://www.pickleballcourts.cc/courts/ca/fremont/irvington-community-center-fremont-ca | name: Irvington Community Center | courts: 2 | indoor | access: public | cost: $5 | website: www.fremont.gov/government/departments/parks-recreation/
+32. https://www.pickleballcourts.cc/courts/ca/ft-bragg/redwood-coast-senior-center-ft-bragg-ca | name: Redwood Coast Senior Center | courts: 8 | none | access: public | cost: Free | website: none
+33. https://www.pickleballcourts.cc/courts/ca/garden-grove/garden-grove-sports-and-recreation-center-garden-grove-ca | name: Garden Grove Sports and Recreation Center | courts: 6 | indoor | access: public | cost: none | website: ggcity.org/community-services/garden-grove-sports-recrea
+34. https://www.pickleballcourts.cc/courts/ca/glendale/pacific-park-community-center-glendale-ca | name: Pacific Park Community Center | courts: 9 | both | access: public | cost: Annual Fee: $10 for players 60 and older, $25 for 19 - 59 years, 18 and under FREE, Guests | website: none
+35. https://www.pickleballcourts.cc/courts/ca/hayward/hayward-senior-center-pickleball-hayward-ca | name: Hayward Senior Center Pickleball | courts: 2 | indoor | access: public | cost: $4.00 | website: www.sunset.teamapp.com

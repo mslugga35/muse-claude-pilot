@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ca/san-diego/scripps-ranch-recreation-center-197925
-2. https://www.pickleballcourts.cc/courts/ca/san-diego/the-salvation-army-kroc-center-197925
-3. https://www.pickleballcourts.cc/courts/ca/san-francisco-/eureka-valley-rec-center-san-francisco-ca
-4. https://www.pickleballcourts.cc/courts/ca/san-francisco/glen-park-rec-center-san-francisco-ca
-5. https://www.pickleballcourts.cc/courts/ca/san-francisco/hamilton-rec-center-san-francisco-ca
-6. https://www.pickleballcourts.cc/courts/ca/san-francisco/richmond-rec-center-san-francisco-ca
-7. https://www.pickleballcourts.cc/courts/ca/san-jose/bascom-community-center-san-jose-ca
-8. https://www.pickleballcourts.cc/courts/ca/santa-barbara/municipal-tennis-and-pickleball-center-1274768237
-9. https://www.pickleballcourts.cc/courts/ca/santa-clarita/canyon-country-community-center-santa-clarita-ca
-10. https://www.pickleballcourts.cc/courts/ca/santa-clarita/newhall-community-center-santa-clarita-ca
-11. https://www.pickleballcourts.cc/courts/ca/stockton/stribley-community-center-stockton-ca
-12. https://www.pickleballcourts.cc/courts/ca/sunnyvale/sunnyvale-community-center-sunnyvale-ca
-13. https://www.pickleballcourts.cc/courts/ca/temecula/temecula-community-recreation-center-temecula-ca
-14. https://www.pickleballcourts.cc/courts/ca/torrance/walteria-park-senior-citizens-center-torrance-ca
-15. https://www.pickleballcourts.cc/courts/ca/vacaville/three-oaks-community-center-vacaville-ca
-16. https://www.pickleballcourts.cc/courts/ca/victorville/westwind-activity-center-wac-victorville-ca
-17. https://www.pickleballcourts.cc/courts/ca/west-covina/cameron-community-center-west-covina-ca
-18. https://www.pickleballcourts.cc/courts/co/arvada/apex-center-arvada
-19. https://www.pickleballcourts.cc/courts/co/arvada/apex-recreation-center-arvada-co
-20. https://www.pickleballcourts.cc/courts/co/arvada/apex-simms-street-center-arvada-co
-21. https://www.pickleballcourts.cc/courts/co/arvada/arvada-church-of-god-arvada-co
-22. https://www.pickleballcourts.cc/courts/co/aurora/meadowood-recreation-center-aurora-co
-23. https://www.pickleballcourts.cc/courts/co/aurora/moorehead-rec-center-aurora-co
-24. https://www.pickleballcourts.cc/courts/co/battlement-mesa/grand-valley-recreation-center-battlement-mesa-co
-25. https://www.pickleballcourts.cc/courts/co/boulder/east-boulder-rec-center-boulder-co
-26. https://www.pickleballcourts.cc/courts/co/boulder/east-boulder-recreation-center-boulder-co
-27. https://www.pickleballcourts.cc/courts/co/boulder/north-boulder-rec-center-boulder-co
-28. https://www.pickleballcourts.cc/courts/co/boulder/north-boulder-recreation-center-boulder-co
-29. https://www.pickleballcourts.cc/courts/co/boulder/south-boulder-recreation-center-boulder-co
-30. https://www.pickleballcourts.cc/courts/co/centennial/goodson-recreation-center-centennial-co
-31. https://www.pickleballcourts.cc/courts/co/denver/aztlan-recreation-center-264712
-32. https://www.pickleballcourts.cc/courts/co/denver/central-park-recreation-center
-33. https://www.pickleballcourts.cc/courts/co/denver/central-park-recreation-center-264712
-34. https://www.pickleballcourts.cc/courts/co/denver/cook-park-recreation-center-264712
-35. https://www.pickleballcourts.cc/courts/co/denver/glenarm-recreation-center-264712
+1. https://www.pickleballcourts.cc/courts/ca/san-diego/scripps-ranch-recreation-center-197925 | name: Scripps Ranch Recreation Center | courts: 4 | outdoor | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/ca/san-diego/the-salvation-army-kroc-center-197925 | name: The Salvation Army Kroc Center | courts: 6 | indoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/ca/san-francisco-/eureka-valley-rec-center-san-francisco-ca | name: Eureka Valley Rec Center | courts: 3 | both | access: public | cost: no fee | website: pickleballsf.com/eureka-valley-recreation-center/
+4. https://www.pickleballcourts.cc/courts/ca/san-francisco/glen-park-rec-center-san-francisco-ca | name: Glen Park Rec Center | courts: 3 | indoor | access: public | cost: Free | website: sfrecpark.org/Facilities/Facility/Details/Glen-Park-Rec-Center-89
+5. https://www.pickleballcourts.cc/courts/ca/san-francisco/hamilton-rec-center-san-francisco-ca | name: Hamilton Rec Center | courts: 2 | indoor | access: public | cost: No charge | website: sfrecpark.org/692/Hamilton-Recreation-Center
+6. https://www.pickleballcourts.cc/courts/ca/san-francisco/richmond-rec-center-san-francisco-ca | name: Richmond Rec Center | courts: 4 | indoor | access: public | cost: Free | website: sfrecpark.org/Facilities/Facility/Details/Richmond-Rec-Center-105
+7. https://www.pickleballcourts.cc/courts/ca/san-jose/bascom-community-center-san-jose-ca | name: Bascom Community Center | courts: 2 | indoor | access: public | cost: $2.75 for age 50 and over. $5.50 for those age 49 and younger. | website: none
+8. https://www.pickleballcourts.cc/courts/ca/santa-barbara/municipal-tennis-and-pickleball-center-1274768237 | name: Municipal Tennis and Pickleball Center | courts: 12 | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/ca/santa-clarita/canyon-country-community-center-santa-clarita-ca | name: Canyon Country Community Center | courts: 2 | indoor | access: public | cost: $2-$3 | website: none
+10. https://www.pickleballcourts.cc/courts/ca/santa-clarita/newhall-community-center-santa-clarita-ca | name: Newhall Community Center | courts: 2 | indoor | access: public | cost: $2/session seniors 55 plus. $3/session non-seniors. | website: www.facebook.com/groups/1624734857818374
+11. https://www.pickleballcourts.cc/courts/ca/stockton/stribley-community-center-stockton-ca | name: Stribley Community Center | courts: 2 | indoor | access: public | cost: $10 a month / $25 a year | website: none
+12. https://www.pickleballcourts.cc/courts/ca/sunnyvale/sunnyvale-community-center-sunnyvale-ca | name: Sunnyvale Community Center | courts: 6 | indoor | access: public | cost: $5.00 A Considerable Discount Is Offered With A $45 Annual Community Center Membership. | website: sunnyvale.ca.gov/community/centers/commcenter.htm
+13. https://www.pickleballcourts.cc/courts/ca/temecula/temecula-community-recreation-center-temecula-ca | name: Temecula Community Recreation Center | courts: 3 | indoor | access: public | cost: none | website: temeculaca.gov/780/Community-Recreation-Center-CRC
+14. https://www.pickleballcourts.cc/courts/ca/torrance/walteria-park-senior-citizens-center-torrance-ca | name: Walteria Park Senior Citizens Center | courts: 6 | outdoor | access: public | cost: 0 | website: none
+15. https://www.pickleballcourts.cc/courts/ca/vacaville/three-oaks-community-center-vacaville-ca | name: Three Oaks Community Center | courts: 4 | outdoor | access: public | cost: None | website: www.vacavillepickleball.com/
+16. https://www.pickleballcourts.cc/courts/ca/victorville/westwind-activity-center-wac-victorville-ca | name: Westwind Activity Center (wac) | courts: 2 | indoor | access: public | cost: $3.00 per night | website: none
+17. https://www.pickleballcourts.cc/courts/ca/west-covina/cameron-community-center-west-covina-ca | name: Cameron Community Center | courts: 3 | indoor | access: public | cost: $2 | website: none
+18. https://www.pickleballcourts.cc/courts/co/arvada/apex-center-arvada | name: Apex Center | courts: 6 | indoor | access: public | cost: none | website: apexprd.org/facility/apex-center
+19. https://www.pickleballcourts.cc/courts/co/arvada/apex-recreation-center-arvada-co | name: Apex Recreation Center | courts: 28 | indoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/co/arvada/apex-simms-street-center-arvada-co | name: Apex Simms Street Center | courts: 26 | outdoor | access: public | cost: Free for drop in use | website: none
+21. https://www.pickleballcourts.cc/courts/co/arvada/arvada-church-of-god-arvada-co | name: Arvada Church Of God | courts: 1 | indoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/co/aurora/meadowood-recreation-center-aurora-co | name: Meadowood Recreation Center | courts: 1 | indoor | access: public | cost: $4.50/day Scramble | website: none
+23. https://www.pickleballcourts.cc/courts/co/aurora/moorehead-rec-center-aurora-co | name: Moorehead Rec Center | courts: 3 | indoor | access: public | cost: Silver Sneakers | website: none
+24. https://www.pickleballcourts.cc/courts/co/battlement-mesa/grand-valley-recreation-center-battlement-mesa-co | name: Grand Valley Recreation Center | courts: 4 | both | access: public | cost: 8 | website: pbmprd.colorado.gov/
+25. https://www.pickleballcourts.cc/courts/co/boulder/east-boulder-rec-center-boulder-co | name: East Boulder Rec Center | courts: 2 | outdoor | access: public | cost: Call & Silver Sneakers Ok | website: bouldercolorado.gov/parks-rec/east-boulder-community-center
+26. https://www.pickleballcourts.cc/courts/co/boulder/east-boulder-recreation-center-boulder-co | name: East Boulder Recreation Center | courts: 3 | indoor | access: public | cost: none | website: bouldercolorado.gov/parks-rec/pickleball
+27. https://www.pickleballcourts.cc/courts/co/boulder/north-boulder-rec-center-boulder-co | name: North Boulder Rec Center | courts: 3 | indoor | access: public | cost: Silver Sneakers Offered, Drop- In,seniors $5.75, Adult $7.50 | website: bouldercolorado.gov/parks-rec/south-boulder-recreation-c
+28. https://www.pickleballcourts.cc/courts/co/boulder/north-boulder-recreation-center-boulder-co | name: North Boulder Recreation Center | courts: 7 | both | access: public | cost: none | website: bouldercolorado.gov/parks-rec/pickleball
+29. https://www.pickleballcourts.cc/courts/co/boulder/south-boulder-recreation-center-boulder-co | name: South Boulder Recreation Center | courts: 7 | both | access: public | cost: none | website: bouldercolorado.gov/parks-rec/pickleball
+30. https://www.pickleballcourts.cc/courts/co/centennial/goodson-recreation-center-centennial-co | name: Goodson Recreation Center | courts: 3 | indoor | access: public | cost: Youth $5.25 (resident $4), Adult $7.25 (resident $5.25), Senior 65+ $5.50 (resident $4.25) | website: www.sspr.org/Facilities/Recreation-Centers/Goodson-Rec-Ce
+31. https://www.pickleballcourts.cc/courts/co/denver/aztlan-recreation-center-264712 | name: Aztlan Recreation Center | courts: 1 | indoor | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/co/denver/central-park-recreation-center | name: Central Park Recreation Center | courts: 8 | both | access: public | cost: $5 drop-in | website: none
+33. https://www.pickleballcourts.cc/courts/co/denver/central-park-recreation-center-264712 | name: Central Park Recreation Center | courts: 3 | indoor | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/co/denver/cook-park-recreation-center-264712 | name: Cook Park Recreation Center | courts: none | both | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/co/denver/glenarm-recreation-center-264712 | name: Glenarm Recreation Center | courts: none | indoor | access: public | cost: none | website: none

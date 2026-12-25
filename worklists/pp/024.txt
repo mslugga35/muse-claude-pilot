@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/tx/lubbock/davis-park-lubbock-tx
-2. https://www.pickleballcourts.cc/courts/tx/lubbock/urbanovsky-park-lubbock-tx
-3. https://www.pickleballcourts.cc/courts/tx/mcallen%2C-/mcallen-sports-park-pavilion-mcallen-tx
-4. https://www.pickleballcourts.cc/courts/tx/mckinney/finch-park-mckinney-tx
-5. https://www.pickleballcourts.cc/courts/tx/rockwall/the-park-at-hickory-ridge-rockwall-tx
-6. https://www.pickleballcourts.cc/courts/tx/san-angelo/meadowcreek-park-san-angelo-tx
-7. https://www.pickleballcourts.cc/courts/uk/norwich/uea-sports-park-norwich
-8. https://www.pickleballcourts.cc/courts/ut/bluffdale/independence-park-bluffdale-ut
-9. https://www.pickleballcourts.cc/courts/ut/roy/roy-municipal-park-roy-ut
-10. https://www.pickleballcourts.cc/courts/ut/salt-lake-city/11th-ave-park-salt-lake-city-ut
-11. https://www.pickleballcourts.cc/courts/ut/salt-lake-city/liberty-park-salt-lake
-12. https://www.pickleballcourts.cc/courts/ut/west-valley-city/centennial-park-west-valley-city-ut
-13. https://www.pickleballcourts.cc/courts/va/alexandria/martin-luther-king-jr-park-alexandria-va
-14. https://www.pickleballcourts.cc/courts/va/alexandria/powhatan-park-alexandria-va
-15. https://www.pickleballcourts.cc/courts/va/chesapeake/greenbrier-sports-park-chesapeake-va
-16. https://www.pickleballcourts.cc/courts/va/colonial-beach/torrey-smith-park-colonial-beach-va
-17. https://www.pickleballcourts.cc/courts/va/glen-allen/pouncey-tract-park-glen-allen-va
-18. https://www.pickleballcourts.cc/courts/va/nassawadox/randy-custis-memorial-park-nassawadox-va
-19. https://www.pickleballcourts.cc/courts/va/norfolk/berkley-park-norfolk-va
-20. https://www.pickleballcourts.cc/courts/va/richmond/powhatan-hill-park-richmond-va
-21. https://www.pickleballcourts.cc/courts/va/virginia-beach/larks-down-park-virginia-beach-va
-22. https://www.pickleballcourts.cc/courts/va/virginia-beach/little-island-park-virginia-beach-va
-23. https://www.pickleballcourts.cc/courts/va/virginia-beach/red-wing-park-virginia-beach-va
-24. https://www.pickleballcourts.cc/courts/va/virginia-beach/woodstock-park-virginia-beach-va
-25. https://www.pickleballcourts.cc/courts/vt/colchester/heritage-park-colchester-vt
-26. https://www.pickleballcourts.cc/courts/vt/springfield/riverside-recreation-park-courts-springfield-vt
-27. https://www.pickleballcourts.cc/courts/vt/waterbury/anderson-field-waterbury-vt
-28. https://www.pickleballcourts.cc/courts/wa/bellevue/bellevue-downtown-park
-29. https://www.pickleballcourts.cc/courts/wa/bellevue/zumdeick-park-bellevue-wa
-30. https://www.pickleballcourts.cc/courts/wa/east-wenatchee/kirby-billingsley-hydro-park-east-wenatchee-wa
-31. https://www.pickleballcourts.cc/courts/wa/ellensburg/mountain-view-park-ellensburg-wa
-32. https://www.pickleballcourts.cc/courts/wa/everett/forest-park-everett-wa
-33. https://www.pickleballcourts.cc/courts/wa/everett/garfield-park-everett-wa
-34. https://www.pickleballcourts.cc/courts/wa/everett/howarth-park-everett-wa
-35. https://www.pickleballcourts.cc/courts/wa/federal-way/mirror-lake-sw-312-sports-courts-federal-way-wa
+1. https://www.pickleballcourts.cc/courts/tx/lubbock/davis-park-lubbock-tx | name: Davis Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+2. https://www.pickleballcourts.cc/courts/tx/lubbock/urbanovsky-park-lubbock-tx | name: Urbanovsky Park | courts: 6 | outdoor | access: public | cost: 0 | website: none
+3. https://www.pickleballcourts.cc/courts/tx/mcallen%2C-/mcallen-sports-park-pavilion-mcallen-tx | name: McAllen Sports Park Pavilion | courts: 6 | none | access: public | cost: $1.00 | website: none
+4. https://www.pickleballcourts.cc/courts/tx/mckinney/finch-park-mckinney-tx | name: Finch Park | courts: 8 | outdoor | access: public | cost: Free | website: www.facebook.com/groups/503279744169582/
+5. https://www.pickleballcourts.cc/courts/tx/rockwall/the-park-at-hickory-ridge-rockwall-tx | name: The Park At Hickory Ridge | courts: 3 | none | access: public | cost: Free | website: none
+6. https://www.pickleballcourts.cc/courts/tx/san-angelo/meadowcreek-park-san-angelo-tx | name: Meadowcreek Park | courts: 1 | outdoor | access: public | cost: None | website: none
+7. https://www.pickleballcourts.cc/courts/uk/norwich/uea-sports-park-norwich | name: UEA Sports Park | courts: 12 | indoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/ut/bluffdale/independence-park-bluffdale-ut | name: Independence Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+9. https://www.pickleballcourts.cc/courts/ut/roy/roy-municipal-park-roy-ut | name: Roy Municipal Park | courts: 2 | outdoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/ut/salt-lake-city/11th-ave-park-salt-lake-city-ut | name: 11th Ave Park | courts: 6 | outdoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/ut/salt-lake-city/liberty-park-salt-lake | name: Liberty Park Pickleball | courts: 8 | outdoor | access: public | cost: none | website: www.libertyhillstennis.com/
+12. https://www.pickleballcourts.cc/courts/ut/west-valley-city/centennial-park-west-valley-city-ut | name: centennial park | courts: 12 | outdoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/va/alexandria/martin-luther-king-jr-park-alexandria-va | name: Martin Luther King, Jr. Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+14. https://www.pickleballcourts.cc/courts/va/alexandria/powhatan-park-alexandria-va | name: Powhatan Park | courts: 1 | none | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/va/chesapeake/greenbrier-sports-park-chesapeake-va | name: Greenbrier Sports Park | courts: 5 | none | access: public | cost: none | website: www.cityofchesapeake.net/government/city-departments/dep
+16. https://www.pickleballcourts.cc/courts/va/colonial-beach/torrey-smith-park-colonial-beach-va | name: Torrey Smith Park | courts: 2 | none | access: public | cost: free | website: none
+17. https://www.pickleballcourts.cc/courts/va/glen-allen/pouncey-tract-park-glen-allen-va | name: Pouncey Tract Park | courts: 12 | outdoor | access: public | cost: $0 | website: www.facebook.com/groups/390898654655805
+18. https://www.pickleballcourts.cc/courts/va/nassawadox/randy-custis-memorial-park-nassawadox-va | name: Randy Custis Memorial Park | courts: 6 | outdoor | access: public | cost: donations accpeted | website: none
+19. https://www.pickleballcourts.cc/courts/va/norfolk/berkley-park-norfolk-va | name: Berkley Park | courts: 3 | none | access: public | cost: no fee | website: none
+20. https://www.pickleballcourts.cc/courts/va/richmond/powhatan-hill-park-richmond-va | name: Powhatan Hill Park | courts: 2 | none | access: public | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/va/virginia-beach/larks-down-park-virginia-beach-va | name: Larks Down Park | courts: 3 | outdoor | access: public | cost: Free | website: none
+22. https://www.pickleballcourts.cc/courts/va/virginia-beach/little-island-park-virginia-beach-va | name: Little Island Park | courts: 3 | none | access: public | cost: no fee | website: www.vbgov.com/government/departments/parks-recreation/pa
+23. https://www.pickleballcourts.cc/courts/va/virginia-beach/red-wing-park-virginia-beach-va | name: Red Wing Park | courts: 3 | none | access: public | cost: no fee | website: www.vbgov.com/government/departments/parks-recreation/pa
+24. https://www.pickleballcourts.cc/courts/va/virginia-beach/woodstock-park-virginia-beach-va | name: Woodstock Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+25. https://www.pickleballcourts.cc/courts/vt/colchester/heritage-park-colchester-vt | name: Heritage Park | courts: 1 | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/vt/springfield/riverside-recreation-park-courts-springfield-vt | name: Riverside Recreation Park courts | courts: 4 | none | access: public | cost: free | website: none
+27. https://www.pickleballcourts.cc/courts/vt/waterbury/anderson-field-waterbury-vt | name: Anderson Field | courts: 1 | outdoor | access: public | cost: Free | website: none
+28. https://www.pickleballcourts.cc/courts/wa/bellevue/bellevue-downtown-park | name: Bellevue Downtown Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/wa/bellevue/zumdeick-park-bellevue-wa | name: Zumdeick Park | courts: 1 | outdoor | access: none | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/wa/east-wenatchee/kirby-billingsley-hydro-park-east-wenatchee-wa | name: Kirby Billingsley Hydro Park | courts: 2 | none | access: public | cost: 0 | website: none
+31. https://www.pickleballcourts.cc/courts/wa/ellensburg/mountain-view-park-ellensburg-wa | name: Mountain View Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+32. https://www.pickleballcourts.cc/courts/wa/everett/forest-park-everett-wa | name: Forest Park | courts: 4 | outdoor | access: public | cost: 0 | website: www.facebook.com/groups/593613554939293
+33. https://www.pickleballcourts.cc/courts/wa/everett/garfield-park-everett-wa | name: Garfield Park | courts: 1 | outdoor | access: public | cost: none | website: www.ci.everett.wa.us/default.aspx
+34. https://www.pickleballcourts.cc/courts/wa/everett/howarth-park-everett-wa | name: Howarth Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+35. https://www.pickleballcourts.cc/courts/wa/federal-way/mirror-lake-sw-312-sports-courts-federal-way-wa | name: Mirror Lake (sw 312 Sports Courts) | courts: 1 | outdoor | access: public | cost: Free | website: none

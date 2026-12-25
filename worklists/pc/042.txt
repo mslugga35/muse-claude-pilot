@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ga/columbus/maple-ridge-columbus-ga
-2. https://www.pickleballcourts.cc/courts/ga/macon/lake-tobesofkee-macon-ga
-3. https://www.pickleballcourts.cc/courts/ga/macon/south-bibb-recreation-complex-macon-ga
-4. https://www.pickleballcourts.cc/courts/ga/savannah/jewish-educational-alliance-savannah-ga
-5. https://www.pickleballcourts.cc/courts/hi/honolulu/palama-settlement-honolulu-hi
-6. https://www.pickleballcourts.cc/courts/hi/honolulu/waikiki-natatorium-honolulu-hi
-7. https://www.pickleballcourts.cc/courts/hk/tsuen-wan/hkpea-tsuen-wan
-8. https://www.pickleballcourts.cc/courts/id/boise/t3-sports-boise-id
-9. https://www.pickleballcourts.cc/courts/id/meridian/gem-prep-meridian-north-meridian-id
-10. https://www.pickleballcourts.cc/courts/il/aurora/rush-copley-healthplex-aurora-il
-11. https://www.pickleballcourts.cc/courts/il/chicago/rainbow-beach-chicago-il
-12. https://www.pickleballcourts.cc/courts/il/normal/the-picklr-4731045143
-13. https://www.pickleballcourts.cc/courts/il/rockford/uw-health-sports-factory-rockford-il
-14. https://www.pickleballcourts.cc/courts/il/stockton/stockton-cusd-206-stockton-il
-15. https://www.pickleballcourts.cc/courts/in/carmel/avian-glen-carmel-in
-16. https://www.pickleballcourts.cc/courts/in/evansville/the-cathedral-evansville-in
-17. https://www.pickleballcourts.cc/courts/in/indianapolis/sportzone-indy-indianapolis-in
-18. https://www.pickleballcourts.cc/courts/in/indianapolis/the-retreat-northwest-indianapolis-in
-19. https://www.pickleballcourts.cc/courts/in/lafayette/ywca-greater-lafayette-lafayette-in
-20. https://www.pickleballcourts.cc/courts/in/noblesville/the-picklr-noblesville-12580076246
-21. https://www.pickleballcourts.cc/courts/in/syracuse/wawasee-airport-syracuse-in
-22. https://www.pickleballcourts.cc/courts/in/syracuse/wellington-cottage-syracuse-in
-23. https://www.pickleballcourts.cc/courts/ks/overland-park/serv-1383097022
-24. https://www.pickleballcourts.cc/courts/ks/wichita/pickball-4-paws-wichita-ks
-25. https://www.pickleballcourts.cc/courts/ky/henderson-/the-bridges-henderson-ky
-26. https://www.pickleballcourts.cc/courts/ky/lexington/quail-run-townhouses-lexington-ky
-27. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-antioch-blvd-baton-rouge-la
-28. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-riverbend-baton-rouge-la
-29. https://www.pickleballcourts.cc/courts/la/baton-rouge/the-legacy-baton-rouge-la
-30. https://www.pickleballcourts.cc/courts/la/leesville/timber-ridge-apartment-homes-leesville-la
-31. https://www.pickleballcourts.cc/courts/la/new-orleans-/hilton-new-orleans-riverside-new-orleans-la
-32. https://www.pickleballcourts.cc/courts/la/shreveport/the-training-ground-of-nwla-shreveport-la
-33. https://www.pickleballcourts.cc/courts/ma/boston/bosse-sports-boston-ma
-34. https://www.pickleballcourts.cc/courts/ma/jamaica-plain-boston/john-murphy-square-jamaica-plain-boston-ma
-35. https://www.pickleballcourts.cc/courts/ma/lowell/umass-lowell-lowell-ma
+1. https://www.pickleballcourts.cc/courts/ga/columbus/maple-ridge-columbus-ga | name: Maple Ridge | courts: 2 | outdoor | access: private | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/ga/macon/lake-tobesofkee-macon-ga | name: Lake Tobesofkee | courts: 4 | outdoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/ga/macon/south-bibb-recreation-complex-macon-ga | name: South Bibb Recreation Complex | courts: 8 | none | access: public | cost: $2 | website: www.facebook.com/SouthBibbRec/
+4. https://www.pickleballcourts.cc/courts/ga/savannah/jewish-educational-alliance-savannah-ga | name: Jewish Educational Alliance | courts: 2 | indoor | access: none | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/hi/honolulu/palama-settlement-honolulu-hi | name: Palama Settlement | courts: 7 | outdoor | access: public | cost: 0 | website: none
+6. https://www.pickleballcourts.cc/courts/hi/honolulu/waikiki-natatorium-honolulu-hi | name: Waikiki Natatorium | courts: 2 | outdoor | access: public | cost: No Fee | website: none
+7. https://www.pickleballcourts.cc/courts/hk/tsuen-wan/hkpea-tsuen-wan | name: HKPEA | courts: 3 | outdoor | access: private | cost: Free | website: none
+8. https://www.pickleballcourts.cc/courts/id/boise/t3-sports-boise-id | name: T3 Sports | courts: 3 | indoor | access: none | cost: $5 drop in | website: none
+9. https://www.pickleballcourts.cc/courts/id/meridian/gem-prep-meridian-north-meridian-id | name: GEM Prep Meridian North | courts: none | none | access: private | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/il/aurora/rush-copley-healthplex-aurora-il | name: Rush Copley Healthplex | courts: 3 | indoor | access: public | cost: $8.00 For Non-members. | website: none
+11. https://www.pickleballcourts.cc/courts/il/chicago/rainbow-beach-chicago-il | name: Rainbow Beach | courts: 3 | outdoor | access: public | cost: unknown | website: none
+12. https://www.pickleballcourts.cc/courts/il/normal/the-picklr-4731045143 | name: The Picklr | courts: none | outdoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/il/rockford/uw-health-sports-factory-rockford-il | name: UW Health Sports Factory | courts: 12 | indoor | access: public | cost: $5.00 | website: www.uwhealthsportsfactory.com/
+14. https://www.pickleballcourts.cc/courts/il/stockton/stockton-cusd-206-stockton-il | name: Stockton CUSD 206 | courts: 2 | none | access: private | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/in/carmel/avian-glen-carmel-in | name: Avian Glen | courts: 4 | none | access: private | cost: none | website: www.avianglenhoa.com/
+16. https://www.pickleballcourts.cc/courts/in/evansville/the-cathedral-evansville-in | name: The Cathedral | courts: 1 | indoor | access: public | cost: Free Must Have Your Own Paddle | website: none
+17. https://www.pickleballcourts.cc/courts/in/indianapolis/sportzone-indy-indianapolis-in | name: SportZone Indy | courts: 4 | indoor | access: public | cost: Members - FREE (Unlimited Play) Non-members - $7 Drop-In play | website: www.szindy.com
+18. https://www.pickleballcourts.cc/courts/in/indianapolis/the-retreat-northwest-indianapolis-in | name: The Retreat Northwest | courts: 3 | both | access: public | cost: Reservations Required. $7 Per Person for 2 hours ($28 per 2 hours for one court) - Balls P | website: none
+19. https://www.pickleballcourts.cc/courts/in/lafayette/ywca-greater-lafayette-lafayette-in | name: Ywca Greater Lafayette | courts: 3 | indoor | access: public | cost: $3/session Or $25/month Unlimited | website: none
+20. https://www.pickleballcourts.cc/courts/in/noblesville/the-picklr-noblesville-12580076246 | name: The Picklr Noblesville | courts: none | outdoor | access: public | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/in/syracuse/wawasee-airport-syracuse-in | name: Wawasee Airport | courts: 1 | outdoor | access: private | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/in/syracuse/wellington-cottage-syracuse-in | name: Wellington Cottage | courts: 1 | outdoor | access: private | cost: Free | website: none
+23. https://www.pickleballcourts.cc/courts/ks/overland-park/serv-1383097022 | name: SERV | courts: none | outdoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/ks/wichita/pickball-4-paws-wichita-ks | name: Pickball 4 Paws | courts: 1 | indoor | access: none | cost: $24 90 minutes | website: www.facebook.com/profile.php
+25. https://www.pickleballcourts.cc/courts/ky/henderson-/the-bridges-henderson-ky | name: The Bridges | courts: 4 | outdoor | access: public | cost: None | website: none
+26. https://www.pickleballcourts.cc/courts/ky/lexington/quail-run-townhouses-lexington-ky | name: Quail Run Townhouses | courts: 1 | none | access: none | cost: 0 | website: none
+27. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-antioch-blvd-baton-rouge-la | name: BREC Antioch Blvd | courts: 6 | both | access: private | cost: none | website: www.brec.org/pickleball
+28. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-riverbend-baton-rouge-la | name: BREC Riverbend | courts: 2 | outdoor | access: public | cost: Free | website: www.brec.org/facility/Riverbend
+29. https://www.pickleballcourts.cc/courts/la/baton-rouge/the-legacy-baton-rouge-la | name: The Legacy | courts: 18 | outdoor | access: public | cost: $5 for guests, free for members | website: www.thelegacybr.com/
+30. https://www.pickleballcourts.cc/courts/la/leesville/timber-ridge-apartment-homes-leesville-la | name: Timber Ridge Apartment Homes | courts: 2 | outdoor | access: private | cost: none | website: www.timber-ridge.com/
+31. https://www.pickleballcourts.cc/courts/la/new-orleans-/hilton-new-orleans-riverside-new-orleans-la | name: Hilton New Orleans Riverside | courts: 4 | indoor | access: public | cost: 15.00 | website: none
+32. https://www.pickleballcourts.cc/courts/la/shreveport/the-training-ground-of-nwla-shreveport-la | name: The Training Ground of NWLA | courts: 2 | indoor | access: private | cost: $5.00 | website: ttgnwla.com/
+33. https://www.pickleballcourts.cc/courts/ma/boston/bosse-sports-boston-ma | name: Bosse Sports | courts: 10 | both | access: public | cost: 40 | website: none
+34. https://www.pickleballcourts.cc/courts/ma/jamaica-plain-boston/john-murphy-square-jamaica-plain-boston-ma | name: John Murphy Square | courts: 4 | outdoor | access: public | cost: None | website: none
+35. https://www.pickleballcourts.cc/courts/ma/lowell/umass-lowell-lowell-ma | name: UMass Lowell | courts: 14 | both | access: none | cost: Membership Fee and affiliated to UMass Lowell | website: www.uml.edu/campusrecreation/

@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/tx/waco/waco-regional-tennis-fitness-waco-tx
-2. https://www.pickleballcourts.cc/courts/tx/webster/chicken-n-pickle-1199472692
-3. https://www.pickleballcourts.cc/courts/tx/westlake/larry-north-fitness-westlake-tx
-4. https://www.pickleballcourts.cc/courts/tx/wichita-falls/bill-bartley-family-ymca-wichita-falls-tx
-5. https://www.pickleballcourts.cc/courts/tx/wichita-falls/downtown-ymca-wichita-falls-tx-wichita-falls-tx
-6. https://www.pickleballcourts.cc/courts/tx/wichita-falls/hamilton-park-tennis-center-wichita-falls
-7. https://www.pickleballcourts.cc/courts/ut/herriman/premier-pickleball-club-12820422385
-8. https://www.pickleballcourts.cc/courts/ut/sandy/club-pickleball-usa-10940765608
-9. https://www.pickleballcourts.cc/courts/ut/syracuse/f5-athletics-syracuse-ut
-10. https://www.pickleballcourts.cc/courts/ut/washington-city/coral-canyon-club-rec-center-washington-city-ut
-11. https://www.pickleballcourts.cc/courts/va/fork-union/carysbrook-gym-fork-union-va
-12. https://www.pickleballcourts.cc/courts/va/goochland-county/goochland-county-parks-rec-central-gym-goochland-county-va
-13. https://www.pickleballcourts.cc/courts/va/newport-news/hr-sportsplex-newport-news-va
-14. https://www.pickleballcourts.cc/courts/va/norfolk/odu-folkes-stevens-tennis-center-norfolk-va
-15. https://www.pickleballcourts.cc/courts/va/richmond/downtown-richmond-ymca-richmond-va
-16. https://www.pickleballcourts.cc/courts/va/richmond/manchester-ymca-richmond-va
-17. https://www.pickleballcourts.cc/courts/va/va-beach/mount-trashmore-family-ymca-va-beach-va
-18. https://www.pickleballcourts.cc/courts/va/virginia-beach/simon-family-jcc-virginia-beach-va
-19. https://www.pickleballcourts.cc/courts/va/warrenton-/academy-hills-park-warrenton-va
-20. https://www.pickleballcourts.cc/courts/va/warrenton/chestnut-forks-tennis-fitness-swim-warrenton-va
-21. https://www.pickleballcourts.cc/courts/wa/bellevue/bellevue-ymca-bellevue-wa
-22. https://www.pickleballcourts.cc/courts/wa/burlington/playtime-pickelball-club-13324477762
-23. https://www.pickleballcourts.cc/courts/wa/everett-mill-creek/24-hour-fitness-everett-mill-creek-wa
-24. https://www.pickleballcourts.cc/courts/wa/liberty-lake/hub-sports-center-liberty-lake-wa
-25. https://www.pickleballcourts.cc/courts/wa/long-beach/lighthouse-tennis-resort-long-beach-wa
+1. https://www.pickleballcourts.cc/courts/tx/waco/waco-regional-tennis-fitness-waco-tx | name: Waco Regional Tennis & Fitness | courts: 8 | outdoor | access: public | cost: $10 Guest Fee | website: www.wacotennis.com
+2. https://www.pickleballcourts.cc/courts/tx/webster/chicken-n-pickle-1199472692 | name: Chicken N Pickle | courts: none | outdoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/tx/westlake/larry-north-fitness-westlake-tx | name: Larry North Fitness | courts: 3 | none | access: public | cost: $10 for Under 60, $5 for 60 & Over , Free for members | website: none
+4. https://www.pickleballcourts.cc/courts/tx/wichita-falls/bill-bartley-family-ymca-wichita-falls-tx | name: Bill Bartley Family YMCA | courts: 3 | indoor | access: none | cost: Must be a YMCA member | website: none
+5. https://www.pickleballcourts.cc/courts/tx/wichita-falls/downtown-ymca-wichita-falls-tx-wichita-falls-tx | name: Downtown YMCA, Wichita Falls, TX | courts: 3 | none | access: public | cost: YMCA Membership Required | website: none
+6. https://www.pickleballcourts.cc/courts/tx/wichita-falls/hamilton-park-tennis-center-wichita-falls | name: Hamilton Park Tennis Center | courts: 4 | outdoor | access: public | cost: 3.00 | website: none
+7. https://www.pickleballcourts.cc/courts/ut/herriman/premier-pickleball-club-12820422385 | name: Premier Pickleball Club | courts: none | outdoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/ut/sandy/club-pickleball-usa-10940765608 | name: Club Pickleball USA | courts: none | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/ut/syracuse/f5-athletics-syracuse-ut | name: F5 Athletics | courts: 6 | indoor | access: public | cost: $24 per court, per hour | website: www.F5athleticsutah.com
+10. https://www.pickleballcourts.cc/courts/ut/washington-city/coral-canyon-club-rec-center-washington-city-ut | name: Coral Canyon Club Rec. Center | courts: 1 | outdoor | access: private | cost: none | website: coralcanyonhoa.com/facility_detail.asp
+11. https://www.pickleballcourts.cc/courts/va/fork-union/carysbrook-gym-fork-union-va | name: Carysbrook Gym | courts: 2 | indoor | access: public | cost: Free | website: www.fluvannacounty.org/parksrec/page/carysbrook-sports-c
+12. https://www.pickleballcourts.cc/courts/va/goochland-county/goochland-county-parks-rec-central-gym-goochland-county-va | name: GOOCHLAND COUNTY PARKS & REC CENTRAL GYM | courts: 3 | indoor | access: public | cost: None | website: none
+13. https://www.pickleballcourts.cc/courts/va/newport-news/hr-sportsplex-newport-news-va | name: HR Sportsplex | courts: 5 | indoor | access: public | cost: $10 a day or $25 monthly | website: hrsportsplex.com
+14. https://www.pickleballcourts.cc/courts/va/norfolk/odu-folkes-stevens-tennis-center-norfolk-va | name: ODU Folkes Stevens Tennis Center | courts: 8 | both | access: private | cost: 15 | website: none
+15. https://www.pickleballcourts.cc/courts/va/richmond/downtown-richmond-ymca-richmond-va | name: Downtown Richmond Ymca | courts: 2 | indoor | access: none | cost: Free For Ymca Members. Only $25.00 Annual Fee For Non-members Then Free Play | website: none
+16. https://www.pickleballcourts.cc/courts/va/richmond/manchester-ymca-richmond-va | name: Manchester Ymca | courts: 2 | indoor | access: private | cost: Free For Members $5.00 Per Session For Community Members | website: none
+17. https://www.pickleballcourts.cc/courts/va/va-beach/mount-trashmore-family-ymca-va-beach-va | name: Mount Trashmore Family YMCA | courts: 2 | indoor | access: none | cost: Must be a member of the YMCA | website: www.ymcashr.org/locations/mt-trashmore-family-ymca
+18. https://www.pickleballcourts.cc/courts/va/virginia-beach/simon-family-jcc-virginia-beach-va | name: Simon Family JCC | courts: 3 | both | access: public | cost: No charge for JCC Members, $5 daily drop-in fee. | website: none
+19. https://www.pickleballcourts.cc/courts/va/warrenton-/academy-hills-park-warrenton-va | name: Academy Hills Park | courts: 1 | outdoor | access: public | cost: Free | website: none
+20. https://www.pickleballcourts.cc/courts/va/warrenton/chestnut-forks-tennis-fitness-swim-warrenton-va | name: Chestnut Forks Tennis, Fitness & Swim | courts: 3 | indoor | access: public | cost: $7 drop-in, $65 unlimited for month | website: none
+21. https://www.pickleballcourts.cc/courts/wa/bellevue/bellevue-ymca-bellevue-wa | name: Bellevue Ymca | courts: 2 | indoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/wa/burlington/playtime-pickelball-club-13324477762 | name: Playtime Pickelball Club | courts: none | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/wa/everett-mill-creek/24-hour-fitness-everett-mill-creek-wa | name: 24 Hour Fitness | courts: 3 | indoor | access: none | cost: none | website: www.24hourfitness.com/gyms/lynnwood-wa/lynnwood-sport
+24. https://www.pickleballcourts.cc/courts/wa/liberty-lake/hub-sports-center-liberty-lake-wa | name: Hub Sports Center | courts: 12 | indoor | access: public | cost: Register in Advance Online $5.50 At the door (if there is space available) $7.00. | website: none
+25. https://www.pickleballcourts.cc/courts/wa/long-beach/lighthouse-tennis-resort-long-beach-wa | name: Lighthouse Tennis Resort | courts: 6 | none | access: public | cost: $5.00 | website: www.lighthouseresort.net

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/co/lakewood/gold-crown-field-house-lakewood-co
-2. https://www.pickleballcourts.cc/courts/co/poncha-springs/chipeta-park-poncha-springs-co
-3. https://www.pickleballcourts.cc/courts/co/pueblo/mineral-palace-park-pueblo-co
-4. https://www.pickleballcourts.cc/courts/co/westminster-/municipal-park-westminster-co
-5. https://www.pickleballcourts.cc/courts/ct/east-hartford/hockanum-park-east-hartford-ct
-6. https://www.pickleballcourts.cc/courts/ct/greenwich/ywca-of-greenwich-greenwich-ct
-7. https://www.pickleballcourts.cc/courts/ct/plantsville/panthorn-park-plantsville-ct
-8. https://www.pickleballcourts.cc/courts/ct/stamford/cummings-park-stamford-ct
-9. https://www.pickleballcourts.cc/courts/ct/west-hartford-/elizabeth-park-west-hartford-ct
-10. https://www.pickleballcourts.cc/courts/ct/west-hartford/buena-vista-courts-west-hartford-ct
-11. https://www.pickleballcourts.cc/courts/ct/west-hartford/walcott-park-west-hartford-ct
-12. https://www.pickleballcourts.cc/courts/de/newark/folk-memorial-park-newark-de
-13. https://www.pickleballcourts.cc/courts/de/newark/glasgow-park-newark-de
-14. https://www.pickleballcourts.cc/courts/de/newark/hidden-valley-park-newark-de
-15. https://www.pickleballcourts.cc/courts/de/newark/kells-park-newark-de
-16. https://www.pickleballcourts.cc/courts/fl/altamonte-springs/eastmonte-park
-17. https://www.pickleballcourts.cc/courts/fl/altamonte-springs/eastmonte-park1
-18. https://www.pickleballcourts.cc/courts/fl/altamonte-springs/westmonte-park
-19. https://www.pickleballcourts.cc/courts/fl/apollo-beach/apollo-beach-park
-20. https://www.pickleballcourts.cc/courts/fl/arcadia/storybook-park
-21. https://www.pickleballcourts.cc/courts/fl/ave-maria/ave-maria-north-park
-22. https://www.pickleballcourts.cc/courts/fl/aventura/founders-park-south
-23. https://www.pickleballcourts.cc/courts/fl/avon-park/twin-lakes-at-avon-park-55-community
-24. https://www.pickleballcourts.cc/courts/fl/belle-isle/warren-park
-25. https://www.pickleballcourts.cc/courts/fl/big-pine-key/big-pine-key-park
-26. https://www.pickleballcourts.cc/courts/fl/big-pine-key/blue-heron-community-park
-27. https://www.pickleballcourts.cc/courts/fl/boca-raton/boca-tierra-park
-28. https://www.pickleballcourts.cc/courts/fl/boca-raton/el-rio-park
-29. https://www.pickleballcourts.cc/courts/fl/boca-raton/hidden-lakes-park
-30. https://www.pickleballcourts.cc/courts/fl/boca-raton/meadows-park
-31. https://www.pickleballcourts.cc/courts/fl/boca-raton/sand-pine-park
-32. https://www.pickleballcourts.cc/courts/fl/boca-raton/south-county-regional-park
-33. https://www.pickleballcourts.cc/courts/fl/boca-raton/southwind-lakes-courts
-34. https://www.pickleballcourts.cc/courts/fl/boca-raton/sugar-sand-park
-35. https://www.pickleballcourts.cc/courts/fl/bonita-springs/citrus-park
+1. https://www.pickleballcourts.cc/courts/co/lakewood/gold-crown-field-house-lakewood-co | name: Gold Crown Field House | courts: 4 | outdoor | access: public | cost: $5.00 drop in | website: none
+2. https://www.pickleballcourts.cc/courts/co/poncha-springs/chipeta-park-poncha-springs-co | name: Chipeta Park | courts: 1 | none | access: public | cost: Free | website: none
+3. https://www.pickleballcourts.cc/courts/co/pueblo/mineral-palace-park-pueblo-co | name: Mineral Palace Park | courts: 8 | outdoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/co/westminster-/municipal-park-westminster-co | name: Municipal Park | courts: 6 | none | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/ct/east-hartford/hockanum-park-east-hartford-ct | name: Hockanum Park | courts: 6 | outdoor | access: public | cost: Free | website: www.easthartfordct.gov/parks-recreation
+6. https://www.pickleballcourts.cc/courts/ct/greenwich/ywca-of-greenwich-greenwich-ct | name: YWCA of Greenwich | courts: 4 | indoor | access: public | cost: have to be a member. free for members | website: none
+7. https://www.pickleballcourts.cc/courts/ct/plantsville/panthorn-park-plantsville-ct | name: Panthorn Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+8. https://www.pickleballcourts.cc/courts/ct/stamford/cummings-park-stamford-ct | name: Cummings Park | courts: 2 | none | access: public | cost: FREE | website: www.pickleballbyadam.com
+9. https://www.pickleballcourts.cc/courts/ct/west-hartford-/elizabeth-park-west-hartford-ct | name: Elizabeth Park | courts: 2 | outdoor | access: public | cost: 0 | website: www.elizabethparkct.org/about-the-conservancy/healthy-li
+10. https://www.pickleballcourts.cc/courts/ct/west-hartford/buena-vista-courts-west-hartford-ct | name: Buena Vista Courts | courts: 6 | outdoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/ct/west-hartford/walcott-park-west-hartford-ct | name: Walcott Park | courts: 6 | outdoor | access: public | cost: FREE | website: none
+12. https://www.pickleballcourts.cc/courts/de/newark/folk-memorial-park-newark-de | name: Folk Memorial Park | courts: 1 | outdoor | access: public | cost: no fee | website: none
+13. https://www.pickleballcourts.cc/courts/de/newark/glasgow-park-newark-de | name: Glasgow Park | courts: 8 | outdoor | access: public | cost: no | website: none
+14. https://www.pickleballcourts.cc/courts/de/newark/hidden-valley-park-newark-de | name: Hidden Valley Park | courts: none | none | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/de/newark/kells-park-newark-de | name: Kells Park | courts: 2 | outdoor | access: public | cost: none | website: newarkde.gov/453/Kells-Park
+16. https://www.pickleballcourts.cc/courts/fl/altamonte-springs/eastmonte-park | name: Eastmonte Park | courts: 2 | outdoor | access: none | cost: none | website: playorlandonorth.com/facilities/details/eastmonte-park
+17. https://www.pickleballcourts.cc/courts/fl/altamonte-springs/eastmonte-park1 | name: Eastmonte Park | courts: 10 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+18. https://www.pickleballcourts.cc/courts/fl/altamonte-springs/westmonte-park | name: Westmonte Park | courts: 3 | outdoor | access: none | cost: none | website: secure.rec1.com/FL/altamonte-springs-fl/catalog
+19. https://www.pickleballcourts.cc/courts/fl/apollo-beach/apollo-beach-park | name: Apollo Beach Park | courts: 4 | outdoor | access: none | cost: none | website: hcfl.gov/locations/apollo-beach-park-and-recreation-center
+20. https://www.pickleballcourts.cc/courts/fl/arcadia/storybook-park | name: Storybook Park | courts: 4 | outdoor | access: none | cost: none | website: arcadia-fl.gov/departments/public-works/parks-division/
+21. https://www.pickleballcourts.cc/courts/fl/ave-maria/ave-maria-north-park | name: Ave Maria North Park | courts: 12 | outdoor | access: none | cost: none | website: avemariamasterassociation.com
+22. https://www.pickleballcourts.cc/courts/fl/aventura/founders-park-south | name: Founders Park South | courts: 5 | outdoor | access: none | cost: none | website: www.Cityofaventura.com
+23. https://www.pickleballcourts.cc/courts/fl/avon-park/twin-lakes-at-avon-park-55-community | name: Twin Lakes at Avon Park 55+ Community | courts: 4 | outdoor | access: none | cost: none | website: twinlakesatavonpark.com/
+24. https://www.pickleballcourts.cc/courts/fl/belle-isle/warren-park | name: Warren Park | courts: 4 | outdoor | access: none | cost: none | website: www.orangecountyfl.net/cultureparks/parks.aspx
+25. https://www.pickleballcourts.cc/courts/fl/big-pine-key/big-pine-key-park | name: Big Pine Key Park | courts: 2 | outdoor | access: none | cost: none | website: www.monroecounty-fl.gov/
+26. https://www.pickleballcourts.cc/courts/fl/big-pine-key/blue-heron-community-park | name: Blue Heron Community Park | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+27. https://www.pickleballcourts.cc/courts/fl/boca-raton/boca-tierra-park | name: Boca Tierra Park | courts: 2 | outdoor | access: none | cost: none | website: www.myboca.us/Facilities/Facility/Details/Boca-Tierra-Park-27
+28. https://www.pickleballcourts.cc/courts/fl/boca-raton/el-rio-park | name: El Rio Park | courts: 4 | outdoor | access: none | cost: none | website: www.myboca.us/Facilities/Facility/Details/Hillsboro-El-Rio-South-126
+29. https://www.pickleballcourts.cc/courts/fl/boca-raton/hidden-lakes-park | name: Hidden Lakes Park | courts: 2 | outdoor | access: none | cost: none | website: www.myboca.us/Facilities/Facility/Details/Hidden-Lakes-Park-34
+30. https://www.pickleballcourts.cc/courts/fl/boca-raton/meadows-park | name: Meadows Park | courts: 2 | outdoor | access: none | cost: none | website: myboca.us/2086/Pickleball
+31. https://www.pickleballcourts.cc/courts/fl/boca-raton/sand-pine-park | name: Sand Pine Park | courts: 2 | outdoor | access: none | cost: none | website: www.myboca.us/facilities/facility/details/sandpinepark-52
+32. https://www.pickleballcourts.cc/courts/fl/boca-raton/south-county-regional-park | name: South County Regional Park | courts: 6 | outdoor | access: none | cost: none | website: discover.pbcgov.org/parks/Locations/Burt-Aaronson.aspx
+33. https://www.pickleballcourts.cc/courts/fl/boca-raton/southwind-lakes-courts | name: Southwind Lakes Courts | courts: 2 | outdoor | access: none | cost: none | website: /go-to-listing
+34. https://www.pickleballcourts.cc/courts/fl/boca-raton/sugar-sand-park | name: Sugar Sand Park | courts: 6 | indoor | access: none | cost: none | website: www.sugarsandpark.org/
+35. https://www.pickleballcourts.cc/courts/fl/bonita-springs/citrus-park | name: Citrus Park | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3

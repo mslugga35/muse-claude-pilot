@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/ky/elizabethtown-/elizabethtown-swim-and-fitness-club-elizabethtown-ky
-2. https://www.pickleballcourts.cc/courts/ky/lexington-/spindletop-hall-county-club-lexington-ky
-3. https://www.pickleballcourts.cc/courts/ky/lexington/c-m-gatton-beaumont-ymca-lexington-ky
-4. https://www.pickleballcourts.cc/courts/ky/lexington/north-lexington-family-ymca-lexington-ky
-5. https://www.pickleballcourts.cc/courts/ky/louisa/no-limit-fitness-louisa-ky
-6. https://www.pickleballcourts.cc/courts/ky/paducah/paducah-athletic-club-paducah-ky
-7. https://www.pickleballcourts.cc/courts/la/alexandria/recreation-center-formerly-boys-girls-club-alexandria-la
-8. https://www.pickleballcourts.cc/courts/la/baton-rouge/ymca-paula-manship-baton-rouge-la
-9. https://www.pickleballcourts.cc/courts/la/new-orleans/joe-w-brown-park-gym-new-orleans-la
-10. https://www.pickleballcourts.cc/courts/la/new-orleans/new-orleans-jcc-new-orleans-la
-11. https://www.pickleballcourts.cc/courts/la/shreveport/southern-hills-tennis-center-shreveport-la
-12. https://www.pickleballcourts.cc/courts/la/shreveport/ymca-of-northwest-louisiana-shreveport-la
-13. https://www.pickleballcourts.cc/courts/ma/brockton/old-colony-ymca-brockton-brockton-ma
-14. https://www.pickleballcourts.cc/courts/ma/concord/hunt-gym-concord-ma
-15. https://www.pickleballcourts.cc/courts/ma/gardner/mount-wachusett-cc-fitness-and-wellness-center-gardner-ma
-16. https://www.pickleballcourts.cc/courts/ma/hyde-park-/boston-pickle-club-hyde-park-ma
-17. https://www.pickleballcourts.cc/courts/ma/lowell/greater-lowell-family-ymca-lowell-ma
-18. https://www.pickleballcourts.cc/courts/ma/manchester/manchester-athletic-club-manchester-ma
-19. https://www.pickleballcourts.cc/courts/ma/newton-center/newton-boston-sports-club-bsc-newton-center-ma
-20. https://www.pickleballcourts.cc/courts/ma/newton/jcc-of-greater-boston-newton-ma
-21. https://www.pickleballcourts.cc/courts/ma/north-andover/willows-racquet-fitness-north-andover-ma
-22. https://www.pickleballcourts.cc/courts/ma/north-andover/willows-tennis-club-north-andover-ma
-23. https://www.pickleballcourts.cc/courts/ma/somerville-/somerville-ymca-somerville-ma
-24. https://www.pickleballcourts.cc/courts/md/baltimore/coppermine-racquet-and-fitness-bare-hills-baltimore-md
-25. https://www.pickleballcourts.cc/courts/md/baltimore/pine-valley-swim-tennis-club-baltimore-md
+1. https://www.pickleballcourts.cc/courts/ky/elizabethtown-/elizabethtown-swim-and-fitness-club-elizabethtown-ky | name: Elizabethtown Swim and Fitness Club | courts: 3 | indoor | access: public | cost: $5 | website: none
+2. https://www.pickleballcourts.cc/courts/ky/lexington-/spindletop-hall-county-club-lexington-ky | name: spindletop hall county club | courts: 6 | outdoor | access: private | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/ky/lexington/c-m-gatton-beaumont-ymca-lexington-ky | name: C.m. Gatton Beaumont Ymca | courts: 4 | indoor | access: none | cost: Requires A Y Membership; Each Location Will Honor Any Y Membership. | website: www.ymcacky.org/
+4. https://www.pickleballcourts.cc/courts/ky/lexington/north-lexington-family-ymca-lexington-ky | name: North Lexington Family Ymca | courts: 2 | indoor | access: none | cost: Requires A Y Membership; Each Location Will Honor Any Y Membership. | website: www.ymcacky.org/
+5. https://www.pickleballcourts.cc/courts/ky/louisa/no-limit-fitness-louisa-ky | name: No Limit Fitness | courts: 2 | indoor | access: public | cost: $5.00 | website: none
+6. https://www.pickleballcourts.cc/courts/ky/paducah/paducah-athletic-club-paducah-ky | name: Paducah Athletic Club | courts: 4 | indoor | access: public | cost: $7.00 for non members | website: none
+7. https://www.pickleballcourts.cc/courts/la/alexandria/recreation-center-formerly-boys-girls-club-alexandria-la | name: Recreation Center (formerly Boys & Girls Club) | courts: 2 | indoor | access: public | cost: None | website: none
+8. https://www.pickleballcourts.cc/courts/la/baton-rouge/ymca-paula-manship-baton-rouge-la | name: YMCA -Paula Manship | courts: 2 | indoor | access: none | cost: $0 for YMCA Members | website: none
+9. https://www.pickleballcourts.cc/courts/la/new-orleans/joe-w-brown-park-gym-new-orleans-la | name: Joe W. Brown Park Gym | courts: 2 | indoor | access: public | cost: No Fee | website: none
+10. https://www.pickleballcourts.cc/courts/la/new-orleans/new-orleans-jcc-new-orleans-la | name: New Orleans JCC | courts: 2 | none | access: private | cost: Membership required | website: none
+11. https://www.pickleballcourts.cc/courts/la/shreveport/southern-hills-tennis-center-shreveport-la | name: Southern Hills Tennis Center | courts: 6 | outdoor | access: public | cost: $5.00 | website: none
+12. https://www.pickleballcourts.cc/courts/la/shreveport/ymca-of-northwest-louisiana-shreveport-la | name: YMCA of Northwest Louisiana | courts: 3 | indoor | access: public | cost: $5.00 guest fee, Free for first time guest. | website: www.ymcanwla.org/
+13. https://www.pickleballcourts.cc/courts/ma/brockton/old-colony-ymca-brockton-brockton-ma | name: Old Colony YMCA - Brockton | courts: 2 | indoor | access: none | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/ma/concord/hunt-gym-concord-ma | name: Hunt Gym | courts: 3 | indoor | access: public | cost: Registration FULL - through Concord Recreation: 978-287-1O50... priority to Concord/Carlis | website: none
+15. https://www.pickleballcourts.cc/courts/ma/gardner/mount-wachusett-cc-fitness-and-wellness-center-gardner-ma | name: Mount Wachusett CC Fitness And Wellness Center | courts: 5 | both | access: public | cost: Free With Mount Membership, $5.00 Non-member For Indoor Courts | website: none
+16. https://www.pickleballcourts.cc/courts/ma/hyde-park-/boston-pickle-club-hyde-park-ma | name: Boston Pickle Club | courts: 7 | none | access: public | cost: $40-44 per hour per court (depending on time of day) | website: none
+17. https://www.pickleballcourts.cc/courts/ma/lowell/greater-lowell-family-ymca-lowell-ma | name: Greater Lowell Family Ymca | courts: 3 | indoor | access: public | cost: Guest Pass Fee Of $5-$10.00 Members Free | website: none
+18. https://www.pickleballcourts.cc/courts/ma/manchester/manchester-athletic-club-manchester-ma | name: Manchester Athletic Club | courts: 16 | both | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/ma/newton-center/newton-boston-sports-club-bsc-newton-center-ma | name: Newton, Boston Sports Club, BSC | courts: 4 | outdoor | access: public | cost: 8.50 non member | website: none
+20. https://www.pickleballcourts.cc/courts/ma/newton/jcc-of-greater-boston-newton-ma | name: JCC of Greater Boston | courts: 2 | none | access: none | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/ma/north-andover/willows-racquet-fitness-north-andover-ma | name: Willows Racquet & Fitness | courts: 4 | indoor | access: public | cost: $8 | website: none
+22. https://www.pickleballcourts.cc/courts/ma/north-andover/willows-tennis-club-north-andover-ma | name: Willows Tennis Club | courts: 2 | none | access: public | cost: $6 | website: willowstennisclub.com
+23. https://www.pickleballcourts.cc/courts/ma/somerville-/somerville-ymca-somerville-ma | name: Somerville YMCA | courts: 1 | indoor | access: private | cost: $14/day or YMCA member | website: none
+24. https://www.pickleballcourts.cc/courts/md/baltimore/coppermine-racquet-and-fitness-bare-hills-baltimore-md | name: Coppermine Racquet and Fitness- Bare Hills | courts: 4 | none | access: public | cost: see website | website: none
+25. https://www.pickleballcourts.cc/courts/md/baltimore/pine-valley-swim-tennis-club-baltimore-md | name: Pine Valley Swim & Tennis Club | courts: 3 | outdoor | access: public | cost: Fee varies for different levels of membership | website: none

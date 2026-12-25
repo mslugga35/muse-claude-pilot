@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/nc/winston-salem/oak-summit-park-winston-salem-nc
-2. https://www.pickleballcourts.cc/courts/nd/fargo/courts-plus-fargo-nd
-3. https://www.pickleballcourts.cc/courts/nd/west-fargo/tintes-park-west-fargo-nd
-4. https://www.pickleballcourts.cc/courts/ne/elkhorn/the-grove-park-elkhorn-ne
-5. https://www.pickleballcourts.cc/courts/ne/omaha/meadow-lane-park-omaha-ne
-6. https://www.pickleballcourts.cc/courts/nh/concord/beaver-meadow-park-concord-nh
-7. https://www.pickleballcourts.cc/courts/nh/concord/rollins-park-concord-nh
-8. https://www.pickleballcourts.cc/courts/nh/manchester/prout-park-manchester-nh
-9. https://www.pickleballcourts.cc/courts/nh/new-durham/new-durham-ball-fields-new-durham-nh
-10. https://www.pickleballcourts.cc/courts/nh/north-hampton/dearborn-park-north-hampton-nh
-11. https://www.pickleballcourts.cc/courts/nh/salem/michele-memorial-park-salem-nh
-12. https://www.pickleballcourts.cc/courts/nj/fair-haven/fair-haven-fields-fair-haven-nj
-13. https://www.pickleballcourts.cc/courts/nj/red-bank/east-side-park-red-bank-nj
-14. https://www.pickleballcourts.cc/courts/nj/tinton-falls/monmouth-county-parks-system-tinton-falls-nj
-15. https://www.pickleballcourts.cc/courts/nj/toms-river/toms-river-bey-lea-park-toms-river
-16. https://www.pickleballcourts.cc/courts/nj/toms-river/toms-river-township-park-toms-river-nj
-17. https://www.pickleballcourts.cc/courts/nm/las-cruces/apodaca-park-las-cruces-nm
-18. https://www.pickleballcourts.cc/courts/nm/las-cruces/sunny-acres-rv-park-las-cruces-nm
-19. https://www.pickleballcourts.cc/courts/nm/los-alamos/myrtle-street-courts-los-alamos-nm
-20. https://www.pickleballcourts.cc/courts/nv/henderson/mission-hills-park-henderson-nv
-21. https://www.pickleballcourts.cc/courts/nv/henderson/siena-heights-trailhead-henderson-nv
-22. https://www.pickleballcourts.cc/courts/nv/las-vegas-/hollywood-regional-park-las-vegas-nv
-23. https://www.pickleballcourts.cc/courts/nv/las-vegas/oak-leaf-park-las-vegas-nv
-24. https://www.pickleballcourts.cc/courts/nv/las-vegas/police-memorial-park-las-vegas-nv
-25. https://www.pickleballcourts.cc/courts/nv/las-vegas/sunset-park
-26. https://www.pickleballcourts.cc/courts/nv/las-vegas/sunset-park-las-vegas
-27. https://www.pickleballcourts.cc/courts/nv/mesquite/hafen-muti-use-courts-mesquite-nv
-28. https://www.pickleballcourts.cc/courts/nv/north-las-vegas-/galaxy-park-north-las-vegas-nv
-29. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/deer-springs-park-north-las-vegas-nv
-30. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/dorrel-park-north-las-vegas-nv
-31. https://www.pickleballcourts.cc/courts/nv/reno/golden-valley-park-reno-nv
-32. https://www.pickleballcourts.cc/courts/nv/reno/mogul-park-reno-nv
-33. https://www.pickleballcourts.cc/courts/nv/sparks/burgess-park-sparks-nv
-34. https://www.pickleballcourts.cc/courts/nv/sparks/burgess-sparks-nv
-35. https://www.pickleballcourts.cc/courts/nv/sparks/oppio-park-sparks-nv
+1. https://www.pickleballcourts.cc/courts/nc/winston-salem/oak-summit-park-winston-salem-nc | name: Oak Summit Park | courts: 6 | outdoor | access: public | cost: None | website: www.facebook.com/groups/winstonsalempickleballclub
+2. https://www.pickleballcourts.cc/courts/nd/fargo/courts-plus-fargo-nd | name: Courts Plus | courts: 5 | none | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/nd/west-fargo/tintes-park-west-fargo-nd | name: Tintes Park | courts: 8 | outdoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/ne/elkhorn/the-grove-park-elkhorn-ne | name: The Grove Park | courts: 4 | none | access: public | cost: Free | website: none
+5. https://www.pickleballcourts.cc/courts/ne/omaha/meadow-lane-park-omaha-ne | name: Meadow Lane Park | courts: 4 | outdoor | access: public | cost: 0 | website: pbne.pickleball.plus
+6. https://www.pickleballcourts.cc/courts/nh/concord/beaver-meadow-park-concord-nh | name: Beaver Meadow Park | courts: 6 | outdoor | access: public | cost: free | website: none
+7. https://www.pickleballcourts.cc/courts/nh/concord/rollins-park-concord-nh | name: Rollins Park | courts: 2 | outdoor | access: public | cost: Free | website: www.concordnh.gov/facilities/facility/details/Rollins-Pa
+8. https://www.pickleballcourts.cc/courts/nh/manchester/prout-park-manchester-nh | name: PROUT PARK | courts: 6 | none | access: public | cost: FREE | website: none
+9. https://www.pickleballcourts.cc/courts/nh/new-durham/new-durham-ball-fields-new-durham-nh | name: New Durham Ball Fields | courts: 1 | outdoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/nh/north-hampton/dearborn-park-north-hampton-nh | name: Dearborn Park | courts: 4 | outdoor | access: public | cost: None | website: none
+11. https://www.pickleballcourts.cc/courts/nh/salem/michele-memorial-park-salem-nh | name: Michele Memorial Park | courts: 4 | outdoor | access: public | cost: $0 | website: none
+12. https://www.pickleballcourts.cc/courts/nj/fair-haven/fair-haven-fields-fair-haven-nj | name: Fair Haven Fields | courts: 4 | outdoor | access: public | cost: 0 | website: none
+13. https://www.pickleballcourts.cc/courts/nj/red-bank/east-side-park-red-bank-nj | name: East Side Park | courts: 2 | outdoor | access: public | cost: No Fee | website: none
+14. https://www.pickleballcourts.cc/courts/nj/tinton-falls/monmouth-county-parks-system-tinton-falls-nj | name: Monmouth County Parks System | courts: 5 | both | access: public | cost: $5.00 Per Day for indoor play. Drop Ins Welcome. | website: none
+15. https://www.pickleballcourts.cc/courts/nj/toms-river/toms-river-bey-lea-park-toms-river | name: Toms River Bey Lea Park | courts: 6 | outdoor | access: public | cost: FREE | website: www.facebook.com/groups/2022686981328317/
+16. https://www.pickleballcourts.cc/courts/nj/toms-river/toms-river-township-park-toms-river-nj | name: Toms River Township Park | courts: 3 | outdoor | access: public | cost: Free | website: tomsrivertownship.com/index.php/recreation
+17. https://www.pickleballcourts.cc/courts/nm/las-cruces/apodaca-park-las-cruces-nm | name: Apodaca Park | courts: 8 | outdoor | access: public | cost: Free | website: none
+18. https://www.pickleballcourts.cc/courts/nm/las-cruces/sunny-acres-rv-park-las-cruces-nm | name: Sunny Acres RV Park | courts: 1 | outdoor | access: none | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/nm/los-alamos/myrtle-street-courts-los-alamos-nm | name: Myrtle Street Courts | courts: 2 | outdoor | access: public | cost: 0 | website: rb.gy/jpywds
+20. https://www.pickleballcourts.cc/courts/nv/henderson/mission-hills-park-henderson-nv | name: Mission Hills Park | courts: 8 | outdoor | access: public | cost: No Fee | website: none
+21. https://www.pickleballcourts.cc/courts/nv/henderson/siena-heights-trailhead-henderson-nv | name: Siena Heights Trailhead | courts: 3 | indoor | access: public | cost: No Fee | website: none
+22. https://www.pickleballcourts.cc/courts/nv/las-vegas-/hollywood-regional-park-las-vegas-nv | name: Hollywood Regional Park | courts: 8 | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/nv/las-vegas/oak-leaf-park-las-vegas-nv | name: Oak Leaf Park | courts: 4 | outdoor | access: public | cost: free | website: none
+24. https://www.pickleballcourts.cc/courts/nv/las-vegas/police-memorial-park-las-vegas-nv | name: Police Memorial Park | courts: 4 | outdoor | access: public | cost: None | website: none
+25. https://www.pickleballcourts.cc/courts/nv/las-vegas/sunset-park | name: Sunset Park | courts: 12 | outdoor | access: public | cost: Free | website: none
+26. https://www.pickleballcourts.cc/courts/nv/las-vegas/sunset-park-las-vegas | name: Sunset Park Pickleball Courts | courts: 12 | outdoor | access: public | cost: none | website: www.clarkcountynv.gov/government/departments/parks___recreation/services/area_rese
+27. https://www.pickleballcourts.cc/courts/nv/mesquite/hafen-muti-use-courts-mesquite-nv | name: Hafen Muti-Use Courts | courts: 4 | outdoor | access: public | cost: N/A | website: none
+28. https://www.pickleballcourts.cc/courts/nv/north-las-vegas-/galaxy-park-north-las-vegas-nv | name: Galaxy Park | courts: 2 | outdoor | access: private | cost: free | website: none
+29. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/deer-springs-park-north-las-vegas-nv | name: Deer Springs Park | courts: 2 | outdoor | access: public | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/dorrel-park-north-las-vegas-nv | name: Dorrel Park | courts: 1 | outdoor | access: public | cost: Free | website: none
+31. https://www.pickleballcourts.cc/courts/nv/reno/golden-valley-park-reno-nv | name: Golden Valley Park | courts: 2 | none | access: public | cost: None | website: none
+32. https://www.pickleballcourts.cc/courts/nv/reno/mogul-park-reno-nv | name: Mogul Park | courts: 2 | none | access: public | cost: None | website: none
+33. https://www.pickleballcourts.cc/courts/nv/sparks/burgess-park-sparks-nv | name: Burgess Park | courts: 6 | outdoor | access: public | cost: None | website: none
+34. https://www.pickleballcourts.cc/courts/nv/sparks/burgess-sparks-nv | name: Burgess | courts: 2 | outdoor | access: public | cost: N/A | website: none
+35. https://www.pickleballcourts.cc/courts/nv/sparks/oppio-park-sparks-nv | name: Oppio Park | courts: 4 | none | access: public | cost: 0 | website: none

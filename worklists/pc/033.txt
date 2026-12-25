@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/tx/dallas/the-sandy-pickle-249916
-2. https://www.pickleballcourts.cc/courts/tx/denton/north-point-pickleball-denton-tx
-3. https://www.pickleballcourts.cc/courts/tx/denton/the-vista-at-rayzor-ranch-denton-tx
-4. https://www.pickleballcourts.cc/courts/tx/houston/pickleball-social-houston-tx
-5. https://www.pickleballcourts.cc/courts/tx/katy/pickle-point-katy-1395323318
-6. https://www.pickleballcourts.cc/courts/tx/league-city/countryside-park-league-city-tx
-7. https://www.pickleballcourts.cc/courts/tx/liberty-hill/regency-at-santa-rita-ranch-liberty-hill-tx
-8. https://www.pickleballcourts.cc/courts/tx/little-elm/savannah-tennis-courts-little-elm-tx
-9. https://www.pickleballcourts.cc/courts/tx/lubbock/lhs-tennis-courts-lubbock-tx
-10. https://www.pickleballcourts.cc/courts/tx/midlothian-/pickleball-paradise-tx-midlothian-tx
-11. https://www.pickleballcourts.cc/courts/tx/montgomery/pickleball-hideout-montgomery-tx
-12. https://www.pickleballcourts.cc/courts/tx/pflugerville/pickleland-232856
-13. https://www.pickleballcourts.cc/courts/tx/plano/kingdom-pickleball-plano-tx
-14. https://www.pickleballcourts.cc/courts/tx/waco/mclean-tennis-courts-waco-tx
-15. https://www.pickleballcourts.cc/courts/tx/wichita-falls/the-pickleball-hanger-wichita-falls-tx
-16. https://www.pickleballcourts.cc/courts/ut/panguitch-/panguitch-pickleball-courts-panguitch-ut
-17. https://www.pickleballcourts.cc/courts/va/alexandria-/eugene-simpson-stadium-park-tennis-courts-alexandria-va
-18. https://www.pickleballcourts.cc/courts/va/reston/colts-neck-pickleball-courts-79388720
-19. https://www.pickleballcourts.cc/courts/va/warrenton/dsr-pickleball-warrenton-va
-20. https://www.pickleballcourts.cc/courts/vt/barre-/town-of-barre-recreation-department-6-outdoor-dedicated-courts-barre-vt
-21. https://www.pickleballcourts.cc/courts/wa/seattle/green-lake-pickleball-courts-seattle-seattle-wa
-22. https://www.pickleballcourts.cc/courts/wa/seattle/pickle-at-the-palms-1413560636
-23. https://www.pickleballcourts.cc/courts/wa/seattle/pickleball-station-seattle
-24. https://www.pickleballcourts.cc/courts/wa/spokane-valley/pickleball-on-broadway-spokane-valley-wa
-25. https://www.pickleballcourts.cc/courts/wi/cedarburg/herman-zeunert-park-tennis-pickleball-courts-cedarburg-wi
-26. https://www.pickleballcourts.cc/courts/wi/hayward/fiddler-s-creek-golf-range-hayward-wi
-27. https://www.pickleballcourts.cc/courts/wi/madison/pickle-pro-courts-madison-wi
-28. https://www.pickleballcourts.cc/courts/wi/milwaukee/riverwalk-commons-pickleball-courts-milwaukee-wi
-29. https://www.pickleballcourts.cc/courts/wv/bridgeport/bridgeport-pickleball-courts-bridgeport-wv
-30. https://www.pickleballcourts.cc/courts/wv/wheeling/pat-s-pickleball-courts-wheeling-wv
-31. https://www.pickleballcourts.cc/courts/ab/red-deer/ecole-la-prairie-red-deer
-32. https://www.pickleballcourts.cc/courts/ak/anchorage/bonnie-cusack-memorial-outdoor-hockey-rinks-anchorage-ak
-33. https://www.pickleballcourts.cc/courts/al/birmingham-/city-walk-birmingham
-34. https://www.pickleballcourts.cc/courts/al/birmingham/city-walk-birmingham-birmingham-al
-35. https://www.pickleballcourts.cc/courts/al/huntsville/sandra-moon-community-complex-huntsville-al
+1. https://www.pickleballcourts.cc/courts/tx/dallas/the-sandy-pickle-249916 | name: The Sandy Pickle | courts: 6 | both | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/tx/denton/north-point-pickleball-denton-tx | name: North Point Pickleball | courts: 4 | indoor | access: public | cost: $5 | website: none
+3. https://www.pickleballcourts.cc/courts/tx/denton/the-vista-at-rayzor-ranch-denton-tx | name: The Vista at Rayzor Ranch | courts: 1 | indoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/tx/houston/pickleball-social-houston-tx | name: Pickleball Social | courts: 13 | both | access: public | cost: $50 indoor. $40 outdoor. $10 Open Play | website: none
+5. https://www.pickleballcourts.cc/courts/tx/katy/pickle-point-katy-1395323318 | name: Pickle Point Katy | courts: none | outdoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/tx/league-city/countryside-park-league-city-tx | name: countryside park | courts: 2 | none | access: public | cost: free | website: none
+7. https://www.pickleballcourts.cc/courts/tx/liberty-hill/regency-at-santa-rita-ranch-liberty-hill-tx | name: Regency at Santa Rita Ranch | courts: 6 | none | access: none | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/tx/little-elm/savannah-tennis-courts-little-elm-tx | name: Savannah Tennis Courts | courts: 4 | outdoor | access: private | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/tx/lubbock/lhs-tennis-courts-lubbock-tx | name: LHS Tennis Courts | courts: 24 | outdoor | access: private | cost: Based on tournament listing | website: none
+10. https://www.pickleballcourts.cc/courts/tx/midlothian-/pickleball-paradise-tx-midlothian-tx | name: Pickleball Paradise TX | courts: 4 | outdoor | access: private | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/tx/montgomery/pickleball-hideout-montgomery-tx | name: Pickleball Hideout | courts: 6 | indoor | access: public | cost: https://pickleballhideout.com/memberships/ | website: none
+12. https://www.pickleballcourts.cc/courts/tx/pflugerville/pickleland-232856 | name: Pickleland | courts: 9 | indoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/tx/plano/kingdom-pickleball-plano-tx | name: Kingdom Pickleball | courts: 2 | indoor | access: private | cost: $20.00 per court per hour | website: none
+14. https://www.pickleballcourts.cc/courts/tx/waco/mclean-tennis-courts-waco-tx | name: McLean Tennis Courts | courts: 4 | outdoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/tx/wichita-falls/the-pickleball-hanger-wichita-falls-tx | name: The Pickleball Hanger | courts: 4 | both | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/ut/panguitch-/panguitch-pickleball-courts-panguitch-ut | name: Panguitch Pickleball Courts | courts: 3 | outdoor | access: public | cost: Free | website: none
+17. https://www.pickleballcourts.cc/courts/va/alexandria-/eugene-simpson-stadium-park-tennis-courts-alexandria-va | name: Eugene Simpson Stadium Park Tennis Courts | courts: 4 | none | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/va/reston/colts-neck-pickleball-courts-79388720 | name: Colts Neck Pickleball Courts | courts: none | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/va/warrenton/dsr-pickleball-warrenton-va | name: DSR Pickleball | courts: 2 | indoor | access: public | cost: none | website: www.dynamixvolleyball.com
+20. https://www.pickleballcourts.cc/courts/vt/barre-/town-of-barre-recreation-department-6-outdoor-dedicated-courts-barre-vt | name: Town of Barre Recreation Department - 6 outdoor dedicated courts | courts: 6 | both | access: public | cost: Free | website: barrepickleball.playerlineup.com/
+21. https://www.pickleballcourts.cc/courts/wa/seattle/green-lake-pickleball-courts-seattle-seattle-wa | name: Green Lake Pickleball Courts - Seattle | courts: 4 | outdoor | access: public | cost: $0 | website: none
+22. https://www.pickleballcourts.cc/courts/wa/seattle/pickle-at-the-palms-1413560636 | name: Pickle at the Palms | courts: none | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/wa/seattle/pickleball-station-seattle | name: Pickleball Station | courts: 4 | indoor | access: public | cost: none | website: www.picklewood.net/
+24. https://www.pickleballcourts.cc/courts/wa/spokane-valley/pickleball-on-broadway-spokane-valley-wa | name: Pickleball on Broadway | courts: 3 | indoor | access: none | cost: Membership and Guest Fees | website: www.pickleballonbroadway.com/
+25. https://www.pickleballcourts.cc/courts/wi/cedarburg/herman-zeunert-park-tennis-pickleball-courts-cedarburg-wi | name: Herman Zeunert Park Tennis/Pickleball Courts | courts: 2 | outdoor | access: none | cost: None | website: www.ci.cedarburg.wi.us/
+26. https://www.pickleballcourts.cc/courts/wi/hayward/fiddler-s-creek-golf-range-hayward-wi | name: Fiddler's Creek Golf Range | courts: 2 | outdoor | access: public | cost: $5 Per Court Per Hour(singles) , $10 Per Hour Doubles. Season Pass Available. | website: none
+27. https://www.pickleballcourts.cc/courts/wi/madison/pickle-pro-courts-madison-wi | name: Pickle Pro Courts | courts: 5 | indoor | access: private | cost: $12 for 2-hour court time, or $595 for 12-month membership | website: www.pickleprocourts.com
+28. https://www.pickleballcourts.cc/courts/wi/milwaukee/riverwalk-commons-pickleball-courts-milwaukee-wi | name: Riverwalk Commons Pickleball Courts | courts: none | outdoor | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/wv/bridgeport/bridgeport-pickleball-courts-bridgeport-wv | name: Bridgeport Pickleball Courts | courts: 8 | outdoor | access: public | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/wv/wheeling/pat-s-pickleball-courts-wheeling-wv | name: Pat's Pickleball Courts | courts: 4 | outdoor | access: private | cost: $5 Per Person | website: none
+31. https://www.pickleballcourts.cc/courts/ab/red-deer/ecole-la-prairie-red-deer | name: Ecole La Prairie | courts: 3 | indoor | access: none | cost: none | website: www.reddeerpickleballclub.com/
+32. https://www.pickleballcourts.cc/courts/ak/anchorage/bonnie-cusack-memorial-outdoor-hockey-rinks-anchorage-ak | name: Bonnie Cusack Memorial Outdoor Hockey Rinks | courts: 12 | outdoor | access: public | cost: Free to APC members, $10 for non-members per day. Join our club for $25 annually and have  | website: none
+33. https://www.pickleballcourts.cc/courts/al/birmingham-/city-walk-birmingham | name: City Walk | courts: 10 | outdoor | access: public | cost: 0 | website: none
+34. https://www.pickleballcourts.cc/courts/al/birmingham/city-walk-birmingham-birmingham-al | name: City Walk - Birmingham | courts: 10 | outdoor | access: public | cost: Free | website: citywalkbham.com/
+35. https://www.pickleballcourts.cc/courts/al/huntsville/sandra-moon-community-complex-huntsville-al | name: Sandra Moon Community Complex | courts: 12 | indoor | access: public | cost: none | website: www.huntsvilleal.gov/venue/sandra-moon-community-complex/

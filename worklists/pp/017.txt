@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ks/prairie-view-/prairie-view-city-park-prairie-view-ks
-2. https://www.pickleballcourts.cc/courts/ks/seneca/city-of-seneca-skoch-park-seneca-ks
-3. https://www.pickleballcourts.cc/courts/ks/stockton/webster-state-park-stockton-ks
-4. https://www.pickleballcourts.cc/courts/ks/topeka/garfield-commjunity-cwnrwe-topeka-ks
-5. https://www.pickleballcourts.cc/courts/ks/wichita/seneca-park-wichita-ks
-6. https://www.pickleballcourts.cc/courts/ky/alexandria/a-j-jolly-park-alexandria-ky
-7. https://www.pickleballcourts.cc/courts/ky/beaver-dam/oldham-park-beaver-dam-ky
-8. https://www.pickleballcourts.cc/courts/ky/bowling-green/basil-griffin-park-bowling-green-ky
-9. https://www.pickleballcourts.cc/courts/ky/elizabethtown-/american-legion-park-elizabethtown-ky
-10. https://www.pickleballcourts.cc/courts/ky/fort-mitchell/ormsby-park-fort-mitchell-ky
-11. https://www.pickleballcourts.cc/courts/ky/independence/memorial-park-independence-ky
-12. https://www.pickleballcourts.cc/courts/ky/independence/richardson-road-park-independence-ky
-13. https://www.pickleballcourts.cc/courts/ky/lexington-/southland-park-lexington-ky
-14. https://www.pickleballcourts.cc/courts/ky/louisville-/tyler-park-louisville-ky
-15. https://www.pickleballcourts.cc/courts/ky/louisville/hounz-lane-park-louisville-ky
-16. https://www.pickleballcourts.cc/courts/ky/louisville/pee-wee-metro-park-louisville-ky
-17. https://www.pickleballcourts.cc/courts/ky/louisville/peterburg-park-louisville-ky
-18. https://www.pickleballcourts.cc/courts/ky/springfield/idle-hour-park-springfield-ky
-19. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-howell-community-park-baton-rouge-la
-20. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-perkins-road-community-park-baton-rouge-la
-21. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-rue-lebouef-park-baton-rouge-la
-22. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-santa-maria-park-baton-rouge-la
-23. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-sharp-rd-park-baton-rouge-la
-24. https://www.pickleballcourts.cc/courts/ma/boston/artesani-playground-boston
-25. https://www.pickleballcourts.cc/courts/ma/boston/peters-park-boston-ma
-26. https://www.pickleballcourts.cc/courts/ma/concord/rideout-playground-concord-ma
-27. https://www.pickleballcourts.cc/courts/ma/fairhaven/fort-phoenix-park-fairhaven-ma
-28. https://www.pickleballcourts.cc/courts/ma/mashpee/heritage-park-basketball-court-mashpee-ma
-29. https://www.pickleballcourts.cc/courts/md/colesville/meadowood-local-park-colesville-md
-30. https://www.pickleballcourts.cc/courts/md/oakland/glades-town-park-oakland-md
-31. https://www.pickleballcourts.cc/courts/md/oxford/causeway-park-oxford-md
-32. https://www.pickleballcourts.cc/courts/md/westminster-/westminster-city-park-westminster-md
-33. https://www.pickleballcourts.cc/courts/mi/birmingham/kenning-park-birmingham-mi
-34. https://www.pickleballcourts.cc/courts/mi/canton/freedom-park-canton-mi
-35. https://www.pickleballcourts.cc/courts/mi/cedarville/snows-heritage-park-cedarville-mi
+1. https://www.pickleballcourts.cc/courts/ks/prairie-view-/prairie-view-city-park-prairie-view-ks | name: Prairie View City Park | courts: 1 | outdoor | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/ks/seneca/city-of-seneca-skoch-park-seneca-ks | name: City Of Seneca Skoch Park | courts: 2 | outdoor | access: public | cost: None | website: none
+3. https://www.pickleballcourts.cc/courts/ks/stockton/webster-state-park-stockton-ks | name: Webster State Park | courts: 1 | outdoor | access: public | cost: Vehicle Permit Is Required $5 Per Day Or $25 Per Year | website: none
+4. https://www.pickleballcourts.cc/courts/ks/topeka/garfield-commjunity-cwnrwe-topeka-ks | name: Garfield Commjunity Cwnrwe | courts: 2 | none | access: public | cost: $2,00 | website: none
+5. https://www.pickleballcourts.cc/courts/ks/wichita/seneca-park-wichita-ks | name: Seneca Park | courts: 6 | none | access: public | cost: Free | website: none
+6. https://www.pickleballcourts.cc/courts/ky/alexandria/a-j-jolly-park-alexandria-ky | name: A J Jolly Park | courts: 3 | outdoor | access: public | cost: 0 | website: www.ajjollyparkcom
+7. https://www.pickleballcourts.cc/courts/ky/beaver-dam/oldham-park-beaver-dam-ky | name: Oldham Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+8. https://www.pickleballcourts.cc/courts/ky/bowling-green/basil-griffin-park-bowling-green-ky | name: Basil Griffin Park | courts: 8 | outdoor | access: public | cost: Free | website: none
+9. https://www.pickleballcourts.cc/courts/ky/elizabethtown-/american-legion-park-elizabethtown-ky | name: American Legion Park | courts: 12 | outdoor | access: public | cost: 0 | website: none
+10. https://www.pickleballcourts.cc/courts/ky/fort-mitchell/ormsby-park-fort-mitchell-ky | name: Ormsby Park | courts: 6 | outdoor | access: public | cost: 0 | website: none
+11. https://www.pickleballcourts.cc/courts/ky/independence/memorial-park-independence-ky | name: Memorial Park | courts: 3 | outdoor | access: public | cost: FREE | website: none
+12. https://www.pickleballcourts.cc/courts/ky/independence/richardson-road-park-independence-ky | name: Richardson Road Park | courts: 6 | both | access: public | cost: N/A | website: none
+13. https://www.pickleballcourts.cc/courts/ky/lexington-/southland-park-lexington-ky | name: southland park | courts: 2 | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/ky/louisville-/tyler-park-louisville-ky | name: Tyler Park | courts: 2 | none | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/ky/louisville/hounz-lane-park-louisville-ky | name: Hounz Lane Park | courts: 3 | outdoor | access: public | cost: free | website: none
+16. https://www.pickleballcourts.cc/courts/ky/louisville/pee-wee-metro-park-louisville-ky | name: Pee Wee Metro Park | courts: 1 | outdoor | access: public | cost: Free | website: louisvilleky.gov/government/parks
+17. https://www.pickleballcourts.cc/courts/ky/louisville/peterburg-park-louisville-ky | name: Peterburg Park | courts: 6 | outdoor | access: public | cost: Free | website: louisvilleky.gov/government/parks/park-list/petersburg-p
+18. https://www.pickleballcourts.cc/courts/ky/springfield/idle-hour-park-springfield-ky | name: Idle Hour Park | courts: 2 | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-howell-community-park-baton-rouge-la | name: BREC Howell Community Park | courts: 3 | outdoor | access: public | cost: Free | website: www.brec.org/facility/HowellCommunityPark
+20. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-perkins-road-community-park-baton-rouge-la | name: BREC Perkins Road Community Park | courts: 3 | outdoor | access: public | cost: Free | website: www.brec.org/facility/PerkinsRoadCommunityPark
+21. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-rue-lebouef-park-baton-rouge-la | name: BREC Rue LeBouef Park | courts: 2 | outdoor | access: public | cost: Free | website: www.brec.org/facility/RueLeBouef
+22. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-santa-maria-park-baton-rouge-la | name: BREC Santa Maria Park | courts: 2 | outdoor | access: public | cost: Free | website: www.brec.org/facility/SantaMariaGolf
+23. https://www.pickleballcourts.cc/courts/la/baton-rouge/brec-sharp-rd-park-baton-rouge-la | name: BREC Sharp Rd Park | courts: 2 | outdoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/ma/boston/artesani-playground-boston | name: Artesani Playground | courts: 4 | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/ma/boston/peters-park-boston-ma | name: Peters Park | courts: 1 | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/ma/concord/rideout-playground-concord-ma | name: Rideout Playground | courts: 6 | outdoor | access: public | cost: None | website: none
+27. https://www.pickleballcourts.cc/courts/ma/fairhaven/fort-phoenix-park-fairhaven-ma | name: Fort Phoenix Park | courts: 4 | outdoor | access: public | cost: free | website: none
+28. https://www.pickleballcourts.cc/courts/ma/mashpee/heritage-park-basketball-court-mashpee-ma | name: Heritage Park Basketball Court | courts: 2 | outdoor | access: public | cost: No Fee | website: none
+29. https://www.pickleballcourts.cc/courts/md/colesville/meadowood-local-park-colesville-md | name: Meadowood Local Park | courts: 2 | outdoor | access: public | cost: None | website: none
+30. https://www.pickleballcourts.cc/courts/md/oakland/glades-town-park-oakland-md | name: Glades Town Park | courts: 2 | both | access: public | cost: -0- | website: none
+31. https://www.pickleballcourts.cc/courts/md/oxford/causeway-park-oxford-md | name: Causeway Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+32. https://www.pickleballcourts.cc/courts/md/westminster-/westminster-city-park-westminster-md | name: Westminster city park | courts: 2 | outdoor | access: public | cost: none | website: www.cityofwestminster.us/ParksRecreation/
+33. https://www.pickleballcourts.cc/courts/mi/birmingham/kenning-park-birmingham-mi | name: Kenning Park | courts: 1 | outdoor | access: public | cost: Free | website: www.bhamgov.org/government/departments/dps/city_parks.php
+34. https://www.pickleballcourts.cc/courts/mi/canton/freedom-park-canton-mi | name: Freedom Park | courts: 6 | outdoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/mi/cedarville/snows-heritage-park-cedarville-mi | name: Snows Heritage Park | courts: 4 | outdoor | access: public | cost: Donations welcomed | website: www.facebook.com/groups/481000225978672/

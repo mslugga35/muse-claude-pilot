@@ -1,21 +1,21 @@
-1. https://www.pickleballcourts.cc/courts/wa/longview/mint-valley-racquet-fitness-complex-longview-wa
-2. https://www.pickleballcourts.cc/courts/wa/mt-vernon/skagit-valley-family-ymca-mt-vernon-wa
-3. https://www.pickleballcourts.cc/courts/wa/redmond/425-fitness-redmond-redmond-wa
-4. https://www.pickleballcourts.cc/courts/wa/seattle/amy-yee-tennis-center
-5. https://www.pickleballcourts.cc/courts/wa/silverdale/haselwood-family-ymca-silverdale-wa
-6. https://www.pickleballcourts.cc/courts/wa/spokane/spokane-club-spokane-wa
-7. https://www.pickleballcourts.cc/courts/wa/spokane/the-warehouse-athletic-facility-spokane-wa
-8. https://www.pickleballcourts.cc/courts/wa/tacoma/morgan-family-ymca-tacoma-wa
-9. https://www.pickleballcourts.cc/courts/wa/tacoma/tacoma-center-ymca-tacoma-wa
-10. https://www.pickleballcourts.cc/courts/wa/tacoma/tacoma-pearl-st-ymca-tacoma-wa
-11. https://www.pickleballcourts.cc/courts/wi/de-pere/green-bay-tennis-center-de-pere-wi
-12. https://www.pickleballcourts.cc/courts/wi/franklin/milwaukee-county-sports-complex-franklin-wi
-13. https://www.pickleballcourts.cc/courts/wi/glendale/paley-tennis-center-glendale-wi
-14. https://www.pickleballcourts.cc/courts/wi/green-bay/greater-green-bay-ymca-green-bay-wi
-15. https://www.pickleballcourts.cc/courts/wi/hayward/treeland-resort-hayward-wi
-16. https://www.pickleballcourts.cc/courts/wi/madison/princeton-club-east-madison-wi
-17. https://www.pickleballcourts.cc/courts/wi/milwaukee/the-wisconsin-club-milwaukee-wi
-18. https://www.pickleballcourts.cc/courts/wi/neenah/valley-fitness-racquet-neenah-wi
-19. https://www.pickleballcourts.cc/courts/wi/sun-prairie/prairie-athletic-club-sun-prairie-wi
-20. https://www.pickleballcourts.cc/courts/wy/sheridan/sheridan-county-ymca-sheridan-wy
-21. https://www.pickleballcourts.cc/courts/wy/thayne/star-valley-ranch-rv-resort-thayne-wy
+1. https://www.pickleballcourts.cc/courts/wa/longview/mint-valley-racquet-fitness-complex-longview-wa | name: Mint Valley Racquet & Fitness Complex | courts: none | indoor | access: public | cost: none | website: www.ustapnw.org/mintvalley
+2. https://www.pickleballcourts.cc/courts/wa/mt-vernon/skagit-valley-family-ymca-mt-vernon-wa | name: Skagit Valley Family YMCA | courts: 4 | indoor | access: public | cost: No fees for members. Non-members pay drop-in fee. See our website at skagitymca.org | website: none
+3. https://www.pickleballcourts.cc/courts/wa/redmond/425-fitness-redmond-redmond-wa | name: 425 Fitness Redmond | courts: 2 | indoor | access: none | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/wa/seattle/amy-yee-tennis-center | name: Amy Yee Tennis Center | courts: 6 | indoor | access: public | cost: none | website: www.seattle.gov/parks/find/centers/amy-yee-tennis-center
+5. https://www.pickleballcourts.cc/courts/wa/silverdale/haselwood-family-ymca-silverdale-wa | name: Haselwood Family Ymca | courts: 3 | indoor | access: none | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/wa/spokane/spokane-club-spokane-wa | name: Spokane Club | courts: 2 | indoor | access: none | cost: none | website: www.spokaneclub.org/
+7. https://www.pickleballcourts.cc/courts/wa/spokane/the-warehouse-athletic-facility-spokane-wa | name: The Warehouse Athletic Facility | courts: 15 | indoor | access: private | cost: Drop-in Fees $10 Student $5 Seniors 50+ $9, 60+ $8, 70+ $7, VIP Monthly Pass $60 Punchcard | website: www.warehouseathletics.com
+8. https://www.pickleballcourts.cc/courts/wa/tacoma/morgan-family-ymca-tacoma-wa | name: Morgan Family YMCA | courts: 4 | none | access: none | cost: $67 for full facility membership, $20 day pass, Financial Assistance available as is Silve | website: www.ymcapkc.org/
+9. https://www.pickleballcourts.cc/courts/wa/tacoma/tacoma-center-ymca-tacoma-wa | name: Tacoma Center YMCA | courts: 3 | indoor | access: none | cost: 0 | website: www.ymcapkc.org/schedules/courts-gym
+10. https://www.pickleballcourts.cc/courts/wa/tacoma/tacoma-pearl-st-ymca-tacoma-wa | name: Tacoma Pearl St. Ymca | courts: 3 | indoor | access: none | cost: Member Dues Or $10 Guest Fee | website: www.ymcapkc.org/locations/morgan-family-ymca
+11. https://www.pickleballcourts.cc/courts/wi/de-pere/green-bay-tennis-center-de-pere-wi | name: Green Bay Tennis Center | courts: 4 | indoor | access: public | cost: Drop in: $10 7 visit punch card $49(never expire) monthly unlimited $50 | website: none
+12. https://www.pickleballcourts.cc/courts/wi/franklin/milwaukee-county-sports-complex-franklin-wi | name: Milwaukee County Sports Complex | courts: 12 | indoor | access: public | cost: $2.00 | website: none
+13. https://www.pickleballcourts.cc/courts/wi/glendale/paley-tennis-center-glendale-wi | name: Paley Tennis Center | courts: 4 | indoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/wi/green-bay/greater-green-bay-ymca-green-bay-wi | name: Greater Green Bay YMCA | courts: 3 | indoor | access: public | cost: punch cards available at desk until 8-31-19 or contact for membership (920)436-1200 | website: www.greenbayymca.org/
+15. https://www.pickleballcourts.cc/courts/wi/hayward/treeland-resort-hayward-wi | name: Treeland Resort | courts: 2 | outdoor | access: private | cost: $5 Per Day Or Season Pass $50 Each Person | website: none
+16. https://www.pickleballcourts.cc/courts/wi/madison/princeton-club-east-madison-wi | name: Princeton Club East | courts: 5 | indoor | access: public | cost: Free for Members, $20 day fee or $65 for 10 visits for Non-members | website: www.princetonclub.net/
+17. https://www.pickleballcourts.cc/courts/wi/milwaukee/the-wisconsin-club-milwaukee-wi | name: The Wisconsin Club | courts: 6 | outdoor | access: private | cost: Membership | website: www.wisconsinclub.com
+18. https://www.pickleballcourts.cc/courts/wi/neenah/valley-fitness-racquet-neenah-wi | name: Valley Fitness & Racquet | courts: 4 | indoor | access: none | cost: Membership & Court Fees Apply | website: none
+19. https://www.pickleballcourts.cc/courts/wi/sun-prairie/prairie-athletic-club-sun-prairie-wi | name: Prairie Athletic Club | courts: 6 | both | access: private | cost: Members: Free; Non-members: $10 Weekday or punch card; Drop-in play $10, non members call  | website: none
+20. https://www.pickleballcourts.cc/courts/wy/sheridan/sheridan-county-ymca-sheridan-wy | name: Sheridan County Ymca | courts: 4 | indoor | access: none | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/wy/thayne/star-valley-ranch-rv-resort-thayne-wy | name: Star Valley Ranch Rv Resort | courts: 12 | outdoor | access: public | cost: $10 Per Day For Non-members; Club Membership $35/person/year | website: www.starvalley.pickleball.plus

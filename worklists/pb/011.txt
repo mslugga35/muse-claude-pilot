@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/gulfport/ymca-of-greater-st-petersburg
-2. https://www.pickleballcourts.cc/courts/fl/hallandale-beach/golden-isles-tennis-center
-3. https://www.pickleballcourts.cc/courts/fl/hialeah/country-club-of-miami
-4. https://www.pickleballcourts.cc/courts/fl/hialeah/goodlet-park-tennis-center
-5. https://www.pickleballcourts.cc/courts/fl/hialeah/the-yards-pickleball-club
-6. https://www.pickleballcourts.cc/courts/fl/highland-beach/boca-highland-beach-club-and-marina
-7. https://www.pickleballcourts.cc/courts/fl/hillsboro-beach/the-hillsboro-club
-8. https://www.pickleballcourts.cc/courts/fl/hollywood/suellen-h-fardelmann-cooper-city-sports-complex
-9. https://www.pickleballcourts.cc/courts/fl/homestead/keys-gate-tennis-club
-10. https://www.pickleballcourts.cc/courts/fl/homosassa/natures-resort
-11. https://www.pickleballcourts.cc/courts/fl/homosassa/sugarmill-woods-inc-oak-village-bath-and-tennis-club
-12. https://www.pickleballcourts.cc/courts/fl/hypoluxo/the-yacht-club-on-the-intracoastal-condominium-association-inc
-13. https://www.pickleballcourts.cc/courts/fl/hypoluxo/the-yacht-club-on-the-intracoastal-residents
-14. https://www.pickleballcourts.cc/courts/fl/jacksonville-/the-paddle-lands-jacksonville-fl
-15. https://www.pickleballcourts.cc/courts/fl/jacksonville/brooks-family-ymca
-16. https://www.pickleballcourts.cc/courts/fl/jacksonville/picklerage-avenues-walk
-17. https://www.pickleballcourts.cc/courts/fl/jacksonville/picklerage-in-jacksonville
-18. https://www.pickleballcourts.cc/courts/fl/jacksonville/queens-harbour-yacht-and-country-club
-19. https://www.pickleballcourts.cc/courts/fl/jacksonville/williams-family-ymca
-20. https://www.pickleballcourts.cc/courts/fl/jacksonville/williams-ymca-jacksonville-fl
-21. https://www.pickleballcourts.cc/courts/fl/jacksonville/winston-family-ymca
-22. https://www.pickleballcourts.cc/courts/fl/jupiter-/pickleball-athletics-club-jupiter-fl
-23. https://www.pickleballcourts.cc/courts/fl/jupiter/jonathans-landing-golf-club
-24. https://www.pickleballcourts.cc/courts/fl/jupiter/jupiter-country-club
-25. https://www.pickleballcourts.cc/courts/fl/key-largo/health-and-tennis-club-at-ocean-reef
+1. https://www.pickleballcourts.cc/courts/fl/gulfport/ymca-of-greater-st-petersburg | name: Jim & Heather Gills YMCA | courts: 2 | indoor | access: none | cost: none | website: www.stpeteymca.org/
+2. https://www.pickleballcourts.cc/courts/fl/hallandale-beach/golden-isles-tennis-center | name: Golden Isles Tennis Center | courts: 2 | outdoor | access: none | cost: none | website: www.cohb.org/Tennis
+3. https://www.pickleballcourts.cc/courts/fl/hialeah/country-club-of-miami | name: Country Club of Miami | courts: 2 | outdoor | access: none | cost: none | website: golfmiamicc.com/
+4. https://www.pickleballcourts.cc/courts/fl/hialeah/goodlet-park-tennis-center | name: Goodlet Park Tennis Center | courts: 6 | outdoor | access: none | cost: none | website: www.hialeahfl.gov/
+5. https://www.pickleballcourts.cc/courts/fl/hialeah/the-yards-pickleball-club | name: The Yards Pickleball Club | courts: 8 | indoor | access: none | cost: none | website: www.ameliayards.com/pickleball
+6. https://www.pickleballcourts.cc/courts/fl/highland-beach/boca-highland-beach-club-and-marina | name: Boca Highland Beach Club and Marina | courts: 4 | outdoor | access: none | cost: none | website: app.courtreserve.com/Online/Portal/Index/9205
+7. https://www.pickleballcourts.cc/courts/fl/hillsboro-beach/the-hillsboro-club | name: The Hillsboro Club | courts: 1 | outdoor | access: none | cost: none | website: www.hillsboroclub.org/
+8. https://www.pickleballcourts.cc/courts/fl/hollywood/suellen-h-fardelmann-cooper-city-sports-complex | name: Suellen H. Fardelmann Cooper City Sports Complex | courts: 6 | outdoor | access: none | cost: none | website: coopercity.gov/
+9. https://www.pickleballcourts.cc/courts/fl/homestead/keys-gate-tennis-club | name: Keys Gate Tennis Club | courts: 3 | outdoor | access: none | cost: none | website: www.keysgategolf.com/
+10. https://www.pickleballcourts.cc/courts/fl/homosassa/natures-resort | name: Nature’s Resort | courts: 3 | outdoor | access: none | cost: none | website: naturesresortfla.com/
+11. https://www.pickleballcourts.cc/courts/fl/homosassa/sugarmill-woods-inc-oak-village-bath-and-tennis-club | name: Sugarmill Woods Inc - Oak Village Bath & Tennis Club | courts: 4 | outdoor | access: none | cost: none | website: sugarmillwoodscc.com/oak-village/
+12. https://www.pickleballcourts.cc/courts/fl/hypoluxo/the-yacht-club-on-the-intracoastal-condominium-association-inc | name: The Yacht Club On The Intracoastal Condominium Association, Inc. | courts: 4 | outdoor | access: none | cost: none | website: www.tychypoluxo.com/
+13. https://www.pickleballcourts.cc/courts/fl/hypoluxo/the-yacht-club-on-the-intracoastal-residents | name: The Yacht Club on the Intracoastal Residents | courts: 4 | outdoor | access: none | cost: none | website: yachtclub.sites.townsq.io/0
+14. https://www.pickleballcourts.cc/courts/fl/jacksonville-/the-paddle-lands-jacksonville-fl | name: The Paddle Lands | courts: 7 | indoor | access: public | cost: Visitor: 15 With membership: FREE | website: www.thepaddlelands.com/
+15. https://www.pickleballcourts.cc/courts/fl/jacksonville/brooks-family-ymca | name: Brooks Family YMCA | courts: 3 | indoor | access: none | cost: none | website: fcymca.org/locations/brooks-family-ymca/
+16. https://www.pickleballcourts.cc/courts/fl/jacksonville/picklerage-avenues-walk | name: PickleRage - Avenues Walk | courts: 9 | indoor | access: none | cost: none | website: picklerage.com/locations/jacksonville-florida/
+17. https://www.pickleballcourts.cc/courts/fl/jacksonville/picklerage-in-jacksonville | name: PickleRage In Jacksonville | courts: 9 | indoor | access: none | cost: none | website: app.courtreserve.com/Online/Reservations/Index/13386
+18. https://www.pickleballcourts.cc/courts/fl/jacksonville/queens-harbour-yacht-and-country-club | name: Queens Harbour Yacht and Country Club | courts: 6 | outdoor | access: none | cost: none | website: www.qhycc.com/pickleball/
+19. https://www.pickleballcourts.cc/courts/fl/jacksonville/williams-family-ymca | name: Williams Family YMCA | courts: 3 | indoor | access: none | cost: none | website: fcymca.org/locations/williams-family-ymca/
+20. https://www.pickleballcourts.cc/courts/fl/jacksonville/williams-ymca-jacksonville-fl | name: Williams YMCA | courts: 4 | none | access: public | cost: none | website: fcymca.org/locations/williams-family-ymca/
+21. https://www.pickleballcourts.cc/courts/fl/jacksonville/winston-family-ymca | name: Winston Family YMCA | courts: 4 | indoor | access: none | cost: none | website: fcymca.org/locations/winston-family-ymca/
+22. https://www.pickleballcourts.cc/courts/fl/jupiter-/pickleball-athletics-club-jupiter-fl | name: PICKLEBALL ATHLETICS CLUB | courts: 18 | both | access: private | cost: Membership | website: none
+23. https://www.pickleballcourts.cc/courts/fl/jupiter/jonathans-landing-golf-club | name: Jonathan’s Landing Golf Club | courts: 3 | outdoor | access: none | cost: none | website: www.jonathanslanding.com/jlracquet
+24. https://www.pickleballcourts.cc/courts/fl/jupiter/jupiter-country-club | name: Jupiter Country Club | courts: 1 | outdoor | access: none | cost: none | website: www.jupitercountryclub.com/
+25. https://www.pickleballcourts.cc/courts/fl/key-largo/health-and-tennis-club-at-ocean-reef | name: Health & Tennis Club At Ocean Reef | courts: 17 | outdoor | access: none | cost: none | website: www.oceanreef.com/

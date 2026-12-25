@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/de/newark/mcvey-elementary-school-newark-de
-2. https://www.pickleballcourts.cc/courts/fl/avon-park/south-florida-community-college
-3. https://www.pickleballcourts.cc/courts/fl/boca-raton/university-woodlands-park
-4. https://www.pickleballcourts.cc/courts/fl/bradenton/jessie-p-miller-elementary-school
-5. https://www.pickleballcourts.cc/courts/fl/brandon/high-5
-6. https://www.pickleballcourts.cc/courts/fl/brooksville/high-point-community-property-owners
-7. https://www.pickleballcourts.cc/courts/fl/cedar-key/cedar-key-elementary
-8. https://www.pickleballcourts.cc/courts/fl/coral-gables/university-of-miami
-9. https://www.pickleballcourts.cc/courts/fl/coral-springs/coral-springs-middle-pickleball-courts
-10. https://www.pickleballcourts.cc/courts/fl/crestview/crestview-high-school
-11. https://www.pickleballcourts.cc/courts/fl/daytona-beach/embry-riddle-aeronautical-university-daytona-beach
-12. https://www.pickleballcourts.cc/courts/fl/daytona-beach/embry-riddle-aeronuatical-university-daytona-beach-fl
-13. https://www.pickleballcourts.cc/courts/fl/daytona-beach/mainland-high-school
-14. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/sunrise-middle-school
-15. https://www.pickleballcourts.cc/courts/fl/gainesville/brentwood-school
-16. https://www.pickleballcourts.cc/courts/fl/gainesville/eastside-high-school
-17. https://www.pickleballcourts.cc/courts/fl/gainesville/joseph-williams-elementary
-18. https://www.pickleballcourts.cc/courts/fl/high-springs/high-springs-civic-center
-19. https://www.pickleballcourts.cc/courts/fl/jupiter/good-shepherd-episcopal-school
-20. https://www.pickleballcourts.cc/courts/fl/lehigh-acres/lehigh-acres-park
-21. https://www.pickleballcourts.cc/courts/fl/marianna/marianna-pickleball-chipola-college-courts
-22. https://www.pickleballcourts.cc/courts/fl/melbourne/palm-bay-high-school
-23. https://www.pickleballcourts.cc/courts/fl/melbourne/viera-high-school
-24. https://www.pickleballcourts.cc/courts/fl/monticello/jefferson-county-middlesenior-high-school
-25. https://www.pickleballcourts.cc/courts/fl/neptune-beach/fletcher-high-school
-26. https://www.pickleballcourts.cc/courts/fl/orlando/ocps-ace-school
-27. https://www.pickleballcourts.cc/courts/fl/palatka/palatka-high-school
-28. https://www.pickleballcourts.cc/courts/fl/palm-bay/bayside-high-school
-29. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/rivers-edge-elementary-school-port-st-lucie-fl
-30. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/floresta-elementary-school
-31. https://www.pickleballcourts.cc/courts/fl/san-antonio/saint-anthony-catholic-school
-32. https://www.pickleballcourts.cc/courts/fl/tampa/roosevelt-elementary-school
-33. https://www.pickleballcourts.cc/courts/fl/titusville/st-teresa-catholic-school
-34. https://www.pickleballcourts.cc/courts/fl/venice/venice-christian-school-inc
-35. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/suncoast-community-high-school
+1. https://www.pickleballcourts.cc/courts/de/newark/mcvey-elementary-school-newark-de | name: McVey Elementary School | courts: 4 | none | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/fl/avon-park/south-florida-community-college | name: South Florida Community College | courts: 2 | indoor | access: none | cost: none | website: www.southflorida.edu/
+3. https://www.pickleballcourts.cc/courts/fl/boca-raton/university-woodlands-park | name: University Woodlands Park | courts: 2 | outdoor | access: none | cost: none | website: www.myboca.us/facilities/facility/details/University-Woodlands-Park-57
+4. https://www.pickleballcourts.cc/courts/fl/bradenton/jessie-p-miller-elementary-school | name: Jessie P. Miller Elementary School | courts: 4 | outdoor | access: none | cost: none | website: www.manateeschools.net/
+5. https://www.pickleballcourts.cc/courts/fl/brandon/high-5 | name: High 5 | courts: 5 | outdoor | access: none | cost: none | website: high5inc.org
+6. https://www.pickleballcourts.cc/courts/fl/brooksville/high-point-community-property-owners | name: High Point Community Property Owners | courts: 8 | outdoor | access: none | cost: none | website: www.highpointbrooksville.net/
+7. https://www.pickleballcourts.cc/courts/fl/cedar-key/cedar-key-elementary | name: Cedar Key Elementary | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+8. https://www.pickleballcourts.cc/courts/fl/coral-gables/university-of-miami | name: University of Miami | courts: 4 | outdoor | access: none | cost: none | website: wellness.miami.edu/Facility/GetSchedule
+9. https://www.pickleballcourts.cc/courts/fl/coral-springs/coral-springs-middle-pickleball-courts | name: Coral Springs Middle Pickleball Courts | courts: 4 | outdoor | access: none | cost: none | website: /go-to-listing
+10. https://www.pickleballcourts.cc/courts/fl/crestview/crestview-high-school | name: Crestview High School | courts: 10 | outdoor | access: none | cost: none | website: www.okaloosaschools.com/o/crestview
+11. https://www.pickleballcourts.cc/courts/fl/daytona-beach/embry-riddle-aeronautical-university-daytona-beach | name: Embry-Riddle Aeronautical University - Daytona Beach | courts: 6 | both | access: none | cost: none | website: daytonabeach.erau.edu/
+12. https://www.pickleballcourts.cc/courts/fl/daytona-beach/embry-riddle-aeronuatical-university-daytona-beach-fl | name: Embry-Riddle Aeronuatical University | courts: 6 | outdoor | access: private | cost: $10 per semester | website: campusgroups.erau.edu/pickleball/
+13. https://www.pickleballcourts.cc/courts/fl/daytona-beach/mainland-high-school | name: Mainland High School | courts: 6 | outdoor | access: none | cost: none | website: www.mainlandhighschool.org/
+14. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/sunrise-middle-school | name: Sunrise Middle School | courts: 6 | outdoor | access: none | cost: none | website: www.browardschools.com/sunrise
+15. https://www.pickleballcourts.cc/courts/fl/gainesville/brentwood-school | name: Brentwood School | courts: 1 | outdoor | access: none | cost: none | website: www.gobrentwoodschool.com/
+16. https://www.pickleballcourts.cc/courts/fl/gainesville/eastside-high-school | name: Eastside High School | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+17. https://www.pickleballcourts.cc/courts/fl/gainesville/joseph-williams-elementary | name: Joseph Williams Elementary | courts: 1 | indoor | access: none | cost: none | website: www.sbac.edu/williams
+18. https://www.pickleballcourts.cc/courts/fl/high-springs/high-springs-civic-center | name: High Springs Civic Center | courts: 4 | outdoor | access: none | cost: none | website: www.highsprings.gov/parksrec/park/civic-center
+19. https://www.pickleballcourts.cc/courts/fl/jupiter/good-shepherd-episcopal-school | name: Good Shepherd Episcopal School | courts: 2 | indoor | access: none | cost: none | website: www.goodshepschool.com/
+20. https://www.pickleballcourts.cc/courts/fl/lehigh-acres/lehigh-acres-park | name: Lehigh Acres Park | courts: 4 | outdoor | access: none | cost: none | website: www.leegov.com/parks/parks/lehighpark
+21. https://www.pickleballcourts.cc/courts/fl/marianna/marianna-pickleball-chipola-college-courts | name: Marianna Pickleball - Chipola College Courts | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+22. https://www.pickleballcourts.cc/courts/fl/melbourne/palm-bay-high-school | name: Palm Bay High School | courts: 2 | outdoor | access: none | cost: none | website: www.brevardschools.org/
+23. https://www.pickleballcourts.cc/courts/fl/melbourne/viera-high-school | name: Viera High School | courts: 8 | outdoor | access: none | cost: none | website: brevardschools.org/vierahs
+24. https://www.pickleballcourts.cc/courts/fl/monticello/jefferson-county-middlesenior-high-school | name: Jefferson County Middle/Senior High School | courts: 3 | indoor | access: none | cost: none | website: www.jeffersonschooldistrict.org/1/Home
+25. https://www.pickleballcourts.cc/courts/fl/neptune-beach/fletcher-high-school | name: Fletcher High School | courts: 4 | outdoor | access: none | cost: none | website: dcps.duvalschools.org/fhs
+26. https://www.pickleballcourts.cc/courts/fl/orlando/ocps-ace-school | name: OCPS ACE School | courts: 2 | indoor | access: none | cost: none | website: ocpsace.ocps.net/
+27. https://www.pickleballcourts.cc/courts/fl/palatka/palatka-high-school | name: Palatka High School | courts: 16 | outdoor | access: none | cost: none | website: phs.putnamschools.org/
+28. https://www.pickleballcourts.cc/courts/fl/palm-bay/bayside-high-school | name: Bayside High School | courts: 4 | indoor | access: none | cost: none | website: www.brevardschools.org/BaysideHS
+29. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/rivers-edge-elementary-school-port-st-lucie-fl | name: Rivers Edge Elementary School | courts: 4 | none | access: private | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/floresta-elementary-school | name: Floresta Elementary School | courts: 2 | outdoor | access: none | cost: none | website: schools.stlucie.k12.fl.us/flo/
+31. https://www.pickleballcourts.cc/courts/fl/san-antonio/saint-anthony-catholic-school | name: Saint Anthony Catholic School | courts: 2 | indoor | access: none | cost: none | website: www.stanthonyschoolfl.org/
+32. https://www.pickleballcourts.cc/courts/fl/tampa/roosevelt-elementary-school | name: Roosevelt Elementary School | courts: 4 | outdoor | access: none | cost: none | website: roosevelt.mysdhc.org/
+33. https://www.pickleballcourts.cc/courts/fl/titusville/st-teresa-catholic-school | name: St Teresa Catholic School | courts: 4 | both | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+34. https://www.pickleballcourts.cc/courts/fl/venice/venice-christian-school-inc | name: Venice Christian School Inc. | courts: 2 | indoor | access: none | cost: none | website: www.venicechristianschool.org/
+35. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/suncoast-community-high-school | name: Suncoast Community High School | courts: 8 | outdoor | access: none | cost: none | website: www.suncoasthighschool.org/

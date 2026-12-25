@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/mt/billings/yellowstone-fitness-billings-mt
-2. https://www.pickleballcourts.cc/courts/mx/cabo-san-lucas/pueblo-bonito-resorts-pacifica-cabo-san-lucas
-3. https://www.pickleballcourts.cc/courts/mx/cancun/moon-palace-resort-sunrise-cancun
-4. https://www.pickleballcourts.cc/courts/mx/san-jose-del-cabo/punto-azul-club-deportivo-san-jose-del-cabo
-5. https://www.pickleballcourts.cc/courts/nb/moncton/ymca-of-greater-moncton-moncton
-6. https://www.pickleballcourts.cc/courts/nc/cary/life-time-cary-cary-nc
-7. https://www.pickleballcourts.cc/courts/nc/cary/northwest-cary-ymca-cary-nc
-8. https://www.pickleballcourts.cc/courts/nc/charlotte-/labcity-pickleball-club-charlotte-nc
-9. https://www.pickleballcourts.cc/courts/nc/charlotte-/lifetime-athletic-club-charlotte-nc
-10. https://www.pickleballcourts.cc/courts/nc/charlotte/carmel-country-club-charlotte-nc
-11. https://www.pickleballcourts.cc/courts/nc/charlotte/charlotte-athletic-club-charlotte-nc
-12. https://www.pickleballcourts.cc/courts/nc/charlotte/providence-country-club-charlotte-nc
-13. https://www.pickleballcourts.cc/courts/nc/concord/cannon-ymca-west-cabarrus-concord-nc
-14. https://www.pickleballcourts.cc/courts/nc/cornelius/ymca-lake-norman-branch-cornelius-nc
-15. https://www.pickleballcourts.cc/courts/nc/denver/lakeshore-church-gym-denver-nc
-16. https://www.pickleballcourts.cc/courts/nc/denver/verdict-ridge-golf-and-country-club-denver-nc
-17. https://www.pickleballcourts.cc/courts/nc/durham/durham-downtown-ymca-durham-nc
-18. https://www.pickleballcourts.cc/courts/nc/greensboro/bryan-ymca-greensboro-nc
-19. https://www.pickleballcourts.cc/courts/nc/greensboro/greensboro-sportsplex-greensboro-nc
-20. https://www.pickleballcourts.cc/courts/nc/greensboro/lawndale-swim-and-tennis-club-greensboro-nc
-21. https://www.pickleballcourts.cc/courts/nc/greenville/aquatics-fitness-center-greenville-nc
-22. https://www.pickleballcourts.cc/courts/nc/high-point/hartley-ymca-high-point-nc
-23. https://www.pickleballcourts.cc/courts/nc/hillsborough/orange-county-sportsplex-field-house-hillsborough-nc
-24. https://www.pickleballcourts.cc/courts/nc/huntersville/lake-norman-charter-elementary-school-gym-huntersville-nc
-25. https://www.pickleballcourts.cc/courts/nc/jacksonville/jack-amyette-recreation-center-gym-jacksonville-nc
+1. https://www.pickleballcourts.cc/courts/mt/billings/yellowstone-fitness-billings-mt | name: Yellowstone Fitness | courts: 3 | indoor | access: none | cost: $25/3 day pass | website: none
+2. https://www.pickleballcourts.cc/courts/mx/cabo-san-lucas/pueblo-bonito-resorts-pacifica-cabo-san-lucas | name: Pueblo Bonito Resorts / Pacifica | courts: 2 | none | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/mx/cancun/moon-palace-resort-sunrise-cancun | name: Moon Palace Resort (Sunrise) | courts: 4 | none | access: private | cost: Free to paid resort customers | website: www.moonpalace.com/en/contact
+4. https://www.pickleballcourts.cc/courts/mx/san-jose-del-cabo/punto-azul-club-deportivo-san-jose-del-cabo | name: Punto Azul club Deportivo | courts: 4 | outdoor | access: private | cost: 10 usd | website: none
+5. https://www.pickleballcourts.cc/courts/nb/moncton/ymca-of-greater-moncton-moncton | name: Ymca Of Greater Moncton | courts: 3 | indoor | access: none | cost: $2.00 | website: none
+6. https://www.pickleballcourts.cc/courts/nc/cary/life-time-cary-cary-nc | name: Life Time Cary | courts: 3 | indoor | access: private | cost: Free for members | website: www.lifetime.life/life-time-locations/nc-cary.html
+7. https://www.pickleballcourts.cc/courts/nc/cary/northwest-cary-ymca-cary-nc | name: Northwest Cary YMCA | courts: 4 | none | access: none | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/nc/charlotte-/labcity-pickleball-club-charlotte-nc | name: LABCITY PICKLEBALL CLUB | courts: 6 | indoor | access: private | cost: $5 for non-members + court rental | website: none
+9. https://www.pickleballcourts.cc/courts/nc/charlotte-/lifetime-athletic-club-charlotte-nc | name: Lifetime Athletic Club | courts: 7 | indoor | access: public | cost: Indoor court fees are minimal and usually $5 or less. | website: www.lifetime.life/life-time-locations/nc-charlotte.html
+10. https://www.pickleballcourts.cc/courts/nc/charlotte/carmel-country-club-charlotte-nc | name: Carmel Country Club | courts: 4 | none | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/nc/charlotte/charlotte-athletic-club-charlotte-nc | name: Charlotte Athletic Club | courts: 4 | indoor | access: private | cost: Non-members $20 an hour per court or $35 for two hours per court. Members $15 an hour per  | website: charlotteathleticclub.com/
+12. https://www.pickleballcourts.cc/courts/nc/charlotte/providence-country-club-charlotte-nc | name: Providence Country Club | courts: 2 | outdoor | access: private | cost: none | website: www.providencecc.com
+13. https://www.pickleballcourts.cc/courts/nc/concord/cannon-ymca-west-cabarrus-concord-nc | name: Cannon YMCA - West Cabarrus | courts: 4 | none | access: public | cost: Membership required or as a member guest | website: none
+14. https://www.pickleballcourts.cc/courts/nc/cornelius/ymca-lake-norman-branch-cornelius-nc | name: YMCA, Lake Norman Branch | courts: 3 | indoor | access: public | cost: none | website: www.ymcacharlotte.org/branches/lakenorman/ln.aspx
+15. https://www.pickleballcourts.cc/courts/nc/denver/lakeshore-church-gym-denver-nc | name: Lakeshore Church Gym | courts: 3 | none | access: public | cost: Suggested $3 donation per session | website: www.lakeshorepca.org/
+16. https://www.pickleballcourts.cc/courts/nc/denver/verdict-ridge-golf-and-country-club-denver-nc | name: Verdict Ridge Golf and Country Club | courts: 2 | outdoor | access: private | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/nc/durham/durham-downtown-ymca-durham-nc | name: Durham Downtown YMCA | courts: 2 | indoor | access: public | cost: YMCA Membership or $10 Non-members (playing with a Member) | website: www.ymcatriangle.org/downtown-durham-ymca
+18. https://www.pickleballcourts.cc/courts/nc/greensboro/bryan-ymca-greensboro-nc | name: Bryan YMCA | courts: 3 | indoor | access: public | cost: $15 for non-YMCA members | website: none
+19. https://www.pickleballcourts.cc/courts/nc/greensboro/greensboro-sportsplex-greensboro-nc | name: Greensboro Sportsplex | courts: 4 | indoor | access: public | cost: $2 | website: www.greensboro-nc.gov/departments/parks-recreation/sport
+20. https://www.pickleballcourts.cc/courts/nc/greensboro/lawndale-swim-and-tennis-club-greensboro-nc | name: Lawndale swim and tennis club | courts: 10 | outdoor | access: private | cost: none | website: thelawndaleclub.com/
+21. https://www.pickleballcourts.cc/courts/nc/greenville/aquatics-fitness-center-greenville-nc | name: Aquatics & Fitness Center | courts: 3 | indoor | access: public | cost: Free To Members. Non-members may buy a 10-visit pass for $22.50. | website: none
+22. https://www.pickleballcourts.cc/courts/nc/high-point/hartley-ymca-high-point-nc | name: Hartley YMCA | courts: 4 | indoor | access: public | cost: $15/day for non-members | website: none
+23. https://www.pickleballcourts.cc/courts/nc/hillsborough/orange-county-sportsplex-field-house-hillsborough-nc | name: Orange County Sportsplex (Field House) | courts: 6 | indoor | access: public | cost: Non-members: $4/day or $30 for 10-session punch-pass; Sportsplex members - no charge | website: www.oc-sportsplex.com/pickleball/
+24. https://www.pickleballcourts.cc/courts/nc/huntersville/lake-norman-charter-elementary-school-gym-huntersville-nc | name: Lake Norman Charter Elementary School Gym | courts: 2 | none | access: public | cost: No | website: none
+25. https://www.pickleballcourts.cc/courts/nc/jacksonville/jack-amyette-recreation-center-gym-jacksonville-nc | name: Jack Amyette Recreation Center Gym | courts: 3 | indoor | access: public | cost: Pickleball is free unless participating in other activities; Jacksonville residents free,  | website: jacksonvillenc.gov/926/Recreation-Parks

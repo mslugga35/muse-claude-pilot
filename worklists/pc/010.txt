@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/roberts-recreation-center
-2. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/thomas-jet-jackson-recreation-center
-3. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/walter-fuller-center-st-petersburg-fl
-4. https://www.pickleballcourts.cc/courts/fl/sumterville/olympia-recreation-center
-5. https://www.pickleballcourts.cc/courts/fl/sun-city-center/cypress-mill-community-courts-sun-city-center-fl
-6. https://www.pickleballcourts.cc/courts/fl/sun-city-center/freedom-plaza-sun-city-center-fl
-7. https://www.pickleballcourts.cc/courts/fl/tallahassee/daniel-b-chaires-park-and-community-center
-8. https://www.pickleballcourts.cc/courts/fl/tallahassee/jack-l-mclean-jr-community-center
-9. https://www.pickleballcourts.cc/courts/fl/tallahassee/jack-l-mclean-jr-community-center-tallahassee-fl
-10. https://www.pickleballcourts.cc/courts/fl/tallahassee/jake-gaither-community-center
-11. https://www.pickleballcourts.cc/courts/fl/tallahassee/lawrence-gregory-community-center-tallahassee-fl
-12. https://www.pickleballcourts.cc/courts/fl/tallahassee/leverne-f-payne-community-center
-13. https://www.pickleballcourts.cc/courts/fl/tallahassee/lincoln-neighborhood-center
-14. https://www.pickleballcourts.cc/courts/fl/tallahassee/northside-community-center-tallahassee-fl
-15. https://www.pickleballcourts.cc/courts/fl/tallahassee/sue-herndon-mccollum-community-center
-16. https://www.pickleballcourts.cc/courts/fl/tallahassee/tallahassee-senior-center
-17. https://www.pickleballcourts.cc/courts/fl/tallahassee/walker-ford-community-center-tallahassee-fl
-18. https://www.pickleballcourts.cc/courts/fl/tamarac/tamarac-community-center
-19. https://www.pickleballcourts.cc/courts/fl/tampa/cordelia-b-hunt-center
-20. https://www.pickleballcourts.cc/courts/fl/tampa/david-m-barksdale-center
-21. https://www.pickleballcourts.cc/courts/fl/tampa/emanuel-p-johnson-recreation-center
-22. https://www.pickleballcourts.cc/courts/fl/tampa/forest-hills-community-center
-23. https://www.pickleballcourts.cc/courts/fl/tampa/hcc-tennis-and-pickleball-center
-24. https://www.pickleballcourts.cc/courts/fl/tampa/loretta-ingraham-center
-25. https://www.pickleballcourts.cc/courts/fl/tampa/martin-luther-king-jr-center
-26. https://www.pickleballcourts.cc/courts/fl/tampa/northdale-recreation-center-tampa-fl
-27. https://www.pickleballcourts.cc/courts/fl/tampa/northlakes-community-center-tampa-fl
-28. https://www.pickleballcourts.cc/courts/fl/tampa/port-tampa-community-center-tampa-fl
-29. https://www.pickleballcourts.cc/courts/fl/tampa/the-skills-center
-30. https://www.pickleballcourts.cc/courts/fl/tampa/westchase-park-and-recreation-center
-31. https://www.pickleballcourts.cc/courts/fl/the-villages/allamanda-pool-and-recreation-center
-32. https://www.pickleballcourts.cc/courts/fl/the-villages/allamanda-rec-center-pickleball-court-050208
-33. https://www.pickleballcourts.cc/courts/fl/the-villages/bacall-pool-and-recreation-center
-34. https://www.pickleballcourts.cc/courts/fl/the-villages/burnsed-pool-recreation-center-050209
-35. https://www.pickleballcourts.cc/courts/fl/the-villages/burnsed-pool-recreation-center-492542
+1. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/roberts-recreation-center | name: Roberts Recreation Center | courts: 2 | indoor | access: none | cost: none | website: www.stpeteparksrec.org/robertsrec/
+2. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/thomas-jet-jackson-recreation-center | name: Thomas "Jet" Jackson Recreation Center | courts: 2 | indoor | access: none | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/walter-fuller-center-st-petersburg-fl | name: Walter Fuller Center | courts: 3 | indoor | access: public | cost: $2 | website: none
+4. https://www.pickleballcourts.cc/courts/fl/sumterville/olympia-recreation-center | name: Olympia Recreation Center | courts: 18 | both | access: none | cost: none | website: share.google/c08EScmqeqLdYFWrV
+5. https://www.pickleballcourts.cc/courts/fl/sun-city-center/cypress-mill-community-courts-sun-city-center-fl | name: Cypress Mill Community Courts | courts: 2 | outdoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/fl/sun-city-center/freedom-plaza-sun-city-center-fl | name: Freedom Plaza | courts: 2 | outdoor | access: private | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/fl/tallahassee/daniel-b-chaires-park-and-community-center | name: Daniel B Chaires Park and Community Center | courts: 4 | outdoor | access: none | cost: none | website: cms.leoncountyfl.gov/Home/Login1
+8. https://www.pickleballcourts.cc/courts/fl/tallahassee/jack-l-mclean-jr-community-center | name: Jack L. McLean Jr. Community Center | courts: 4 | both | access: none | cost: none | website: www.talgov.com/parks/sports-pickleball
+9. https://www.pickleballcourts.cc/courts/fl/tallahassee/jack-l-mclean-jr-community-center-tallahassee-fl | name: Jack L. Mclean Jr. Community Center | courts: none | none | access: public | cost: none | website: www.talgov.com/main/CityofTallahasseeMasterCalendarEventDetail.aspx
+10. https://www.pickleballcourts.cc/courts/fl/tallahassee/jake-gaither-community-center | name: Jake Gaither Community Center | courts: 3 | both | access: none | cost: none | website: www.talgov.com/parks/sports-pickleball
+11. https://www.pickleballcourts.cc/courts/fl/tallahassee/lawrence-gregory-community-center-tallahassee-fl | name: Lawrence Gregory Community Center | courts: 3 | indoor | access: none | cost: None | website: none
+12. https://www.pickleballcourts.cc/courts/fl/tallahassee/leverne-f-payne-community-center | name: LeVerne F. Payne Community Center | courts: 4 | outdoor | access: none | cost: none | website: www.talgov.com/parks/centers-payne
+13. https://www.pickleballcourts.cc/courts/fl/tallahassee/lincoln-neighborhood-center | name: Lincoln Neighborhood Center | courts: 2 | indoor | access: none | cost: none | website: www.talgov.com/parks/sports-pickleball
+14. https://www.pickleballcourts.cc/courts/fl/tallahassee/northside-community-center-tallahassee-fl | name: Northside Community Center | courts: 3 | indoor | access: public | cost: $3 for open play. | website: www.northsidetlh.com/
+15. https://www.pickleballcourts.cc/courts/fl/tallahassee/sue-herndon-mccollum-community-center | name: Sue Herndon McCollum Community Center | courts: 2 | indoor | access: none | cost: none | website: www.talgov.com/parks/sports-pickleball
+16. https://www.pickleballcourts.cc/courts/fl/tallahassee/tallahassee-senior-center | name: Tallahassee Senior Center | courts: 2 | indoor | access: none | cost: none | website: www.talgov.com/seniors
+17. https://www.pickleballcourts.cc/courts/fl/tallahassee/walker-ford-community-center-tallahassee-fl | name: Walker-Ford Community Center | courts: 6 | both | access: none | cost: None | website: none
+18. https://www.pickleballcourts.cc/courts/fl/tamarac/tamarac-community-center | name: Tamarac Community Center | courts: 6 | both | access: none | cost: none | website: www.tamarac.org/
+19. https://www.pickleballcourts.cc/courts/fl/tampa/cordelia-b-hunt-center | name: Cordelia B Hunt Center | courts: 4 | outdoor | access: none | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/fl/tampa/david-m-barksdale-center | name: David M Barksdale Center | courts: 9 | both | access: none | cost: none | website: www.tampa.gov/parks-and-recreation/activities-recreation/
+21. https://www.pickleballcourts.cc/courts/fl/tampa/emanuel-p-johnson-recreation-center | name: Emanuel P. Johnson Recreation Center | courts: 4 | indoor | access: none | cost: none | website: www.hillsboroughcounty.org/en/locations/emanuel-p-johnson-recreation-center
+22. https://www.pickleballcourts.cc/courts/fl/tampa/forest-hills-community-center | name: Forest Hills Community Center | courts: 4 | both | access: none | cost: none | website: www.tampa.gov/parks-and-recreation/activities-recreation/athletics/pickleball
+23. https://www.pickleballcourts.cc/courts/fl/tampa/hcc-tennis-and-pickleball-center | name: HCC Tennis & Pickleball Center | courts: 15 | outdoor | access: none | cost: none | website: www.hccfl.edu/tennis-center
+24. https://www.pickleballcourts.cc/courts/fl/tampa/loretta-ingraham-center | name: Loretta Ingraham Center | courts: 2 | indoor | access: none | cost: none | website: parks.tampagov.net/web/wbwsc/webtrac.wsc/iteminfo.html
+25. https://www.pickleballcourts.cc/courts/fl/tampa/martin-luther-king-jr-center | name: Martin Luther King Jr Center | courts: 2 | indoor | access: none | cost: none | website: fun4tampakids.com/Fun-Around-Town/Playgrounds-and-Parks/Dr.-Martin-Luther-King-Jr.
+26. https://www.pickleballcourts.cc/courts/fl/tampa/northdale-recreation-center-tampa-fl | name: Northdale Recreation Center | courts: 7 | both | access: public | cost: Free | website: none
+27. https://www.pickleballcourts.cc/courts/fl/tampa/northlakes-community-center-tampa-fl | name: Northlakes Community Center | courts: 8 | outdoor | access: public | cost: free | website: none
+28. https://www.pickleballcourts.cc/courts/fl/tampa/port-tampa-community-center-tampa-fl | name: Port Tampa Community Center | courts: 1 | both | access: public | cost: City of Tampa Rec Card (price varies) | website: none
+29. https://www.pickleballcourts.cc/courts/fl/tampa/the-skills-center | name: The Skills Center | courts: 9 | indoor | access: none | cost: none | website: www.theskillscenter.org/
+30. https://www.pickleballcourts.cc/courts/fl/tampa/westchase-park-and-recreation-center | name: Westchase Park & Recreation Center | courts: 3 | indoor | access: none | cost: none | website: www.hillsboroughcounty.org/en/locations/westchase-park-and-recreation-center
+31. https://www.pickleballcourts.cc/courts/fl/the-villages/allamanda-pool-and-recreation-center | name: Allamanda Pool & Recreation Center | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/the-villages/allamanda-rec-center-pickleball-court-050208 | name: Allamanda Rec Center Pickleball Court | courts: 4 | outdoor | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/fl/the-villages/bacall-pool-and-recreation-center | name: Bacall Pool & Recreation Center | courts: 6 | outdoor | access: public | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+34. https://www.pickleballcourts.cc/courts/fl/the-villages/burnsed-pool-recreation-center-050209 | name: Burnsed Pool & Recreation Center | courts: 6 | outdoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/fl/the-villages/burnsed-pool-recreation-center-492542 | name: Burnsed Pool & Recreation Center | courts: 6 | outdoor | access: public | cost: none | website: none

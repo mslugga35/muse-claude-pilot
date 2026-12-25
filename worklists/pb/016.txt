@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/orlando/orlando-racket-sports-center
-2. https://www.pickleballcourts.cc/courts/fl/orlando/pickle-x-club
-3. https://www.pickleballcourts.cc/courts/fl/orlando/south-econ-magic-gym
-4. https://www.pickleballcourts.cc/courts/fl/orlando/ventura-country-club-orlando-fl
-5. https://www.pickleballcourts.cc/courts/fl/ormond-beach/plantation-bay-golf-and-country-club
-6. https://www.pickleballcourts.cc/courts/fl/oviedo/oviedo-gymnasium-and-aquatic-facility
-7. https://www.pickleballcourts.cc/courts/fl/palatka/john-theobold-sports-complex
-8. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/life-time-palm-beach-gardens
-9. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/mandel-jcc-palm-beach-gardens
-10. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/russo-athletic-complex-palm-beach-gardens-fl
-11. https://www.pickleballcourts.cc/courts/fl/palm-beach/phipps-ocean-park-tennis-center
-12. https://www.pickleballcourts.cc/courts/fl/palm-beach/town-of-palm-beach-seaview-tennis-center
-13. https://www.pickleballcourts.cc/courts/fl/palm-city/harbour-ridge-yacht-and-country-club
-14. https://www.pickleballcourts.cc/courts/fl/palm-coast/hammock-dunes-golf-and-country-club
-15. https://www.pickleballcourts.cc/courts/fl/palm-coast/hammock-dunes-golf-country-club-palm-coast-fl
-16. https://www.pickleballcourts.cc/courts/fl/palm-harbor/john-geigle-ymca
-17. https://www.pickleballcourts.cc/courts/fl/palm-springs/village-of-palm-springs-athletic-complex
-18. https://www.pickleballcourts.cc/courts/fl/palmetto/terra-ceia-country-club
-19. https://www.pickleballcourts.cc/courts/fl/panama-city-beach/celadon-beach-resort
-20. https://www.pickleballcourts.cc/courts/fl/panama-city-beach/gulf-highlands-beach-resort
-21. https://www.pickleballcourts.cc/courts/fl/panama-city-beach/the-club-at-edgewater
-22. https://www.pickleballcourts.cc/courts/fl/panama-city/lynn-haven-sports-complex
-23. https://www.pickleballcourts.cc/courts/fl/panama-city/panama-city-beach-rv-resort
-24. https://www.pickleballcourts.cc/courts/fl/panama-city/parker-sports-complex
-25. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/pembroke-lakes-tennis-center
+1. https://www.pickleballcourts.cc/courts/fl/orlando/orlando-racket-sports-center | name: Orlando Racket Sports Center | courts: 11 | indoor | access: none | cost: none | website: www.orlandoracketsports.com/
+2. https://www.pickleballcourts.cc/courts/fl/orlando/pickle-x-club | name: Pickle X Club | courts: 2 | indoor | access: none | cost: none | website: www.picklexclub.com
+3. https://www.pickleballcourts.cc/courts/fl/orlando/south-econ-magic-gym | name: South Econ Magic Gym | courts: 6 | indoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+4. https://www.pickleballcourts.cc/courts/fl/orlando/ventura-country-club-orlando-fl | name: Ventura Country Club | courts: 4 | outdoor | access: private | cost: No | website: www.venturaorlando.com/
+5. https://www.pickleballcourts.cc/courts/fl/ormond-beach/plantation-bay-golf-and-country-club | name: Plantation Bay Golf & Country Club | courts: 10 | outdoor | access: none | cost: none | website: plantationbaygolf.com/
+6. https://www.pickleballcourts.cc/courts/fl/oviedo/oviedo-gymnasium-and-aquatic-facility | name: Oviedo Gymnasium and Aquatic Facility | courts: 3 | indoor | access: none | cost: none | website: www.cityofoviedo.net/1231/Activities
+7. https://www.pickleballcourts.cc/courts/fl/palatka/john-theobold-sports-complex | name: John Theobold Sports Complex | courts: 4 | outdoor | access: none | cost: none | website: parks.putnam-fl.com/
+8. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/life-time-palm-beach-gardens | name: Life Time Palm Beach Gardens | courts: 3 | indoor | access: none | cost: none | website: www.lifetime.life/life-time-locations/fl-palm-beach-gardens.html
+9. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/mandel-jcc-palm-beach-gardens | name: Mandel JCC - Palm Beach Gardens | courts: 1 | indoor | access: none | cost: none | website: pbg.jcconline.com/programs/sports/adult/pickleball/
+10. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/russo-athletic-complex-palm-beach-gardens-fl | name: Russo Athletic Complex | courts: 12 | outdoor | access: public | cost: none | website: www.pbgfl.com/1027/Pickleball
+11. https://www.pickleballcourts.cc/courts/fl/palm-beach/phipps-ocean-park-tennis-center | name: Phipps Ocean Park Tennis Center | courts: 6 | outdoor | access: none | cost: none | website: townofpalmbeach.com/277/tenniscenters
+12. https://www.pickleballcourts.cc/courts/fl/palm-beach/town-of-palm-beach-seaview-tennis-center | name: Town Of Palm Beach Seaview Tennis Center | courts: 8 | outdoor | access: none | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/fl/palm-city/harbour-ridge-yacht-and-country-club | name: Harbour Ridge Yacht & Country Club | courts: 8 | outdoor | access: none | cost: none | website: harbourridge.com/racquets
+14. https://www.pickleballcourts.cc/courts/fl/palm-coast/hammock-dunes-golf-and-country-club | name: Hammock Dunes Golf & Country Club | courts: 6 | outdoor | access: none | cost: none | website: www.hammockdunesclub.com/
+15. https://www.pickleballcourts.cc/courts/fl/palm-coast/hammock-dunes-golf-country-club-palm-coast-fl | name: Hammock Dunes Golf & Country Club | courts: 2 | outdoor | access: private | cost: Private Club | website: none
+16. https://www.pickleballcourts.cc/courts/fl/palm-harbor/john-geigle-ymca | name: John Geigle YMCA | courts: 6 | outdoor | access: none | cost: none | website: www.ymcasuncoast.org/
+17. https://www.pickleballcourts.cc/courts/fl/palm-springs/village-of-palm-springs-athletic-complex | name: Village of Palm Springs Athletic Complex | courts: 4 | outdoor | access: none | cost: none | website: www.villageofpalmsprings.org/Facilities/Facility/Details/Village-Center-Complex-5
+18. https://www.pickleballcourts.cc/courts/fl/palmetto/terra-ceia-country-club | name: Terra Ceia Country Club | courts: 6 | outdoor | access: none | cost: none | website: www.terraceiabaycc.com/
+19. https://www.pickleballcourts.cc/courts/fl/panama-city-beach/celadon-beach-resort | name: Celadon Beach Resort | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+20. https://www.pickleballcourts.cc/courts/fl/panama-city-beach/gulf-highlands-beach-resort | name: Gulf Highlands Beach Resort | courts: 4 | outdoor | access: none | cost: none | website: ghbr.us/
+21. https://www.pickleballcourts.cc/courts/fl/panama-city-beach/the-club-at-edgewater | name: The Club at Edgewater | courts: 5 | outdoor | access: none | cost: none | website: www.resortcollection.com/resorts/edgewater/
+22. https://www.pickleballcourts.cc/courts/fl/panama-city/lynn-haven-sports-complex | name: Lynn Haven Sports Complex | courts: 6 | both | access: none | cost: none | website: www.cityoflynnhaven.com/244/Sports
+23. https://www.pickleballcourts.cc/courts/fl/panama-city/panama-city-beach-rv-resort | name: Panama City Beach RV Resort | courts: 2 | outdoor | access: none | cost: none | website: www.ventureoutpcb.com
+24. https://www.pickleballcourts.cc/courts/fl/panama-city/parker-sports-complex | name: Parker Sports Complex | courts: 4 | outdoor | access: none | cost: none | website: www.cityofparker.com/
+25. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/pembroke-lakes-tennis-center | name: Pembroke Lakes Tennis Center | courts: 4 | outdoor | access: none | cost: none | website: www.ppines.com

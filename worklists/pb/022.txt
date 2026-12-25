@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/ia/ankeny/prairie-trail-sports-complex-ankeny-ia
-2. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/helen-g-nassif-ymca-cedar-rapids-ia
-3. https://www.pickleballcourts.cc/courts/ia/des-moines/birdland-sports-complex-des-moines-ia
-4. https://www.pickleballcourts.cc/courts/ia/des-moines/south-des-moines-ymca-des-moines-ia
-5. https://www.pickleballcourts.cc/courts/ia/fairfield/roosevelt-recreation-center-and-cambridge-sportsplex-fairfield-ia
-6. https://www.pickleballcourts.cc/courts/ia/nora-springs/private-indoor-courts-east-of-mason-city-nora-springs-ia
-7. https://www.pickleballcourts.cc/courts/id/garden-city/plantation-country-club-garden-city-id
-8. https://www.pickleballcourts.cc/courts/id/ketchum/wood-river-community-ymca-ketchum-id
-9. https://www.pickleballcourts.cc/courts/id/ponderay/the-cedars-pickleball-club-ponderay-id
-10. https://www.pickleballcourts.cc/courts/il/arlington-height/heritage-tennis-club-arlington-height-il
-11. https://www.pickleballcourts.cc/courts/il/arlington-heights/river-trails-tennis-center-arlington-heights-il
-12. https://www.pickleballcourts.cc/courts/il/chicago/lakeshore-sport-fitness-chicago-il
-13. https://www.pickleballcourts.cc/courts/il/chicago/midtown-athletic-club-chicago
-14. https://www.pickleballcourts.cc/courts/il/elk-grove-village/elk-grove-park-district-pavilion-fieldhouse-elk-grove-village-il
-15. https://www.pickleballcourts.cc/courts/il/hartford/hartford-gymnasium-hartford-il
-16. https://www.pickleballcourts.cc/courts/il/hillsboro/fusion-fitness-and-aquatics-center-hillsboro-il
-17. https://www.pickleballcourts.cc/courts/il/jerseyville/lions-club-city-park-jerseyville-il
-18. https://www.pickleballcourts.cc/courts/il/libertyville/advocate-condell-centre-club-libertyville-libertyville-il
-19. https://www.pickleballcourts.cc/courts/il/mokena/mokena-park-district-the-oaks-recreation-and-fitness-center-mokena-il
-20. https://www.pickleballcourts.cc/courts/il/naperville/midwest-badminton-club-naperville-naperville-il
-21. https://www.pickleballcourts.cc/courts/il/naperville/naperville-tennis-club-naperville-il
-22. https://www.pickleballcourts.cc/courts/il/naperville/play-n-thrive-club-naperville-il
-23. https://www.pickleballcourts.cc/courts/il/northbrook/glenbrook-paddle-club-northbrook-il
-24. https://www.pickleballcourts.cc/courts/il/peoria/greater-peoria-ymca-peoria-il
-25. https://www.pickleballcourts.cc/courts/il/peoria/the-clubs-at-river-city-north-peoria-il
+1. https://www.pickleballcourts.cc/courts/ia/ankeny/prairie-trail-sports-complex-ankeny-ia | name: Prairie Trail Sports Complex | courts: 12 | none | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/helen-g-nassif-ymca-cedar-rapids-ia | name: Helen G Nassif YMCA | courts: 4 | indoor | access: public | cost: It is free for members and $5.00 non-members. | website: www.crmetroymca.org/locations/helen-g-nassif/
+3. https://www.pickleballcourts.cc/courts/ia/des-moines/birdland-sports-complex-des-moines-ia | name: Birdland Sports Complex | courts: 2 | outdoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/ia/des-moines/south-des-moines-ymca-des-moines-ia | name: South Des Moines Ymca | courts: 2 | indoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/ia/fairfield/roosevelt-recreation-center-and-cambridge-sportsplex-fairfield-ia | name: Roosevelt Recreation Center and Cambridge SportsPlex | courts: 3 | indoor | access: public | cost: $5 entry | website: cityoffairfieldiowa.com/facilities/facility/details/Roos
+6. https://www.pickleballcourts.cc/courts/ia/nora-springs/private-indoor-courts-east-of-mason-city-nora-springs-ia | name: Private Indoor Courts East of Mason City | courts: 2 | none | access: private | cost: 0 | website: none
+7. https://www.pickleballcourts.cc/courts/id/garden-city/plantation-country-club-garden-city-id | name: Plantation Country Club | courts: 3 | outdoor | access: private | cost: Sponsor + $5:00 | website: none
+8. https://www.pickleballcourts.cc/courts/id/ketchum/wood-river-community-ymca-ketchum-id | name: Wood River Community YMCA | courts: 1 | indoor | access: public | cost: Day pass fee for none YMCA members.$20 a person | website: www.woodriverymca.org/
+9. https://www.pickleballcourts.cc/courts/id/ponderay/the-cedars-pickleball-club-ponderay-id | name: The Cedars Pickleball Club | courts: 2 | indoor | access: public | cost: $15 drop in fee | website: bit.ly/Cedarspickleball
+10. https://www.pickleballcourts.cc/courts/il/arlington-height/heritage-tennis-club-arlington-height-il | name: Heritage Tennis Club | courts: 4 | indoor | access: public | cost: $5 member, $8 non-member | website: none
+11. https://www.pickleballcourts.cc/courts/il/arlington-heights/river-trails-tennis-center-arlington-heights-il | name: River Trails Tennis Center | courts: 2 | indoor | access: public | cost: $6 For Each Two Hour Time Slot (10-noon, 12-2, Or 2-4). Limit Of 12 Players Per Time Slot. | website: none
+12. https://www.pickleballcourts.cc/courts/il/chicago/lakeshore-sport-fitness-chicago-il | name: Lakeshore Sport & Fitness | courts: 3 | indoor | access: public | cost: Free to Members. | website: www.lakeshoresf.com
+13. https://www.pickleballcourts.cc/courts/il/chicago/midtown-athletic-club-chicago | name: Midtown Athletic Club | courts: 8 | indoor | access: private | cost: none | website: www.midtown.com/locations/chicago/
+14. https://www.pickleballcourts.cc/courts/il/elk-grove-village/elk-grove-park-district-pavilion-fieldhouse-elk-grove-village-il | name: Elk Grove Park District: Pavilion Fieldhouse | courts: 3 | indoor | access: public | cost: 16 Visit Punch Card: $40 R/ $49.60 Nr;8 Visit Punch Card: $20 R/$24.80 Nr; Drop-in Fee: $4 | website: none
+15. https://www.pickleballcourts.cc/courts/il/hartford/hartford-gymnasium-hartford-il | name: Hartford Gymnasium | courts: 3 | none | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/il/hillsboro/fusion-fitness-and-aquatics-center-hillsboro-il | name: Fusion Fitness and Aquatics Center | courts: 2 | none | access: public | cost: $8 for non members; Ask for military or senior discounts on day passes | website: none
+17. https://www.pickleballcourts.cc/courts/il/jerseyville/lions-club-city-park-jerseyville-il | name: Lions Club City Park | courts: 3 | none | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/il/libertyville/advocate-condell-centre-club-libertyville-libertyville-il | name: Advocate Condell Centre Club - Libertyville | courts: 1 | indoor | access: none | cost: none | website: www.advocatehealth.com/condell/health-services/fitness-wellness/centre-club-libert
+19. https://www.pickleballcourts.cc/courts/il/mokena/mokena-park-district-the-oaks-recreation-and-fitness-center-mokena-il | name: Mokena Park District - The Oaks Recreation and Fitness Center | courts: 5 | none | access: public | cost: $4 residents of Mokena, $7 non residents, members free | website: none
+20. https://www.pickleballcourts.cc/courts/il/naperville/midwest-badminton-club-naperville-naperville-il | name: Midwest Badminton Club - Naperville | courts: 5 | indoor | access: none | cost: $5 Per Person | website: none
+21. https://www.pickleballcourts.cc/courts/il/naperville/naperville-tennis-club-naperville-il | name: Naperville Tennis Club | courts: 8 | indoor | access: private | cost: $10 Drop-in For Member, $18 For Non-members; Pickleball Only Memberships Are Available. | website: none
+22. https://www.pickleballcourts.cc/courts/il/naperville/play-n-thrive-club-naperville-il | name: Play N Thrive Club | courts: 9 | indoor | access: public | cost: $10 for 2 hours Non-Members, Smash MVP members unlimited access | website: none
+23. https://www.pickleballcourts.cc/courts/il/northbrook/glenbrook-paddle-club-northbrook-il | name: Glenbrook Paddle Club | courts: 7 | indoor | access: private | cost: $8.00 - OPEN PLAY | website: none
+24. https://www.pickleballcourts.cc/courts/il/peoria/greater-peoria-ymca-peoria-il | name: Greater Peoria Ymca | courts: 3 | indoor | access: public | cost: $10 non member fee | website: none
+25. https://www.pickleballcourts.cc/courts/il/peoria/the-clubs-at-river-city-north-peoria-il | name: The Clubs At River City- NORTH | courts: 8 | indoor | access: public | cost: $4 For Members - Non-members $5. punch card available | website: none

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/boynton-beach/aberdeen-east-boynton-beach-fl
-2. https://www.pickleballcourts.cc/courts/fl/boynton-beach/cascades-lakes
-3. https://www.pickleballcourts.cc/courts/fl/boynton-beach/coral-lakes
-4. https://www.pickleballcourts.cc/courts/fl/boynton-beach/palm-isles
-5. https://www.pickleballcourts.cc/courts/fl/boynton-beach/valencia-bay
-6. https://www.pickleballcourts.cc/courts/fl/boynton-beach/valencia-cove
-7. https://www.pickleballcourts.cc/courts/fl/bradenton/bradenton-tropical-palms
-8. https://www.pickleballcourts.cc/courts/fl/bradenton/bradentontropical-palms-bradenton-fl
-9. https://www.pickleballcourts.cc/courts/fl/bradenton/g-t-bray-recreation-complex
-10. https://www.pickleballcourts.cc/courts/fl/bradenton/john-h-marble-recreation-complex
-11. https://www.pickleballcourts.cc/courts/fl/bradenton/umr-sports
-12. https://www.pickleballcourts.cc/courts/fl/brooksville/brookridge
-13. https://www.pickleballcourts.cc/courts/fl/bunnell/grand-reserve
-14. https://www.pickleballcourts.cc/courts/fl/cape-canaveral/nancy-hanson-recreation-complex
-15. https://www.pickleballcourts.cc/courts/fl/cape-coral/encore-tranquility-lakes
-16. https://www.pickleballcourts.cc/courts/fl/citrus-springs/citrus-springs
-17. https://www.pickleballcourts.cc/courts/fl/city-of-sunrise/city-of-sunrise-city-of-sunrise-fl
-18. https://www.pickleballcourts.cc/courts/fl/clearwater/clearwater-beach-library-and-recreation-complex
-19. https://www.pickleballcourts.cc/courts/fl/clearwater/island-in-the-sun
-20. https://www.pickleballcourts.cc/courts/fl/clearwater/morningside-recreation-complex
-21. https://www.pickleballcourts.cc/courts/fl/cocoa/cocoa-west-recreation-complex
-22. https://www.pickleballcourts.cc/courts/fl/coconut-creek/wynmoor
-23. https://www.pickleballcourts.cc/courts/fl/coral-springs-/city-of-coral-springs-coral-springs-fl
-24. https://www.pickleballcourts.cc/courts/fl/crawfordville/jones-house
-25. https://www.pickleballcourts.cc/courts/fl/dade-city/dade-city-armory
-26. https://www.pickleballcourts.cc/courts/fl/davenport/del-webb-orlando
-27. https://www.pickleballcourts.cc/courts/fl/davenport/del-webb-orlando-davenport-fl
-28. https://www.pickleballcourts.cc/courts/fl/davie/kidokinetics-south-florida-davie-fl
-29. https://www.pickleballcourts.cc/courts/fl/daytona-beach/latitude-margaritaville-daytona-beach
-30. https://www.pickleballcourts.cc/courts/fl/daytona-beach/the-salvation-army-daytona-beach
-31. https://www.pickleballcourts.cc/courts/fl/delray-beach/four-seasons-of-delray-beach
-32. https://www.pickleballcourts.cc/courts/fl/delray-beach/huntington-pointe-association
-33. https://www.pickleballcourts.cc/courts/fl/delray-beach/lakes-of-delray
-34. https://www.pickleballcourts.cc/courts/fl/delray-beach/las-verdes
-35. https://www.pickleballcourts.cc/courts/fl/delray-beach/pines-of-delray-west
+1. https://www.pickleballcourts.cc/courts/fl/boynton-beach/aberdeen-east-boynton-beach-fl | name: Aberdeen East | courts: 2 | outdoor | access: private | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/fl/boynton-beach/cascades-lakes | name: Cascades Lakes | courts: 4 | outdoor | access: none | cost: none | website: www.cascadelakeshoa.net/home/
+3. https://www.pickleballcourts.cc/courts/fl/boynton-beach/coral-lakes | name: Coral Lakes | courts: 2 | outdoor | access: none | cost: none | website: www.corallakes.org/home/
+4. https://www.pickleballcourts.cc/courts/fl/boynton-beach/palm-isles | name: Palm Isles | courts: 6 | outdoor | access: none | cost: none | website: palmislesboyntonbeach.com/
+5. https://www.pickleballcourts.cc/courts/fl/boynton-beach/valencia-bay | name: Valencia Bay | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+6. https://www.pickleballcourts.cc/courts/fl/boynton-beach/valencia-cove | name: Valencia Cove | courts: 4 | outdoor | access: none | cost: none | website: www.valenciacovehoa.com/
+7. https://www.pickleballcourts.cc/courts/fl/bradenton/bradenton-tropical-palms | name: Bradenton Tropical Palms | courts: 3 | indoor | access: none | cost: none | website: btpflorida55pluscommunity.com/
+8. https://www.pickleballcourts.cc/courts/fl/bradenton/bradentontropical-palms-bradenton-fl | name: BradentonTropical Palms | courts: 2 | none | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/fl/bradenton/g-t-bray-recreation-complex | name: G T Bray Recreation Complex | courts: 24 | both | access: none | cost: none | website: www.mymanatee.org/departments/parks___natural_resources/g__t__bray_recreation_cent
+10. https://www.pickleballcourts.cc/courts/fl/bradenton/john-h-marble-recreation-complex | name: John H Marble Recreation Complex | courts: 8 | both | access: none | cost: none | website: www.mymanatee.org/connect/locations/location-details/john-marble-park
+11. https://www.pickleballcourts.cc/courts/fl/bradenton/umr-sports | name: UMR Sports Complex | courts: 6 | outdoor | access: none | cost: none | website: umrsports.com
+12. https://www.pickleballcourts.cc/courts/fl/brooksville/brookridge | name: Brookridge | courts: 6 | outdoor | access: none | cost: none | website: brookridge.com/
+13. https://www.pickleballcourts.cc/courts/fl/bunnell/grand-reserve | name: Grand Reserve | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+14. https://www.pickleballcourts.cc/courts/fl/cape-canaveral/nancy-hanson-recreation-complex | name: Nancy Hanson Recreation Complex | courts: 6 | outdoor | access: none | cost: none | website: www.cityofcapecanaveral.org/community/parks___facilities/nancy_hanson_recreation_c
+15. https://www.pickleballcourts.cc/courts/fl/cape-coral/encore-tranquility-lakes | name: Encore Tranquility Lakes | courts: 10 | outdoor | access: none | cost: none | website: thousandtrails.com/florida/tranquility-lakes-rv-resort
+16. https://www.pickleballcourts.cc/courts/fl/citrus-springs/citrus-springs | name: Citrus Springs | courts: 1 | outdoor | access: none | cost: none | website: www.citrusbocc.com/departments/community_services/parks___recreation/parks___beach
+17. https://www.pickleballcourts.cc/courts/fl/city-of-sunrise/city-of-sunrise-city-of-sunrise-fl | name: City of Sunrise | courts: 2 | indoor | access: public | cost: Daily $3 resident & $4 Non-Resident. Yearly Membership $30 resident & $40 Non-Resident. At | website: none
+18. https://www.pickleballcourts.cc/courts/fl/clearwater/clearwater-beach-library-and-recreation-complex | name: Clearwater Beach Library and Recreation Complex | courts: 3 | outdoor | access: none | cost: none | website: www.myclearwaterparks.com/facilities/facilities-amenities-locator/clearwater-beach
+19. https://www.pickleballcourts.cc/courts/fl/clearwater/island-in-the-sun | name: Island In The Sun | courts: 2 | outdoor | access: none | cost: none | website: www.cal-am.com/communitites/island-in-the-sun
+20. https://www.pickleballcourts.cc/courts/fl/clearwater/morningside-recreation-complex | name: Morningside Recreation Complex | courts: 4 | indoor | access: none | cost: none | website: www.myclearwaterparks.com/facilities/morningside-recreation-complex
+21. https://www.pickleballcourts.cc/courts/fl/cocoa/cocoa-west-recreation-complex | name: Cocoa West Recreation Complex | courts: 6 | both | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+22. https://www.pickleballcourts.cc/courts/fl/coconut-creek/wynmoor | name: Wynmoor | courts: 10 | outdoor | access: none | cost: none | website: www.wynmoor.com/
+23. https://www.pickleballcourts.cc/courts/fl/coral-springs-/city-of-coral-springs-coral-springs-fl | name: City Of Coral Springs | courts: 2 | outdoor | access: public | cost: Free | website: none
+24. https://www.pickleballcourts.cc/courts/fl/crawfordville/jones-house | name: Jones house | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+25. https://www.pickleballcourts.cc/courts/fl/dade-city/dade-city-armory | name: Dade City Armory | courts: 2 | indoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+26. https://www.pickleballcourts.cc/courts/fl/davenport/del-webb-orlando | name: Del Webb Orlando | courts: 6 | outdoor | access: none | cost: none | website: www.delwebb.com/homes/florida/orlando/davenport/del-webb-orlando-11890
+27. https://www.pickleballcourts.cc/courts/fl/davenport/del-webb-orlando-davenport-fl | name: Del Webb- Orlando | courts: 4 | outdoor | access: private | cost: none | website: www.delwebborlandoinfo.com/Clubs_and_Interest_Groups.htm
+28. https://www.pickleballcourts.cc/courts/fl/davie/kidokinetics-south-florida-davie-fl | name: Kidokinetics South Florida | courts: 1 | none | access: public | cost: Weekday - 12$, Weekend - 15$, 10 visit pass - 100$, Monthly Membership - 50$/month (1 chil | website: none
+29. https://www.pickleballcourts.cc/courts/fl/daytona-beach/latitude-margaritaville-daytona-beach | name: Latitude Margaritaville Daytona Beach | courts: 13 | outdoor | access: none | cost: none | website: www.latitudemargaritaville.com/
+30. https://www.pickleballcourts.cc/courts/fl/daytona-beach/the-salvation-army-daytona-beach | name: The Salvation Army Daytona Beach | courts: 2 | indoor | access: none | cost: none | website: salvationarmyflorida.org/daytona/
+31. https://www.pickleballcourts.cc/courts/fl/delray-beach/four-seasons-of-delray-beach | name: Four Seasons of Delray Beach | courts: 2 | outdoor | access: none | cost: none | website: fourseasonsdelraybeach.com/
+32. https://www.pickleballcourts.cc/courts/fl/delray-beach/huntington-pointe-association | name: Huntington Pointe Association | courts: 6 | outdoor | access: none | cost: none | website: www.huntingtonpointe.net/
+33. https://www.pickleballcourts.cc/courts/fl/delray-beach/lakes-of-delray | name: Lakes Of Delray | courts: 8 | outdoor | access: none | cost: none | website: www.lakesofdelray.org/
+34. https://www.pickleballcourts.cc/courts/fl/delray-beach/las-verdes | name: Las Verdes | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+35. https://www.pickleballcourts.cc/courts/fl/delray-beach/pines-of-delray-west | name: Pines Of Delray West | courts: 1 | outdoor | access: none | cost: none | website: www.pinesofdelraywest.net/

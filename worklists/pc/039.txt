@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/north-fort-myers/wpr-rec
-2. https://www.pickleballcourts.cc/courts/fl/north-miami/reserve-sole-mia
-3. https://www.pickleballcourts.cc/courts/fl/north-port/talon-bay
-4. https://www.pickleballcourts.cc/courts/fl/ocala/oak-run
-5. https://www.pickleballcourts.cc/courts/fl/ocala/ocala-preserve
-6. https://www.pickleballcourts.cc/courts/fl/ocala/on-top-of-the-world-recreation
-7. https://www.pickleballcourts.cc/courts/fl/ocala/on-top-of-the-world-weybourne
-8. https://www.pickleballcourts.cc/courts/fl/ocala/summerglen
-9. https://www.pickleballcourts.cc/courts/fl/ocala/tuscawilla
-10. https://www.pickleballcourts.cc/courts/fl/okeechobee/koa-kampgrounds-of-america
-11. https://www.pickleballcourts.cc/courts/fl/orange-park/the-hub-jacksonville
-12. https://www.pickleballcourts.cc/courts/fl/orlando/isles-of-lake-nona
-13. https://www.pickleballcourts.cc/courts/fl/orlando/mickeys-retreat
-14. https://www.pickleballcourts.cc/courts/fl/ormond-beach/scottsmoor-at-halifax-plantation
-15. https://www.pickleballcourts.cc/courts/fl/osprey/hidden-bay
-16. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-oaks
-17. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-oaks-gated-community
-18. https://www.pickleballcourts.cc/courts/fl/oxford/simple-life-lakeshore
-19. https://www.pickleballcourts.cc/courts/fl/pace/santa-rosa-sport-complex-pace-fl
-20. https://www.pickleballcourts.cc/courts/fl/palm-bay/bayside-lakes-community
-21. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/garden-lakes-home-owners-association
-22. https://www.pickleballcourts.cc/courts/fl/palm-coast/grand-haven
-23. https://www.pickleballcourts.cc/courts/fl/palmetto/the-tides
-24. https://www.pickleballcourts.cc/courts/fl/parrish/del-webb-bayview
-25. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/avant-at-pembroke
-26. https://www.pickleballcourts.cc/courts/fl/pensacola/salvation-army-pensacola
-27. https://www.pickleballcourts.cc/courts/fl/picolata/king-n-bear
-28. https://www.pickleballcourts.cc/courts/fl/ponte-vedra-beach/the-yards
-29. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/vitalia-at-traditions
-30. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/the-cascades-of-saint-lucie-west
-31. https://www.pickleballcourts.cc/courts/fl/punta-gorda/river-haven
-32. https://www.pickleballcourts.cc/courts/fl/riverview/cedarbrook
-33. https://www.pickleballcourts.cc/courts/fl/riverview/riverglen-subdivision
-34. https://www.pickleballcourts.cc/courts/fl/riviera-beach/marina-grande
-35. https://www.pickleballcourts.cc/courts/fl/ruskin/cypress-creek
+1. https://www.pickleballcourts.cc/courts/fl/north-fort-myers/wpr-rec | name: WPR REC | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+2. https://www.pickleballcourts.cc/courts/fl/north-miami/reserve-sole-mia | name: Reserve SoLé Mia | courts: 2 | outdoor | access: none | cost: none | website: solemiareserve.playbypoint.com/
+3. https://www.pickleballcourts.cc/courts/fl/north-port/talon-bay | name: Talon Bay | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+4. https://www.pickleballcourts.cc/courts/fl/ocala/oak-run | name: Oak Run | courts: 4 | outdoor | access: none | cost: none | website: www.oakrunflorida.com/
+5. https://www.pickleballcourts.cc/courts/fl/ocala/ocala-preserve | name: Ocala Preserve | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+6. https://www.pickleballcourts.cc/courts/fl/ocala/on-top-of-the-world-recreation | name: On Top of the World - Recreation | courts: 12 | outdoor | access: none | cost: none | website: www.ontopoftheworldcommunities.com/
+7. https://www.pickleballcourts.cc/courts/fl/ocala/on-top-of-the-world-weybourne | name: On Top Of The World - Weybourne | courts: 6 | outdoor | access: none | cost: none | website: www.ontopoftheworldcommunities.com/
+8. https://www.pickleballcourts.cc/courts/fl/ocala/summerglen | name: Summerglen | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+9. https://www.pickleballcourts.cc/courts/fl/ocala/tuscawilla | name: Tuscawilla | courts: 6 | outdoor | access: none | cost: none | website: /go-to-listing
+10. https://www.pickleballcourts.cc/courts/fl/okeechobee/koa-kampgrounds-of-america | name: KOA Kampgrounds of America | courts: 4 | outdoor | access: none | cost: none | website: koa.com/campgrounds/okeechobee/
+11. https://www.pickleballcourts.cc/courts/fl/orange-park/the-hub-jacksonville | name: The HUB Jacksonville | courts: 24 | both | access: none | cost: none | website: app.courtreserve.com/Online/Memberships/Public/14200
+12. https://www.pickleballcourts.cc/courts/fl/orlando/isles-of-lake-nona | name: Isles of Lake Nona | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+13. https://www.pickleballcourts.cc/courts/fl/orlando/mickeys-retreat | name: Mickey’s Retreat | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+14. https://www.pickleballcourts.cc/courts/fl/ormond-beach/scottsmoor-at-halifax-plantation | name: Scottsmoor at Halifax Plantation | courts: 2 | outdoor | access: none | cost: none | website: /go-to-listing
+15. https://www.pickleballcourts.cc/courts/fl/osprey/hidden-bay | name: Hidden Bay | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+16. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-oaks | name: Oxford Oaks | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+17. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-oaks-gated-community | name: Oxford Oaks Gated Community | courts: 2 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+18. https://www.pickleballcourts.cc/courts/fl/oxford/simple-life-lakeshore | name: Simple Life - Lakeshore | courts: 2 | outdoor | access: none | cost: none | website: simple-life.com/communities/florida/lakeshore/
+19. https://www.pickleballcourts.cc/courts/fl/pace/santa-rosa-sport-complex-pace-fl | name: Santa Rosa Sport Complex | courts: 2 | outdoor | access: public | cost: $0 | website: none
+20. https://www.pickleballcourts.cc/courts/fl/palm-bay/bayside-lakes-community | name: Bayside Lakes Community | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+21. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/garden-lakes-home-owners-association | name: Garden Lakes Home Owners Association | courts: 2 | outdoor | access: none | cost: none | website: www.gardenlakespbg.com/
+22. https://www.pickleballcourts.cc/courts/fl/palm-coast/grand-haven | name: Grand Haven | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+23. https://www.pickleballcourts.cc/courts/fl/palmetto/the-tides | name: The Tides | courts: 3 | outdoor | access: none | cost: none | website: www.thetidesrvresort.com/
+24. https://www.pickleballcourts.cc/courts/fl/parrish/del-webb-bayview | name: Del Webb BayView | courts: 8 | outdoor | access: none | cost: none | website: www.delwebb.com/homes/florida/tampa/parrish/del-webb-bayview-210515
+25. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/avant-at-pembroke | name: Avant at Pembroke | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+26. https://www.pickleballcourts.cc/courts/fl/pensacola/salvation-army-pensacola | name: Salvation Army Pensacola | courts: 4 | both | access: none | cost: none | website: pensacola.salvationarmyflorida.org/pensacola/community-center/
+27. https://www.pickleballcourts.cc/courts/fl/picolata/king-n-bear | name: King N Bear | courts: 4 | outdoor | access: none | cost: none | website: www.golfwgv.com/
+28. https://www.pickleballcourts.cc/courts/fl/ponte-vedra-beach/the-yards | name: The Yards | courts: 12 | outdoor | access: none | cost: none | website: www.playtheyards.com/
+29. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/vitalia-at-traditions | name: Vitalia At Traditions | courts: 8 | outdoor | access: none | cost: none | website: /go-to-listing
+30. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/the-cascades-of-saint-lucie-west | name: The Cascades of Saint Lucie West | courts: 2 | outdoor | access: none | cost: none | website: cascadesatslw.connectresident.com/
+31. https://www.pickleballcourts.cc/courts/fl/punta-gorda/river-haven | name: River Haven | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/riverview/cedarbrook | name: Cedarbrook | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+33. https://www.pickleballcourts.cc/courts/fl/riverview/riverglen-subdivision | name: Riverglen Subdivision | courts: 2 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+34. https://www.pickleballcourts.cc/courts/fl/riviera-beach/marina-grande | name: Marina Grande | courts: 2 | outdoor | access: none | cost: none | website: www.marinagrande.org/
+35. https://www.pickleballcourts.cc/courts/fl/ruskin/cypress-creek | name: Cypress Creek | courts: 2 | outdoor | access: none | cost: none | website: none

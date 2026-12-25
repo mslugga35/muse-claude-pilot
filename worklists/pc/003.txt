@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ca/hayward/matt-jimenez-community-center-hayward-ca
-2. https://www.pickleballcourts.cc/courts/ca/la-jolla/la-jolla-recreation-center-197925
-3. https://www.pickleballcourts.cc/courts/ca/la-jolla/lawrence-family-jewish-community-center-la-jolla-ca
-4. https://www.pickleballcourts.cc/courts/ca/lake-elsinore/lakeland-community-center-lake-elsinore-ca
-5. https://www.pickleballcourts.cc/courts/ca/livermore/robert-livermore-community-center-lard-livermore-ca
-6. https://www.pickleballcourts.cc/courts/ca/menifee/marion-v-ashley-community-recreation-center-menifee-ca
-7. https://www.pickleballcourts.cc/courts/ca/morgan-hill/centennial-recreation-center-morgan-hill-ca
-8. https://www.pickleballcourts.cc/courts/ca/murrieta/murrieta-community-center-murrieta-ca
-9. https://www.pickleballcourts.cc/courts/ca/oakland/park-boulevard-presbyterian-church-oakland-ca
-10. https://www.pickleballcourts.cc/courts/ca/oceanside-/junior-seau-community-center-oceanside-ca
-11. https://www.pickleballcourts.cc/courts/ca/oceanside-/new-song-community-church-oceanside-ca
-12. https://www.pickleballcourts.cc/courts/ca/palm-desert/palm-desert-civic-center-park
-13. https://www.pickleballcourts.cc/courts/ca/palm-desert/palm-desert-civic-center-park-212743
-14. https://www.pickleballcourts.cc/courts/ca/palm-desert/palm-desert-community-center-palm-desert-ca
-15. https://www.pickleballcourts.cc/courts/ca/palm-springs/demuth-park-community-center-212743
-16. https://www.pickleballcourts.cc/courts/ca/palm-springs/desert-highland-unity-center-palm-springs-ca
-17. https://www.pickleballcourts.cc/courts/ca/redwood-city/red-morton-senior-center-redwood-city-ca
-18. https://www.pickleballcourts.cc/courts/ca/sacramento-/lincoln-village-park-cordova-senior-center-sacramento-ca
-19. https://www.pickleballcourts.cc/courts/ca/sacramento/acc-senior-services-center-sacramento-ca
-20. https://www.pickleballcourts.cc/courts/ca/sacramento/jose-p-rizal-community-center-sacramento-ca
-21. https://www.pickleballcourts.cc/courts/ca/san-diego/balboa-park-activities-center-197925
-22. https://www.pickleballcourts.cc/courts/ca/san-diego/barnes-tennis-and-pickleball-center-197925
-23. https://www.pickleballcourts.cc/courts/ca/san-diego/black-mountain-multipurpose-center-197925
-24. https://www.pickleballcourts.cc/courts/ca/san-diego/carmel-valley-rec-center-san-diego-ca
-25. https://www.pickleballcourts.cc/courts/ca/san-diego/carmel-valley-recreation-center-197925
-26. https://www.pickleballcourts.cc/courts/ca/san-diego/nobel-recreation-center-san-diego-ca
-27. https://www.pickleballcourts.cc/courts/ca/san-diego/ocean-air-rec-center-san-diego-ca
-28. https://www.pickleballcourts.cc/courts/ca/san-diego/ocean-air-recreation-center-197925
-29. https://www.pickleballcourts.cc/courts/ca/san-diego/ocean-beach-recreation-center-san-diego-ca
-30. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-beach-rec-center-san-diego-ca
-31. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-beach-recreation-center-197925
-32. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-highlands-ranch-rec-center-outdoor-san-diego-ca
-33. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-highlands-ranch-recreation-center-197925
-34. https://www.pickleballcourts.cc/courts/ca/san-diego/rancho-bernardo-glassman-recreation-center-197925
-35. https://www.pickleballcourts.cc/courts/ca/san-diego/ray-and-joan-kroc-salvation-army-center-san-diego-ca
+1. https://www.pickleballcourts.cc/courts/ca/hayward/matt-jimenez-community-center-hayward-ca | name: Matt Jimenez Community Center | courts: 3 | indoor | access: public | cost: $5 | website: none
+2. https://www.pickleballcourts.cc/courts/ca/la-jolla/la-jolla-recreation-center-197925 | name: La Jolla Recreation Center | courts: none | outdoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/ca/la-jolla/lawrence-family-jewish-community-center-la-jolla-ca | name: Lawrence Family Jewish Community Center | courts: 2 | indoor | access: none | cost: $15 For Non-members | website: none
+4. https://www.pickleballcourts.cc/courts/ca/lake-elsinore/lakeland-community-center-lake-elsinore-ca | name: Lakeland Community Center | courts: 3 | outdoor | access: public | cost: none | website: villageongrand.com
+5. https://www.pickleballcourts.cc/courts/ca/livermore/robert-livermore-community-center-lard-livermore-ca | name: Robert Livermore Community Center - Lard | courts: 3 | indoor | access: public | cost: $4 | website: none
+6. https://www.pickleballcourts.cc/courts/ca/menifee/marion-v-ashley-community-recreation-center-menifee-ca | name: Marion V. Ashley Community Recreation Center | courts: 4 | none | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/ca/morgan-hill/centennial-recreation-center-morgan-hill-ca | name: Centennial Recreation Center | courts: 3 | indoor | access: public | cost: Free For Members, $8 For Residents Of Morgan Hill, $10 For Non-residents | website: www.meetup.com/San-Jose-Pickleball-Meetup/
+8. https://www.pickleballcourts.cc/courts/ca/murrieta/murrieta-community-center-murrieta-ca | name: Murrieta Community Center | courts: 4 | outdoor | access: public | cost: $2.00 | website: m.facebook.com/profile.php
+9. https://www.pickleballcourts.cc/courts/ca/oakland/park-boulevard-presbyterian-church-oakland-ca | name: Park Boulevard Presbyterian Church | courts: 1 | indoor | access: public | cost: Suggested $2-$5 Donation | website: none
+10. https://www.pickleballcourts.cc/courts/ca/oceanside-/junior-seau-community-center-oceanside-ca | name: Junior Seau Community Center | courts: 4 | both | access: public | cost: $3 , 65+ free/ students with ID free/ <12 must be with an Adult | website: none
+11. https://www.pickleballcourts.cc/courts/ca/oceanside-/new-song-community-church-oceanside-ca | name: New Song Community Church | courts: 2 | indoor | access: public | cost: $3/hr/person | website: none
+12. https://www.pickleballcourts.cc/courts/ca/palm-desert/palm-desert-civic-center-park | name: Palm Desert Civic Center Park | courts: 16 | outdoor | access: public | cost: Free | website: none
+13. https://www.pickleballcourts.cc/courts/ca/palm-desert/palm-desert-civic-center-park-212743 | name: Palm Desert Civic Center Park | courts: none | both | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/ca/palm-desert/palm-desert-community-center-palm-desert-ca | name: Palm Desert Community Center | courts: 15 | both | access: public | cost: Drop In Daily Fee $5 Or Purchase Annual Membership Card for indoor play. No fee for outdoo | website: none
+15. https://www.pickleballcourts.cc/courts/ca/palm-springs/demuth-park-community-center-212743 | name: Demuth Park Community Center | courts: 2 | indoor | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/ca/palm-springs/desert-highland-unity-center-palm-springs-ca | name: Desert Highland Unity Center | courts: 2 | indoor | access: public | cost: $5.00 Per Year | website: none
+17. https://www.pickleballcourts.cc/courts/ca/redwood-city/red-morton-senior-center-redwood-city-ca | name: Red Morton Senior Center | courts: 3 | indoor | access: public | cost: $1 | website: none
+18. https://www.pickleballcourts.cc/courts/ca/sacramento-/lincoln-village-park-cordova-senior-center-sacramento-ca | name: Lincoln Village Park/ Cordova Senior Center | courts: 2 | outdoor | access: public | cost: Paddles And Balls Will Be Avaliable To Rent In The Senior Center Send Email | website: none
+19. https://www.pickleballcourts.cc/courts/ca/sacramento/acc-senior-services-center-sacramento-ca | name: ACC Senior Services Center | courts: 4 | outdoor | access: private | cost: none | website: www.accsv.org
+20. https://www.pickleballcourts.cc/courts/ca/sacramento/jose-p-rizal-community-center-sacramento-ca | name: Jose P. Rizal Community Center | courts: 3 | indoor | access: public | cost: $4.00 drop in | website: none
+21. https://www.pickleballcourts.cc/courts/ca/san-diego/balboa-park-activities-center-197925 | name: Balboa Park Activities Center | courts: 5 | indoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/ca/san-diego/barnes-tennis-and-pickleball-center-197925 | name: Barnes Tennis and Pickleball Center | courts: 19 | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/ca/san-diego/black-mountain-multipurpose-center-197925 | name: Black Mountain Multipurpose Center | courts: none | indoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/ca/san-diego/carmel-valley-rec-center-san-diego-ca | name: Carmel Valley Rec Center | courts: 3 | none | access: public | cost: Free | website: none
+25. https://www.pickleballcourts.cc/courts/ca/san-diego/carmel-valley-recreation-center-197925 | name: Carmel Valley Recreation Center | courts: 6 | indoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/ca/san-diego/nobel-recreation-center-san-diego-ca | name: Nobel Recreation Center | courts: 5 | both | access: public | cost: Free | website: none
+27. https://www.pickleballcourts.cc/courts/ca/san-diego/ocean-air-rec-center-san-diego-ca | name: Ocean Air Rec Center | courts: 3 | indoor | access: public | cost: Free | website: none
+28. https://www.pickleballcourts.cc/courts/ca/san-diego/ocean-air-recreation-center-197925 | name: Ocean Air Recreation Center | courts: 6 | indoor | access: public | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/ca/san-diego/ocean-beach-recreation-center-san-diego-ca | name: Ocean Beach Recreation Center | courts: 3 | indoor | access: public | cost: Free | website: www.sandiego.gov/park-and-recreation/centers/recctr/ocea
+30. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-beach-rec-center-san-diego-ca | name: Pacific Beach Rec. Center | courts: 3 | both | access: public | cost: Free | website: none
+31. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-beach-recreation-center-197925 | name: Pacific Beach Recreation Center | courts: none | outdoor | access: public | cost: none | website: www.sandiego.gov/
+32. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-highlands-ranch-rec-center-outdoor-san-diego-ca | name: Pacific Highlands Ranch Rec Center Outdoor | courts: 8 | both | access: public | cost: 0 | website: www.sandiego.gov/park-and-recreation/centers/recctr/carm
+33. https://www.pickleballcourts.cc/courts/ca/san-diego/pacific-highlands-ranch-recreation-center-197925 | name: Pacific Highlands Ranch Recreation Center | courts: 2 | outdoor | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/ca/san-diego/rancho-bernardo-glassman-recreation-center-197925 | name: Rancho Bernardo Glassman Recreation Center | courts: 3 | indoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/ca/san-diego/ray-and-joan-kroc-salvation-army-center-san-diego-ca | name: Ray and Joan Kroc Salvation Army Center | courts: 6 | indoor | access: public | cost: $5.00 nonmembers | website: none

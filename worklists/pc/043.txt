@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ma/norfolk/fore-kicks-norfolk-ma
-2. https://www.pickleballcourts.cc/courts/ma/westford/mill-works-westford-ma
-3. https://www.pickleballcourts.cc/courts/md/baltimore/highlandtown-215-baltimore-md
-4. https://www.pickleballcourts.cc/courts/md/silver-spring/montgomery-county-recreation-silver-spring-md
-5. https://www.pickleballcourts.cc/courts/me/south-portland-/the-point-south-portland-me
-6. https://www.pickleballcourts.cc/courts/me/westbrook/sunset-ridge-westbrook-me
-7. https://www.pickleballcourts.cc/courts/mi/birmingham/fumc-clc-birmingham-mi
-8. https://www.pickleballcourts.cc/courts/mi/birmingham/next-your-place-to-stay-active-and-connected-birmingham-mi
-9. https://www.pickleballcourts.cc/courts/mi/grand-haven/mulligan-s-hollow-grand-haven-mi
-10. https://www.pickleballcourts.cc/courts/mi/grand-rapids/msa-woodland-grand-rapids-mi
-11. https://www.pickleballcourts.cc/courts/mi/holland/revolin-sports-1412516410
-12. https://www.pickleballcourts.cc/courts/mi/lansing/lansing-city-arena-lansing-mi
-13. https://www.pickleballcourts.cc/courts/mi/rockford/mvp-rockford-rockford-mi
-14. https://www.pickleballcourts.cc/courts/mn/minneapolis/bolder-options-youth-mentoring-program-minneapolis-mn
-15. https://www.pickleballcourts.cc/courts/mo/crestwood/st-raymonds-formerly-st-elizabeth-of-hungary-crestwood-mo
-16. https://www.pickleballcourts.cc/courts/mo/golden/lake-point-landing-golden-mo
-17. https://www.pickleballcourts.cc/courts/mo/kansas-city/the-sandbox-kansas-city-ks
-18. https://www.pickleballcourts.cc/courts/mo/st.-louis/pavilion-at-lemay-st-louis-mo
-19. https://www.pickleballcourts.cc/courts/mo/st.-louis/st-margaret-mary-alacoque-st-louis-mo
-20. https://www.pickleballcourts.cc/courts/mo/st.-louis/vetta-sports-concord-st-louis-mo
-21. https://www.pickleballcourts.cc/courts/mo/st.-louis/vetta-sunset-st-louis-mo
-22. https://www.pickleballcourts.cc/courts/mo/st.james/110-west-st-james-mo
-23. https://www.pickleballcourts.cc/courts/ms/meridian/sammie-davidson-complex-meridian-ms
-24. https://www.pickleballcourts.cc/courts/ms/vancleave/central-jackson-county-safe-room-vancleave-ms
-25. https://www.pickleballcourts.cc/courts/mt/hamilton/ravalli-county-fairgrounds-hamilton-mt
-26. https://www.pickleballcourts.cc/courts/mx/el-sargento/la-concha-public-plaza-el-sargento
-27. https://www.pickleballcourts.cc/courts/nc/bolivia/winding-river-plantation-bolivia-nc
-28. https://www.pickleballcourts.cc/courts/nc/boone/the-summit-11248473257
-29. https://www.pickleballcourts.cc/courts/nc/calabash/brunswick-plantation-calabash-nc
-30. https://www.pickleballcourts.cc/courts/nc/charlotte/sports-connection-494736157
-31. https://www.pickleballcourts.cc/courts/nc/holly-springs/12-oaks-holly-springs-nc
-32. https://www.pickleballcourts.cc/courts/nc/robbinsville/historic-tapoco-lodge-robbinsville-nc
-33. https://www.pickleballcourts.cc/courts/ne/lincoln/genesis-lincoln-ne
-34. https://www.pickleballcourts.cc/courts/ne/lincoln/madonna-proactive-lincoln-ne
-35. https://www.pickleballcourts.cc/courts/nh/new-durham/lions-camp-pride-new-durham-nh
+1. https://www.pickleballcourts.cc/courts/ma/norfolk/fore-kicks-norfolk-ma | name: Fore Kicks | courts: 3 | indoor | access: public | cost: $7 drop in or 10 play pass | website: www.forekicks.com/norfolk/index.cfm
+2. https://www.pickleballcourts.cc/courts/ma/westford/mill-works-westford-ma | name: Mill Works | courts: 9 | none | access: private | cost: 8 | website: www.millworkswestford.com/pickleball/
+3. https://www.pickleballcourts.cc/courts/md/baltimore/highlandtown-215-baltimore-md | name: Highlandtown #215 | courts: 1 | indoor | access: private | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/md/silver-spring/montgomery-county-recreation-silver-spring-md | name: Montgomery County Recreation | courts: 12 | indoor | access: public | cost: $40 per team, $20 for individuals | website: www.montgomerycountymd.gov/rec/thingstodo/sports/pickleba
+5. https://www.pickleballcourts.cc/courts/me/south-portland-/the-point-south-portland-me | name: The Point | courts: 4 | indoor | access: public | cost: 3 | website: none
+6. https://www.pickleballcourts.cc/courts/me/westbrook/sunset-ridge-westbrook-me | name: Sunset Ridge | courts: 6 | outdoor | access: public | cost: $2 Is Drop In Rate | website: none
+7. https://www.pickleballcourts.cc/courts/mi/birmingham/fumc-clc-birmingham-mi | name: FUMC CLC | courts: 3 | indoor | access: public | cost: Varies dependent on item registered | website: www.fumcbirmingham.org/pickleball/
+8. https://www.pickleballcourts.cc/courts/mi/birmingham/next-your-place-to-stay-active-and-connected-birmingham-mi | name: Next-your Place To Stay Active And Connected | courts: 1 | indoor | access: public | cost: Free for members | website: birminghamnext.org/
+9. https://www.pickleballcourts.cc/courts/mi/grand-haven/mulligan-s-hollow-grand-haven-mi | name: Mulligan's Hollow | courts: 6 | outdoor | access: public | cost: No Fee Is Required To Play On These Public Courts. | website: www.lakeshorepickleball.com
+10. https://www.pickleballcourts.cc/courts/mi/grand-rapids/msa-woodland-grand-rapids-mi | name: MSA Woodland | courts: 12 | indoor | access: public | cost: $10.00 unless you have paid yearly fee of $25.00, then it is $5.00 to play | website: none
+11. https://www.pickleballcourts.cc/courts/mi/holland/revolin-sports-1412516410 | name: Revolin Sports | courts: none | outdoor | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/mi/lansing/lansing-city-arena-lansing-mi | name: Lansing City Arena | courts: 6 | indoor | access: public | cost: $5.00 drop in or $40.00 per month for a membership | website: none
+13. https://www.pickleballcourts.cc/courts/mi/rockford/mvp-rockford-rockford-mi | name: MVP Rockford | courts: 10 | none | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/mn/minneapolis/bolder-options-youth-mentoring-program-minneapolis-mn | name: Bolder Options (Youth Mentoring Program) | courts: 4 | indoor | access: private | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/mo/crestwood/st-raymonds-formerly-st-elizabeth-of-hungary-crestwood-mo | name: St. Raymonds (Formerly St Elizabeth Of Hungary) | courts: 3 | indoor | access: public | cost: $3.00 | website: stelizabethhungary.org
+16. https://www.pickleballcourts.cc/courts/mo/golden/lake-point-landing-golden-mo | name: Lake Point Landing | courts: 1 | indoor | access: none | cost: Donation | website: none
+17. https://www.pickleballcourts.cc/courts/mo/kansas-city/the-sandbox-kansas-city-ks | name: The Sandbox | courts: 5 | outdoor | access: public | cost: none | website: www.sandvolleyballkc.com/
+18. https://www.pickleballcourts.cc/courts/mo/st.-louis/pavilion-at-lemay-st-louis-mo | name: Pavilion At Lemay | courts: 3 | indoor | access: public | cost: $5.00 | website: www.stlouisco.com/parks/lemay
+19. https://www.pickleballcourts.cc/courts/mo/st.-louis/st-margaret-mary-alacoque-st-louis-mo | name: St. Margaret Mary Alacoque | courts: 2 | indoor | access: public | cost: $5 | website: none
+20. https://www.pickleballcourts.cc/courts/mo/st.-louis/vetta-sports-concord-st-louis-mo | name: Vetta Sports Concord | courts: 12 | both | access: public | cost: $4 Members. $12 Guests. | website: none
+21. https://www.pickleballcourts.cc/courts/mo/st.-louis/vetta-sunset-st-louis-mo | name: Vetta Sunset | courts: 8 | both | access: public | cost: Members $6 Guests $12 | website: www.sunsettenniscenter.com/FirstServe/sunset.action
+22. https://www.pickleballcourts.cc/courts/mo/st.james/110-west-st-james-mo | name: 110 West | courts: 3 | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/ms/meridian/sammie-davidson-complex-meridian-ms | name: Sammie Davidson Complex | courts: 4 | none | access: public | cost: 0 | website: none
+24. https://www.pickleballcourts.cc/courts/ms/vancleave/central-jackson-county-safe-room-vancleave-ms | name: Central Jackson County Safe Room | courts: 2 | indoor | access: public | cost: Free | website: none
+25. https://www.pickleballcourts.cc/courts/mt/hamilton/ravalli-county-fairgrounds-hamilton-mt | name: Ravalli County Fairgrounds | courts: 5 | indoor | access: public | cost: $5 drop in fee | website: none
+26. https://www.pickleballcourts.cc/courts/mx/el-sargento/la-concha-public-plaza-el-sargento | name: La Concha (public Plaza) | courts: 3 | outdoor | access: public | cost: $20 Pesos Per Day | website: none
+27. https://www.pickleballcourts.cc/courts/nc/bolivia/winding-river-plantation-bolivia-nc | name: Winding River Plantation | courts: 2 | outdoor | access: private | cost: Resident Or Guest Of Resident | website: none
+28. https://www.pickleballcourts.cc/courts/nc/boone/the-summit-11248473257 | name: The Summit | courts: none | outdoor | access: public | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/nc/calabash/brunswick-plantation-calabash-nc | name: Brunswick Plantation | courts: 4 | outdoor | access: private | cost: 0 | website: none
+30. https://www.pickleballcourts.cc/courts/nc/charlotte/sports-connection-494736157 | name: Sports Connection | courts: none | outdoor | access: public | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/nc/holly-springs/12-oaks-holly-springs-nc | name: 12 Oaks | courts: 3 | none | access: none | cost: none | website: www.12oaksnc.com/
+32. https://www.pickleballcourts.cc/courts/nc/robbinsville/historic-tapoco-lodge-robbinsville-nc | name: Historic Tapoco Lodge | courts: 2 | none | access: public | cost: none | website: tapoco.com
+33. https://www.pickleballcourts.cc/courts/ne/lincoln/genesis-lincoln-ne | name: Genesis | courts: 4 | both | access: private | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/ne/lincoln/madonna-proactive-lincoln-ne | name: Madonna ProActive | courts: 3 | indoor | access: public | cost: Guest fee | website: proactive.madonna.org/
+35. https://www.pickleballcourts.cc/courts/nh/new-durham/lions-camp-pride-new-durham-nh | name: Lions Camp Pride | courts: 3 | outdoor | access: none | cost: 0 | website: none

@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/east-naples/the-glades-golf-and-country-club
-2. https://www.pickleballcourts.cc/courts/fl/englewood/boca-royale-racquet-club
-3. https://www.pickleballcourts.cc/courts/fl/englewood/englewood-florida-ymca
-4. https://www.pickleballcourts.cc/courts/fl/englewood/englewood-sports-complex
-5. https://www.pickleballcourts.cc/courts/fl/estero/pelican-sound-golf-and-river-club
-6. https://www.pickleballcourts.cc/courts/fl/estero/pelican-sound-racquet-center
-7. https://www.pickleballcourts.cc/courts/fl/estero/the-club-at-rapallo
-8. https://www.pickleballcourts.cc/courts/fl/estero/the-island-club-hoa
-9. https://www.pickleballcourts.cc/courts/fl/estero/west-bay-club
-10. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/omni-amelia-island-resort
-11. https://www.pickleballcourts.cc/courts/fl/fleming-island/barco-newton-ymca
-12. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/fort-lauderdale-marriott-harbor-beach-resort-and-spa
-13. https://www.pickleballcourts.cc/courts/fl/fort-myers/ace-pickleball-club-fort-myers
-14. https://www.pickleballcourts.cc/courts/fl/fort-myers/colonial-country-club
-15. https://www.pickleballcourts.cc/courts/fl/fort-myers/fort-myers-racquet-club
-16. https://www.pickleballcourts.cc/courts/fl/fort-myers/landings-yacht-golf-and-tennis-club
-17. https://www.pickleballcourts.cc/courts/fl/fort-myers/the-forest-country-club
-18. https://www.pickleballcourts.cc/courts/fl/fort-myers/the-forest-country-club-fort-myers-fl
-19. https://www.pickleballcourts.cc/courts/fl/fort-myers/watermark-currents-club-neal-communities
-20. https://www.pickleballcourts.cc/courts/fl/fort-pierce/lincoln-park-academy
-21. https://www.pickleballcourts.cc/courts/fl/fort-walton-beach/fort-walton-beach-tennis-center
-22. https://www.pickleballcourts.cc/courts/fl/frostproof/indian-lake-estates-golf-and-country-club
-23. https://www.pickleballcourts.cc/courts/fl/gainesville-/gainesville-y-north-central-florida-ymca-gainesville-fl
-24. https://www.pickleballcourts.cc/courts/fl/gainesville/jonesville-tennis-center
-25. https://www.pickleballcourts.cc/courts/fl/gainesville/the-300-club-gainesville-fl
+1. https://www.pickleballcourts.cc/courts/fl/east-naples/the-glades-golf-and-country-club | name: The Glades Golf & Country Club | courts: 12 | outdoor | access: none | cost: none | website: www.gladescountryclub.com/
+2. https://www.pickleballcourts.cc/courts/fl/englewood/boca-royale-racquet-club | name: Boca Royale Racquet Club | courts: 4 | outdoor | access: none | cost: none | website: www.bocaroyale.com/
+3. https://www.pickleballcourts.cc/courts/fl/englewood/englewood-florida-ymca | name: Englewood Florida YMCA | courts: 4 | indoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+4. https://www.pickleballcourts.cc/courts/fl/englewood/englewood-sports-complex | name: Englewood Sports Complex | courts: 24 | both | access: none | cost: none | website: www.scgov.net/Home/Components/FacilityDirectory/FacilityDirectory/587/4283
+5. https://www.pickleballcourts.cc/courts/fl/estero/pelican-sound-golf-and-river-club | name: Pelican Sound Golf & River Club | courts: 12 | outdoor | access: none | cost: none | website: www.pelicansoundgrc.com/
+6. https://www.pickleballcourts.cc/courts/fl/estero/pelican-sound-racquet-center | name: Pelican Sound Racquet Center | courts: 8 | outdoor | access: none | cost: none | website: pelicansoundgrc.com/web/pages/pickleball
+7. https://www.pickleballcourts.cc/courts/fl/estero/the-club-at-rapallo | name: The Club at Rapallo | courts: 2 | outdoor | access: none | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/fl/estero/the-island-club-hoa | name: The island Club H.O.A. | courts: 4 | outdoor | access: none | cost: none | website: islandclubofestero.com/
+9. https://www.pickleballcourts.cc/courts/fl/estero/west-bay-club | name: West Bay Club | courts: 4 | outdoor | access: none | cost: none | website: www.westbayclubs.com/
+10. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/omni-amelia-island-resort | name: Omni Amelia Island Resort | courts: 7 | outdoor | access: none | cost: none | website: www.omnihotels.com/hotels/amelia-island
+11. https://www.pickleballcourts.cc/courts/fl/fleming-island/barco-newton-ymca | name: Barco-Newton YMCA | courts: 2 | indoor | access: none | cost: none | website: fcymca.org/locations/barco-newton-family-ymca/
+12. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/fort-lauderdale-marriott-harbor-beach-resort-and-spa | name: Fort Lauderdale Marriott Harbor Beach Resort & Spa | courts: 6 | outdoor | access: none | cost: none | website: www.marriott.com/en-us/hotels/fllsb-fort-lauderdale-marriott-harbor-beach-resort-a
+13. https://www.pickleballcourts.cc/courts/fl/fort-myers/ace-pickleball-club-fort-myers | name: Ace Pickleball Club - Fort Myers | courts: 12 | indoor | access: none | cost: none | website: www.acepickleballclub.com/fortmyers-fl-subscriber
+14. https://www.pickleballcourts.cc/courts/fl/fort-myers/colonial-country-club | name: Colonial Country Club | courts: 8 | outdoor | access: none | cost: none | website: www.colonialgolfclub.com
+15. https://www.pickleballcourts.cc/courts/fl/fort-myers/fort-myers-racquet-club | name: Fort Myers Racquet Club | courts: 6 | outdoor | access: none | cost: none | website: cityftmyers.com/1389/Racquet-Club
+16. https://www.pickleballcourts.cc/courts/fl/fort-myers/landings-yacht-golf-and-tennis-club | name: Landings Yacht, Golf and Tennis Club | courts: 8 | outdoor | access: none | cost: none | website: www.landingsygtc.com/
+17. https://www.pickleballcourts.cc/courts/fl/fort-myers/the-forest-country-club | name: The Forest Country Club | courts: 4 | outdoor | access: none | cost: none | website: www.theforestcc.com/
+18. https://www.pickleballcourts.cc/courts/fl/fort-myers/the-forest-country-club-fort-myers-fl | name: The Forest Country Club | courts: 4 | outdoor | access: none | cost: Membership Required or guest of a member | website: none
+19. https://www.pickleballcourts.cc/courts/fl/fort-myers/watermark-currents-club-neal-communities | name: Watermark Currents Club neal communities | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+20. https://www.pickleballcourts.cc/courts/fl/fort-pierce/lincoln-park-academy | name: Lincoln Park Academy | courts: 8 | outdoor | access: none | cost: none | website: www.stlucie.k12.fl.us/
+21. https://www.pickleballcourts.cc/courts/fl/fort-walton-beach/fort-walton-beach-tennis-center | name: Fort Walton Beach Tennis Center | courts: 4 | outdoor | access: none | cost: none | website: www.fwbtenniscenter.com/
+22. https://www.pickleballcourts.cc/courts/fl/frostproof/indian-lake-estates-golf-and-country-club | name: Indian Lake Estates Golf & Country Club | courts: 4 | outdoor | access: none | cost: none | website: www.indianlakeestatesinc.com/default.aspx
+23. https://www.pickleballcourts.cc/courts/fl/gainesville-/gainesville-y-north-central-florida-ymca-gainesville-fl | name: Gainesville Y - North Central Florida Ymca | courts: 2 | indoor | access: public | cost: none | website: ncflcc.org/
+24. https://www.pickleballcourts.cc/courts/fl/gainesville/jonesville-tennis-center | name: Jonesville Tennis Center | courts: 3 | outdoor | access: none | cost: none | website: www.jonesvilletennis.com/
+25. https://www.pickleballcourts.cc/courts/fl/gainesville/the-300-club-gainesville-fl | name: The 300 Club | courts: 7 | outdoor | access: private | cost: Free For Members, $3.00 For Guests | website: none

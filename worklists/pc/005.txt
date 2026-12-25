@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/co/denver/johnson-recreation-center-denver-co
-2. https://www.pickleballcourts.cc/courts/co/denver/la-familia-recreation-center-denver-co
-3. https://www.pickleballcourts.cc/courts/co/denver/martin-luther-king-jr-recreation-center-denver-co
-4. https://www.pickleballcourts.cc/courts/co/denver/montbello-recreation-center-denver-co
-5. https://www.pickleballcourts.cc/courts/co/denver/montclair-recreation-center-264712
-6. https://www.pickleballcourts.cc/courts/co/denver/montclair-recreation-center-denver-co
-7. https://www.pickleballcourts.cc/courts/co/denver/perl-mack-community-center-denver-co
-8. https://www.pickleballcourts.cc/courts/co/denver/st-charles-recreation-center-264712
-9. https://www.pickleballcourts.cc/courts/co/denver/twentieth-street-recreation-center-264712
-10. https://www.pickleballcourts.cc/courts/co/denver/washington-park-recreation-center-264712
-11. https://www.pickleballcourts.cc/courts/co/fort-collins/fort-collins-senior-center-fort-collins-co
-12. https://www.pickleballcourts.cc/courts/co/golden/golden-community-center-golden-co
-13. https://www.pickleballcourts.cc/courts/co/greeley/greeley-recreation-center-greeley-co
-14. https://www.pickleballcourts.cc/courts/co/idaho-springs/clear-creek-recreation-center-idaho-springs-co
-15. https://www.pickleballcourts.cc/courts/co/lakewood/carmody-recreation-center-lakewood-co
-16. https://www.pickleballcourts.cc/courts/co/littleton/the-ridge-recreation-center-littleton-co
-17. https://www.pickleballcourts.cc/courts/co/pagosa-springs-/ross-aragon-community-center-pagosa-springs-co
-18. https://www.pickleballcourts.cc/courts/co/pueblo-west/pueblo-west-civic-center-pueblo-west-co
-19. https://www.pickleballcourts.cc/courts/co/thornton/thornton-recreation-center-thornton-co
-20. https://www.pickleballcourts.cc/courts/co/westminster/westminster-recreation-center-westminster-co
-21. https://www.pickleballcourts.cc/courts/co/wheat-ridge/wheat-ridge-recreation-center-wheat-ridge-co
-22. https://www.pickleballcourts.cc/courts/ct/new-milford/walnut-hill-community-church-new-milford-ct
-23. https://www.pickleballcourts.cc/courts/ct/norwalk/norwalk-senior-center-norwalk-ct
-24. https://www.pickleballcourts.cc/courts/ct/stamford/the-italian-center-of-stamford-stamford-ct
-25. https://www.pickleballcourts.cc/courts/ct/west-hartford/west-hartford-wolcott-park-elmwood-senior-center-west-hartford-ct
-26. https://www.pickleballcourts.cc/courts/dc/washington/palisades-recreation-center-washington
-27. https://www.pickleballcourts.cc/courts/de/newark/george-wilson-community-center-newark-de
-28. https://www.pickleballcourts.cc/courts/de/wilmington%2C/fraim-center-for-active-adults-wilmington-de
-29. https://www.pickleballcourts.cc/courts/fl/anna-maria/anna-maria-island-community-center
-30. https://www.pickleballcourts.cc/courts/fl/atlantic-beach/donner-park-community-center
-31. https://www.pickleballcourts.cc/courts/fl/auburndale/auburndale-community-center
-32. https://www.pickleballcourts.cc/courts/fl/azalea-park/picklehall
-33. https://www.pickleballcourts.cc/courts/fl/belleair-beach/clearwater-beach-rec-center
-34. https://www.pickleballcourts.cc/courts/fl/belleair/dimmitt-community-center
-35. https://www.pickleballcourts.cc/courts/fl/bonita-springs/pelican-landing-community-center
+1. https://www.pickleballcourts.cc/courts/co/denver/johnson-recreation-center-denver-co | name: Johnson Recreation Center | courts: 1 | none | access: public | cost: Free With A Silversneakers Or Denver Parks And Recreation Membership Or Pay A Day Pass Fee | website: none
+2. https://www.pickleballcourts.cc/courts/co/denver/la-familia-recreation-center-denver-co | name: La Familia Recreation Center | courts: none | none | access: public | cost: Drop in class FREE with membership | website: none
+3. https://www.pickleballcourts.cc/courts/co/denver/martin-luther-king-jr-recreation-center-denver-co | name: Martin Luther King Jr. Recreation Center | courts: 7 | both | access: public | cost: Free With A Denver Parks And Recreation Or Sivlersneakers Membership. Can Purchase Day Pas | website: none
+4. https://www.pickleballcourts.cc/courts/co/denver/montbello-recreation-center-denver-co | name: Montbello Recreation Center | courts: 3 | indoor | access: public | cost: Free With A Silversneakers Or Denver Parks And Recreation Membership Or Pay A Day Pass Fee | website: none
+5. https://www.pickleballcourts.cc/courts/co/denver/montclair-recreation-center-264712 | name: Montclair Recreation Center | courts: 1 | indoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/co/denver/montclair-recreation-center-denver-co | name: Montclair Recreation Center | courts: 3 | both | access: public | cost: Free With A Silversneakers Or Denver Parks And Recreation Membership Or Pay A Day Pass Fee | website: none
+7. https://www.pickleballcourts.cc/courts/co/denver/perl-mack-community-center-denver-co | name: Perl Mack Community Center | courts: 1 | indoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/co/denver/st-charles-recreation-center-264712 | name: St. Charles Recreation Center | courts: 3 | indoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/co/denver/twentieth-street-recreation-center-264712 | name: Twentieth Street Recreation Center | courts: none | indoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/co/denver/washington-park-recreation-center-264712 | name: Washington Park Recreation Center | courts: 6 | both | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/co/fort-collins/fort-collins-senior-center-fort-collins-co | name: Fort Collins Senior Center | courts: 3 | indoor | access: public | cost: $3.25 Drop In/ Accepts Silver Sneakers/discounted Multi-visit Passes Available | website: none
+12. https://www.pickleballcourts.cc/courts/co/golden/golden-community-center-golden-co | name: Golden Community Center | courts: 2 | indoor | access: public | cost: Silver Sneakers Offered, Drop-in 19-59y.o. $5.25, Seniors 60+ $4.25 | website: none
+13. https://www.pickleballcourts.cc/courts/co/greeley/greeley-recreation-center-greeley-co | name: Greeley Recreation Center | courts: 3 | indoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/co/idaho-springs/clear-creek-recreation-center-idaho-springs-co | name: Clear Creek Recreation Center | courts: 1 | indoor | access: public | cost: Rec Ctr Admission Fee Applies | website: none
+15. https://www.pickleballcourts.cc/courts/co/lakewood/carmody-recreation-center-lakewood-co | name: Carmody Recreation Center | courts: 3 | outdoor | access: public | cost: Silver Sneakers, Drop In $5.00 | website: www.lakewood.org
+16. https://www.pickleballcourts.cc/courts/co/littleton/the-ridge-recreation-center-littleton-co | name: The Ridge Recreation Center | courts: 6 | indoor | access: none | cost: Silver Sneakers Accepted - Inquire At Center For Other Punch Card & Drop In Fees | website: none
+17. https://www.pickleballcourts.cc/courts/co/pagosa-springs-/ross-aragon-community-center-pagosa-springs-co | name: Ross Aragon Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
+18. https://www.pickleballcourts.cc/courts/co/pueblo-west/pueblo-west-civic-center-pueblo-west-co | name: Pueblo West Civic Center | courts: 4 | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/co/thornton/thornton-recreation-center-thornton-co | name: Thornton Recreation Center | courts: 3 | indoor | access: public | cost: none | website: www.thorntonco.gov/recreation/facilities/Pages/carpenter
+20. https://www.pickleballcourts.cc/courts/co/westminster/westminster-recreation-center-westminster-co | name: Westminster Recreation Center | courts: 4 | indoor | access: public | cost: none | website: www.westminsterco.gov/Facilities/Facility/Details/City-Park-Recreation-Center-71
+21. https://www.pickleballcourts.cc/courts/co/wheat-ridge/wheat-ridge-recreation-center-wheat-ridge-co | name: Wheat Ridge Recreation Center | courts: 4 | indoor | access: public | cost: Silver Sneakers Welcome, In District Ages 6-17; 65+$4.50, Jeffco $5.50, Non District $6.50 | website: www.ci.wheatridge.co.us/1265/Recreation-Center
+22. https://www.pickleballcourts.cc/courts/ct/new-milford/walnut-hill-community-church-new-milford-ct | name: Walnut Hill Community Church | courts: 3 | indoor | access: public | cost: $5 | website: www.walnuthillcc.org/new-milford-campus/
+23. https://www.pickleballcourts.cc/courts/ct/norwalk/norwalk-senior-center-norwalk-ct | name: Norwalk Senior Center | courts: 1 | indoor | access: public | cost: Members Free, Non-members $4. | website: www.norwalkseniorcenter.org/
+24. https://www.pickleballcourts.cc/courts/ct/stamford/the-italian-center-of-stamford-stamford-ct | name: The Italian Center of Stamford | courts: 7 | both | access: public | cost: $15 Non-member, FREE for Members | website: www.italiancenter.org
+25. https://www.pickleballcourts.cc/courts/ct/west-hartford/west-hartford-wolcott-park-elmwood-senior-center-west-hartford-ct | name: West Hartford: Wolcott Park/elmwood Senior Center | courts: 5 | both | access: public | cost: Nominal Monthly Fee For Indoor Play | website: none
+26. https://www.pickleballcourts.cc/courts/dc/washington/palisades-recreation-center-washington | name: Palisades Recreation Center | courts: 7 | both | access: public | cost: Free | website: none
+27. https://www.pickleballcourts.cc/courts/de/newark/george-wilson-community-center-newark-de | name: George Wilson Community Center | courts: 1 | outdoor | access: public | cost: None | website: none
+28. https://www.pickleballcourts.cc/courts/de/wilmington%2C/fraim-center-for-active-adults-wilmington-de | name: Fraim Center for Active Adults | courts: 5 | both | access: public | cost: $75/season | website: none
+29. https://www.pickleballcourts.cc/courts/fl/anna-maria/anna-maria-island-community-center | name: Anna Maria Island Community Center | courts: 6 | both | access: none | cost: none | website: centerami.org/
+30. https://www.pickleballcourts.cc/courts/fl/atlantic-beach/donner-park-community-center | name: Donner Park Community Center | courts: 8 | outdoor | access: none | cost: none | website: coab.us/156/Donner-Park-and-Community-Center
+31. https://www.pickleballcourts.cc/courts/fl/auburndale/auburndale-community-center | name: Auburndale Community Center | courts: 8 | indoor | access: none | cost: none | website: www.auburndalefl.com/
+32. https://www.pickleballcourts.cc/courts/fl/azalea-park/picklehall | name: PickleHall | courts: 10 | both | access: none | cost: none | website: picklehall.biz
+33. https://www.pickleballcourts.cc/courts/fl/belleair-beach/clearwater-beach-rec-center | name: clearwater beach rec center | courts: 2 | outdoor | access: none | cost: none | website: www.myclearwater.com/My-Neighborhood-and-Community-Programs/My-Neighborhood
+34. https://www.pickleballcourts.cc/courts/fl/belleair/dimmitt-community-center | name: Dimmitt Community Center | courts: 3 | indoor | access: none | cost: none | website: www.belleairrec.com/
+35. https://www.pickleballcourts.cc/courts/fl/bonita-springs/pelican-landing-community-center | name: Pelican Landing Community Center | courts: 6 | outdoor | access: none | cost: none | website: www.pelicanlanding.com/

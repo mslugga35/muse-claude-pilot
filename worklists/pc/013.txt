@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/il/peoria/owen-s-center-peoria-il
-2. https://www.pickleballcourts.cc/courts/il/streamwood/park-place-family-recreation-center-streamwood-il
-3. https://www.pickleballcourts.cc/courts/il/warrenville/warrenville-park-district-recreation-center-warrenville-il
-4. https://www.pickleballcourts.cc/courts/il/wood-river/wood-river-recreation-center-wood-river-il
-5. https://www.pickleballcourts.cc/courts/in/carmel/monon-community-center-carmel-in
-6. https://www.pickleballcourts.cc/courts/in/columbus/mill-race-center-columbus-in
-7. https://www.pickleballcourts.cc/courts/in/greenwood/community-life-center-mount-pleasant-christian-church-greenwood-in
-8. https://www.pickleballcourts.cc/courts/in/indianapolis/concord-neighborhood-center-indianapolis-in
-9. https://www.pickleballcourts.cc/courts/in/indianapolis/uindy-tennis-pickleball-center-indianapolis-in
-10. https://www.pickleballcourts.cc/courts/in/south-bend-/the-salvation-army-kroc-center-south-bend-in
-11. https://www.pickleballcourts.cc/courts/in/south-bend/memorial-health-lifestyle-center-south-bend-in
-12. https://www.pickleballcourts.cc/courts/in/south-bend/the-beacon-resource-center-south-bend-in
-13. https://www.pickleballcourts.cc/courts/in/syracuse/syracuse-community-center-syracuse-in
-14. https://www.pickleballcourts.cc/courts/ks/abilene/abilene-community-center-abilene-ks
-15. https://www.pickleballcourts.cc/courts/ks/abilene/abilene-recreation-center-abilene-ks
-16. https://www.pickleballcourts.cc/courts/ks/augusta/augusta-united-methodist-church-augusta-ks
-17. https://www.pickleballcourts.cc/courts/ks/junction-city/12th-street-community-center-junction-city-ks
-18. https://www.pickleballcourts.cc/courts/ks/olathe/olathe-community-center-olathe-ks
-19. https://www.pickleballcourts.cc/courts/ks/overland-park/matt-ross-community-center-overland-park-ks
-20. https://www.pickleballcourts.cc/courts/ks/overland-park/tomahawk-ridge-community-center-overland-park-ks
-21. https://www.pickleballcourts.cc/courts/ks/topeka/countryside-methodist-church-topeka-ks
-22. https://www.pickleballcourts.cc/courts/ks/topeka/first-baptist-church-topeka-ks
-23. https://www.pickleballcourts.cc/courts/ks/topeka/oakland-community-center-topeka-ks
-24. https://www.pickleballcourts.cc/courts/ks/wichita/boston-recreation-center-wichita-ks
-25. https://www.pickleballcourts.cc/courts/ks/wichita/linwood-recreation-center-wichita-ks
-26. https://www.pickleballcourts.cc/courts/ks/wichita/orchard-park-recreation-center-wichita-ks
-27. https://www.pickleballcourts.cc/courts/ky/gilbertsville/east-marshall-baptist-church-gilbertsville-ky
-28. https://www.pickleballcourts.cc/courts/ky/lexington/tates-creek-chrstian-church-lexington-ky
-29. https://www.pickleballcourts.cc/courts/ky/louisville-/jewish-community-center-of-louisville-louisville-ky
-30. https://www.pickleballcourts.cc/courts/ky/louisville/our-mother-of-sorrows-church-louisville-ky
-31. https://www.pickleballcourts.cc/courts/ky/owensboro/owensboro-christian-church-rec-center-owensboro-ky
-32. https://www.pickleballcourts.cc/courts/la/baton-rouge/istrouma-baptist-church-baton-rouge-la
-33. https://www.pickleballcourts.cc/courts/la/new-orleans/gernon-brown-recreation-center-new-orleans-la
-34. https://www.pickleballcourts.cc/courts/la/new-orleans/lyons-recreation-center-new-orleans-la
-35. https://www.pickleballcourts.cc/courts/la/new-orleans/morris-jeff-recreation-center-behrman-new-orleans-la
+1. https://www.pickleballcourts.cc/courts/il/peoria/owen-s-center-peoria-il | name: Owen's Center | courts: 4 | indoor | access: public | cost: $5 drop in fee, or $40 for punch card | website: www.facebook.com/search/top/
+2. https://www.pickleballcourts.cc/courts/il/streamwood/park-place-family-recreation-center-streamwood-il | name: Park Place Family Recreation Center | courts: 4 | indoor | access: public | cost: $5.00 per person | website: streamwoodparks.org/
+3. https://www.pickleballcourts.cc/courts/il/warrenville/warrenville-park-district-recreation-center-warrenville-il | name: Warrenville Park District Recreation Center | courts: 4 | both | access: public | cost: Monday and Fridays- $5/Tuesdays and Thursdays- $5 resident/ $6 non resident (free for Fitn | website: none
+4. https://www.pickleballcourts.cc/courts/il/wood-river/wood-river-recreation-center-wood-river-il | name: Wood River Recreation Center | courts: 6 | indoor | access: public | cost: Day pass or membership | website: none
+5. https://www.pickleballcourts.cc/courts/in/carmel/monon-community-center-carmel-in | name: Monon Community Center | courts: 6 | indoor | access: public | cost: Free To Members; Non-members $11 Drop In Fee or $88 for 10 punch pass (shareable) | website: none
+6. https://www.pickleballcourts.cc/courts/in/columbus/mill-race-center-columbus-in | name: Mill Race Center | courts: 1 | indoor | access: public | cost: Any Adult Can Play For A $10.00 Drop-in Fee Monday-Saturday, or you may purchase an $80 an | website: www.millracecenter.org/indoor-pickleball/
+7. https://www.pickleballcourts.cc/courts/in/greenwood/community-life-center-mount-pleasant-christian-church-greenwood-in | name: Community Life Center - Mount Pleasant Christian Church | courts: 6 | indoor | access: public | cost: $5 Daily Facility Pass or free with membership (60yrs + only $40/yr); Call Comm. Life Cent | website: www.mpcc.info/community-life-center/wellness/wellness-cl
+8. https://www.pickleballcourts.cc/courts/in/indianapolis/concord-neighborhood-center-indianapolis-in | name: Concord Neighborhood Center | courts: 2 | none | access: public | cost: $3 per session | website: none
+9. https://www.pickleballcourts.cc/courts/in/indianapolis/uindy-tennis-pickleball-center-indianapolis-in | name: UIndy Tennis & Pickleball Center | courts: 6 | indoor | access: public | cost: $5 per person during day and $7 per person evenings and weekends (minimum 4 players) | website: none
+10. https://www.pickleballcourts.cc/courts/in/south-bend-/the-salvation-army-kroc-center-south-bend-in | name: The Salvation Army Kroc Center | courts: 2 | indoor | access: public | cost: $5 for non members $0 for members | website: none
+11. https://www.pickleballcourts.cc/courts/in/south-bend/memorial-health-lifestyle-center-south-bend-in | name: Memorial Health & Lifestyle Center | courts: 1 | indoor | access: none | cost: $5 For Non-members. $30 For 6 Visits. N/c For Members. | website: www.healthandlifestylecenter.org/
+12. https://www.pickleballcourts.cc/courts/in/south-bend/the-beacon-resource-center-south-bend-in | name: The Beacon Resource Center | courts: 3 | both | access: public | cost: $5.00 | website: none
+13. https://www.pickleballcourts.cc/courts/in/syracuse/syracuse-community-center-syracuse-in | name: Syracuse Community Center | courts: 2 | indoor | access: public | cost: $1.00 | website: none
+14. https://www.pickleballcourts.cc/courts/ks/abilene/abilene-community-center-abilene-ks | name: Abilene Community Center | courts: 4 | none | access: public | cost: $2 Per Person | website: none
+15. https://www.pickleballcourts.cc/courts/ks/abilene/abilene-recreation-center-abilene-ks | name: Abilene Recreation Center | courts: 4 | indoor | access: public | cost: $2.00 per person | website: none
+16. https://www.pickleballcourts.cc/courts/ks/augusta/augusta-united-methodist-church-augusta-ks | name: Augusta United Methodist Church | courts: 2 | indoor | access: public | cost: N/a | website: none
+17. https://www.pickleballcourts.cc/courts/ks/junction-city/12th-street-community-center-junction-city-ks | name: 12th Street Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
+18. https://www.pickleballcourts.cc/courts/ks/olathe/olathe-community-center-olathe-ks | name: Olathe Community Center | courts: 4 | indoor | access: public | cost: 3.00 | website: www.olatheks.org/residents/community-center
+19. https://www.pickleballcourts.cc/courts/ks/overland-park/matt-ross-community-center-overland-park-ks | name: Matt Ross Community Center | courts: 2 | indoor | access: public | cost: 3 | website: jcprd.com/770/Pickleball-50-Plus
+20. https://www.pickleballcourts.cc/courts/ks/overland-park/tomahawk-ridge-community-center-overland-park-ks | name: Tomahawk Ridge Community Center | courts: 2 | indoor | access: public | cost: 3.00 | website: www.jcprd.com/770/Pickleball
+21. https://www.pickleballcourts.cc/courts/ks/topeka/countryside-methodist-church-topeka-ks | name: Countryside Methodist Church | courts: 3 | indoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/ks/topeka/first-baptist-church-topeka-ks | name: First Baptist Church | courts: 4 | indoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/ks/topeka/oakland-community-center-topeka-ks | name: Oakland Community Center | courts: none | none | access: public | cost: $2 | website: none
+24. https://www.pickleballcourts.cc/courts/ks/wichita/boston-recreation-center-wichita-ks | name: Boston Recreation Center | courts: 3 | indoor | access: public | cost: $3.00 Per Session | website: none
+25. https://www.pickleballcourts.cc/courts/ks/wichita/linwood-recreation-center-wichita-ks | name: Linwood Recreation Center | courts: 3 | indoor | access: public | cost: $2 | website: www.wichita.gov/
+26. https://www.pickleballcourts.cc/courts/ks/wichita/orchard-park-recreation-center-wichita-ks | name: Orchard Park Recreation Center | courts: 3 | none | access: public | cost: $2 drop-in | website: none
+27. https://www.pickleballcourts.cc/courts/ky/gilbertsville/east-marshall-baptist-church-gilbertsville-ky | name: EAST MARSHALL BAPTIST CHURCH | courts: 1 | outdoor | access: public | cost: none | website: www.eastmarshallbaptistchurch.com/
+28. https://www.pickleballcourts.cc/courts/ky/lexington/tates-creek-chrstian-church-lexington-ky | name: Tates Creek Chrstian Church | courts: 3 | both | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/ky/louisville-/jewish-community-center-of-louisville-louisville-ky | name: Jewish Community Center Of Louisville | courts: 3 | indoor | access: public | cost: $5 | website: none
+30. https://www.pickleballcourts.cc/courts/ky/louisville/our-mother-of-sorrows-church-louisville-ky | name: Our Mother of Sorrows Church | courts: 3 | indoor | access: public | cost: donation | website: none
+31. https://www.pickleballcourts.cc/courts/ky/owensboro/owensboro-christian-church-rec-center-owensboro-ky | name: Owensboro Christian Church Rec Center | courts: 4 | indoor | access: public | cost: Free | website: none
+32. https://www.pickleballcourts.cc/courts/la/baton-rouge/istrouma-baptist-church-baton-rouge-la | name: Istrouma Baptist Church | courts: 4 | indoor | access: none | cost: None | website: istrouma.org/
+33. https://www.pickleballcourts.cc/courts/la/new-orleans/gernon-brown-recreation-center-new-orleans-la | name: Gernon Brown Recreation Center | courts: 3 | indoor | access: public | cost: 0 | website: none
+34. https://www.pickleballcourts.cc/courts/la/new-orleans/lyons-recreation-center-new-orleans-la | name: Lyons Recreation Center | courts: 2 | indoor | access: public | cost: None | website: nordc.org/calendar/
+35. https://www.pickleballcourts.cc/courts/la/new-orleans/morris-jeff-recreation-center-behrman-new-orleans-la | name: Morris Jeff Recreation Center (Behrman) | courts: 3 | indoor | access: public | cost: Free | website: none

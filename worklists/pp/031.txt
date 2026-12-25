@@ -1,9 +1,9 @@
-1. https://www.pickleballcourts.cc/courts/wa/bellevue/international-school-bellevue-wa
-2. https://www.pickleballcourts.cc/courts/wa/silverdale/clear-creek-elementary-silverdale-wa
-3. https://www.pickleballcourts.cc/courts/wa/spokane/mead-high-school-spokane-wa
-4. https://www.pickleballcourts.cc/courts/wa/spokane/moran-prairie-elementary-spokane-wa
-5. https://www.pickleballcourts.cc/courts/wa/tacoma/browns-point-elementary-school-tacoma-wa
-6. https://www.pickleballcourts.cc/courts/wa/tacoma/meeker-middle-school-tacoma-wa
-7. https://www.pickleballcourts.cc/courts/wi/green-bay/edison-middle-school-green-bay-wi
-8. https://www.pickleballcourts.cc/courts/wi/hayward/hayward-primary-school-hayward-wi
-9. https://www.pickleballcourts.cc/courts/wi/milwaukee/pulaski-high-school-milwaukee-wi
+1. https://www.pickleballcourts.cc/courts/wa/bellevue/international-school-bellevue-wa | name: International School | courts: 6 | outdoor | access: public | cost: None | website: none
+2. https://www.pickleballcourts.cc/courts/wa/silverdale/clear-creek-elementary-silverdale-wa | name: Clear Creek Elementary | courts: none | none | access: private | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/wa/spokane/mead-high-school-spokane-wa | name: Mead High School | courts: 10 | outdoor | access: public | cost: free | website: meadhs.mead354.org/
+4. https://www.pickleballcourts.cc/courts/wa/spokane/moran-prairie-elementary-spokane-wa | name: Moran Prairie Elementary | courts: 2 | indoor | access: none | cost: 55 | website: none
+5. https://www.pickleballcourts.cc/courts/wa/tacoma/browns-point-elementary-school-tacoma-wa | name: Browns Point Elementary School | courts: 4 | none | access: public | cost: Free | website: none
+6. https://www.pickleballcourts.cc/courts/wa/tacoma/meeker-middle-school-tacoma-wa | name: Meeker Middle School | courts: 6 | none | access: public | cost: Free | website: none
+7. https://www.pickleballcourts.cc/courts/wi/green-bay/edison-middle-school-green-bay-wi | name: Edison Middle School | courts: 10 | outdoor | access: public | cost: No charge!! | website: none
+8. https://www.pickleballcourts.cc/courts/wi/hayward/hayward-primary-school-hayward-wi | name: Hayward Primary School | courts: 2 | indoor | access: none | cost: $5 Per Session | website: none
+9. https://www.pickleballcourts.cc/courts/wi/milwaukee/pulaski-high-school-milwaukee-wi | name: Pulaski High School | courts: 3 | indoor | access: none | cost: Session Fee. $10 Resident $15 Non-resident | website: www.kmpc.pickleballwi.com/play/

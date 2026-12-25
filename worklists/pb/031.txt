@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/oh/hillsboro/highland-county-ymca-hillsboro-oh
-2. https://www.pickleballcourts.cc/courts/oh/lakewood/lakewood-ymca-lakewood-oh
-3. https://www.pickleballcourts.cc/courts/oh/lancaster/ymca-recplex-lancaster-oh
-4. https://www.pickleballcourts.cc/courts/oh/lexington-/lakewood-racquet-club-lexington-oh
-5. https://www.pickleballcourts.cc/courts/oh/maumee/premier-academy-maumee-oh
-6. https://www.pickleballcourts.cc/courts/oh/medina/paramount-tennis-club-medina-oh
-7. https://www.pickleballcourts.cc/courts/oh/miamisburg/south-regency-tennis-and-fitness-center-miamisburg-oh
-8. https://www.pickleballcourts.cc/courts/oh/newark/buckeye-valley-family-ymca-newark-oh
-9. https://www.pickleballcourts.cc/courts/oh/newark/lou-and-gib-reese-ice-arena-newark-pickleball-facility-newark-oh
-10. https://www.pickleballcourts.cc/courts/oh/north-canton/prime-pickleball-club-north-canton-oh
-11. https://www.pickleballcourts.cc/courts/oh/norwalk/norwalk-perkins-family-gymnasium-norwalk-oh
-12. https://www.pickleballcourts.cc/courts/oh/powell/liberty-twp-powell-ymca-powell-oh
-13. https://www.pickleballcourts.cc/courts/oh/toledo/west-toledo-ymca-toledo-oh
-14. https://www.pickleballcourts.cc/courts/ok/altus/altus-city-gym-altus-ok
-15. https://www.pickleballcourts.cc/courts/ok/norman/cleveland-county-ymca-norman-ok
-16. https://www.pickleballcourts.cc/courts/ok/norman/premier-sportsplex-norman-ok
-17. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/earlywine-park-ymca-oklahoma-city-ok
-18. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/hidden-trails-golf-country-club-oklahoma-city-ok
-19. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/woodson-park-gym-oklahoma-city-ok
-20. https://www.pickleballcourts.cc/courts/ok/ponca-city/ponca-city-country-club-ponca-city-ok
-21. https://www.pickleballcourts.cc/courts/ok/tulsa/hutcherson-ymca-tulsa-ok
-22. https://www.pickleballcourts.cc/courts/ok/tulsa/tandy-family-ymca-tulsa-ok
-23. https://www.pickleballcourts.cc/courts/on/midland/midland-area-pickleball-club-midland
-24. https://www.pickleballcourts.cc/courts/on/midland/midland-ymca-midland
-25. https://www.pickleballcourts.cc/courts/or/bend/athletic-club-of-bend-bend-or
+1. https://www.pickleballcourts.cc/courts/oh/hillsboro/highland-county-ymca-hillsboro-oh | name: Highland County YMCA | courts: 3 | indoor | access: none | cost: YMCA Members are Free, Non Members will need to come as a guest with a member. Guest polic | website: myy.org
+2. https://www.pickleballcourts.cc/courts/oh/lakewood/lakewood-ymca-lakewood-oh | name: Lakewood YMCA | courts: 2 | indoor | access: public | cost: Y Membership Required | website: www.clevelandymca.org/lakewood.html
+3. https://www.pickleballcourts.cc/courts/oh/lancaster/ymca-recplex-lancaster-oh | name: YMCA RecPlex | courts: 6 | indoor | access: none | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/oh/lexington-/lakewood-racquet-club-lexington-oh | name: Lakewood Racquet Club | courts: 6 | indoor | access: public | cost: 1.) No membership, $10 drop in fee 2.) $50 annual membership, $5 drop in fee 3.) $200 6-mo | website: none
+5. https://www.pickleballcourts.cc/courts/oh/maumee/premier-academy-maumee-oh | name: Premier Academy | courts: 7 | none | access: none | cost: none | website: www.premiervolleyball.com/location
+6. https://www.pickleballcourts.cc/courts/oh/medina/paramount-tennis-club-medina-oh | name: Paramount Tennis Club | courts: 4 | none | access: public | cost: See Comments | website: www.paramounttennisclub.com/pages/index.cfm
+7. https://www.pickleballcourts.cc/courts/oh/miamisburg/south-regency-tennis-and-fitness-center-miamisburg-oh | name: South Regency Tennis and Fitness Center | courts: 6 | indoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/oh/newark/buckeye-valley-family-ymca-newark-oh | name: Buckeye Valley Family YMCA | courts: 3 | indoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/oh/newark/lou-and-gib-reese-ice-arena-newark-pickleball-facility-newark-oh | name: Lou and Gib Reese Ice Arena - Newark Pickleball Facility | courts: 8 | none | access: public | cost: None | website: newarkicearena.com/
+10. https://www.pickleballcourts.cc/courts/oh/north-canton/prime-pickleball-club-north-canton-oh | name: Prime Pickleball Club | courts: 8 | none | access: public | cost: See below | website: primepickleballclub.playbypoint.com/
+11. https://www.pickleballcourts.cc/courts/oh/norwalk/norwalk-perkins-family-gymnasium-norwalk-oh | name: Norwalk Perkins Family Gymnasium | courts: 3 | none | access: public | cost: See Comments Below | website: www.norwalkrec.com/adult-programs
+12. https://www.pickleballcourts.cc/courts/oh/powell/liberty-twp-powell-ymca-powell-oh | name: Liberty Twp./powell Ymca | courts: 1 | indoor | access: public | cost: Ymca Members Play Free, Non-members Pay $2.00 Send Email | website: none
+13. https://www.pickleballcourts.cc/courts/oh/toledo/west-toledo-ymca-toledo-oh | name: West Toledo Ymca | courts: 3 | indoor | access: public | cost: none | website: www.ymcatoledo.org/locations/west-toledo/west-toledo-ymca
+14. https://www.pickleballcourts.cc/courts/ok/altus/altus-city-gym-altus-ok | name: Altus City Gym | courts: 6 | indoor | access: public | cost: Free | website: none
+15. https://www.pickleballcourts.cc/courts/ok/norman/cleveland-county-ymca-norman-ok | name: Cleveland County YMCA | courts: 2 | indoor | access: public | cost: Have to be a YMCA member | website: none
+16. https://www.pickleballcourts.cc/courts/ok/norman/premier-sportsplex-norman-ok | name: Premier SportsPlex | courts: 12 | indoor | access: public | cost: $3 | website: www.premiersportsplex.org
+17. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/earlywine-park-ymca-oklahoma-city-ok | name: Earlywine Park YMCA | courts: 3 | indoor | access: public | cost: FREE for YMCA Members otherwise $10 Day Pass | website: none
+18. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/hidden-trails-golf-country-club-oklahoma-city-ok | name: Hidden Trails Golf & Country Club | courts: 16 | both | access: public | cost: Tue, Sat: $7 | website: www.hiddentrailsokc.com/
+19. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/woodson-park-gym-oklahoma-city-ok | name: Woodson Park Gym | courts: 3 | indoor | access: public | cost: Visitors: $2 Or Club Dues $40/year | website: none
+20. https://www.pickleballcourts.cc/courts/ok/ponca-city/ponca-city-country-club-ponca-city-ok | name: Ponca City Country Club | courts: 8 | both | access: public | cost: $5.00 | website: none
+21. https://www.pickleballcourts.cc/courts/ok/tulsa/hutcherson-ymca-tulsa-ok | name: Hutcherson YMCA | courts: 3 | indoor | access: public | cost: $3 for non-members | website: none
+22. https://www.pickleballcourts.cc/courts/ok/tulsa/tandy-family-ymca-tulsa-ok | name: Tandy Family YMCA | courts: none | none | access: public | cost: Free | website: none
+23. https://www.pickleballcourts.cc/courts/on/midland/midland-area-pickleball-club-midland | name: Midland Area Pickleball Club | courts: 10 | both | access: private | cost: Yearly May to May fee $100 CAD - Members no charge for playing / No Drop-ins | website: www.midlandareapickleballclub.ca
+24. https://www.pickleballcourts.cc/courts/on/midland/midland-ymca-midland | name: Midland Ymca | courts: 3 | indoor | access: public | cost: Ymca Day Pass $7.00/senior, $10.00/adult, $16.00/family | website: none
+25. https://www.pickleballcourts.cc/courts/or/bend/athletic-club-of-bend-bend-or | name: Athletic Club Of Bend | courts: 2 | indoor | access: none | cost: $15 Drop-in Fee (includes Full Club Usage For The Day) | website: www.athleticclubofbend.com/

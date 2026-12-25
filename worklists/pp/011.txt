@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/north-port/mckibben-park
-2. https://www.pickleballcourts.cc/courts/fl/north-redington-beach/harold-radcliffe-park
-3. https://www.pickleballcourts.cc/courts/fl/oakland-park/easterlin-park
-4. https://www.pickleballcourts.cc/courts/fl/oakland-park/wimberly-fields-park
-5. https://www.pickleballcourts.cc/courts/fl/ocala/clyatt-park
-6. https://www.pickleballcourts.cc/courts/fl/ocala/coehadjoe-park
-7. https://www.pickleballcourts.cc/courts/fl/ocala/stone-creek-courts
-8. https://www.pickleballcourts.cc/courts/fl/ojus/highland-oaks-park
-9. https://www.pickleballcourts.cc/courts/fl/okeechobee/kiwanis-park
-10. https://www.pickleballcourts.cc/courts/fl/orange-park/orange-park-sports-and-recreation-park
-11. https://www.pickleballcourts.cc/courts/fl/orange-park/w-e-varnes-park
-12. https://www.pickleballcourts.cc/courts/fl/orlando/avalon-park
-13. https://www.pickleballcourts.cc/courts/fl/orlando/avalon-park-orlando-fl
-14. https://www.pickleballcourts.cc/courts/fl/orlando/caribe-royale-sport-court
-15. https://www.pickleballcourts.cc/courts/fl/orlando/caribe-royale-sports-court-orlando-fl
-16. https://www.pickleballcourts.cc/courts/fl/orlando/downey-park
-17. https://www.pickleballcourts.cc/courts/fl/orlando/sandlake-community-courts-larrys-lakeside
-18. https://www.pickleballcourts.cc/courts/fl/orlando/south-bay-community-courts
-19. https://www.pickleballcourts.cc/courts/fl/ormond-beach/michael-crotty-bicentennial-park
-20. https://www.pickleballcourts.cc/courts/fl/oviedo/remington-park
-21. https://www.pickleballcourts.cc/courts/fl/oviedo/riverside-park
-22. https://www.pickleballcourts.cc/courts/fl/oviedo/round-lake-park
-23. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-park
-24. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-park-oxford-fl
-25. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/lilac-park-palm-beach-gardens-fl
-26. https://www.pickleballcourts.cc/courts/fl/palm-city/justin-wilson-memorial-park
-27. https://www.pickleballcourts.cc/courts/fl/palm-coast/dr-belle-terre-park
-28. https://www.pickleballcourts.cc/courts/fl/palm-coast/james-holland-park
-29. https://www.pickleballcourts.cc/courts/fl/palm-harbor/j-stephen-putnam-park
-30. https://www.pickleballcourts.cc/courts/fl/palmetto-bay/coral-reef-park-palmetto-bay-fl
-31. https://www.pickleballcourts.cc/courts/fl/palmetto-bay/palmetto-bay-park
-32. https://www.pickleballcourts.cc/courts/fl/parkland/four-seasons-at-parkland
-33. https://www.pickleballcourts.cc/courts/fl/parkland/terramar-park
-34. https://www.pickleballcourts.cc/courts/fl/pebble-creek/hunters-green
-35. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/cb-smith-park
+1. https://www.pickleballcourts.cc/courts/fl/north-port/mckibben-park | name: Mckibben Park | courts: 1 | outdoor | access: none | cost: none | website: www.cityofnorthport.com/Home/Components/FacilityDirectory/FacilityDirectory/29/334
+2. https://www.pickleballcourts.cc/courts/fl/north-redington-beach/harold-radcliffe-park | name: Harold Radcliffe Park | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+3. https://www.pickleballcourts.cc/courts/fl/oakland-park/easterlin-park | name: Easterlin Park | courts: 1 | outdoor | access: none | cost: none | website: www.broward.org
+4. https://www.pickleballcourts.cc/courts/fl/oakland-park/wimberly-fields-park | name: Wimberly Fields Park | courts: 5 | outdoor | access: none | cost: none | website: www.oaklandparkfl.gov/
+5. https://www.pickleballcourts.cc/courts/fl/ocala/clyatt-park | name: Clyatt Park | courts: 3 | outdoor | access: none | cost: none | website: www.ocalafl.gov/Home/Components/FacilityDirectory/FacilityDirectory/28/182
+6. https://www.pickleballcourts.cc/courts/fl/ocala/coehadjoe-park | name: Coehadjoe Park | courts: 8 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+7. https://www.pickleballcourts.cc/courts/fl/ocala/stone-creek-courts | name: Stone Creek Courts | courts: 16 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+8. https://www.pickleballcourts.cc/courts/fl/ojus/highland-oaks-park | name: Highland Oaks Park | courts: 4 | outdoor | access: none | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/fl/okeechobee/kiwanis-park | name: Kiwanis Park | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+10. https://www.pickleballcourts.cc/courts/fl/orange-park/orange-park-sports-and-recreation-park | name: Orange Park Sports & Recreation Park | courts: 2 | outdoor | access: none | cost: none | website: www.townoforangepark.com/departments/economic-community-development/parks-recreati
+11. https://www.pickleballcourts.cc/courts/fl/orange-park/w-e-varnes-park | name: W. E. Varnes Park | courts: 8 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+12. https://www.pickleballcourts.cc/courts/fl/orlando/avalon-park | name: Avalon Park | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+13. https://www.pickleballcourts.cc/courts/fl/orlando/avalon-park-orlando-fl | name: Avalon Park | courts: 2 | outdoor | access: private | cost: Free | website: none
+14. https://www.pickleballcourts.cc/courts/fl/orlando/caribe-royale-sport-court | name: Caribe Royale Sport Court | courts: 2 | outdoor | access: none | cost: none | website: playtomic.com/clubs/caribe-royale-orlando-sport-court
+15. https://www.pickleballcourts.cc/courts/fl/orlando/caribe-royale-sports-court-orlando-fl | name: Caribe Royale Sports Court | courts: 2 | both | access: public | cost: $10 player/hour | website: none
+16. https://www.pickleballcourts.cc/courts/fl/orlando/downey-park | name: Downey Park | courts: 8 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+17. https://www.pickleballcourts.cc/courts/fl/orlando/sandlake-community-courts-larrys-lakeside | name: Sandlake Community Courts - Larry's Lakeside | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+18. https://www.pickleballcourts.cc/courts/fl/orlando/south-bay-community-courts | name: South Bay Community Courts | courts: 2 | outdoor | access: none | cost: none | website: www.nprrec.org/
+19. https://www.pickleballcourts.cc/courts/fl/ormond-beach/michael-crotty-bicentennial-park | name: Michael Crotty Bicentennial Park | courts: 3 | outdoor | access: none | cost: none | website: www.volusia.org/services/community-services/parks-recreation-and-culture/parks-and
+20. https://www.pickleballcourts.cc/courts/fl/oviedo/remington-park | name: Remington Park | courts: 4 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+21. https://www.pickleballcourts.cc/courts/fl/oviedo/riverside-park | name: Riverside Park | courts: 3 | outdoor | access: none | cost: none | website: www.cityofoviedo.net/1230/Parks-and-Facilities
+22. https://www.pickleballcourts.cc/courts/fl/oviedo/round-lake-park | name: Round Lake Park | courts: 10 | outdoor | access: none | cost: none | website: www.cityofoviedo.net/facilities/facility/details/Round-Lake-Park-2
+23. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-park | name: Oxford Park | courts: 6 | outdoor | access: none | cost: none | website: www.wildwood-fl.gov/
+24. https://www.pickleballcourts.cc/courts/fl/oxford/oxford-park-oxford-fl | name: Oxford Park | courts: 6 | none | access: public | cost: Free | website: www.wildwood-fl.gov/parksrec
+25. https://www.pickleballcourts.cc/courts/fl/palm-beach-gardens/lilac-park-palm-beach-gardens-fl | name: Lilac Park | courts: 24 | outdoor | access: public | cost: resident/nonresident daily $5/15 6 month. $35/225 Outside management hours open to public  | website: none
+26. https://www.pickleballcourts.cc/courts/fl/palm-city/justin-wilson-memorial-park | name: Justin Wilson Memorial Park | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+27. https://www.pickleballcourts.cc/courts/fl/palm-coast/dr-belle-terre-park | name: Dr Belle Terre Park | courts: 5 | outdoor | access: none | cost: none | website: www.palmcoastgov.com/parks/belle-terre-park
+28. https://www.pickleballcourts.cc/courts/fl/palm-coast/james-holland-park | name: James Holland Park | courts: 8 | outdoor | access: none | cost: none | website: www.palmcoastgov.com/parks/holland-park
+29. https://www.pickleballcourts.cc/courts/fl/palm-harbor/j-stephen-putnam-park | name: J. Stephen Putnam Park | courts: 4 | outdoor | access: none | cost: none | website: phparksandrec.org/palm-harbor-parks-and-recreation-parks-and-facilities/
+30. https://www.pickleballcourts.cc/courts/fl/palmetto-bay/coral-reef-park-palmetto-bay-fl | name: Coral Reef Park | courts: 2 | outdoor | access: public | cost: $3.50 Per Person For 1 Hour Of Play | website: none
+31. https://www.pickleballcourts.cc/courts/fl/palmetto-bay/palmetto-bay-park | name: Palmetto Bay Park | courts: 2 | outdoor | access: none | cost: none | website: www.palmettobay-fl.gov/1468/Court-Rentals
+32. https://www.pickleballcourts.cc/courts/fl/parkland/four-seasons-at-parkland | name: Four Seasons at Parkland | courts: 3 | outdoor | access: none | cost: none | website: fourseasonsatparklandhoa.com/
+33. https://www.pickleballcourts.cc/courts/fl/parkland/terramar-park | name: Terramar Park | courts: 6 | outdoor | access: none | cost: none | website: www.cityofparkland.org/facilities/facility/details/7
+34. https://www.pickleballcourts.cc/courts/fl/pebble-creek/hunters-green | name: Hunters green | courts: 3 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+35. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/cb-smith-park | name: C.B. Smith Park | courts: 12 | outdoor | access: none | cost: none | website: www.broward.org/parks

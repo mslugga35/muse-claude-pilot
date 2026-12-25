@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/nv/sparks/pah-rah-park-sparks-nv
-2. https://www.pickleballcourts.cc/courts/nv/sparks/the-hive-at-lazy-5-park-sparks-nv
-3. https://www.pickleballcourts.cc/courts/ny/brooklyn/brooklyn-bridge-park-pier-3
-4. https://www.pickleballcourts.cc/courts/ny/clifton-springs/clifton-springs-courts-clifton-springs-ny
-5. https://www.pickleballcourts.cc/courts/ny/dryden/montgomery-park-dryden-ny
-6. https://www.pickleballcourts.cc/courts/ny/forestville/forestville-municipal-park-forestville-ny
-7. https://www.pickleballcourts.cc/courts/ny/greece/basil-marella-park-greece-ny
-8. https://www.pickleballcourts.cc/courts/ny/huntington/wolf-hill-park-huntington-ny
-9. https://www.pickleballcourts.cc/courts/ny/lockport/altro-park-aka-willow-park-lockport-ny
-10. https://www.pickleballcourts.cc/courts/ny/new-hartford/sherrillbrook-town-park-new-hartford-ny
-11. https://www.pickleballcourts.cc/courts/ny/new-york-city/north-meadow-handball-courts-new-york-city-ny
-12. https://www.pickleballcourts.cc/courts/ny/ossining/ossining-recreation-parks-ossining-ny
-13. https://www.pickleballcourts.cc/courts/ny/plattsburgh/cliff-haven-park-plattsburgh-ny
-14. https://www.pickleballcourts.cc/courts/ny/rochester/town-of-brighton-recreation-and-parks-rochester-ny
-15. https://www.pickleballcourts.cc/courts/ny/tonawanda/city-of-tonawanda-courts-tonawanda-ny
-16. https://www.pickleballcourts.cc/courts/ny/wading-river/police-officers-memorial-park-bayberry-park-wading-river-ny
-17. https://www.pickleballcourts.cc/courts/ny/warsaw/sunrise-community-courts-warsaw-ny
-18. https://www.pickleballcourts.cc/courts/ny/williamsville/willow-ridge-park-williamsville-ny
-19. https://www.pickleballcourts.cc/courts/ny/yonkers-/tibbitts-park-yonkers-ny
-20. https://www.pickleballcourts.cc/courts/oh/akron/davenport-park-akron-oh
-21. https://www.pickleballcourts.cc/courts/oh/cambridge/cambridge-city-park-cambridge-oh
-22. https://www.pickleballcourts.cc/courts/oh/cincinnati/pop-up-open-court-in-northside-cincinnati-oh
-23. https://www.pickleballcourts.cc/courts/oh/cincinnati/sawyer-point-park
-24. https://www.pickleballcourts.cc/courts/oh/cleveland-heights/denison-park-cleveland-heights-oh
-25. https://www.pickleballcourts.cc/courts/oh/cleveland-heights/forest-hills-park-cleveland-heights-oh
-26. https://www.pickleballcourts.cc/courts/oh/cleveland/impett-park-cleveland-oh
-27. https://www.pickleballcourts.cc/courts/oh/fairfield/harbin-park-fairfield-oh
-28. https://www.pickleballcourts.cc/courts/oh/findlay/riverside-park-courts-findlay-oh
-29. https://www.pickleballcourts.cc/courts/oh/groveport/degenhart-park-groveport-oh
-30. https://www.pickleballcourts.cc/courts/oh/montgomery-/dulle-park-montgomery-oh
-31. https://www.pickleballcourts.cc/courts/oh/montgomery-/swaim-park-montgomery-oh
-32. https://www.pickleballcourts.cc/courts/oh/new-philadelphia/new-philadelphia-tuscora-park-new-philadelphia-oh
-33. https://www.pickleballcourts.cc/courts/oh/norwalk/bicentennial-jaycee-park-norwalk-oh
-34. https://www.pickleballcourts.cc/courts/oh/norwalk/lions-park-norwalk-oh
-35. https://www.pickleballcourts.cc/courts/oh/pandora/pandora-park-pandora-oh
+1. https://www.pickleballcourts.cc/courts/nv/sparks/pah-rah-park-sparks-nv | name: Pah Rah Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+2. https://www.pickleballcourts.cc/courts/nv/sparks/the-hive-at-lazy-5-park-sparks-nv | name: The Hive at Lazy 5 Park | courts: 2 | indoor | access: public | cost: Free - donations accepted | website: none
+3. https://www.pickleballcourts.cc/courts/ny/brooklyn/brooklyn-bridge-park-pier-3 | name: Brooklyn Bridge Park Pier 3 | courts: 6 | outdoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/ny/clifton-springs/clifton-springs-courts-clifton-springs-ny | name: CLIFTON SPRINGS COURTS | courts: 4 | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/ny/dryden/montgomery-park-dryden-ny | name: Montgomery Park | courts: 1 | outdoor | access: none | cost: None | website: www.facebook.com/drydenrec/
+6. https://www.pickleballcourts.cc/courts/ny/forestville/forestville-municipal-park-forestville-ny | name: Forestville Municipal Park | courts: 2 | outdoor | access: none | cost: Free | website: none
+7. https://www.pickleballcourts.cc/courts/ny/greece/basil-marella-park-greece-ny | name: Basil Marella Park | courts: 2 | outdoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/ny/huntington/wolf-hill-park-huntington-ny | name: wolf hill park | courts: 3 | outdoor | access: public | cost: free | website: none
+9. https://www.pickleballcourts.cc/courts/ny/lockport/altro-park-aka-willow-park-lockport-ny | name: Altro Park Aka Willow Park | courts: 1 | outdoor | access: public | cost: Free | website: none
+10. https://www.pickleballcourts.cc/courts/ny/new-hartford/sherrillbrook-town-park-new-hartford-ny | name: Sherrillbrook Town Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+11. https://www.pickleballcourts.cc/courts/ny/new-york-city/north-meadow-handball-courts-new-york-city-ny | name: North Meadow Handball Courts | courts: 3 | outdoor | access: public | cost: free | website: none
+12. https://www.pickleballcourts.cc/courts/ny/ossining/ossining-recreation-parks-ossining-ny | name: Ossining Recreation & Parks | courts: 3 | none | access: none | cost: Annual Recreation membership required: Residents $10 and Non-Residents $45 | website: none
+13. https://www.pickleballcourts.cc/courts/ny/plattsburgh/cliff-haven-park-plattsburgh-ny | name: Cliff Haven Park | courts: 2 | outdoor | access: public | cost: none | website: www.townofplattsburghrecreation.com/
+14. https://www.pickleballcourts.cc/courts/ny/rochester/town-of-brighton-recreation-and-parks-rochester-ny | name: Town Of Brighton Recreation And Parks | courts: 4 | both | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/ny/tonawanda/city-of-tonawanda-courts-tonawanda-ny | name: City Of Tonawanda Courts | courts: 3 | outdoor | access: public | cost: Free | website: none
+16. https://www.pickleballcourts.cc/courts/ny/wading-river/police-officers-memorial-park-bayberry-park-wading-river-ny | name: Police Officers Memorial Park (bayberry Park) | courts: 2 | outdoor | access: public | cost: Free | website: none
+17. https://www.pickleballcourts.cc/courts/ny/warsaw/sunrise-community-courts-warsaw-ny | name: Sunrise Community Courts | courts: 1 | none | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/ny/williamsville/willow-ridge-park-williamsville-ny | name: Willow Ridge Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+19. https://www.pickleballcourts.cc/courts/ny/yonkers-/tibbitts-park-yonkers-ny | name: tibbitts park | courts: 4 | none | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/oh/akron/davenport-park-akron-oh | name: Davenport Park | courts: 6 | none | access: public | cost: Free | website: none
+21. https://www.pickleballcourts.cc/courts/oh/cambridge/cambridge-city-park-cambridge-oh | name: Cambridge City Park | courts: 4 | outdoor | access: public | cost: no | website: none
+22. https://www.pickleballcourts.cc/courts/oh/cincinnati/pop-up-open-court-in-northside-cincinnati-oh | name: Pop-Up Open Court in Northside! | courts: 1 | none | access: public | cost: 0 | website: northsidecommunitycouncil.nationbuilder.com/calendar
+23. https://www.pickleballcourts.cc/courts/oh/cincinnati/sawyer-point-park | name: Sawyer Point Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+24. https://www.pickleballcourts.cc/courts/oh/cleveland-heights/denison-park-cleveland-heights-oh | name: Denison Park | courts: 8 | none | access: public | cost: Free | website: chparks.com/480/Pickleball
+25. https://www.pickleballcourts.cc/courts/oh/cleveland-heights/forest-hills-park-cleveland-heights-oh | name: Forest Hills Park | courts: 4 | none | access: public | cost: Free | website: chparks.com/355/Forest-Hill-Park
+26. https://www.pickleballcourts.cc/courts/oh/cleveland/impett-park-cleveland-oh | name: Impett Park | courts: 2 | none | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/oh/fairfield/harbin-park-fairfield-oh | name: Harbin Park | courts: 8 | outdoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/oh/findlay/riverside-park-courts-findlay-oh | name: Riverside Park Courts | courts: 8 | none | access: public | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/oh/groveport/degenhart-park-groveport-oh | name: Degenhart Park | courts: 6 | none | access: public | cost: Free | website: www.groveportrec.com/255/Features-Locations
+30. https://www.pickleballcourts.cc/courts/oh/montgomery-/dulle-park-montgomery-oh | name: Dulle Park | courts: 4 | outdoor | access: public | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/oh/montgomery-/swaim-park-montgomery-oh | name: Swaim Park | courts: 2 | outdoor | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/oh/new-philadelphia/new-philadelphia-tuscora-park-new-philadelphia-oh | name: New Philadelphia Tuscora Park | courts: 4 | none | access: public | cost: none | website: www.tuscorapark.com/
+33. https://www.pickleballcourts.cc/courts/oh/norwalk/bicentennial-jaycee-park-norwalk-oh | name: Bicentennial Jaycee Park | courts: 3 | none | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/oh/norwalk/lions-park-norwalk-oh | name: Lions Park | courts: 2 | none | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/oh/pandora/pandora-park-pandora-oh | name: Pandora Park | courts: 2 | outdoor | access: public | cost: none | website: none

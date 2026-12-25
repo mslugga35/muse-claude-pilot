@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ca/south-pasadena/ipickle-us-south-pasadena-ca
-2. https://www.pickleballcourts.cc/courts/ca/temecula/temecula-valley-pickleball-temecula-ca
-3. https://www.pickleballcourts.cc/courts/ca/thousand-oaks/rancho-conejo-playfields-thousand-oaks-ca
-4. https://www.pickleballcourts.cc/courts/ca/thousand-palms/tri-palms-estates-thousand-palms-ca
-5. https://www.pickleballcourts.cc/courts/ca/west-hollywood/la-peer-hotel-west-hollywood-ca
-6. https://www.pickleballcourts.cc/courts/co/boulder/boulder-pickleball-13055499302
-7. https://www.pickleballcourts.cc/courts/co/centennial/pickleballplaypen-centennial-co
-8. https://www.pickleballcourts.cc/courts/co/colorado-springs-/vista-park-pickleball-courts-colorado-springs-co
-9. https://www.pickleballcourts.cc/courts/co/denver/mile-hi-pickleball-264712
-10. https://www.pickleballcourts.cc/courts/co/steamboat-springs/howelsen-hill-tennis-courts-steamboat-springs-co
-11. https://www.pickleballcourts.cc/courts/co/westminster/countryside-park-westminster-co
-12. https://www.pickleballcourts.cc/courts/co/wheat-ridge/3rd-shot-pickleball-wheat-ridge-wheat-ridge-co
-13. https://www.pickleballcourts.cc/courts/ct/oxford/oxford-pickleball-llc-oxford-ct
-14. https://www.pickleballcourts.cc/courts/ct/stamford/pickleball-america-stamford-ct
-15. https://www.pickleballcourts.cc/courts/dc/washington/p-st-park-tennis-courts-washington
-16. https://www.pickleballcourts.cc/courts/fl/atlantic-beach/the-rowdy-pickle
-17. https://www.pickleballcourts.cc/courts/fl/beverly-hills/beverly-hills-pickleball-and-tennis-court
-18. https://www.pickleballcourts.cc/courts/fl/boca-raton/century-village-boca
-19. https://www.pickleballcourts.cc/courts/fl/bonita-springs/imperial-bonita-estates-bonita-springs-fl
-20. https://www.pickleballcourts.cc/courts/fl/boynton-beach/avalon-estates
-21. https://www.pickleballcourts.cc/courts/fl/boynton-beach/avalon-estates-boynton-beach-fl
-22. https://www.pickleballcourts.cc/courts/fl/boynton-beach/limetree-condominium
-23. https://www.pickleballcourts.cc/courts/fl/bradenton-beach/lou-barolo-south-park
-24. https://www.pickleballcourts.cc/courts/fl/bradenton/heritage-harbour-hoa
-25. https://www.pickleballcourts.cc/courts/fl/bradenton/lakewood-ranch-park
-26. https://www.pickleballcourts.cc/courts/fl/bradenton/palma-sola-harbour-condominiums
-27. https://www.pickleballcourts.cc/courts/fl/bradenton/pine-bay-forest-condominiums
-28. https://www.pickleballcourts.cc/courts/fl/bradenton/river-dance-condominiums
-29. https://www.pickleballcourts.cc/courts/fl/clearwater/henry-l-mcmullen-tennis-complex
-30. https://www.pickleballcourts.cc/courts/fl/clearwater/mckay-pickleball-courts
-31. https://www.pickleballcourts.cc/courts/fl/clermont/clermont-national-pickleball
-32. https://www.pickleballcourts.cc/courts/fl/cocoa-beach/cameron-barkley-palmetto-park
-33. https://www.pickleballcourts.cc/courts/fl/cocoa-beach/cameron-barkley-rotatory-memorial-park
-34. https://www.pickleballcourts.cc/courts/fl/cocoa/oleander-condo-court
-35. https://www.pickleballcourts.cc/courts/fl/coconut-creek/diadem-pickleball-complex
+1. https://www.pickleballcourts.cc/courts/ca/south-pasadena/ipickle-us-south-pasadena-ca | name: iPickle.us | courts: 4 | outdoor | access: private | cost: Membership dues of $40 monthly for individuals; $50 for families. League play available fo | website: none
+2. https://www.pickleballcourts.cc/courts/ca/temecula/temecula-valley-pickleball-temecula-ca | name: Temecula Valley Pickleball | courts: 17 | outdoor | access: public | cost: Free | website: none
+3. https://www.pickleballcourts.cc/courts/ca/thousand-oaks/rancho-conejo-playfields-thousand-oaks-ca | name: Rancho Conejo Playfields | courts: 6 | outdoor | access: public | cost: Free | website: www.crpd.org
+4. https://www.pickleballcourts.cc/courts/ca/thousand-palms/tri-palms-estates-thousand-palms-ca | name: Tri Palms Estates | courts: 2 | outdoor | access: private | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/ca/west-hollywood/la-peer-hotel-west-hollywood-ca | name: La Peer Hotel | courts: 1 | none | access: public | cost: see below | website: www.lapeerhotel.com
+6. https://www.pickleballcourts.cc/courts/co/boulder/boulder-pickleball-13055499302 | name: Boulder Pickleball | courts: none | outdoor | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/co/centennial/pickleballplaypen-centennial-co | name: PickleballPlayPen | courts: 2 | none | access: none | cost: $24 per hour | website: none
+8. https://www.pickleballcourts.cc/courts/co/colorado-springs-/vista-park-pickleball-courts-colorado-springs-co | name: Vista Park Pickleball Courts | courts: 8 | outdoor | access: public | cost: none | website: banninglewisranch.com/neighborhood/
+9. https://www.pickleballcourts.cc/courts/co/denver/mile-hi-pickleball-264712 | name: Mile Hi Pickleball | courts: 11 | indoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/co/steamboat-springs/howelsen-hill-tennis-courts-steamboat-springs-co | name: Howelsen Hill Tennis Courts | courts: 4 | outdoor | access: public | cost: Free | website: none
+11. https://www.pickleballcourts.cc/courts/co/westminster/countryside-park-westminster-co | name: Countryside Park | courts: 6 | outdoor | access: public | cost: $5.00 For The Portable Net | website: none
+12. https://www.pickleballcourts.cc/courts/co/wheat-ridge/3rd-shot-pickleball-wheat-ridge-wheat-ridge-co | name: 3rd Shot Pickleball Wheat Ridge | courts: 13 | indoor | access: public | cost: none | website: 3rdshotpickleball.com/home-wheat-ridge
+13. https://www.pickleballcourts.cc/courts/ct/oxford/oxford-pickleball-llc-oxford-ct | name: Oxford Pickleball, LLC | courts: 4 | indoor | access: public | cost: Drop In Play $10 or $15 per person, No Charge for Members! Court Rentals also available, p | website: none
+14. https://www.pickleballcourts.cc/courts/ct/stamford/pickleball-america-stamford-ct | name: Pickleball America | courts: 15 | indoor | access: public | cost: none | website: pickleballamerica.us
+15. https://www.pickleballcourts.cc/courts/dc/washington/p-st-park-tennis-courts-washington | name: P st park tennis courts | courts: 2 | none | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/fl/atlantic-beach/the-rowdy-pickle | name: The Rowdy Pickle | courts: 1 | indoor | access: none | cost: none | website: therowdypickle.com
+17. https://www.pickleballcourts.cc/courts/fl/beverly-hills/beverly-hills-pickleball-and-tennis-court | name: Beverly Hills Pickleball and Tennis Court | courts: 6 | outdoor | access: none | cost: none | website: beverly-hills4beverly-hills.keeq.io/
+18. https://www.pickleballcourts.cc/courts/fl/boca-raton/century-village-boca | name: Century Village Boca | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+19. https://www.pickleballcourts.cc/courts/fl/bonita-springs/imperial-bonita-estates-bonita-springs-fl | name: Imperial Bonita Estates | courts: 4 | outdoor | access: private | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/fl/boynton-beach/avalon-estates | name: Avalon Estates | courts: 2 | outdoor | access: none | cost: none | website: avalonestatesboyntonbeach.com/
+21. https://www.pickleballcourts.cc/courts/fl/boynton-beach/avalon-estates-boynton-beach-fl | name: Avalon Estates | courts: 2 | outdoor | access: private | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/fl/boynton-beach/limetree-condominium | name: Limetree Condominium | courts: 3 | outdoor | access: none | cost: none | website: www.limetreecondo.org/
+23. https://www.pickleballcourts.cc/courts/fl/bradenton-beach/lou-barolo-south-park | name: Lou Barolo South Park | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+24. https://www.pickleballcourts.cc/courts/fl/bradenton/heritage-harbour-hoa | name: Heritage Harbour H.O.A | courts: 5 | outdoor | access: none | cost: none | website: www.stoneybrookhoa.com/
+25. https://www.pickleballcourts.cc/courts/fl/bradenton/lakewood-ranch-park | name: Lakewood Ranch Park | courts: 6 | outdoor | access: none | cost: none | website: www.mymanatee.org
+26. https://www.pickleballcourts.cc/courts/fl/bradenton/palma-sola-harbour-condominiums | name: Palma Sola Harbour Condominiums | courts: 2 | outdoor | access: none | cost: none | website: pshcondos.com/
+27. https://www.pickleballcourts.cc/courts/fl/bradenton/pine-bay-forest-condominiums | name: Pine Bay Forest Condominiums | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+28. https://www.pickleballcourts.cc/courts/fl/bradenton/river-dance-condominiums | name: River Dance Condominiums | courts: 3 | outdoor | access: none | cost: none | website: www.riverdancecondo.com/
+29. https://www.pickleballcourts.cc/courts/fl/clearwater/henry-l-mcmullen-tennis-complex | name: Henry L. McMullen Tennis Complex | courts: 6 | outdoor | access: none | cost: none | website: www.clearwater-fl.com/gov/depts/parksrec/facilities/mtc.asp
+30. https://www.pickleballcourts.cc/courts/fl/clearwater/mckay-pickleball-courts | name: McKay Pickleball Courts | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+31. https://www.pickleballcourts.cc/courts/fl/clermont/clermont-national-pickleball | name: Clermont National Pickleball | courts: 7 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/cocoa-beach/cameron-barkley-palmetto-park | name: Cameron Barkley (Palmetto) Park | courts: 1 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+33. https://www.pickleballcourts.cc/courts/fl/cocoa-beach/cameron-barkley-rotatory-memorial-park | name: Cameron Barkley Rotatory Memorial Park | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+34. https://www.pickleballcourts.cc/courts/fl/cocoa/oleander-condo-court | name: Oleander Condo Court | courts: 1 | outdoor | access: none | cost: none | website: www.oleanderpointe.com/
+35. https://www.pickleballcourts.cc/courts/fl/coconut-creek/diadem-pickleball-complex | name: Diadem Pickleball Complex | courts: 9 | indoor | access: none | cost: none | website: www.diadempickleballcomplex.com

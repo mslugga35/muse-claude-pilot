@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/williston/williston-crossings-rv-resort
-2. https://www.pickleballcourts.cc/courts/fl/winter-haven/advent-health-fieldhouse
-3. https://www.pickleballcourts.cc/courts/fl/winter-haven/lake-ashton-golf-club
-4. https://www.pickleballcourts.cc/courts/fl/winter-haven/winter-haven-city-tennis-center
-5. https://www.pickleballcourts.cc/courts/fl/zephyrhills/east-pasco-ymca
-6. https://www.pickleballcourts.cc/courts/fl/zephyrhills/mouratoglou-academy-zephyrhills
-7. https://www.pickleballcourts.cc/courts/fl/zephyrhills/southern-charm-rv-resort
-8. https://www.pickleballcourts.cc/courts/ga/albany/the-club-at-thornton-albany-ga
-9. https://www.pickleballcourts.cc/courts/ga/atlanta/life-time-sandy-springs-atlanta-ga
-10. https://www.pickleballcourts.cc/courts/ga/atlanta/south-fulton-tennis-center-atlanta-ga
-11. https://www.pickleballcourts.cc/courts/ga/greensboro/harbor-club-at-lake-oconee-greensboro-ga
-12. https://www.pickleballcourts.cc/courts/ga/macon/john-drew-tennis-center-macon-ga
-13. https://www.pickleballcourts.cc/courts/ga/macon/tattnall-tennis-center-macon-ga
-14. https://www.pickleballcourts.cc/courts/ga/peachtree-city/peachtree-city-tennis-center
-15. https://www.pickleballcourts.cc/courts/ga/sandy-springs/sandy-springs-tennis-center-sandy-springs-ga
-16. https://www.pickleballcourts.cc/courts/ga/savannah/chatham-racquet-club-savannah-ga
-17. https://www.pickleballcourts.cc/courts/ga/savannah/habersham-ymca-savannah-ga
-18. https://www.pickleballcourts.cc/courts/ga/savannah/islands-family-ymca-savannah-ga
-19. https://www.pickleballcourts.cc/courts/ga/savannah/savannah-golf-club-savannah-ga
-20. https://www.pickleballcourts.cc/courts/ga/savannah/savannah-pickleball-academy-savannah-ga
-21. https://www.pickleballcourts.cc/courts/hi/hilo/pana-ewa-park-and-gym-hilo-hi
-22. https://www.pickleballcourts.cc/courts/hi/honolulu/kilauea-district-park-gym-honolulu-hi
-23. https://www.pickleballcourts.cc/courts/hi/honolulu/oahu-ala-moana-tennis-center-honolulu-hi
-24. https://www.pickleballcourts.cc/courts/hi/honolulu/oahu-mccully-district-park-gym-honolulu-hi
-25. https://www.pickleballcourts.cc/courts/hi/wailuku/maui-war-memorial-sports-complex-wailuku-hi
+1. https://www.pickleballcourts.cc/courts/fl/williston/williston-crossings-rv-resort | name: Williston Crossings RV Resort | courts: 4 | outdoor | access: none | cost: none | website: willistoncrossingrv.com/
+2. https://www.pickleballcourts.cc/courts/fl/winter-haven/advent-health-fieldhouse | name: Advent Health Fieldhouse | courts: 3 | indoor | access: none | cost: none | website: mywinterhaven.com/466/AdventHealth-Fieldhouse-Conference-Cente
+3. https://www.pickleballcourts.cc/courts/fl/winter-haven/lake-ashton-golf-club | name: Lake Ashton Golf Club | courts: 4 | outdoor | access: none | cost: none | website: /go-to-listing
+4. https://www.pickleballcourts.cc/courts/fl/winter-haven/winter-haven-city-tennis-center | name: Winter Haven City Tennis Center | courts: 4 | outdoor | access: none | cost: none | website: www.mywinterhaven.com/
+5. https://www.pickleballcourts.cc/courts/fl/zephyrhills/east-pasco-ymca | name: East Pasco YMCA | courts: 3 | indoor | access: none | cost: none | website: www.tampaymca.org/
+6. https://www.pickleballcourts.cc/courts/fl/zephyrhills/mouratoglou-academy-zephyrhills | name: Mouratoglou Academy Zephyrhills | courts: 8 | outdoor | access: none | cost: none | website: www.mouratoglou.com/en/international/zephyrhills/
+7. https://www.pickleballcourts.cc/courts/fl/zephyrhills/southern-charm-rv-resort | name: Southern Charm RV Resort | courts: 6 | outdoor | access: none | cost: none | website: www.sunoutdoors.com/florida/southern-charm-rv-resort
+8. https://www.pickleballcourts.cc/courts/ga/albany/the-club-at-thornton-albany-ga | name: The Club at Thornton | courts: 2 | indoor | access: public | cost: No fee | website: none
+9. https://www.pickleballcourts.cc/courts/ga/atlanta/life-time-sandy-springs-atlanta-ga | name: Life Time Sandy Springs | courts: 3 | indoor | access: none | cost: Members play for free | website: www.lifetime.life/life-time-locations/ga-sandy-springs
+10. https://www.pickleballcourts.cc/courts/ga/atlanta/south-fulton-tennis-center-atlanta-ga | name: South Fulton Tennis Center | courts: 4 | none | access: public | cost: $3.00 per day | website: none
+11. https://www.pickleballcourts.cc/courts/ga/greensboro/harbor-club-at-lake-oconee-greensboro-ga | name: Harbor Club At Lake Oconee | courts: 6 | outdoor | access: private | cost: None At Present | website: none
+12. https://www.pickleballcourts.cc/courts/ga/macon/john-drew-tennis-center-macon-ga | name: John Drew Tennis Center | courts: 6 | outdoor | access: public | cost: $2 | website: none
+13. https://www.pickleballcourts.cc/courts/ga/macon/tattnall-tennis-center-macon-ga | name: Tattnall Tennis Center | courts: 17 | none | access: public | cost: $2 | website: none
+14. https://www.pickleballcourts.cc/courts/ga/peachtree-city/peachtree-city-tennis-center | name: Peachtree City Tennis Center | courts: 12 | outdoor | access: public | cost: $5 residents, $8 non-residents | website: none
+15. https://www.pickleballcourts.cc/courts/ga/sandy-springs/sandy-springs-tennis-center-sandy-springs-ga | name: Sandy Springs Tennis Center | courts: 8 | outdoor | access: public | cost: SSTC hosts clinics, private lessons, drop in mixers, and has courts available for reservat | website: sandyspringstennis.com/sandy-springs-pickleball.html
+16. https://www.pickleballcourts.cc/courts/ga/savannah/chatham-racquet-club-savannah-ga | name: Chatham Racquet Club | courts: 12 | outdoor | access: private | cost: $100 monthly membership. No additional court fees. OR $15 for first time guests. $10 per p | website: none
+17. https://www.pickleballcourts.cc/courts/ga/savannah/habersham-ymca-savannah-ga | name: Habersham Ymca | courts: 2 | indoor | access: public | cost: Membership Or $5 Limited Guest Fee | website: ymcaofcoastalga.org/
+18. https://www.pickleballcourts.cc/courts/ga/savannah/islands-family-ymca-savannah-ga | name: Islands Family YMCA | courts: 2 | indoor | access: public | cost: Free with YMCA Membership or $5 Limited guest fee | website: www.ymcaofcoastalga.org
+19. https://www.pickleballcourts.cc/courts/ga/savannah/savannah-golf-club-savannah-ga | name: Savannah Golf Club | courts: none | none | access: private | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/ga/savannah/savannah-pickleball-academy-savannah-ga | name: Savannah Pickleball Academy | courts: 8 | both | access: public | cost: none | website: tbpickleball.com/savannah
+21. https://www.pickleballcourts.cc/courts/hi/hilo/pana-ewa-park-and-gym-hilo-hi | name: Pana'ewa Park and Gym | courts: 4 | indoor | access: public | cost: $10.00, first visit, for year | website: none
+22. https://www.pickleballcourts.cc/courts/hi/honolulu/kilauea-district-park-gym-honolulu-hi | name: Kilauea District Park Gym | courts: 4 | indoor | access: private | cost: Free | website: www.honolulu.gov/parks/default/park-locations.html
+23. https://www.pickleballcourts.cc/courts/hi/honolulu/oahu-ala-moana-tennis-center-honolulu-hi | name: (Oahu) Ala Moana Tennis Center | courts: 2 | outdoor | access: public | cost: Free | website: none
+24. https://www.pickleballcourts.cc/courts/hi/honolulu/oahu-mccully-district-park-gym-honolulu-hi | name: (Oahu) McCully District Park Gym | courts: 3 | indoor | access: public | cost: 0.00 | website: none
+25. https://www.pickleballcourts.cc/courts/hi/wailuku/maui-war-memorial-sports-complex-wailuku-hi | name: (Maui) War Memorial Sports Complex | courts: 5 | outdoor | access: public | cost: Free | website: none

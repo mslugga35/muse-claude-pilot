@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/debary/the-pickle-zone
-2. https://www.pickleballcourts.cc/courts/fl/deerfield-beach/century-village-deerfield
-3. https://www.pickleballcourts.cc/courts/fl/delray-beach/delray-beach-pickleball-courts
-4. https://www.pickleballcourts.cc/courts/fl/englewood/pickle-in-paradise
-5. https://www.pickleballcourts.cc/courts/fl/estero/breckenridge-golf-and-tennis
-6. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/central-park-pickleball-courts
-7. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/ocean-coast-hotel-pickleball-courts
-8. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/shipwatch-villas
-9. https://www.pickleballcourts.cc/courts/fl/ferry-pass/uwf-pickleball
-10. https://www.pickleballcourts.cc/courts/fl/fort-myers/beach-boyz-pickleball
-11. https://www.pickleballcourts.cc/courts/fl/fort-myers/dna-pickleball
-12. https://www.pickleballcourts.cc/courts/fl/fort-myers/paseo-pickleball
-13. https://www.pickleballcourts.cc/courts/fl/fort-pierce/flex-tennis-on-treasure-coast
-14. https://www.pickleballcourts.cc/courts/fl/fort-pierce/indian-hills-pickleball
-15. https://www.pickleballcourts.cc/courts/fl/fort-walton-beach/pickleball-at-the-palms
-16. https://www.pickleballcourts.cc/courts/fl/fort-walton-beach/wood-foot-brewing-company
-17. https://www.pickleballcourts.cc/courts/fl/gainesville/forest-park-pickleball-basketball-courts-gainesville-fl
-18. https://www.pickleballcourts.cc/courts/fl/gainesville/rock-creek-hoa-gainesville-fl
-19. https://www.pickleballcourts.cc/courts/fl/gainesville/weatherly-hoa
-20. https://www.pickleballcourts.cc/courts/fl/green-cove-springs/tennis-at-rolling-hills
-21. https://www.pickleballcourts.cc/courts/fl/gulf-breeze/shoreline-park-pickleball-courts
-22. https://www.pickleballcourts.cc/courts/fl/hernando/pickleball-in-citrus-hills
-23. https://www.pickleballcourts.cc/courts/fl/holmes-beach/holmes-beach-pickleball-courts
-24. https://www.pickleballcourts.cc/courts/fl/indian-harbour-beach/indian-harbour-beach-tennis-courts
-25. https://www.pickleballcourts.cc/courts/fl/jacksonville/bartram-springs-pickleball-courts
-26. https://www.pickleballcourts.cc/courts/fl/jacksonville/boone-park-tennis-complex
-27. https://www.pickleballcourts.cc/courts/fl/jacksonville/del-webb-lakewood-ranch
-28. https://www.pickleballcourts.cc/courts/fl/jacksonville/klutho-tennis-court
-29. https://www.pickleballcourts.cc/courts/fl/jacksonville/southside-park-tennis
-30. https://www.pickleballcourts.cc/courts/fl/jacksonville/tim-s-pickle-paradise-jacksonville-fl
-31. https://www.pickleballcourts.cc/courts/fl/jupiter/tequesta-village
-32. https://www.pickleballcourts.cc/courts/fl/key-colony-beach/key-colony-beach-pickleball
-33. https://www.pickleballcourts.cc/courts/fl/key-largo/buttonwood-bay-condominium
-34. https://www.pickleballcourts.cc/courts/fl/key-west/higgs-beach-park-tennis-courts
-35. https://www.pickleballcourts.cc/courts/fl/key-west/sobek-pickleball
+1. https://www.pickleballcourts.cc/courts/fl/debary/the-pickle-zone | name: THE PICKLE ZONE | courts: 2 | indoor | access: none | cost: none | website: www.tpzfl.com
+2. https://www.pickleballcourts.cc/courts/fl/deerfield-beach/century-village-deerfield | name: Century Village Deerfield | courts: 4 | outdoor | access: none | cost: none | website: /go-to-listing
+3. https://www.pickleballcourts.cc/courts/fl/delray-beach/delray-beach-pickleball-courts | name: Delray Beach Pickleball Courts | courts: 8 | outdoor | access: public | cost: none | website: www.delraytennis.com/programs/pickleball/
+4. https://www.pickleballcourts.cc/courts/fl/englewood/pickle-in-paradise | name: Pickle in Paradise | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+5. https://www.pickleballcourts.cc/courts/fl/estero/breckenridge-golf-and-tennis | name: Breckenridge Golf and Tennis | courts: 3 | outdoor | access: none | cost: none | website: www.breckenridgehomeowners.com/home/
+6. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/central-park-pickleball-courts | name: Central Park Pickleball Courts | courts: 6 | outdoor | access: none | cost: none | website: www.fbfl.us/1010/Parks-with-Sports-Amenities
+7. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/ocean-coast-hotel-pickleball-courts | name: Ocean Coast Hotel Pickleball Courts | courts: 3 | outdoor | access: none | cost: none | website: www.oceancoasthotelameliaisland.com/
+8. https://www.pickleballcourts.cc/courts/fl/fernandina-beach/shipwatch-villas | name: Shipwatch Villas | courts: 1 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+9. https://www.pickleballcourts.cc/courts/fl/ferry-pass/uwf-pickleball | name: UWF Pickleball | courts: 7 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+10. https://www.pickleballcourts.cc/courts/fl/fort-myers/beach-boyz-pickleball | name: Beach Boyz Pickleball | courts: 1 | both | access: none | cost: none | website: www.beachboyzpickleball.com/
+11. https://www.pickleballcourts.cc/courts/fl/fort-myers/dna-pickleball | name: DNA Pickleball | courts: 3 | indoor | access: none | cost: none | website: dnapickleball.playbypoint.com
+12. https://www.pickleballcourts.cc/courts/fl/fort-myers/paseo-pickleball | name: Paseo Pickleball | courts: 3 | outdoor | access: none | cost: none | website: app.courtreserve.com/Online/Portal/Index/6899
+13. https://www.pickleballcourts.cc/courts/fl/fort-pierce/flex-tennis-on-treasure-coast | name: FLEX TENNIS on Treasure Coast | courts: 4 | outdoor | access: none | cost: none | website: app.courtreserve.com/Online/Account/LogIn/7950
+14. https://www.pickleballcourts.cc/courts/fl/fort-pierce/indian-hills-pickleball | name: Indian Hills Pickleball | courts: 4 | outdoor | access: none | cost: none | website: fl-fortpierce.civicplus.com/180/Indian-Hills-Golf-Course
+15. https://www.pickleballcourts.cc/courts/fl/fort-walton-beach/pickleball-at-the-palms | name: Pickleball at the Palms | courts: 1 | indoor | access: none | cost: none | website: app.courtreserve.com/CourtsScheduler/Index
+16. https://www.pickleballcourts.cc/courts/fl/fort-walton-beach/wood-foot-brewing-company | name: Wood Foot Brewing Company | courts: 2 | outdoor | access: none | cost: none | website: woodfoot.beer/
+17. https://www.pickleballcourts.cc/courts/fl/gainesville/forest-park-pickleball-basketball-courts-gainesville-fl | name: Forest Park Pickleball/Basketball Courts | courts: 6 | outdoor | access: public | cost: $0 | website: none
+18. https://www.pickleballcourts.cc/courts/fl/gainesville/rock-creek-hoa-gainesville-fl | name: Rock Creek (hoa) | courts: 2 | outdoor | access: private | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/fl/gainesville/weatherly-hoa | name: Weatherly HOA | courts: 2 | outdoor | access: none | cost: none | website: m.facebook.com/groups/780289845676849/
+20. https://www.pickleballcourts.cc/courts/fl/green-cove-springs/tennis-at-rolling-hills | name: Tennis At Rolling Hills | courts: 6 | outdoor | access: none | cost: none | website: tennisatrollinghills.com/
+21. https://www.pickleballcourts.cc/courts/fl/gulf-breeze/shoreline-park-pickleball-courts | name: Shoreline Park Pickleball Courts | courts: 4 | outdoor | access: none | cost: none | website: www.gulfbreezeparksandrecreation.com/
+22. https://www.pickleballcourts.cc/courts/fl/hernando/pickleball-in-citrus-hills | name: Pickleball in Citrus Hills | courts: 20 | outdoor | access: none | cost: none | website: www.citrushills.com/pickleball
+23. https://www.pickleballcourts.cc/courts/fl/holmes-beach/holmes-beach-pickleball-courts | name: Holmes Beach Pickleball Courts | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+24. https://www.pickleballcourts.cc/courts/fl/indian-harbour-beach/indian-harbour-beach-tennis-courts | name: Indian Harbour Beach Tennis Courts | courts: 2 | outdoor | access: none | cost: none | website: /go-to-listing
+25. https://www.pickleballcourts.cc/courts/fl/jacksonville/bartram-springs-pickleball-courts | name: Bartram Springs Pickleball Courts | courts: 2 | outdoor | access: none | cost: none | website: www.bartramspringscdd.com/
+26. https://www.pickleballcourts.cc/courts/fl/jacksonville/boone-park-tennis-complex | name: Boone Park Tennis Complex | courts: 6 | outdoor | access: none | cost: none | website: www.coj.net/Departments/Recreation-and-Community-Services/Recreation-and-Community-
+27. https://www.pickleballcourts.cc/courts/fl/jacksonville/del-webb-lakewood-ranch | name: Del Webb Lakewood Ranch | courts: 8 | outdoor | access: none | cost: none | website: delwebb.com/eTown
+28. https://www.pickleballcourts.cc/courts/fl/jacksonville/klutho-tennis-court | name: Klutho Tennis Court | courts: 2 | outdoor | access: none | cost: none | website: www.coj.net/departments/parks-and-recreation/recreation-and-community-programming/
+29. https://www.pickleballcourts.cc/courts/fl/jacksonville/southside-park-tennis | name: Southside Park Tennis | courts: 8 | outdoor | access: none | cost: none | website: www.coj.net/departments/parks,-recreation-and-community-services/recreation-and-com
+30. https://www.pickleballcourts.cc/courts/fl/jacksonville/tim-s-pickle-paradise-jacksonville-fl | name: Tim's Pickle Paradise | courts: 1 | outdoor | access: private | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/fl/jupiter/tequesta-village | name: Tequesta Village | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/key-colony-beach/key-colony-beach-pickleball | name: Key Colony Beach Pickleball | courts: 10 | outdoor | access: public | cost: none | website: www.kcbpickleball.com/
+33. https://www.pickleballcourts.cc/courts/fl/key-largo/buttonwood-bay-condominium | name: Buttonwood Bay Condominium | courts: 5 | outdoor | access: none | cost: none | website: www.buttonwoodbayfl.com/
+34. https://www.pickleballcourts.cc/courts/fl/key-west/higgs-beach-park-tennis-courts | name: Higgs Beach Park Tennis Courts | courts: 12 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+35. https://www.pickleballcourts.cc/courts/fl/key-west/sobek-pickleball | name: Sobek Pickleball | courts: 6 | outdoor | access: none | cost: none | website: www.sobekpickleballacademy.com/

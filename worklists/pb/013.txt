@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/longwood/sweetwater-oaks-club
-2. https://www.pickleballcourts.cc/courts/fl/lutz/ace-pickleball-club-lutz
-3. https://www.pickleballcourts.cc/courts/fl/lutz/lake-como-family-nudist-resort
-4. https://www.pickleballcourts.cc/courts/fl/lutz/the-club-at-cheval
-5. https://www.pickleballcourts.cc/courts/fl/lynn-haven/panama-country-club
-6. https://www.pickleballcourts.cc/courts/fl/madison/madison-rv-and-golf-resort
-7. https://www.pickleballcourts.cc/courts/fl/marathon/hawks-cay-resort
-8. https://www.pickleballcourts.cc/courts/fl/marco-island/marco-island-racquet-center
-9. https://www.pickleballcourts.cc/courts/fl/marco-island/south-seas-club
-10. https://www.pickleballcourts.cc/courts/fl/marco-island/the-greater-marco-family-ymca
-11. https://www.pickleballcourts.cc/courts/fl/melbourne-beach/aquarina-tennis-club
-12. https://www.pickleballcourts.cc/courts/fl/melbourne/addison-village-club
-13. https://www.pickleballcourts.cc/courts/fl/melbourne/dinks-and-drives
-14. https://www.pickleballcourts.cc/courts/fl/melbourne/heritage-isle-club
-15. https://www.pickleballcourts.cc/courts/fl/mexico-beach/sugar-sands-pickleball-club
-16. https://www.pickleballcourts.cc/courts/fl/miami-beach/continuum-tennis-club
-17. https://www.pickleballcourts.cc/courts/fl/miami-beach/fisher-island-racquet-club
-18. https://www.pickleballcourts.cc/courts/fl/miami-beach/miami-beach-tennis-center
-19. https://www.pickleballcourts.cc/courts/fl/miami-shores/miami-shores-tennis-center
-20. https://www.pickleballcourts.cc/courts/fl/miami-shores/miami-shores-tennis-club-and-pickleball
-21. https://www.pickleballcourts.cc/courts/fl/miami/dink-club
-22. https://www.pickleballcourts.cc/courts/fl/miami/dinko-pickleball-complex
-23. https://www.pickleballcourts.cc/courts/fl/miami/ives-estates-tennis-center
-24. https://www.pickleballcourts.cc/courts/fl/miami/jcc-alper-miami-fl
-25. https://www.pickleballcourts.cc/courts/fl/miami/kendalltown-hoa-tennis-facility
+1. https://www.pickleballcourts.cc/courts/fl/longwood/sweetwater-oaks-club | name: Sweetwater Oaks Club | courts: 8 | outdoor | access: none | cost: none | website: www.sweetwateroak.org/
+2. https://www.pickleballcourts.cc/courts/fl/lutz/ace-pickleball-club-lutz | name: Ace Pickleball Club - Lutz | courts: 12 | both | access: none | cost: none | website: www.acepickleballclub.com/lutz-fl-subscriber
+3. https://www.pickleballcourts.cc/courts/fl/lutz/lake-como-family-nudist-resort | name: Lake Como Family Nudist Resort | courts: 4 | outdoor | access: none | cost: none | website: www.lakecomonaturally.com/
+4. https://www.pickleballcourts.cc/courts/fl/lutz/the-club-at-cheval | name: The Club at Cheval | courts: 2 | outdoor | access: none | cost: none | website: www.playcheval.com/
+5. https://www.pickleballcourts.cc/courts/fl/lynn-haven/panama-country-club | name: Panama country club | courts: 4 | outdoor | access: none | cost: none | website: panamacountryclub.pickleplanner.com/
+6. https://www.pickleballcourts.cc/courts/fl/madison/madison-rv-and-golf-resort | name: Madison RV & Golf Resort | courts: 4 | outdoor | access: none | cost: none | website: madisonrvresort.com/
+7. https://www.pickleballcourts.cc/courts/fl/marathon/hawks-cay-resort | name: Hawks Cay Resort | courts: 8 | outdoor | access: none | cost: none | website: www.hawkscay.com/
+8. https://www.pickleballcourts.cc/courts/fl/marco-island/marco-island-racquet-center | name: Marco Island Racquet Center | courts: 9 | outdoor | access: none | cost: none | website: www.cityofmarcoisland.com
+9. https://www.pickleballcourts.cc/courts/fl/marco-island/south-seas-club | name: South Seas Club | courts: 12 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+10. https://www.pickleballcourts.cc/courts/fl/marco-island/the-greater-marco-family-ymca | name: The Greater Marco Family YMCA | courts: 14 | both | access: none | cost: none | website: www.marcoymca.org/
+11. https://www.pickleballcourts.cc/courts/fl/melbourne-beach/aquarina-tennis-club | name: Aquarina Tennis Club | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+12. https://www.pickleballcourts.cc/courts/fl/melbourne/addison-village-club | name: Addison Village Club | courts: 2 | outdoor | access: none | cost: none | website: www.addisonvillageclub.com/
+13. https://www.pickleballcourts.cc/courts/fl/melbourne/dinks-and-drives | name: Dinks and Drives | courts: 1 | indoor | access: none | cost: none | website: www.dinksanddrivesofficial.com
+14. https://www.pickleballcourts.cc/courts/fl/melbourne/heritage-isle-club | name: Heritage Isle Club | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+15. https://www.pickleballcourts.cc/courts/fl/mexico-beach/sugar-sands-pickleball-club | name: Sugar Sands Pickleball Club | courts: 5 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+16. https://www.pickleballcourts.cc/courts/fl/miami-beach/continuum-tennis-club | name: Continuum Tennis Club | courts: 4 | outdoor | access: none | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/fl/miami-beach/fisher-island-racquet-club | name: Fisher Island Racquet Club | courts: 6 | outdoor | access: none | cost: none | website: www.fisherislandclub.com/tennis/pickleball
+18. https://www.pickleballcourts.cc/courts/fl/miami-beach/miami-beach-tennis-center | name: Miami Beach Tennis Center | courts: 4 | outdoor | access: none | cost: none | website: mbtennisacademy.com/
+19. https://www.pickleballcourts.cc/courts/fl/miami-shores/miami-shores-tennis-center | name: Miami Shores Tennis Center | courts: 6 | outdoor | access: none | cost: none | website: www.miamishoresgolf.com/tennis
+20. https://www.pickleballcourts.cc/courts/fl/miami-shores/miami-shores-tennis-club-and-pickleball | name: Miami Shores Tennis Club & Pickleball | courts: 6 | outdoor | access: none | cost: none | website: www.miamishorestennis.com
+21. https://www.pickleballcourts.cc/courts/fl/miami/dink-club | name: Dink Club | courts: 6 | outdoor | access: none | cost: none | website: dinkclub.com
+22. https://www.pickleballcourts.cc/courts/fl/miami/dinko-pickleball-complex | name: Dinko Pickleball Complex | courts: 4 | indoor | access: none | cost: none | website: dinkocomplex.com/
+23. https://www.pickleballcourts.cc/courts/fl/miami/ives-estates-tennis-center | name: Ives Estates Tennis Center | courts: 4 | both | access: none | cost: none | website: www.canastennis.com/
+24. https://www.pickleballcourts.cc/courts/fl/miami/jcc-alper-miami-fl | name: JCC Alper | courts: 6 | indoor | access: public | cost: Free for Members! Non-members drop-in fee $15. | website: www.alperjcc.org/
+25. https://www.pickleballcourts.cc/courts/fl/miami/kendalltown-hoa-tennis-facility | name: Kendalltown HOA - Tennis Facility | courts: 3 | outdoor | access: none | cost: none | website: app.courtreserve.com/account/login

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/jacksonville/sweetwater
-2. https://www.pickleballcourts.cc/courts/fl/kissimmee/crush-yard-orlando
-3. https://www.pickleballcourts.cc/courts/fl/lady-lake/lake-miona-pool-and-recreation
-4. https://www.pickleballcourts.cc/courts/fl/lake-mary/lake-mary
-5. https://www.pickleballcourts.cc/courts/fl/lake-placid/sun-n-lake-lake-placid-lake-placid-fl
-6. https://www.pickleballcourts.cc/courts/fl/lake-placid/sun-n-lakes-subdivision
-7. https://www.pickleballcourts.cc/courts/fl/lake-placid/waters-edge
-8. https://www.pickleballcourts.cc/courts/fl/lake-worth/lakeshore-colony
-9. https://www.pickleballcourts.cc/courts/fl/lake-worth/the-isles-at-wellington
-10. https://www.pickleballcourts.cc/courts/fl/lakeland/kelly-recreation-complex
-11. https://www.pickleballcourts.cc/courts/fl/land-o'-lakes/land-o-lakes-recreation-complex
-12. https://www.pickleballcourts.cc/courts/fl/largo/highland-recreation-complex
-13. https://www.pickleballcourts.cc/courts/fl/largo/southwest-recreation-complex
-14. https://www.pickleballcourts.cc/courts/fl/leesburg/hawthorne-at-leesburg
-15. https://www.pickleballcourts.cc/courts/fl/leesburg/pennbrooke-fairways
-16. https://www.pickleballcourts.cc/courts/fl/leesburg/the-plantation-at-leesburg
-17. https://www.pickleballcourts.cc/courts/fl/madison/madison-recreation-complex
-18. https://www.pickleballcourts.cc/courts/fl/melbourne/holiday-springs-poa
-19. https://www.pickleballcourts.cc/courts/fl/melbourne/millbrook-twoplex
-20. https://www.pickleballcourts.cc/courts/fl/melbourne/veterans-memorial-complex
-21. https://www.pickleballcourts.cc/courts/fl/mexico-beach/mexico-beach
-22. https://www.pickleballcourts.cc/courts/fl/miami/regency-padel
-23. https://www.pickleballcourts.cc/courts/fl/miami/the-gardens-of-kendall-south
-24. https://www.pickleballcourts.cc/courts/fl/miami/the-salvation-army-miami-fl
-25. https://www.pickleballcourts.cc/courts/fl/miami/thousand-pines
-26. https://www.pickleballcourts.cc/courts/fl/naples/autumn-woods-community
-27. https://www.pickleballcourts.cc/courts/fl/naples/corkscrew-island
-28. https://www.pickleballcourts.cc/courts/fl/naples/sun-retreats-naples-east
-29. https://www.pickleballcourts.cc/courts/fl/naples/the-ritz-carlton-523741
-30. https://www.pickleballcourts.cc/courts/fl/new-port-richey/carlton-arms-of-magnolia-valley
-31. https://www.pickleballcourts.cc/courts/fl/nocatee/walden-chase
-32. https://www.pickleballcourts.cc/courts/fl/nocatee/walden-chase-community
-33. https://www.pickleballcourts.cc/courts/fl/nokomis/aria
-34. https://www.pickleballcourts.cc/courts/fl/north-fort-myers/fountain-view-rv
-35. https://www.pickleballcourts.cc/courts/fl/north-fort-myers/herons-glen
+1. https://www.pickleballcourts.cc/courts/fl/jacksonville/sweetwater | name: Sweetwater | courts: 4 | outdoor | access: none | cost: none | website: www.sweetwaterjax.com/amenities/
+2. https://www.pickleballcourts.cc/courts/fl/kissimmee/crush-yard-orlando | name: Crush Yard - Orlando | courts: 10 | both | access: none | cost: none | website: CrushYard.com
+3. https://www.pickleballcourts.cc/courts/fl/lady-lake/lake-miona-pool-and-recreation | name: Lake Miona Pool & Recreation | courts: 6 | outdoor | access: none | cost: none | website: www.districtgov.org/
+4. https://www.pickleballcourts.cc/courts/fl/lake-mary/lake-mary | name: Lake Mary | courts: 5 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+5. https://www.pickleballcourts.cc/courts/fl/lake-placid/sun-n-lake-lake-placid-lake-placid-fl | name: Sun n Lake Lake Placid | courts: 4 | outdoor | access: public | cost: Access card from Highlands County Parks and Rec required for gate access. $25/yr fee. Free | website: none
+6. https://www.pickleballcourts.cc/courts/fl/lake-placid/sun-n-lakes-subdivision | name: Sun 'n Lakes Subdivision | courts: 2 | outdoor | access: none | cost: none | website: www.sun-n-lakes.org/
+7. https://www.pickleballcourts.cc/courts/fl/lake-placid/waters-edge | name: Waters Edge | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+8. https://www.pickleballcourts.cc/courts/fl/lake-worth/lakeshore-colony | name: Lakeshore Colony | courts: 3 | outdoor | access: none | cost: none | website: lakeshorecolonymaster.com/
+9. https://www.pickleballcourts.cc/courts/fl/lake-worth/the-isles-at-wellington | name: The Isles At Wellington | courts: 3 | outdoor | access: none | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/fl/lakeland/kelly-recreation-complex | name: Kelly Recreation Complex | courts: 12 | both | access: none | cost: none | website: www.lakelandgov.net/departments/parks-recreation/kelly-recreation-complex/
+11. https://www.pickleballcourts.cc/courts/fl/land-o'-lakes/land-o-lakes-recreation-complex | name: Land O' Lakes Recreation Complex | courts: 14 | both | access: none | cost: none | website: www.pascocountyfl.net/services/parks_recreation_and_natural_resources/index.php://
+12. https://www.pickleballcourts.cc/courts/fl/largo/highland-recreation-complex | name: Highland Recreation Complex | courts: 7 | both | access: none | cost: none | website: highlandrecreation.com/
+13. https://www.pickleballcourts.cc/courts/fl/largo/southwest-recreation-complex | name: Southwest Recreation Complex | courts: 3 | indoor | access: none | cost: none | website: www.playlargo.com/facilities/southwest_recreation_complex/index.php
+14. https://www.pickleballcourts.cc/courts/fl/leesburg/hawthorne-at-leesburg | name: Hawthorne At Leesburg | courts: 3 | outdoor | access: none | cost: none | website: /go-to-listing
+15. https://www.pickleballcourts.cc/courts/fl/leesburg/pennbrooke-fairways | name: Pennbrooke Fairways | courts: 6 | outdoor | access: none | cost: none | website: pennbrookefairways.org/
+16. https://www.pickleballcourts.cc/courts/fl/leesburg/the-plantation-at-leesburg | name: The Plantation At Leesburg | courts: 12 | outdoor | access: none | cost: none | website: www.palhoa.com/
+17. https://www.pickleballcourts.cc/courts/fl/madison/madison-recreation-complex | name: Madison Recreation Complex | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+18. https://www.pickleballcourts.cc/courts/fl/melbourne/holiday-springs-poa | name: Holiday Springs POA | courts: 1 | outdoor | access: none | cost: none | website: sospoa.com/
+19. https://www.pickleballcourts.cc/courts/fl/melbourne/millbrook-twoplex | name: Millbrook Twoplex | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+20. https://www.pickleballcourts.cc/courts/fl/melbourne/veterans-memorial-complex | name: Veterans Memorial Complex | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+21. https://www.pickleballcourts.cc/courts/fl/mexico-beach/mexico-beach | name: Mexico Beach | courts: 4 | outdoor | access: none | cost: none | website: mexicobeachgov.com/
+22. https://www.pickleballcourts.cc/courts/fl/miami/regency-padel | name: Regency Padel | courts: 3 | outdoor | access: none | cost: none | website: playtomic.com/clubs/regency-padel
+23. https://www.pickleballcourts.cc/courts/fl/miami/the-gardens-of-kendall-south | name: The Gardens of Kendall South | courts: 3 | outdoor | access: none | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/fl/miami/the-salvation-army-miami-fl | name: The Salvation Army | courts: 3 | outdoor | access: private | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/fl/miami/thousand-pines | name: Thousand Pines | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+26. https://www.pickleballcourts.cc/courts/fl/naples/autumn-woods-community | name: Autumn Woods Community | courts: 2 | outdoor | access: none | cost: none | website: autumnwoodscommunitynaples.com/
+27. https://www.pickleballcourts.cc/courts/fl/naples/corkscrew-island | name: Corkscrew Island | courts: 6 | outdoor | access: none | cost: none | website: www.collierparks.com/
+28. https://www.pickleballcourts.cc/courts/fl/naples/sun-retreats-naples-east | name: Sun Retreats Naples East | courts: 2 | outdoor | access: none | cost: none | website: www.sunoutdoors.com/florida/club-naples-rv-resort
+29. https://www.pickleballcourts.cc/courts/fl/naples/the-ritz-carlton-523741 | name: The Ritz-Carlton | courts: none | outdoor | access: public | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/fl/new-port-richey/carlton-arms-of-magnolia-valley | name: Carlton Arms of Magnolia Valley | courts: 2 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+31. https://www.pickleballcourts.cc/courts/fl/nocatee/walden-chase | name: Walden Chase | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/nocatee/walden-chase-community | name: Walden Chase Community | courts: 3 | outdoor | access: none | cost: none | website: www.facebook.com/WaldenChaseHOA
+33. https://www.pickleballcourts.cc/courts/fl/nokomis/aria | name: Aria | courts: 4 | outdoor | access: none | cost: none | website: www.privatecommunities.com/florida/aria/index.htm
+34. https://www.pickleballcourts.cc/courts/fl/north-fort-myers/fountain-view-rv | name: Fountain View RV | courts: 2 | outdoor | access: none | cost: none | website: fountainviewrv.com/
+35. https://www.pickleballcourts.cc/courts/fl/north-fort-myers/herons-glen | name: Heron's Glen | courts: 4 | outdoor | access: none | cost: none | website: hggcc.com/

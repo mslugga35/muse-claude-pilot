@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/ny/latham/true-pickleball-club-latham-ny
-2. https://www.pickleballcourts.cc/courts/ny/lewiston/red-brick-school-municipal-bldg-gym-lewiston-ny
-3. https://www.pickleballcourts.cc/courts/ny/long-beach/nassau-county-pickleball-long-beach-tennis-center-long-beach-ny
-4. https://www.pickleballcourts.cc/courts/ny/new-york/central-park-tennis-center
-5. https://www.pickleballcourts.cc/courts/ny/oceanside/friedberg-jcc-oceanside-ny
-6. https://www.pickleballcourts.cc/courts/ny/rochester/maplewood-ymca-rochester-ny
-7. https://www.pickleballcourts.cc/courts/ny/skaneateles/skaneateles-ymca-community-center-skaneateles-ny
-8. https://www.pickleballcourts.cc/courts/ny/staten-island-/premiere-pickleball-club-staten-island-ny
-9. https://www.pickleballcourts.cc/courts/ny/ticonderoga/lake-george-paddle-and-pickleball-ticonderoga-ny
-10. https://www.pickleballcourts.cc/courts/ny/victor/pinnacle-athletic-campus-victor-ny
-11. https://www.pickleballcourts.cc/courts/ny/west-point/lichtenberg-tennis-center-west-point-ny
-12. https://www.pickleballcourts.cc/courts/ny/westbury/pickleball-smashit-westbury-ny
-13. https://www.pickleballcourts.cc/courts/ny/yonkers/yonkers-tennis-center-yonkers-ny
-14. https://www.pickleballcourts.cc/courts/ny/yorktown-heights/paddlepro-yorktown-heights
-15. https://www.pickleballcourts.cc/courts/oh/akron/akron-firestone-ymca-akron-oh
-16. https://www.pickleballcourts.cc/courts/oh/akron/akron-kohl-ymca-akron-oh
-17. https://www.pickleballcourts.cc/courts/oh/akron/balch-street-gym-akron-oh
-18. https://www.pickleballcourts.cc/courts/oh/akron/shaw-jcc-of-akron-jewish-community-center-of-akron-akron-oh
-19. https://www.pickleballcourts.cc/courts/oh/akron/springside-athletic-club-akron-oh
-20. https://www.pickleballcourts.cc/courts/oh/carrollton/carroll-county-christian-academy-carrollton-oh
-21. https://www.pickleballcourts.cc/courts/oh/cincinnati/ronnie-grandison-sports-academy-cincinnati-oh
-22. https://www.pickleballcourts.cc/courts/oh/cincinnati/the-club-at-harper-s-point-cincinnati-oh
-23. https://www.pickleballcourts.cc/courts/oh/columbus/mcdonald-athletic-complex-columbus-oh
-24. https://www.pickleballcourts.cc/courts/oh/columbus/olympic-indoor-tennis-club-columbus-oh
-25. https://www.pickleballcourts.cc/courts/oh/fremont/sandusky-county-ymca-in-fremont-fremont-oh
+1. https://www.pickleballcourts.cc/courts/ny/latham/true-pickleball-club-latham-ny | name: True Pickleball club | courts: 6 | indoor | access: private | cost: none | website: truepickleballclub.org/
+2. https://www.pickleballcourts.cc/courts/ny/lewiston/red-brick-school-municipal-bldg-gym-lewiston-ny | name: Red Brick (school) Municipal Bldg. Gym | courts: 1 | indoor | access: public | cost: Free | website: none
+3. https://www.pickleballcourts.cc/courts/ny/long-beach/nassau-county-pickleball-long-beach-tennis-center-long-beach-ny | name: Nassau County Pickleball@ Long Beach Tennis Center | courts: 2 | indoor | access: private | cost: $10/ Player For A 2 Hour Session Or 10 Session Pack For $80 Or Call For Unlimited Play Rat | website: none
+4. https://www.pickleballcourts.cc/courts/ny/new-york/central-park-tennis-center | name: Central Park Tennis Center | courts: 4 | outdoor | access: public | cost: Permit required | website: www.centralparktenniscenter.com/
+5. https://www.pickleballcourts.cc/courts/ny/oceanside/friedberg-jcc-oceanside-ny | name: Friedberg JCC | courts: 3 | indoor | access: none | cost: Drop in $12, Member $8. Session packages available | website: none
+6. https://www.pickleballcourts.cc/courts/ny/rochester/maplewood-ymca-rochester-ny | name: Maplewood YMCA | courts: 2 | indoor | access: none | cost: $79 | website: rochesterymca.org/
+7. https://www.pickleballcourts.cc/courts/ny/skaneateles/skaneateles-ymca-community-center-skaneateles-ny | name: Skaneateles YMCA & Community Center | courts: 3 | indoor | access: none | cost: Ymca Members Free Or $10 | website: none
+8. https://www.pickleballcourts.cc/courts/ny/staten-island-/premiere-pickleball-club-staten-island-ny | name: Premiere Pickleball Club | courts: 8 | both | access: private | cost: none | website: premierepickleballsi.com/
+9. https://www.pickleballcourts.cc/courts/ny/ticonderoga/lake-george-paddle-and-pickleball-ticonderoga-ny | name: Lake George Paddle and Pickleball | courts: 2 | outdoor | access: none | cost: Membership or drop-in fee required. | website: lakegeorgeplatformtennis.blogspot.com
+10. https://www.pickleballcourts.cc/courts/ny/victor/pinnacle-athletic-campus-victor-ny | name: Pinnacle Athletic Campus | courts: 4 | indoor | access: private | cost: Drop in fee $10.00 | website: pinnacleathleticcampus.com/
+11. https://www.pickleballcourts.cc/courts/ny/west-point/lichtenberg-tennis-center-west-point-ny | name: Lichtenberg Tennis Center | courts: 4 | indoor | access: private | cost: Free, for veterans, active duty military, DA civilians and Dependents | website: none
+12. https://www.pickleballcourts.cc/courts/ny/westbury/pickleball-smashit-westbury-ny | name: Pickleball Smashit | courts: 2 | indoor | access: private | cost: $50 | website: none
+13. https://www.pickleballcourts.cc/courts/ny/yonkers/yonkers-tennis-center-yonkers-ny | name: Yonkers Tennis Center | courts: 3 | indoor | access: public | cost: $10.00 Per Person | website: none
+14. https://www.pickleballcourts.cc/courts/ny/yorktown-heights/paddlepro-yorktown-heights | name: PaddlePro | courts: 1 | none | access: private | cost: 40 | website: none
+15. https://www.pickleballcourts.cc/courts/oh/akron/akron-firestone-ymca-akron-oh | name: Akron Firestone YMCA | courts: 2 | none | access: public | cost: See comments below | website: www.akronymca.org/locations/firestone-park-ymca/fpy-bran
+16. https://www.pickleballcourts.cc/courts/oh/akron/akron-kohl-ymca-akron-oh | name: Akron Kohl YMCA | courts: 1 | none | access: public | cost: See comments below | website: www.akronymca.org/locations/kohl-family-ymca/kfy-branch-
+17. https://www.pickleballcourts.cc/courts/oh/akron/balch-street-gym-akron-oh | name: Balch Street Gym | courts: 3 | none | access: public | cost: See comments below | website: none
+18. https://www.pickleballcourts.cc/courts/oh/akron/shaw-jcc-of-akron-jewish-community-center-of-akron-akron-oh | name: Shaw JCC of Akron / Jewish Community Center of Akron | courts: 4 | none | access: public | cost: Free Member / $10 guests | website: shawjcc.org/jcccalendar
+19. https://www.pickleballcourts.cc/courts/oh/akron/springside-athletic-club-akron-oh | name: Springside Athletic Club | courts: 6 | both | access: public | cost: $20 per court per hour | website: springsideathleticclub.com/
+20. https://www.pickleballcourts.cc/courts/oh/carrollton/carroll-county-christian-academy-carrollton-oh | name: Carroll County Christian Academy | courts: 2 | indoor | access: private | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/oh/cincinnati/ronnie-grandison-sports-academy-cincinnati-oh | name: Ronnie Grandison Sports Academy | courts: 18 | indoor | access: public | cost: $250 Seasonal Membership (October - May) ~ $55 Monthly ~ $10 daily | website: www.rgbasketball.com/pickleball
+22. https://www.pickleballcourts.cc/courts/oh/cincinnati/the-club-at-harper-s-point-cincinnati-oh | name: The Club at Harper's Point | courts: 4 | indoor | access: public | cost: $5 member / $10 non-member Early Bird Open Play; $10 member / $20 non-member for Clinics & | website: www.clubatharperspoint.com/
+23. https://www.pickleballcourts.cc/courts/oh/columbus/mcdonald-athletic-complex-columbus-oh | name: Mcdonald Athletic Complex | courts: 10 | both | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/oh/columbus/olympic-indoor-tennis-club-columbus-oh | name: Olympic Indoor Tennis Club | courts: 14 | indoor | access: public | cost: Group play flat rate 2hrs: Members $8; Guests $11 / Private anytime reservations per perso | website: olympicindoor.com/pickleball
+25. https://www.pickleballcourts.cc/courts/oh/fremont/sandusky-county-ymca-in-fremont-fremont-oh | name: Sandusky County Ymca In Fremont | courts: 2 | indoor | access: public | cost: Free To Members. Non-members Must May For A Day Pass - $7 Or $35 For 6 Week Session | website: none

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/tn/knoxville/sam-duff-memorial-park-knoxville-tn
-2. https://www.pickleballcourts.cc/courts/tn/knoxville/tyson-park-knoxville-tn
-3. https://www.pickleballcourts.cc/courts/tn/knoxville/west-hills-park-knoxville-tn
-4. https://www.pickleballcourts.cc/courts/tn/memphis/tom-lee-park-memphis-tn
-5. https://www.pickleballcourts.cc/courts/tn/murfreesboro/blackman-community-park-murfreesboro-tn
-6. https://www.pickleballcourts.cc/courts/tn/murfreesboro/patterson-park-murfreesboro-tn
-7. https://www.pickleballcourts.cc/courts/tn/nashville/the-courts-at-west-meade-nashville-tn
-8. https://www.pickleballcourts.cc/courts/tx/abilene-/vaughn-camp-park-abilene-tx
-9. https://www.pickleballcourts.cc/courts/tx/amarillo/memorial-park-amarillo-tx
-10. https://www.pickleballcourts.cc/courts/tx/austin/little-zilker-neighborhood-park-232852
-11. https://www.pickleballcourts.cc/courts/tx/austin/mountain-view-park-austin-tx
-12. https://www.pickleballcourts.cc/courts/tx/austin/pan-am-park-austin-tx
-13. https://www.pickleballcourts.cc/courts/tx/austin/pan-american-neighborhood-park-232856
-14. https://www.pickleballcourts.cc/courts/tx/austin/rosewood-courts-austin-tx
-15. https://www.pickleballcourts.cc/courts/tx/austin/rosewood-neighborhood-park-232856
-16. https://www.pickleballcourts.cc/courts/tx/austin/shipe-neighborhood-park-232852
-17. https://www.pickleballcourts.cc/courts/tx/austin/springwoods-neighborhood-park-232852
-18. https://www.pickleballcourts.cc/courts/tx/austin/westenfield-neighborhood-park-232852
-19. https://www.pickleballcourts.cc/courts/tx/beaumont/rogers-park-beaumont-tx
-20. https://www.pickleballcourts.cc/courts/tx/brownsville-/oliviera-park-brownsville-tx
-21. https://www.pickleballcourts.cc/courts/tx/brownsville-/pete-benavides-county-park-brownsville-tx
-22. https://www.pickleballcourts.cc/courts/tx/brownsville/brownsville-sports-park-brownsville-tx
-23. https://www.pickleballcourts.cc/courts/tx/burleson/burleson-warren-park-burleson-tx
-24. https://www.pickleballcourts.cc/courts/tx/dallas/campbell-green-park-249916
-25. https://www.pickleballcourts.cc/courts/tx/dallas/cole-park-249916
-26. https://www.pickleballcourts.cc/courts/tx/dallas/friendship-park-249916
-27. https://www.pickleballcourts.cc/courts/tx/dallas/kiest-park-249916
-28. https://www.pickleballcourts.cc/courts/tx/dallas/lake-highlands-north-park-249916
-29. https://www.pickleballcourts.cc/courts/tx/dallas/netherland-park-dallas-tx
-30. https://www.pickleballcourts.cc/courts/tx/el-paso-/sunrise-park-el-paso-tx
-31. https://www.pickleballcourts.cc/courts/tx/friendswood/heritage-park-el-dorado-park-friendswood-tx
-32. https://www.pickleballcourts.cc/courts/tx/grand-prairie/friendship-park-grand-prairie-tx
-33. https://www.pickleballcourts.cc/courts/tx/houston/nasa-jsc-gilruth-sports-park-houston-tx
-34. https://www.pickleballcourts.cc/courts/tx/irving/senter-park-irving-tx
-35. https://www.pickleballcourts.cc/courts/tx/lake-jackson/jasmine-park-lake-jackson-tx
+1. https://www.pickleballcourts.cc/courts/tn/knoxville/sam-duff-memorial-park-knoxville-tn | name: Sam Duff Memorial Park | courts: 4 | outdoor | access: public | cost: None At This Time | website: pickleball.knoxvilleathletics.com
+2. https://www.pickleballcourts.cc/courts/tn/knoxville/tyson-park-knoxville-tn | name: Tyson Park | courts: 6 | outdoor | access: public | cost: Court use fee | website: pickleball.knoxvilleathletics.com/
+3. https://www.pickleballcourts.cc/courts/tn/knoxville/west-hills-park-knoxville-tn | name: West Hills Park | courts: 6 | outdoor | access: public | cost: Free | website: pickleball.knoxvilleathletics.com
+4. https://www.pickleballcourts.cc/courts/tn/memphis/tom-lee-park-memphis-tn | name: Tom Lee Park | courts: 4 | outdoor | access: public | cost: 0 | website: none
+5. https://www.pickleballcourts.cc/courts/tn/murfreesboro/blackman-community-park-murfreesboro-tn | name: Blackman Community Park | courts: 2 | none | access: public | cost: 0 | website: none
+6. https://www.pickleballcourts.cc/courts/tn/murfreesboro/patterson-park-murfreesboro-tn | name: Patterson Park | courts: 8 | both | access: public | cost: 4.00 | website: none
+7. https://www.pickleballcourts.cc/courts/tn/nashville/the-courts-at-west-meade-nashville-tn | name: The Courts at West Meade | courts: 6 | outdoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/tx/abilene-/vaughn-camp-park-abilene-tx | name: Vaughn Camp Park | courts: 1 | none | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/tx/amarillo/memorial-park-amarillo-tx | name: Memorial Park | courts: 2 | outdoor | access: public | cost: none | website: www.amarilloparks.org
+10. https://www.pickleballcourts.cc/courts/tx/austin/little-zilker-neighborhood-park-232852 | name: Little Zilker Neighborhood Park | courts: 4 | outdoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/tx/austin/mountain-view-park-austin-tx | name: Mountain View Park | courts: 2 | outdoor | access: public | cost: Free - Neighborhood Park | website: none
+12. https://www.pickleballcourts.cc/courts/tx/austin/pan-am-park-austin-tx | name: Pan Am Park | courts: 3 | outdoor | access: public | cost: Free | website: none
+13. https://www.pickleballcourts.cc/courts/tx/austin/pan-american-neighborhood-park-232856 | name: Pan American Neighborhood Park | courts: 4 | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/tx/austin/rosewood-courts-austin-tx | name: Rosewood Courts | courts: 3 | outdoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/tx/austin/rosewood-neighborhood-park-232856 | name: Rosewood Neighborhood Park | courts: 1 | outdoor | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/tx/austin/shipe-neighborhood-park-232852 | name: Shipe Neighborhood Park | courts: 2 | outdoor | access: public | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/tx/austin/springwoods-neighborhood-park-232852 | name: Springwoods Neighborhood Park | courts: 2 | outdoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/tx/austin/westenfield-neighborhood-park-232852 | name: Westenfield Neighborhood Park | courts: 2 | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/tx/beaumont/rogers-park-beaumont-tx | name: Rogers Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+20. https://www.pickleballcourts.cc/courts/tx/brownsville-/oliviera-park-brownsville-tx | name: Oliviera Park | courts: 3 | indoor | access: public | cost: $2 | website: none
+21. https://www.pickleballcourts.cc/courts/tx/brownsville-/pete-benavides-county-park-brownsville-tx | name: Pete Benavides County Park | courts: 2 | outdoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/tx/brownsville/brownsville-sports-park-brownsville-tx | name: Brownsville Sports Park | courts: 5 | both | access: public | cost: yes | website: none
+23. https://www.pickleballcourts.cc/courts/tx/burleson/burleson-warren-park-burleson-tx | name: Burleson Warren Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+24. https://www.pickleballcourts.cc/courts/tx/dallas/campbell-green-park-249916 | name: Campbell Green Park | courts: 4 | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/tx/dallas/cole-park-249916 | name: Cole Park | courts: 6 | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/tx/dallas/friendship-park-249916 | name: Friendship Park | courts: 2 | outdoor | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/tx/dallas/kiest-park-249916 | name: Kiest Park | courts: 4 | outdoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/tx/dallas/lake-highlands-north-park-249916 | name: Lake Highlands North Park | courts: 4 | outdoor | access: public | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/tx/dallas/netherland-park-dallas-tx | name: Netherland Park | courts: 2 | none | access: public | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/tx/el-paso-/sunrise-park-el-paso-tx | name: Sunrise Park | courts: 4 | outdoor | access: public | cost: no fee | website: none
+31. https://www.pickleballcourts.cc/courts/tx/friendswood/heritage-park-el-dorado-park-friendswood-tx | name: Heritage Park (el Dorado Park) | courts: 2 | outdoor | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/tx/grand-prairie/friendship-park-grand-prairie-tx | name: Friendship Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+33. https://www.pickleballcourts.cc/courts/tx/houston/nasa-jsc-gilruth-sports-park-houston-tx | name: NASA-JSC Gilruth Sports Park | courts: 3 | indoor | access: public | cost: $10 per month or $114 per year. Day Rate for guest - $10 Weekly Rate for guest - $15. See  | website: starport.jsc.nasa.gov/
+34. https://www.pickleballcourts.cc/courts/tx/irving/senter-park-irving-tx | name: Senter Park | courts: 3 | indoor | access: public | cost: 1st Time Free. Membership Fee To Parks $10.00 Yearly Resident, Non-resident $30 Yearly | website: none
+35. https://www.pickleballcourts.cc/courts/tx/lake-jackson/jasmine-park-lake-jackson-tx | name: Jasmine Park | courts: 4 | outdoor | access: public | cost: None | website: none

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/mn/buffalo/bison-activity-center-buffalo-high-school-buffalo-mn
-2. https://www.pickleballcourts.cc/courts/mn/minneapolis/el-colegio-high-school-minneapolis-mn
-3. https://www.pickleballcourts.cc/courts/mn/saint-paul/brimhall-elementary-saint-paul-mn
-4. https://www.pickleballcourts.cc/courts/mo/independence/blackburn-school-park-independence-mo
-5. https://www.pickleballcourts.cc/courts/mo/macon/macon-high-school-macon-mo
-6. https://www.pickleballcourts.cc/courts/ms/cleveland/delta-state-university-cleveland-ms
-7. https://www.pickleballcourts.cc/courts/mt/red-lodge-/field-school-park-summer-civic-center-winter-red-lodge-mt
-8. https://www.pickleballcourts.cc/courts/nb/riverview/riverview-east-school-riverview
-9. https://www.pickleballcourts.cc/courts/nc/durham/duke-university-east-campus-durham-nc
-10. https://www.pickleballcourts.cc/courts/nc/durham/durham-nativity-school-durham-nc
-11. https://www.pickleballcourts.cc/courts/nc/high-point/armstrong-park-high-point-nc
-12. https://www.pickleballcourts.cc/courts/nc/high-point/moorehead-recreation-center-high-point-nc
-13. https://www.pickleballcourts.cc/courts/nc/high-point/oakview-recreation-center-high-point-nc
-14. https://www.pickleballcourts.cc/courts/ne/omaha/skutt-catholic-high-school-omaha-ne
-15. https://www.pickleballcourts.cc/courts/nh/manchester/hallsville-school-manchester-nh
-16. https://www.pickleballcourts.cc/courts/nj/madison/kings-road-school-madison-nj
-17. https://www.pickleballcourts.cc/courts/nj/middletown/normandy-park-middletown-nj
-18. https://www.pickleballcourts.cc/courts/nm/albuquerque/manzano-high-school-albuquerque-nm
-19. https://www.pickleballcourts.cc/courts/nm/angel-fire/moreno-valley-high-school-angel-fire-nm
-20. https://www.pickleballcourts.cc/courts/nm/las-cruces-/las-montanas-high-school-las-cruces-nm
-21. https://www.pickleballcourts.cc/courts/nm/las-cruces/mesilla-valley-christian-school-las-cruces-nm
-22. https://www.pickleballcourts.cc/courts/nv/mesquite/charles-arthur-hughes-middle-school-courts-mesquite-nv
-23. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/mario-c-joanne-monaco-middle-school-north-las-vegas-nv
-24. https://www.pickleballcourts.cc/courts/ny/andes/andes-central-school-andes-ny
-25. https://www.pickleballcourts.cc/courts/ny/buffalo/charter-high-school-for-applied-technologies-buffalo-ny
-26. https://www.pickleballcourts.cc/courts/ny/elizabethtown/elizabethtown-lewis-central-school-elizabethtown-ny
-27. https://www.pickleballcourts.cc/courts/oh/-cincinnati/withrow-high-school-tennis-complex-cincinnati-oh
-28. https://www.pickleballcourts.cc/courts/oh/akron/seiberling-elementary-school-akron-oh
-29. https://www.pickleballcourts.cc/courts/oh/akron/university-of-akron-akron-oh
-30. https://www.pickleballcourts.cc/courts/oh/carrollton/carrollton-elementary-school-carrollton-oh
-31. https://www.pickleballcourts.cc/courts/oh/kirkland/lakeland-community-college-kirkland-oh
-32. https://www.pickleballcourts.cc/courts/oh/newark/newark-oh-high-school-tennis-courts-newark-oh
-33. https://www.pickleballcourts.cc/courts/oh/warren/howland-high-school-warren-oh
-34. https://www.pickleballcourts.cc/courts/oh/yellow-springs/the-wellness-center-at-antioch-college-yellow-springs-oh
-35. https://www.pickleballcourts.cc/courts/ok/panama/panama-public-school-pickleball-court-panama-ok
+1. https://www.pickleballcourts.cc/courts/mn/buffalo/bison-activity-center-buffalo-high-school-buffalo-mn | name: Bison Activity Center Buffalo High School | courts: 6 | indoor | access: public | cost: $5.00 Per Person $10.00 Family | website: www.bhmschools.org/open-swim-gym-and-indoor-walking
+2. https://www.pickleballcourts.cc/courts/mn/minneapolis/el-colegio-high-school-minneapolis-mn | name: El Colegio High School | courts: none | none | access: private | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/mn/saint-paul/brimhall-elementary-saint-paul-mn | name: Brimhall Elementary | courts: 6 | indoor | access: public | cost: $4-$5 | website: www.cityofroseville.com/3591/Pickleball
+4. https://www.pickleballcourts.cc/courts/mo/independence/blackburn-school-park-independence-mo | name: Blackburn School Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+5. https://www.pickleballcourts.cc/courts/mo/macon/macon-high-school-macon-mo | name: Macon High School | courts: 2 | indoor | access: public | cost: n/a | website: none
+6. https://www.pickleballcourts.cc/courts/ms/cleveland/delta-state-university-cleveland-ms | name: Delta State University | courts: 5 | indoor | access: public | cost: $12.50 / month or $150.00 / year | website: www.deltastate.edu/
+7. https://www.pickleballcourts.cc/courts/mt/red-lodge-/field-school-park-summer-civic-center-winter-red-lodge-mt | name: Field School Park (summer) / Civic Center (winter) | courts: 4 | indoor | access: public | cost: Free | website: none
+8. https://www.pickleballcourts.cc/courts/nb/riverview/riverview-east-school-riverview | name: Riverview East School | courts: 6 | indoor | access: public | cost: $3 Drop-in Fee + $15 Membership Fee Or Sign Waiver Form | website: riverviewpickleball.com
+9. https://www.pickleballcourts.cc/courts/nc/durham/duke-university-east-campus-durham-nc | name: Duke University East Campus | courts: none | none | access: none | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/nc/durham/durham-nativity-school-durham-nc | name: Durham Nativity School | courts: none | outdoor | access: none | cost: 0 | website: none
+11. https://www.pickleballcourts.cc/courts/nc/high-point/armstrong-park-high-point-nc | name: Armstrong Park | courts: 4 | none | access: public | cost: None | website: www.highpointnc.gov
+12. https://www.pickleballcourts.cc/courts/nc/high-point/moorehead-recreation-center-high-point-nc | name: Moorehead Recreation Center | courts: 3 | indoor | access: public | cost: None | website: www.highpointnc.gov
+13. https://www.pickleballcourts.cc/courts/nc/high-point/oakview-recreation-center-high-point-nc | name: Oakview Recreation Center | courts: 3 | indoor | access: public | cost: None | website: www.highpointnc.gov/2809/Oakview-Recreation-Center-Park
+14. https://www.pickleballcourts.cc/courts/ne/omaha/skutt-catholic-high-school-omaha-ne | name: Skutt Catholic High School | courts: none | none | access: private | cost: none | website: skuttcatholic.com/
+15. https://www.pickleballcourts.cc/courts/nh/manchester/hallsville-school-manchester-nh | name: Hallsville School | courts: 2 | indoor | access: public | cost: 3 | website: manchesternh.recdesk.com/Community/Program
+16. https://www.pickleballcourts.cc/courts/nj/madison/kings-road-school-madison-nj | name: Kings Road School | courts: 1 | outdoor | access: private | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/nj/middletown/normandy-park-middletown-nj | name: Normandy Park | courts: 6 | outdoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/nm/albuquerque/manzano-high-school-albuquerque-nm | name: Manzano High School | courts: 3 | indoor | access: private | cost: 0 | website: none
+19. https://www.pickleballcourts.cc/courts/nm/angel-fire/moreno-valley-high-school-angel-fire-nm | name: Moreno Valley High School | courts: 1 | outdoor | access: private | cost: None | website: none
+20. https://www.pickleballcourts.cc/courts/nm/las-cruces-/las-montanas-high-school-las-cruces-nm | name: Las Montanas High School | courts: 2 | outdoor | access: private | cost: 0 | website: none
+21. https://www.pickleballcourts.cc/courts/nm/las-cruces/mesilla-valley-christian-school-las-cruces-nm | name: Mesilla Valley Christian School | courts: 3 | indoor | access: private | cost: none | website: wordpress.mvcsonline.com/wordpress/
+22. https://www.pickleballcourts.cc/courts/nv/mesquite/charles-arthur-hughes-middle-school-courts-mesquite-nv | name: Charles Arthur Hughes Middle School Courts | courts: 8 | outdoor | access: public | cost: There is not a fee, please follow the schedule as in the comment box. Donations can be mad | website: none
+23. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/mario-c-joanne-monaco-middle-school-north-las-vegas-nv | name: Mario C & Joanne Monaco Middle School | courts: 4 | none | access: none | cost: none | website: www.monacomiddle.org
+24. https://www.pickleballcourts.cc/courts/ny/andes/andes-central-school-andes-ny | name: Andes Central School | courts: 4 | both | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/ny/buffalo/charter-high-school-for-applied-technologies-buffalo-ny | name: Charter High School for Applied Technologies | courts: 3 | none | access: private | cost: 0 | website: www.csat-k12.org
+26. https://www.pickleballcourts.cc/courts/ny/elizabethtown/elizabethtown-lewis-central-school-elizabethtown-ny | name: Elizabethtown-lewis Central School | courts: 2 | indoor | access: private | cost: Donations Accepted | website: none
+27. https://www.pickleballcourts.cc/courts/oh/-cincinnati/withrow-high-school-tennis-complex-cincinnati-oh | name: Withrow High School Tennis Complex | courts: 8 | outdoor | access: public | cost: -0-$ | website: none
+28. https://www.pickleballcourts.cc/courts/oh/akron/seiberling-elementary-school-akron-oh | name: Seiberling Elementary School | courts: 2 | none | access: public | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/oh/akron/university-of-akron-akron-oh | name: University of Akron | courts: 2 | none | access: public | cost: See comments | website: www.uakron.edu/rec/hours/court-schedules
+30. https://www.pickleballcourts.cc/courts/oh/carrollton/carrollton-elementary-school-carrollton-oh | name: Carrollton Elementary School | courts: 1 | indoor | access: private | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/oh/kirkland/lakeland-community-college-kirkland-oh | name: Lakeland Community College | courts: 3 | none | access: public | cost: See Comments | website: www.lakelandcc.edu/
+32. https://www.pickleballcourts.cc/courts/oh/newark/newark-oh-high-school-tennis-courts-newark-oh | name: Newark OH High School Tennis Courts | courts: 3 | none | access: public | cost: 0 | website: www.newarkschools.us/newarkhighschool_home.aspx
+33. https://www.pickleballcourts.cc/courts/oh/warren/howland-high-school-warren-oh | name: Howland High School | courts: 2 | none | access: private | cost: 0 | website: none
+34. https://www.pickleballcourts.cc/courts/oh/yellow-springs/the-wellness-center-at-antioch-college-yellow-springs-oh | name: The Wellness Center At Antioch College | courts: 7 | both | access: public | cost: Included In Membership. Also Available With A $10 Day Pass For Non-members. | website: wellnesscenter.antiochcollege.org/pickleball
+35. https://www.pickleballcourts.cc/courts/ok/panama/panama-public-school-pickleball-court-panama-ok | name: Panama Public School Pickleball Court | courts: 2 | outdoor | access: private | cost: 0 | website: none

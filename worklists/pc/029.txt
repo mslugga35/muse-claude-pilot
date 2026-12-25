@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/villages-of-palm-beach-lakes
-2. https://www.pickleballcourts.cc/courts/fl/wildwood/rohan-pickleball-courts
-3. https://www.pickleballcourts.cc/courts/fl/wildwood/spanish-moss-pickleball-court
-4. https://www.pickleballcourts.cc/courts/fl/wilton-manors/manor-grove-village-four
-5. https://www.pickleballcourts.cc/courts/fl/winter-park/cady-way-pickleball
-6. https://www.pickleballcourts.cc/courts/fl/winter-park/pickleball-at-gateway-winter-park
-7. https://www.pickleballcourts.cc/courts/fl/winter-springs/central-winds-pickleball-courts
-8. https://www.pickleballcourts.cc/courts/fl/winter-springs/central-winds-pickleball-courts-1165951096
-9. https://www.pickleballcourts.cc/courts/fl/winter-springs/wedgewood-tennis-villas
-10. https://www.pickleballcourts.cc/courts/fl/yulee/nassau-pickleball-365
-11. https://www.pickleballcourts.cc/courts/ga/avondale-estates/avondale-estates-city-tennis-courts-willis-park-avondale-estates-ga
-12. https://www.pickleballcourts.cc/courts/ga/eatonton/putnam-county-recreation-pickleball-courts-eatonton-ga
-13. https://www.pickleballcourts.cc/courts/gr/gerakas/beach-arena-pickleball-gerakas
-14. https://www.pickleballcourts.cc/courts/hi/waikoloa/big-island-waikoloa-village-private-tennis-courts-waikoloa-hi
-15. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/ellis-park-tennis-courts-cedar-rapids-ia
-16. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/jones-park-pickleball-complex-cedar-rapids-ia
-17. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/jones-park-tennis-courts-cedar-rapids-ia
-18. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/pickle-palace-12239681127
-19. https://www.pickleballcourts.cc/courts/ia/des-moines/mccollum-waveland-tennis-complex-des-moines-ia
-20. https://www.pickleballcourts.cc/courts/id/boise/s2-pickleball-boise-id
-21. https://www.pickleballcourts.cc/courts/id/meridian/the-flying-pickle-meridian-id
-22. https://www.pickleballcourts.cc/courts/il/channahon/gamechangers-pickleball-more-223352877
-23. https://www.pickleballcourts.cc/courts/il/chicago-/roger-s-park-tennis-pickleball-courts-chicago-il
-24. https://www.pickleballcourts.cc/courts/il/chicago/roosevelt-park-pickleball-court-1268873254
-25. https://www.pickleballcourts.cc/courts/il/elk-grove-village/elk-grove-park-district-audubon-park-elk-grove-village-il
-26. https://www.pickleballcourts.cc/courts/il/naperville-/sure-shot-pickleball-naperville-il
-27. https://www.pickleballcourts.cc/courts/il/naperville/naperville-park-district-ranchview-park-naperville-il
-28. https://www.pickleballcourts.cc/courts/il/peoria/weaveridge-tennis-court-peoria-il
-29. https://www.pickleballcourts.cc/courts/in/carmel/pickle-on-penn-carmel-in
-30. https://www.pickleballcourts.cc/courts/in/clarksville/goodbounce-pickleball-yard-clarksville-clarksville-in
-31. https://www.pickleballcourts.cc/courts/in/evansville/3rd-shot-pickleball-evansville-evansville-in
-32. https://www.pickleballcourts.cc/courts/ks/glasco/pickleball-palooza-on-main-street-glasco-ks
-33. https://www.pickleballcourts.cc/courts/ky/louisville/pickleball-euphoria-gardiner-view-louisville-ky
-34. https://www.pickleballcourts.cc/courts/ky/louisville/pickleball-euphoria-springhurst-louisville-ky
-35. https://www.pickleballcourts.cc/courts/la/new-orleans-/the-exchange-pickleball-bar-new-orleans-la
+1. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/villages-of-palm-beach-lakes | name: Villages of Palm Beach Lakes | courts: 3 | outdoor | access: none | cost: none | website: villagesofpalmbeachlakespoa.com/perini-park/
+2. https://www.pickleballcourts.cc/courts/fl/wildwood/rohan-pickleball-courts | name: Rohan Pickleball Courts | courts: 18 | outdoor | access: none | cost: none | website: www.thevillages.com/recreation/rohan/
+3. https://www.pickleballcourts.cc/courts/fl/wildwood/spanish-moss-pickleball-court | name: Spanish Moss Pickleball Court | courts: 6 | outdoor | access: none | cost: none | website: www.thevillages.com/thevillageoffenney/
+4. https://www.pickleballcourts.cc/courts/fl/wilton-manors/manor-grove-village-four | name: Manor Grove Village Four | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+5. https://www.pickleballcourts.cc/courts/fl/winter-park/cady-way-pickleball | name: Cady Way Pickleball | courts: 8 | outdoor | access: none | cost: none | website: cityofwinterpark.org/departments/parks-recreation/parks-playgrounds/parks/cady-way
+6. https://www.pickleballcourts.cc/courts/fl/winter-park/pickleball-at-gateway-winter-park | name: Pickleball at Gateway Winter Park | courts: 2 | indoor | access: none | cost: none | website: www.entertolive.org/pickleball
+7. https://www.pickleballcourts.cc/courts/fl/winter-springs/central-winds-pickleball-courts | name: Central Winds Pickleball Courts | courts: 14 | outdoor | access: none | cost: none | website: www.winterspringsfl.org/parksrec/page/central-winds-pickleball-courts
+8. https://www.pickleballcourts.cc/courts/fl/winter-springs/central-winds-pickleball-courts-1165951096 | name: Central Winds Pickleball Courts | courts: none | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/fl/winter-springs/wedgewood-tennis-villas | name: Wedgewood Tennis Villas | courts: 8 | outdoor | access: none | cost: none | website: wedgewoodtennisvillas.com/
+10. https://www.pickleballcourts.cc/courts/fl/yulee/nassau-pickleball-365 | name: Nassau Pickleball 365 | courts: 8 | indoor | access: none | cost: none | website: www.nassaupickleball365.com
+11. https://www.pickleballcourts.cc/courts/ga/avondale-estates/avondale-estates-city-tennis-courts-willis-park-avondale-estates-ga | name: Avondale Estates City Tennis Courts @ Willis Park | courts: 2 | outdoor | access: public | cost: Free For Avondale Estates Residents And Their Guests | website: none
+12. https://www.pickleballcourts.cc/courts/ga/eatonton/putnam-county-recreation-pickleball-courts-eatonton-ga | name: Putnam County Recreation Pickleball Courts | courts: 6 | both | access: public | cost: $2 | website: www.putnamcountyga.us/rec/page/facilities-recreation
+13. https://www.pickleballcourts.cc/courts/gr/gerakas/beach-arena-pickleball-gerakas | name: BEACH ARENA PICKLEBALL | courts: 1 | none | access: private | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/hi/waikoloa/big-island-waikoloa-village-private-tennis-courts-waikoloa-hi | name: (Big Island) Waikoloa Village Private Tennis Courts | courts: 4 | outdoor | access: private | cost: $10 Drop-In Donation for Guests who are not WVA Members or WPC Members. | website: www.waikoloapickleballclub.com
+15. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/ellis-park-tennis-courts-cedar-rapids-ia | name: Ellis Park Tennis Courts | courts: 2 | outdoor | access: public | cost: 0 | website: none
+16. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/jones-park-pickleball-complex-cedar-rapids-ia | name: Jones Park Pickleball Complex | courts: 10 | none | access: public | cost: no cost | website: none
+17. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/jones-park-tennis-courts-cedar-rapids-ia | name: Jones Park Tennis Courts | courts: 2 | outdoor | access: public | cost: Free | website: none
+18. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/pickle-palace-12239681127 | name: Pickle Palace | courts: none | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/ia/des-moines/mccollum-waveland-tennis-complex-des-moines-ia | name: McCollum Waveland Tennis Complex | courts: 12 | none | access: public | cost: Free | website: none
+20. https://www.pickleballcourts.cc/courts/id/boise/s2-pickleball-boise-id | name: S2 Pickleball | courts: 9 | both | access: public | cost: none | website: www.s2pickleball.com/
+21. https://www.pickleballcourts.cc/courts/id/meridian/the-flying-pickle-meridian-id | name: The Flying Pickle | courts: 18 | indoor | access: public | cost: Yes | website: none
+22. https://www.pickleballcourts.cc/courts/il/channahon/gamechangers-pickleball-more-223352877 | name: GameChangers Pickleball & More | courts: none | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/il/chicago-/roger-s-park-tennis-pickleball-courts-chicago-il | name: Roger's Park Tennis/Pickleball Courts | courts: 5 | outdoor | access: public | cost: FREE | website: none
+24. https://www.pickleballcourts.cc/courts/il/chicago/roosevelt-park-pickleball-court-1268873254 | name: Roosevelt Park Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/il/elk-grove-village/elk-grove-park-district-audubon-park-elk-grove-village-il | name: Elk Grove Park District: Audubon Park | courts: 1 | outdoor | access: public | cost: Free | website: none
+26. https://www.pickleballcourts.cc/courts/il/naperville-/sure-shot-pickleball-naperville-il | name: Sure Shot Pickleball | courts: 11 | indoor | access: public | cost: Varies | website: none
+27. https://www.pickleballcourts.cc/courts/il/naperville/naperville-park-district-ranchview-park-naperville-il | name: Naperville Park District - Ranchview Park | courts: 3 | outdoor | access: public | cost: $0 | website: none
+28. https://www.pickleballcourts.cc/courts/il/peoria/weaveridge-tennis-court-peoria-il | name: Weaveridge Tennis Court | courts: 2 | outdoor | access: private | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/in/carmel/pickle-on-penn-carmel-in | name: Pickle on Penn | courts: 8 | both | access: none | cost: $15 per person | website: none
+30. https://www.pickleballcourts.cc/courts/in/clarksville/goodbounce-pickleball-yard-clarksville-clarksville-in | name: Goodbounce Pickleball Yard Clarksville | courts: 6 | indoor | access: public | cost: $32 per hour | website: www.goodbounce.com/
+31. https://www.pickleballcourts.cc/courts/in/evansville/3rd-shot-pickleball-evansville-evansville-in | name: 3rd Shot Pickleball Evansville | courts: 9 | both | access: public | cost: $5-$20 | website: none
+32. https://www.pickleballcourts.cc/courts/ks/glasco/pickleball-palooza-on-main-street-glasco-ks | name: Pickleball Palooza on Main Street | courts: 8 | none | access: public | cost: Free | website: facebook.com/events/s/pickleball-palooza-a-city-of-g/595
+33. https://www.pickleballcourts.cc/courts/ky/louisville/pickleball-euphoria-gardiner-view-louisville-ky | name: Pickleball Euphoria (Gardiner View) | courts: 3 | both | access: public | cost: Fees based on membership level. Basic membership is free. Booking handled online thru Cour | website: none
+34. https://www.pickleballcourts.cc/courts/ky/louisville/pickleball-euphoria-springhurst-louisville-ky | name: Pickleball Euphoria (Springhurst) | courts: 13 | indoor | access: public | cost: Membership level determines court costs. Basic Membership is free. Booking handled on Cour | website: none
+35. https://www.pickleballcourts.cc/courts/la/new-orleans-/the-exchange-pickleball-bar-new-orleans-la | name: THE EXCHANGE PICKLEBALL & BAR | courts: 7 | both | access: private | cost: visit the website | website: theexchangenola.com/

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/delray-beach/pines-of-delray-west-delray-beach-fl
-2. https://www.pickleballcourts.cc/courts/fl/delray-beach/polo-trace
-3. https://www.pickleballcourts.cc/courts/fl/delray-beach/valencia-falls
-4. https://www.pickleballcourts.cc/courts/fl/delray-beach/villaggio-reserve
-5. https://www.pickleballcourts.cc/courts/fl/dunnellon/spruce-creek-preserve
-6. https://www.pickleballcourts.cc/courts/fl/edgewater/hacienda-del-rio
-7. https://www.pickleballcourts.cc/courts/fl/estero/bella-terra-community
-8. https://www.pickleballcourts.cc/courts/fl/eustis/pine-meadows-conservation-area
-9. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/the-fort
-10. https://www.pickleballcourts.cc/courts/fl/fort-myers/cinnamon-cove
-11. https://www.pickleballcourts.cc/courts/fl/fort-myers/cyp
-12. https://www.pickleballcourts.cc/courts/fl/fort-myers/jamaica-bay
-13. https://www.pickleballcourts.cc/courts/fl/fort-myers/pelican-preserve
-14. https://www.pickleballcourts.cc/courts/fl/fort-myers/the-spa-at-sanibel-harbour
-15. https://www.pickleballcourts.cc/courts/fl/fort-myers/wildblue
-16. https://www.pickleballcourts.cc/courts/fl/fort-pierce/jaycee
-17. https://www.pickleballcourts.cc/courts/fl/freeport/coastal-elite-sports
-18. https://www.pickleballcourts.cc/courts/fl/freeport/hammock-bay-north
-19. https://www.pickleballcourts.cc/courts/fl/gulfport/gulfport-public
-20. https://www.pickleballcourts.cc/courts/fl/gulfport/town-shores-of-gulfport
-21. https://www.pickleballcourts.cc/courts/fl/hialeah-/the-yards-at-amillia-hialeah-fl
-22. https://www.pickleballcourts.cc/courts/fl/hialeah/norman-and-jean-reach-pool
-23. https://www.pickleballcourts.cc/courts/fl/holiday/j-ben-harrill-recreation-complex
-24. https://www.pickleballcourts.cc/courts/fl/holly-hill/pictona-at-holly-hill
-25. https://www.pickleballcourts.cc/courts/fl/hollywood/valencia-palms
-26. https://www.pickleballcourts.cc/courts/fl/homestead/jd-redd
-27. https://www.pickleballcourts.cc/courts/fl/indian-river-shores/johns-island
-28. https://www.pickleballcourts.cc/courts/fl/jacksonville-beach/jacksonville-beach
-29. https://www.pickleballcourts.cc/courts/fl/jacksonville/boulevard-and-5th-street
-30. https://www.pickleballcourts.cc/courts/fl/jacksonville/jacksonville
-31. https://www.pickleballcourts.cc/courts/fl/jacksonville/jax-sportify
-32. https://www.pickleballcourts.cc/courts/fl/jacksonville/lifepoint-christian-fellowship
-33. https://www.pickleballcourts.cc/courts/fl/jacksonville/mirage-on-kernan
-34. https://www.pickleballcourts.cc/courts/fl/jacksonville/private-sw
-35. https://www.pickleballcourts.cc/courts/fl/jacksonville/sw-private
+1. https://www.pickleballcourts.cc/courts/fl/delray-beach/pines-of-delray-west-delray-beach-fl | name: Pines Of Delray West | courts: 1 | outdoor | access: private | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/fl/delray-beach/polo-trace | name: Polo Trace | courts: 4 | outdoor | access: none | cost: none | website: polotraceracquetclub.com/
+3. https://www.pickleballcourts.cc/courts/fl/delray-beach/valencia-falls | name: Valencia Falls | courts: 2 | outdoor | access: none | cost: none | website: www.valenciafalls.org/home/
+4. https://www.pickleballcourts.cc/courts/fl/delray-beach/villaggio-reserve | name: Villaggio Reserve | courts: 6 | outdoor | access: none | cost: none | website: www.villaggio-reserve.com/
+5. https://www.pickleballcourts.cc/courts/fl/dunnellon/spruce-creek-preserve | name: Spruce Creek Preserve | courts: 4 | outdoor | access: none | cost: none | website: www.sprucecreekpreserve.com/
+6. https://www.pickleballcourts.cc/courts/fl/edgewater/hacienda-del-rio | name: Hacienda Del Rio | courts: 4 | outdoor | access: none | cost: none | website: www.hacienda55.com/
+7. https://www.pickleballcourts.cc/courts/fl/estero/bella-terra-community | name: Bella Terra Community | courts: 6 | outdoor | access: none | cost: none | website: bellaterraswfl.com/
+8. https://www.pickleballcourts.cc/courts/fl/eustis/pine-meadows-conservation-area | name: Pine Meadows Conservation Area | courts: 6 | outdoor | access: none | cost: none | website: www.lakecountyfl.gov/offices/parks_and_trails/
+9. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/the-fort | name: The Fort | courts: 43 | both | access: none | cost: none | website: book.playthefort.com/
+10. https://www.pickleballcourts.cc/courts/fl/fort-myers/cinnamon-cove | name: Cinnamon Cove | courts: 2 | outdoor | access: none | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/fl/fort-myers/cyp | name: Cypress Trail RV Resort | courts: 8 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+12. https://www.pickleballcourts.cc/courts/fl/fort-myers/jamaica-bay | name: Jamaica Bay | courts: 4 | outdoor | access: none | cost: none | website: www.jamaicabaywest.com/
+13. https://www.pickleballcourts.cc/courts/fl/fort-myers/pelican-preserve | name: Pelican Preserve | courts: 12 | outdoor | access: none | cost: none | website: www.pelicanpreserve.com/
+14. https://www.pickleballcourts.cc/courts/fl/fort-myers/the-spa-at-sanibel-harbour | name: The Spa at Sanibel Harbour | courts: 8 | outdoor | access: none | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/fl/fort-myers/wildblue | name: Wildblue | courts: 8 | outdoor | access: none | cost: none | website: wildbluefl.com/
+16. https://www.pickleballcourts.cc/courts/fl/fort-pierce/jaycee | name: Jaycee | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+17. https://www.pickleballcourts.cc/courts/fl/freeport/coastal-elite-sports | name: Coastal Elite Sports | courts: 2 | indoor | access: none | cost: none | website: www.coastalelitesports.com
+18. https://www.pickleballcourts.cc/courts/fl/freeport/hammock-bay-north | name: Hammock Bay North | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+19. https://www.pickleballcourts.cc/courts/fl/gulfport/gulfport-public | name: Gulfport Public | courts: 2 | outdoor | access: none | cost: none | website: mygulfport.us/city-council/
+20. https://www.pickleballcourts.cc/courts/fl/gulfport/town-shores-of-gulfport | name: Town Shores of Gulfport | courts: 2 | outdoor | access: none | cost: none | website: www.townshorescommunity.com/
+21. https://www.pickleballcourts.cc/courts/fl/hialeah-/the-yards-at-amillia-hialeah-fl | name: The Yards At Amillia | courts: 4 | both | access: public | cost: none | website: www.ameliayards.com/pickleball
+22. https://www.pickleballcourts.cc/courts/fl/hialeah/norman-and-jean-reach-pool | name: Norman and Jean Reach Pool | courts: 4 | outdoor | access: none | cost: none | website: www.miamidade.gov/parks/norman-reach.asp
+23. https://www.pickleballcourts.cc/courts/fl/holiday/j-ben-harrill-recreation-complex | name: J. Ben Harrill Recreation Complex | courts: 6 | indoor | access: none | cost: none | website: www.facebook.com/jbhrc
+24. https://www.pickleballcourts.cc/courts/fl/holly-hill/pictona-at-holly-hill | name: Pictona at Holly Hill | courts: 49 | outdoor | access: semi-private | cost: none | website: pictona.org/
+25. https://www.pickleballcourts.cc/courts/fl/hollywood/valencia-palms | name: Valencia Palms | courts: 2 | outdoor | access: none | cost: none | website: valenciapalmshoa.com/
+26. https://www.pickleballcourts.cc/courts/fl/homestead/jd-redd | name: Jd Redd | courts: 6 | outdoor | access: none | cost: none | website: www.cityofhomestead.com
+27. https://www.pickleballcourts.cc/courts/fl/indian-river-shores/johns-island | name: John's Island | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+28. https://www.pickleballcourts.cc/courts/fl/jacksonville-beach/jacksonville-beach | name: Jacksonville Beach | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+29. https://www.pickleballcourts.cc/courts/fl/jacksonville/boulevard-and-5th-street | name: Boulevard and 5th street | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+30. https://www.pickleballcourts.cc/courts/fl/jacksonville/jacksonville | name: Jacksonville | courts: 4 | both | access: public | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+31. https://www.pickleballcourts.cc/courts/fl/jacksonville/jax-sportify | name: Jax Sportify | courts: 2 | indoor | access: none | cost: none | website: jaxsportify.ezfacility.com/login
+32. https://www.pickleballcourts.cc/courts/fl/jacksonville/lifepoint-christian-fellowship | name: LifePoint Christian Fellowship | courts: 2 | indoor | access: none | cost: none | website: lifepointcfc.org/
+33. https://www.pickleballcourts.cc/courts/fl/jacksonville/mirage-on-kernan | name: Mirage on Kernan | courts: 2 | outdoor | access: none | cost: none | website: www.mirageonkernan.com/
+34. https://www.pickleballcourts.cc/courts/fl/jacksonville/private-sw | name: Private SW | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+35. https://www.pickleballcourts.cc/courts/fl/jacksonville/sw-private | name: SW Private | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3

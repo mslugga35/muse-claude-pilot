@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ma/milton/milton-fuller-village-milton-ma
-2. https://www.pickleballcourts.cc/courts/ma/sturbridge/pickleballu-11632384135
-3. https://www.pickleballcourts.cc/courts/md/baltimore/patterson-park-tennis-courts-baltimore-md
-4. https://www.pickleballcourts.cc/courts/md/cambridge/james-g-busick-tennis-courts-cambridge-md
-5. https://www.pickleballcourts.cc/courts/md/columbia/columbia-association-tennis-courts-columbia-md
-6. https://www.pickleballcourts.cc/courts/md/montgomery-village/north-creek-pickleball-courts-montgomery-village-md
-7. https://www.pickleballcourts.cc/courts/md/salisbury/centennial-village-tennis-courts-salisbury-md
-8. https://www.pickleballcourts.cc/courts/mi/ann-arbor/leslie-park-pickleball-courts-ann-arbor-mi
-9. https://www.pickleballcourts.cc/courts/mi/ann-arbor/wolverine-pickleball-ann-arbor-mi
-10. https://www.pickleballcourts.cc/courts/mi/detroit/palmer-park-pickleball-courts-detroit-mi
-11. https://www.pickleballcourts.cc/courts/mi/jackson/hurst-foundation-pickleball-complex-at-cascades-park-jackson-mi
-12. https://www.pickleballcourts.cc/courts/mi/port-sanilac/village-of-port-sanilac-port-sanilac-mi
-13. https://www.pickleballcourts.cc/courts/mn/aurora/east-range-pickleball-aurora-mn
-14. https://www.pickleballcourts.cc/courts/mn/edina/pickleball-43-edina-mn
-15. https://www.pickleballcourts.cc/courts/mn/minneapolis/pickleball-at-minneapolis-cider-minneapolis-mn
-16. https://www.pickleballcourts.cc/courts/mo/golden/kathy-bales-pickleball-court-located-at-her-home-golden-mo
-17. https://www.pickleballcourts.cc/courts/mo/macon/blees-park-public-pickleball-courts-macon-mo
-18. https://www.pickleballcourts.cc/courts/mt/billings/castle-rock-tennis-courts-billings-mt
-19. https://www.pickleballcourts.cc/courts/mx/playa-del-carmen/pickleball-playa-del-carmen-playa-del-carmen
-20. https://www.pickleballcourts.cc/courts/mx/san-carlos-nuevo-guaymas/buena-vida-courts-san-carlos-plaza-hotel-san-carlos-nuevo-guaymas
-21. https://www.pickleballcourts.cc/courts/nb/saint-john/forest-glen-pickleball-tennis-courts-saint-john
-22. https://www.pickleballcourts.cc/courts/nc/cary/carpenter-village-cary-nc
-23. https://www.pickleballcourts.cc/courts/nc/cary/cary-tennis-park
-24. https://www.pickleballcourts.cc/courts/nc/cary/cary-tennis-park-cary-nc
-25. https://www.pickleballcourts.cc/courts/nc/charlotte/freedom-park-legal-pickle-charlotte-nc
-26. https://www.pickleballcourts.cc/courts/nc/charlotte/latta-park-pickleball-tennis-courts-charlotte-nc
-27. https://www.pickleballcourts.cc/courts/nc/charlotte/pickleball-charlotte-sports-connection-charlotte-nc
-28. https://www.pickleballcourts.cc/courts/nc/charlotte/tipsy-pickle-12602237161
-29. https://www.pickleballcourts.cc/courts/nc/durham/bethesda-park-tennis-courts-durham-nc
-30. https://www.pickleballcourts.cc/courts/nc/fayetteville-/eastover-pickle-ball-courts-fayetteville-nc
-31. https://www.pickleballcourts.cc/courts/nc/fayetteville/rowan-park-pickleball-fayetteville-nc
-32. https://www.pickleballcourts.cc/courts/nc/greensboro-/bur-mil-pickleball-greensboro-nc
-33. https://www.pickleballcourts.cc/courts/nc/holden-beach/holden-beach-pickleball-holden-beach-nc
-34. https://www.pickleballcourts.cc/courts/nc/leland/hop-of-pickleball-leland-nc
-35. https://www.pickleballcourts.cc/courts/nc/wilmington/the-villages-at-mott-s-landing-wilmington-nc
+1. https://www.pickleballcourts.cc/courts/ma/milton/milton-fuller-village-milton-ma | name: Milton Fuller Village | courts: 1 | outdoor | access: public | cost: $2 For Non-residents Of Fuller Village | website: none
+2. https://www.pickleballcourts.cc/courts/ma/sturbridge/pickleballu-11632384135 | name: PickleballU | courts: none | outdoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/md/baltimore/patterson-park-tennis-courts-baltimore-md | name: Patterson Park Tennis Courts | courts: 4 | outdoor | access: public | cost: Free | website: none
+4. https://www.pickleballcourts.cc/courts/md/cambridge/james-g-busick-tennis-courts-cambridge-md | name: James G. Busick Tennis Courts | courts: 8 | outdoor | access: public | cost: None | website: none
+5. https://www.pickleballcourts.cc/courts/md/columbia/columbia-association-tennis-courts-columbia-md | name: Columbia Association Tennis Courts | courts: 4 | both | access: public | cost: Free | website: howardcountypickleball.org/
+6. https://www.pickleballcourts.cc/courts/md/montgomery-village/north-creek-pickleball-courts-montgomery-village-md | name: North Creek Pickleball Courts | courts: 3 | none | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/md/salisbury/centennial-village-tennis-courts-salisbury-md | name: Centennial Village Tennis Courts | courts: 3 | outdoor | access: public | cost: Free | website: none
+8. https://www.pickleballcourts.cc/courts/mi/ann-arbor/leslie-park-pickleball-courts-ann-arbor-mi | name: Leslie Park Pickleball Courts | courts: 6 | outdoor | access: public | cost: 0 | website: a2pickle.org/places-to-play/
+9. https://www.pickleballcourts.cc/courts/mi/ann-arbor/wolverine-pickleball-ann-arbor-mi | name: Wolverine Pickleball | courts: 5 | both | access: public | cost: varies - $6-$12 | website: none
+10. https://www.pickleballcourts.cc/courts/mi/detroit/palmer-park-pickleball-courts-detroit-mi | name: Palmer Park Pickleball Courts | courts: 9 | outdoor | access: public | cost: 0 | website: none
+11. https://www.pickleballcourts.cc/courts/mi/jackson/hurst-foundation-pickleball-complex-at-cascades-park-jackson-mi | name: Hurst Foundation Pickleball Complex at Cascades Park | courts: 8 | outdoor | access: public | cost: free | website: none
+12. https://www.pickleballcourts.cc/courts/mi/port-sanilac/village-of-port-sanilac-port-sanilac-mi | name: Village of Port Sanilac | courts: 2 | none | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/mn/aurora/east-range-pickleball-aurora-mn | name: East Range Pickleball | courts: 4 | outdoor | access: public | cost: Free | website: none
+14. https://www.pickleballcourts.cc/courts/mn/edina/pickleball-43-edina-mn | name: Pickleball 43 | courts: 7 | indoor | access: public | cost: $7.50 Open Play, $20/Hr court rental | website: none
+15. https://www.pickleballcourts.cc/courts/mn/minneapolis/pickleball-at-minneapolis-cider-minneapolis-mn | name: Pickleball at Minneapolis Cider | courts: 2 | indoor | access: public | cost: $40/hr | website: none
+16. https://www.pickleballcourts.cc/courts/mo/golden/kathy-bales-pickleball-court-located-at-her-home-golden-mo | name: Kathy Bales Pickleball Court located at her home | courts: 1 | indoor | access: private | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/mo/macon/blees-park-public-pickleball-courts-macon-mo | name: Blees Park public pickleball courts | courts: 6 | outdoor | access: public | cost: free | website: www.cityofmacon-mo.com/city-govt/city-collector-2/parks-r
+18. https://www.pickleballcourts.cc/courts/mt/billings/castle-rock-tennis-courts-billings-mt | name: Castle Rock tennis courts | courts: 2 | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/mx/playa-del-carmen/pickleball-playa-del-carmen-playa-del-carmen | name: Pickleball Playa Del Carmen | courts: 3 | outdoor | access: private | cost: 100 pesos, about $5 | website: none
+20. https://www.pickleballcourts.cc/courts/mx/san-carlos-nuevo-guaymas/buena-vida-courts-san-carlos-plaza-hotel-san-carlos-nuevo-guaymas | name: Buena Vida Courts @ San Carlos Plaza Hotel | courts: 6 | outdoor | access: private | cost: 700 pesos 1.5 hours | website: none
+21. https://www.pickleballcourts.cc/courts/nb/saint-john/forest-glen-pickleball-tennis-courts-saint-john | name: Forest/glen Pickleball/ Tennis Courts | courts: 8 | outdoor | access: public | cost: Adults $2.00 Students High School And Up $1.00. Children Free. | website: none
+22. https://www.pickleballcourts.cc/courts/nc/cary/carpenter-village-cary-nc | name: Carpenter Village | courts: 1 | none | access: none | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/nc/cary/cary-tennis-park | name: Cary Tennis Park | courts: 8 | outdoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/nc/cary/cary-tennis-park-cary-nc | name: Cary Tennis Park | courts: 4 | outdoor | access: public | cost: Free Members, $1/hour residents, $1.50/hour non-residents | website: bit.ly/3PYxa1b
+25. https://www.pickleballcourts.cc/courts/nc/charlotte/freedom-park-legal-pickle-charlotte-nc | name: Freedom Park / Legal Pickle | courts: 6 | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/nc/charlotte/latta-park-pickleball-tennis-courts-charlotte-nc | name: Latta Park Pickleball/Tennis Courts | courts: 4 | outdoor | access: public | cost: none | website: anc.apm.activecommunities.com/mecklenburgparks/
+27. https://www.pickleballcourts.cc/courts/nc/charlotte/pickleball-charlotte-sports-connection-charlotte-nc | name: Pickleball Charlotte: Sports Connection | courts: 14 | both | access: private | cost: Non-members $10, Guests $7; Three membership levels with different rates per session | website: www.sportsconnectionnc.com/details.php
+28. https://www.pickleballcourts.cc/courts/nc/charlotte/tipsy-pickle-12602237161 | name: Tipsy Pickle | courts: none | outdoor | access: public | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/nc/durham/bethesda-park-tennis-courts-durham-nc | name: Bethesda Park Tennis courts | courts: 6 | none | access: public | cost: DPR Programming fees and DPR rental fees will apply as applicable. | website: www.dprplaymore.org/450/Pickleball
+30. https://www.pickleballcourts.cc/courts/nc/fayetteville-/eastover-pickle-ball-courts-fayetteville-nc | name: Eastover pickle ball courts | courts: 4 | outdoor | access: public | cost: free | website: none
+31. https://www.pickleballcourts.cc/courts/nc/fayetteville/rowan-park-pickleball-fayetteville-nc | name: Rowan Park Pickleball | courts: 8 | outdoor | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/nc/greensboro-/bur-mil-pickleball-greensboro-nc | name: Bur-Mil Pickleball | courts: 10 | outdoor | access: public | cost: No fee for open play. Facility fee charged for league play and tournaments. | website: www.guilfordcountync.gov
+33. https://www.pickleballcourts.cc/courts/nc/holden-beach/holden-beach-pickleball-holden-beach-nc | name: Holden Beach Pickleball | courts: 2 | outdoor | access: public | cost: Free | website: none
+34. https://www.pickleballcourts.cc/courts/nc/leland/hop-of-pickleball-leland-nc | name: Hop of pickleball | courts: 6 | indoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/nc/wilmington/the-villages-at-mott-s-landing-wilmington-nc | name: The Villages at Mott's Landing | courts: 4 | outdoor | access: private | cost: None | website: none

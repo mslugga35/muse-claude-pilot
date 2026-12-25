@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/bc/vancouver/queen-elizabeth-park-vancouver
-2. https://www.pickleballcourts.cc/courts/bc/west-kelowna/anders-park-lakeview-heights-west-kelowna
-3. https://www.pickleballcourts.cc/courts/ca/aptos/willowbrook-park-aptos-ca
-4. https://www.pickleballcourts.cc/courts/ca/bakersfield-/beale-park-bakersfield-ca
-5. https://www.pickleballcourts.cc/courts/ca/bakersfield/campus-park-south-bakersfield-ca
-6. https://www.pickleballcourts.cc/courts/ca/bakersfield/haggin-oaks-park-bakersfield-ca
-7. https://www.pickleballcourts.cc/courts/ca/beaumont/nicklaus-park-beaumont-ca
-8. https://www.pickleballcourts.cc/courts/ca/carlsbad/poinsettia-community-park-carlsbad-ca
-9. https://www.pickleballcourts.cc/courts/ca/carmel-by-the-sea/forest-hill-park-carmel-by-the-sea-ca
-10. https://www.pickleballcourts.cc/courts/ca/citrus-heights/crosswoods-community-park-citrus-heights-ca
-11. https://www.pickleballcourts.cc/courts/ca/corona/border-park-corona-ca
-12. https://www.pickleballcourts.cc/courts/ca/elk-grove/batey-park-elk-grove-ca
-13. https://www.pickleballcourts.cc/courts/ca/elk-grove/wackman-park-elk-grove-ca
-14. https://www.pickleballcourts.cc/courts/ca/encinitas/encinitas-community-park-197925
-15. https://www.pickleballcourts.cc/courts/ca/escondido-/carol-lee-park-escondido-ca
-16. https://www.pickleballcourts.cc/courts/ca/fontana-/jack-bulik-park-fontana-ca
-17. https://www.pickleballcourts.cc/courts/ca/fontana/catawba-park-fontana-ca
-18. https://www.pickleballcourts.cc/courts/ca/fontana/koehler-park-fontana-ca
-19. https://www.pickleballcourts.cc/courts/ca/fontana/shadow-park-fontana-ca
-20. https://www.pickleballcourts.cc/courts/ca/fremont/fremont-central-park-knoll-fremont-ca
-21. https://www.pickleballcourts.cc/courts/ca/fresno/orchid-park-fresno-ca
-22. https://www.pickleballcourts.cc/courts/ca/fresno/rotary-park-east-fresno-ca
-23. https://www.pickleballcourts.cc/courts/ca/fresno/vinland-park-fresno-ca
-24. https://www.pickleballcourts.cc/courts/ca/garden-grove/chapman-sports-park-garden-grove-ca
-25. https://www.pickleballcourts.cc/courts/ca/garden-grove/magnolia-park-garden-grove-ca
-26. https://www.pickleballcourts.cc/courts/ca/gilroy/sunrise-park-gilroy-ca
-27. https://www.pickleballcourts.cc/courts/ca/hayward/weekes-park-hayward-ca
-28. https://www.pickleballcourts.cc/courts/ca/inglewood/darby-park-inglewood-ca
-29. https://www.pickleballcourts.cc/courts/ca/irvine/san-carlo-park-irvine-ca
-30. https://www.pickleballcourts.cc/courts/ca/lakewood/city-of-lakewood-mayfair-park-lakewood-ca
-31. https://www.pickleballcourts.cc/courts/ca/long-beach/deforest-park-long-beach-ca
-32. https://www.pickleballcourts.cc/courts/ca/long-beach/marina-vista-park-long-beach-ca
-33. https://www.pickleballcourts.cc/courts/ca/menifee/aldergate-dog-park-menifee-ca
-34. https://www.pickleballcourts.cc/courts/ca/menifee/la-ladera-park-menifee-ca
-35. https://www.pickleballcourts.cc/courts/ca/menifee/remington-park-menifee-ca
+1. https://www.pickleballcourts.cc/courts/bc/vancouver/queen-elizabeth-park-vancouver | name: Queen Elizabeth Park | courts: 4 | outdoor | access: public | cost: none | website: bcpickleball.com/
+2. https://www.pickleballcourts.cc/courts/bc/west-kelowna/anders-park-lakeview-heights-west-kelowna | name: Anders Park, Lakeview Heights | courts: 3 | outdoor | access: public | cost: none | website: www.pickleballkelowna.com/
+3. https://www.pickleballcourts.cc/courts/ca/aptos/willowbrook-park-aptos-ca | name: Willowbrook Park | courts: 5 | outdoor | access: public | cost: $2 Donation | website: none
+4. https://www.pickleballcourts.cc/courts/ca/bakersfield-/beale-park-bakersfield-ca | name: Beale Park | courts: 6 | outdoor | access: public | cost: 0 | website: www.bakersfieldcity.us/304/Administration
+5. https://www.pickleballcourts.cc/courts/ca/bakersfield/campus-park-south-bakersfield-ca | name: Campus Park South | courts: 3 | none | access: public | cost: Free | website: none
+6. https://www.pickleballcourts.cc/courts/ca/bakersfield/haggin-oaks-park-bakersfield-ca | name: Haggin Oaks Park | courts: 3 | none | access: public | cost: Free | website: none
+7. https://www.pickleballcourts.cc/courts/ca/beaumont/nicklaus-park-beaumont-ca | name: Nicklaus Park | courts: 2 | outdoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/ca/carlsbad/poinsettia-community-park-carlsbad-ca | name: Poinsettia Community Park | courts: 6 | outdoor | access: public | cost: No Fee | website: none
+9. https://www.pickleballcourts.cc/courts/ca/carmel-by-the-sea/forest-hill-park-carmel-by-the-sea-ca | name: Forest Hill Park | courts: 4 | outdoor | access: public | cost: None | website: none
+10. https://www.pickleballcourts.cc/courts/ca/citrus-heights/crosswoods-community-park-citrus-heights-ca | name: Crosswoods Community Park | courts: 2 | outdoor | access: public | cost: None | website: sunriseparks.com
+11. https://www.pickleballcourts.cc/courts/ca/corona/border-park-corona-ca | name: Border Park | courts: 10 | outdoor | access: public | cost: FREE | website: none
+12. https://www.pickleballcourts.cc/courts/ca/elk-grove/batey-park-elk-grove-ca | name: Batey Park | courts: 3 | none | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/ca/elk-grove/wackman-park-elk-grove-ca | name: Wackman Park | courts: 2 | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/ca/encinitas/encinitas-community-park-197925 | name: Encinitas Community Park | courts: none | outdoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/ca/escondido-/carol-lee-park-escondido-ca | name: Carol Lee Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+16. https://www.pickleballcourts.cc/courts/ca/fontana-/jack-bulik-park-fontana-ca | name: Jack Bulik Park | courts: 4 | indoor | access: public | cost: membership fees | website: none
+17. https://www.pickleballcourts.cc/courts/ca/fontana/catawba-park-fontana-ca | name: Catawba Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+18. https://www.pickleballcourts.cc/courts/ca/fontana/koehler-park-fontana-ca | name: Koehler park | courts: 2 | outdoor | access: public | cost: O | website: none
+19. https://www.pickleballcourts.cc/courts/ca/fontana/shadow-park-fontana-ca | name: Shadow park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+20. https://www.pickleballcourts.cc/courts/ca/fremont/fremont-central-park-knoll-fremont-ca | name: Fremont Central Park Knoll | courts: 8 | outdoor | access: public | cost: None | website: none
+21. https://www.pickleballcourts.cc/courts/ca/fresno/orchid-park-fresno-ca | name: Orchid Park | courts: 4 | outdoor | access: public | cost: None | website: none
+22. https://www.pickleballcourts.cc/courts/ca/fresno/rotary-park-east-fresno-ca | name: Rotary Park East | courts: 4 | outdoor | access: public | cost: None | website: none
+23. https://www.pickleballcourts.cc/courts/ca/fresno/vinland-park-fresno-ca | name: Vinland park | courts: 8 | outdoor | access: public | cost: No charge | website: none
+24. https://www.pickleballcourts.cc/courts/ca/garden-grove/chapman-sports-park-garden-grove-ca | name: Chapman Sports Park | courts: 2 | none | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/ca/garden-grove/magnolia-park-garden-grove-ca | name: Magnolia Park | courts: 1 | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/ca/gilroy/sunrise-park-gilroy-ca | name: Sunrise Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+27. https://www.pickleballcourts.cc/courts/ca/hayward/weekes-park-hayward-ca | name: Weekes Park | courts: 2 | outdoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/ca/inglewood/darby-park-inglewood-ca | name: Darby Park | courts: 8 | outdoor | access: public | cost: No fees at this time | website: www.cityofinglewood.org
+29. https://www.pickleballcourts.cc/courts/ca/irvine/san-carlo-park-irvine-ca | name: San Carlo Park | courts: 2 | outdoor | access: public | cost: None | website: www.cityofirvine.org/tennis-pickleball/pickleball
+30. https://www.pickleballcourts.cc/courts/ca/lakewood/city-of-lakewood-mayfair-park-lakewood-ca | name: City Of Lakewood Mayfair Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+31. https://www.pickleballcourts.cc/courts/ca/long-beach/deforest-park-long-beach-ca | name: DeForest Park | courts: 8 | outdoor | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/ca/long-beach/marina-vista-park-long-beach-ca | name: Marina Vista Park | courts: 4 | outdoor | access: public | cost: 0 | website: www.MarinaVista.com
+33. https://www.pickleballcourts.cc/courts/ca/menifee/aldergate-dog-park-menifee-ca | name: Aldergate Dog Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+34. https://www.pickleballcourts.cc/courts/ca/menifee/la-ladera-park-menifee-ca | name: La Ladera Park | courts: 4 | outdoor | access: public | cost: O | website: none
+35. https://www.pickleballcourts.cc/courts/ca/menifee/remington-park-menifee-ca | name: Remington Park | courts: 2 | none | access: public | cost: 0 | website: none

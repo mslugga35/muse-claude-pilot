@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ca/san-francisco/buena-vista-park-san-francisco-ca
-2. https://www.pickleballcourts.cc/courts/ca/san-francisco/rossi-playground-san-francisco-ca
-3. https://www.pickleballcourts.cc/courts/ca/san-francisco/stern-grove-playground-san-francisco-ca
-4. https://www.pickleballcourts.cc/courts/ca/san-jose/calabazas-park-san-jose-ca
-5. https://www.pickleballcourts.cc/courts/ca/san-jose/canoas-park-san-jose-ca
-6. https://www.pickleballcourts.cc/courts/ca/san-jose/paul-moore-park-san-jose-ca
-7. https://www.pickleballcourts.cc/courts/ca/san-rafael/pueblo-park-san-rafael-ca
-8. https://www.pickleballcourts.cc/courts/ca/santa-ana/portola-park-santa-ana-ca
-9. https://www.pickleballcourts.cc/courts/ca/santa-clarita/bouquet-canyon-park-santa-clarita-ca
-10. https://www.pickleballcourts.cc/courts/ca/santa-clarita/vista-canyon-park-santa-clarita-ca
-11. https://www.pickleballcourts.cc/courts/ca/santa-rosa/finley-park-santa-rosa-ca
-12. https://www.pickleballcourts.cc/courts/ca/santa-rosa/galvin-park-santa-rosa-ca
-13. https://www.pickleballcourts.cc/courts/ca/santa-rosa/howarth-park-santa-rosa-ca
-14. https://www.pickleballcourts.cc/courts/ca/south-pasadena/orange-grove-park-south-pasadena-ca
-15. https://www.pickleballcourts.cc/courts/ca/stallion-springs/man-o-war-park-stallion-springs-ca
-16. https://www.pickleballcourts.cc/courts/ca/stockton/fritz-grupe-park-stockton-ca
-17. https://www.pickleballcourts.cc/courts/ca/temecula/margarita-community-park-temecula-ca
-18. https://www.pickleballcourts.cc/courts/ca/thousand-oaks./estella-park-thousand-oaks-ca
-19. https://www.pickleballcourts.cc/courts/ca/thousand-oaks/thousand-oaks-community-park-thousand-oaks-ca
-20. https://www.pickleballcourts.cc/courts/ca/torrance/charles-h-wilson-park-torrance-ca
-21. https://www.pickleballcourts.cc/courts/ca/torrance/sur-la-brea-park-torrance-ca
-22. https://www.pickleballcourts.cc/courts/ca/victorville/hollyvale-park-golden-triangle-victorville-ca
-23. https://www.pickleballcourts.cc/courts/ca/victorville/sunset-ridge-park-victorville-ca
-24. https://www.pickleballcourts.cc/courts/ca/visalia/plaza-park-visalia-ca
-25. https://www.pickleballcourts.cc/courts/ca/visalia/recreation-park-visalia-ca
-26. https://www.pickleballcourts.cc/courts/ca/west-hollywood/plummer-park-west-hollywood-ca
-27. https://www.pickleballcourts.cc/courts/co/aurora/farm-central-park-aurora-co
-28. https://www.pickleballcourts.cc/courts/co/berthoud/town-of-berthoud-town-park-north-berthoud-co
-29. https://www.pickleballcourts.cc/courts/co/colorado-springs/monument-valley-park-colorado-springs-co
-30. https://www.pickleballcourts.cc/courts/co/colorado-springs/wildflower-park-colorado-springs-co
-31. https://www.pickleballcourts.cc/courts/co/colorado-springs/wilson-park-colorado-springs-co
-32. https://www.pickleballcourts.cc/courts/co/cortez/centennial-park-cortez-co
-33. https://www.pickleballcourts.cc/courts/co/denver/bear-valley-park-264712
-34. https://www.pickleballcourts.cc/courts/co/denver/huston-lake-park-264712
-35. https://www.pickleballcourts.cc/courts/co/denver/skyland-park-264712
+1. https://www.pickleballcourts.cc/courts/ca/san-francisco/buena-vista-park-san-francisco-ca | name: Buena Vista Park | courts: 4 | outdoor | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/ca/san-francisco/rossi-playground-san-francisco-ca | name: Rossi Playground | courts: 8 | outdoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/ca/san-francisco/stern-grove-playground-san-francisco-ca | name: Stern Grove Playground | courts: 6 | outdoor | access: public | cost: Free | website: pickleballsf.com/stern-grove-playground/
+4. https://www.pickleballcourts.cc/courts/ca/san-jose/calabazas-park-san-jose-ca | name: Calabazas Park | courts: 6 | outdoor | access: public | cost: public park - no fee | website: none
+5. https://www.pickleballcourts.cc/courts/ca/san-jose/canoas-park-san-jose-ca | name: Canoas Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+6. https://www.pickleballcourts.cc/courts/ca/san-jose/paul-moore-park-san-jose-ca | name: Paul Moore Park | courts: 6 | none | access: public | cost: 0 | website: anc.apm.activecommunities.com/sanjoseparksandrec/reserva
+7. https://www.pickleballcourts.cc/courts/ca/san-rafael/pueblo-park-san-rafael-ca | name: Pueblo park | courts: 1 | outdoor | access: public | cost: None | website: none
+8. https://www.pickleballcourts.cc/courts/ca/santa-ana/portola-park-santa-ana-ca | name: Portola Park | courts: 1 | none | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/ca/santa-clarita/bouquet-canyon-park-santa-clarita-ca | name: Bouquet Canyon Park | courts: 8 | outdoor | access: public | cost: Zero | website: www.facebook.com/groups/1624734857818374
+10. https://www.pickleballcourts.cc/courts/ca/santa-clarita/vista-canyon-park-santa-clarita-ca | name: Vista Canyon Park | courts: 3 | none | access: public | cost: free | website: none
+11. https://www.pickleballcourts.cc/courts/ca/santa-rosa/finley-park-santa-rosa-ca | name: Finley Park | courts: 12 | outdoor | access: public | cost: None | website: none
+12. https://www.pickleballcourts.cc/courts/ca/santa-rosa/galvin-park-santa-rosa-ca | name: Galvin Park | courts: 4 | outdoor | access: public | cost: None | website: none
+13. https://www.pickleballcourts.cc/courts/ca/santa-rosa/howarth-park-santa-rosa-ca | name: Howarth Park | courts: 4 | outdoor | access: public | cost: None | website: none
+14. https://www.pickleballcourts.cc/courts/ca/south-pasadena/orange-grove-park-south-pasadena-ca | name: Orange Grove Park | courts: 8 | outdoor | access: public | cost: Free | website: none
+15. https://www.pickleballcourts.cc/courts/ca/stallion-springs/man-o-war-park-stallion-springs-ca | name: Man O War Park | courts: 2 | outdoor | access: public | cost: 0.00 | website: none
+16. https://www.pickleballcourts.cc/courts/ca/stockton/fritz-grupe-park-stockton-ca | name: Fritz Grupe Park | courts: 7 | outdoor | access: public | cost: 0 | website: none
+17. https://www.pickleballcourts.cc/courts/ca/temecula/margarita-community-park-temecula-ca | name: Margarita Community Park | courts: 8 | outdoor | access: private | cost: none | website: temeculaca.gov/324/Facilities-Parks
+18. https://www.pickleballcourts.cc/courts/ca/thousand-oaks./estella-park-thousand-oaks-ca | name: Estella Park. | courts: 2 | none | access: public | cost: No Fee | website: none
+19. https://www.pickleballcourts.cc/courts/ca/thousand-oaks/thousand-oaks-community-park-thousand-oaks-ca | name: Thousand Oaks Community Park | courts: 3 | indoor | access: public | cost: Free | website: www.crpd.org
+20. https://www.pickleballcourts.cc/courts/ca/torrance/charles-h-wilson-park-torrance-ca | name: Charles H Wilson Park | courts: 2 | outdoor | access: public | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/ca/torrance/sur-la-brea-park-torrance-ca | name: Sur La Brea Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+22. https://www.pickleballcourts.cc/courts/ca/victorville/hollyvale-park-golden-triangle-victorville-ca | name: Hollyvale Park - Golden Triangle | courts: 2 | outdoor | access: public | cost: Free | website: none
+23. https://www.pickleballcourts.cc/courts/ca/victorville/sunset-ridge-park-victorville-ca | name: Sunset Ridge Park | courts: 4 | outdoor | access: public | cost: None | website: none
+24. https://www.pickleballcourts.cc/courts/ca/visalia/plaza-park-visalia-ca | name: Plaza Park | courts: 8 | outdoor | access: public | cost: Free | website: www.visalia.city/depts/parks_n_recreation/default.asp
+25. https://www.pickleballcourts.cc/courts/ca/visalia/recreation-park-visalia-ca | name: Recreation Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+26. https://www.pickleballcourts.cc/courts/ca/west-hollywood/plummer-park-west-hollywood-ca | name: Plummer Park | courts: 5 | outdoor | access: public | cost: 0 | website: www.tennacity.com/pickleball
+27. https://www.pickleballcourts.cc/courts/co/aurora/farm-central-park-aurora-co | name: Farm Central Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+28. https://www.pickleballcourts.cc/courts/co/berthoud/town-of-berthoud-town-park-north-berthoud-co | name: TOWN OF BERTHOUD, TOWN PARK NORTH | courts: 4 | none | access: public | cost: zero | website: none
+29. https://www.pickleballcourts.cc/courts/co/colorado-springs/monument-valley-park-colorado-springs-co | name: Monument Valley Park | courts: 15 | outdoor | access: public | cost: Free | website: none
+30. https://www.pickleballcourts.cc/courts/co/colorado-springs/wildflower-park-colorado-springs-co | name: Wildflower Park | courts: 1 | outdoor | access: public | cost: None | website: none
+31. https://www.pickleballcourts.cc/courts/co/colorado-springs/wilson-park-colorado-springs-co | name: Wilson Park | courts: 2 | outdoor | access: public | cost: None | website: none
+32. https://www.pickleballcourts.cc/courts/co/cortez/centennial-park-cortez-co | name: Centennial Park | courts: 8 | outdoor | access: public | cost: None | website: none
+33. https://www.pickleballcourts.cc/courts/co/denver/bear-valley-park-264712 | name: Bear Valley Park | courts: 4 | outdoor | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/co/denver/huston-lake-park-264712 | name: Huston Lake Park | courts: 4 | outdoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/co/denver/skyland-park-264712 | name: Skyland Park | courts: 4 | outdoor | access: public | cost: none | website: none

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ca/san-diego-/allied-gardens-recreation-centet-san-diego-ca
-2. https://www.pickleballcourts.cc/courts/ca/santa-ana/mcfadden-institute-of-technology-mit-santa-ana-ca
-3. https://www.pickleballcourts.cc/courts/ca/santa-ana/ocsa-santa-ana-ca
-4. https://www.pickleballcourts.cc/courts/ca/shingle-springs/in-shape-el-dorado-shingle-springs-ca
-5. https://www.pickleballcourts.cc/courts/ca/simi-valley/duck-pond-simi-valley-ca
-6. https://www.pickleballcourts.cc/courts/ca/simi-valley/sinaloa-simi-valley-ca
-7. https://www.pickleballcourts.cc/courts/ca/stockton/in-shape-stockton-west-lane-stockton-ca
-8. https://www.pickleballcourts.cc/courts/ca/victorville/spring-valley-lake-victorville-ca
-9. https://www.pickleballcourts.cc/courts/ca/visalia/in-shape-visalia-visalia-ca
-10. https://www.pickleballcourts.cc/courts/co/denver/5090-broadway-denver-co
-11. https://www.pickleballcourts.cc/courts/co/glenwood-springs/glenwood-springs-glenwood-springs-co
-12. https://www.pickleballcourts.cc/courts/co/golden/genesee-vista-golden-co
-13. https://www.pickleballcourts.cc/courts/co/louisville/relish-61951748
-14. https://www.pickleballcourts.cc/courts/co/pueblo/reps-pueblo-co
-15. https://www.pickleballcourts.cc/courts/ct/manchester-/nike-recreation-site-manchester-ct
-16. https://www.pickleballcourts.cc/courts/ct/norwalk/intensity-norwalk-ct
-17. https://www.pickleballcourts.cc/courts/ct/stamford/chelsea-piers-stamford-ct-stamford-ct
-18. https://www.pickleballcourts.cc/courts/fl/acline/seminole-lakes
-19. https://www.pickleballcourts.cc/courts/fl/alachua/hal-brady-recreation-complex
-20. https://www.pickleballcourts.cc/courts/fl/alford/compass-lake-in-the-hills
-21. https://www.pickleballcourts.cc/courts/fl/apopka/northwest-recreation-complex
-22. https://www.pickleballcourts.cc/courts/fl/apopka/the-picklr-orlando-north
-23. https://www.pickleballcourts.cc/courts/fl/ave-maria/del-webb-naples
-24. https://www.pickleballcourts.cc/courts/fl/aventura/mystic-pointe-sports
-25. https://www.pickleballcourts.cc/courts/fl/avon-park/reflections
-26. https://www.pickleballcourts.cc/courts/fl/baker/aw-reber
-27. https://www.pickleballcourts.cc/courts/fl/bal-harbour/bal-harbour
-28. https://www.pickleballcourts.cc/courts/fl/belleair/town-of-belleair-belleair-fl
-29. https://www.pickleballcourts.cc/courts/fl/beverly-hills/pine-ridge
-30. https://www.pickleballcourts.cc/courts/fl/boca-raton/boca-chase
-31. https://www.pickleballcourts.cc/courts/fl/boca-raton/boca-grove-plantation-boca-raton-fl
-32. https://www.pickleballcourts.cc/courts/fl/boca-raton/island-walk
-33. https://www.pickleballcourts.cc/courts/fl/boca-raton/the-boca-raton
-34. https://www.pickleballcourts.cc/courts/fl/boca-raton/youfit-sandalfoot
-35. https://www.pickleballcourts.cc/courts/fl/bonita-springs/bonita-terra
+1. https://www.pickleballcourts.cc/courts/ca/san-diego-/allied-gardens-recreation-centet-san-diego-ca | name: Allied Gardens Recreation Centet | courts: 5 | both | access: public | cost: none | website: www.sandiego.gov/sites/default/files/alliedgardens.pdf
+2. https://www.pickleballcourts.cc/courts/ca/santa-ana/mcfadden-institute-of-technology-mit-santa-ana-ca | name: McFadden Institute of Technology (MIT) | courts: 8 | none | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/ca/santa-ana/ocsa-santa-ana-ca | name: OCSA | courts: none | none | access: none | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/ca/shingle-springs/in-shape-el-dorado-shingle-springs-ca | name: In-Shape El Dorado | courts: 6 | none | access: none | cost: none | website: www.inshape.com/gyms/el-dorado-california-95682/
+5. https://www.pickleballcourts.cc/courts/ca/simi-valley/duck-pond-simi-valley-ca | name: Duck Pond | courts: 6 | outdoor | access: public | cost: 0.00 | website: none
+6. https://www.pickleballcourts.cc/courts/ca/simi-valley/sinaloa-simi-valley-ca | name: SINALOA | courts: 12 | outdoor | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/ca/stockton/in-shape-stockton-west-lane-stockton-ca | name: In-Shape Stockton West Lane | courts: 12 | indoor | access: none | cost: none | website: www.inshape.com/gyms/stockton-west-lane-california-95210
+8. https://www.pickleballcourts.cc/courts/ca/victorville/spring-valley-lake-victorville-ca | name: Spring Valley Lake | courts: 2 | outdoor | access: private | cost: Free | website: none
+9. https://www.pickleballcourts.cc/courts/ca/visalia/in-shape-visalia-visalia-ca | name: In-Shape Visalia | courts: 4 | none | access: none | cost: none | website: www.inshape.com/gyms/visalia-demaree-california-93291/
+10. https://www.pickleballcourts.cc/courts/co/denver/5090-broadway-denver-co | name: 5090 Broadway | courts: 3 | indoor | access: public | cost: Free With A Silversneakers Or Denver Parks And Recreation Membership Or Pay A Day Pass Fee | website: none
+11. https://www.pickleballcourts.cc/courts/co/glenwood-springs/glenwood-springs-glenwood-springs-co | name: Glenwood Springs | courts: 6 | indoor | access: public | cost: Inside $8, Outside free | website: www.cowestpb.com
+12. https://www.pickleballcourts.cc/courts/co/golden/genesee-vista-golden-co | name: Genesee Vista | courts: 4 | outdoor | access: private | cost: none | website: www.geneseefoundation.org
+13. https://www.pickleballcourts.cc/courts/co/louisville/relish-61951748 | name: Relish | courts: none | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/co/pueblo/reps-pueblo-co | name: Reps | courts: 2 | none | access: private | cost: membership or $15 drop in fee | website: none
+15. https://www.pickleballcourts.cc/courts/ct/manchester-/nike-recreation-site-manchester-ct | name: Nike Recreation Site | courts: 4 | outdoor | access: public | cost: Free | website: none
+16. https://www.pickleballcourts.cc/courts/ct/norwalk/intensity-norwalk-ct | name: INTENSITY | courts: 4 | indoor | access: public | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/ct/stamford/chelsea-piers-stamford-ct-stamford-ct | name: Chelsea Piers - Stamford, CT | courts: 12 | indoor | access: public | cost: $15 Non-members, FREE for Members | website: www.pickleballbyadam.com
+18. https://www.pickleballcourts.cc/courts/fl/acline/seminole-lakes | name: Seminole Lakes | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+19. https://www.pickleballcourts.cc/courts/fl/alachua/hal-brady-recreation-complex | name: Hal Brady Recreation Complex | courts: 6 | outdoor | access: none | cost: none | website: www.cityofalachua.com/
+20. https://www.pickleballcourts.cc/courts/fl/alford/compass-lake-in-the-hills | name: Compass lake in the Hills | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+21. https://www.pickleballcourts.cc/courts/fl/apopka/northwest-recreation-complex | name: Northwest Recreation Complex | courts: 4 | outdoor | access: none | cost: none | website: www.apopka.gov/Facilities/Facility/Details/Northwest-Recreation-Complex-1
+22. https://www.pickleballcourts.cc/courts/fl/apopka/the-picklr-orlando-north | name: The Picklr Orlando North | courts: 9 | indoor | access: none | cost: none | website: thepicklr.com/location/orlando-north/
+23. https://www.pickleballcourts.cc/courts/fl/ave-maria/del-webb-naples | name: Del Webb Naples | courts: 12 | outdoor | access: none | cost: none | website: www.delwebb.com/homes/florida/naples/ave-maria/del-webb-naples-11885
+24. https://www.pickleballcourts.cc/courts/fl/aventura/mystic-pointe-sports | name: Mystic Pointe Sports | courts: 4 | outdoor | access: none | cost: none | website: app.courtreserve.com/Online/Portal/CreateAccountAndRequestAccessToOrg/9687
+25. https://www.pickleballcourts.cc/courts/fl/avon-park/reflections | name: Reflections | courts: 2 | outdoor | access: none | cost: none | website: www.reflectionsonsilverlake.com/
+26. https://www.pickleballcourts.cc/courts/fl/baker/aw-reber | name: AW Reber | courts: 1 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+27. https://www.pickleballcourts.cc/courts/fl/bal-harbour/bal-harbour | name: Bal Harbour | courts: 4 | outdoor | access: none | cost: none | website: swimply.com/pooldetails/68667
+28. https://www.pickleballcourts.cc/courts/fl/belleair/town-of-belleair-belleair-fl | name: Town Of Belleair | courts: 3 | none | access: public | cost: $3 Drop-in | website: none
+29. https://www.pickleballcourts.cc/courts/fl/beverly-hills/pine-ridge | name: Pine Ridge | courts: 6 | outdoor | access: none | cost: none | website: pineridgeassn.com/
+30. https://www.pickleballcourts.cc/courts/fl/boca-raton/boca-chase | name: Boca Chase | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+31. https://www.pickleballcourts.cc/courts/fl/boca-raton/boca-grove-plantation-boca-raton-fl | name: Boca Grove Plantation | courts: 5 | outdoor | access: private | cost: none | website: bocagrove.org/
+32. https://www.pickleballcourts.cc/courts/fl/boca-raton/island-walk | name: Island Walk | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+33. https://www.pickleballcourts.cc/courts/fl/boca-raton/the-boca-raton | name: The Boca Raton | courts: 4 | outdoor | access: none | cost: none | website: www.thebocaraton.com/
+34. https://www.pickleballcourts.cc/courts/fl/boca-raton/youfit-sandalfoot | name: Youfit Sandalfoot | courts: 1 | indoor | access: none | cost: none | website: join.youfit.com/Home/PlanDetails/boca-raton-sandalfoot-plaza-dr
+35. https://www.pickleballcourts.cc/courts/fl/bonita-springs/bonita-terra | name: Bonita Terra | courts: 10 | outdoor | access: none | cost: none | website: bonitaterra.com/

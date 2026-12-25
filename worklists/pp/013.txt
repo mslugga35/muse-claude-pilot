@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/sarasota-county/glebe-park-140783
-2. https://www.pickleballcourts.cc/courts/fl/sarasota-county/laurel-park-140783
-3. https://www.pickleballcourts.cc/courts/fl/sarasota-county/longwood-park-140783
-4. https://www.pickleballcourts.cc/courts/fl/sarasota-county/nokomis-community-park-140783
-5. https://www.pickleballcourts.cc/courts/fl/sarasota-county/pompano-trailhead-140783
-6. https://www.pickleballcourts.cc/courts/fl/sarasota-county/twin-lakes-park-140783
-7. https://www.pickleballcourts.cc/courts/fl/sarasota-county/woodmere-park-140783
-8. https://www.pickleballcourts.cc/courts/fl/sarasota/arlington-park-and-aquatic-complex
-9. https://www.pickleballcourts.cc/courts/fl/sarasota/colonial-oaks-park
-10. https://www.pickleballcourts.cc/courts/fl/sarasota/fruitville-park
-11. https://www.pickleballcourts.cc/courts/fl/sarasota/grand-park
-12. https://www.pickleballcourts.cc/courts/fl/sarasota/longwood-park
-13. https://www.pickleballcourts.cc/courts/fl/sarasota/potter-park-140783
-14. https://www.pickleballcourts.cc/courts/fl/sarasota/suncourt-sports
-15. https://www.pickleballcourts.cc/courts/fl/sarasota/twin-lakes-park
-16. https://www.pickleballcourts.cc/courts/fl/sebring/charlie-brown-park
-17. https://www.pickleballcourts.cc/courts/fl/seffner/higginbotham-park
-18. https://www.pickleballcourts.cc/courts/fl/south-daytona/riverfront-veterans-memorial-park
-19. https://www.pickleballcourts.cc/courts/fl/spring-hill/delta-woods-park
-20. https://www.pickleballcourts.cc/courts/fl/st-augustine/parkland-preserve-by-dr-horton
-21. https://www.pickleballcourts.cc/courts/fl/st-petersburg/booker-creek-park
-22. https://www.pickleballcourts.cc/courts/fl/st-petersburg/coquina-key-park
-23. https://www.pickleballcourts.cc/courts/fl/st.-augustine/heritage-park
-24. https://www.pickleballcourts.cc/courts/fl/st.-augustine/ron-parker-park
-25. https://www.pickleballcourts.cc/courts/fl/st.-cloud/dws-courts
-26. https://www.pickleballcourts.cc/courts/fl/st.-cloud/godwin-park
-27. https://www.pickleballcourts.cc/courts/fl/st.-pete-beach/lazarillo-park-st-pete-beach-fl
-28. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/denver-park
-29. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/fossil-park
-30. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/walter-fuller-park-st-petersburg-fl
-31. https://www.pickleballcourts.cc/courts/fl/starke/kingsley-lake-park
-32. https://www.pickleballcourts.cc/courts/fl/stuart/wojcieszak-park
-33. https://www.pickleballcourts.cc/courts/fl/tampa/copeland-park
-34. https://www.pickleballcourts.cc/courts/fl/tampa/cuscaden-park
-35. https://www.pickleballcourts.cc/courts/fl/tampa/foster-park
+1. https://www.pickleballcourts.cc/courts/fl/sarasota-county/glebe-park-140783 | name: Glebe Park | courts: 1 | outdoor | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/fl/sarasota-county/laurel-park-140783 | name: Laurel Park | courts: 4 | both | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/fl/sarasota-county/longwood-park-140783 | name: Longwood Park | courts: 6 | both | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/fl/sarasota-county/nokomis-community-park-140783 | name: Nokomis Community Park | courts: 8 | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/fl/sarasota-county/pompano-trailhead-140783 | name: Pompano Trailhead | courts: 12 | outdoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/fl/sarasota-county/twin-lakes-park-140783 | name: Twin Lakes Park | courts: 4 | outdoor | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/fl/sarasota-county/woodmere-park-140783 | name: Woodmere Park | courts: 4 | both | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/fl/sarasota/arlington-park-and-aquatic-complex | name: Arlington Park & Aquatic Complex | courts: 4 | indoor | access: none | cost: none | website: www.letsplaysarasota.com/Home/Components/FacilityDirectory/FacilityDirectory/74/48
+9. https://www.pickleballcourts.cc/courts/fl/sarasota/colonial-oaks-park | name: Colonial Oaks Park | courts: 10 | both | access: none | cost: none | website: www.scgov.net/pickleball
+10. https://www.pickleballcourts.cc/courts/fl/sarasota/fruitville-park | name: Fruitville Park | courts: 4 | outdoor | access: none | cost: none | website: www.scgov.net/Home/Components/FacilityDirectory/FacilityDirectory/49/4324
+11. https://www.pickleballcourts.cc/courts/fl/sarasota/grand-park | name: Grand Park | courts: 4 | outdoor | access: none | cost: none | website: nealcommunities.com/
+12. https://www.pickleballcourts.cc/courts/fl/sarasota/longwood-park | name: Longwood Park | courts: 8 | both | access: none | cost: none | website: www.scgov.net/Home/Components/FacilityDirectory/FacilityDirectory/566/4283
+13. https://www.pickleballcourts.cc/courts/fl/sarasota/potter-park-140783 | name: Potter Park | courts: 6 | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/fl/sarasota/suncourt-sports | name: SunCourt Sports | courts: 4 | outdoor | access: none | cost: none | website: suncourtsports.com/
+15. https://www.pickleballcourts.cc/courts/fl/sarasota/twin-lakes-park | name: Twin Lakes Park | courts: 4 | outdoor | access: none | cost: none | website: www.scgov.net/Home/Components/FacilityDirectory/FacilityDirectory/39/4283
+16. https://www.pickleballcourts.cc/courts/fl/sebring/charlie-brown-park | name: Charlie Brown Park | courts: 7 | outdoor | access: none | cost: none | website: www.highlandsfl.gov/departments/parks_and_facilities/parks/playgrounds.php
+17. https://www.pickleballcourts.cc/courts/fl/seffner/higginbotham-park | name: Higginbotham Park | courts: 8 | outdoor | access: none | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/fl/south-daytona/riverfront-veterans-memorial-park | name: Riverfront Veterans Memorial Park | courts: 2 | outdoor | access: none | cost: none | website: www.southdaytona.org/egov/apps/locations/facilities.egov
+19. https://www.pickleballcourts.cc/courts/fl/spring-hill/delta-woods-park | name: Delta Woods Park | courts: 2 | outdoor | access: none | cost: none | website: www.hernandocounty.us/Home/Components/FacilityDirectory/FacilityDirectory/10/103
+20. https://www.pickleballcourts.cc/courts/fl/st-augustine/parkland-preserve-by-dr-horton | name: Parkland Preserve by DR Horton | courts: 4 | outdoor | access: none | cost: none | website: www.drhorton.com/florida/north-florida/st-augustine/parkland-preserve
+21. https://www.pickleballcourts.cc/courts/fl/st-petersburg/booker-creek-park | name: Booker Creek Park | courts: 1 | outdoor | access: none | cost: none | website: www.stpeteparksrec.org/bookercreekpark/
+22. https://www.pickleballcourts.cc/courts/fl/st-petersburg/coquina-key-park | name: Coquina Key Park | courts: 6 | outdoor | access: none | cost: none | website: www.stpeteparksrec.org/coquinakeypark/
+23. https://www.pickleballcourts.cc/courts/fl/st.-augustine/heritage-park | name: Heritage Park | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+24. https://www.pickleballcourts.cc/courts/fl/st.-augustine/ron-parker-park | name: Ron Parker Park | courts: 3 | outdoor | access: none | cost: none | website: secure.rec1.com/FL/stjohns-county-fl/catalog/index
+25. https://www.pickleballcourts.cc/courts/fl/st.-cloud/dws-courts | name: DWS - Courts | courts: 7 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+26. https://www.pickleballcourts.cc/courts/fl/st.-cloud/godwin-park | name: Godwin Park | courts: 6 | outdoor | access: none | cost: none | website: www.stcloudfl.gov/1501/Godwin-Park
+27. https://www.pickleballcourts.cc/courts/fl/st.-pete-beach/lazarillo-park-st-pete-beach-fl | name: Lazarillo Park | courts: 1 | outdoor | access: public | cost: no fee | website: none
+28. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/denver-park | name: Denver Park | courts: 6 | outdoor | access: none | cost: none | website: www.stpeteparksrec.org/denverpark/
+29. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/fossil-park | name: Fossil Park | courts: 6 | outdoor | access: none | cost: none | website: www.stpeteparksrec.org/fossilpark/
+30. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/walter-fuller-park-st-petersburg-fl | name: Walter Fuller Park | courts: 7 | none | access: public | cost: No fee | website: www.stpeteparksrec.org/walter-fuller-park.html
+31. https://www.pickleballcourts.cc/courts/fl/starke/kingsley-lake-park | name: Kingsley Lake Park | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/stuart/wojcieszak-park | name: Wojcieszak Park | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+33. https://www.pickleballcourts.cc/courts/fl/tampa/copeland-park | name: Copeland Park | courts: 4 | outdoor | access: none | cost: none | website: www.tampagov.net/parks-and-recreation/activities-recreation/aquatics
+34. https://www.pickleballcourts.cc/courts/fl/tampa/cuscaden-park | name: Cuscaden Park | courts: 6 | outdoor | access: none | cost: none | website: www.tampagov.net/parks-and-recreation
+35. https://www.pickleballcourts.cc/courts/fl/tampa/foster-park | name: Foster Park | courts: 2 | outdoor | access: none | cost: none | website: www.tampa.gov/parks

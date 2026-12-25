@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/md/cambridge-/bay-county-racquet-club-cambridge-md
-2. https://www.pickleballcourts.cc/courts/md/catonsville/40-west-racquet-club-catonsville-md
-3. https://www.pickleballcourts.cc/courts/md/ellicott-city/dancel-ymca-ellicott-city-md
-4. https://www.pickleballcourts.cc/courts/md/finksburg/dill-dinkers-pickleball-2624276915
-5. https://www.pickleballcourts.cc/courts/md/silver-spring/aspen-hill-club-silver-spring-md
-6. https://www.pickleballcourts.cc/courts/md/silver-spring/ymca-silver-spring-silver-spring-md
-7. https://www.pickleballcourts.cc/courts/me/portland/steven-s-square-former-mcauley-hs-gym-portland-me
-8. https://www.pickleballcourts.cc/courts/mi/ann-arbor-/ann-arbor-ymca-ann-arbor-mi
-9. https://www.pickleballcourts.cc/courts/mi/cedar-springs/all-in-pickleball-gym-cedar-rock-cedar-springs-mi
-10. https://www.pickleballcourts.cc/courts/mi/detroit/ymca-detroit-detroit-mi
-11. https://www.pickleballcourts.cc/courts/mi/east-lansing/michigan-athletic-club-mac-east-lansing-mi
-12. https://www.pickleballcourts.cc/courts/mi/grand-rapids-/spartan-ymca-grand-rapids-mi
-13. https://www.pickleballcourts.cc/courts/mi/grand-rapids/grand-rapids-racquet-fitness-grand-rapids-mi
-14. https://www.pickleballcourts.cc/courts/mi/grand-rapids/michigan-sports-academy-grand-rapids-mi
-15. https://www.pickleballcourts.cc/courts/mi/grand-rapids/mvp-athletic-club-grand-rapids-mi
-16. https://www.pickleballcourts.cc/courts/mi/grand-rapids/mvp-sportsplex-grand-rapids-mi
-17. https://www.pickleballcourts.cc/courts/mi/grandville/premier-athletic-and-tennis-club-grandville-mi
-18. https://www.pickleballcourts.cc/courts/mi/lansing/court-one-athletic-clubs-lansing-mi
-19. https://www.pickleballcourts.cc/courts/mi/lansing/lansing-westside-ymca-lansing-mi
-20. https://www.pickleballcourts.cc/courts/mi/niles/lakeland-athletic-club-niles-mi
-21. https://www.pickleballcourts.cc/courts/mi/oxford/whispering-oaks-resort-oxford-mi
-22. https://www.pickleballcourts.cc/courts/mi/presque-isle/presque-isle-harbor-association-clubhouse-presque-isle-mi
-23. https://www.pickleballcourts.cc/courts/mi/rochester-/lifetime-rochester-hills-rochester-mi
-24. https://www.pickleballcourts.cc/courts/mi/rochester-hills/oakland-fieldhouse-rochester-hills-mi
-25. https://www.pickleballcourts.cc/courts/mi/rogers-city/presque-isle-athletic-club-rogers-city-mi
+1. https://www.pickleballcourts.cc/courts/md/cambridge-/bay-county-racquet-club-cambridge-md | name: Bay County Racquet Club | courts: 4 | indoor | access: public | cost: $8.00 non-members buy 10 get 1 free or $5.00 members buy 10 get 1 free | website: www.bcrctennis.com/
+2. https://www.pickleballcourts.cc/courts/md/catonsville/40-west-racquet-club-catonsville-md | name: 40 West Racquet Club | courts: 10 | indoor | access: none | cost: $10 Pp Members And Non-members | website: www.40westracquetclub.com/
+3. https://www.pickleballcourts.cc/courts/md/ellicott-city/dancel-ymca-ellicott-city-md | name: Dancel YMCA | courts: 6 | indoor | access: public | cost: No fee for members, 5 day guest pass available, $10 guest fee | website: ymaryland.org/locations/dancely
+4. https://www.pickleballcourts.cc/courts/md/finksburg/dill-dinkers-pickleball-2624276915 | name: Dill Dinkers Pickleball | courts: none | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/md/silver-spring/aspen-hill-club-silver-spring-md | name: Aspen Hill Club | courts: 5 | indoor | access: private | cost: Ahc Members Are Free. Pickleball Memberships Available. | website: none
+6. https://www.pickleballcourts.cc/courts/md/silver-spring/ymca-silver-spring-silver-spring-md | name: YMCA Silver Spring | courts: 5 | both | access: public | cost: none | website: www.ymcadc.org/locations/ymca-silver-spring/
+7. https://www.pickleballcourts.cc/courts/me/portland/steven-s-square-former-mcauley-hs-gym-portland-me | name: Steven's Square (Former McAuley HS Gym) | courts: 3 | none | access: public | cost: $5.00 Drop In, Limit: 20 players First come first serve. | website: none
+8. https://www.pickleballcourts.cc/courts/mi/ann-arbor-/ann-arbor-ymca-ann-arbor-mi | name: Ann Arbor YMCA | courts: 3 | indoor | access: public | cost: Free For YMCA Members | website: www.annarborymca.org
+9. https://www.pickleballcourts.cc/courts/mi/cedar-springs/all-in-pickleball-gym-cedar-rock-cedar-springs-mi | name: All In Pickleball Gym (Cedar Rock) | courts: 4 | indoor | access: public | cost: A membership is Not required. Annual Memberships & Monthly Memberships are available for d | website: www.allinpickleballgym.com/cedarrock
+10. https://www.pickleballcourts.cc/courts/mi/detroit/ymca-detroit-detroit-mi | name: YMCA Detroit | courts: 2 | none | access: none | cost: free for members, else the current guest fee of around 16 dollars | website: ymcadetroit.org/
+11. https://www.pickleballcourts.cc/courts/mi/east-lansing/michigan-athletic-club-mac-east-lansing-mi | name: Michigan Athletic Club (MAC) | courts: 13 | both | access: private | cost: none | website: www.sparrow.org/mac/
+12. https://www.pickleballcourts.cc/courts/mi/grand-rapids-/spartan-ymca-grand-rapids-mi | name: Spartan YMCA | courts: 4 | indoor | access: public | cost: YMCA Members Free | website: none
+13. https://www.pickleballcourts.cc/courts/mi/grand-rapids/grand-rapids-racquet-fitness-grand-rapids-mi | name: Grand Rapids Racquet & Fitness | courts: 4 | indoor | access: public | cost: No court fee, non-members pay a guest fee. | website: none
+14. https://www.pickleballcourts.cc/courts/mi/grand-rapids/michigan-sports-academy-grand-rapids-mi | name: Michigan Sports Academy | courts: 9 | indoor | access: public | cost: $10.00 unless you have paid $25.00 membership fee, then it is $5.00 | website: michigansportsacademies.com
+15. https://www.pickleballcourts.cc/courts/mi/grand-rapids/mvp-athletic-club-grand-rapids-mi | name: MVP Athletic Club | courts: 19 | both | access: none | cost: Drills are $6 per hour, league and open play cost is on website | website: registration.mvpsportsclubs.com/programregistration.aspx
+16. https://www.pickleballcourts.cc/courts/mi/grand-rapids/mvp-sportsplex-grand-rapids-mi | name: MVP Sportsplex | courts: 12 | none | access: public | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/mi/grandville/premier-athletic-and-tennis-club-grandville-mi | name: Premier Athletic And Tennis Club | courts: 3 | indoor | access: private | cost: $7.00 | website: none
+18. https://www.pickleballcourts.cc/courts/mi/lansing/court-one-athletic-clubs-lansing-mi | name: Court One Athletic Clubs | courts: 6 | both | access: private | cost: See schedule | website: www.courtone.com/fitness/pickleball/
+19. https://www.pickleballcourts.cc/courts/mi/lansing/lansing-westside-ymca-lansing-mi | name: Lansing Westside YMCA | courts: 3 | indoor | access: public | cost: Free to members; $15 for Non-members | website: none
+20. https://www.pickleballcourts.cc/courts/mi/niles/lakeland-athletic-club-niles-mi | name: Lakeland Athletic Club | courts: 2 | indoor | access: none | cost: $7.50 Per. Person | website: none
+21. https://www.pickleballcourts.cc/courts/mi/oxford/whispering-oaks-resort-oxford-mi | name: Whispering Oaks Resort | courts: 3 | none | access: public | cost: Day fee per family: $50. Covers all amenities and activities for the entire day. | website: none
+22. https://www.pickleballcourts.cc/courts/mi/presque-isle/presque-isle-harbor-association-clubhouse-presque-isle-mi | name: Presque Isle Harbor Association Clubhouse | courts: 2 | both | access: private | cost: member or guest | website: presqueisleharbor.org/contact/
+23. https://www.pickleballcourts.cc/courts/mi/rochester-/lifetime-rochester-hills-rochester-mi | name: Lifetime Rochester Hills | courts: 16 | outdoor | access: private | cost: none | website: my.lifetime.life/clubs/mi/rochester-hills/programs
+24. https://www.pickleballcourts.cc/courts/mi/rochester-hills/oakland-fieldhouse-rochester-hills-mi | name: Oakland Fieldhouse | courts: 6 | indoor | access: public | cost: none | website: oaklandfieldhouse.co/pickle-ball
+25. https://www.pickleballcourts.cc/courts/mi/rogers-city/presque-isle-athletic-club-rogers-city-mi | name: Presque Isle Athletic Club | courts: 1 | indoor | access: private | cost: member or guest | website: presqueisleathleticclub.com/

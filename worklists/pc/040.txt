@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/ruskin/little-harbor-residents
-2. https://www.pickleballcourts.cc/courts/fl/ruskin/riverside-marina
-3. https://www.pickleballcourts.cc/courts/fl/san-mateo/san-mateo-san-mateo-fl
-4. https://www.pickleballcourts.cc/courts/fl/sarasota-county/siesta-beach-140783
-5. https://www.pickleballcourts.cc/courts/fl/sarasota/artistry-sarasota
-6. https://www.pickleballcourts.cc/courts/fl/sarasota/castel-del-mar
-7. https://www.pickleballcourts.cc/courts/fl/sarasota/lakehouse-cove-at-waterside
-8. https://www.pickleballcourts.cc/courts/fl/sarasota/robert-l-taylor-community-complex
-9. https://www.pickleballcourts.cc/courts/fl/sarasota/sarasota-municipal-auditorium
-10. https://www.pickleballcourts.cc/courts/fl/sebring/sun-n-lake
-11. https://www.pickleballcourts.cc/courts/fl/sebring/sun-n-lake-sebring-fl
-12. https://www.pickleballcourts.cc/courts/fl/sebring/tanglewood
-13. https://www.pickleballcourts.cc/courts/fl/seminole/seminole-recreation-division
-14. https://www.pickleballcourts.cc/courts/fl/siesta-key/siesta-key-public-beach
-15. https://www.pickleballcourts.cc/courts/fl/spring-hill/silverthorn
-16. https://www.pickleballcourts.cc/courts/fl/st-augustine/bannon-lakes
-17. https://www.pickleballcourts.cc/courts/fl/st-augustine/conquistador
-18. https://www.pickleballcourts.cc/courts/fl/st-augustine/markland-manor-house
-19. https://www.pickleballcourts.cc/courts/fl/st-augustine/palencia
-20. https://www.pickleballcourts.cc/courts/fl/st-augustine/the-ocean-gallery
-21. https://www.pickleballcourts.cc/courts/fl/st-cloud/del-webb-sunbridge
-22. https://www.pickleballcourts.cc/courts/fl/st-cloud/twin-lakes-st-cloud
-23. https://www.pickleballcourts.cc/courts/fl/st-petersburg/waterside-north-at-coquina-key
-24. https://www.pickleballcourts.cc/courts/fl/st.-augustine/all-sport-arena
-25. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/usf-st-pete
-26. https://www.pickleballcourts.cc/courts/fl/summerfield/oxford-downs-poker-room
-27. https://www.pickleballcourts.cc/courts/fl/summerfield/spruce-creek-south
-28. https://www.pickleballcourts.cc/courts/fl/summerfield/stonecrest-community
-29. https://www.pickleballcourts.cc/courts/fl/sun-city-center/kings-point
-30. https://www.pickleballcourts.cc/courts/fl/sun-valley/royal-caribbean
-31. https://www.pickleballcourts.cc/courts/fl/tampa/new-tampa-sports-pavilion
-32. https://www.pickleballcourts.cc/courts/fl/tampa/sportsspace-tampa-tampa-fl
-33. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/tarpon-springs-recreation-department
-34. https://www.pickleballcourts.cc/courts/fl/tavares/royal-harbor-property
-35. https://www.pickleballcourts.cc/courts/fl/tavares/the-big-house
+1. https://www.pickleballcourts.cc/courts/fl/ruskin/little-harbor-residents | name: Little Harbor Residents | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+2. https://www.pickleballcourts.cc/courts/fl/ruskin/riverside-marina | name: Riverside Marina | courts: 6 | outdoor | access: none | cost: none | website: www.suncommunities.com/community/riverside-club
+3. https://www.pickleballcourts.cc/courts/fl/san-mateo/san-mateo-san-mateo-fl | name: San Mateo | courts: 2 | outdoor | access: public | cost: None although a jar is used for donations towards equipment | website: none
+4. https://www.pickleballcourts.cc/courts/fl/sarasota-county/siesta-beach-140783 | name: Siesta Beach | courts: 6 | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/fl/sarasota/artistry-sarasota | name: Artistry Sarasota | courts: 1 | outdoor | access: none | cost: none | website: www.kolterhomes.com/new-homes/sarasota-florida-artistry/
+6. https://www.pickleballcourts.cc/courts/fl/sarasota/castel-del-mar | name: Castel Del Mar | courts: 1 | outdoor | access: none | cost: none | website: casteldelmare.net/
+7. https://www.pickleballcourts.cc/courts/fl/sarasota/lakehouse-cove-at-waterside | name: Lakehouse Cove at Waterside | courts: 6 | outdoor | access: none | cost: none | website: homesbytowne.com/florida/lakehouse-cove-at-waterside/
+8. https://www.pickleballcourts.cc/courts/fl/sarasota/robert-l-taylor-community-complex | name: Robert L. Taylor Community Complex | courts: 2 | indoor | access: none | cost: none | website: www.rltaylor.com/about-us/new-pickleball-fitness-area-rules
+9. https://www.pickleballcourts.cc/courts/fl/sarasota/sarasota-municipal-auditorium | name: Sarasota Municipal Auditorium | courts: 2 | indoor | access: none | cost: none | website: www.srqauditorium.com/bayfront-community-center/bayfront-community-center
+10. https://www.pickleballcourts.cc/courts/fl/sebring/sun-n-lake | name: Sun n Lake | courts: 14 | outdoor | access: none | cost: none | website: www.facebook.com/SNLRacquetClub
+11. https://www.pickleballcourts.cc/courts/fl/sebring/sun-n-lake-sebring-fl | name: Sun n Lake | courts: 8 | outdoor | access: public | cost: $180 Annual / $26 Monthly | website: none
+12. https://www.pickleballcourts.cc/courts/fl/sebring/tanglewood | name: Tanglewood | courts: 8 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+13. https://www.pickleballcourts.cc/courts/fl/seminole/seminole-recreation-division | name: Seminole Recreation Division | courts: 4 | both | access: none | cost: none | website: www.myseminole.com/Recreation_New.html
+14. https://www.pickleballcourts.cc/courts/fl/siesta-key/siesta-key-public-beach | name: Siesta Key Public Beach | courts: 8 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+15. https://www.pickleballcourts.cc/courts/fl/spring-hill/silverthorn | name: Silverthorn | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+16. https://www.pickleballcourts.cc/courts/fl/st-augustine/bannon-lakes | name: Bannon Lakes | courts: 2 | outdoor | access: none | cost: none | website: www.bannonlakes.com/
+17. https://www.pickleballcourts.cc/courts/fl/st-augustine/conquistador | name: Conquistador | courts: 3 | outdoor | access: none | cost: none | website: conquistadorcondominiums.com/
+18. https://www.pickleballcourts.cc/courts/fl/st-augustine/markland-manor-house | name: Markland Manor House | courts: 2 | outdoor | access: none | cost: none | website: www.markland.com/
+19. https://www.pickleballcourts.cc/courts/fl/st-augustine/palencia | name: Palencia | courts: 6 | outdoor | access: none | cost: none | website: www.palenciaclub.com/
+20. https://www.pickleballcourts.cc/courts/fl/st-augustine/the-ocean-gallery | name: The Ocean Gallery | courts: 2 | outdoor | access: none | cost: none | website: www.theoceangallery.com/
+21. https://www.pickleballcourts.cc/courts/fl/st-cloud/del-webb-sunbridge | name: Del Webb Sunbridge | courts: 7 | outdoor | access: none | cost: none | website: www.delwebb.com/homes/florida/orlando/st-cloud/del-webb-sunbridge-210031
+22. https://www.pickleballcourts.cc/courts/fl/st-cloud/twin-lakes-st-cloud | name: Twin Lakes St Cloud | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+23. https://www.pickleballcourts.cc/courts/fl/st-petersburg/waterside-north-at-coquina-key | name: Waterside North at Coquina Key | courts: 2 | outdoor | access: none | cost: none | website: watersideatcoquinakey.com/
+24. https://www.pickleballcourts.cc/courts/fl/st.-augustine/all-sport-arena | name: All Sport Arena | courts: 4 | indoor | access: none | cost: none | website: www.allsportarena.com
+25. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/usf-st-pete | name: USF St Pete | courts: 2 | outdoor | access: none | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/fl/summerfield/oxford-downs-poker-room | name: Oxford Downs Poker Room | courts: 6 | outdoor | access: none | cost: none | website: betoxford.com/
+27. https://www.pickleballcourts.cc/courts/fl/summerfield/spruce-creek-south | name: Spruce Creek South | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+28. https://www.pickleballcourts.cc/courts/fl/summerfield/stonecrest-community | name: Stonecrest Community | courts: 8 | outdoor | access: none | cost: none | website: Stonecrestonline.com
+29. https://www.pickleballcourts.cc/courts/fl/sun-city-center/kings-point | name: Kings Point | courts: 8 | outdoor | access: none | cost: none | website: www.kingspointtampabay.com/index.php/amenities-at-kings-point/pickle-ball
+30. https://www.pickleballcourts.cc/courts/fl/sun-valley/royal-caribbean | name: Royal Caribbean | courts: 3 | outdoor | access: none | cost: none | website: www.royalcaribbean.com/cruise-activities/pickleball
+31. https://www.pickleballcourts.cc/courts/fl/tampa/new-tampa-sports-pavilion | name: New tampa sports pavilion | courts: 4 | outdoor | access: none | cost: none | website: www.tampa.gov/parks-and-recreation/activities-recreation/gym-and-dance/new-tampa-c
+32. https://www.pickleballcourts.cc/courts/fl/tampa/sportsspace-tampa-tampa-fl | name: SportsSpace Tampa | courts: 3 | indoor | access: public | cost: $39.99/hr/half-court $49.99/hr/full-court | website: none
+33. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/tarpon-springs-recreation-department | name: Tarpon Springs Recreation Department | courts: 3 | indoor | access: none | cost: none | website: www.ctsfl.us/recreation-department
+34. https://www.pickleballcourts.cc/courts/fl/tavares/royal-harbor-property | name: Royal Harbor Property | courts: 4 | outdoor | access: none | cost: none | website: www.royalharbor.org/
+35. https://www.pickleballcourts.cc/courts/fl/tavares/the-big-house | name: The Big House | courts: 4 | indoor | access: none | cost: none | website: www.bighouseusa.com/

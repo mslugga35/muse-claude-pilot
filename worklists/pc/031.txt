@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ne/aurora/streeters-park-tennis-pickleball-courts-aurora-ne
-2. https://www.pickleballcourts.cc/courts/ne/lincoln/eden-park-tennis-courts-lincoln-ne
-3. https://www.pickleballcourts.cc/courts/ne/lincoln/henry-park-tennis-courts-lincoln-ne
-4. https://www.pickleballcourts.cc/courts/nh/manchester-/rock-rimmon-pickleball-courts-manchester-nh
-5. https://www.pickleballcourts.cc/courts/nj/berkeley-heights/tom-barton-courts-berkeley-heights-nj
-6. https://www.pickleballcourts.cc/courts/nj/cedar-knolls/home-court-pickleball-clun-cedar-knolls-nj
-7. https://www.pickleballcourts.cc/courts/nj/florham-park/pat-and-b-j-highland-memorial-tennis-courts-florham-park-nj
-8. https://www.pickleballcourts.cc/courts/nj/hillsborough-township-/hillsborough-tennis-plus-hillsborough-township-nj
-9. https://www.pickleballcourts.cc/courts/nj/hillsborough/the-pickle-jar-1218779592
-10. https://www.pickleballcourts.cc/courts/nj/mount-laurel/willow-turn-pickleball-courts-mount-laurel-nj
-11. https://www.pickleballcourts.cc/courts/nj/oakland/sky-pickleball-oakland-nj
-12. https://www.pickleballcourts.cc/courts/nj/sea-isle-city/sea-isle-city-pickleball-courts-sea-isle-city-nj
-13. https://www.pickleballcourts.cc/courts/nj/ventnor-city/pickle-juice-1364598752
-14. https://www.pickleballcourts.cc/courts/nj/whippany-/pickleball-palace-whippany-whippany-nj
-15. https://www.pickleballcourts.cc/courts/nm/albuquerque/ventana-ranch-park-albuquerque-nm
-16. https://www.pickleballcourts.cc/courts/nm/carlsbad/lake-carlsbad-pickleball-courts-carlsbad-nm
-17. https://www.pickleballcourts.cc/courts/nm/los-alamos/barranca-mesa-courts-los-alamos-nm
-18. https://www.pickleballcourts.cc/courts/nm/los-ranchos/village-of-los-ranchos-de-albuquerque-los-ranchos-nm
-19. https://www.pickleballcourts.cc/courts/nv/henderson/whitney-mesa-tennis-complex-henderson-nv
-20. https://www.pickleballcourts.cc/courts/nv/las-vegas/plaza-hotel-casino-las-vegas-nv
-21. https://www.pickleballcourts.cc/courts/nv/reno/3rd-shot-pickleball-reno-reno-nv
-22. https://www.pickleballcourts.cc/courts/nv/reno/jam-on-it-pickleball-reno-nv
-23. https://www.pickleballcourts.cc/courts/ny/east-syracuse/ellis-field-pickleball-courts-east-syracuse-ny
-24. https://www.pickleballcourts.cc/courts/ny/endicott/glendale-park-tennis-courts-endicott-ny
-25. https://www.pickleballcourts.cc/courts/ny/fleischmanns/village-of-fleischmanns-pickleball-courts-fleischmanns-ny
-26. https://www.pickleballcourts.cc/courts/ny/ghent/town-of-ghent-recreation-area-tennis-courts-ghent-ny
-27. https://www.pickleballcourts.cc/courts/ny/massena/village-of-massena-arena-massena-ny
-28. https://www.pickleballcourts.cc/courts/ny/nesconset/pickle-n-par-nesconset-nesconset-ny
-29. https://www.pickleballcourts.cc/courts/ny/rochester/roc-city-pickleball-rochester-ny
-30. https://www.pickleballcourts.cc/courts/nz/auckland/pickleball-east-auckland-auckland
-31. https://www.pickleballcourts.cc/courts/oh/cincinnati/sawyer-point-pickleball
-32. https://www.pickleballcourts.cc/courts/oh/cincinnati/the-pickle-lodge-lunken-landing-55723968
-33. https://www.pickleballcourts.cc/courts/oh/columbus/pickle-chill-columbus-oh
-34. https://www.pickleballcourts.cc/courts/oh/dayton/jim-nichols-tennis-complex-dayton-oh
-35. https://www.pickleballcourts.cc/courts/oh/holland/pickle-zone-13312652436
+1. https://www.pickleballcourts.cc/courts/ne/aurora/streeters-park-tennis-pickleball-courts-aurora-ne | name: Streeters Park Tennis/Pickleball Courts | courts: 4 | outdoor | access: public | cost: $0 | website: none
+2. https://www.pickleballcourts.cc/courts/ne/lincoln/eden-park-tennis-courts-lincoln-ne | name: Eden Park Tennis Courts | courts: 4 | none | access: public | cost: Free | website: none
+3. https://www.pickleballcourts.cc/courts/ne/lincoln/henry-park-tennis-courts-lincoln-ne | name: Henry Park Tennis Courts | courts: 4 | outdoor | access: public | cost: Free | website: none
+4. https://www.pickleballcourts.cc/courts/nh/manchester-/rock-rimmon-pickleball-courts-manchester-nh | name: Rock Rimmon Pickleball Courts | courts: 6 | outdoor | access: public | cost: $5 donation greatly appreciated if you're not a member. Send us an email for membership in | website: none
+5. https://www.pickleballcourts.cc/courts/nj/berkeley-heights/tom-barton-courts-berkeley-heights-nj | name: Tom Barton Courts | courts: 8 | outdoor | access: public | cost: $10 for non-permit holders per session (permit holders are free) | website: www.berkeleyheights.gov/
+6. https://www.pickleballcourts.cc/courts/nj/cedar-knolls/home-court-pickleball-clun-cedar-knolls-nj | name: Home Court Pickleball Clun | courts: 8 | indoor | access: none | cost: yes membership based | website: none
+7. https://www.pickleballcourts.cc/courts/nj/florham-park/pat-and-b-j-highland-memorial-tennis-courts-florham-park-nj | name: Pat and B.J. Highland Memorial Tennis Courts | courts: 4 | outdoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/nj/hillsborough-township-/hillsborough-tennis-plus-hillsborough-township-nj | name: Hillsborough Tennis Plus | courts: 6 | indoor | access: private | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/nj/hillsborough/the-pickle-jar-1218779592 | name: The Pickle Jar | courts: none | outdoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/nj/mount-laurel/willow-turn-pickleball-courts-mount-laurel-nj | name: Willow Turn Pickleball Courts | courts: 6 | outdoor | access: public | cost: none | website: www.meetup.com/Marlton-Area-Pickleball-Meetup/
+11. https://www.pickleballcourts.cc/courts/nj/oakland/sky-pickleball-oakland-nj | name: Sky Pickleball | courts: 6 | outdoor | access: public | cost: $12 | website: none
+12. https://www.pickleballcourts.cc/courts/nj/sea-isle-city/sea-isle-city-pickleball-courts-sea-isle-city-nj | name: Sea Isle City Pickleball Courts | courts: 2 | outdoor | access: public | cost: N/a | website: www.visitsicnj.com/recreation
+13. https://www.pickleballcourts.cc/courts/nj/ventnor-city/pickle-juice-1364598752 | name: Pickle Juice | courts: none | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/nj/whippany-/pickleball-palace-whippany-whippany-nj | name: Pickleball Palace (Whippany) | courts: 7 | indoor | access: public | cost: Varies based on program | website: none
+15. https://www.pickleballcourts.cc/courts/nm/albuquerque/ventana-ranch-park-albuquerque-nm | name: Ventana Ranch Park | courts: 12 | outdoor | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/nm/carlsbad/lake-carlsbad-pickleball-courts-carlsbad-nm | name: Lake Carlsbad Pickleball Courts | courts: 8 | outdoor | access: public | cost: 0 | website: none
+17. https://www.pickleballcourts.cc/courts/nm/los-alamos/barranca-mesa-courts-los-alamos-nm | name: Barranca Mesa Courts | courts: 6 | outdoor | access: public | cost: free | website: none
+18. https://www.pickleballcourts.cc/courts/nm/los-ranchos/village-of-los-ranchos-de-albuquerque-los-ranchos-nm | name: Village of Los Ranchos de Albuquerque | courts: 2 | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/nv/henderson/whitney-mesa-tennis-complex-henderson-nv | name: Whitney Mesa Tennis Complex | courts: 8 | outdoor | access: public | cost: None | website: none
+20. https://www.pickleballcourts.cc/courts/nv/las-vegas/plaza-hotel-casino-las-vegas-nv | name: Plaza Hotel & Casino | courts: 12 | outdoor | access: public | cost: Locals $3 (w/ NV ID), Non-locals $5, Hotel Guests Free. Equipment $5/day(2 paddles & ball) | website: www.plazahotelcasino.com/hotel/pickleball/
+21. https://www.pickleballcourts.cc/courts/nv/reno/3rd-shot-pickleball-reno-reno-nv | name: 3rd Shot Pickleball - Reno | courts: 9 | indoor | access: public | cost: Open to the public, with Guest Play and Membership options available | website: 3rdshotpickleball.com/home-reno
+22. https://www.pickleballcourts.cc/courts/nv/reno/jam-on-it-pickleball-reno-nv | name: Jam On It Pickleball | courts: 16 | indoor | access: private | cost: 8$ | website: none
+23. https://www.pickleballcourts.cc/courts/ny/east-syracuse/ellis-field-pickleball-courts-east-syracuse-ny | name: Ellis Field Pickleball Courts | courts: 5 | outdoor | access: public | cost: We are a no fee and no reservation group! | website: www.facebook.com/groups/1700845493529430/
+24. https://www.pickleballcourts.cc/courts/ny/endicott/glendale-park-tennis-courts-endicott-ny | name: Glendale Park Tennis Courts | courts: 3 | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/ny/fleischmanns/village-of-fleischmanns-pickleball-courts-fleischmanns-ny | name: Village of Fleischmanns Pickleball Courts | courts: 4 | outdoor | access: public | cost: Free | website: none
+26. https://www.pickleballcourts.cc/courts/ny/ghent/town-of-ghent-recreation-area-tennis-courts-ghent-ny | name: Town of Ghent Recreation Area Tennis Courts | courts: 2 | none | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/ny/massena/village-of-massena-arena-massena-ny | name: Village Of Massena Arena | courts: 2 | indoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/ny/nesconset/pickle-n-par-nesconset-nesconset-ny | name: Pickle N Par (Nesconset) | courts: 9 | indoor | access: private | cost: website | website: none
+29. https://www.pickleballcourts.cc/courts/ny/rochester/roc-city-pickleball-rochester-ny | name: ROC City Pickleball | courts: 5 | none | access: public | cost: none | website: www.roccitypickleball.com
+30. https://www.pickleballcourts.cc/courts/nz/auckland/pickleball-east-auckland-auckland | name: Pickleball East Auckland | courts: 6 | indoor | access: private | cost: $7 or membership | website: none
+31. https://www.pickleballcourts.cc/courts/oh/cincinnati/sawyer-point-pickleball | name: Sawyer Point Pickleball | courts: 6 | outdoor | access: public | cost: none | website: www.pbatsp.com/
+32. https://www.pickleballcourts.cc/courts/oh/cincinnati/the-pickle-lodge-lunken-landing-55723968 | name: The Pickle Lodge Lunken Landing | courts: none | outdoor | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/oh/columbus/pickle-chill-columbus-oh | name: Pickle & Chill | courts: 19 | both | access: private | cost: $5-$45 | website: pickleandchil.com
+34. https://www.pickleballcourts.cc/courts/oh/dayton/jim-nichols-tennis-complex-dayton-oh | name: Jim Nichols Tennis Complex | courts: 8 | outdoor | access: public | cost: Rental Fee for Nets - $5/$10 | website: none
+35. https://www.pickleballcourts.cc/courts/oh/holland/pickle-zone-13312652436 | name: Pickle Zone | courts: none | outdoor | access: public | cost: none | website: none

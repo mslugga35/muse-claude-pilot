@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/il/springfield/kerasotes-ymca-springfield-il
-2. https://www.pickleballcourts.cc/courts/in/carmel/carmel-racquet-club-carmel-in
-3. https://www.pickleballcourts.cc/courts/in/carmel/the-dink-house-carmel-in
-4. https://www.pickleballcourts.cc/courts/in/evansville/evansville-tennis-center-evansville-in
-5. https://www.pickleballcourts.cc/courts/in/evansville/wesselman-tennis-center-evansville-in
-6. https://www.pickleballcourts.cc/courts/in/evansville/ymca-of-southwestern-indiana-evansville-in
-7. https://www.pickleballcourts.cc/courts/in/greensburg/decatur-county-ymca-greensburg-in
-8. https://www.pickleballcourts.cc/courts/in/indianapolis-/lifetime-fitness-indianapolis-in
-9. https://www.pickleballcourts.cc/courts/in/indianapolis/indianapolis-pickleball-club-indianapolis-in
-10. https://www.pickleballcourts.cc/courts/in/indianapolis/ransburg-ymca-indianapolis-in
-11. https://www.pickleballcourts.cc/courts/in/indianapolis/west-indy-racquet-club-indianapolis-in
-12. https://www.pickleballcourts.cc/courts/in/mishawaka/south-bend-racquet-club-mishawaka-in
-13. https://www.pickleballcourts.cc/courts/in/nashville/brown-county-community-ymca-nashville-in
-14. https://www.pickleballcourts.cc/courts/in/nashville/brown-county-ymca-nashville-in
-15. https://www.pickleballcourts.cc/courts/in/warren/sw-pickleball-country-club-warren-in
-16. https://www.pickleballcourts.cc/courts/ks/independence/cornerstone-family-fitness-independence-ks
-17. https://www.pickleballcourts.cc/courts/ks/overland-park/chicken-n-pickle-overland-park
-18. https://www.pickleballcourts.cc/courts/ks/topeka/genesis-health-club-topeka-ks
-19. https://www.pickleballcourts.cc/courts/ks/topeka/performance-center-great-life-ymca-downtown-topeka-ks
-20. https://www.pickleballcourts.cc/courts/ks/topeka/southwest-ymca-topeka-ks
-21. https://www.pickleballcourts.cc/courts/ks/topeka/topeka-country-club-topeka-ks
-22. https://www.pickleballcourts.cc/courts/ks/wichita/nahola-fitness-center-wichita-ks
-23. https://www.pickleballcourts.cc/courts/ks/wichita/north-west-ymca-wichita-ks
-24. https://www.pickleballcourts.cc/courts/ks/wichita/ralph-wulz-riverside-tennis-center-wichita-ks
-25. https://www.pickleballcourts.cc/courts/ky/buckner/oldham-county-ymca-buckner-ky
+1. https://www.pickleballcourts.cc/courts/il/springfield/kerasotes-ymca-springfield-il | name: Kerasotes YMCA | courts: 4 | indoor | access: public | cost: free for members, $10 non members | website: none
+2. https://www.pickleballcourts.cc/courts/in/carmel/carmel-racquet-club-carmel-in | name: Carmel Racquet Club | courts: 8 | indoor | access: public | cost: $5 per 1.5 hours and $50 annual membership (Seasonal pass available at $75 which can be pr | website: www.carmelracquetclub.com/pickleball/
+3. https://www.pickleballcourts.cc/courts/in/carmel/the-dink-house-carmel-in | name: The Dink House | courts: 8 | indoor | access: private | cost: $20 drop in | website: none
+4. https://www.pickleballcourts.cc/courts/in/evansville/evansville-tennis-center-evansville-in | name: Evansville Tennis Center | courts: 8 | indoor | access: public | cost: Open Play $10 or free for members. Court Rate $20/hr for non-members or $12/hr for members | website: none
+5. https://www.pickleballcourts.cc/courts/in/evansville/wesselman-tennis-center-evansville-in | name: Wesselman Tennis Center | courts: 16 | outdoor | access: public | cost: Free | website: none
+6. https://www.pickleballcourts.cc/courts/in/evansville/ymca-of-southwestern-indiana-evansville-in | name: Ymca Of Southwestern Indiana | courts: 4 | indoor | access: public | cost: 5.00 For Non Members | website: none
+7. https://www.pickleballcourts.cc/courts/in/greensburg/decatur-county-ymca-greensburg-in | name: Decatur County YMCA | courts: 5 | indoor | access: none | cost: YMCA Membership or $7 day pass | website: decaturcountyfamilyymca.org/
+8. https://www.pickleballcourts.cc/courts/in/indianapolis-/lifetime-fitness-indianapolis-in | name: LIFETIME FITNESS | courts: 6 | both | access: none | cost: yes | website: none
+9. https://www.pickleballcourts.cc/courts/in/indianapolis/indianapolis-pickleball-club-indianapolis-in | name: Indianapolis Pickleball Club | courts: 9 | indoor | access: public | cost: Leveled Open Play $15 for 2-hours or $30/mo membership for unlimited Open Play, Court rent | website: www.indianapolispickleballclub.com
+10. https://www.pickleballcourts.cc/courts/in/indianapolis/ransburg-ymca-indianapolis-in | name: Ransburg YMCA | courts: 2 | none | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/in/indianapolis/west-indy-racquet-club-indianapolis-in | name: West Indy Racquet Club | courts: 4 | indoor | access: public | cost: 4 | website: none
+12. https://www.pickleballcourts.cc/courts/in/mishawaka/south-bend-racquet-club-mishawaka-in | name: South Bend Racquet Club | courts: 22 | both | access: private | cost: please see website at www.sbrctennis.com/pickleball | website: none
+13. https://www.pickleballcourts.cc/courts/in/nashville/brown-county-community-ymca-nashville-in | name: Brown County Community YMCA | courts: 3 | indoor | access: public | cost: Free To Members Non-members Pay $3.00 | website: browncountyymca.org/healthy-living-classes
+14. https://www.pickleballcourts.cc/courts/in/nashville/brown-county-ymca-nashville-in | name: Brown County YMCA | courts: 3 | indoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/in/warren/sw-pickleball-country-club-warren-in | name: SW Pickleball Country Club | courts: 1 | both | access: private | cost: $5 per person | website: none
+16. https://www.pickleballcourts.cc/courts/ks/independence/cornerstone-family-fitness-independence-ks | name: Cornerstone Family Fitness | courts: 3 | indoor | access: public | cost: 5 | website: none
+17. https://www.pickleballcourts.cc/courts/ks/overland-park/chicken-n-pickle-overland-park | name: Chicken N Pickle - Overland Park | courts: 8 | both | access: public | cost: $10-20 per court hour | website: chickennpickle.com/location/overland-park/
+18. https://www.pickleballcourts.cc/courts/ks/topeka/genesis-health-club-topeka-ks | name: Genesis Health Club | courts: 6 | indoor | access: private | cost: $7.00 | website: none
+19. https://www.pickleballcourts.cc/courts/ks/topeka/performance-center-great-life-ymca-downtown-topeka-ks | name: Performance Center Great Life, YMCA Downtown | courts: none | none | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/ks/topeka/southwest-ymca-topeka-ks | name: Southwest Ymca | courts: 3 | indoor | access: public | cost: $10 For Nonmembers | website: none
+21. https://www.pickleballcourts.cc/courts/ks/topeka/topeka-country-club-topeka-ks | name: Topeka Country Club | courts: none | none | access: public | cost: Members $5 and Non-Members $9.00 | website: none
+22. https://www.pickleballcourts.cc/courts/ks/wichita/nahola-fitness-center-wichita-ks | name: Nahola Fitness Center | courts: 3 | indoor | access: public | cost: $7 Open Play; $10 Day Pass; Monthly Memberships Available | website: none
+23. https://www.pickleballcourts.cc/courts/ks/wichita/north-west-ymca-wichita-ks | name: North West YMCA | courts: 2 | none | access: public | cost: Members Free, $10 Drop In Fee | website: none
+24. https://www.pickleballcourts.cc/courts/ks/wichita/ralph-wulz-riverside-tennis-center-wichita-ks | name: Ralph Wulz Riverside Tennis Center | courts: 13 | both | access: public | cost: $5 drop-in for open play | website: www.riversidetenniscenter.com
+25. https://www.pickleballcourts.cc/courts/ky/buckner/oldham-county-ymca-buckner-ky | name: Oldham County Ymca | courts: 3 | both | access: public | cost: none | website: none

@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/nj/west-atlantic-city/oh-st-joseph-resort-hotel-west-atlantic-city-nj
-2. https://www.pickleballcourts.cc/courts/nj/west-orange/jcc-metrowest-west-orange-nj
-3. https://www.pickleballcourts.cc/courts/nm/albuquerque/the-canyon-club-at-four-hills-albuquerque-nm
-4. https://www.pickleballcourts.cc/courts/nm/alto/alto-lakes-golf-country-club-alto-nm
-5. https://www.pickleballcourts.cc/courts/nm/las-cruces/picacho-hills-country-club-las-cruces-nm
-6. https://www.pickleballcourts.cc/courts/nm/las-cruces/the-boys-and-girls-club-las-cruces-nm
-7. https://www.pickleballcourts.cc/courts/nv/henderson/lake-las-vegas-sports-club-henderson-nv
-8. https://www.pickleballcourts.cc/courts/nv/henderson/lake-mead-christian-academy-henderson-nv
-9. https://www.pickleballcourts.cc/courts/nv/henderson/the-club-at-heritage-cadence-henderson-nv
-10. https://www.pickleballcourts.cc/courts/nv/las-vegas/red-rock-country-club-las-vegas-nv
-11. https://www.pickleballcourts.cc/courts/nv/las-vegas/the-club-at-sunrise
-12. https://www.pickleballcourts.cc/courts/nv/mesquite/desert-skies-rv-resort-mesquite-nv
-13. https://www.pickleballcourts.cc/courts/nv/pahrump/wine-ridge-rv-resort-cottages-pahrump-nv
-14. https://www.pickleballcourts.cc/courts/nv/reno/boys-and-girls-club-of-truckee-meadows-reno-nv
-15. https://www.pickleballcourts.cc/courts/nv/reno/caughlin-athletic-club-reno-nv
-16. https://www.pickleballcourts.cc/courts/ny/bellport/paddles-up-pickleball-bellport-ny
-17. https://www.pickleballcourts.cc/courts/ny/briarcliff/club-fit-briarcliff-ny
-18. https://www.pickleballcourts.cc/courts/ny/buffalo/hamburg-racquet-club-hamburg-ny-buffalo-ny
-19. https://www.pickleballcourts.cc/courts/ny/dix-hills-/popup-pickleball-at-eastern-athletic-dix-hills-ny
-20. https://www.pickleballcourts.cc/courts/ny/east-rochester/dinkers-pickleball-8783036815
-21. https://www.pickleballcourts.cc/courts/ny/fayetteville/east-area-family-ymca-fayetteville-ny
-22. https://www.pickleballcourts.cc/courts/ny/garden-city/life-time-athletic-garden-city-ny
-23. https://www.pickleballcourts.cc/courts/ny/holbrook/3d-athletics-holbrook-ny
-24. https://www.pickleballcourts.cc/courts/ny/jefferson-valley/club-fit-jefferson-valley-ny
-25. https://www.pickleballcourts.cc/courts/ny/lakewood/lakewood-ymca-lakewood-ny
+1. https://www.pickleballcourts.cc/courts/nj/west-atlantic-city/oh-st-joseph-resort-hotel-west-atlantic-city-nj | name: Oh St Joseph Resort Hotel | courts: 2 | none | access: public | cost: none | website: www.ohstjosephresorthotel.com/
+2. https://www.pickleballcourts.cc/courts/nj/west-orange/jcc-metrowest-west-orange-nj | name: Jcc Metrowest | courts: 1 | indoor | access: none | cost: No Fee To Members | website: none
+3. https://www.pickleballcourts.cc/courts/nm/albuquerque/the-canyon-club-at-four-hills-albuquerque-nm | name: The Canyon Club at Four Hills | courts: 5 | outdoor | access: public | cost: $8 | website: none
+4. https://www.pickleballcourts.cc/courts/nm/alto/alto-lakes-golf-country-club-alto-nm | name: Alto Lakes Golf & Country Club | courts: 8 | outdoor | access: private | cost: $5 Per Guest | website: none
+5. https://www.pickleballcourts.cc/courts/nm/las-cruces/picacho-hills-country-club-las-cruces-nm | name: Picacho Hills Country Club | courts: 8 | outdoor | access: private | cost: $8 Guest Fee. | website: none
+6. https://www.pickleballcourts.cc/courts/nm/las-cruces/the-boys-and-girls-club-las-cruces-nm | name: The Boys and Girls Club | courts: 2 | outdoor | access: private | cost: $10.00 per child | website: www.bgclascerucea.org
+7. https://www.pickleballcourts.cc/courts/nv/henderson/lake-las-vegas-sports-club-henderson-nv | name: Lake Las Vegas Sports Club | courts: 6 | outdoor | access: private | cost: No Fee | website: none
+8. https://www.pickleballcourts.cc/courts/nv/henderson/lake-mead-christian-academy-henderson-nv | name: Lake Mead Christian Academy | courts: 3 | none | access: private | cost: none | website: www.lmca.org/
+9. https://www.pickleballcourts.cc/courts/nv/henderson/the-club-at-heritage-cadence-henderson-nv | name: The Club at Heritage Cadence | courts: 6 | outdoor | access: none | cost: none | website: www.lennar.com/new-homes/nevada/las-vegas/henderson/heri
+10. https://www.pickleballcourts.cc/courts/nv/las-vegas/red-rock-country-club-las-vegas-nv | name: Red Rock Country Club | courts: 4 | none | access: private | cost: Free for members | website: none
+11. https://www.pickleballcourts.cc/courts/nv/las-vegas/the-club-at-sunrise | name: The Club at Sunrise | courts: 8 | outdoor | access: private | cost: none | website: www.theclubatsunrise.com/
+12. https://www.pickleballcourts.cc/courts/nv/mesquite/desert-skies-rv-resort-mesquite-nv | name: Desert Skies Rv Resort | courts: 3 | outdoor | access: private | cost: $2 | website: none
+13. https://www.pickleballcourts.cc/courts/nv/pahrump/wine-ridge-rv-resort-cottages-pahrump-nv | name: Wine Ridge RV Resort & Cottages! | courts: 2 | outdoor | access: private | cost: No fee for residences & $25 month fee for any visitors | website: none
+14. https://www.pickleballcourts.cc/courts/nv/reno/boys-and-girls-club-of-truckee-meadows-reno-nv | name: Boys And Girls Club Of Truckee Meadows | courts: 8 | indoor | access: public | cost: 2.00 | website: www.bgctm.org/
+15. https://www.pickleballcourts.cc/courts/nv/reno/caughlin-athletic-club-reno-nv | name: Caughlin Athletic Club | courts: 5 | both | access: private | cost: Guest Fees Are Available Or You Can Obtain Membership At The Club. | website: www.tennisnation.com/
+16. https://www.pickleballcourts.cc/courts/ny/bellport/paddles-up-pickleball-bellport-ny | name: Paddles Up Pickleball | courts: 8 | indoor | access: public | cost: $50 an hour per court | website: none
+17. https://www.pickleballcourts.cc/courts/ny/briarcliff/club-fit-briarcliff-ny | name: Club Fit | courts: 2 | indoor | access: none | cost: Free | website: www.clubfit.com/briarcliff-manor/
+18. https://www.pickleballcourts.cc/courts/ny/buffalo/hamburg-racquet-club-hamburg-ny-buffalo-ny | name: Hamburg Racquet Club, Hamburg Ny | courts: 2 | indoor | access: private | cost: Memberships And Non-member Timeslots; See Website Or Email For Details | website: none
+19. https://www.pickleballcourts.cc/courts/ny/dix-hills-/popup-pickleball-at-eastern-athletic-dix-hills-ny | name: PopUp Pickleball at Eastern Athletic | courts: 4 | indoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/ny/east-rochester/dinkers-pickleball-8783036815 | name: Dinkers Pickleball | courts: none | outdoor | access: public | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/ny/fayetteville/east-area-family-ymca-fayetteville-ny | name: East Area Family Ymca | courts: 2 | indoor | access: none | cost: There Is No Charge For Ymca Members And Guests Are Welcome To Play With A Member At No Cos | website: none
+22. https://www.pickleballcourts.cc/courts/ny/garden-city/life-time-athletic-garden-city-ny | name: Life Time Athletic | courts: 3 | indoor | access: none | cost: $0 open play | website: www.lifetime.life
+23. https://www.pickleballcourts.cc/courts/ny/holbrook/3d-athletics-holbrook-ny | name: 3D Athletics | courts: 2 | indoor | access: none | cost: $10/ Two Hours, Fees May Vary | website: none
+24. https://www.pickleballcourts.cc/courts/ny/jefferson-valley/club-fit-jefferson-valley-ny | name: Club Fit | courts: 2 | indoor | access: none | cost: Members Free-non Members $20 | website: none
+25. https://www.pickleballcourts.cc/courts/ny/lakewood/lakewood-ymca-lakewood-ny | name: Lakewood Ymca | courts: 12 | indoor | access: public | cost: $4.00 Member $7.00 Non-members | website: www.jamestownymca.org/locations/lakewood/

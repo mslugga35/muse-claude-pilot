@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/on/tillsonburg/glendale-public-school-tillsonburg
-2. https://www.pickleballcourts.cc/courts/or/eugene/cal-young-middle-school-eugene-or
-3. https://www.pickleballcourts.cc/courts/or/eugene/churchill-high-school-tennis-courts-eugene-or
-4. https://www.pickleballcourts.cc/courts/or/portland/maplewood-school-portland-or
-5. https://www.pickleballcourts.cc/courts/pa/allentown/jewish-community-center-of-the-lehigh-valley-allentown-pa
-6. https://www.pickleballcourts.cc/courts/pa/allentown/lehigh-valley-active-life-allentown-pa
-7. https://www.pickleballcourts.cc/courts/pa/philadelphia/baldi-middle-school-philadelphia-pa
-8. https://www.pickleballcourts.cc/courts/pa/philadelphia/lasalle-university-philadelphia-pa
-9. https://www.pickleballcourts.cc/courts/pe/kensington/queen-elizabeth-elementary-school-kensington
-10. https://www.pickleballcourts.cc/courts/ri/east-providence/providence-country-day-school-east-providence-ri
-11. https://www.pickleballcourts.cc/courts/sc/charleston/medical-university-of-south-carolina-musc-wellness-center-charleston-sc
-12. https://www.pickleballcourts.cc/courts/sc/hilton-head-island/old-schoolhouse-park-aka-adrianna-previously-hilton-head-park-hilton-head-island-sc
-13. https://www.pickleballcourts.cc/courts/sc/lexington/midway-elementary-school-lexington-sc
-14. https://www.pickleballcourts.cc/courts/sc/winnsboro/fairfield-central-high-school-winnsboro-sc
-15. https://www.pickleballcourts.cc/courts/sg/singapore/weekend-pickleball-hillgrove-secondary-school-singapore
-16. https://www.pickleballcourts.cc/courts/tn/nashville/fall-hamilton-elementary-school-nashville-tn
-17. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-college-amarillo-tx
-18. https://www.pickleballcourts.cc/courts/tx/amarillo/olsen-school-park-amarillo-tx
-19. https://www.pickleballcourts.cc/courts/tx/college-station-/hotel-mccoy-college-station-tx
-20. https://www.pickleballcourts.cc/courts/tx/college-station/bachmann-park-college-station-tx
-21. https://www.pickleballcourts.cc/courts/tx/college-station/bee-creek-park-college-station-college-station-tx
-22. https://www.pickleballcourts.cc/courts/tx/college-station/lincoln-recreation-center-college-station-tx
-23. https://www.pickleballcourts.cc/courts/tx/college-station/pluckers-wing-bar-college-station-tx
-24. https://www.pickleballcourts.cc/courts/tx/corpus-christi/flour-bluff-high-school-corpus-christi-tx
-25. https://www.pickleballcourts.cc/courts/tx/frisco/j-w-ruth-christie-elementary-frisco-tx
-26. https://www.pickleballcourts.cc/courts/tx/plano/carpenter-middle-school-plano-tx
-27. https://www.pickleballcourts.cc/courts/tx/plano/otto-middle-school-plano-tx
-28. https://www.pickleballcourts.cc/courts/tx/wichita-falls/jefferson-elementary-school-wichita-falls-tx
-29. https://www.pickleballcourts.cc/courts/tx/willow-park/mccall-elementary-school-willow-park-tx
-30. https://www.pickleballcourts.cc/courts/va/alexandria/original-mount-vernon-high-school-alexandria-va
-31. https://www.pickleballcourts.cc/courts/va/chesapeake/great-bridge-high-school-chesapeake-va
-32. https://www.pickleballcourts.cc/courts/va/natural-bridge-station/old-natural-bridge-high-school-natural-bridge-station-va
-33. https://www.pickleballcourts.cc/courts/va/warrenton/fauquier-county-auburn-middle-school-warrenton-va
-34. https://www.pickleballcourts.cc/courts/vt/wilmington/o-s-e-c-high-school-wilmington-vt
-35. https://www.pickleballcourts.cc/courts/wa/anacortes/mount-erie-elementary-anacortes-wa
+1. https://www.pickleballcourts.cc/courts/on/tillsonburg/glendale-public-school-tillsonburg | name: Glendale Public School | courts: none | none | access: none | cost: Season Pass Send Email | website: none
+2. https://www.pickleballcourts.cc/courts/or/eugene/cal-young-middle-school-eugene-or | name: Cal Young Middle School | courts: 3 | indoor | access: public | cost: 6.00 | website: www.teamsideline.com/sites/eugene/home
+3. https://www.pickleballcourts.cc/courts/or/eugene/churchill-high-school-tennis-courts-eugene-or | name: Churchill High School Tennis Courts | courts: 4 | outdoor | access: public | cost: Free | website: none
+4. https://www.pickleballcourts.cc/courts/or/portland/maplewood-school-portland-or | name: Maplewood School | courts: none | none | access: public | cost: small fee | website: www.pps.net/Page/1486
+5. https://www.pickleballcourts.cc/courts/pa/allentown/jewish-community-center-of-the-lehigh-valley-allentown-pa | name: Jewish Community Center Of The Lehigh Valley | courts: none | none | access: none | cost: $18 For Three Month Session Send Email | website: none
+6. https://www.pickleballcourts.cc/courts/pa/allentown/lehigh-valley-active-life-allentown-pa | name: Lehigh Valley Active Life | courts: 1 | indoor | access: public | cost: $2/day For Members And $4/day For Non-members Silver Sneakers & Silver Fit Free | website: lvactivelife.org/
+7. https://www.pickleballcourts.cc/courts/pa/philadelphia/baldi-middle-school-philadelphia-pa | name: Baldi Middle School | courts: 4 | outdoor | access: public | cost: None | website: none
+8. https://www.pickleballcourts.cc/courts/pa/philadelphia/lasalle-university-philadelphia-pa | name: LaSalle University | courts: 4 | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/pe/kensington/queen-elizabeth-elementary-school-kensington | name: Queen Elizabeth Elementary School | courts: 3 | indoor | access: none | cost: $2 Drop In Fee | website: queenelizabeth.edu.pe.ca/
+10. https://www.pickleballcourts.cc/courts/ri/east-providence/providence-country-day-school-east-providence-ri | name: Providence Country Day School | courts: 2 | indoor | access: private | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/sc/charleston/medical-university-of-south-carolina-musc-wellness-center-charleston-sc | name: Medical University of South Carolina (MUSC) Wellness Center | courts: 7 | both | access: private | cost: MUSC Wellness Center Members - included w/membership; Non-members $20 daily fee which also | website: www.musc.edu/hsc
+12. https://www.pickleballcourts.cc/courts/sc/hilton-head-island/old-schoolhouse-park-aka-adrianna-previously-hilton-head-park-hilton-head-island-sc | name: Old Schoolhouse Park (aka Adrianna, previously Hilton Head Park) | courts: 6 | outdoor | access: public | cost: $10/day, $25/week or $75.00/annual club membership | website: www.islandreccenter.org/pickleball
+13. https://www.pickleballcourts.cc/courts/sc/lexington/midway-elementary-school-lexington-sc | name: Midway Elementary School | courts: 6 | none | access: public | cost: 0 | website: none
+14. https://www.pickleballcourts.cc/courts/sc/winnsboro/fairfield-central-high-school-winnsboro-sc | name: Fairfield Central High School | courts: 6 | none | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/sg/singapore/weekend-pickleball-hillgrove-secondary-school-singapore | name: Weekend Pickleball @ Hillgrove Secondary School | courts: 8 | indoor | access: none | cost: none | website: www.hillgrovesec.moe.edu.sg/
+16. https://www.pickleballcourts.cc/courts/tn/nashville/fall-hamilton-elementary-school-nashville-tn | name: Fall Hamilton Elementary School | courts: 2 | indoor | access: public | cost: 0 | website: none
+17. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-college-amarillo-tx | name: Amarillo College | courts: 4 | indoor | access: public | cost: $5 public walk-in fee, $25 for 6 punch card, or $45 for monthly that includes fitness cent | website: www.actx.edu
+18. https://www.pickleballcourts.cc/courts/tx/amarillo/olsen-school-park-amarillo-tx | name: Olsen School Park | courts: 4 | none | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/tx/college-station-/hotel-mccoy-college-station-tx | name: Hotel McCoy | courts: 1 | outdoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/tx/college-station/bachmann-park-college-station-tx | name: Bachmann Park | courts: 8 | outdoor | access: public | cost: 0 | website: none
+21. https://www.pickleballcourts.cc/courts/tx/college-station/bee-creek-park-college-station-college-station-tx | name: Bee Creek Park - College Station | courts: 2 | outdoor | access: public | cost: free | website: none
+22. https://www.pickleballcourts.cc/courts/tx/college-station/lincoln-recreation-center-college-station-tx | name: Lincoln Recreation Center | courts: 4 | indoor | access: public | cost: College Station Park & Rec Fees apply ($16/month/residents $19/non-residents or $4/$6 dail | website: brazosvalleypickleball.org
+23. https://www.pickleballcourts.cc/courts/tx/college-station/pluckers-wing-bar-college-station-tx | name: Pluckers Wing Bar | courts: 1 | none | access: public | cost: none | website: www.pluckers.com/location/college-station
+24. https://www.pickleballcourts.cc/courts/tx/corpus-christi/flour-bluff-high-school-corpus-christi-tx | name: Flour Bluff High School | courts: 12 | outdoor | access: none | cost: Small membership fee | website: secure.payk12.com/school/_/173/events/213696
+25. https://www.pickleballcourts.cc/courts/tx/frisco/j-w-ruth-christie-elementary-frisco-tx | name: J.W. & Ruth Christie Elementary | courts: none | none | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/tx/plano/carpenter-middle-school-plano-tx | name: Carpenter Middle School | courts: 4 | none | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/tx/plano/otto-middle-school-plano-tx | name: Otto Middle School | courts: 4 | both | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/tx/wichita-falls/jefferson-elementary-school-wichita-falls-tx | name: Jefferson Elementary School | courts: 3 | indoor | access: public | cost: $ 3.00 (three dollars) per person, cash only | website: none
+29. https://www.pickleballcourts.cc/courts/tx/willow-park/mccall-elementary-school-willow-park-tx | name: McCall Elementary School | courts: 2 | indoor | access: public | cost: Free | website: none
+30. https://www.pickleballcourts.cc/courts/va/alexandria/original-mount-vernon-high-school-alexandria-va | name: Original Mount Vernon High School | courts: 3 | none | access: public | cost: Free for Fairfax County residents; annual membership for out of county residents. | website: none
+31. https://www.pickleballcourts.cc/courts/va/chesapeake/great-bridge-high-school-chesapeake-va | name: Great Bridge High School | courts: 3 | none | access: public | cost: none | website: www.cityofchesapeake.net/government/city-departments/dep
+32. https://www.pickleballcourts.cc/courts/va/natural-bridge-station/old-natural-bridge-high-school-natural-bridge-station-va | name: Old Natural Bridge High School | courts: 4 | indoor | access: private | cost: $5 | website: none
+33. https://www.pickleballcourts.cc/courts/va/warrenton/fauquier-county-auburn-middle-school-warrenton-va | name: Fauquier County-auburn Middle School | courts: 3 | outdoor | access: public | cost: $10.00 Annual Association Membership | website: none
+34. https://www.pickleballcourts.cc/courts/vt/wilmington/o-s-e-c-high-school-wilmington-vt | name: O.S.E.C. High School | courts: 5 | both | access: public | cost: $3.00 | website: none
+35. https://www.pickleballcourts.cc/courts/wa/anacortes/mount-erie-elementary-anacortes-wa | name: Mount Erie Elementary | courts: 3 | indoor | access: public | cost: FREE! But you must sign the hold harmless agreement every time you play | website: www.asd103.org/mte

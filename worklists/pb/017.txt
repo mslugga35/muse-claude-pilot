@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/pensacola/bear-levin-studer-family-ymca
-2. https://www.pickleballcourts.cc/courts/fl/pensacola/pensacola-athletic-center
-3. https://www.pickleballcourts.cc/courts/fl/perry/taylor-county-sports-complex
-4. https://www.pickleballcourts.cc/courts/fl/piney-point/manatee-rv-resort
-5. https://www.pickleballcourts.cc/courts/fl/pompano-beach/pompano-beach-club
-6. https://www.pickleballcourts.cc/courts/fl/pompano-beach/smash-pickleball
-7. https://www.pickleballcourts.cc/courts/fl/ponte-vedra-beach/brown-family-ymca
-8. https://www.pickleballcourts.cc/courts/fl/ponte-vedra/valley-ridge-academy
-9. https://www.pickleballcourts.cc/courts/fl/port-charlotte/harbor-lakes-encore-rv-resort
-10. https://www.pickleballcourts.cc/courts/fl/port-orange/port-orange-ymca-port-orange-fl
-11. https://www.pickleballcourts.cc/courts/fl/port-orange/spruce-creek-country-club
-12. https://www.pickleballcourts.cc/courts/fl/port-richey/pball-smash
-13. https://www.pickleballcourts.cc/courts/fl/port-richey/the-salvation-army-pasco-county-gym
-14. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/the-legacy-golf-and-tennis-club
-15. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/pga-village-island-club
-16. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/riverland-sports-and-racquet-club
-17. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/whispering-pines-tennis-center
-18. https://www.pickleballcourts.cc/courts/fl/punta-gorda/burnt-store-marina-fitness-center
-19. https://www.pickleballcourts.cc/courts/fl/punta-gorda/maple-leaf-golf-and-country-club
-20. https://www.pickleballcourts.cc/courts/fl/punta-gorda/punta-gorda-club
-21. https://www.pickleballcourts.cc/courts/fl/royal-palm-beach/madison-green-clubhouse
-22. https://www.pickleballcourts.cc/courts/fl/saint-lucie-west/the-legacy-golf-and-tennis-club-saint-lucie-west-fl
-23. https://www.pickleballcourts.cc/courts/fl/sampson/cimarrone-golf-club
-24. https://www.pickleballcourts.cc/courts/fl/sanibel/sundial-beach-and-golf-resort
-25. https://www.pickleballcourts.cc/courts/fl/sanibel/surfrider-beach-club-resort
+1. https://www.pickleballcourts.cc/courts/fl/pensacola/bear-levin-studer-family-ymca | name: Bear Levin Studer Family YMCA | courts: 2 | indoor | access: none | cost: none | website: ymcanwfl.org/branch-schedules
+2. https://www.pickleballcourts.cc/courts/fl/pensacola/pensacola-athletic-center | name: Pensacola Athletic Center | courts: 4 | outdoor | access: none | cost: none | website: www.pacactive.com/
+3. https://www.pickleballcourts.cc/courts/fl/perry/taylor-county-sports-complex | name: Taylor County Sports Complex | courts: 2 | outdoor | access: none | cost: none | website: www.taylorcountygov.com/
+4. https://www.pickleballcourts.cc/courts/fl/piney-point/manatee-rv-resort | name: Manatee RV Resort | courts: 3 | outdoor | access: none | cost: none | website: www.manateervpark.com/
+5. https://www.pickleballcourts.cc/courts/fl/pompano-beach/pompano-beach-club | name: Pompano Beach Club | courts: 3 | outdoor | access: none | cost: none | website: www.pompanobeachclub.com/
+6. https://www.pickleballcourts.cc/courts/fl/pompano-beach/smash-pickleball | name: Smash Pickleball | courts: 11 | both | access: none | cost: none | website: app.courtreserve.com/Online/Portal/Index/13127
+7. https://www.pickleballcourts.cc/courts/fl/ponte-vedra-beach/brown-family-ymca | name: Brown Family YMCA | courts: 8 | both | access: none | cost: none | website: fcymca.org/locations/ponte-vedra-ymca/
+8. https://www.pickleballcourts.cc/courts/fl/ponte-vedra/valley-ridge-academy | name: Valley Ridge Academy | courts: 3 | indoor | access: none | cost: none | website: www-vra.stjohns.k12.fl.us/
+9. https://www.pickleballcourts.cc/courts/fl/port-charlotte/harbor-lakes-encore-rv-resort | name: Harbor Lakes Encore RV Resort | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+10. https://www.pickleballcourts.cc/courts/fl/port-orange/port-orange-ymca-port-orange-fl | name: Port Orange YMCA | courts: 2 | indoor | access: public | cost: Call YMCA to confirm - pricing changes periodically - free for some insurances; $20 per mo | website: none
+11. https://www.pickleballcourts.cc/courts/fl/port-orange/spruce-creek-country-club | name: Spruce Creek Country Club | courts: 8 | outdoor | access: none | cost: none | website: www.sprucecreekclub.com/
+12. https://www.pickleballcourts.cc/courts/fl/port-richey/pball-smash | name: PBall Smash | courts: 5 | outdoor | access: none | cost: none | website: pballsmash.com/
+13. https://www.pickleballcourts.cc/courts/fl/port-richey/the-salvation-army-pasco-county-gym | name: The Salvation Army Pasco County Gym | courts: 3 | indoor | access: none | cost: none | website: WWW.SALVATIONARMYPASCOCOUNTY.ORG
+14. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/the-legacy-golf-and-tennis-club | name: The Legacy Golf and Tennis Club | courts: 6 | outdoor | access: none | cost: none | website: legacygolfandtennis.com/
+15. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/pga-village-island-club | name: PGA Village Island Club | courts: 6 | outdoor | access: none | cost: none | website: www.pgavillagepoa.com/island-club/
+16. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/riverland-sports-and-racquet-club | name: Riverland Sports & Racquet Club | courts: 37 | outdoor | access: none | cost: none | website: www.glhomes.com/valencia-parc-at-riverland/riverland-master-plan/
+17. https://www.pickleballcourts.cc/courts/fl/port-st.-lucie/whispering-pines-tennis-center | name: Whispering Pines Tennis Center | courts: 24 | outdoor | access: none | cost: none | website: www.cityofpsl.com/Home/Components/FacilityDirectory/FacilityDirectory/76/3176
+18. https://www.pickleballcourts.cc/courts/fl/punta-gorda/burnt-store-marina-fitness-center | name: Burnt Store Marina Fitness Center | courts: 8 | outdoor | access: none | cost: none | website: bsm22.org/pickleball-center/
+19. https://www.pickleballcourts.cc/courts/fl/punta-gorda/maple-leaf-golf-and-country-club | name: Maple Leaf Golf & Country Club | courts: 2 | outdoor | access: none | cost: none | website: www.mapleleafgcc.net/
+20. https://www.pickleballcourts.cc/courts/fl/punta-gorda/punta-gorda-club | name: Punta Gorda Club | courts: 4 | outdoor | access: none | cost: none | website: www.ymcaswfl.org/locations/punta-gorda-ymca
+21. https://www.pickleballcourts.cc/courts/fl/royal-palm-beach/madison-green-clubhouse | name: Madison Green Clubhouse | courts: 1 | outdoor | access: none | cost: none | website: madisongreen.net/contact-our-management-team
+22. https://www.pickleballcourts.cc/courts/fl/saint-lucie-west/the-legacy-golf-and-tennis-club-saint-lucie-west-fl | name: The Legacy Golf and Tennis Club | courts: 2 | outdoor | access: private | cost: Private Club | website: none
+23. https://www.pickleballcourts.cc/courts/fl/sampson/cimarrone-golf-club | name: Cimarrone Golf Club | courts: 3 | outdoor | access: none | cost: none | website: www.cimarronegolf.com/
+24. https://www.pickleballcourts.cc/courts/fl/sanibel/sundial-beach-and-golf-resort | name: Sundial Beach & Golf Resort | courts: 16 | outdoor | access: none | cost: none | website: sundialresort.com/
+25. https://www.pickleballcourts.cc/courts/fl/sanibel/surfrider-beach-club-resort | name: Surfrider Beach Club Resort | courts: 1 | outdoor | access: none | cost: none | website: www.surfriderbeachclub.com/

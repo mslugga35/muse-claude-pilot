@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/nc/concord/hartsell-recreation-center-concord-nc
-2. https://www.pickleballcourts.cc/courts/nc/concord/logan-multi-purpose-center-concord-nc
-3. https://www.pickleballcourts.cc/courts/nc/denver/east-lincoln-community-center-denver-nc
-4. https://www.pickleballcourts.cc/courts/nc/durham/ir-holmes-rec-ctr-campus-hills-park-durham-nc
-5. https://www.pickleballcourts.cc/courts/nc/durham/wd-hill-recreation-center-durham-nc
-6. https://www.pickleballcourts.cc/courts/nc/fayetteville/g-b-myers-recreation-center-fayetteville-nc
-7. https://www.pickleballcourts.cc/courts/nc/hendersonville/edneyville-community-center-hendersonville-nc
-8. https://www.pickleballcourts.cc/courts/nc/hickory/highland-recreation-center-hickory-nc
-9. https://www.pickleballcourts.cc/courts/nc/hope-mills/hope-mills-recreation-center-hope-mills-nc
-10. https://www.pickleballcourts.cc/courts/nc/jacksonville/kerr-st-recreation-center-tennis-courts-jacksonville-nc
-11. https://www.pickleballcourts.cc/courts/nc/raleigh/five-points-center-for-active-adults-raleigh-nc
-12. https://www.pickleballcourts.cc/courts/nc/raleigh/lions-park-community-center-raleigh-nc
-13. https://www.pickleballcourts.cc/courts/nc/raleigh/method-road-community-center-raleigh-nc
-14. https://www.pickleballcourts.cc/courts/nc/raleigh/millbrook-exchange-park-community-center-raleigh-nc
-15. https://www.pickleballcourts.cc/courts/nc/raleigh/optimist-park-community-center-raleigh-nc
-16. https://www.pickleballcourts.cc/courts/nc/reidsville/reidsville-senior-citizens-center-reidsville-nc
-17. https://www.pickleballcourts.cc/courts/nc/shelby/elizabeth-baptist-church-shelby-nc
-18. https://www.pickleballcourts.cc/courts/nc/swansboro/swansboro-recreation-center-and-municipal-park-swansboro-nc
-19. https://www.pickleballcourts.cc/courts/nc/winston-salem/georgia-taylor-recreation-center-winston-salem-nc
-20. https://www.pickleballcourts.cc/courts/nc/winston-salem/miller-park-community-center-winston-salem-nc
-21. https://www.pickleballcourts.cc/courts/nc/winston-salem/old-town-neighborhood-center-winston-salem-nc
-22. https://www.pickleballcourts.cc/courts/nc/winston-salem/polo-park-community-center-winston-salem-nc
-23. https://www.pickleballcourts.cc/courts/nd/west-fargo/rustad-recreational-center-west-fargo-nd
-24. https://www.pickleballcourts.cc/courts/ne/lincoln/f-street-recreation-center-lincoln-ne
-25. https://www.pickleballcourts.cc/courts/ne/omaha-/montclair-community-center-omaha-ne
-26. https://www.pickleballcourts.cc/courts/ne/omaha/kroc-center-omaha-ne
-27. https://www.pickleballcourts.cc/courts/ne/omaha/saddlebrook-community-center-omaha-ne
-28. https://www.pickleballcourts.cc/courts/nj/margate-city/jewish-community-center-of-atlantic-county-margate-city-nj
-29. https://www.pickleballcourts.cc/courts/nj/robbinsville/robbinsville-senior-center-robbinsville-nj
-30. https://www.pickleballcourts.cc/courts/nm/albuquerque/cesar-chavez-community-center-albuquerque-nm
-31. https://www.pickleballcourts.cc/courts/nm/albuquerque/north-domingo-baca-multigenerational-center-albuquerque-nm
-32. https://www.pickleballcourts.cc/courts/nm/albuquerque/paradise-hills-community-center-albuquerque-nm
-33. https://www.pickleballcourts.cc/courts/nm/albuquerque/raymond-sanchez-community-center-albuquerque-nm
-34. https://www.pickleballcourts.cc/courts/nm/carlsbad-/riverwalk-recreation-center-carlsbad-nm
-35. https://www.pickleballcourts.cc/courts/nm/clovis/roy-walker-rec-center-clovis-nm
+1. https://www.pickleballcourts.cc/courts/nc/concord/hartsell-recreation-center-concord-nc | name: Hartsell Recreation Center | courts: 5 | both | access: public | cost: None | website: www.concordnc.gov/Departments/Parks-Recreation/Facilitie
+2. https://www.pickleballcourts.cc/courts/nc/concord/logan-multi-purpose-center-concord-nc | name: Logan Multi-purpose Center | courts: 2 | indoor | access: public | cost: None | website: none
+3. https://www.pickleballcourts.cc/courts/nc/denver/east-lincoln-community-center-denver-nc | name: East Lincoln Community Center | courts: 2 | indoor | access: public | cost: No Fee | website: none
+4. https://www.pickleballcourts.cc/courts/nc/durham/ir-holmes-rec-ctr-campus-hills-park-durham-nc | name: IR Holmes Rec Ctr (Campus Hills Park) | courts: 3 | indoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/nc/durham/wd-hill-recreation-center-durham-nc | name: WD Hill Recreation Center | courts: 2 | indoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/nc/fayetteville/g-b-myers-recreation-center-fayetteville-nc | name: G.B. Myers Recreation Center | courts: 3 | indoor | access: public | cost: Free | website: fcpr.us/facilities/recreation-centers/g-b-myers
+7. https://www.pickleballcourts.cc/courts/nc/hendersonville/edneyville-community-center-hendersonville-nc | name: Edneyville Community Center | courts: 3 | outdoor | access: public | cost: free | website: none
+8. https://www.pickleballcourts.cc/courts/nc/hickory/highland-recreation-center-hickory-nc | name: Highland Recreation Center | courts: 2 | indoor | access: public | cost: None | website: hickory.activityreg.com/ClientPage_t2.wcs
+9. https://www.pickleballcourts.cc/courts/nc/hope-mills/hope-mills-recreation-center-hope-mills-nc | name: Hope Mills Recreation Center | courts: 3 | indoor | access: public | cost: Free (must Be A Cumberland County Resident) | website: none
+10. https://www.pickleballcourts.cc/courts/nc/jacksonville/kerr-st-recreation-center-tennis-courts-jacksonville-nc | name: Kerr St Recreation Center Tennis Courts | courts: 2 | outdoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/nc/raleigh/five-points-center-for-active-adults-raleigh-nc | name: Five Points Center For Active Adults | courts: 1 | indoor | access: public | cost: Free For Resident Seniors | website: none
+12. https://www.pickleballcourts.cc/courts/nc/raleigh/lions-park-community-center-raleigh-nc | name: Lions Park Community Center | courts: 3 | indoor | access: public | cost: $10 pickleball pass good for 4 months, or $2 per day | website: raleighnc.gov/pickleball
+13. https://www.pickleballcourts.cc/courts/nc/raleigh/method-road-community-center-raleigh-nc | name: Method Road Community Center | courts: 9 | both | access: public | cost: Outdoor free. Indoor $10 Per Trimester Or A $2 Walk In Fee. | website: raleighnc.gov/pickleball
+14. https://www.pickleballcourts.cc/courts/nc/raleigh/millbrook-exchange-park-community-center-raleigh-nc | name: Millbrook Exchange Park Community Center | courts: 3 | indoor | access: public | cost: none | website: raleighnc.gov/pickleball
+15. https://www.pickleballcourts.cc/courts/nc/raleigh/optimist-park-community-center-raleigh-nc | name: Optimist Park Community Center | courts: 3 | indoor | access: public | cost: $10 Per Trimester Or A $2 Walk In Fee. One Fee Is Valid At All Raleigh Facilities. | website: raleighnc.gov/pickleball
+16. https://www.pickleballcourts.cc/courts/nc/reidsville/reidsville-senior-citizens-center-reidsville-nc | name: Reidsville Senior Citizens Center | courts: 2 | indoor | access: public | cost: Free | website: none
+17. https://www.pickleballcourts.cc/courts/nc/shelby/elizabeth-baptist-church-shelby-nc | name: Elizabeth Baptist Church | courts: 3 | indoor | access: public | cost: free | website: none
+18. https://www.pickleballcourts.cc/courts/nc/swansboro/swansboro-recreation-center-and-municipal-park-swansboro-nc | name: Swansboro Recreation Center and Municipal Park | courts: 6 | outdoor | access: public | cost: $35 annual membership (Jan 1-Dec 31) for Swansboro residents, $40 annual membership for no | website: swansboro.recdesk.com/Community/Page
+19. https://www.pickleballcourts.cc/courts/nc/winston-salem/georgia-taylor-recreation-center-winston-salem-nc | name: Georgia Taylor Recreation Center | courts: 3 | outdoor | access: public | cost: Free | website: none
+20. https://www.pickleballcourts.cc/courts/nc/winston-salem/miller-park-community-center-winston-salem-nc | name: Miller Park Community Center | courts: 3 | indoor | access: public | cost: free | website: none
+21. https://www.pickleballcourts.cc/courts/nc/winston-salem/old-town-neighborhood-center-winston-salem-nc | name: Old Town Neighborhood Center | courts: 6 | outdoor | access: public | cost: none | website: www.facebook.com/groups/winstonsalempickleballclub/
+22. https://www.pickleballcourts.cc/courts/nc/winston-salem/polo-park-community-center-winston-salem-nc | name: Polo Park Community Center | courts: 2 | indoor | access: public | cost: Free | website: none
+23. https://www.pickleballcourts.cc/courts/nd/west-fargo/rustad-recreational-center-west-fargo-nd | name: Rustad Recreational Center | courts: 9 | both | access: public | cost: $3.25 | website: none
+24. https://www.pickleballcourts.cc/courts/ne/lincoln/f-street-recreation-center-lincoln-ne | name: F Street Recreation Center | courts: 3 | indoor | access: public | cost: $2.00 | website: www.playtimescheduler.com/
+25. https://www.pickleballcourts.cc/courts/ne/omaha-/montclair-community-center-omaha-ne | name: Montclair Community Center | courts: 2 | indoor | access: public | cost: free | website: none
+26. https://www.pickleballcourts.cc/courts/ne/omaha/kroc-center-omaha-ne | name: Kroc Center | courts: 3 | both | access: public | cost: Membership or $5 drop in fee | website: www.omahakroc.org
+27. https://www.pickleballcourts.cc/courts/ne/omaha/saddlebrook-community-center-omaha-ne | name: Saddlebrook Community Center | courts: 3 | indoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/nj/margate-city/jewish-community-center-of-atlantic-county-margate-city-nj | name: Jewish Community Center of Atlantic County | courts: 1 | none | access: public | cost: Members:Free Non-Members: $15 | website: www.jccatlantic.org/
+29. https://www.pickleballcourts.cc/courts/nj/robbinsville/robbinsville-senior-center-robbinsville-nj | name: Robbinsville Senior Center | courts: 1 | outdoor | access: none | cost: Currently No Fee, But May Be Subject To Change In The Future. | website: none
+30. https://www.pickleballcourts.cc/courts/nm/albuquerque/cesar-chavez-community-center-albuquerque-nm | name: Cesar Chavez Community Center | courts: 4 | indoor | access: public | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/nm/albuquerque/north-domingo-baca-multigenerational-center-albuquerque-nm | name: North Domingo Baca Multigenerational Center | courts: 4 | none | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/nm/albuquerque/paradise-hills-community-center-albuquerque-nm | name: Paradise Hills Community Center | courts: 3 | both | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/nm/albuquerque/raymond-sanchez-community-center-albuquerque-nm | name: Raymond Sanchez Community Center | courts: 6 | both | access: public | cost: None | website: none
+34. https://www.pickleballcourts.cc/courts/nm/carlsbad-/riverwalk-recreation-center-carlsbad-nm | name: Riverwalk Recreation Center | courts: 2 | indoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/nm/clovis/roy-walker-rec-center-clovis-nm | name: Roy Walker Rec Center | courts: 5 | both | access: public | cost: None | website: none

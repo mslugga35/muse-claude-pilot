@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/va/-chesapeake/river-crest-community-center-chesapeake-va
-2. https://www.pickleballcourts.cc/courts/va/alexandria%2C/lee-district-recenter-alexandria-va
-3. https://www.pickleballcourts.cc/courts/va/alexandria/charles-houston-recreation-center-alexandria-va
-4. https://www.pickleballcourts.cc/courts/va/alexandria/george-washington-rec-center-court-s-fcpa-alexandria-va
-5. https://www.pickleballcourts.cc/courts/va/alexandria/gum-springs-recreation-center-alexandria-va
-6. https://www.pickleballcourts.cc/courts/va/alexandria/nannie-j-lee-recreation-center-alexandria-va
-7. https://www.pickleballcourts.cc/courts/va/alexandria/patrick-henry-recreation-center-alexandria-va
-8. https://www.pickleballcourts.cc/courts/va/arlington/langston-brown-community-center-arlington-va
-9. https://www.pickleballcourts.cc/courts/va/charlottesville/laurel-hill-baptist-church-charlottesville-va
-10. https://www.pickleballcourts.cc/courts/va/chesapeake-beach/western-branch-community-center-chesapeake-beach-va
-11. https://www.pickleballcourts.cc/courts/va/chesapeake/deep-creek-community-center-chesapeake-va
-12. https://www.pickleballcourts.cc/courts/va/chesapeake/indian-river-community-center-chesapeake-va
-13. https://www.pickleballcourts.cc/courts/va/fairfax/providence-community-center-fairfax-va
-14. https://www.pickleballcourts.cc/courts/va/hampton/fort-monroe-community-center-hampton-va
-15. https://www.pickleballcourts.cc/courts/va/newport-news/brittingham-midtown-community-center-newport-news-va
-16. https://www.pickleballcourts.cc/courts/va/newport-news/denbigh-community-center-newport-news-va
-17. https://www.pickleballcourts.cc/courts/va/norfolk%2C-/berkley-community-center-norfolk-va
-18. https://www.pickleballcourts.cc/courts/va/norfolk/ocean-view-community-center-norfolk-va
-19. https://www.pickleballcourts.cc/courts/va/norfolk/the-salvation-army-kroc-center-norfolk-va
-20. https://www.pickleballcourts.cc/courts/va/richmond/hotchkiss-community-center-richmond-va
-21. https://www.pickleballcourts.cc/courts/va/richmond/humphrey-calder-community-center-richmond-va
-22. https://www.pickleballcourts.cc/courts/va/richmond/mary-and-frances-youth-center-richmond-va
-23. https://www.pickleballcourts.cc/courts/va/richmond/ramsey-memorial-united-methodist-church-richmond-va
-24. https://www.pickleballcourts.cc/courts/va/virginia-beach/princess-anne-rec-center-virginia-beach-va
-25. https://www.pickleballcourts.cc/courts/va/virginia-beach/seatack-recreation-center-virginia-beach-va
-26. https://www.pickleballcourts.cc/courts/va/virginia-beach/williams-farm-recreation-center-virginia-beach-va
-27. https://www.pickleballcourts.cc/courts/va/warrenton/vint-hill-valley-green-community-center-warrenton-va
-28. https://www.pickleballcourts.cc/courts/vt/manchester-center/dana-l-thompson-memorial-park-manchester-center-vt
-29. https://www.pickleballcourts.cc/courts/wa/bellevue/n-bellevue-community-center-bellevue-wa
-30. https://www.pickleballcourts.cc/courts/wa/north-bend/si-view-community-center-north-bend-wa
-31. https://www.pickleballcourts.cc/courts/wa/redmond/redmond-senior-center-redmond-wa
-32. https://www.pickleballcourts.cc/courts/wa/seattle/magnolia-community-center-seattle-wa
-33. https://www.pickleballcourts.cc/courts/wa/seattle/meadowbrook-community-center-seattle-wa
-34. https://www.pickleballcourts.cc/courts/wa/seattle/queen-anne-community-center-seattle-wa
-35. https://www.pickleballcourts.cc/courts/wa/seattle/rainier-community-center-seattle-wa
+1. https://www.pickleballcourts.cc/courts/va/-chesapeake/river-crest-community-center-chesapeake-va | name: River Crest Community Center | courts: 3 | none | access: public | cost: Drop in fee | website: none
+2. https://www.pickleballcourts.cc/courts/va/alexandria%2C/lee-district-recenter-alexandria-va | name: Lee District RECenter | courts: 3 | indoor | access: public | cost: Drop in fee or use Fairfax County Park Pass | website: www.fairfaxcounty.gov/parks/recenter/lee-district
+3. https://www.pickleballcourts.cc/courts/va/alexandria/charles-houston-recreation-center-alexandria-va | name: Charles Houston Recreation Center | courts: 3 | indoor | access: public | cost: none | website: alexandriava.gov/RecreationCenters#houston
+4. https://www.pickleballcourts.cc/courts/va/alexandria/george-washington-rec-center-court-s-fcpa-alexandria-va | name: George Washington Rec Center Court(s FCPA | courts: 10 | outdoor | access: public | cost: 0 | website: none
+5. https://www.pickleballcourts.cc/courts/va/alexandria/gum-springs-recreation-center-alexandria-va | name: Gum Springs Recreation Center | courts: 2 | none | access: public | cost: FREE | website: none
+6. https://www.pickleballcourts.cc/courts/va/alexandria/nannie-j-lee-recreation-center-alexandria-va | name: Nannie J. Lee Recreation Center | courts: 4 | both | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/va/alexandria/patrick-henry-recreation-center-alexandria-va | name: Patrick Henry Recreation Center | courts: 3 | indoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/va/arlington/langston-brown-community-center-arlington-va | name: Langston-Brown Community Center | courts: 1 | indoor | access: public | cost: None | website: none
+9. https://www.pickleballcourts.cc/courts/va/charlottesville/laurel-hill-baptist-church-charlottesville-va | name: Laurel Hill Baptist Church | courts: 3 | outdoor | access: public | cost: Free | website: none
+10. https://www.pickleballcourts.cc/courts/va/chesapeake-beach/western-branch-community-center-chesapeake-beach-va | name: Western Branch Community Center | courts: 3 | none | access: public | cost: Drop in fee | website: none
+11. https://www.pickleballcourts.cc/courts/va/chesapeake/deep-creek-community-center-chesapeake-va | name: Deep Creek Community Center | courts: 3 | none | access: public | cost: Contact Location for fee | website: none
+12. https://www.pickleballcourts.cc/courts/va/chesapeake/indian-river-community-center-chesapeake-va | name: Indian River Community Center | courts: 3 | none | access: public | cost: drop in fee or membership | website: none
+13. https://www.pickleballcourts.cc/courts/va/fairfax/providence-community-center-fairfax-va | name: Providence Community Center | courts: 4 | indoor | access: public | cost: Varies | website: none
+14. https://www.pickleballcourts.cc/courts/va/hampton/fort-monroe-community-center-hampton-va | name: Fort Monroe Community Center | courts: 2 | indoor | access: public | cost: nonne | website: none
+15. https://www.pickleballcourts.cc/courts/va/newport-news/brittingham-midtown-community-center-newport-news-va | name: Brittingham Midtown Community Center | courts: 3 | indoor | access: public | cost: None | website: none
+16. https://www.pickleballcourts.cc/courts/va/newport-news/denbigh-community-center-newport-news-va | name: Denbigh Community Center | courts: 3 | indoor | access: public | cost: None | website: none
+17. https://www.pickleballcourts.cc/courts/va/norfolk%2C-/berkley-community-center-norfolk-va | name: Berkley Community Center | courts: 2 | none | access: public | cost: drop in fee or membership | website: www.norfolk.gov/Search
+18. https://www.pickleballcourts.cc/courts/va/norfolk/ocean-view-community-center-norfolk-va | name: Ocean View Community Center | courts: 2 | none | access: public | cost: Drop in fee or membership | website: www.norfolk.gov/Search
+19. https://www.pickleballcourts.cc/courts/va/norfolk/the-salvation-army-kroc-center-norfolk-va | name: The Salvation Army, Kroc Center | courts: 2 | indoor | access: public | cost: Membership Fee, Or Daily Drop In Fee | website: none
+20. https://www.pickleballcourts.cc/courts/va/richmond/hotchkiss-community-center-richmond-va | name: Hotchkiss Community Center | courts: 3 | indoor | access: public | cost: None | website: none
+21. https://www.pickleballcourts.cc/courts/va/richmond/humphrey-calder-community-center-richmond-va | name: Humphrey Calder Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
+22. https://www.pickleballcourts.cc/courts/va/richmond/mary-and-frances-youth-center-richmond-va | name: Mary and Frances Youth Center | courts: 4 | none | access: none | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/va/richmond/ramsey-memorial-united-methodist-church-richmond-va | name: Ramsey Memorial United Methodist Church | courts: 3 | indoor | access: public | cost: $2.00 Donation Requested New players welcomed | website: none
+24. https://www.pickleballcourts.cc/courts/va/virginia-beach/princess-anne-rec-center-virginia-beach-va | name: Princess Anne Rec Center | courts: 3 | none | access: public | cost: Daily drop in fee or membership | website: www.vbgov.com/government/departments/parks-recreation/re
+25. https://www.pickleballcourts.cc/courts/va/virginia-beach/seatack-recreation-center-virginia-beach-va | name: Seatack Recreation Center | courts: none | none | access: public | cost: Drop in fee or membership | website: www.vbgov.com/government/departments/parks-recreation/re
+26. https://www.pickleballcourts.cc/courts/va/virginia-beach/williams-farm-recreation-center-virginia-beach-va | name: Williams Farm Recreation Center | courts: 3 | none | access: public | cost: Daily drop in fee or membership | website: www.vbgov.com/government/departments/parks-recreation/re
+27. https://www.pickleballcourts.cc/courts/va/warrenton/vint-hill-valley-green-community-center-warrenton-va | name: Vint Hill Valley Green Community Center | courts: 4 | none | access: public | cost: Free to public | website: none
+28. https://www.pickleballcourts.cc/courts/vt/manchester-center/dana-l-thompson-memorial-park-manchester-center-vt | name: Dana L. Thompson Memorial Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/wa/bellevue/n-bellevue-community-center-bellevue-wa | name: N Bellevue Community Center | courts: 2 | indoor | access: public | cost: $4 Residents, $5 Non-residents | website: parks.bellevuewa.gov/UserFiles/Servers/Server_4779004/Fi
+30. https://www.pickleballcourts.cc/courts/wa/north-bend/si-view-community-center-north-bend-wa | name: Si View Community Center | courts: 3 | indoor | access: public | cost: $3.50 adults, $2.50 seniors | website: none
+31. https://www.pickleballcourts.cc/courts/wa/redmond/redmond-senior-center-redmond-wa | name: Redmond Senior Center | courts: 2 | outdoor | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/wa/seattle/magnolia-community-center-seattle-wa | name: Magnolia Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
+33. https://www.pickleballcourts.cc/courts/wa/seattle/meadowbrook-community-center-seattle-wa | name: Meadowbrook Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
+34. https://www.pickleballcourts.cc/courts/wa/seattle/queen-anne-community-center-seattle-wa | name: Queen Anne Community Center | courts: 4 | indoor | access: public | cost: $0 | website: www.seattle.gov/Documents/Departments/ParksAndRecreation
+35. https://www.pickleballcourts.cc/courts/wa/seattle/rainier-community-center-seattle-wa | name: Rainier Community Center | courts: 6 | indoor | access: public | cost: Free | website: none

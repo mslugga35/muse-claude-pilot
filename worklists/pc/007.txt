@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/fruit-cove/fruit-cove-recreation-center
-2. https://www.pickleballcourts.cc/courts/fl/gainesville/alachua-county-sports-and-events-center
-3. https://www.pickleballcourts.cc/courts/fl/gainesville/martin-luther-king-center
-4. https://www.pickleballcourts.cc/courts/fl/gainesville/westside-baptist-church
-5. https://www.pickleballcourts.cc/courts/fl/gibsonton/gardenville-recreation-center
-6. https://www.pickleballcourts.cc/courts/fl/greenacres/west-boynton-community-center
-7. https://www.pickleballcourts.cc/courts/fl/gulf-breeze/gulf-breeze-shoreline-park-recreation-center
-8. https://www.pickleballcourts.cc/courts/fl/haines-city/lake-eva-community-center
-9. https://www.pickleballcourts.cc/courts/fl/homestead/christ-fellowship-church
-10. https://www.pickleballcourts.cc/courts/fl/jacksonville/hillcrest-baptist-church-jacksonville-fl
-11. https://www.pickleballcourts.cc/courts/fl/jupiter/west-jupiter-recreation-center
-12. https://www.pickleballcourts.cc/courts/fl/kissimmee/kissimmee-oak-street-park-and-community-center
-13. https://www.pickleballcourts.cc/courts/fl/labelle/civic-park
-14. https://www.pickleballcourts.cc/courts/fl/lady-lake/canal-street-pool-and-recreation-center
-15. https://www.pickleballcourts.cc/courts/fl/lady-lake/chula-vista-recreation-center
-16. https://www.pickleballcourts.cc/courts/fl/lady-lake/churchill-street-pool-and-recreation-center
-17. https://www.pickleballcourts.cc/courts/fl/lady-lake/la-hacienda-center
-18. https://www.pickleballcourts.cc/courts/fl/lady-lake/la-hacienda-pool-and-recreation-center
-19. https://www.pickleballcourts.cc/courts/fl/lady-lake/pimlico-recreation-center
-20. https://www.pickleballcourts.cc/courts/fl/lady-lake/seabreeze-pool-and-recreation-center
-21. https://www.pickleballcourts.cc/courts/fl/lady-lake/sterling-heights-pool-and-recreation-center
-22. https://www.pickleballcourts.cc/courts/fl/lady-lake/truman-pool-and-recreation-center
-23. https://www.pickleballcourts.cc/courts/fl/lake-city/richardson-community-center
-24. https://www.pickleballcourts.cc/courts/fl/lake-panasoffkee/lake-panasoffkee-recreation-center
-25. https://www.pickleballcourts.cc/courts/fl/lake-placid/genesis-center-first-presbyterian-church
-26. https://www.pickleballcourts.cc/courts/fl/lake-wales/south-lake-wales-church-of-god
-27. https://www.pickleballcourts.cc/courts/fl/lantana/town-of-lantana-recreation-center
-28. https://www.pickleballcourts.cc/courts/fl/longboat-key/bayfront-park-recreation-center
-29. https://www.pickleballcourts.cc/courts/fl/madison/church-of-god-family-life-center
-30. https://www.pickleballcourts.cc/courts/fl/maitland/saint-anthony-coptic-orthodox-church
-31. https://www.pickleballcourts.cc/courts/fl/melbourne-beach/south-beach-community-center
-32. https://www.pickleballcourts.cc/courts/fl/melbourne/eau-gallie-civic-center
-33. https://www.pickleballcourts.cc/courts/fl/melbourne/joseph-n-davis-community-center
-34. https://www.pickleballcourts.cc/courts/fl/melbourne/viera-regional-community-center
-35. https://www.pickleballcourts.cc/courts/fl/merritt-island/woody-simpson-community-center
+1. https://www.pickleballcourts.cc/courts/fl/fruit-cove/fruit-cove-recreation-center | name: Fruit Cove Recreation Center | courts: 6 | both | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+2. https://www.pickleballcourts.cc/courts/fl/gainesville/alachua-county-sports-and-events-center | name: Alachua County Sports and Events Center | courts: 21 | indoor | access: none | cost: none | website: alachua-sports.com/
+3. https://www.pickleballcourts.cc/courts/fl/gainesville/martin-luther-king-center | name: Martin Luther King Center | courts: 4 | indoor | access: none | cost: none | website: www.cityofgainesvilleparks.org/
+4. https://www.pickleballcourts.cc/courts/fl/gainesville/westside-baptist-church | name: Westside Baptist Church | courts: 3 | indoor | access: none | cost: none | website: www.westsidebaptist.org/
+5. https://www.pickleballcourts.cc/courts/fl/gibsonton/gardenville-recreation-center | name: Gardenville Recreation Center | courts: 3 | indoor | access: none | cost: none | website: www.hillsboroughcounty.org/en/locations/gardenville-park-and-recreation-center
+6. https://www.pickleballcourts.cc/courts/fl/greenacres/west-boynton-community-center | name: West Boynton Community Center | courts: 3 | indoor | access: none | cost: none | website: discover.pbcgov.org/parks/Locations/West-Boynton.aspx
+7. https://www.pickleballcourts.cc/courts/fl/gulf-breeze/gulf-breeze-shoreline-park-recreation-center | name: Gulf Breeze Shoreline Park Recreation Center | courts: 7 | both | access: none | cost: none | website: www.gulfbreezeparksandrecreation.com/
+8. https://www.pickleballcourts.cc/courts/fl/haines-city/lake-eva-community-center | name: Lake Eva Community Center | courts: 5 | both | access: none | cost: none | website: hainescity.com/government/departments/parks-recreation/
+9. https://www.pickleballcourts.cc/courts/fl/homestead/christ-fellowship-church | name: Christ Fellowship Church | courts: 1 | outdoor | access: none | cost: none | website: cfmiami.org/redland
+10. https://www.pickleballcourts.cc/courts/fl/jacksonville/hillcrest-baptist-church-jacksonville-fl | name: Hillcrest Baptist Church | courts: 3 | none | access: public | cost: 0 | website: none
+11. https://www.pickleballcourts.cc/courts/fl/jupiter/west-jupiter-recreation-center | name: West Jupiter Recreation Center | courts: 3 | indoor | access: none | cost: none | website: discover.pbcgov.org/parks/Locations/West-Jupiter.aspx
+12. https://www.pickleballcourts.cc/courts/fl/kissimmee/kissimmee-oak-street-park-and-community-center | name: Kissimmee Oak Street Park and Community Center | courts: 16 | outdoor | access: none | cost: none | website: www.kissimmee.gov/Home/Components/FacilityDirectory/FacilityDirectory/30/456
+13. https://www.pickleballcourts.cc/courts/fl/labelle/civic-park | name: Civic Park | courts: 1 | outdoor | access: none | cost: none | website: www.hendrylabellerecreation.org/
+14. https://www.pickleballcourts.cc/courts/fl/lady-lake/canal-street-pool-and-recreation-center | name: Canal Street Pool & Recreation Center | courts: 4 | outdoor | access: none | cost: none | website: www.districtgov.org/
+15. https://www.pickleballcourts.cc/courts/fl/lady-lake/chula-vista-recreation-center | name: Chula Vista Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+16. https://www.pickleballcourts.cc/courts/fl/lady-lake/churchill-street-pool-and-recreation-center | name: Churchill Street Pool & Recreation Center | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+17. https://www.pickleballcourts.cc/courts/fl/lady-lake/la-hacienda-center | name: La Hacienda Center | courts: 6 | outdoor | access: none | cost: none | website: discoversumterfl.com/la-hacienda-regional-recreation-center/
+18. https://www.pickleballcourts.cc/courts/fl/lady-lake/la-hacienda-pool-and-recreation-center | name: La Hacienda Pool & Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+19. https://www.pickleballcourts.cc/courts/fl/lady-lake/pimlico-recreation-center | name: Pimlico Recreation Center | courts: 8 | outdoor | access: none | cost: none | website: www.thevillages.com/recreation/
+20. https://www.pickleballcourts.cc/courts/fl/lady-lake/seabreeze-pool-and-recreation-center | name: SeaBreeze Pool & Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+21. https://www.pickleballcourts.cc/courts/fl/lady-lake/sterling-heights-pool-and-recreation-center | name: Sterling Heights Pool & Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+22. https://www.pickleballcourts.cc/courts/fl/lady-lake/truman-pool-and-recreation-center | name: Truman Pool & Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: www.districtgov.org/
+23. https://www.pickleballcourts.cc/courts/fl/lake-city/richardson-community-center | name: Richardson Community Center | courts: 8 | both | access: none | cost: none | website: lakecitypickleball.com/
+24. https://www.pickleballcourts.cc/courts/fl/lake-panasoffkee/lake-panasoffkee-recreation-center | name: Lake Panasoffkee Recreation Center | courts: 2 | outdoor | access: none | cost: none | website: www.sumtercountyfl.gov/
+25. https://www.pickleballcourts.cc/courts/fl/lake-placid/genesis-center-first-presbyterian-church | name: Genesis Center-First Presbyterian Church | courts: 3 | indoor | access: none | cost: none | website: www.genesiscenterlp.com/
+26. https://www.pickleballcourts.cc/courts/fl/lake-wales/south-lake-wales-church-of-god | name: South Lake Wales Church of God | courts: 3 | indoor | access: none | cost: none | website: www.slwcog.com/
+27. https://www.pickleballcourts.cc/courts/fl/lantana/town-of-lantana-recreation-center | name: Town of Lantana Recreation Center | courts: 2 | outdoor | access: none | cost: none | website: www.lantana.org/maps/location/RecreationCenter
+28. https://www.pickleballcourts.cc/courts/fl/longboat-key/bayfront-park-recreation-center | name: Bayfront Park Recreation Center | courts: 5 | outdoor | access: none | cost: none | website: www.longboatkey.org/town-government/departments/parks-and-recreation/bayfront-park
+29. https://www.pickleballcourts.cc/courts/fl/madison/church-of-god-family-life-center | name: Church of God Family Life Center | courts: 2 | indoor | access: none | cost: none | website: www.madisonchurchofgod.us/
+30. https://www.pickleballcourts.cc/courts/fl/maitland/saint-anthony-coptic-orthodox-church | name: Saint Anthony Coptic Orthodox Church | courts: 3 | indoor | access: none | cost: none | website: stanthonyorlando.org/
+31. https://www.pickleballcourts.cc/courts/fl/melbourne-beach/south-beach-community-center | name: South Beach Community Center | courts: 8 | both | access: none | cost: none | website: www.brevardfl.gov/ParksAndRecreation/ParksByCity/ParksInMelbourneBeach/SouthBeach
+32. https://www.pickleballcourts.cc/courts/fl/melbourne/eau-gallie-civic-center | name: Eau Gallie Civic Center | courts: 3 | indoor | access: none | cost: none | website: www.melbourneflorida.org/departments/parks-recreation/community-centers-and-rental
+33. https://www.pickleballcourts.cc/courts/fl/melbourne/joseph-n-davis-community-center | name: Joseph N. Davis Community Center | courts: 3 | indoor | access: none | cost: none | website: www.melbourneflorida.org/departments/parks-recreation/community-centers-and-rental
+34. https://www.pickleballcourts.cc/courts/fl/melbourne/viera-regional-community-center | name: Viera Regional Community Center | courts: 4 | indoor | access: none | cost: none | website: www.brevardfl.gov/ParksRecreation/ParksByCity/ParksInViera/Viera
+35. https://www.pickleballcourts.cc/courts/fl/merritt-island/woody-simpson-community-center | name: Woody Simpson Community Center | courts: 5 | both | access: none | cost: none | website: www.brevardfl.gov/ParksAndRecreation/ParksByCity/ParksInMerrittIsland/WoodySimpson

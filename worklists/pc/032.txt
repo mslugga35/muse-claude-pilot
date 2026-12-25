@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/oh/saint-marys/grand-lake-pickleball-1238759075
-2. https://www.pickleballcourts.cc/courts/oh/springfield/snyder-park-tennis-courts-springfield-oh
-3. https://www.pickleballcourts.cc/courts/oh/west-chester-township/the-pickle-lodge-35800787
-4. https://www.pickleballcourts.cc/courts/ok/grove/city-of-grove-tennis-and-pickleball-courts-grove-ok
-5. https://www.pickleballcourts.cc/courts/ok/norman/hey-pickle-pickle-norman-ok
-6. https://www.pickleballcourts.cc/courts/ok/tulsa/topseed-pickleball-tulsa-ok
-7. https://www.pickleballcourts.cc/courts/or/eugene/eugene-swim-and-tennis-eugene-or
-8. https://www.pickleballcourts.cc/courts/or/tigard/pickleball-kingdom-91648542
-9. https://www.pickleballcourts.cc/courts/pa/boyertown/boyertown-pickleball-1210899123
-10. https://www.pickleballcourts.cc/courts/pa/lancaster-/manor-township-park-pickleball-courts-lancaster-pa
-11. https://www.pickleballcourts.cc/courts/pa/philadelphia/pickleball-fdr-at-the-lakes-philadelphia-pa
-12. https://www.pickleballcourts.cc/courts/pa/pittsburgh/the-pickleball-warehouse-3882854348
-13. https://www.pickleballcourts.cc/courts/pa/playa-coronado/coronado-and-gorgona-pickleball-playa-coronado
-14. https://www.pickleballcourts.cc/courts/pa/reading/west-reading-pickleball-9044353129
-15. https://www.pickleballcourts.cc/courts/sc/lancaster/edgewater-golf-lake-community-lancaster-sc
-16. https://www.pickleballcourts.cc/courts/sc/mccormick/savannah-lakes-village-mccormick-sc
-17. https://www.pickleballcourts.cc/courts/sd/canistota/pickleball-park-canistota-sd
-18. https://www.pickleballcourts.cc/courts/tn/clarksville/swan-lake-tennis-complex-clarksville-tn
-19. https://www.pickleballcourts.cc/courts/tn/dayton/dayton-tn-pickleball-dayton-tn
-20. https://www.pickleballcourts.cc/courts/tn/hendersonville-/pickleball-kingdom-hendersonville-tn
-21. https://www.pickleballcourts.cc/courts/tn/knoxville/the-pickleball-playground-knoxville-tn
-22. https://www.pickleballcourts.cc/courts/tn/louisville/pickleville-tn-louisville-tn
-23. https://www.pickleballcourts.cc/courts/tn/murfreesboro/apex-pickleball-murfreesboro-tn
-24. https://www.pickleballcourts.cc/courts/tn/murfreesboro/patterson-pickleball-courts-murfreesboro-tn
-25. https://www.pickleballcourts.cc/courts/tn/nashville/pickleball-kingdom-nashville-tn
-26. https://www.pickleballcourts.cc/courts/tx/amarillo/westover-village-park-amarillo-tx
-27. https://www.pickleballcourts.cc/courts/tx/austin/austin-pickle-ranch-1271658860
-28. https://www.pickleballcourts.cc/courts/tx/austin/austin-pickle-ranch-braker-austin-tx
-29. https://www.pickleballcourts.cc/courts/tx/austin/austin-pickle-ranch-braker-lane-232852
-30. https://www.pickleballcourts.cc/courts/tx/bee-cave/bee-cave-pickleball
-31. https://www.pickleballcourts.cc/courts/tx/corsicana/taylorosa-ranch-corsicana-tx
-32. https://www.pickleballcourts.cc/courts/tx/cypress/fts-pickleball-12067199343
-33. https://www.pickleballcourts.cc/courts/tx/cypress/pickle-point-cypress-1340044224
-34. https://www.pickleballcourts.cc/courts/tx/dallas/the-grove-pickleball-dallas-tx
-35. https://www.pickleballcourts.cc/courts/tx/dallas/the-grove-pickleball-design-district-249916
+1. https://www.pickleballcourts.cc/courts/oh/saint-marys/grand-lake-pickleball-1238759075 | name: Grand Lake Pickleball | courts: none | outdoor | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/oh/springfield/snyder-park-tennis-courts-springfield-oh | name: Snyder Park Tennis Courts | courts: 6 | outdoor | access: public | cost: $2.00/session | website: none
+3. https://www.pickleballcourts.cc/courts/oh/west-chester-township/the-pickle-lodge-35800787 | name: The Pickle Lodge | courts: none | outdoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/ok/grove/city-of-grove-tennis-and-pickleball-courts-grove-ok | name: City of Grove Tennis and Pickleball Courts | courts: 8 | outdoor | access: public | cost: Free | website: none
+5. https://www.pickleballcourts.cc/courts/ok/norman/hey-pickle-pickle-norman-ok | name: Hey Pickle Pickle | courts: 5 | indoor | access: private | cost: none | website: heypicklefun.com/
+6. https://www.pickleballcourts.cc/courts/ok/tulsa/topseed-pickleball-tulsa-ok | name: TopSeed Pickleball | courts: 12 | both | access: public | cost: $20 open play, all day no court fees, | website: none
+7. https://www.pickleballcourts.cc/courts/or/eugene/eugene-swim-and-tennis-eugene-or | name: Eugene Swim And Tennis | courts: 13 | both | access: private | cost: YES Must be a member or pay a Drop-in fee of $15 | website: estc.org/pickleball/
+8. https://www.pickleballcourts.cc/courts/or/tigard/pickleball-kingdom-91648542 | name: Pickleball Kingdom | courts: none | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/pa/boyertown/boyertown-pickleball-1210899123 | name: Boyertown Pickleball | courts: none | outdoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/pa/lancaster-/manor-township-park-pickleball-courts-lancaster-pa | name: manor, Township Park, Pickleball courts | courts: 3 | outdoor | access: public | cost: free | website: none
+11. https://www.pickleballcourts.cc/courts/pa/philadelphia/pickleball-fdr-at-the-lakes-philadelphia-pa | name: Pickleball-FDR at the Lakes | courts: 4 | none | access: public | cost: none | website: www.meetup.com/pickleball-fdr-at-the-lakes/
+12. https://www.pickleballcourts.cc/courts/pa/pittsburgh/the-pickleball-warehouse-3882854348 | name: The Pickleball Warehouse | courts: none | outdoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/pa/playa-coronado/coronado-and-gorgona-pickleball-playa-coronado | name: Coronado and Gorgona Pickleball | courts: 8 | none | access: public | cost: none | website: www.panamasarah.com
+14. https://www.pickleballcourts.cc/courts/pa/reading/west-reading-pickleball-9044353129 | name: West Reading Pickleball | courts: none | outdoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/sc/lancaster/edgewater-golf-lake-community-lancaster-sc | name: Edgewater Golf & Lake Community | courts: 2 | outdoor | access: none | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/sc/mccormick/savannah-lakes-village-mccormick-sc | name: Savannah Lakes Village | courts: 6 | outdoor | access: private | cost: $6.00 For Members And Guests | website: none
+17. https://www.pickleballcourts.cc/courts/sd/canistota/pickleball-park-canistota-sd | name: Pickleball Park | courts: 2 | outdoor | access: public | cost: None | website: www.facebook.com/groups/491141365747356
+18. https://www.pickleballcourts.cc/courts/tn/clarksville/swan-lake-tennis-complex-clarksville-tn | name: Swan Lake Tennis Complex | courts: 8 | outdoor | access: public | cost: 3 | website: www.cityofclarksville.com/facilities/facility/details/sw
+19. https://www.pickleballcourts.cc/courts/tn/dayton/dayton-tn-pickleball-dayton-tn | name: Dayton Tn Pickleball | courts: 6 | outdoor | access: public | cost: 0 | website: none
+20. https://www.pickleballcourts.cc/courts/tn/hendersonville-/pickleball-kingdom-hendersonville-tn | name: Pickleball Kingdom | courts: 12 | indoor | access: public | cost: check Pickleball Kingdom app | website: none
+21. https://www.pickleballcourts.cc/courts/tn/knoxville/the-pickleball-playground-knoxville-tn | name: The Pickleball Playground | courts: 23 | both | access: private | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/tn/louisville/pickleville-tn-louisville-tn | name: Pickleville TN | courts: 14 | both | access: none | cost: Membership/Visitors Fee | website: none
+23. https://www.pickleballcourts.cc/courts/tn/murfreesboro/apex-pickleball-murfreesboro-tn | name: Apex Pickleball | courts: 11 | outdoor | access: public | cost: 15 | website: apexpickleballtn.com/
+24. https://www.pickleballcourts.cc/courts/tn/murfreesboro/patterson-pickleball-courts-murfreesboro-tn | name: Patterson Pickleball Courts | courts: 8 | none | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/tn/nashville/pickleball-kingdom-nashville-tn | name: Pickleball Kingdom | courts: 14 | indoor | access: private | cost: 15-20 for Drop ins | website: none
+26. https://www.pickleballcourts.cc/courts/tx/amarillo/westover-village-park-amarillo-tx | name: Westover Village Park | courts: 2 | outdoor | access: public | cost: $10 one time fee to get access code for nets locked up at courts, or you can bring your ow | website: none
+27. https://www.pickleballcourts.cc/courts/tx/austin/austin-pickle-ranch-1271658860 | name: Austin Pickle Ranch | courts: none | outdoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/tx/austin/austin-pickle-ranch-braker-austin-tx | name: Austin Pickle Ranch - Braker | courts: 16 | indoor | access: public | cost: Veries - check website | website: austinpickleranch.com
+29. https://www.pickleballcourts.cc/courts/tx/austin/austin-pickle-ranch-braker-lane-232852 | name: Austin Pickle Ranch (Braker Lane) | courts: 16 | indoor | access: public | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/tx/bee-cave/bee-cave-pickleball | name: Bee Cave Pickleball | courts: 8 | outdoor | access: public | cost: Free | website: hillcountryindoor.com/
+31. https://www.pickleballcourts.cc/courts/tx/corsicana/taylorosa-ranch-corsicana-tx | name: Taylorosa Ranch | courts: 5 | both | access: private | cost: Free (will accept donations in the form of balls and water) | website: www.navarropb.net
+32. https://www.pickleballcourts.cc/courts/tx/cypress/fts-pickleball-12067199343 | name: FTS Pickleball | courts: none | outdoor | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/tx/cypress/pickle-point-cypress-1340044224 | name: Pickle Point Cypress | courts: none | outdoor | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/tx/dallas/the-grove-pickleball-dallas-tx | name: The Grove Pickleball | courts: 2 | indoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/tx/dallas/the-grove-pickleball-design-district-249916 | name: The Grove Pickleball - Design District | courts: 8 | indoor | access: public | cost: none | website: none

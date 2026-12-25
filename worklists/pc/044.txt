@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/nj/beach-haven/beach-haven-beach-haven-nj
-2. https://www.pickleballcourts.cc/courts/nj/hillsborough/iron-peak-sports-events-hillsborough-nj
-3. https://www.pickleballcourts.cc/courts/nj/jersey-city/kotofit-jersey-city-nj
-4. https://www.pickleballcourts.cc/courts/nj/long-beach-township/lbi-township-bldg-brandt-beach-lbi-long-beach-township-nj
-5. https://www.pickleballcourts.cc/courts/nj/margate/margate-municipal-building-margate-nj
-6. https://www.pickleballcourts.cc/courts/nj/moorestown/moorestown-recreation-moorestown-nj
-7. https://www.pickleballcourts.cc/courts/nv/las-vegas/city-of-las-vegas-mirabella-community-cntr-las-vegas-nv
-8. https://www.pickleballcourts.cc/courts/nv/las-vegas/lone-mountain-las-vegas-nv
-9. https://www.pickleballcourts.cc/courts/nv/las-vegas/roger-bryan-es-las-vegas-nv
-10. https://www.pickleballcourts.cc/courts/nv/mesquite/mesquite-sun-city-anthem-mesquite-nv
-11. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/ardiente-north-las-vegas-nv
-12. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/sierra-vista-hs-north-las-vegas-nv
-13. https://www.pickleballcourts.cc/courts/ny/buffalo/first-baptist-west-seneca-buffalo-ny
-14. https://www.pickleballcourts.cc/courts/ny/montauk/montauk-playhouse-montauk-ny
-15. https://www.pickleballcourts.cc/courts/ny/moravia/empire-haven-moravia-ny
-16. https://www.pickleballcourts.cc/courts/oh/cambridge-/the-salvation-army-cambridge-oh
-17. https://www.pickleballcourts.cc/courts/oh/cleveland/salvation-army-cleveland-oh
-18. https://www.pickleballcourts.cc/courts/oh/columbus/scarborough-east-columbus-oh
-19. https://www.pickleballcourts.cc/courts/oh/huber-heights/y-at-the-heights-huber-heights-oh
-20. https://www.pickleballcourts.cc/courts/oh/lakewood/studio-west-117-lakewood-oh
-21. https://www.pickleballcourts.cc/courts/oh/louisville-/marlboro-chapel-louisville-oh
-22. https://www.pickleballcourts.cc/courts/oh/toledo/the-pinewood-tabernacle-toledo-toledo-oh
-23. https://www.pickleballcourts.cc/courts/ok/shawnee/shawnee-municipal-auditorium-shawnee-ok
-24. https://www.pickleballcourts.cc/courts/ok/tulsa/asbury-united-methodist-tulsa-ok
-25. https://www.pickleballcourts.cc/courts/on/cambridge/langs-cambridge
-26. https://www.pickleballcourts.cc/courts/on/toronto/leaside-fairgrounds-25645420
-27. https://www.pickleballcourts.cc/courts/or/dallas/city-of-dallas-oregon-dallas-or
-28. https://www.pickleballcourts.cc/courts/or/eugene/echo-hollow-eugene-or
-29. https://www.pickleballcourts.cc/courts/or/eugene/kidsports-eugene-or
-30. https://www.pickleballcourts.cc/courts/or/hillsboro/hidden-creek-west-hillsboro-or
-31. https://www.pickleballcourts.cc/courts/or/north-bend/mcpherson-north-bend-or
-32. https://www.pickleballcourts.cc/courts/or/portland-/sellwood-community-house-portland-or
-33. https://www.pickleballcourts.cc/courts/pa/exton/the-picklr-6225744429
-34. https://www.pickleballcourts.cc/courts/pa/fayetteville-/penn-national-community-fayetteville-pa
-35. https://www.pickleballcourts.cc/courts/pa/lititz/elizabeth-township-lancaster-co-lititz-pa
+1. https://www.pickleballcourts.cc/courts/nj/beach-haven/beach-haven-beach-haven-nj | name: Beach Haven | courts: 6 | outdoor | access: public | cost: Beach Haven Will Issue A Season Pass ($60) A Daily Drop In Fee Of $3.00 | website: none
+2. https://www.pickleballcourts.cc/courts/nj/hillsborough/iron-peak-sports-events-hillsborough-nj | name: Iron Peak Sports & Events | courts: 4 | indoor | access: none | cost: Comment | website: ironpeakse.com/pickleball-at-iron-peak/
+3. https://www.pickleballcourts.cc/courts/nj/jersey-city/kotofit-jersey-city-nj | name: Kotofit | courts: 2 | indoor | access: private | cost: Starting 8/hr per person | website: none
+4. https://www.pickleballcourts.cc/courts/nj/long-beach-township/lbi-township-bldg-brandt-beach-lbi-long-beach-township-nj | name: LBI Township Bldg, Brandt Beach, LBI | courts: 3 | outdoor | access: public | cost: Free to residents, beach badge required | website: none
+5. https://www.pickleballcourts.cc/courts/nj/margate/margate-municipal-building-margate-nj | name: Margate Municipal Building | courts: 3 | both | access: public | cost: 50.00 Annual Or $5.00/day | website: none
+6. https://www.pickleballcourts.cc/courts/nj/moorestown/moorestown-recreation-moorestown-nj | name: Moorestown Recreation | courts: 2 | indoor | access: public | cost: Moorestown Residents $20.00 For 8 Weeks. $40.00 Non Residents Additional Cost To Add Frida | website: none
+7. https://www.pickleballcourts.cc/courts/nv/las-vegas/city-of-las-vegas-mirabella-community-cntr-las-vegas-nv | name: City Of Las Vegas Mirabella Community Cntr | courts: 3 | indoor | access: public | cost: none | website: www.lasvegasnevada.gov/Residents/Parks-Facilities/Mirabelli-Community-Center
+8. https://www.pickleballcourts.cc/courts/nv/las-vegas/lone-mountain-las-vegas-nv | name: Lone Mountain | courts: 4 | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/nv/las-vegas/roger-bryan-es-las-vegas-nv | name: Roger Bryan ES | courts: none | none | access: none | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/nv/mesquite/mesquite-sun-city-anthem-mesquite-nv | name: Mesquite Sun City Anthem | courts: 22 | outdoor | access: public | cost: $5. Must be checked in by resident | website: none
+11. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/ardiente-north-las-vegas-nv | name: Ardiente | courts: 2 | outdoor | access: private | cost: Must Be A Resident, Or Invited By A Resident. | website: myardientelife.com/
+12. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/sierra-vista-hs-north-las-vegas-nv | name: Sierra Vista HS | courts: none | none | access: private | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/ny/buffalo/first-baptist-west-seneca-buffalo-ny | name: First Baptist West Seneca | courts: 4 | indoor | access: public | cost: 0 | website: www.BuffaloPickleball.com
+14. https://www.pickleballcourts.cc/courts/ny/montauk/montauk-playhouse-montauk-ny | name: Montauk Playhouse | courts: 3 | indoor | access: public | cost: Free | website: none
+15. https://www.pickleballcourts.cc/courts/ny/moravia/empire-haven-moravia-ny | name: Empire Haven | courts: 3 | outdoor | access: private | cost: none | website: empirehaven.homestead.com/
+16. https://www.pickleballcourts.cc/courts/oh/cambridge-/the-salvation-army-cambridge-oh | name: The Salvation Army | courts: 1 | indoor | access: private | cost: Donation- lessons are available too | website: none
+17. https://www.pickleballcourts.cc/courts/oh/cleveland/salvation-army-cleveland-oh | name: Salvation Army | courts: 2 | none | access: public | cost: None | website: none
+18. https://www.pickleballcourts.cc/courts/oh/columbus/scarborough-east-columbus-oh | name: Scarborough East | courts: 20 | both | access: public | cost: Club Members $5.00; Non Members $6 | website: none
+19. https://www.pickleballcourts.cc/courts/oh/huber-heights/y-at-the-heights-huber-heights-oh | name: Y At The Heights | courts: 3 | indoor | access: none | cost: Ymca Member, Silver Sneaker Or Silver And Fit | website: www.ymcaonline.org/
+20. https://www.pickleballcourts.cc/courts/oh/lakewood/studio-west-117-lakewood-oh | name: Studio West 117 | courts: 3 | none | access: public | cost: See Comments Below | website: studiowest117.com/
+21. https://www.pickleballcourts.cc/courts/oh/louisville-/marlboro-chapel-louisville-oh | name: Marlboro Chapel | courts: 3 | indoor | access: public | cost: donations accepted | website: none
+22. https://www.pickleballcourts.cc/courts/oh/toledo/the-pinewood-tabernacle-toledo-toledo-oh | name: The Pinewood Tabernacle Toledo | courts: 1 | outdoor | access: public | cost: None | website: none
+23. https://www.pickleballcourts.cc/courts/ok/shawnee/shawnee-municipal-auditorium-shawnee-ok | name: Shawnee Municipal Auditorium | courts: 3 | indoor | access: public | cost: $3-$4 | website: www.shawneeok.org/government/departments/parks/recreation
+24. https://www.pickleballcourts.cc/courts/ok/tulsa/asbury-united-methodist-tulsa-ok | name: Asbury United Methodist | courts: 2 | indoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/on/cambridge/langs-cambridge | name: Langs | courts: none | none | access: none | cost: $2.15 | website: none
+26. https://www.pickleballcourts.cc/courts/on/toronto/leaside-fairgrounds-25645420 | name: Leaside Fairgrounds | courts: none | outdoor | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/or/dallas/city-of-dallas-oregon-dallas-or | name: City Of Dallas, Oregon | courts: 4 | outdoor | access: public | cost: Club dues are $20 a year. A Dues/donation box with envelope to give your information is se | website: none
+28. https://www.pickleballcourts.cc/courts/or/eugene/echo-hollow-eugene-or | name: Echo Hollow | courts: 4 | outdoor | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/or/eugene/kidsports-eugene-or | name: Kidsports | courts: 3 | none | access: public | cost: $32 per court for 1.5 hour Sessions. One person reserves and pays for the court | website: kidsports.org/pickle-ball/
+30. https://www.pickleballcourts.cc/courts/or/hillsboro/hidden-creek-west-hillsboro-or | name: Hidden Creek West | courts: 6 | outdoor | access: public | cost: Free | website: none
+31. https://www.pickleballcourts.cc/courts/or/north-bend/mcpherson-north-bend-or | name: McPherson | courts: 2 | outdoor | access: public | cost: no fee | website: none
+32. https://www.pickleballcourts.cc/courts/or/portland-/sellwood-community-house-portland-or | name: Sellwood Community House | courts: 2 | indoor | access: public | cost: $3.50 drop in | website: none
+33. https://www.pickleballcourts.cc/courts/pa/exton/the-picklr-6225744429 | name: The Picklr | courts: none | outdoor | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/pa/fayetteville-/penn-national-community-fayetteville-pa | name: Penn National Community | courts: 2 | outdoor | access: public | cost: $4.00 Drop In Per Person | website: none
+35. https://www.pickleballcourts.cc/courts/pa/lititz/elizabeth-township-lancaster-co-lititz-pa | name: Elizabeth Township, Lancaster Co. | courts: 1 | outdoor | access: public | cost: Free | website: none

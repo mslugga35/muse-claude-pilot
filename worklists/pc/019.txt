@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/tn/memphis/independent-presbyterian-church-memphis-tn
-2. https://www.pickleballcourts.cc/courts/tn/memphis/kroc-center-memphis-tn
-3. https://www.pickleballcourts.cc/courts/tn/memphis/ridgeway-baptist-church-memphis-tn
-4. https://www.pickleballcourts.cc/courts/tn/memphis/st-lukes-s-united-methodist-church-memphis-tn
-5. https://www.pickleballcourts.cc/courts/tx/allen/joe-farmer-recreation-center-allen-tx
-6. https://www.pickleballcourts.cc/courts/tx/amarillo/warford-activity-center-amarillo-tx
-7. https://www.pickleballcourts.cc/courts/tx/arlington/lake-church-lc-lifestyle-cen-arlington-tx
-8. https://www.pickleballcourts.cc/courts/tx/arlington/meadowbrook-rec-center-arlington-tx
-9. https://www.pickleballcourts.cc/courts/tx/arlington/northwest-christian-church-arlington-tx
-10. https://www.pickleballcourts.cc/courts/tx/austin/austin-recreation-center-232851
-11. https://www.pickleballcourts.cc/courts/tx/austin/austin-tennis-and-pickleball-center-at-walnut-creek-sports-park-232851
-12. https://www.pickleballcourts.cc/courts/tx/austin/hancock-recreation-center-232852
-13. https://www.pickleballcourts.cc/courts/tx/austin/northwest-recreation-center-austin-tx
-14. https://www.pickleballcourts.cc/courts/tx/beaumont/health-and-wellness-center-beaumont-tx
-15. https://www.pickleballcourts.cc/courts/tx/carrollton/crosby-recreation-center-carrollton-tx
-16. https://www.pickleballcourts.cc/courts/tx/carrollton/rosemead-recreation-center-carrollton-tx
-17. https://www.pickleballcourts.cc/courts/tx/corpus-christi/first-baptist-church-corpus-christi-tx
-18. https://www.pickleballcourts.cc/courts/tx/dallas/aaron-family-jewish-community-center-of-dallas-249916
-19. https://www.pickleballcourts.cc/courts/tx/dallas/churchill-recreation-center-249916
-20. https://www.pickleballcourts.cc/courts/tx/dallas/ridgewood-belcher-recreation-center-dallas-tx
-21. https://www.pickleballcourts.cc/courts/tx/dallas/walnut-hill-rec-center-dallas-tx
-22. https://www.pickleballcourts.cc/courts/tx/dallas/walnut-hill-recreation-center-dallas-tx
-23. https://www.pickleballcourts.cc/courts/tx/denton/north-lakes-recreation-center-denton-tx
-24. https://www.pickleballcourts.cc/courts/tx/el-paso/chamizal-recreation-center-el-paso-tx
-25. https://www.pickleballcourts.cc/courts/tx/el-paso/galatzan-recreation-center-el-paso-tx
-26. https://www.pickleballcourts.cc/courts/tx/el-paso/nolan-richardson-recreation-center-el-paso-tx
-27. https://www.pickleballcourts.cc/courts/tx/el-paso/veterans-park-recreation-center-el-paso-tx
-28. https://www.pickleballcourts.cc/courts/tx/fort-worth/chisholm-trail-recreation-center-fort-worth-tx
-29. https://www.pickleballcourts.cc/courts/tx/fort-worth/riverside-community-center-fort-worth-tx
-30. https://www.pickleballcourts.cc/courts/tx/fort-worth/southwest-community-center-fort-worth-tx
-31. https://www.pickleballcourts.cc/courts/tx/fort-worth/victory-forest-community-center-fort-worth-tx
-32. https://www.pickleballcourts.cc/courts/tx/frisco/first-baptist-church-of-frisco-frisco-tx
-33. https://www.pickleballcourts.cc/courts/tx/garland/holdford-recreation-center-garland-tx
-34. https://www.pickleballcourts.cc/courts/tx/granbury/pecan-plantation-activity-center-granbury-tx
-35. https://www.pickleballcourts.cc/courts/tx/grand-prairie/charley-taylor-recreation-center-grand-prairie-tx
+1. https://www.pickleballcourts.cc/courts/tn/memphis/independent-presbyterian-church-memphis-tn | name: Independent Presbyterian Church | courts: 4 | indoor | access: public | cost: No charge | website: none
+2. https://www.pickleballcourts.cc/courts/tn/memphis/kroc-center-memphis-tn | name: Kroc Center | courts: 3 | indoor | access: public | cost: $5 Guest Fee | website: none
+3. https://www.pickleballcourts.cc/courts/tn/memphis/ridgeway-baptist-church-memphis-tn | name: Ridgeway Baptist Church | courts: 3 | indoor | access: public | cost: $1 | website: none
+4. https://www.pickleballcourts.cc/courts/tn/memphis/st-lukes-s-united-methodist-church-memphis-tn | name: St Lukes's United Methodist Church | courts: 1 | indoor | access: public | cost: No Fee | website: none
+5. https://www.pickleballcourts.cc/courts/tx/allen/joe-farmer-recreation-center-allen-tx | name: Joe Farmer Recreation Center | courts: 1 | indoor | access: public | cost: Membership or $5 daily rate | website: none
+6. https://www.pickleballcourts.cc/courts/tx/amarillo/warford-activity-center-amarillo-tx | name: Warford Activity Center | courts: 2 | indoor | access: public | cost: $5/visit or $3 for seniors. Monthly/yearly fees available upon request. | website: www.amarilloparks.org/
+7. https://www.pickleballcourts.cc/courts/tx/arlington/lake-church-lc-lifestyle-cen-arlington-tx | name: Lake Church - (lc) Lifestyle Cen | courts: 3 | indoor | access: public | cost: $2+ You will need to Sign A Waiver the first time you play; memberships now avail. $45/6 m | website: www.facebook.com/groups/922384324636148/
+8. https://www.pickleballcourts.cc/courts/tx/arlington/meadowbrook-rec-center-arlington-tx | name: Meadowbrook Rec Center | courts: 2 | indoor | access: public | cost: $2 | website: www.arlingtontx.gov/cms/One.aspx
+9. https://www.pickleballcourts.cc/courts/tx/arlington/northwest-christian-church-arlington-tx | name: Northwest Christian Church | courts: 2 | indoor | access: public | cost: None | website: none
+10. https://www.pickleballcourts.cc/courts/tx/austin/austin-recreation-center-232851 | name: Austin Recreation Center | courts: 3 | indoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/tx/austin/austin-tennis-and-pickleball-center-at-walnut-creek-sports-park-232851 | name: Austin Tennis and Pickleball Center at Walnut Creek Sports Park | courts: 8 | outdoor | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/tx/austin/hancock-recreation-center-232852 | name: Hancock Recreation Center | courts: 2 | outdoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/tx/austin/northwest-recreation-center-austin-tx | name: Northwest Recreation Center | courts: 3 | indoor | access: public | cost: None | website: none
+14. https://www.pickleballcourts.cc/courts/tx/beaumont/health-and-wellness-center-beaumont-tx | name: Health and Wellness Center | courts: 2 | outdoor | access: public | cost: Membership | website: none
+15. https://www.pickleballcourts.cc/courts/tx/carrollton/crosby-recreation-center-carrollton-tx | name: Crosby Recreation Center | courts: 3 | indoor | access: none | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/tx/carrollton/rosemead-recreation-center-carrollton-tx | name: Rosemead Recreation Center | courts: 4 | indoor | access: private | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/tx/corpus-christi/first-baptist-church-corpus-christi-tx | name: First Baptist Church | courts: 3 | indoor | access: public | cost: $2 | website: none
+18. https://www.pickleballcourts.cc/courts/tx/dallas/aaron-family-jewish-community-center-of-dallas-249916 | name: Aaron Family Jewish Community Center of Dallas | courts: 4 | both | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/tx/dallas/churchill-recreation-center-249916 | name: Churchill Recreation Center | courts: 4 | outdoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/tx/dallas/ridgewood-belcher-recreation-center-dallas-tx | name: Ridgewood-Belcher Recreation Center | courts: 6 | both | access: public | cost: INDOOR: $5 Drop-in Fee For Non-members; No Drop-in Fee For Members OUTDOOR: FREE | website: www.dallasparks.org/387/General-Recreation-Information
+21. https://www.pickleballcourts.cc/courts/tx/dallas/walnut-hill-rec-center-dallas-tx | name: Walnut Hill Rec. Center | courts: 5 | indoor | access: public | cost: Depending on age and residence. | website: none
+22. https://www.pickleballcourts.cc/courts/tx/dallas/walnut-hill-recreation-center-dallas-tx | name: Walnut Hill Recreation Center | courts: none | none | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/tx/denton/north-lakes-recreation-center-denton-tx | name: North Lakes Recreation Center | courts: 3 | indoor | access: public | cost: $10/year City Residents, $15/year Non-residents | website: none
+24. https://www.pickleballcourts.cc/courts/tx/el-paso/chamizal-recreation-center-el-paso-tx | name: Chamizal Recreation Center | courts: 6 | both | access: public | cost: free | website: none
+25. https://www.pickleballcourts.cc/courts/tx/el-paso/galatzan-recreation-center-el-paso-tx | name: Galatzan Recreation Center | courts: 3 | indoor | access: public | cost: free | website: none
+26. https://www.pickleballcourts.cc/courts/tx/el-paso/nolan-richardson-recreation-center-el-paso-tx | name: Nolan Richardson Recreation Center | courts: 3 | indoor | access: public | cost: free | website: none
+27. https://www.pickleballcourts.cc/courts/tx/el-paso/veterans-park-recreation-center-el-paso-tx | name: Veterans Park Recreation Center | courts: 3 | both | access: public | cost: free | website: none
+28. https://www.pickleballcourts.cc/courts/tx/fort-worth/chisholm-trail-recreation-center-fort-worth-tx | name: Chisholm Trail Recreation Center | courts: 3 | indoor | access: public | cost: $5 Daily, $15 Annual For Seniors (good At All Ft Worth Rec. Centers) | website: none
+29. https://www.pickleballcourts.cc/courts/tx/fort-worth/riverside-community-center-fort-worth-tx | name: Riverside Community Center | courts: 5 | indoor | access: public | cost: First 3 visits are free, after that $5 per visit; or an annual membership fee of $15 for s | website: none
+30. https://www.pickleballcourts.cc/courts/tx/fort-worth/southwest-community-center-fort-worth-tx | name: Southwest Community Center | courts: 2 | indoor | access: public | cost: First 3 visits are free, after that $5 per visit; or an annual membership fee of $15 for s | website: none
+31. https://www.pickleballcourts.cc/courts/tx/fort-worth/victory-forest-community-center-fort-worth-tx | name: Victory Forest Community Center | courts: 2 | indoor | access: public | cost: $5 drop in fee for non members; Seniors $15 annual membership fee | website: none
+32. https://www.pickleballcourts.cc/courts/tx/frisco/first-baptist-church-of-frisco-frisco-tx | name: First Baptist Church of Frisco | courts: 3 | indoor | access: public | cost: $20/year | website: www.firstbaptistfrisco.org/
+33. https://www.pickleballcourts.cc/courts/tx/garland/holdford-recreation-center-garland-tx | name: Holdford Recreation Center | courts: 2 | outdoor | access: public | cost:  | website: www.garlandparks.com/Facilities/Facility/Details/Holford
+34. https://www.pickleballcourts.cc/courts/tx/granbury/pecan-plantation-activity-center-granbury-tx | name: Pecan Plantation Activity Center | courts: 4 | both | access: private | cost: $3.00 Guest Fee, Tell Them At The Gate You Are Playing Pb | website: none
+35. https://www.pickleballcourts.cc/courts/tx/grand-prairie/charley-taylor-recreation-center-grand-prairie-tx | name: Charley Taylor Recreation Center | courts: 2 | indoor | access: public | cost: $4 day pass or membership. Membership valid at Tony Shotwell Life Center, Charley Taylor R | website: grandfungp.com/charley-taylor/

@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/ri/providence/dwares-jcc-providence-ri
-2. https://www.pickleballcourts.cc/courts/sc/daniel-island/family-circle-tennis-center-daniel-island-sc
-3. https://www.pickleballcourts.cc/courts/sc/fort-mill/fort-mill-branch-ymca-fort-mill-sc
-4. https://www.pickleballcourts.cc/courts/sc/hilton-head-island/south-beach-racquet-club-hilton-head-island-sc
-5. https://www.pickleballcourts.cc/courts/sc/lancaster/indian-land-ymca-lancaster-sc
-6. https://www.pickleballcourts.cc/courts/sc/north-augusta/hammond-hill-suburban-club-north-augusta-sc
-7. https://www.pickleballcourts.cc/courts/sc/pawleys-island/litchfield-racquet-and-paddle-pawleys-island-sc
-8. https://www.pickleballcourts.cc/courts/sc/salem/keowee-key-golf-and-country-club-salem-sc
-9. https://www.pickleballcourts.cc/courts/sc/summerville-/four-seasons-pickleball-club-summerville-sc
-10. https://www.pickleballcourts.cc/courts/sc/sumter/palmetto-tennis-center-sumter-sc
-11. https://www.pickleballcourts.cc/courts/sd/aberdeen/aberdeen-ymca-aberdeen-sd
-12. https://www.pickleballcourts.cc/courts/th/phuket-/pickleball-phuket-club-phuket
-13. https://www.pickleballcourts.cc/courts/tn/arlington/arlington-fitness-arlington-tn
-14. https://www.pickleballcourts.cc/courts/tn/chattanooga/downtown-ymca-chattanooga-tn
-15. https://www.pickleballcourts.cc/courts/tn/clarksville/acme-athletics-clarksville-tn
-16. https://www.pickleballcourts.cc/courts/tn/knoxville/west-side-family-ymca-knoxville-tn
-17. https://www.pickleballcourts.cc/courts/tn/nashville/centennial-sportsplex
-18. https://www.pickleballcourts.cc/courts/tn/nashville/centennial-sportsplex-tennis-facility-nashville-tn
-19. https://www.pickleballcourts.cc/courts/tn/nashville/gordon-jcc-nashville-tn
-20. https://www.pickleballcourts.cc/courts/tn/nashville/lipscomb-university-racquet-club-nashville-tn
-21. https://www.pickleballcourts.cc/courts/tw/pingtung-city/pingtung-city-sports-center-pingtung-city
-22. https://www.pickleballcourts.cc/courts/tx/abilene/ymca-of-abilene-abilene-tx
-23. https://www.pickleballcourts.cc/courts/tx/allen/life-time-athletic-allen-tx
-24. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-country-club-amarillo-tx
-25. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-national-tennis-center-amarillo-tx
+1. https://www.pickleballcourts.cc/courts/ri/providence/dwares-jcc-providence-ri | name: Dwares JCC | courts: 5 | both | access: public | cost: $5-$10 per visit | website: none
+2. https://www.pickleballcourts.cc/courts/sc/daniel-island/family-circle-tennis-center-daniel-island-sc | name: Family Circle Tennis Center | courts: 4 | outdoor | access: private | cost: $100/1yr membership. | website: www.familycircletenniscenter.com
+3. https://www.pickleballcourts.cc/courts/sc/fort-mill/fort-mill-branch-ymca-fort-mill-sc | name: Fort Mill Branch Ymca | courts: 4 | indoor | access: none | cost: Free To Y Members From Sc. Nc, Va | website: none
+4. https://www.pickleballcourts.cc/courts/sc/hilton-head-island/south-beach-racquet-club-hilton-head-island-sc | name: South Beach Racquet Club | courts: 40 | outdoor | access: public | cost: $20/hour | website: southbeachpickleballclub.com/
+5. https://www.pickleballcourts.cc/courts/sc/lancaster/indian-land-ymca-lancaster-sc | name: Indian Land YMCA | courts: 4 | indoor | access: none | cost: See website | website: none
+6. https://www.pickleballcourts.cc/courts/sc/north-augusta/hammond-hill-suburban-club-north-augusta-sc | name: Hammond Hill Suburban Club | courts: 4 | outdoor | access: private | cost: $5 | website: none
+7. https://www.pickleballcourts.cc/courts/sc/pawleys-island/litchfield-racquet-and-paddle-pawleys-island-sc | name: Litchfield Racquet and Paddle | courts: 7 | none | access: public | cost: varies (see website or CourtReserve.com) | website: none
+8. https://www.pickleballcourts.cc/courts/sc/salem/keowee-key-golf-and-country-club-salem-sc | name: Keowee Key Golf And Country Club | courts: 4 | outdoor | access: private | cost: $15 for guests of members. | website: www.keoweekeypickleball.org
+9. https://www.pickleballcourts.cc/courts/sc/summerville-/four-seasons-pickleball-club-summerville-sc | name: Four Seasons Pickleball Club | courts: 4 | outdoor | access: private | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/sc/sumter/palmetto-tennis-center-sumter-sc | name: Palmetto Tennis Center | courts: 4 | outdoor | access: public | cost: Free | website: www.sumtersc.gov/tennis
+11. https://www.pickleballcourts.cc/courts/sd/aberdeen/aberdeen-ymca-aberdeen-sd | name: Aberdeen Ymca | courts: 3 | indoor | access: none | cost: Y Membership Or $8 For A Day Pass | website: none
+12. https://www.pickleballcourts.cc/courts/th/phuket-/pickleball-phuket-club-phuket | name: Pickleball Phuket Club | courts: 4 | outdoor | access: public | cost: none | website: pickleballphuket.com/
+13. https://www.pickleballcourts.cc/courts/tn/arlington/arlington-fitness-arlington-tn | name: Arlington Fitness | courts: 2 | indoor | access: public | cost: 5$ | website: none
+14. https://www.pickleballcourts.cc/courts/tn/chattanooga/downtown-ymca-chattanooga-tn | name: Downtown YMCA | courts: 2 | indoor | access: none | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/tn/clarksville/acme-athletics-clarksville-tn | name: Acme Athletics | courts: 9 | indoor | access: public | cost: 1st visit drop in fee of $5, afterwards $15 per visit. Month to month or annual contracts  | website: www.acmeathleticstn.com/
+16. https://www.pickleballcourts.cc/courts/tn/knoxville/west-side-family-ymca-knoxville-tn | name: West Side Family Ymca | courts: 1 | indoor | access: public | cost: Members Free. Guest Fee $15 Or $6 With A Member. | website: none
+17. https://www.pickleballcourts.cc/courts/tn/nashville/centennial-sportsplex | name: Centennial Sportsplex | courts: 4 | indoor | access: public | cost: none | website: www.nashville.gov/departments/parks/centennial-sportsplex/ice-skating/public-skati
+18. https://www.pickleballcourts.cc/courts/tn/nashville/centennial-sportsplex-tennis-facility-nashville-tn | name: Centennial Sportsplex - Tennis Facility | courts: 8 | both | access: private | cost: $5/court per hour | website: none
+19. https://www.pickleballcourts.cc/courts/tn/nashville/gordon-jcc-nashville-tn | name: Gordon JCC | courts: 5 | both | access: public | cost: Free for members $5 for non-members | website: www.nashvillejcc.org
+20. https://www.pickleballcourts.cc/courts/tn/nashville/lipscomb-university-racquet-club-nashville-tn | name: Lipscomb University Racquet Club | courts: 3 | both | access: private | cost: $7 per session | website: none
+21. https://www.pickleballcourts.cc/courts/tw/pingtung-city/pingtung-city-sports-center-pingtung-city | name: Pingtung City Sports Center | courts: 2 | outdoor | access: public | cost: Depends on among people | website: www.facebook.com/PingtungPickleball/
+22. https://www.pickleballcourts.cc/courts/tx/abilene/ymca-of-abilene-abilene-tx | name: YMCA of Abilene | courts: 2 | none | access: none | cost: $10 Drop In or Membership | website: www.abileneymca.org/
+23. https://www.pickleballcourts.cc/courts/tx/allen/life-time-athletic-allen-tx | name: Life Time Athletic | courts: 6 | none | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-country-club-amarillo-tx | name: Amarillo Country Club | courts: 8 | none | access: private | cost: membership fees vary, call for information. Members play free, with sponsor is $25 | website: theamarillocountryclub.com
+25. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-national-tennis-center-amarillo-tx | name: Amarillo National Tennis Center | courts: 9 | outdoor | access: public | cost: $2 to $3.50 depending upon age, time, and day of week. Can also join yearly for about $150 | website: none

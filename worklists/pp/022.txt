@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/oh/seven-hills-/meijer-park-formally-valleywood-park-seven-hills-oh
-2. https://www.pickleballcourts.cc/courts/oh/willowick/manry-park-willowick-oh
-3. https://www.pickleballcourts.cc/courts/oh/wilmington/thousand-trails-campground-wilmington-oh
-4. https://www.pickleballcourts.cc/courts/ok/boise-city/city-park-boise-city-ok
-5. https://www.pickleballcourts.cc/courts/ok/broken-arrow/haikey-creek-park-broken-arrow-ok
-6. https://www.pickleballcourts.cc/courts/ok/broken-arrow/nienhuis-park-broken-arrow-ok
-7. https://www.pickleballcourts.cc/courts/ok/broken-arrow/vandever-park-broken-arrow-ok
-8. https://www.pickleballcourts.cc/courts/ok/norman/12th-ave-outdoor-courts-norman-ok
-9. https://www.pickleballcourts.cc/courts/ok/tulsa/chandler-park-tulsa-ok
-10. https://www.pickleballcourts.cc/courts/ok/tulsa/holiday-hills-park-tulsa-ok
-11. https://www.pickleballcourts.cc/courts/on/kingston/henderson-blvd-outdoor-courts-kingston
-12. https://www.pickleballcourts.cc/courts/on/midland%2C-on/tiffin-park-midland-on
-13. https://www.pickleballcourts.cc/courts/or/bend/summit-park-bend-or
-14. https://www.pickleballcourts.cc/courts/or/eugene/river-road-park-and-rec-eugene-or
-15. https://www.pickleballcourts.cc/courts/or/portland/pier-park-courts-portland-or
-16. https://www.pickleballcourts.cc/courts/or/salem-/orchard-heights-park-salem-or
-17. https://www.pickleballcourts.cc/courts/or/salem/hoover-park-salem-or
-18. https://www.pickleballcourts.cc/courts/or/tigard/summer-lake-park-tigard-or
-19. https://www.pickleballcourts.cc/courts/pa/-pittsburgh/schenley-park-pittsburgh-pa
-20. https://www.pickleballcourts.cc/courts/pa/-willow-grove/crestmont-park-willow-grove-pa
-21. https://www.pickleballcourts.cc/courts/pa/lancaster/overlook-outdoor-courts-lancaster-pa
-22. https://www.pickleballcourts.cc/courts/pa/lancaster/skyline-park-lancaster-pa
-23. https://www.pickleballcourts.cc/courts/pa/lancaster/stauffer-park-lancaster-pa
-24. https://www.pickleballcourts.cc/courts/pa/philadelphia/junod-playground-philadelphia-pa
-25. https://www.pickleballcourts.cc/courts/pa/pittsburgh-/snyder-park-pittsburgh-pa
-26. https://www.pickleballcourts.cc/courts/pa/pittsburgh/moore-park-pittsburgh-pa
-27. https://www.pickleballcourts.cc/courts/sc/charleston/lenevar-park-charleston-sc
-28. https://www.pickleballcourts.cc/courts/sc/charleston/mary-utsey-playground-aka-orange-grove-playground-charleston-sc
-29. https://www.pickleballcourts.cc/courts/sc/charleston/northwoods-park-charleston-sc
-30. https://www.pickleballcourts.cc/courts/sc/charleston/st-andrews-parks-and-playground-charleston-sc
-31. https://www.pickleballcourts.cc/courts/sc/charleston/thomas-johnson-park-charleston-sc
-32. https://www.pickleballcourts.cc/courts/sc/lake-wylie/field-day-park-lake-wylie-sc
-33. https://www.pickleballcourts.cc/courts/tn/caryville/cove-lake-state-park-caryville-tn
-34. https://www.pickleballcourts.cc/courts/tn/cleveland/bradley-county-recreational-park-cleveland-tn
-35. https://www.pickleballcourts.cc/courts/tn/knoxville/island-home-park-knoxville-tn
+1. https://www.pickleballcourts.cc/courts/oh/seven-hills-/meijer-park-formally-valleywood-park-seven-hills-oh | name: Meijer Park (formally Valleywood Park) | courts: 2 | none | access: public | cost: Free | website: www.sevenhillsohio.org/city-parks
+2. https://www.pickleballcourts.cc/courts/oh/willowick/manry-park-willowick-oh | name: Manry Park | courts: 2 | none | access: public | cost: 0 | website: www.cityofwillowick.com/parksrec
+3. https://www.pickleballcourts.cc/courts/oh/wilmington/thousand-trails-campground-wilmington-oh | name: Thousand Trails Campground | courts: 1 | outdoor | access: none | cost: Campground Fees | website: none
+4. https://www.pickleballcourts.cc/courts/ok/boise-city/city-park-boise-city-ok | name: City Park | courts: 1 | none | access: public | cost: None | website: none
+5. https://www.pickleballcourts.cc/courts/ok/broken-arrow/haikey-creek-park-broken-arrow-ok | name: Haikey Creek Park | courts: 6 | outdoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/ok/broken-arrow/nienhuis-park-broken-arrow-ok | name: Nienhuis Park | courts: 4 | both | access: public | cost: Free | website: m.facebook.com/nienhuispark
+7. https://www.pickleballcourts.cc/courts/ok/broken-arrow/vandever-park-broken-arrow-ok | name: Vandever Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+8. https://www.pickleballcourts.cc/courts/ok/norman/12th-ave-outdoor-courts-norman-ok | name: 12th Ave Outdoor Courts | courts: 6 | none | access: public | cost: None | website: none
+9. https://www.pickleballcourts.cc/courts/ok/tulsa/chandler-park-tulsa-ok | name: Chandler Park | courts: 3 | indoor | access: public | cost: $1/person | website: none
+10. https://www.pickleballcourts.cc/courts/ok/tulsa/holiday-hills-park-tulsa-ok | name: Holiday Hills Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+11. https://www.pickleballcourts.cc/courts/on/kingston/henderson-blvd-outdoor-courts-kingston | name: Henderson Blvd Outdoor Courts | courts: none | none | access: none | cost: Free Send Email | website: none
+12. https://www.pickleballcourts.cc/courts/on/midland%2C-on/tiffin-park-midland-on | name: Tiffin Park | courts: 4 | outdoor | access: public | cost: Free to play, group bookings available at a fee | website: www.midlandareapickleballclub.ca
+13. https://www.pickleballcourts.cc/courts/or/bend/summit-park-bend-or | name: Summit Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+14. https://www.pickleballcourts.cc/courts/or/eugene/river-road-park-and-rec-eugene-or | name: River Road Park And Rec | courts: none | none | access: public | cost: none | website: www.rrpark.org/a_adult/fitness2.htm
+15. https://www.pickleballcourts.cc/courts/or/portland/pier-park-courts-portland-or | name: Pier Park Courts | courts: 4 | outdoor | access: public | cost: Free | website: none
+16. https://www.pickleballcourts.cc/courts/or/salem-/orchard-heights-park-salem-or | name: Orchard Heights Park | courts: 1 | outdoor | access: none | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/or/salem/hoover-park-salem-or | name: Hoover Park | courts: 2 | outdoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/or/tigard/summer-lake-park-tigard-or | name: Summer Lake Park | courts: 6 | outdoor | access: public | cost: no | website: tigard-or.gov/community/summerlake_park.php
+19. https://www.pickleballcourts.cc/courts/pa/-pittsburgh/schenley-park-pittsburgh-pa | name: Schenley Park | courts: 4 | outdoor | access: public | cost: Free | website: pittsburghpa.gov/citiparks/pickleball
+20. https://www.pickleballcourts.cc/courts/pa/-willow-grove/crestmont-park-willow-grove-pa | name: Crestmont Park | courts: 2 | outdoor | access: public | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/pa/lancaster/overlook-outdoor-courts-lancaster-pa | name: Overlook Outdoor Courts | courts: 8 | outdoor | access: public | cost: free | website: none
+22. https://www.pickleballcourts.cc/courts/pa/lancaster/skyline-park-lancaster-pa | name: Skyline Park | courts: 3 | outdoor | access: public | cost: Free. Four Courts Lined, Nets Not Provided. Nets Available For Rent $8/day At Stauffer Man | website: none
+23. https://www.pickleballcourts.cc/courts/pa/lancaster/stauffer-park-lancaster-pa | name: Stauffer Park | courts: 2 | outdoor | access: none | cost: Free. | website: none
+24. https://www.pickleballcourts.cc/courts/pa/philadelphia/junod-playground-philadelphia-pa | name: Junod Playground | courts: 2 | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/pa/pittsburgh-/snyder-park-pittsburgh-pa | name: Snyder Park | courts: 2 | none | access: public | cost: Free | website: none
+26. https://www.pickleballcourts.cc/courts/pa/pittsburgh/moore-park-pittsburgh-pa | name: Moore Park | courts: 2 | none | access: public | cost: none | website: pittsburghpa.gov/citiparks/pickleball
+27. https://www.pickleballcourts.cc/courts/sc/charleston/lenevar-park-charleston-sc | name: Lenevar Park | courts: 2 | none | access: public | cost: 0 | website: www.charleston-sc.gov/Facilities/Facility/Details/75
+28. https://www.pickleballcourts.cc/courts/sc/charleston/mary-utsey-playground-aka-orange-grove-playground-charleston-sc | name: Mary Utsey Playground aka Orange Grove Playground | courts: 2 | outdoor | access: public | cost: 0 | website: www.charleston-sc.gov/facilities/facility/details/Mary-U
+29. https://www.pickleballcourts.cc/courts/sc/charleston/northwoods-park-charleston-sc | name: Northwoods Park | courts: 3 | none | access: public | cost: 0 | website: none
+30. https://www.pickleballcourts.cc/courts/sc/charleston/st-andrews-parks-and-playground-charleston-sc | name: St. Andrews Parks and Playground | courts: 2 | indoor | access: public | cost: $2.00 per visit | website: none
+31. https://www.pickleballcourts.cc/courts/sc/charleston/thomas-johnson-park-charleston-sc | name: Thomas Johnson park | courts: 4 | outdoor | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/sc/lake-wylie/field-day-park-lake-wylie-sc | name: Field Day Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+33. https://www.pickleballcourts.cc/courts/tn/caryville/cove-lake-state-park-caryville-tn | name: Cove Lake State Park | courts: 3 | outdoor | access: public | cost: Free | website: tnstateparks.com/parks/cove-lake
+34. https://www.pickleballcourts.cc/courts/tn/cleveland/bradley-county-recreational-park-cleveland-tn | name: Bradley County Recreational Park | courts: 4 | none | access: public | cost: no charge | website: none
+35. https://www.pickleballcourts.cc/courts/tn/knoxville/island-home-park-knoxville-tn | name: Island Home Park | courts: 1 | outdoor | access: public | cost: No fee | website: pickleball.knoxvilleathletics.com/

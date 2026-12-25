@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/tampa/ymca-bob-sierra-pickleball
-2. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/tarpon-tennis-club
-3. https://www.pickleballcourts.cc/courts/fl/tavares/golden-triangle-ymca
-4. https://www.pickleballcourts.cc/courts/fl/tequesta-/pickleball-athletics-club-tequesta-fl
-5. https://www.pickleballcourts.cc/courts/fl/the-villages/the-pickleball-club-at-village-park-center-492542
-6. https://www.pickleballcourts.cc/courts/fl/the-villages/the-pickleball-club-at-village-park-center-742451
-7. https://www.pickleballcourts.cc/courts/fl/the-villages/the-pickleball-club-at-village-park-center-815711
-8. https://www.pickleballcourts.cc/courts/fl/titusville/the-great-outdoors-rv-resort
-9. https://www.pickleballcourts.cc/courts/fl/titusville/titusville-ymca
-10. https://www.pickleballcourts.cc/courts/fl/united-states/del-webb-spruce-creek-golf-and-country-club
-11. https://www.pickleballcourts.cc/courts/fl/united-states/four-lakes-golf-club
-12. https://www.pickleballcourts.cc/courts/fl/valparaiso/marion-ruckel-recreational-facility
-13. https://www.pickleballcourts.cc/courts/fl/valrico/campo-family-ymca
-14. https://www.pickleballcourts.cc/courts/fl/venice/bay-indies-resort-community
-15. https://www.pickleballcourts.cc/courts/fl/vero-beach/vero-fitness
-16. https://www.pickleballcourts.cc/courts/fl/wauchula/thousand-trails-naco-peace-river-resort-wauchula-fl
-17. https://www.pickleballcourts.cc/courts/fl/wauchula/thousand-trails-peace-river-rv-and-camping-resort
-18. https://www.pickleballcourts.cc/courts/fl/weirsdale/the-grand-oaks-resort
-19. https://www.pickleballcourts.cc/courts/fl/wellington/village-park-athletics-complex
-20. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/country-walk-club-house
-21. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/windsor-club
-22. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/the-club-at-ibis
-23. https://www.pickleballcourts.cc/courts/fl/weston/bonaventure-town-center-club
-24. https://www.pickleballcourts.cc/courts/fl/weston/midtown-athletic-club
-25. https://www.pickleballcourts.cc/courts/fl/weston/weston-racquet-club
+1. https://www.pickleballcourts.cc/courts/fl/tampa/ymca-bob-sierra-pickleball | name: YMCA Bob Sierra Pickleball | courts: 2 | indoor | access: none | cost: none | website: www.tampaymca.org/
+2. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/tarpon-tennis-club | name: Tarpon Tennis Club | courts: 8 | outdoor | access: none | cost: none | website: www.tarpontennis.com/
+3. https://www.pickleballcourts.cc/courts/fl/tavares/golden-triangle-ymca | name: Golden Triangle YMCA | courts: 3 | indoor | access: none | cost: none | website: ymcacf.org/locations/goldentriangle/
+4. https://www.pickleballcourts.cc/courts/fl/tequesta-/pickleball-athletics-club-tequesta-fl | name: PICKLEBALL ATHLETICS CLUB | courts: 11 | both | access: private | cost: drop in or member fee | website: none
+5. https://www.pickleballcourts.cc/courts/fl/the-villages/the-pickleball-club-at-village-park-center-492542 | name: The Pickleball Club at Village Park Center | courts: 16 | indoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/fl/the-villages/the-pickleball-club-at-village-park-center-742451 | name: The Pickleball Club at Village Park Center | courts: 16 | both | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/fl/the-villages/the-pickleball-club-at-village-park-center-815711 | name: The Pickleball Club at Village Park Center | courts: 16 | indoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/fl/titusville/the-great-outdoors-rv-resort | name: The Great Outdoors RV Resort | courts: 6 | outdoor | access: none | cost: none | website: www.tgoresort.com/
+9. https://www.pickleballcourts.cc/courts/fl/titusville/titusville-ymca | name: Titusville YMCA | courts: 3 | both | access: none | cost: none | website: ymcacf.org/locations/titusville/
+10. https://www.pickleballcourts.cc/courts/fl/united-states/del-webb-spruce-creek-golf-and-country-club | name: Del Webb Spruce Creek Golf And Country Club | courts: 12 | outdoor | access: none | cost: none | website: www.sprucecreekgcc.com/
+11. https://www.pickleballcourts.cc/courts/fl/united-states/four-lakes-golf-club | name: Four Lakes Golf Club | courts: 4 | outdoor | access: none | cost: none | website: fourlakesgolfclub.com/
+12. https://www.pickleballcourts.cc/courts/fl/valparaiso/marion-ruckel-recreational-facility | name: Marion Ruckel Recreational Facility | courts: 3 | outdoor | access: none | cost: none | website: www.valp.org/community/page/marion-ruckel-recreational-facility
+13. https://www.pickleballcourts.cc/courts/fl/valrico/campo-family-ymca | name: Campo Family YMCA | courts: 3 | indoor | access: none | cost: none | website: www.tampaymca.org/locations/campo-family-ymca
+14. https://www.pickleballcourts.cc/courts/fl/venice/bay-indies-resort-community | name: Bay Indies Resort Community | courts: 3 | outdoor | access: none | cost: none | website: mymhcommunity.com/Communities/Florida/BayIndies/
+15. https://www.pickleballcourts.cc/courts/fl/vero-beach/vero-fitness | name: Vero Fitness | courts: 6 | indoor | access: none | cost: none | website: www.verofitness.fit/
+16. https://www.pickleballcourts.cc/courts/fl/wauchula/thousand-trails-naco-peace-river-resort-wauchula-fl | name: Thousand Trails/naco-peace River Resort | courts: 2 | outdoor | access: none | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/fl/wauchula/thousand-trails-peace-river-rv-and-camping-resort | name: Thousand Trails Peace River RV & Camping Resort | courts: 2 | outdoor | access: none | cost: none | website: thousandtrails.com/florida/peace-river-rv-camping-resort/
+18. https://www.pickleballcourts.cc/courts/fl/weirsdale/the-grand-oaks-resort | name: The Grand Oaks Resort | courts: 4 | indoor | access: none | cost: none | website: home.thegrandoaks.com/pickleball
+19. https://www.pickleballcourts.cc/courts/fl/wellington/village-park-athletics-complex | name: Village Park Athletics Complex | courts: 7 | both | access: none | cost: none | website: fl-wellington.civicplus.com/Facilities/Facility/Details/Village-Park-Athletics-Com
+20. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/country-walk-club-house | name: Country Walk Club House | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+21. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/windsor-club | name: Windsor Club | courts: 2 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+22. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/the-club-at-ibis | name: The Club at Ibis | courts: 6 | outdoor | access: none | cost: none | website: www.clubatibis.com/amenities/tennis-overview
+23. https://www.pickleballcourts.cc/courts/fl/weston/bonaventure-town-center-club | name: Bonaventure Town Center Club | courts: 4 | both | access: none | cost: none | website: www.bonaventuretcc.net/
+24. https://www.pickleballcourts.cc/courts/fl/weston/midtown-athletic-club | name: Midtown Athletic Club | courts: 4 | outdoor | access: none | cost: none | website: www.midtown.com/
+25. https://www.pickleballcourts.cc/courts/fl/weston/weston-racquet-club | name: Weston Racquet Club | courts: 4 | outdoor | access: none | cost: none | website: www.westontenniscenter.com/

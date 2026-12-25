@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/bc/richmond/henry-anderson-elementary-school-richmond
-2. https://www.pickleballcourts.cc/courts/ca/concord/private-el-dorado-middle-school-concord-ca
-3. https://www.pickleballcourts.cc/courts/ca/fresno/sunnyside-high-school-fresno-ca
-4. https://www.pickleballcourts.cc/courts/ca/garden-valley/golden-sierra-high-school-tennis-courts-garden-valley-ca
-5. https://www.pickleballcourts.cc/courts/ca/hayward/hass-hayward-adult-school-sunset-hayward-ca
-6. https://www.pickleballcourts.cc/courts/ca/irvine/hicks-canyon-elementary-irvine-ca
-7. https://www.pickleballcourts.cc/courts/ca/los-angeles/fairfax-high-school-los-angeles-ca
-8. https://www.pickleballcourts.cc/courts/ca/menifee/bell-mountain-middle-school-menifee-ca
-9. https://www.pickleballcourts.cc/courts/ca/menifee/callie-kirkpatrick-elementary-school-menifee-ca
-10. https://www.pickleballcourts.cc/courts/ca/menifee/southshore-elementary-school-menifee-ca
-11. https://www.pickleballcourts.cc/courts/ca/pasadena/mckinley-school-k-8-pasadena-ca
-12. https://www.pickleballcourts.cc/courts/ca/sacramento/california-state-university-sacramento-sacramento-ca
-13. https://www.pickleballcourts.cc/courts/ca/san-diego/university-of-san-diego-san-diego-ca
-14. https://www.pickleballcourts.cc/courts/ca/san-jose/evergreen-valley-college-pickleball-courts-san-jose-ca
-15. https://www.pickleballcourts.cc/courts/ca/santa-ana/middle-college-high-school-santa-ana-ca
-16. https://www.pickleballcourts.cc/courts/ca/santa-ana/monroe-elementary-santa-ana-ca
-17. https://www.pickleballcourts.cc/courts/ca/santa-clarita/la-mesa-middle-school-santa-clarita-ca
-18. https://www.pickleballcourts.cc/courts/ca/temecula/chaparral-high-school-temecula-ca
-19. https://www.pickleballcourts.cc/courts/ca/westminster/mcgarvin-intermediate-school-westminster-ca
-20. https://www.pickleballcourts.cc/courts/co/colorado-springs/coronado-high-school-colorado-springs-co
-21. https://www.pickleballcourts.cc/courts/co/frisco/frisco-summit-middle-school-tennis-courts-frisco-co
-22. https://www.pickleballcourts.cc/courts/co/westminser/mandalay-middle-school-westminser-co
-23. https://www.pickleballcourts.cc/courts/ct/bridgeport/central-high-school-bridgeport-ct
-24. https://www.pickleballcourts.cc/courts/ct/bridgeport/great-oaks-charter-school-bridgeport-ct
-25. https://www.pickleballcourts.cc/courts/ct/bridgeport/harding-high-school-bridgeport-ct
-26. https://www.pickleballcourts.cc/courts/ct/manchester/nathan-hale-school-manchester-ct
-27. https://www.pickleballcourts.cc/courts/ct/new-fairfield/consolidated-school-new-fairfield-ct
-28. https://www.pickleballcourts.cc/courts/ct/new-fairfield/new-fairfield-high-school-new-fairfield-ct
-29. https://www.pickleballcourts.cc/courts/ct/norwalk/norwalk-high-school-norwalk-ct
-30. https://www.pickleballcourts.cc/courts/ct/norwalk/roton-middle-school-norwalk-ct
-31. https://www.pickleballcourts.cc/courts/ct/norwalk/rowayton-elementary-school-norwalk-ct
-32. https://www.pickleballcourts.cc/courts/ct/stamford/stillmeadow-elementary-stamford-ct
-33. https://www.pickleballcourts.cc/courts/ct/stamford/strawberry-hill-school-stamford-ct
-34. https://www.pickleballcourts.cc/courts/ct/stamford/westhill-high-school-stamford-ct
-35. https://www.pickleballcourts.cc/courts/ct/west-redding/joel-barlow-high-school-west-redding-ct
+1. https://www.pickleballcourts.cc/courts/bc/richmond/henry-anderson-elementary-school-richmond | name: Henry Anderson Elementary School | courts: 3 | indoor | access: none | cost: none | website: www.richmond.ca/book-folder/index.html
+2. https://www.pickleballcourts.cc/courts/ca/concord/private-el-dorado-middle-school-concord-ca | name: Private -El Dorado Middle School | courts: 2 | none | access: private | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/ca/fresno/sunnyside-high-school-fresno-ca | name: Sunnyside High School | courts: 14 | outdoor | access: public | cost: No fee | website: www.sunnyside.fresnounified.org
+4. https://www.pickleballcourts.cc/courts/ca/garden-valley/golden-sierra-high-school-tennis-courts-garden-valley-ca | name: Golden Sierra High School Tennis Courts | courts: 2 | none | access: public | cost: $2 contribution welcome, not required | website: none
+5. https://www.pickleballcourts.cc/courts/ca/hayward/hass-hayward-adult-school-sunset-hayward-ca | name: HASS (Hayward Adult School Sunset) | courts: 4 | indoor | access: public | cost: $4.00 | website: none
+6. https://www.pickleballcourts.cc/courts/ca/irvine/hicks-canyon-elementary-irvine-ca | name: Hicks Canyon Elementary | courts: none | none | access: none | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/ca/los-angeles/fairfax-high-school-los-angeles-ca | name: Fairfax High School | courts: 16 | both | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/ca/menifee/bell-mountain-middle-school-menifee-ca | name: Bell Mountain Middle School | courts: 1 | none | access: private | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/ca/menifee/callie-kirkpatrick-elementary-school-menifee-ca | name: Callie Kirkpatrick Elementary School | courts: 2 | indoor | access: none | cost: N/A | website: none
+10. https://www.pickleballcourts.cc/courts/ca/menifee/southshore-elementary-school-menifee-ca | name: Southshore Elementary School | courts: 1 | none | access: private | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/ca/pasadena/mckinley-school-k-8-pasadena-ca | name: McKinley School (K-8) | courts: 4 | outdoor | access: public | cost: none | website: mckinley.sgusd.k12.ca.us/
+12. https://www.pickleballcourts.cc/courts/ca/sacramento/california-state-university-sacramento-sacramento-ca | name: California State University, Sacramento | courts: 8 | outdoor | access: private | cost: none | website: www.csus.edu/hr/departments/professional_development_and
+13. https://www.pickleballcourts.cc/courts/ca/san-diego/university-of-san-diego-san-diego-ca | name: University of San Diego | courts: 4 | outdoor | access: none | cost: $5-$250 options: https://www.sandiego.edu/campusrecreation/about/memberships.php | website: www.sandiego.edu/campusrecreation/about/memberships.php
+14. https://www.pickleballcourts.cc/courts/ca/san-jose/evergreen-valley-college-pickleball-courts-san-jose-ca | name: Evergreen Valley College Pickleball Courts | courts: 8 | outdoor | access: public | cost: None | website: none
+15. https://www.pickleballcourts.cc/courts/ca/santa-ana/middle-college-high-school-santa-ana-ca | name: Middle College High School | courts: 8 | none | access: private | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/ca/santa-ana/monroe-elementary-santa-ana-ca | name: Monroe Elementary | courts: 1 | none | access: public | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/ca/santa-clarita/la-mesa-middle-school-santa-clarita-ca | name: La Mesa Middle School | courts: 12 | outdoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/ca/temecula/chaparral-high-school-temecula-ca | name: Chaparral High School | courts: 2 | both | access: private | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/ca/westminster/mcgarvin-intermediate-school-westminster-ca | name: McGarvin Intermediate School | courts: 2 | none | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/co/colorado-springs/coronado-high-school-colorado-springs-co | name: Coronado High School | courts: 17 | both | access: public | cost: 0 | website: www.d11.org/coronado
+21. https://www.pickleballcourts.cc/courts/co/frisco/frisco-summit-middle-school-tennis-courts-frisco-co | name: Frisco, Summit Middle School Tennis Courts | courts: 4 | outdoor | access: public | cost: N/a | website: none
+22. https://www.pickleballcourts.cc/courts/co/westminser/mandalay-middle-school-westminser-co | name: Mandalay Middle School | courts: none | none | access: private | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/ct/bridgeport/central-high-school-bridgeport-ct | name: Central High School | courts: 2 | none | access: public | cost: none | website: www.bridgeportedu.net/Central
+24. https://www.pickleballcourts.cc/courts/ct/bridgeport/great-oaks-charter-school-bridgeport-ct | name: Great Oaks Charter School | courts: 2 | none | access: public | cost: none | website: bridgeport.greatoakscharter.org/
+25. https://www.pickleballcourts.cc/courts/ct/bridgeport/harding-high-school-bridgeport-ct | name: Harding High School | courts: 1 | indoor | access: private | cost: free | website: none
+26. https://www.pickleballcourts.cc/courts/ct/manchester/nathan-hale-school-manchester-ct | name: Nathan Hale School | courts: 3 | indoor | access: public | cost: $10 Per Monthly Session, January Through May, Pre-registration Begins December 8, 2014. | website: none
+27. https://www.pickleballcourts.cc/courts/ct/new-fairfield/consolidated-school-new-fairfield-ct | name: Consolidated School | courts: 2 | none | access: public | cost: none | website: www.newfairfieldschools.org/o/nfhs
+28. https://www.pickleballcourts.cc/courts/ct/new-fairfield/new-fairfield-high-school-new-fairfield-ct | name: New Fairfield High School | courts: 2 | none | access: public | cost: none | website: www.newfairfieldschools.org/o/nfhs
+29. https://www.pickleballcourts.cc/courts/ct/norwalk/norwalk-high-school-norwalk-ct | name: Norwalk High School | courts: none | none | access: public | cost: none | website: nhsbearsden.com/
+30. https://www.pickleballcourts.cc/courts/ct/norwalk/roton-middle-school-norwalk-ct | name: Roton Middle School | courts: 2 | none | access: public | cost: none | website: rms.norwalkps.org/
+31. https://www.pickleballcourts.cc/courts/ct/norwalk/rowayton-elementary-school-norwalk-ct | name: Rowayton Elementary School | courts: none | none | access: none | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/ct/stamford/stillmeadow-elementary-stamford-ct | name: Stillmeadow Elementary | courts: 3 | indoor | access: private | cost: $99/11 weeks | website: www.pickleballbyadam.com
+33. https://www.pickleballcourts.cc/courts/ct/stamford/strawberry-hill-school-stamford-ct | name: Strawberry HIll School | courts: none | none | access: private | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/ct/stamford/westhill-high-school-stamford-ct | name: Westhill High School | courts: 4 | outdoor | access: private | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/ct/west-redding/joel-barlow-high-school-west-redding-ct | name: Joel Barlow High School | courts: 2 | none | access: public | cost: 0 | website: none

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/zephyrhills/zephyr-park
-2. https://www.pickleballcourts.cc/courts/ga/atlanta-/lake-claire-park-atlanta-ga
-3. https://www.pickleballcourts.cc/courts/ga/atlanta/mcclatchey-park-atlanta-ga
-4. https://www.pickleballcourts.cc/courts/ga/atlanta/murphey-candler-park-atlanta-ga
-5. https://www.pickleballcourts.cc/courts/ga/atlanta/peachtree-hills-park-atlanta-ga
-6. https://www.pickleballcourts.cc/courts/ga/atlanta/shady-valley-park-atlanta-ga
-7. https://www.pickleballcourts.cc/courts/ga/atlanta/southside-park-atlanta-ga
-8. https://www.pickleballcourts.cc/courts/ga/cumming/fowler-park-cumming
-9. https://www.pickleballcourts.cc/courts/ga/fayetteville/kiwanis-park-fayetteville-ga
-10. https://www.pickleballcourts.cc/courts/ga/gainesville/platt-park-gainesville-ga
-11. https://www.pickleballcourts.cc/courts/ga/gainesville/roper-park-gainesville-ga
-12. https://www.pickleballcourts.cc/courts/ga/hampton/mcbrayer-park-hampton-georgia-hampton-ga
-13. https://www.pickleballcourts.cc/courts/ga/johns-creek/newtown-park-johns-creek
-14. https://www.pickleballcourts.cc/courts/ga/sandy-springs/hammond-park-sandy-springs-ga
-15. https://www.pickleballcourts.cc/courts/ga/savannah/lake-mayer-community-park-savannah-ga
-16. https://www.pickleballcourts.cc/courts/ga/villa-rica/fairfield-plantation-villa-rica-ga
-17. https://www.pickleballcourts.cc/courts/hi/honolulu%2C-oahu/salt-lake-district-park-honolulu-oahu-hi
-18. https://www.pickleballcourts.cc/courts/hi/honolulu-/kokohead-neighborhood-park-honolulu-hi
-19. https://www.pickleballcourts.cc/courts/hi/honolulu/keehi-lagoon-park-honolulu-hi
-20. https://www.pickleballcourts.cc/courts/hi/honolulu/petrie-community-park-honolulu-hi
-21. https://www.pickleballcourts.cc/courts/hi/honolulu/waialae-iki-community-park-honolulu-hi
-22. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/bever-park-cedar-rapids-ia
-23. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/noelridge-park-cedar-rapids-ia
-24. https://www.pickleballcourts.cc/courts/ia/des-moines/jordan-park-des-moines-ia
-25. https://www.pickleballcourts.cc/courts/ia/des-moines/witmer-park-des-moines-ia
-26. https://www.pickleballcourts.cc/courts/ia/fairfield/heritage-park-fairfield-ia
-27. https://www.pickleballcourts.cc/courts/ia/newton-/aurora-heights-park-newton-ia
-28. https://www.pickleballcourts.cc/courts/ia/north-liberty/penn-meadows-park-north-liberty-ia
-29. https://www.pickleballcourts.cc/courts/ia/vinton-/williams-court-riverside-park-vinton-ia
-30. https://www.pickleballcourts.cc/courts/ia/west-des-moines/holiday-park-west-des-moines-ia
-31. https://www.pickleballcourts.cc/courts/ia/west-des-moines/jaycee-park-west-des-moines-ia
-32. https://www.pickleballcourts.cc/courts/ia/west-des-moines/maple-grove-park-west-des-moines-ia
-33. https://www.pickleballcourts.cc/courts/id/boise/boise-hills-park-boise-id
-34. https://www.pickleballcourts.cc/courts/id/boise/helen-b-lowder-park-boise-id
-35. https://www.pickleballcourts.cc/courts/id/boise/hobble-creek-park-boise-id
+1. https://www.pickleballcourts.cc/courts/fl/zephyrhills/zephyr-park | name: Zephyr Park | courts: 1 | outdoor | access: none | cost: none | website: www.ci.zephyrhills.fl.us/facilities/facility/details/Zephyr-Park-8
+2. https://www.pickleballcourts.cc/courts/ga/atlanta-/lake-claire-park-atlanta-ga | name: Lake Claire park | courts: 3 | outdoor | access: public | cost: no fee. public court | website: none
+3. https://www.pickleballcourts.cc/courts/ga/atlanta/mcclatchey-park-atlanta-ga | name: McClatchey Park | courts: 4 | outdoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/ga/atlanta/murphey-candler-park-atlanta-ga | name: Murphey Candler Park | courts: 4 | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/ga/atlanta/peachtree-hills-park-atlanta-ga | name: Peachtree Hills Park | courts: 12 | outdoor | access: public | cost: 0 | website: none
+6. https://www.pickleballcourts.cc/courts/ga/atlanta/shady-valley-park-atlanta-ga | name: Shady Valley Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+7. https://www.pickleballcourts.cc/courts/ga/atlanta/southside-park-atlanta-ga | name: Southside Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+8. https://www.pickleballcourts.cc/courts/ga/cumming/fowler-park-cumming | name: Fowler Park | courts: 8 | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/ga/fayetteville/kiwanis-park-fayetteville-ga | name: Kiwanis Park | courts: 3 | outdoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/ga/gainesville/platt-park-gainesville-ga | name: Platt Park | courts: 4 | outdoor | access: public | cost: No fee to play | website: none
+11. https://www.pickleballcourts.cc/courts/ga/gainesville/roper-park-gainesville-ga | name: Roper Park | courts: 1 | outdoor | access: public | cost: 0 | website: none
+12. https://www.pickleballcourts.cc/courts/ga/hampton/mcbrayer-park-hampton-georgia-hampton-ga | name: McBrayer Park - Hampton, Georgia | courts: 3 | outdoor | access: public | cost: None | website: none
+13. https://www.pickleballcourts.cc/courts/ga/johns-creek/newtown-park-johns-creek | name: Newtown Park | courts: 6 | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/ga/sandy-springs/hammond-park-sandy-springs-ga | name: Hammond Park | courts: 6 | outdoor | access: public | cost: None | website: none
+15. https://www.pickleballcourts.cc/courts/ga/savannah/lake-mayer-community-park-savannah-ga | name: Lake Mayer Community Park | courts: 6 | outdoor | access: public | cost: Free | website: parks.chathamcounty.org/Parks/Community-Parks/Lake-Mayer
+16. https://www.pickleballcourts.cc/courts/ga/villa-rica/fairfield-plantation-villa-rica-ga | name: Fairfield Plantation | courts: 3 | outdoor | access: private | cost: No fee | website: none
+17. https://www.pickleballcourts.cc/courts/hi/honolulu%2C-oahu/salt-lake-district-park-honolulu-oahu-hi | name: Salt Lake District Park | courts: 1 | none | access: public | cost: None | website: www.alwayspickleball.com
+18. https://www.pickleballcourts.cc/courts/hi/honolulu-/kokohead-neighborhood-park-honolulu-hi | name: Kokohead Neighborhood Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+19. https://www.pickleballcourts.cc/courts/hi/honolulu/keehi-lagoon-park-honolulu-hi | name: Keehi Lagoon Park | courts: 12 | outdoor | access: public | cost: 0 | website: www.honolulu.gov/parks/default/park-locations/182-site-d
+20. https://www.pickleballcourts.cc/courts/hi/honolulu/petrie-community-park-honolulu-hi | name: Petrie Community Park | courts: 3 | outdoor | access: public | cost: free | website: none
+21. https://www.pickleballcourts.cc/courts/hi/honolulu/waialae-iki-community-park-honolulu-hi | name: Waialae Iki Community Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+22. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/bever-park-cedar-rapids-ia | name: Bever Park | courts: 1 | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/ia/cedar-rapids/noelridge-park-cedar-rapids-ia | name: Noelridge Park | courts: 6 | outdoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/ia/des-moines/jordan-park-des-moines-ia | name: Jordan Park | courts: 1 | outdoor | access: public | cost: None | website: none
+25. https://www.pickleballcourts.cc/courts/ia/des-moines/witmer-park-des-moines-ia | name: Witmer Park | courts: 2 | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/ia/fairfield/heritage-park-fairfield-ia | name: Heritage Park | courts: 4 | none | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/ia/newton-/aurora-heights-park-newton-ia | name: Aurora Heights Park | courts: 2 | outdoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/ia/north-liberty/penn-meadows-park-north-liberty-ia | name: Penn Meadows Park | courts: 6 | outdoor | access: public | cost: None | website: none
+29. https://www.pickleballcourts.cc/courts/ia/vinton-/williams-court-riverside-park-vinton-ia | name: Williams Court @ Riverside Park | courts: 7 | both | access: public | cost: No fee for open play. League play fees vary | website: none
+30. https://www.pickleballcourts.cc/courts/ia/west-des-moines/holiday-park-west-des-moines-ia | name: holiday park | courts: 6 | outdoor | access: public | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/ia/west-des-moines/jaycee-park-west-des-moines-ia | name: Jaycee Park | courts: 1 | outdoor | access: public | cost: Free | website: none
+32. https://www.pickleballcourts.cc/courts/ia/west-des-moines/maple-grove-park-west-des-moines-ia | name: Maple Grove Park | courts: 1 | outdoor | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/id/boise/boise-hills-park-boise-id | name: Boise Hills Park | courts: 1 | outdoor | access: none | cost: Free | website: none
+34. https://www.pickleballcourts.cc/courts/id/boise/helen-b-lowder-park-boise-id | name: Helen B. Lowder Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+35. https://www.pickleballcourts.cc/courts/id/boise/hobble-creek-park-boise-id | name: Hobble Creek Park | courts: 12 | outdoor | access: public | cost: Free | website: boisepickleballclub.org

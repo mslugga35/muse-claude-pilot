@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/st.-augustine/world-golf-village
-2. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/bartlett-park-pickleball-courts
-3. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/bartlett-park-st-petersburg-fl
-4. https://www.pickleballcourts.cc/courts/fl/stuart/south-river-condominiums
-5. https://www.pickleballcourts.cc/courts/fl/sun-city-center/kings-point-south-pickleball-courts
-6. https://www.pickleballcourts.cc/courts/fl/tallahassee/the-pickle-pad-and-crave-social-eatery
-7. https://www.pickleballcourts.cc/courts/fl/tampa/progress-village
-8. https://www.pickleballcourts.cc/courts/fl/tampa/tampa-pickleball-crew
-9. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/south-pointe-alexis-hoa
-10. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/tarpon-springs-pickleball-courts
-11. https://www.pickleballcourts.cc/courts/fl/the-villages/clarendon-pickleball-court-742450
-12. https://www.pickleballcourts.cc/courts/fl/the-villages/eisenhower-pickleball-court-492542
-13. https://www.pickleballcourts.cc/courts/fl/the-villages/fish-hawk-pickleball-courts-932717
-14. https://www.pickleballcourts.cc/courts/fl/the-villages/franklin-pickleball-courts-048649
-15. https://www.pickleballcourts.cc/courts/fl/the-villages/lake-miona-pickleball-court-873494
-16. https://www.pickleballcourts.cc/courts/fl/the-villages/manatee-pickleball-court-492542
-17. https://www.pickleballcourts.cc/courts/fl/the-villages/moyer-pickleball-court-048649
-18. https://www.pickleballcourts.cc/courts/fl/the-villages/pimlico-pickleball-court-492542
-19. https://www.pickleballcourts.cc/courts/fl/the-villages/riverbend-pickleball-court-492541
-20. https://www.pickleballcourts.cc/courts/fl/the-villages/saddlebrook-courts-the-villages
-21. https://www.pickleballcourts.cc/courts/fl/the-villages/saddlebrook-pickleball-court-492541
-22. https://www.pickleballcourts.cc/courts/fl/the-villages/seabreeze-pickleball-court-815711
-23. https://www.pickleballcourts.cc/courts/fl/the-villages/sterling-heights-pickleball-court-492541
-24. https://www.pickleballcourts.cc/courts/fl/the-villages/stonecrest-pickleball-courts-815711
-25. https://www.pickleballcourts.cc/courts/fl/the-villages/truman-pickleball-courts-492542
-26. https://www.pickleballcourts.cc/courts/fl/the-villages/veteran-s-memorial-park-pickleball-court-492542
-27. https://www.pickleballcourts.cc/courts/fl/thonotosassa/stonelake-ranch-community
-28. https://www.pickleballcourts.cc/courts/fl/treasure-island/treasure-bay-golf-and-tennis
-29. https://www.pickleballcourts.cc/courts/fl/trinity/pickleball-at-trinity-dog-park
-30. https://www.pickleballcourts.cc/courts/fl/united-states/64th-st-pickle
-31. https://www.pickleballcourts.cc/courts/fl/united-states/pensacola-beach-tennis-courts
-32. https://www.pickleballcourts.cc/courts/fl/venice/bird-bay-village
-33. https://www.pickleballcourts.cc/courts/fl/welaka/firehouse-pickleball-courts
-34. https://www.pickleballcourts.cc/courts/fl/west-melbourne/greenwood-village
-35. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/century-village-west-palm-beach
+1. https://www.pickleballcourts.cc/courts/fl/st.-augustine/world-golf-village | name: World Golf Village | courts: 2 | outdoor | access: none | cost: none | website: www.worldgolfhalloffame.org/
+2. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/bartlett-park-pickleball-courts | name: Bartlett Park Pickleball Courts | courts: 6 | outdoor | access: none | cost: none | website: www.stpeteparksrec.org/bartlettsports/
+3. https://www.pickleballcourts.cc/courts/fl/st.-petersburg/bartlett-park-st-petersburg-fl | name: Bartlett Park | courts: none | outdoor | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/fl/stuart/south-river-condominiums | name: South River Condominiums | courts: 2 | outdoor | access: none | cost: none | website: www.southrivercondo.com/
+5. https://www.pickleballcourts.cc/courts/fl/sun-city-center/kings-point-south-pickleball-courts | name: Kings Point South Pickleball Courts | courts: 4 | outdoor | access: none | cost: none | website: kingspointsuncitycenter.com/
+6. https://www.pickleballcourts.cc/courts/fl/tallahassee/the-pickle-pad-and-crave-social-eatery | name: The Pickle Pad & Crave Social Eatery | courts: 6 | both | access: none | cost: none | website: www.sevenrooms.com/reservations/thepicklepad
+7. https://www.pickleballcourts.cc/courts/fl/tampa/progress-village | name: Progress Village | courts: 4 | outdoor | access: none | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/fl/tampa/tampa-pickleball-crew | name: Tampa Pickleball Crew | courts: 12 | indoor | access: none | cost: none | website: www.tampapickleballcrew.com
+9. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/south-pointe-alexis-hoa | name: South Pointe Alexis HOA | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+10. https://www.pickleballcourts.cc/courts/fl/tarpon-springs/tarpon-springs-pickleball-courts | name: Tarpon Springs pickleball courts | courts: 4 | outdoor | access: none | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/fl/the-villages/clarendon-pickleball-court-742450 | name: Clarendon Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/fl/the-villages/eisenhower-pickleball-court-492542 | name: Eisenhower Pickleball Court | courts: 6 | outdoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/fl/the-villages/fish-hawk-pickleball-courts-932717 | name: Fish Hawk Pickleball Courts | courts: none | outdoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/fl/the-villages/franklin-pickleball-courts-048649 | name: Franklin Pickleball Courts | courts: none | outdoor | access: public | cost: none | website: thevillages.com/whats-new/recreation/franklin-recreation-is-now-open
+15. https://www.pickleballcourts.cc/courts/fl/the-villages/lake-miona-pickleball-court-873494 | name: Lake Miona Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/fl/the-villages/manatee-pickleball-court-492542 | name: Manatee Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/fl/the-villages/moyer-pickleball-court-048649 | name: Moyer Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/fl/the-villages/pimlico-pickleball-court-492542 | name: Pimlico Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/fl/the-villages/riverbend-pickleball-court-492541 | name: Riverbend Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/fl/the-villages/saddlebrook-courts-the-villages | name: Saddlebrook Courts, The Villages | courts: 6 | outdoor | access: none | cost: none | website: www.thevillages.com/recreation/saddlebrook/
+21. https://www.pickleballcourts.cc/courts/fl/the-villages/saddlebrook-pickleball-court-492541 | name: Saddlebrook Pickleball Court | courts: 6 | outdoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/fl/the-villages/seabreeze-pickleball-court-815711 | name: SeaBreeze Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/fl/the-villages/sterling-heights-pickleball-court-492541 | name: Sterling Heights Pickleball Court | courts: none | outdoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/fl/the-villages/stonecrest-pickleball-courts-815711 | name: Stonecrest Pickleball Courts | courts: none | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/fl/the-villages/truman-pickleball-courts-492542 | name: Truman Pickleball Courts | courts: none | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/fl/the-villages/veteran-s-memorial-park-pickleball-court-492542 | name: Veteran's Memorial Park- pickleball court | courts: none | outdoor | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/fl/thonotosassa/stonelake-ranch-community | name: Stonelake Ranch Community | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+28. https://www.pickleballcourts.cc/courts/fl/treasure-island/treasure-bay-golf-and-tennis | name: Treasure Bay Golf & Tennis | courts: 5 | outdoor | access: none | cost: none | website: www.treasurebaygolfandtennis.com/
+29. https://www.pickleballcourts.cc/courts/fl/trinity/pickleball-at-trinity-dog-park | name: Pickleball at Trinity Dog Park | courts: 4 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+30. https://www.pickleballcourts.cc/courts/fl/united-states/64th-st-pickle | name: 64th St Pickle | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+31. https://www.pickleballcourts.cc/courts/fl/united-states/pensacola-beach-tennis-courts | name: Pensacola Beach Tennis Courts | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/venice/bird-bay-village | name: Bird Bay Village | courts: 5 | outdoor | access: none | cost: none | website: www.birdbayofvenice.com/default.php
+33. https://www.pickleballcourts.cc/courts/fl/welaka/firehouse-pickleball-courts | name: Firehouse Pickleball Courts | courts: 3 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+34. https://www.pickleballcourts.cc/courts/fl/west-melbourne/greenwood-village | name: Greenwood Village | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+35. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/century-village-west-palm-beach | name: Century Village West Palm Beach | courts: 4 | outdoor | access: none | cost: none | website: www.centuryvillage.com/

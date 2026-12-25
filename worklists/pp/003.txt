@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ca/menifee/spirit-park-menifee-ca
-2. https://www.pickleballcourts.cc/courts/ca/modesto/beyer-park-modesto-ca
-3. https://www.pickleballcourts.cc/courts/ca/modesto/graceada-park-modesto-ca
-4. https://www.pickleballcourts.cc/courts/ca/moreno-valley/woodland-park-moreno-valley-ca
-5. https://www.pickleballcourts.cc/courts/ca/murrieta/alderwood-park-murrieta-ca
-6. https://www.pickleballcourts.cc/courts/ca/oakland/defremery-park-oakland-ca
-7. https://www.pickleballcourts.cc/courts/ca/oakland/hampton-courts-oakland-ca
-8. https://www.pickleballcourts.cc/courts/ca/orange/el-camino-real-park-orange-ca
-9. https://www.pickleballcourts.cc/courts/ca/palm-desert/freedom-park-palm-desert-ca
-10. https://www.pickleballcourts.cc/courts/ca/palm-springs/demuth-park-212743
-11. https://www.pickleballcourts.cc/courts/ca/palm-springs/ruth-hardy-park-212743
-12. https://www.pickleballcourts.cc/courts/ca/palm-springs/sunrise-park-212743
-13. https://www.pickleballcourts.cc/courts/ca/palmdale/mcadam-park-palmdale-ca
-14. https://www.pickleballcourts.cc/courts/ca/pasadena/allendale-park-pasadena-ca
-15. https://www.pickleballcourts.cc/courts/ca/pasadena/mcdonald-park-pasadena-ca
-16. https://www.pickleballcourts.cc/courts/ca/pasadena/vina-vieja-park-pasadena-ca
-17. https://www.pickleballcourts.cc/courts/ca/pomona/palomares-park-pomona-ca
-18. https://www.pickleballcourts.cc/courts/ca/riverside/arlington-park-riverside-ca
-19. https://www.pickleballcourts.cc/courts/ca/riverside/bryant-park-riverside-ca
-20. https://www.pickleballcourts.cc/courts/ca/riverside/shamel-park-riverside-ca
-21. https://www.pickleballcourts.cc/courts/ca/riverside/villegas-park-outdoor-courts-riverside-ca
-22. https://www.pickleballcourts.cc/courts/ca/rohnert-park/sunrise-park-rohnert-park-ca-rohnert-park-ca
-23. https://www.pickleballcourts.cc/courts/ca/roseville/harry-crabb-park-roseville-ca
-24. https://www.pickleballcourts.cc/courts/ca/sacramento-/lewis-park-sacramento-ca
-25. https://www.pickleballcourts.cc/courts/ca/sacramento/heritage-park-sacramento-ca
-26. https://www.pickleballcourts.cc/courts/ca/sacramento/magnolia-park-sacramento
-27. https://www.pickleballcourts.cc/courts/ca/sacramento/southside-park-sacramento-ca
-28. https://www.pickleballcourts.cc/courts/ca/sacramento/valley-oak-park-n-natomas-ca-sacramento-ca
-29. https://www.pickleballcourts.cc/courts/ca/salinas/claremont-manor-park-salinas-ca
-30. https://www.pickleballcourts.cc/courts/ca/san-buenaventura-(ventura)/harry-a-lyon-park-san-buenaventura-ventura-ca
-31. https://www.pickleballcourts.cc/courts/ca/san-buenaventura-(ventura)/juanamaria-park-san-buenaventura-ventura-ca
-32. https://www.pickleballcourts.cc/courts/ca/san-diego/cypress-canyon-park-197925
-33. https://www.pickleballcourts.cc/courts/ca/san-diego/ellen-browning-scripps-joint-use-park-197925
-34. https://www.pickleballcourts.cc/courts/ca/san-diego/olive-grove-park-san-diego-ca
-35. https://www.pickleballcourts.cc/courts/ca/san-diego/pe-asquitos-creek-park-197925
+1. https://www.pickleballcourts.cc/courts/ca/menifee/spirit-park-menifee-ca | name: Spirit Park | courts: 8 | outdoor | access: public | cost: 0 | website: none
+2. https://www.pickleballcourts.cc/courts/ca/modesto/beyer-park-modesto-ca | name: Beyer Park | courts: 10 | outdoor | access: public | cost: $1. per day or $10/month | website: www.facebook.com/groups/349042712134957/
+3. https://www.pickleballcourts.cc/courts/ca/modesto/graceada-park-modesto-ca | name: Graceada Park | courts: 12 | outdoor | access: public | cost: $1 drop in fee | website: none
+4. https://www.pickleballcourts.cc/courts/ca/moreno-valley/woodland-park-moreno-valley-ca | name: Woodland Park | courts: 4 | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/ca/murrieta/alderwood-park-murrieta-ca | name: Alderwood Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+6. https://www.pickleballcourts.cc/courts/ca/oakland/defremery-park-oakland-ca | name: DeFremery Park | courts: 1 | none | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/ca/oakland/hampton-courts-oakland-ca | name: Hampton Courts | courts: 4 | none | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/ca/orange/el-camino-real-park-orange-ca | name: El Camino Real Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+9. https://www.pickleballcourts.cc/courts/ca/palm-desert/freedom-park-palm-desert-ca | name: Freedom Park | courts: 8 | outdoor | access: public | cost: free | website: none
+10. https://www.pickleballcourts.cc/courts/ca/palm-springs/demuth-park-212743 | name: Demuth Park | courts: 12 | outdoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/ca/palm-springs/ruth-hardy-park-212743 | name: Ruth Hardy Park | courts: none | outdoor | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/ca/palm-springs/sunrise-park-212743 | name: Sunrise Park | courts: none | outdoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/ca/palmdale/mcadam-park-palmdale-ca | name: McAdam Park | courts: 10 | outdoor | access: public | cost: None | website: none
+14. https://www.pickleballcourts.cc/courts/ca/pasadena/allendale-park-pasadena-ca | name: Allendale Park | courts: 4 | outdoor | access: public | cost: None | website: none
+15. https://www.pickleballcourts.cc/courts/ca/pasadena/mcdonald-park-pasadena-ca | name: McDonald Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+16. https://www.pickleballcourts.cc/courts/ca/pasadena/vina-vieja-park-pasadena-ca | name: Vina Vieja Park | courts: 3 | outdoor | access: public | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/ca/pomona/palomares-park-pomona-ca | name: Palomares Park | courts: 16 | outdoor | access: public | cost: $0 | website: none
+18. https://www.pickleballcourts.cc/courts/ca/riverside/arlington-park-riverside-ca | name: Arlington Park | courts: 4 | outdoor | access: public | cost: none | website: www.facebook.com/groups/1014454062049874/
+19. https://www.pickleballcourts.cc/courts/ca/riverside/bryant-park-riverside-ca | name: Bryant Park | courts: 4 | outdoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/ca/riverside/shamel-park-riverside-ca | name: Shamel Park | courts: 8 | outdoor | access: public | cost: 0 | website: www.facebook.com/groups/1014454062049874/
+21. https://www.pickleballcourts.cc/courts/ca/riverside/villegas-park-outdoor-courts-riverside-ca | name: Villegas Park {outdoor courts) | courts: 5 | outdoor | access: public | cost: none | website: www.facebook.com/groups/1014454062049874/
+22. https://www.pickleballcourts.cc/courts/ca/rohnert-park/sunrise-park-rohnert-park-ca-rohnert-park-ca | name: Sunrise Park Rohnert Park Ca | courts: 12 | none | access: public | cost: free | website: none
+23. https://www.pickleballcourts.cc/courts/ca/roseville/harry-crabb-park-roseville-ca | name: Harry Crabb Park | courts: 2 | outdoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/ca/sacramento-/lewis-park-sacramento-ca | name: Lewis Park | courts: 2 | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/ca/sacramento/heritage-park-sacramento-ca | name: Heritage Park | courts: 3 | outdoor | access: private | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/ca/sacramento/magnolia-park-sacramento | name: Magnolia Park | courts: 2 | both | access: public | cost: Free | website: none
+27. https://www.pickleballcourts.cc/courts/ca/sacramento/southside-park-sacramento-ca | name: Southside Park | courts: 6 | outdoor | access: public | cost: Free Public Courts | website: www.cityofsacramento.gov/ypce/parks
+28. https://www.pickleballcourts.cc/courts/ca/sacramento/valley-oak-park-n-natomas-ca-sacramento-ca | name: Valley Oak Park, N. Natomas, Ca. | courts: 2 | outdoor | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/ca/salinas/claremont-manor-park-salinas-ca | name: Claremont Manor Park | courts: 2 | none | access: public | cost: None | website: www.google.com/maps/place/Claremont+Manor+Park/@36.65615
+30. https://www.pickleballcourts.cc/courts/ca/san-buenaventura-(ventura)/harry-a-lyon-park-san-buenaventura-ventura-ca | name: Harry A. Lyon Park | courts: 6 | outdoor | access: public | cost: None | website: none
+31. https://www.pickleballcourts.cc/courts/ca/san-buenaventura-(ventura)/juanamaria-park-san-buenaventura-ventura-ca | name: Juanamaria Park | courts: 4 | none | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/ca/san-diego/cypress-canyon-park-197925 | name: Cypress Canyon Park | courts: 3 | outdoor | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/ca/san-diego/ellen-browning-scripps-joint-use-park-197925 | name: Ellen Browning Scripps Joint-Use Park | courts: 2 | outdoor | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/ca/san-diego/olive-grove-park-san-diego-ca | name: Olive Grove Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+35. https://www.pickleballcourts.cc/courts/ca/san-diego/pe-asquitos-creek-park-197925 | name: Peñasquitos Creek Park | courts: 2 | outdoor | access: public | cost: none | website: none

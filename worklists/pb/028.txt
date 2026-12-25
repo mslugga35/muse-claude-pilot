@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/nc/mocksville/davie-county-ymca-mocksville-nc
-2. https://www.pickleballcourts.cc/courts/nc/oxford/hix-gymnasium-oxford-nc
-3. https://www.pickleballcourts.cc/courts/nc/raleigh/life-time-raleigh-raleigh-nc
-4. https://www.pickleballcourts.cc/courts/nc/raleigh/north-carolina-state-university-carmichael-gym-raleigh-nc
-5. https://www.pickleballcourts.cc/courts/nc/reidsville/freedom-academy-reidsville-nc
-6. https://www.pickleballcourts.cc/courts/nc/roxboro/huck-sansbury-park-gym-roxboro-nc
-7. https://www.pickleballcourts.cc/courts/nc/warrenton/john-graham-gym-warrenton-nc
-8. https://www.pickleballcourts.cc/courts/nc/wilmington/midtown-ymca-wilmington-nc
-9. https://www.pickleballcourts.cc/courts/nc/wilmington/ogden-ymca-activity-center-wilmington-nc
-10. https://www.pickleballcourts.cc/courts/nc/wilmington/wilmington-academy-of-arts-and-sciences-wilmington-nc
-11. https://www.pickleballcourts.cc/courts/ne/fremont/fremont-family-ymca-fremont-ne
-12. https://www.pickleballcourts.cc/courts/ne/lincoln/copple-family-ymca-lincoln-ne
-13. https://www.pickleballcourts.cc/courts/ne/lincoln/kinetic-sports-complex-lincoln-ne
-14. https://www.pickleballcourts.cc/courts/ne/omaha/jcc-of-omaha-omaha-ne
-15. https://www.pickleballcourts.cc/courts/ne/valley/twin-rivers-branch-ymca-valley-ne
-16. https://www.pickleballcourts.cc/courts/nh/new-london/mountainside-racquet-and-fitness-center-new-london-nh
-17. https://www.pickleballcourts.cc/courts/nj/berkeley-heights/life-time-berkeley-heights-berkeley-heights-nj
-18. https://www.pickleballcourts.cc/courts/nj/brick/brick-township-civic-plaza-gym-brick-nj
-19. https://www.pickleballcourts.cc/courts/nj/cedar-knolls/greater-morristown-ymca-cedar-knolls-nj
-20. https://www.pickleballcourts.cc/courts/nj/hillsborough/somerset-valley-ymca-hillsborough-branch-hillsborough-nj
-21. https://www.pickleballcourts.cc/courts/nj/monroe-township/monroe-33-sports-center-monroe-township-nj
-22. https://www.pickleballcourts.cc/courts/nj/moorestown/moorestown-tennis-club-moorestown-nj
-23. https://www.pickleballcourts.cc/courts/nj/mountain-lakes/park-lakes-tennis-club-mountain-lakes-nj
-24. https://www.pickleballcourts.cc/courts/nj/princeton-/princeton-racquet-club-princeton-nj
-25. https://www.pickleballcourts.cc/courts/nj/ridgewood/upper-ridgewood-tennis-club-ridgewood-nj
+1. https://www.pickleballcourts.cc/courts/nc/mocksville/davie-county-ymca-mocksville-nc | name: Davie County Ymca | courts: 2 | indoor | access: none | cost: None | website: none
+2. https://www.pickleballcourts.cc/courts/nc/oxford/hix-gymnasium-oxford-nc | name: Hix Gymnasium | courts: 2 | indoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/nc/raleigh/life-time-raleigh-raleigh-nc | name: Life Time Raleigh | courts: 3 | indoor | access: public | cost: Free for members, day fee $50. | website: www.lifetime.life/life-time-locations/nc-raleigh.html
+4. https://www.pickleballcourts.cc/courts/nc/raleigh/north-carolina-state-university-carmichael-gym-raleigh-nc | name: North Carolina State University - Carmichael Gym | courts: 36 | both | access: private | cost: Free for full time NCSU students. $40/month or $420/year for alumni. See rates for other t | website: wellrec.dasa.ncsu.edu/
+5. https://www.pickleballcourts.cc/courts/nc/reidsville/freedom-academy-reidsville-nc | name: Freedom Academy | courts: 1 | indoor | access: private | cost: 0 | website: none
+6. https://www.pickleballcourts.cc/courts/nc/roxboro/huck-sansbury-park-gym-roxboro-nc | name: Huck Sansbury Park Gym | courts: 5 | both | access: public | cost: None | website: none
+7. https://www.pickleballcourts.cc/courts/nc/warrenton/john-graham-gym-warrenton-nc | name: John Graham Gym | courts: 2 | indoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/nc/wilmington/midtown-ymca-wilmington-nc | name: Midtown Ymca | courts: 3 | indoor | access: public | cost: Free For Ymca Members; $5 Drop-in Fee For Non-members | website: none
+9. https://www.pickleballcourts.cc/courts/nc/wilmington/ogden-ymca-activity-center-wilmington-nc | name: Ogden YMCA Activity Center | courts: 6 | indoor | access: public | cost: $5 For Non YMCA members | website: none
+10. https://www.pickleballcourts.cc/courts/nc/wilmington/wilmington-academy-of-arts-and-sciences-wilmington-nc | name: Wilmington Academy of Arts and Sciences | courts: 1 | outdoor | access: private | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/ne/fremont/fremont-family-ymca-fremont-ne | name: Fremont Family Ymca | courts: 6 | both | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/ne/lincoln/copple-family-ymca-lincoln-ne | name: Copple Family YMCA | courts: 3 | indoor | access: public | cost: YMCA members are Free Non Members Day Fees apply *See Comment below | website: none
+13. https://www.pickleballcourts.cc/courts/ne/lincoln/kinetic-sports-complex-lincoln-ne | name: Kinetic Sports Complex | courts: 9 | none | access: public | cost: $35.00 monthly membership or $5.00/day for OPEN play; Court reservation $15/hour | website: kineticsportscomplex.com/
+14. https://www.pickleballcourts.cc/courts/ne/omaha/jcc-of-omaha-omaha-ne | name: JCC of Omaha | courts: 5 | indoor | access: none | cost: $57 under 30 $84 Individual 31-69 Couple $131 Family $154 Senior Individual $77 Senior Cou | website: www.jccomaha.org/membership-options/
+15. https://www.pickleballcourts.cc/courts/ne/valley/twin-rivers-branch-ymca-valley-ne | name: Twin Rivers Branch YMCA | courts: 3 | none | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/nh/new-london/mountainside-racquet-and-fitness-center-new-london-nh | name: Mountainside Racquet And Fitness Center | courts: 2 | indoor | access: none | cost: $6/ member $10 nonmember | website: www.mountainsiderfc.com/
+17. https://www.pickleballcourts.cc/courts/nj/berkeley-heights/life-time-berkeley-heights-berkeley-heights-nj | name: Life Time Berkeley Heights | courts: 3 | none | access: none | cost: none | website: my.lifetime.life/clubs/nj/berkeley-heights.html
+18. https://www.pickleballcourts.cc/courts/nj/brick/brick-township-civic-plaza-gym-brick-nj | name: Brick Township Civic Plaza Gym | courts: 2 | indoor | access: public | cost: 55+ Tue. morns. $5/season. 55+ Thur. eves. $5/season. 18+ Thur. eves. $20/season. | website: none
+19. https://www.pickleballcourts.cc/courts/nj/cedar-knolls/greater-morristown-ymca-cedar-knolls-nj | name: Greater Morristown Ymca | courts: 2 | indoor | access: none | cost: Members Free - Other Y Members $6 | website: www.greatermorristownymca.org/
+20. https://www.pickleballcourts.cc/courts/nj/hillsborough/somerset-valley-ymca-hillsborough-branch-hillsborough-nj | name: Somerset Valley Ymca - Hillsborough Branch | courts: 1 | indoor | access: none | cost: Ymca Membership Required | website: none
+21. https://www.pickleballcourts.cc/courts/nj/monroe-township/monroe-33-sports-center-monroe-township-nj | name: Monroe 33 Sports Center | courts: 3 | indoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/nj/moorestown/moorestown-tennis-club-moorestown-nj | name: Moorestown Tennis Club | courts: 8 | indoor | access: public | cost: 8.00 | website: none
+23. https://www.pickleballcourts.cc/courts/nj/mountain-lakes/park-lakes-tennis-club-mountain-lakes-nj | name: Park Lakes Tennis Club | courts: 2 | outdoor | access: private | cost: Call to discuss with club. This is a new program so pricing is still being established for | website: www.parklakestennis.org/index.php
+24. https://www.pickleballcourts.cc/courts/nj/princeton-/princeton-racquet-club-princeton-nj | name: Princeton Racquet Club | courts: 12 | both | access: public | cost: $7.00-$10.00 | website: none
+25. https://www.pickleballcourts.cc/courts/nj/ridgewood/upper-ridgewood-tennis-club-ridgewood-nj | name: Upper Ridgewood Tennis Club | courts: 7 | outdoor | access: none | cost: $10 / Session - Monthly And Season Membership Available | website: none

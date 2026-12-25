@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/temple-terrace/temple-terrace-family-recreation-complex
-2. https://www.pickleballcourts.cc/courts/fl/the-villages/aviary
-3. https://www.pickleballcourts.cc/courts/fl/the-villages/big-cypress
-4. https://www.pickleballcourts.cc/courts/fl/the-villages/bradenton-492542
-5. https://www.pickleballcourts.cc/courts/fl/the-villages/burnsed
-6. https://www.pickleballcourts.cc/courts/fl/the-villages/canal-492542
-7. https://www.pickleballcourts.cc/courts/fl/the-villages/captiva
-8. https://www.pickleballcourts.cc/courts/fl/the-villages/cattail-492542
-9. https://www.pickleballcourts.cc/courts/fl/the-villages/chula-vista-492542
-10. https://www.pickleballcourts.cc/courts/fl/the-villages/colony-492542
-11. https://www.pickleballcourts.cc/courts/fl/tierra-verde/tierra-verde-community-association
-12. https://www.pickleballcourts.cc/courts/fl/united-states/mill-creek-forest-toll-brothers
-13. https://www.pickleballcourts.cc/courts/fl/valparaiso/eglin-afb
-14. https://www.pickleballcourts.cc/courts/fl/venice/global-sports-institute
-15. https://www.pickleballcourts.cc/courts/fl/venice/ronald-foxworthy-campus-140783
-16. https://www.pickleballcourts.cc/courts/fl/vero-beach/vista-royale
-17. https://www.pickleballcourts.cc/courts/fl/wellington/arden
-18. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/meadow-pointe-ii
-19. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/please-remove
-20. https://www.pickleballcourts.cc/courts/fl/westlake/cresswind-palm-beach-at-westlake
-21. https://www.pickleballcourts.cc/courts/fl/weston/savanna-commons
-22. https://www.pickleballcourts.cc/courts/fl/wildwood/beaumont-north
-23. https://www.pickleballcourts.cc/courts/fl/wildwood/cattail
-24. https://www.pickleballcourts.cc/courts/fl/wildwood/everglades-recreation-complex
-25. https://www.pickleballcourts.cc/courts/fl/wildwood/ezell
-26. https://www.pickleballcourts.cc/courts/fl/wildwood/homestead
-27. https://www.pickleballcourts.cc/courts/fl/wimauma/valencia-lakes
-28. https://www.pickleballcourts.cc/courts/fl/winter-garden/the-doghouse-x-sevics
-29. https://www.pickleballcourts.cc/courts/fl/winter-haven/the-jade-residences
-30. https://www.pickleballcourts.cc/courts/fl/world-golf-village/lake-view-at-grand-oaks
-31. https://www.pickleballcourts.cc/courts/fl/zellwood/zellwood-properties
-32. https://www.pickleballcourts.cc/courts/ga/augusta/montclair-augusta-ga
-33. https://www.pickleballcourts.cc/courts/ga/blue-ridge/fannin-county-recreation-department-blue-ridge-ga
-34. https://www.pickleballcourts.cc/courts/ga/carrollton/city-station-carrollton-ga
-35. https://www.pickleballcourts.cc/courts/ga/clayton-(tiger)/rabun-county-recreation-dept-clayton-tiger-ga
+1. https://www.pickleballcourts.cc/courts/fl/temple-terrace/temple-terrace-family-recreation-complex | name: Temple Terrace Family Recreation Complex | courts: 6 | both | access: none | cost: none | website: templeterrace.com/162/Parks-Recreation
+2. https://www.pickleballcourts.cc/courts/fl/the-villages/aviary | name: Aviary | courts: 6 | outdoor | access: public | cost: none | website: www.thevillages.com/whatsnew/recreation/aviary-village-recreation-center
+3. https://www.pickleballcourts.cc/courts/fl/the-villages/big-cypress | name: Big Cypress | courts: 6 | outdoor | access: public | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+4. https://www.pickleballcourts.cc/courts/fl/the-villages/bradenton-492542 | name: Bradenton | courts: 6 | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/fl/the-villages/burnsed | name: Burnsed | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+6. https://www.pickleballcourts.cc/courts/fl/the-villages/canal-492542 | name: Canal | courts: 4 | outdoor | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/fl/the-villages/captiva | name: Captiva | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+8. https://www.pickleballcourts.cc/courts/fl/the-villages/cattail-492542 | name: Cattail | courts: 2 | outdoor | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/fl/the-villages/chula-vista-492542 | name: Chula Vista | courts: 6 | outdoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/fl/the-villages/colony-492542 | name: Colony | courts: 6 | outdoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/fl/tierra-verde/tierra-verde-community-association | name: Tierra Verde Community Association | courts: 4 | outdoor | access: none | cost: none | website: www.tierraverdecommunityassociation.org/
+12. https://www.pickleballcourts.cc/courts/fl/united-states/mill-creek-forest-toll-brothers | name: Mill Creek Forest - Toll Brothers | courts: 2 | outdoor | access: none | cost: none | website: www.tollbrothers.com/luxury-homes-for-sale/Florida/Mill-Creek-Forest
+13. https://www.pickleballcourts.cc/courts/fl/valparaiso/eglin-afb | name: Eglin AFB | courts: 6 | outdoor | access: none | cost: none | website: eglinlife.com/96/fss.html
+14. https://www.pickleballcourts.cc/courts/fl/venice/global-sports-institute | name: Global Sports Institute | courts: 10 | indoor | access: none | cost: none | website: pickleball.gsi.institute/
+15. https://www.pickleballcourts.cc/courts/fl/venice/ronald-foxworthy-campus-140783 | name: Ronald Foxworthy Campus | courts: 9 | outdoor | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/fl/vero-beach/vista-royale | name: Vista Royale | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+17. https://www.pickleballcourts.cc/courts/fl/wellington/arden | name: Arden | courts: 2 | outdoor | access: none | cost: none | website: ardenfl.com/
+18. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/meadow-pointe-ii | name: Meadow Pointe II | courts: 3 | outdoor | access: none | cost: none | website: www.meadowpointe2cdd.org/
+19. https://www.pickleballcourts.cc/courts/fl/wesley-chapel/please-remove | name: please remove | courts: 4 | outdoor | access: none | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/fl/westlake/cresswind-palm-beach-at-westlake | name: Cresswind Palm Beach at Westlake | courts: 8 | outdoor | access: none | cost: none | website: www.kolterhomes.com/new-homes/westlake-florida-active-adult-cresswind-palm-beach/
+21. https://www.pickleballcourts.cc/courts/fl/weston/savanna-commons | name: Savanna Commons | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+22. https://www.pickleballcourts.cc/courts/fl/wildwood/beaumont-north | name: Beaumont North | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+23. https://www.pickleballcourts.cc/courts/fl/wildwood/cattail | name: Cattail | courts: 2 | outdoor | access: none | cost: none | website: www.thevillages.com/life/cattail-recreation-area-marsh-view-pitch-putt
+24. https://www.pickleballcourts.cc/courts/fl/wildwood/everglades-recreation-complex | name: Everglades Recreation Complex | courts: 12 | outdoor | access: none | cost: none | website: www.thevillages.com/recreation/everglades/
+25. https://www.pickleballcourts.cc/courts/fl/wildwood/ezell | name: Ezell | courts: 9 | outdoor | access: none | cost: none | website: www.thevillages.com/whatsnew/lifestyle/ezell-regional-recreation-complex-is-now-op
+26. https://www.pickleballcourts.cc/courts/fl/wildwood/homestead | name: Homestead | courts: 6 | outdoor | access: none | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+27. https://www.pickleballcourts.cc/courts/fl/wimauma/valencia-lakes | name: Valencia Lakes | courts: 7 | outdoor | access: none | cost: none | website: www.valencialakes.us/home/
+28. https://www.pickleballcourts.cc/courts/fl/winter-garden/the-doghouse-x-sevics | name: The Doghouse X SEVICS | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+29. https://www.pickleballcourts.cc/courts/fl/winter-haven/the-jade-residences | name: The Jade Residences | courts: 1 | outdoor | access: none | cost: none | website: thejadewh.com
+30. https://www.pickleballcourts.cc/courts/fl/world-golf-village/lake-view-at-grand-oaks | name: Lake View at Grand Oaks | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+31. https://www.pickleballcourts.cc/courts/fl/zellwood/zellwood-properties | name: Zellwood Properties | courts: 4 | outdoor | access: none | cost: none | website: www.zellwoodstation.com/
+32. https://www.pickleballcourts.cc/courts/ga/augusta/montclair-augusta-ga | name: Montclair | courts: 8 | outdoor | access: private | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/ga/blue-ridge/fannin-county-recreation-department-blue-ridge-ga | name: Fannin County Recreation Department | courts: 10 | both | access: public | cost: free residents, $5 fee non-resident | website: none
+34. https://www.pickleballcourts.cc/courts/ga/carrollton/city-station-carrollton-ga | name: City Station | courts: 4 | indoor | access: public | cost: 0 | website: none
+35. https://www.pickleballcourts.cc/courts/ga/clayton-(tiger)/rabun-county-recreation-dept-clayton-tiger-ga | name: Rabun County Recreation Dept. | courts: 9 | indoor | access: public | cost: Free | website: www.facebook.com/search/top/

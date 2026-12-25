@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/on/huntsville/huntsville-pickleball-canada-summit-centre-huntsville
-2. https://www.pickleballcourts.cc/courts/on/midland/askennonia-senior-centre-midland
-3. https://www.pickleballcourts.cc/courts/on/ottawa/overbrook-community-centre-ottawa
-4. https://www.pickleballcourts.cc/courts/on/port-elgin/lakeshore-recreation-centre-port-elgin
-5. https://www.pickleballcourts.cc/courts/on/port-elgin/port-elgin-united-church-port-elgin
-6. https://www.pickleballcourts.cc/courts/on/puce/puce-sports-and-leisure-centre-puce
-7. https://www.pickleballcourts.cc/courts/on/richmond-hill/mcconaghy-seniors-centre-richmond-hill
-8. https://www.pickleballcourts.cc/courts/or/bend/bend-senior-center-larkspur-park-bend-or
-9. https://www.pickleballcourts.cc/courts/pa/allison-park/hampton-community-center-allison-park-pa
-10. https://www.pickleballcourts.cc/courts/pa/avella/independence-township-community-center-avella-pa
-11. https://www.pickleballcourts.cc/courts/pa/lancaster/overlook-activities-center-lancaster-pa
-12. https://www.pickleballcourts.cc/courts/pa/philadelphia/fishtown-rec-center-philadelphia-pa
-13. https://www.pickleballcourts.cc/courts/pa/pittsburgh/jewish-community-center-of-greater-pittsburgh-pittsburgh-pa
-14. https://www.pickleballcourts.cc/courts/pa/pittsburgh/ross-community-center-pittsburgh-pa
-15. https://www.pickleballcourts.cc/courts/sc/charleston-/waring-senior-center-charleston-sc
-16. https://www.pickleballcourts.cc/courts/sc/charleston/charleston-baptist-church-charleston-sc
-17. https://www.pickleballcourts.cc/courts/sc/charleston/salvation-army-center-sac-charleston-sc
-18. https://www.pickleballcourts.cc/courts/sc/fort-mill/fort-mill-community-center-fort-mill-sc
-19. https://www.pickleballcourts.cc/courts/sc/hilton-head-island/palmetto-dunes-tennis-pickleball-center-hilton-head-island-sc
-20. https://www.pickleballcourts.cc/courts/sc/hollywood/schroder-community-center-hollywood-sc
-21. https://www.pickleballcourts.cc/courts/sc/hollywood/wesley-memorial-united-methodist-church-hollywood-sc
-22. https://www.pickleballcourts.cc/courts/sc/north-myrtle-beach/j-bryan-floyd-community-center-central-park-north-myrtle-beach-sc
-23. https://www.pickleballcourts.cc/courts/sd/sioux-falls/center-for-active-generations-sioux-falls-sd
-24. https://www.pickleballcourts.cc/courts/sd/sioux-falls/first-christian-reformed-church-sioux-falls-sd
-25. https://www.pickleballcourts.cc/courts/sk/regina/regina-senior-citizens-centre-regina
-26. https://www.pickleballcourts.cc/courts/tn/chattanooga-/north-chattanooga-community-center-chattanooga-tn
-27. https://www.pickleballcourts.cc/courts/tn/crossville/community-conference-center-at-fairfield-glade-crossville-tn
-28. https://www.pickleballcourts.cc/courts/tn/dayton-/alabama-church-dayton-tn
-29. https://www.pickleballcourts.cc/courts/tn/knoxville/south-knoxville-community-center-knoxville-tn
-30. https://www.pickleballcourts.cc/courts/tn/knoxville/west-haven-recreation-center-knoxville-tn
-31. https://www.pickleballcourts.cc/courts/tn/maryville/everett-recreation-center-maryville-tn
-32. https://www.pickleballcourts.cc/courts/tn/memphis/balmoral-baptist-church-memphis-tn
-33. https://www.pickleballcourts.cc/courts/tn/memphis/colonial-park-united-methodist-church-memphis-tn
-34. https://www.pickleballcourts.cc/courts/tn/memphis/first-evangelical-church-memphis-tn
-35. https://www.pickleballcourts.cc/courts/tn/memphis/idlewild-presbyterian-church-memphis-tn
+1. https://www.pickleballcourts.cc/courts/on/huntsville/huntsville-pickleball-canada-summit-centre-huntsville | name: Huntsville Pickleball Canada Summit Centre | courts: 3 | indoor | access: public | cost: Drop-in Fee $2.50pp | website: none
+2. https://www.pickleballcourts.cc/courts/on/midland/askennonia-senior-centre-midland | name: Askennonia Senior Centre | courts: 3 | indoor | access: none | cost: $3 Per Visit | website: none
+3. https://www.pickleballcourts.cc/courts/on/ottawa/overbrook-community-centre-ottawa | name: Overbrook Community Centre : | courts: 3 | indoor | access: public | cost: Drop In $ 2.50 | website: none
+4. https://www.pickleballcourts.cc/courts/on/port-elgin/lakeshore-recreation-centre-port-elgin | name: Lakeshore Recreation Centre | courts: 4 | outdoor | access: public | cost: $3.00 Per 3 Hr Session | website: none
+5. https://www.pickleballcourts.cc/courts/on/port-elgin/port-elgin-united-church-port-elgin | name: Port Elgin - United Church | courts: 3 | indoor | access: public | cost: $2 Per Session | website: www.portelginunitedchurch.ca/
+6. https://www.pickleballcourts.cc/courts/on/puce/puce-sports-and-leisure-centre-puce | name: Puce Sports and Leisure Centre | courts: 2 | indoor | access: none | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/on/richmond-hill/mcconaghy-seniors-centre-richmond-hill | name: Mcconaghy Seniors Centre | courts: 2 | indoor | access: none | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/or/bend/bend-senior-center-larkspur-park-bend-or | name: Bend Senior Center (larkspur Park) | courts: 1 | outdoor | access: public | cost: Free | website: none
+9. https://www.pickleballcourts.cc/courts/pa/allison-park/hampton-community-center-allison-park-pa | name: Hampton Community Center | courts: 4 | indoor | access: public | cost: $5 | website: none
+10. https://www.pickleballcourts.cc/courts/pa/avella/independence-township-community-center-avella-pa | name: Independence Township Community Center | courts: 3 | indoor | access: public | cost: $2.00 weekdays 10 am to 4 pm; $5.00 weeknights after 5 pm to 9 pm | website: none
+11. https://www.pickleballcourts.cc/courts/pa/lancaster/overlook-activities-center-lancaster-pa | name: Overlook Activities Center | courts: 5 | indoor | access: public | cost: $4 MT Resident, $5 Non-resident Per Visit | website: none
+12. https://www.pickleballcourts.cc/courts/pa/philadelphia/fishtown-rec-center-philadelphia-pa | name: Fishtown Rec Center | courts: 2 | none | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/pa/pittsburgh/jewish-community-center-of-greater-pittsburgh-pittsburgh-pa | name: Jewish Community Center Of Greater Pittsburgh | courts: 2 | indoor | access: public | cost: No Fee For Jcc Or Jcc Registered Silver Sneaker Members. $5 For Guests | website: none
+14. https://www.pickleballcourts.cc/courts/pa/pittsburgh/ross-community-center-pittsburgh-pa | name: Ross Community Center | courts: 3 | indoor | access: public | cost: $4 Residents, $5 Non Residents Volume Pricing Is Available | website: none
+15. https://www.pickleballcourts.cc/courts/sc/charleston-/waring-senior-center-charleston-sc | name: Waring Senior Center | courts: 4 | outdoor | access: public | cost: $5.00 Daily Pass, members free, Silver Sneakers members free | website: none
+16. https://www.pickleballcourts.cc/courts/sc/charleston/charleston-baptist-church-charleston-sc | name: Charleston Baptist Church | courts: 4 | indoor | access: private | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/sc/charleston/salvation-army-center-sac-charleston-sc | name: Salvation Army Center (SAC) | courts: 3 | indoor | access: public | cost: $1 per visit + $5 initial fee + waiver | website: none
+18. https://www.pickleballcourts.cc/courts/sc/fort-mill/fort-mill-community-center-fort-mill-sc | name: Fort Mill Community Center | courts: 3 | indoor | access: public | cost: $2 | website: none
+19. https://www.pickleballcourts.cc/courts/sc/hilton-head-island/palmetto-dunes-tennis-pickleball-center-hilton-head-island-sc | name: Palmetto Dunes Tennis & Pickleball Center | courts: 24 | outdoor | access: public | cost: none | website: www.palmettodunes.com/things-to-do/pickleball
+20. https://www.pickleballcourts.cc/courts/sc/hollywood/schroder-community-center-hollywood-sc | name: Schroder Community Center | courts: 2 | none | access: public | cost: none | website: charlestoncountyparks.com/
+21. https://www.pickleballcourts.cc/courts/sc/hollywood/wesley-memorial-united-methodist-church-hollywood-sc | name: Wesley Memorial United Methodist Church | courts: 4 | indoor | access: public | cost: 2023 - $130 yrly member; $2 for drop-in(we welcome you) - details and other options stated | website: none
+22. https://www.pickleballcourts.cc/courts/sc/north-myrtle-beach/j-bryan-floyd-community-center-central-park-north-myrtle-beach-sc | name: J Bryan Floyd Community Center - (central Park) | courts: 10 | both | access: public | cost: Indoors: $2/day With Discounts For Longer Periods. Outdoors: No Charge But Provide Own Equ | website: parks.nmb.us
+23. https://www.pickleballcourts.cc/courts/sd/sioux-falls/center-for-active-generations-sioux-falls-sd | name: Center For Active Generations | courts: 2 | indoor | access: public | cost: 50 Cents Minumum. $1.00 Typical | website: activegenerationspickleballclub.webs.com/
+24. https://www.pickleballcourts.cc/courts/sd/sioux-falls/first-christian-reformed-church-sioux-falls-sd | name: First Christian Reformed Church | courts: 3 | indoor | access: public | cost: Donation Voluntary | website: none
+25. https://www.pickleballcourts.cc/courts/sk/regina/regina-senior-citizens-centre-regina | name: Regina Senior Citizens' Centre | courts: 2 | indoor | access: public | cost: $2 Drop-in Plus $25 Annual Membership In RSCC - Or, $4 Daily Drop-in Fee | website: none
+26. https://www.pickleballcourts.cc/courts/tn/chattanooga-/north-chattanooga-community-center-chattanooga-tn | name: North Chattanooga Community Center | courts: 3 | indoor | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/tn/crossville/community-conference-center-at-fairfield-glade-crossville-tn | name: Community Conference Center at Fairfield Glade | courts: 3 | indoor | access: public | cost: Approximately $6.00 per hour | website: none
+28. https://www.pickleballcourts.cc/courts/tn/dayton-/alabama-church-dayton-tn | name: Alabama/Church | courts: 6 | none | access: public | cost: 0 | website: none
+29. https://www.pickleballcourts.cc/courts/tn/knoxville/south-knoxville-community-center-knoxville-tn | name: South Knoxville Community Center | courts: 3 | indoor | access: public | cost: $2 Per Person Per Visit; Annual Membership ($70 Knoxville City Residents, $90 Non-resident | website: pickleball.knoxvilleathletics.com/
+30. https://www.pickleballcourts.cc/courts/tn/knoxville/west-haven-recreation-center-knoxville-tn | name: West Haven Recreation Center | courts: 1 | indoor | access: public | cost: $2 Per Person Per Visit; Annual Membership ($70 Knoxville City Residents, $90 Non-resident | website: pickleball.knoxvilleathletics.com/
+31. https://www.pickleballcourts.cc/courts/tn/maryville/everett-recreation-center-maryville-tn | name: Everett Recreation Center | courts: 4 | indoor | access: public | cost: $10/month | website: www.smokymountainpickleball.org/
+32. https://www.pickleballcourts.cc/courts/tn/memphis/balmoral-baptist-church-memphis-tn | name: Balmoral Baptist Church | courts: 3 | indoor | access: public | cost: $1 Donation Per Session | website: www.balmoralbaptist.com/
+33. https://www.pickleballcourts.cc/courts/tn/memphis/colonial-park-united-methodist-church-memphis-tn | name: Colonial Park United Methodist Church | courts: 3 | indoor | access: public | cost: Donation Of $1; Or More Is Requested | website: none
+34. https://www.pickleballcourts.cc/courts/tn/memphis/first-evangelical-church-memphis-tn | name: First Evangelical Church | courts: 3 | indoor | access: public | cost: No Fee | website: none
+35. https://www.pickleballcourts.cc/courts/tn/memphis/idlewild-presbyterian-church-memphis-tn | name: Idlewild Presbyterian Church | courts: 3 | both | access: public | cost: $2 per session | website: none

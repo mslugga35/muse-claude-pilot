@@ -1,24 +1,24 @@
-1. https://www.pickleballcourts.cc/courts/tx/plano/plano-salvation-army-plano-tx
-2. https://www.pickleballcourts.cc/courts/tx/san-antonio-/the-king-padel-san-antonio-tx
-3. https://www.pickleballcourts.cc/courts/tx/san-antonio/heritage-neighborhood-pool-san-antonio-tx
-4. https://www.pickleballcourts.cc/courts/tx/san-antonio/morgan-s-wonderland-sports-san-antonio-tx
-5. https://www.pickleballcourts.cc/courts/tx/san-antonio/ptsd-foundation-of-america-san-antonio-tx
-6. https://www.pickleballcourts.cc/courts/tx/san-antonio/the-factory-of-champions-san-antonio-tx
-7. https://www.pickleballcourts.cc/courts/ut/north-logan/the-picklr-994113066
-8. https://www.pickleballcourts.cc/courts/ut/st.-george/the-legacy-st-george-ut
-9. https://www.pickleballcourts.cc/courts/ut/west-jordan/the-picklr-11496088344
-10. https://www.pickleballcourts.cc/courts/va/gainesville/regency-at-creekside-gainesville-va
-11. https://www.pickleballcourts.cc/courts/va/irvington/tides-inn-irvington-va
-12. https://www.pickleballcourts.cc/courts/va/lake-ridge/westminster-at-lake-ridge-lake-ridge-va
-13. https://www.pickleballcourts.cc/courts/va/newport-news/kiln-creek-newport-news-va
-14. https://www.pickleballcourts.cc/courts/va/norfolk%2C-/macarthur-mall-norfolk-va
-15. https://www.pickleballcourts.cc/courts/va/south-boston/south-boston-recreation-department-south-boston-va
-16. https://www.pickleballcourts.cc/courts/va/virginia-beach/salt-marsh-point-virginia-beach-va
-17. https://www.pickleballcourts.cc/courts/wa/issaquah/providence-point-issaquah-wa
-18. https://www.pickleballcourts.cc/courts/wa/tacoma/browns-point-tacoma-wa
-19. https://www.pickleballcourts.cc/courts/wa/winthrop/winthrop-rink-winthrop-wa
-20. https://www.pickleballcourts.cc/courts/wi/milwaukee/dale-z-s-on-tour-milwaukee-wi
-21. https://www.pickleballcourts.cc/courts/wi/west-bend/hidden-serenity-bed-breakfast-west-bend-wi
-22. https://www.pickleballcourts.cc/courts/wv/bridgeport/the-bridge-bridgeport-wv
-23. https://www.pickleballcourts.cc/courts/wv/fayetteville/soldiers-and-sailors-memorial-building-fayetteville-wv
-24. https://www.pickleballcourts.cc/courts/wy/cheyenne/the-picklr-13300832808
+1. https://www.pickleballcourts.cc/courts/tx/plano/plano-salvation-army-plano-tx | name: Plano Salvation Army | courts: 3 | indoor | access: private | cost: Donation | website: none
+2. https://www.pickleballcourts.cc/courts/tx/san-antonio-/the-king-padel-san-antonio-tx | name: The King Padel | courts: 8 | indoor | access: public | cost: $5.00 | website: none
+3. https://www.pickleballcourts.cc/courts/tx/san-antonio/heritage-neighborhood-pool-san-antonio-tx | name: Heritage Neighborhood Pool | courts: 3 | outdoor | access: public | cost: 0.00 | website: none
+4. https://www.pickleballcourts.cc/courts/tx/san-antonio/morgan-s-wonderland-sports-san-antonio-tx | name: Morgan's Wonderland Sports | courts: 20 | none | access: private | cost: 5.00 | website: none
+5. https://www.pickleballcourts.cc/courts/tx/san-antonio/ptsd-foundation-of-america-san-antonio-tx | name: PTSD Foundation of America | courts: 6 | outdoor | access: private | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/tx/san-antonio/the-factory-of-champions-san-antonio-tx | name: The Factory Of Champions | courts: 6 | both | access: public | cost: $5 Daily Pay/play or Membership available | website: none
+7. https://www.pickleballcourts.cc/courts/ut/north-logan/the-picklr-994113066 | name: The Picklr | courts: none | outdoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/ut/st.-george/the-legacy-st-george-ut | name: The Legacy | courts: 2 | outdoor | access: private | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/ut/west-jordan/the-picklr-11496088344 | name: The Picklr | courts: none | outdoor | access: public | cost: none | website: none
+10. https://www.pickleballcourts.cc/courts/va/gainesville/regency-at-creekside-gainesville-va | name: Regency at Creekside | courts: 1 | outdoor | access: private | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/va/irvington/tides-inn-irvington-va | name: Tides Inn | courts: 4 | outdoor | access: private | cost: no charge for guests staying at the Tides Inn | website: none
+12. https://www.pickleballcourts.cc/courts/va/lake-ridge/westminster-at-lake-ridge-lake-ridge-va | name: Westminster At Lake Ridge | courts: 1 | outdoor | access: public | cost: none | website: none
+13. https://www.pickleballcourts.cc/courts/va/newport-news/kiln-creek-newport-news-va | name: Kiln Creek | courts: 6 | outdoor | access: private | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/va/norfolk%2C-/macarthur-mall-norfolk-va | name: MacArthur Mall | courts: 4 | none | access: public | cost: $0.00 | website: www.facebook.com/Picklemall
+15. https://www.pickleballcourts.cc/courts/va/south-boston/south-boston-recreation-department-south-boston-va | name: South Boston Recreation Department | courts: 2 | indoor | access: public | cost: Free | website: none
+16. https://www.pickleballcourts.cc/courts/va/virginia-beach/salt-marsh-point-virginia-beach-va | name: Salt Marsh Point | courts: 3 | outdoor | access: public | cost: no fee | website: www.vbgov.com/government/departments/parks-recreation/pa
+17. https://www.pickleballcourts.cc/courts/wa/issaquah/providence-point-issaquah-wa | name: Providence Point | courts: 2 | outdoor | access: private | cost: 0 | website: none
+18. https://www.pickleballcourts.cc/courts/wa/tacoma/browns-point-tacoma-wa | name: Browns Point | courts: 4 | outdoor | access: public | cost: 0 | website: www.metroparkstacoma.org/activities-and-sports/category/
+19. https://www.pickleballcourts.cc/courts/wa/winthrop/winthrop-rink-winthrop-wa | name: Winthrop Rink | courts: 6 | outdoor | access: public | cost: $25 Court Reservation Fee / $6 Drop-In | website: none
+20. https://www.pickleballcourts.cc/courts/wi/milwaukee/dale-z-s-on-tour-milwaukee-wi | name: Dale Z.'s On Tour | courts: 2 | outdoor | access: none | cost: $5 per hour | website: dalezsontour.com
+21. https://www.pickleballcourts.cc/courts/wi/west-bend/hidden-serenity-bed-breakfast-west-bend-wi | name: Hidden Serenity Bed & Breakfast | courts: 1 | outdoor | access: none | cost: Must Be A Guest At Hidden Serenity Bed & Breakfast | website: none
+22. https://www.pickleballcourts.cc/courts/wv/bridgeport/the-bridge-bridgeport-wv | name: The Bridge | courts: 8 | indoor | access: public | cost: Free for members and members can bring one guest player for free as well. $10 per day if n | website: www.thebridgewv.com/
+23. https://www.pickleballcourts.cc/courts/wv/fayetteville/soldiers-and-sailors-memorial-building-fayetteville-wv | name: Soldiers and Sailors Memorial Building | courts: 1 | indoor | access: public | cost: None | website: none
+24. https://www.pickleballcourts.cc/courts/wy/cheyenne/the-picklr-13300832808 | name: The Picklr | courts: none | outdoor | access: public | cost: none | website: none

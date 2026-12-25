@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/paul-j-maxwell-park
-2. https://www.pickleballcourts.cc/courts/fl/pensacola/armstrong-park
-3. https://www.pickleballcourts.cc/courts/fl/pensacola/hollis-t-williams-park
-4. https://www.pickleballcourts.cc/courts/fl/pinecrest/coral-pine-park
-5. https://www.pickleballcourts.cc/courts/fl/plant-city/springhead-park
-6. https://www.pickleballcourts.cc/courts/fl/plantation/deicke-park
-7. https://www.pickleballcourts.cc/courts/fl/plantation/plantation-central-park
-8. https://www.pickleballcourts.cc/courts/fl/plantation/plantation-central-park-plantation-fl
-9. https://www.pickleballcourts.cc/courts/fl/pomona-park/morgan-park
-10. https://www.pickleballcourts.cc/courts/fl/pompano-beach/palm-aire-george-brummer-park
-11. https://www.pickleballcourts.cc/courts/fl/pompano-beach/pompano-beach-community-park
-12. https://www.pickleballcourts.cc/courts/fl/pompano-beach/pompano-beach-community-park-pompano-beach-fl
-13. https://www.pickleballcourts.cc/courts/fl/pompano-beach/sgt-kip-a-jacoby-park
-14. https://www.pickleballcourts.cc/courts/fl/port-charlotte/franz-ross-park
-15. https://www.pickleballcourts.cc/courts/fl/port-charlotte/mcguire-park
-16. https://www.pickleballcourts.cc/courts/fl/port-charlotte/midway-park
-17. https://www.pickleballcourts.cc/courts/fl/port-charlotte/port-charlotte-beach-park
-18. https://www.pickleballcourts.cc/courts/fl/port-charlotte/william-r-gaines-jr-veterans-memorial-park
-19. https://www.pickleballcourts.cc/courts/fl/port-orange/port-orange-parks-and-recreation
-20. https://www.pickleballcourts.cc/courts/fl/port-st-joe/gulf-county-veterans-memorial-park-at-beacon-hill
-21. https://www.pickleballcourts.cc/courts/fl/port-st-joe/salinas-park-port-st-joe-fl
-22. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/winterlakes-park
-23. https://www.pickleballcourts.cc/courts/fl/port-st.-joe/frank-pate-park
-24. https://www.pickleballcourts.cc/courts/fl/port-st.-joe/salinas-park
-25. https://www.pickleballcourts.cc/courts/fl/punta-gorda/bissett-park
-26. https://www.pickleballcourts.cc/courts/fl/punta-gorda/deep-creek-park
-27. https://www.pickleballcourts.cc/courts/fl/punta-gorda/gilchrist-park
-28. https://www.pickleballcourts.cc/courts/fl/punta-gorda/harbour-heights-park
-29. https://www.pickleballcourts.cc/courts/fl/punta-gorda/punta-gorda-south-county-regional-park-punta-gorda-fl
-30. https://www.pickleballcourts.cc/courts/fl/reddick/flemington-community-park-reddick-fl
-31. https://www.pickleballcourts.cc/courts/fl/redington-beach/harold-radcliffe-park-redington-beach-fl
-32. https://www.pickleballcourts.cc/courts/fl/rockledge/mclarty-park
-33. https://www.pickleballcourts.cc/courts/fl/rotonda/rotonda-community-park
-34. https://www.pickleballcourts.cc/courts/fl/royal-palm-beach/crestwood-north-park
-35. https://www.pickleballcourts.cc/courts/fl/s.-pasadena/bayview-park-s-pasadena-fl
+1. https://www.pickleballcourts.cc/courts/fl/pembroke-pines/paul-j-maxwell-park | name: Paul J Maxwell Park | courts: 8 | outdoor | access: none | cost: none | website: m.facebook.com/profile.php
+2. https://www.pickleballcourts.cc/courts/fl/pensacola/armstrong-park | name: Armstrong Park | courts: 3 | outdoor | access: none | cost: none | website: www.cityofpensacola.com/facilities/facility/details/Armstrong-Park-13
+3. https://www.pickleballcourts.cc/courts/fl/pensacola/hollis-t-williams-park | name: Hollis T. Williams Park | courts: 3 | outdoor | access: none | cost: none | website: www.cityofpensacola.com/facilities/facility/details/vickreyresourcecenter-97
+4. https://www.pickleballcourts.cc/courts/fl/pinecrest/coral-pine-park | name: Coral Pine Park | courts: 4 | outdoor | access: none | cost: none | website: www.pinecrest-fl.gov/registration
+5. https://www.pickleballcourts.cc/courts/fl/plant-city/springhead-park | name: Springhead Park | courts: 4 | outdoor | access: none | cost: none | website: /go-to-listing
+6. https://www.pickleballcourts.cc/courts/fl/plantation/deicke-park | name: Deicke Park | courts: 2 | outdoor | access: none | cost: none | website: www.plantation.org/Home/Components/FacilityDirectory/FacilityDirectory/8/285
+7. https://www.pickleballcourts.cc/courts/fl/plantation/plantation-central-park | name: Plantation Central Park | courts: 17 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+8. https://www.pickleballcourts.cc/courts/fl/plantation/plantation-central-park-plantation-fl | name: Plantation Central Park | courts: 12 | both | access: private | cost: None | website: none
+9. https://www.pickleballcourts.cc/courts/fl/pomona-park/morgan-park | name: Morgan Park | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+10. https://www.pickleballcourts.cc/courts/fl/pompano-beach/palm-aire-george-brummer-park | name: Palm Aire - George Brummer Park | courts: 6 | outdoor | access: none | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/fl/pompano-beach/pompano-beach-community-park | name: Pompano Beach Community Park | courts: 12 | outdoor | access: none | cost: none | website: browardpb.com/pages/pompano-park
+12. https://www.pickleballcourts.cc/courts/fl/pompano-beach/pompano-beach-community-park-pompano-beach-fl | name: Pompano Beach Community Park | courts: 12 | outdoor | access: public | cost: 0 | website: parks.pompanobeachfl.gov/tennis/pickleball
+13. https://www.pickleballcourts.cc/courts/fl/pompano-beach/sgt-kip-a-jacoby-park | name: Sgt. Kip A. Jacoby Park | courts: 8 | outdoor | access: none | cost: none | website: parks.pompanobeachfl.gov/parks/park-map-and-list/sergeant-kip-jacoby-park
+14. https://www.pickleballcourts.cc/courts/fl/port-charlotte/franz-ross-park | name: Franz Ross Park | courts: 4 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/franz-ros
+15. https://www.pickleballcourts.cc/courts/fl/port-charlotte/mcguire-park | name: McGuire Park | courts: 3 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/mcguire-p
+16. https://www.pickleballcourts.cc/courts/fl/port-charlotte/midway-park | name: Midway Park | courts: 8 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/midway-pa
+17. https://www.pickleballcourts.cc/courts/fl/port-charlotte/port-charlotte-beach-park | name: Port Charlotte Beach Park | courts: 4 | outdoor | access: none | cost: none | website: www.charlottecountyfl.com/
+18. https://www.pickleballcourts.cc/courts/fl/port-charlotte/william-r-gaines-jr-veterans-memorial-park | name: William R. Gaines Jr. Veterans Memorial Park | courts: 8 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/william-r
+19. https://www.pickleballcourts.cc/courts/fl/port-orange/port-orange-parks-and-recreation | name: Port Orange Parks and Recreation | courts: 3 | indoor | access: none | cost: none | website: www.port-orange.org/155/Parks-Recreation
+20. https://www.pickleballcourts.cc/courts/fl/port-st-joe/gulf-county-veterans-memorial-park-at-beacon-hill | name: Gulf County Veterans Memorial Park at Beacon Hill | courts: 4 | outdoor | access: none | cost: none | website: veteransparkhonorwalk.com/
+21. https://www.pickleballcourts.cc/courts/fl/port-st-joe/salinas-park-port-st-joe-fl | name: Salinas Park | courts: 2 | outdoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/fl/port-st-lucie/winterlakes-park | name: Winterlakes Park | courts: 4 | outdoor | access: none | cost: none | website: www.cityofpsl.com/Home/Components/FacilityDirectory/FacilityDirectory/110/3176
+23. https://www.pickleballcourts.cc/courts/fl/port-st.-joe/frank-pate-park | name: Frank Pate Park | courts: 4 | outdoor | access: none | cost: none | website: www.visitgulf.com/
+24. https://www.pickleballcourts.cc/courts/fl/port-st.-joe/salinas-park | name: Salinas Park | courts: 4 | outdoor | access: none | cost: none | website: www.visitgulf.com/listing/salinas-park-bayside/260/
+25. https://www.pickleballcourts.cc/courts/fl/punta-gorda/bissett-park | name: Bissett Park | courts: 4 | outdoor | access: none | cost: none | website: www.charlottecountyfl.com/
+26. https://www.pickleballcourts.cc/courts/fl/punta-gorda/deep-creek-park | name: Deep Creek Park | courts: 8 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/deep-cree
+27. https://www.pickleballcourts.cc/courts/fl/punta-gorda/gilchrist-park | name: Gilchrist Park | courts: 4 | outdoor | access: none | cost: none | website: www.ci.punta-gorda.fl.us/visitors/gilchrist-park
+28. https://www.pickleballcourts.cc/courts/fl/punta-gorda/harbour-heights-park | name: Harbour Heights Park | courts: 8 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/harbour-h
+29. https://www.pickleballcourts.cc/courts/fl/punta-gorda/punta-gorda-south-county-regional-park-punta-gorda-fl | name: Punta Gorda South County Regional Park | courts: 12 | both | access: public | cost: Outdoor free, Indoor $3 | website: none
+30. https://www.pickleballcourts.cc/courts/fl/reddick/flemington-community-park-reddick-fl | name: Flemington Community Park | courts: 1 | none | access: public | cost: Free | website: parks.marionfl.org/our-department/parks-and-recreation
+31. https://www.pickleballcourts.cc/courts/fl/redington-beach/harold-radcliffe-park-redington-beach-fl | name: Harold Radcliffe Park | courts: 2 | outdoor | access: public | cost: no fee | website: none
+32. https://www.pickleballcourts.cc/courts/fl/rockledge/mclarty-park | name: McLarty Park | courts: 2 | outdoor | access: none | cost: none | website: www.brevardfl.gov/ParksRecreation/ParksByCity/ParksInRockledge/McLarty
+33. https://www.pickleballcourts.cc/courts/fl/rotonda/rotonda-community-park | name: Rotonda Community Park | courts: 8 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/rotonda-c
+34. https://www.pickleballcourts.cc/courts/fl/royal-palm-beach/crestwood-north-park | name: Crestwood North Park | courts: 2 | outdoor | access: none | cost: none | website: www.royalpalmbeachfl.gov/parksrec
+35. https://www.pickleballcourts.cc/courts/fl/s.-pasadena/bayview-park-s-pasadena-fl | name: Bayview Park | courts: 2 | outdoor | access: public | cost: no fee | website: none

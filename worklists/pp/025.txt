@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/wa/liberty-lake/pavillion-park-liberty-lake-wa
-2. https://www.pickleballcourts.cc/courts/wa/liberty-lake/rocky-hill-park-liberty-lake-wa
-3. https://www.pickleballcourts.cc/courts/wa/mercer-island/luther-burbank-park-mercer-island-wa
-4. https://www.pickleballcourts.cc/courts/wa/redmon/hartman-park-redmon-wa
-5. https://www.pickleballcourts.cc/courts/wa/seattle/shoreview-park-seattle-wa
-6. https://www.pickleballcourts.cc/courts/wa/spokane/mission-park-spokane-wa
-7. https://www.pickleballcourts.cc/courts/wa/spokane/peaceful-valley-park-spokane-wa
-8. https://www.pickleballcourts.cc/courts/wa/spokane/prairie-view-community-park-spokane-wa
-9. https://www.pickleballcourts.cc/courts/wi/appleton/town-of-buchanan-hickory-park-appleton-wi
-10. https://www.pickleballcourts.cc/courts/wi/appleton/town-of-buchanan-springfield-park-appleton-wi
-11. https://www.pickleballcourts.cc/courts/wi/cedarburg/adlai-horn-park-cedarburg-wi
-12. https://www.pickleballcourts.cc/courts/wi/cottage-grove/community-park-cottage-grove-wi
-13. https://www.pickleballcourts.cc/courts/wi/green-bay/fort-howard-park-green-bay-wi
-14. https://www.pickleballcourts.cc/courts/wi/hayward-/silverthorn-park-hayward-wi
-15. https://www.pickleballcourts.cc/courts/wi/madison/elvehjem-park-madison-wi
-16. https://www.pickleballcourts.cc/courts/wi/madison/garner-park-madison-wi
-17. https://www.pickleballcourts.cc/courts/wi/madison/heritage-heights-park-madison-wi
-18. https://www.pickleballcourts.cc/courts/wi/madison/norman-clayton-park-madison-wi
-19. https://www.pickleballcourts.cc/courts/wi/madison/northland-manor-park-madison-wi
-20. https://www.pickleballcourts.cc/courts/wi/waukesha/lowell-park-waukesha-wi
-21. https://www.pickleballcourts.cc/courts/wi/west-bend/quaas-creek-park-west-bend-wi
-22. https://www.pickleballcourts.cc/courts/wi/wisconsin-dells/ralph-hines-memorial-park-wisconsin-dells-wi
-23. https://www.pickleballcourts.cc/courts/wy/green-river-/edgewater-park-green-river-wy
-24. https://www.pickleballcourts.cc/courts/al/-birmingham/crestline-elementary-school-birmingham-al
-25. https://www.pickleballcourts.cc/courts/ar/walnut-ridge/walnut-ridge-high-school-walnut-ridge-ar
-26. https://www.pickleballcourts.cc/courts/az/arivaca/arivaca-community-center-old-school-house-arivaca-az
-27. https://www.pickleballcourts.cc/courts/az/chandler/basha-high-school-chandler-az
-28. https://www.pickleballcourts.cc/courts/az/gilbert/gilbert-high-school-gilbert-az
-29. https://www.pickleballcourts.cc/courts/az/gilbert/highland-high-school-gilbert-az
-30. https://www.pickleballcourts.cc/courts/az/green-valley/continental-elementary-school-green-valley-az
-31. https://www.pickleballcourts.cc/courts/az/phoenix/boulder-creek-high-school-phoenix-az
-32. https://www.pickleballcourts.cc/courts/az/phoenix/holy-cross-lutheran-school-phoenix-az
-33. https://www.pickleballcourts.cc/courts/az/scottsdale/scottsdale-community-college-scottsdale-az
-34. https://www.pickleballcourts.cc/courts/bc/kamloops/thompson-rivers-university-kamloops
-35. https://www.pickleballcourts.cc/courts/bc/kelowna/okanagan-mission-secondary-school-kelowna
+1. https://www.pickleballcourts.cc/courts/wa/liberty-lake/pavillion-park-liberty-lake-wa | name: Pavillion Park | courts: 4 | none | access: public | cost: none | website: none
+2. https://www.pickleballcourts.cc/courts/wa/liberty-lake/rocky-hill-park-liberty-lake-wa | name: Rocky Hill Park | courts: 4 | none | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/wa/mercer-island/luther-burbank-park-mercer-island-wa | name: Luther Burbank Park | courts: 3 | outdoor | access: public | cost: No cost. | website: none
+4. https://www.pickleballcourts.cc/courts/wa/redmon/hartman-park-redmon-wa | name: Hartman Park | courts: 3 | outdoor | access: public | cost: Free | website: none
+5. https://www.pickleballcourts.cc/courts/wa/seattle/shoreview-park-seattle-wa | name: Shoreview Park | courts: 6 | outdoor | access: public | cost: 0 | website: www.facebook.com/groups/1452169478410722/
+6. https://www.pickleballcourts.cc/courts/wa/spokane/mission-park-spokane-wa | name: Mission Park | courts: 16 | outdoor | access: public | cost: None | website: my.spokanecity.org/
+7. https://www.pickleballcourts.cc/courts/wa/spokane/peaceful-valley-park-spokane-wa | name: Peaceful Valley Park | courts: 2 | outdoor | access: public | cost: None | website: my.spokanecity.org/parks/finder/
+8. https://www.pickleballcourts.cc/courts/wa/spokane/prairie-view-community-park-spokane-wa | name: Prairie View Community Park | courts: 2 | none | access: public | cost: Free | website: www.spokanecounty.org/Facilities/Facility/Details/Prairi
+9. https://www.pickleballcourts.cc/courts/wi/appleton/town-of-buchanan-hickory-park-appleton-wi | name: Town of Buchanan Hickory Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+10. https://www.pickleballcourts.cc/courts/wi/appleton/town-of-buchanan-springfield-park-appleton-wi | name: Town of Buchanan - Springfield Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+11. https://www.pickleballcourts.cc/courts/wi/cedarburg/adlai-horn-park-cedarburg-wi | name: Adlai Horn Park | courts: 4 | none | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/wi/cottage-grove/community-park-cottage-grove-wi | name: Community Park | courts: 4 | outdoor | access: public | cost: Free | website: www.vi.cottagegrove.wi.gov/789/Parks-Recreation-Forestry
+13. https://www.pickleballcourts.cc/courts/wi/green-bay/fort-howard-park-green-bay-wi | name: Fort Howard Park | courts: 6 | outdoor | access: public | cost: No Fee! | website: none
+14. https://www.pickleballcourts.cc/courts/wi/hayward-/silverthorn-park-hayward-wi | name: Silverthorn Park | courts: 2 | none | access: public | cost: free | website: none
+15. https://www.pickleballcourts.cc/courts/wi/madison/elvehjem-park-madison-wi | name: Elvehjem Park | courts: 2 | outdoor | access: public | cost: None | website: www.cityofmadison.com/parks/find-a-park/park.cfm
+16. https://www.pickleballcourts.cc/courts/wi/madison/garner-park-madison-wi | name: Garner Park | courts: 6 | outdoor | access: public | cost: None | website: www.cityofmadison.com/parks/pickleball
+17. https://www.pickleballcourts.cc/courts/wi/madison/heritage-heights-park-madison-wi | name: Heritage Heights Park | courts: 2 | outdoor | access: public | cost: None | website: www.cityofmadison.com/parks/pickleball
+18. https://www.pickleballcourts.cc/courts/wi/madison/norman-clayton-park-madison-wi | name: Norman Clayton Park | courts: 2 | outdoor | access: public | cost: None | website: www.cityofmadison.com/parks/pickleball
+19. https://www.pickleballcourts.cc/courts/wi/madison/northland-manor-park-madison-wi | name: Northland Manor Park | courts: 2 | outdoor | access: public | cost: None | website: www.cityofmadison.com/parks/pickleball
+20. https://www.pickleballcourts.cc/courts/wi/waukesha/lowell-park-waukesha-wi | name: Lowell Park | courts: 8 | outdoor | access: public | cost: Varies. Contact City of Waukesha Parks, Recreation & Forestry | website: www.waukesha-wi.gov/1004/Parks-Forestry
+21. https://www.pickleballcourts.cc/courts/wi/west-bend/quaas-creek-park-west-bend-wi | name: Quaas Creek Park | courts: 7 | outdoor | access: public | cost: $0 | website: none
+22. https://www.pickleballcourts.cc/courts/wi/wisconsin-dells/ralph-hines-memorial-park-wisconsin-dells-wi | name: RALPH HINES MEMORIAL PARK | courts: 4 | outdoor | access: public | cost: Free | website: www.wisdells.com/wisconsin-dells-area/attractions/ralph-
+23. https://www.pickleballcourts.cc/courts/wy/green-river-/edgewater-park-green-river-wy | name: Edgewater Park | courts: 6 | outdoor | access: public | cost: free | website: none
+24. https://www.pickleballcourts.cc/courts/al/-birmingham/crestline-elementary-school-birmingham-al | name: Crestline Elementary School | courts: 4 | none | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/ar/walnut-ridge/walnut-ridge-high-school-walnut-ridge-ar | name: Walnut Ridge High School | courts: 3 | indoor | access: none | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/az/arivaca/arivaca-community-center-old-school-house-arivaca-az | name: Arivaca Community Center & Old School house | courts: 4 | outdoor | access: none | cost: None | website: none
+27. https://www.pickleballcourts.cc/courts/az/chandler/basha-high-school-chandler-az | name: Basha High School | courts: 2 | none | access: public | cost: Free | website: none
+28. https://www.pickleballcourts.cc/courts/az/gilbert/gilbert-high-school-gilbert-az | name: Gilbert High School | courts: none | none | access: private | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/az/gilbert/highland-high-school-gilbert-az | name: Highland High School | courts: 8 | outdoor | access: none | cost: Public No Fee | website: none
+30. https://www.pickleballcourts.cc/courts/az/green-valley/continental-elementary-school-green-valley-az | name: Continental Elementary School | courts: 5 | outdoor | access: private | cost: 0 | website: none
+31. https://www.pickleballcourts.cc/courts/az/phoenix/boulder-creek-high-school-phoenix-az | name: Boulder Creek High School | courts: 6 | outdoor | access: public | cost: $125 per 8 weeks | website: none
+32. https://www.pickleballcourts.cc/courts/az/phoenix/holy-cross-lutheran-school-phoenix-az | name: Holy Cross Lutheran School | courts: 1 | none | access: private | cost: N/A | website: none
+33. https://www.pickleballcourts.cc/courts/az/scottsdale/scottsdale-community-college-scottsdale-az | name: Scottsdale Community College | courts: 6 | outdoor | access: public | cost: Free | website: none
+34. https://www.pickleballcourts.cc/courts/bc/kamloops/thompson-rivers-university-kamloops | name: Thompson Rivers University | courts: 4 | indoor | access: public | cost: none | website: kamloopspickleballclub.ca
+35. https://www.pickleballcourts.cc/courts/bc/kelowna/okanagan-mission-secondary-school-kelowna | name: Okanagan Mission Secondary School | courts: 3 | indoor | access: none | cost: none | website: none

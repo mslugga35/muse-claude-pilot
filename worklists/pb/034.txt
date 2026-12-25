@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-netplex-pickleball-club-amarillo-tx
-2. https://www.pickleballcourts.cc/courts/tx/amarillo/tascosa-golf-club-amarillo-tx
-3. https://www.pickleballcourts.cc/courts/tx/austin/east-communities-ymca-austin-tx
-4. https://www.pickleballcourts.cc/courts/tx/austin/northwest-family-ymca-austin-tx
-5. https://www.pickleballcourts.cc/courts/tx/austin/onion-creek-club-austin-tx
-6. https://www.pickleballcourts.cc/courts/tx/austin/townlake-ymca-austin-tx
-7. https://www.pickleballcourts.cc/courts/tx/beaunont/beaumont-municipal-tennis-center-beaunont-tx
-8. https://www.pickleballcourts.cc/courts/tx/brenham/boys-girls-club-of-washington-county-brenham-tx
-9. https://www.pickleballcourts.cc/courts/tx/brookeland/rayburn-country-resort-brookeland-tx
-10. https://www.pickleballcourts.cc/courts/tx/carrollton/dallas-indoor-pickleball-249916
-11. https://www.pickleballcourts.cc/courts/tx/corpus-christi/ben-garza-gym-corpus-christi-tx
-12. https://www.pickleballcourts.cc/courts/tx/corpus-christi/corpus-christi-athletic-club-corpus-christi-tx
-13. https://www.pickleballcourts.cc/courts/tx/corpus-christi/heb-tennis-center-corpus-christi-tx
-14. https://www.pickleballcourts.cc/courts/tx/dallas/fretz-tennis-center-249916
-15. https://www.pickleballcourts.cc/courts/tx/dallas/samuell-grand-tennis-center-dallas-tx
-16. https://www.pickleballcourts.cc/courts/tx/dallas/the-jewish-community-center-jcc-dallas-tx
-17. https://www.pickleballcourts.cc/courts/tx/dallas/town-north-semones-family-ymca-dallas-tx
-18. https://www.pickleballcourts.cc/courts/tx/farmers-branch/dfw-indoor-pickleball-249916
-19. https://www.pickleballcourts.cc/courts/tx/fort-worth/haws-athletic-center-fort-worth-tx
-20. https://www.pickleballcourts.cc/courts/tx/fort-worth/life-time-fort-worth-alliance-fort-worth-tx
-21. https://www.pickleballcourts.cc/courts/tx/fort-worth/mcleland-tennis-center-fort-worth-tx
-22. https://www.pickleballcourts.cc/courts/tx/frisco/lifetime-fitness-frisco-frisco-tx
-23. https://www.pickleballcourts.cc/courts/tx/frisco/richwoods-academy-frisco-tx
-24. https://www.pickleballcourts.cc/courts/tx/frisco/stonebriar-country-club-frisco-tx
-25. https://www.pickleballcourts.cc/courts/tx/grand-prairie/chicken-n-pickle-grand-prairie
+1. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-netplex-pickleball-club-amarillo-tx | name: Amarillo Netplex Pickleball Club | courts: 10 | indoor | access: public | cost: $20 for non-member walk-in. Members can join for monthly: $49 regular, $30 seniors, and fa | website: none
+2. https://www.pickleballcourts.cc/courts/tx/amarillo/tascosa-golf-club-amarillo-tx | name: Tascosa Golf Club | courts: 10 | both | access: public | cost: $20 for non-member and $5 for member. | website: www.tascosagolfclub.com
+3. https://www.pickleballcourts.cc/courts/tx/austin/east-communities-ymca-austin-tx | name: East Communities YMCA | courts: 2 | none | access: public | cost: $15 nonmembers, members are free | website: www.austinymca.org/branches/east-communities-ymca
+4. https://www.pickleballcourts.cc/courts/tx/austin/northwest-family-ymca-austin-tx | name: Northwest Family YMCA | courts: 4 | indoor | access: public | cost: Free for YMCA members; $5 for everyone else | website: www.austinymca.org/branches/northwest-family-ymca
+5. https://www.pickleballcourts.cc/courts/tx/austin/onion-creek-club-austin-tx | name: Onion Creek Club | courts: 8 | outdoor | access: public | cost: Fees vary per event | website: none
+6. https://www.pickleballcourts.cc/courts/tx/austin/townlake-ymca-austin-tx | name: TownLake YMCA | courts: 3 | indoor | access: public | cost: $0/members, $15 drop in for non-Y members | website: www.austinymca.org/branches/townlake-ymca
+7. https://www.pickleballcourts.cc/courts/tx/beaunont/beaumont-municipal-tennis-center-beaunont-tx | name: Beaumont Municipal Tennis Center | courts: 4 | none | access: public | cost: $4 | website: none
+8. https://www.pickleballcourts.cc/courts/tx/brenham/boys-girls-club-of-washington-county-brenham-tx | name: Boys & Girls Club of Washington County | courts: 3 | indoor | access: public | cost: No charge | website: none
+9. https://www.pickleballcourts.cc/courts/tx/brookeland/rayburn-country-resort-brookeland-tx | name: Rayburn Country Resort | courts: 6 | outdoor | access: public | cost: $10 per day for non-members. Free to hotel guests | website: none
+10. https://www.pickleballcourts.cc/courts/tx/carrollton/dallas-indoor-pickleball-249916 | name: Dallas Indoor Pickleball | courts: 2 | indoor | access: public | cost: none | website: dallasindoorpickleballclub.com
+11. https://www.pickleballcourts.cc/courts/tx/corpus-christi/ben-garza-gym-corpus-christi-tx | name: Ben Garza Gym | courts: 3 | indoor | access: public | cost: $3 drop in | website: none
+12. https://www.pickleballcourts.cc/courts/tx/corpus-christi/corpus-christi-athletic-club-corpus-christi-tx | name: Corpus Christi Athletic Club | courts: 12 | both | access: private | cost: none | website: www.corpuschristiathleticclub.com
+13. https://www.pickleballcourts.cc/courts/tx/corpus-christi/heb-tennis-center-corpus-christi-tx | name: HEB Tennis Center | courts: 3 | both | access: public | cost: $7 | website: none
+14. https://www.pickleballcourts.cc/courts/tx/dallas/fretz-tennis-center-249916 | name: Fretz Tennis Center | courts: 3 | outdoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/tx/dallas/samuell-grand-tennis-center-dallas-tx | name: Samuell Grand Tennis Center | courts: 4 | both | access: public | cost: $4:00 per person open play M-Sun | website: www.impactactivities.com/texas-pickleball
+16. https://www.pickleballcourts.cc/courts/tx/dallas/the-jewish-community-center-jcc-dallas-tx | name: The Jewish Community Center (JCC) | courts: 2 | indoor | access: public | cost: Free for members. Non-members must pay a guest fee of $10 and sign a waiver. | website: www.jccdallas.org/pickleball
+17. https://www.pickleballcourts.cc/courts/tx/dallas/town-north-semones-family-ymca-dallas-tx | name: Town North Semones Family YMCA | courts: 3 | indoor | access: public | cost: Free for Members | website: none
+18. https://www.pickleballcourts.cc/courts/tx/farmers-branch/dfw-indoor-pickleball-249916 | name: DFW Indoor Pickleball | courts: 9 | indoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/tx/fort-worth/haws-athletic-center-fort-worth-tx | name: Haws Athletic Center | courts: 3 | indoor | access: public | cost: Annual Memberships Depend On Age And Residency, Drop Ins $5; Free To Park/rec Members | website: none
+20. https://www.pickleballcourts.cc/courts/tx/fort-worth/life-time-fort-worth-alliance-fort-worth-tx | name: Life Time Fort Worth Alliance | courts: 16 | outdoor | access: none | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/tx/fort-worth/mcleland-tennis-center-fort-worth-tx | name: Mcleland Tennis Center | courts: 6 | outdoor | access: public | cost: $5/person for 1.5hr open play | website: none
+22. https://www.pickleballcourts.cc/courts/tx/frisco/lifetime-fitness-frisco-frisco-tx | name: LifeTime Fitness Frisco | courts: 8 | outdoor | access: public | cost: none | website: www.lifetime.life/life-time-locations/tx-frisco.html
+23. https://www.pickleballcourts.cc/courts/tx/frisco/richwoods-academy-frisco-tx | name: Richwoods Academy | courts: 3 | both | access: private | cost: $12 | website: www.richwoodsacademy.com/
+24. https://www.pickleballcourts.cc/courts/tx/frisco/stonebriar-country-club-frisco-tx | name: Stonebriar Country Club | courts: none | outdoor | access: public | cost: none | website: www.clubcorp.com/Clubs/Stonebriar-Country-Club
+25. https://www.pickleballcourts.cc/courts/tx/grand-prairie/chicken-n-pickle-grand-prairie | name: Chicken N Pickle - Grand Prairie | courts: 10 | both | access: public | cost: $10-20 per court hour | website: chickennpickle.com/location/grand-prairie/

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/la/port-allen/west-baton-rouge-community-center-port-allen-la
-2. https://www.pickleballcourts.cc/courts/la/shreveport/christ-united-methodist-church-shreveport-la
-3. https://www.pickleballcourts.cc/courts/la/shreveport/noel-methodist-church-shreveport-la
-4. https://www.pickleballcourts.cc/courts/ma/hyde-park/hyde-park-community-center-in-boston-hyde-park-ma
-5. https://www.pickleballcourts.cc/courts/mb/carman/carman-active-living-centre-carman
-6. https://www.pickleballcourts.cc/courts/mb/west-saint-paul/sunova-centre-west-saint-paul
-7. https://www.pickleballcourts.cc/courts/mb/winnipeg/good-neighbours-active-living-centre-bronx-park-winnipeg
-8. https://www.pickleballcourts.cc/courts/md/baltimore/ateaze-senior-center-baltimore-md
-9. https://www.pickleballcourts.cc/courts/md/denton/general-james-f-fretterd-community-center-denton-md
-10. https://www.pickleballcourts.cc/courts/md/montgomery-village/lake-marion-community-center-montgomery-village-md
-11. https://www.pickleballcourts.cc/courts/md/silver-spring/east-county-community-recreation-center-silver-spring-md
-12. https://www.pickleballcourts.cc/courts/md/silver-spring/gwendolyn-coffield-community-center-silver-spring-md
-13. https://www.pickleballcourts.cc/courts/md/silver-spring/long-branch-senior-center-silver-spring-md
-14. https://www.pickleballcourts.cc/courts/md/westminster/moton-recreation-center-westminster-md
-15. https://www.pickleballcourts.cc/courts/me/augusta/a-copi-tennis-sport-center-augusta-me
-16. https://www.pickleballcourts.cc/courts/me/bridgton/old-town-hall-bridgton-me
-17. https://www.pickleballcourts.cc/courts/me/hartland/irving-tanning-community-center-hartland-me
-18. https://www.pickleballcourts.cc/courts/me/old-orchard-beach/old-orchard-beach-recreation-center-old-orchard-beach-me
-19. https://www.pickleballcourts.cc/courts/mi/ann-arbor/meri-lou-murray-recreation-center-ann-arbor-mi
-20. https://www.pickleballcourts.cc/courts/mi/dearborn-/dearborn-community-and-performing-arts-center-dearborn-mi
-21. https://www.pickleballcourts.cc/courts/mi/detroit/patton-recreation-center-detroit-parks-and-recreation-detroit-mi
-22. https://www.pickleballcourts.cc/courts/mi/east-lansing/hannah-community-center-east-lansing-mi
-23. https://www.pickleballcourts.cc/courts/mi/grand-rapids/new-community-church-grand-rapids-mi
-24. https://www.pickleballcourts.cc/courts/mi/grand-rapids/providence-church-grand-rapids-mi
-25. https://www.pickleballcourts.cc/courts/mi/kaleva/maple-grove-twp-community-center-kaleva-mi
-26. https://www.pickleballcourts.cc/courts/mi/lake-odessa/st-edward-catholic-church-lake-odessa-mi
-27. https://www.pickleballcourts.cc/courts/mi/lansing/letts-community-center-lansing-mi
-28. https://www.pickleballcourts.cc/courts/mi/midland/eagle-ridge-church-of-god-midland-mi
-29. https://www.pickleballcourts.cc/courts/mi/midland/greater-midland-community-center-midland-mi
-30. https://www.pickleballcourts.cc/courts/mi/oxford/lakepoint-community-church-oxford-mi
-31. https://www.pickleballcourts.cc/courts/mi/rockford/bella-vista-church-rockford-mi
-32. https://www.pickleballcourts.cc/courts/mi/sterling-heights/sterling-heights-community-center-sterling-heights-mi
-33. https://www.pickleballcourts.cc/courts/mi/sterling-heights/sterling-heights-senior-activities-center-sterling-heights-mi
-34. https://www.pickleballcourts.cc/courts/mi/waterford/mt-zion-community-center-independence-twp-parks-rec-seniors-waterford-mi
-35. https://www.pickleballcourts.cc/courts/mn/cottage-grove/district-program-center-cottage-grove-mn
+1. https://www.pickleballcourts.cc/courts/la/port-allen/west-baton-rouge-community-center-port-allen-la | name: West Baton Rouge Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
+2. https://www.pickleballcourts.cc/courts/la/shreveport/christ-united-methodist-church-shreveport-la | name: Christ United Methodist Church | courts: 3 | indoor | access: public | cost: $1 | website: none
+3. https://www.pickleballcourts.cc/courts/la/shreveport/noel-methodist-church-shreveport-la | name: Noel Methodist Church | courts: 3 | none | access: public | cost: none | website: none
+4. https://www.pickleballcourts.cc/courts/ma/hyde-park/hyde-park-community-center-in-boston-hyde-park-ma | name: Hyde Park Community Center in Boston | courts: 2 | indoor | access: public | cost: $20/yr pass | website: none
+5. https://www.pickleballcourts.cc/courts/mb/carman/carman-active-living-centre-carman | name: Carman Active Living Centre | courts: 2 | indoor | access: public | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/mb/west-saint-paul/sunova-centre-west-saint-paul | name: Sunova Centre | courts: 3 | indoor | access: public | cost: none | website: www.weststpaul.com/
+7. https://www.pickleballcourts.cc/courts/mb/winnipeg/good-neighbours-active-living-centre-bronx-park-winnipeg | name: Good Neighbours Active Living Centre/bronx Park | courts: 3 | indoor | access: none | cost: Gnalc Membership $35/year Plus $2 Drop In Fee Daily | website: none
+8. https://www.pickleballcourts.cc/courts/md/baltimore/ateaze-senior-center-baltimore-md | name: Ateaze Senior Center | courts: 2 | none | access: public | cost: none | website: none
+9. https://www.pickleballcourts.cc/courts/md/denton/general-james-f-fretterd-community-center-denton-md | name: General James F. Fretterd Community Center | courts: 3 | indoor | access: none | cost: $5 Drop-in | website: none
+10. https://www.pickleballcourts.cc/courts/md/montgomery-village/lake-marion-community-center-montgomery-village-md | name: Lake Marion Community Center | courts: 3 | indoor | access: public | cost: Drop-in Session Fee: $3 Resident, $4 Non-resident | website: www.montgomeryvillage.com/recreation/facilities#lake-mar
+11. https://www.pickleballcourts.cc/courts/md/silver-spring/east-county-community-recreation-center-silver-spring-md | name: East County Community Recreation Center | courts: 2 | indoor | access: public | cost: Mcrd Gym Rat Pass $30 For 12 Months | website: none
+12. https://www.pickleballcourts.cc/courts/md/silver-spring/gwendolyn-coffield-community-center-silver-spring-md | name: Gwendolyn Coffield Community Center | courts: 3 | indoor | access: public | cost: $30.00 YEARLY | website: none
+13. https://www.pickleballcourts.cc/courts/md/silver-spring/long-branch-senior-center-silver-spring-md | name: Long Branch Senior Center | courts: 1 | indoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/md/westminster/moton-recreation-center-westminster-md | name: Moton Recreation Center | courts: 2 | indoor | access: none | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/me/augusta/a-copi-tennis-sport-center-augusta-me | name: A-Copi Tennis & Sport Center | courts: 4 | indoor | access: public | cost: $5 Per Person | website: none
+16. https://www.pickleballcourts.cc/courts/me/bridgton/old-town-hall-bridgton-me | name: Old Town Hall | courts: 2 | outdoor | access: public | cost: Free | website: none
+17. https://www.pickleballcourts.cc/courts/me/hartland/irving-tanning-community-center-hartland-me | name: Irving Tanning Community Center | courts: 3 | none | access: public | cost: $5.Daily | website: none
+18. https://www.pickleballcourts.cc/courts/me/old-orchard-beach/old-orchard-beach-recreation-center-old-orchard-beach-me | name: Old Orchard Beach Recreation Center | courts: 4 | outdoor | access: public | cost: $2 | website: none
+19. https://www.pickleballcourts.cc/courts/mi/ann-arbor/meri-lou-murray-recreation-center-ann-arbor-mi | name: Meri Lou Murray Recreation Center | courts: 8 | none | access: public | cost: Day pass or membership | website: www.washtenaw.org//parks
+20. https://www.pickleballcourts.cc/courts/mi/dearborn-/dearborn-community-and-performing-arts-center-dearborn-mi | name: Dearborn Community and Performing Arts Center | courts: 3 | indoor | access: public | cost: $4 non residents, $3 residents $0 members | website: www.dearbornfordcenter.com
+21. https://www.pickleballcourts.cc/courts/mi/detroit/patton-recreation-center-detroit-parks-and-recreation-detroit-mi | name: Patton Recreation Center -- Detroit Parks and Recreation | courts: 2 | indoor | access: none | cost: Free with Center membership | website: none
+22. https://www.pickleballcourts.cc/courts/mi/east-lansing/hannah-community-center-east-lansing-mi | name: Hannah Community Center | courts: 3 | indoor | access: public | cost: Varies Depending On Age And Residency. $2 To $4 Per Time, Punch Card Or Member. | website: none
+23. https://www.pickleballcourts.cc/courts/mi/grand-rapids/new-community-church-grand-rapids-mi | name: New Community Church | courts: 3 | indoor | access: public | cost: Donations | website: none
+24. https://www.pickleballcourts.cc/courts/mi/grand-rapids/providence-church-grand-rapids-mi | name: Providence Church | courts: 3 | indoor | access: private | cost: Donation basket | website: none
+25. https://www.pickleballcourts.cc/courts/mi/kaleva/maple-grove-twp-community-center-kaleva-mi | name: Maple Grove Twp Community Center | courts: 1 | indoor | access: public | cost: $2 donation/session suggested | website: none
+26. https://www.pickleballcourts.cc/courts/mi/lake-odessa/st-edward-catholic-church-lake-odessa-mi | name: St Edward Catholic Church | courts: 3 | indoor | access: public | cost: Free will donation | website: none
+27. https://www.pickleballcourts.cc/courts/mi/lansing/letts-community-center-lansing-mi | name: Letts Community Center | courts: 1 | outdoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/mi/midland/eagle-ridge-church-of-god-midland-mi | name: Eagle Ridge Church of God | courts: 2 | indoor | access: public | cost: $0 | website: none
+29. https://www.pickleballcourts.cc/courts/mi/midland/greater-midland-community-center-midland-mi | name: Greater Midland Community Center | courts: 6 | indoor | access: public | cost: $7 (pickleball Only) Weekdays, $10/day or $9/day 50+ (all Activities), Or $38/month (any C | website: www.mymcc.org/
+30. https://www.pickleballcourts.cc/courts/mi/oxford/lakepoint-community-church-oxford-mi | name: Lakepoint Community Church | courts: 3 | indoor | access: public | cost: 4 | website: none
+31. https://www.pickleballcourts.cc/courts/mi/rockford/bella-vista-church-rockford-mi | name: Bella Vista Church | courts: 4 | indoor | access: public | cost: $4.00 | website: none
+32. https://www.pickleballcourts.cc/courts/mi/sterling-heights/sterling-heights-community-center-sterling-heights-mi | name: Sterling Heights Community Center | courts: 4 | none | access: public | cost: none | website: www.sterlingheights.gov/1733/Gymnasium
+33. https://www.pickleballcourts.cc/courts/mi/sterling-heights/sterling-heights-senior-activities-center-sterling-heights-mi | name: Sterling Heights Senior Activities Center | courts: 2 | indoor | access: public | cost: none | website: www.sterlingheights.gov/1632/Senior-Center
+34. https://www.pickleballcourts.cc/courts/mi/waterford/mt-zion-community-center-independence-twp-parks-rec-seniors-waterford-mi | name: Mt Zion Community Center; Independence Twp Parks, Rec & Seniors | courts: 4 | indoor | access: public | cost: Punch Cards (5 Punch MEM $20 / NON MEM $25) (10 Punch MEM $36.00 / NON MEM $45) (20 Punch  | website: www.indtwp.com/
+35. https://www.pickleballcourts.cc/courts/mn/cottage-grove/district-program-center-cottage-grove-mn | name: District Program Center | courts: 2 | both | access: public | cost: $3 Per Session | website: none

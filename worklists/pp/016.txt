@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/id/boise/peppermint-park-boise-id
-2. https://www.pickleballcourts.cc/courts/id/boise/terry-day-park-boise-id
-3. https://www.pickleballcourts.cc/courts/id/meridian/city-of-meridian-homecourt-meridian-id
-4. https://www.pickleballcourts.cc/courts/id/meridian/kleiner-park-meridian-id
-5. https://www.pickleballcourts.cc/courts/id/meridian/reta-husky-park-meridian
-6. https://www.pickleballcourts.cc/courts/il/aurora/supreme-courts-aurora-il
-7. https://www.pickleballcourts.cc/courts/il/charleston/sister-city-park-charleston-il
-8. https://www.pickleballcourts.cc/courts/il/chicago/scottsdale-park-chicago-park-district-chicago-il
-9. https://www.pickleballcourts.cc/courts/il/chicago/union-park-chicago-il
-10. https://www.pickleballcourts.cc/courts/il/edwardsville/plummer-family-sports-park-edwardsville-il
-11. https://www.pickleballcourts.cc/courts/il/elgin/wing-park-elgin-il-elgin-il
-12. https://www.pickleballcourts.cc/courts/il/hillsboro/central-park-hillsboro-il
-13. https://www.pickleballcourts.cc/courts/il/homer-glen/heritage-park-homer-glen-il
-14. https://www.pickleballcourts.cc/courts/il/lansing/copper-mugger-s-park-lansing-il
-15. https://www.pickleballcourts.cc/courts/il/libertyville-/nicholas-downing-park-libertyville-il
-16. https://www.pickleballcourts.cc/courts/il/mount-prospect/clearwater-park-mount-prospect-il
-17. https://www.pickleballcourts.cc/courts/il/naperville-/knoch-park-naperville-il
-18. https://www.pickleballcourts.cc/courts/il/ottawa/thornton-park-ottawa-il
-19. https://www.pickleballcourts.cc/courts/il/springfield/salvation-army-springfield-il
-20. https://www.pickleballcourts.cc/courts/in/bedford-/thornton-park-bedford-in
-21. https://www.pickleballcourts.cc/courts/in/clarksville/ray-lawrence-park-clarksville-in
-22. https://www.pickleballcourts.cc/courts/in/crown-point/bridgeport-park-crown-point-in
-23. https://www.pickleballcourts.cc/courts/in/evansville/c-k-newsome-dept-of-parks-recreation-evansville-in
-24. https://www.pickleballcourts.cc/courts/in/evansville/scott-park-evansville-in
-25. https://www.pickleballcourts.cc/courts/in/fort-wayne/hamilton-park-fort-wayne-in
-26. https://www.pickleballcourts.cc/courts/in/greenwood/craig-park-greenwood-in
-27. https://www.pickleballcourts.cc/courts/in/indianapolis/garfield-park-burrello-family-ctr-indianapolis-in
-28. https://www.pickleballcourts.cc/courts/in/indianapolis/sahm-park-indianapolis-in
-29. https://www.pickleballcourts.cc/courts/in/indianapolis/thatcher-park-indy-parks-and-recreation-indianapolis-in
-30. https://www.pickleballcourts.cc/courts/in/lowell/freedom-park-lowell-in
-31. https://www.pickleballcourts.cc/courts/in/madison/madison-sport-court-madison-in
-32. https://www.pickleballcourts.cc/courts/ks/alta-vista/alta-vista-city-park-alta-vista-ks
-33. https://www.pickleballcourts.cc/courts/ks/overland-park/68s-inside-sports-overland-park-ks
-34. https://www.pickleballcourts.cc/courts/ks/overland-park/blue-valley-hilltop-overland-park-ks
-35. https://www.pickleballcourts.cc/courts/ks/overland-park/blue-valley-rec-cen-at-hilltop-overland-park-ks
+1. https://www.pickleballcourts.cc/courts/id/boise/peppermint-park-boise-id | name: Peppermint Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+2. https://www.pickleballcourts.cc/courts/id/boise/terry-day-park-boise-id | name: Terry Day Park | courts: 2 | outdoor | access: public | cost: Free | website: none
+3. https://www.pickleballcourts.cc/courts/id/meridian/city-of-meridian-homecourt-meridian-id | name: City of Meridian Homecourt | courts: 14 | indoor | access: public | cost: $2 Meridian Resident Youth/Senior - $3 Meridian Resident Adult - $4 All Non Meridian Resid | website: none
+4. https://www.pickleballcourts.cc/courts/id/meridian/kleiner-park-meridian-id | name: Kleiner Park | courts: 6 | outdoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/id/meridian/reta-husky-park-meridian | name: Reta Husky Park | courts: 3 | outdoor | access: public | cost: no fee | website: none
+6. https://www.pickleballcourts.cc/courts/il/aurora/supreme-courts-aurora-il | name: Supreme Courts | courts: 8 | indoor | access: public | cost: ($5 Daily Fee) ($60 For 20 Visit Punch Card) ($40 For 10 Visit Punch Card) | website: www.supremecourtsbasketball.com/YouthBasketball.aspx
+7. https://www.pickleballcourts.cc/courts/il/charleston/sister-city-park-charleston-il | name: Sister City Park | courts: 6 | outdoor | access: public | cost: Free | website: www.facebook.com/groups/charlestonpickleball
+8. https://www.pickleballcourts.cc/courts/il/chicago/scottsdale-park-chicago-park-district-chicago-il | name: Scottsdale Park-Chicago Park District | courts: 2 | indoor | access: public | cost: FREE day or $5 nite | website: www.chicagoparkdistrict.com
+9. https://www.pickleballcourts.cc/courts/il/chicago/union-park-chicago-il | name: Union Park | courts: 6 | both | access: public | cost: 0 | website: www.facebook.com/groups/1781983742045018/
+10. https://www.pickleballcourts.cc/courts/il/edwardsville/plummer-family-sports-park-edwardsville-il | name: Plummer Family Sports Park | courts: 12 | outdoor | access: public | cost: none | website: www.cityofedwardsville.com/508/Plummer-Family-Park
+11. https://www.pickleballcourts.cc/courts/il/elgin/wing-park-elgin-il-elgin-il | name: Wing Park, Elgin, IL | courts: 4 | outdoor | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/il/hillsboro/central-park-hillsboro-il | name: Central Park | courts: 2 | outdoor | access: public | cost: None | website: none
+13. https://www.pickleballcourts.cc/courts/il/homer-glen/heritage-park-homer-glen-il | name: Heritage Park | courts: 2 | none | access: public | cost: none | website: il-homerglen2.civicplus.com/Facilities/Facility/Details/
+14. https://www.pickleballcourts.cc/courts/il/lansing/copper-mugger-s-park-lansing-il | name: Copper Mugger's Park | courts: 4 | outdoor | access: public | cost: No Fee | website: www.courtofsport.com/
+15. https://www.pickleballcourts.cc/courts/il/libertyville-/nicholas-downing-park-libertyville-il | name: Nicholas Downing Park | courts: 5 | none | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/il/mount-prospect/clearwater-park-mount-prospect-il | name: Clearwater Park | courts: 6 | outdoor | access: public | cost: free | website: none
+17. https://www.pickleballcourts.cc/courts/il/naperville-/knoch-park-naperville-il | name: Knoch Park | courts: 4 | outdoor | access: public | cost: 0 | website: none
+18. https://www.pickleballcourts.cc/courts/il/ottawa/thornton-park-ottawa-il | name: Thornton Park | courts: 4 | none | access: public | cost: No | website: cityofottawa.org/thornton-park/
+19. https://www.pickleballcourts.cc/courts/il/springfield/salvation-army-springfield-il | name: Salvation Army | courts: 4 | both | access: public | cost: $3 Springfield Pickleball Club members; non members $6 | website: none
+20. https://www.pickleballcourts.cc/courts/in/bedford-/thornton-park-bedford-in | name: Thornton park | courts: 2 | outdoor | access: public | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/in/clarksville/ray-lawrence-park-clarksville-in | name: Ray Lawrence Park | courts: 8 | outdoor | access: public | cost: free | website: none
+22. https://www.pickleballcourts.cc/courts/in/crown-point/bridgeport-park-crown-point-in | name: Bridgeport Park | courts: 2 | none | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/in/evansville/c-k-newsome-dept-of-parks-recreation-evansville-in | name: C K Newsome Dept. Of Parks & Recreation | courts: 3 | indoor | access: none | cost: $7.00 Per Person W/o Activity Card | website: none
+24. https://www.pickleballcourts.cc/courts/in/evansville/scott-park-evansville-in | name: Scott Park | courts: 6 | outdoor | access: public | cost: free | website: none
+25. https://www.pickleballcourts.cc/courts/in/fort-wayne/hamilton-park-fort-wayne-in | name: Hamilton Park | courts: 6 | outdoor | access: public | cost: 0 | website: none
+26. https://www.pickleballcourts.cc/courts/in/greenwood/craig-park-greenwood-in | name: Craig Park | courts: 7 | outdoor | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/in/indianapolis/garfield-park-burrello-family-ctr-indianapolis-in | name: Garfield Park/Burrello Family Ctr | courts: 6 | both | access: public | cost: $3 drop-in fee or $15 monthly Indy Parks pass good at all Indy Parks | website: www.facebook.com/BurrelloFamilyCenter
+28. https://www.pickleballcourts.cc/courts/in/indianapolis/sahm-park-indianapolis-in | name: Sahm Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/in/indianapolis/thatcher-park-indy-parks-and-recreation-indianapolis-in | name: Thatcher Park - Indy Parks and Recreation | courts: 3 | indoor | access: public | cost: $3 drop-in or $15 monthly Indy Parks pass good at all Indy Parks | website: funfinder.indy.gov/#/details/57
+30. https://www.pickleballcourts.cc/courts/in/lowell/freedom-park-lowell-in | name: Freedom Park | courts: 4 | none | access: public | cost: free | website: none
+31. https://www.pickleballcourts.cc/courts/in/madison/madison-sport-court-madison-in | name: Madison Sport Court | courts: 6 | outdoor | access: public | cost: Free | website: none
+32. https://www.pickleballcourts.cc/courts/ks/alta-vista/alta-vista-city-park-alta-vista-ks | name: Alta Vista City Park | courts: 1 | outdoor | access: public | cost: none | website: altavistaks.com/
+33. https://www.pickleballcourts.cc/courts/ks/overland-park/68s-inside-sports-overland-park-ks | name: 68s Inside Sports | courts: 5 | indoor | access: public | cost: $2 | website: none
+34. https://www.pickleballcourts.cc/courts/ks/overland-park/blue-valley-hilltop-overland-park-ks | name: Blue Valley Hilltop | courts: none | none | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/ks/overland-park/blue-valley-rec-cen-at-hilltop-overland-park-ks | name: Blue Valley Rec Cen At Hilltop | courts: 8 | indoor | access: public | cost: $5.00 | website: www.bluevalleyrec.org/page/pball.php

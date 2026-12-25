@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/ab/grande-prairie/muskoseepi-park-grande-prairie
-2. https://www.pickleballcourts.cc/courts/ab/red-deer/pines-community-courts-red-deer
-3. https://www.pickleballcourts.cc/courts/ak/anchorage-/fish-creek-park-anchorage-ak
-4. https://www.pickleballcourts.cc/courts/ak/anchorage/harvard-park-anchorage-ak
-5. https://www.pickleballcourts.cc/courts/al/birmingham/crestwood-park-birmingham-al
-6. https://www.pickleballcourts.cc/courts/al/birmingham/heardmont-park-birmingham-al
-7. https://www.pickleballcourts.cc/courts/al/huntsville-/california-park-huntsville-al
-8. https://www.pickleballcourts.cc/courts/ar/greenwood/bell-park-greenwood-ar
-9. https://www.pickleballcourts.cc/courts/ar/little-rock/meriwether-park-little-rock
-10. https://www.pickleballcourts.cc/courts/az/chandler/arbuckle-park-chandler-az
-11. https://www.pickleballcourts.cc/courts/az/chandler/arrowhead-park-chandler-az
-12. https://www.pickleballcourts.cc/courts/az/gilbert/freestone-park-gilbert-az
-13. https://www.pickleballcourts.cc/courts/az/glendale/bonsall-park-north-glendale-az
-14. https://www.pickleballcourts.cc/courts/az/glendale/foothills-park-glendale-az
-15. https://www.pickleballcourts.cc/courts/az/lake-havasu-city/dick-samp-memorial-park-lake-havasu-city-az
-16. https://www.pickleballcourts.cc/courts/az/mesa-/mesa-dunes-mobile-home-park-mesa-az
-17. https://www.pickleballcourts.cc/courts/az/mesa/greenfield-park-172612
-18. https://www.pickleballcourts.cc/courts/az/mesa/kleinman-park-mesa-az
-19. https://www.pickleballcourts.cc/courts/az/mesa/red-mountain-park-172612
-20. https://www.pickleballcourts.cc/courts/az/mesa/red-rock-park-172612
-21. https://www.pickleballcourts.cc/courts/az/mesa/skyline-park-172612
-22. https://www.pickleballcourts.cc/courts/az/peoria-/paloma-community-park-peoria-az
-23. https://www.pickleballcourts.cc/courts/az/phoenix/pecos-park-phoenix-az
-24. https://www.pickleballcourts.cc/courts/az/sahuarita/quail-creek-veterans-municipal-park-sahuarita-az
-25. https://www.pickleballcourts.cc/courts/az/scottsdale/ashler-hills-park-724074
-26. https://www.pickleballcourts.cc/courts/az/scottsdale/ashler-hills-park-scottsdale-az
-27. https://www.pickleballcourts.cc/courts/az/scottsdale/cholla-park-255774
-28. https://www.pickleballcourts.cc/courts/az/scottsdale/horizon-park-824683
-29. https://www.pickleballcourts.cc/courts/az/scottsdale/thompson-peak-park-286254
-30. https://www.pickleballcourts.cc/courts/az/surprise/surprise-city-courts-surprise-az
-31. https://www.pickleballcourts.cc/courts/az/tempe/harelson-park-tempe-az
-32. https://www.pickleballcourts.cc/courts/az/wickenburg/sunset-park-wickenburg-az
-33. https://www.pickleballcourts.cc/courts/bc/nanaimo/departure-bay-centennial-park-nanaimo
-34. https://www.pickleballcourts.cc/courts/bc/parksville/oceanside-place-arena-parksville
-35. https://www.pickleballcourts.cc/courts/bc/surrey/maple-green-park-surrey
+1. https://www.pickleballcourts.cc/courts/ab/grande-prairie/muskoseepi-park-grande-prairie | name: Muskoseepi Park | courts: 3 | outdoor | access: none | cost: No Charge. | website: none
+2. https://www.pickleballcourts.cc/courts/ab/red-deer/pines-community-courts-red-deer | name: Pines Community Courts | courts: 9 | outdoor | access: public | cost: Free To Club Members; $5 Drop In Non-members | website: none
+3. https://www.pickleballcourts.cc/courts/ak/anchorage-/fish-creek-park-anchorage-ak | name: Fish Creek Park | courts: 4 | outdoor | access: public | cost: None | website: none
+4. https://www.pickleballcourts.cc/courts/ak/anchorage/harvard-park-anchorage-ak | name: Harvard Park | courts: 2 | outdoor | access: none | cost: None | website: none
+5. https://www.pickleballcourts.cc/courts/al/birmingham/crestwood-park-birmingham-al | name: Crestwood park | courts: 4 | outdoor | access: public | cost: 0 | website: none
+6. https://www.pickleballcourts.cc/courts/al/birmingham/heardmont-park-birmingham-al | name: Heardmont Park | courts: 4 | outdoor | access: public | cost: None | website: www.signupgenius.com/go/10c0d49a9ac2fa4f58-heardmont
+7. https://www.pickleballcourts.cc/courts/al/huntsville-/california-park-huntsville-al | name: California Park | courts: 4 | outdoor | access: none | cost: Free | website: www.facebook.com/search/top/
+8. https://www.pickleballcourts.cc/courts/ar/greenwood/bell-park-greenwood-ar | name: Bell Park | courts: 4 | outdoor | access: public | cost: 0 | website: www.facebook.com/groups/1101638633709186/
+9. https://www.pickleballcourts.cc/courts/ar/little-rock/meriwether-park-little-rock | name: Meriwether Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+10. https://www.pickleballcourts.cc/courts/az/chandler/arbuckle-park-chandler-az | name: Arbuckle Park | courts: 1 | outdoor | access: public | cost: None | website: none
+11. https://www.pickleballcourts.cc/courts/az/chandler/arrowhead-park-chandler-az | name: Arrowhead Park | courts: 6 | outdoor | access: public | cost: Free | website: none
+12. https://www.pickleballcourts.cc/courts/az/gilbert/freestone-park-gilbert-az | name: Freestone Park | courts: 2 | indoor | access: public | cost: See Comments Section | website: gilbertaz.gov/departments/parks-and-recreation/parks-faci
+13. https://www.pickleballcourts.cc/courts/az/glendale/bonsall-park-north-glendale-az | name: Bonsall Park North | courts: 8 | outdoor | access: public | cost: Free | website: none
+14. https://www.pickleballcourts.cc/courts/az/glendale/foothills-park-glendale-az | name: Foothills Park | courts: 2 | outdoor | access: public | cost: None | website: www.glendaleaz.com/news/what_s_new/pickleball_courts_at_
+15. https://www.pickleballcourts.cc/courts/az/lake-havasu-city/dick-samp-memorial-park-lake-havasu-city-az | name: Dick Samp Memorial Park | courts: 16 | outdoor | access: public | cost: Free | website: lakehavasupickleball.com
+16. https://www.pickleballcourts.cc/courts/az/mesa-/mesa-dunes-mobile-home-park-mesa-az | name: Mesa Dunes Mobile Home Park | courts: 2 | outdoor | access: private | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/az/mesa/greenfield-park-172612 | name: Greenfield Park | courts: none | outdoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/az/mesa/kleinman-park-mesa-az | name: Kleinman Park | courts: 4 | outdoor | access: none | cost: No Fee | website: www.mesaaz.gov/things-to-do/parks-recreation-commercial-facilities/parks/kleinman-p
+19. https://www.pickleballcourts.cc/courts/az/mesa/red-mountain-park-172612 | name: Red Mountain Park | courts: none | outdoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/az/mesa/red-rock-park-172612 | name: Red Rock Park | courts: 2 | outdoor | access: public | cost: none | website: none
+21. https://www.pickleballcourts.cc/courts/az/mesa/skyline-park-172612 | name: Skyline Park | courts: none | outdoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/az/peoria-/paloma-community-park-peoria-az | name: Paloma Community Park | courts: 4 | both | access: public | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/az/phoenix/pecos-park-phoenix-az | name: Pecos Park | courts: 16 | outdoor | access: public | cost: Free | website: www.phoenix.gov/parks/parks/alphabetical
+24. https://www.pickleballcourts.cc/courts/az/sahuarita/quail-creek-veterans-municipal-park-sahuarita-az | name: Quail Creek-Veterans Municipal Park | courts: 3 | outdoor | access: public | cost: $0 | website: none
+25. https://www.pickleballcourts.cc/courts/az/scottsdale/ashler-hills-park-724074 | name: Ashler Hills Park | courts: 8 | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/az/scottsdale/ashler-hills-park-scottsdale-az | name: Ashler Hills Park | courts: 8 | outdoor | access: public | cost: Free, public | website: none
+27. https://www.pickleballcourts.cc/courts/az/scottsdale/cholla-park-255774 | name: Cholla Park | courts: 8 | outdoor | access: public | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/az/scottsdale/horizon-park-824683 | name: Horizon Park | courts: 10 | outdoor | access: public | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/az/scottsdale/thompson-peak-park-286254 | name: Thompson Peak Park | courts: 3 | outdoor | access: public | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/az/surprise/surprise-city-courts-surprise-az | name: Surprise City Courts | courts: 16 | outdoor | access: public | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/az/tempe/harelson-park-tempe-az | name: Harelson park | courts: 4 | outdoor | access: public | cost: Free | website: none
+32. https://www.pickleballcourts.cc/courts/az/wickenburg/sunset-park-wickenburg-az | name: Sunset Park | courts: 8 | none | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/bc/nanaimo/departure-bay-centennial-park-nanaimo | name: Departure Bay Centennial Park | courts: 4 | outdoor | access: public | cost: none | website: www.vipa.ca/where-to-play.html
+34. https://www.pickleballcourts.cc/courts/bc/parksville/oceanside-place-arena-parksville | name: Oceanside Place Arena | courts: 15 | both | access: public | cost: Drop In $3 Per Person | website: none
+35. https://www.pickleballcourts.cc/courts/bc/surrey/maple-green-park-surrey | name: Maple Green Park | courts: 3 | outdoor | access: public | cost: none | website: surrey.ca/

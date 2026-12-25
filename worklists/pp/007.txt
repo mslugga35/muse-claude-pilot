@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/dade-city/price-park
-2. https://www.pickleballcourts.cc/courts/fl/davie/bamford-park-davie-fl
-3. https://www.pickleballcourts.cc/courts/fl/davie/pine-island-park
-4. https://www.pickleballcourts.cc/courts/fl/daytona-beach/derbyshire-park
-5. https://www.pickleballcourts.cc/courts/fl/daytona-beach/mcelroy-park
-6. https://www.pickleballcourts.cc/courts/fl/debary/bill-keller-park
-7. https://www.pickleballcourts.cc/courts/fl/deerfield-beach/villiages-of-hillsboro-park
-8. https://www.pickleballcourts.cc/courts/fl/defuniak-springs/wee-care-park
-9. https://www.pickleballcourts.cc/courts/fl/deland/earl-brown-park
-10. https://www.pickleballcourts.cc/courts/fl/delray-beach/catherine-strong-splash-park
-11. https://www.pickleballcourts.cc/courts/fl/destin/buck-destin-park
-12. https://www.pickleballcourts.cc/courts/fl/doral/doral-legacy-park
-13. https://www.pickleballcourts.cc/courts/fl/doral/morgan-levy-park
-14. https://www.pickleballcourts.cc/courts/fl/dunedin/eagle-scout-park
-15. https://www.pickleballcourts.cc/courts/fl/dunedin/highlander-park-and-aquatic-complex
-16. https://www.pickleballcourts.cc/courts/fl/dunnellon/ernie-mills-park
-17. https://www.pickleballcourts.cc/courts/fl/estero/estero-community-park
-18. https://www.pickleballcourts.cc/courts/fl/flagler-beach/wickline-park
-19. https://www.pickleballcourts.cc/courts/fl/florahome/palmetto-park-florahome-fl
-20. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/benenson-park
-21. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/benneson-park
-22. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/florence-c-hardy-park
-23. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/george-english-park
-24. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/holiday-park
-25. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/joseph-c-carter-park
-26. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/osswald-park
-27. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/park-on-sw-112th-ter
-28. https://www.pickleballcourts.cc/courts/fl/fort-myers/brooks-community-park
-29. https://www.pickleballcourts.cc/courts/fl/fort-myers/greens-edge-at-province-park
-30. https://www.pickleballcourts.cc/courts/fl/fort-myers/lions-park
-31. https://www.pickleballcourts.cc/courts/fl/fort-myers/three-oaks-park
-32. https://www.pickleballcourts.cc/courts/fl/fort-myers/wa-ke-hatchee-outdoor-courts
-33. https://www.pickleballcourts.cc/courts/fl/fort-pierce/jaycee-park
-34. https://www.pickleballcourts.cc/courts/fl/fort-pierce/lakewood-park-regional-park
-35. https://www.pickleballcourts.cc/courts/fl/fort-pierce/maravilla-park
+1. https://www.pickleballcourts.cc/courts/fl/dade-city/price-park | name: Price Park | courts: 2 | outdoor | access: none | cost: none | website: /go-to-listing
+2. https://www.pickleballcourts.cc/courts/fl/davie/bamford-park-davie-fl | name: Bamford Park | courts: 6 | outdoor | access: public | cost: Free | website: www.facebook.com/groups/pickleball.davie/
+3. https://www.pickleballcourts.cc/courts/fl/davie/pine-island-park | name: Pine Island Park | courts: 6 | outdoor | access: none | cost: none | website: www.davie-fl.gov/Facilities/Facility/Details/Davie-Pine-Island-Park-Bamford-Sports
+4. https://www.pickleballcourts.cc/courts/fl/daytona-beach/derbyshire-park | name: Derbyshire Park | courts: 4 | outdoor | access: none | cost: none | website: www.sportsvolusia.com/facilities/daytona-beach/derbyshire.stml
+5. https://www.pickleballcourts.cc/courts/fl/daytona-beach/mcelroy-park | name: Mcelroy Park | courts: 10 | outdoor | access: none | cost: none | website: www.daytonabeach.com/listings/mcelroy-park/2116/
+6. https://www.pickleballcourts.cc/courts/fl/debary/bill-keller-park | name: Bill Keller Park | courts: 2 | outdoor | access: none | cost: none | website: debary.org/parksrec/page/bill-keller-park
+7. https://www.pickleballcourts.cc/courts/fl/deerfield-beach/villiages-of-hillsboro-park | name: Villiages of Hillsboro Park | courts: 2 | outdoor | access: none | cost: none | website: www.deerfield-beach.com/83/Constitution-Park-and-Arboretum
+8. https://www.pickleballcourts.cc/courts/fl/defuniak-springs/wee-care-park | name: Wee Care Park | courts: 2 | outdoor | access: none | cost: none | website: www.waltonrec.com
+9. https://www.pickleballcourts.cc/courts/fl/deland/earl-brown-park | name: Earl Brown Park | courts: 6 | outdoor | access: none | cost: none | website: www.deland.org/Facilities/Facility/Details/Earl-Brown-Park-Playground-14
+10. https://www.pickleballcourts.cc/courts/fl/delray-beach/catherine-strong-splash-park | name: Catherine Strong Splash Park | courts: 6 | outdoor | access: none | cost: none | website: www.myflorida.com/
+11. https://www.pickleballcourts.cc/courts/fl/destin/buck-destin-park | name: Buck Destin Park | courts: 2 | outdoor | access: none | cost: none | website: www.cityofdestin.com/Facilities/Facility/Details/8
+12. https://www.pickleballcourts.cc/courts/fl/doral/doral-legacy-park | name: Doral Legacy Park | courts: 4 | outdoor | access: none | cost: none | website: /go-to-listing
+13. https://www.pickleballcourts.cc/courts/fl/doral/morgan-levy-park | name: Morgan Levy Park | courts: 4 | outdoor | access: none | cost: none | website: www.cityofdoral.com/all-departments/parks-and-recreation/facilities-and-rentals/mo
+14. https://www.pickleballcourts.cc/courts/fl/dunedin/eagle-scout-park | name: Eagle Scout Park | courts: 10 | outdoor | access: none | cost: none | website: www.dunedingov.com/Home/Components/FacilityDirectory/FacilityDirectory/42/971
+15. https://www.pickleballcourts.cc/courts/fl/dunedin/highlander-park-and-aquatic-complex | name: Highlander Park & Aquatic Complex | courts: 4 | outdoor | access: none | cost: none | website: www.dunedingov.com/
+16. https://www.pickleballcourts.cc/courts/fl/dunnellon/ernie-mills-park | name: Ernie Mills Park | courts: 1 | outdoor | access: none | cost: none | website: www.dunnellon.org/
+17. https://www.pickleballcourts.cc/courts/fl/estero/estero-community-park | name: Estero Community Park | courts: 9 | indoor | access: public | cost: none | website: www.leegov.com/parks/parks/estero
+18. https://www.pickleballcourts.cc/courts/fl/flagler-beach/wickline-park | name: Wickline Park | courts: 2 | outdoor | access: none | cost: none | website: www.cityofflaglerbeach.com/Facilities/Facility/Details/Wickline-Park-2
+19. https://www.pickleballcourts.cc/courts/fl/florahome/palmetto-park-florahome-fl | name: Palmetto Park | courts: 2 | outdoor | access: public | cost: None although there will be a pickle jar for donations for buying new equipment etc. | website: none
+20. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/benenson-park | name: Benenson Park | courts: 6 | outdoor | access: none | cost: none | website: www.parks.fortlauderdale.gov/Home/Components/FacilityDirectory/FacilityDirectory/8
+21. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/benneson-park | name: Benneson Park | courts: 8 | outdoor | access: none | cost: none | website: www.parks.fortlauderdale.gov/
+22. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/florence-c-hardy-park | name: Florence C Hardy Park | courts: 2 | outdoor | access: none | cost: none | website: www.parks.fortlauderdale.gov/Home/Components/FacilityDirectory/FacilityDirectory/3
+23. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/george-english-park | name: George English Park | courts: 8 | outdoor | access: none | cost: none | website: www.parks.fortlauderdale.gov/parks/about-parks-and-recre
+24. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/holiday-park | name: Holiday Park | courts: 6 | outdoor | access: none | cost: none | website: www.parks.fortlauderdale.gov/Home/Components/FacilityDirectory/FacilityDirectory/3
+25. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/joseph-c-carter-park | name: Joseph C. Carter Park | courts: 6 | both | access: none | cost: none | website: www.fortlauderdale.gov/Home/Components/FacilityDirectory/FacilityDirectory/97/34
+26. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/osswald-park | name: Osswald Park | courts: 4 | outdoor | access: none | cost: none | website: www.parks.fortlauderdale.gov/
+27. https://www.pickleballcourts.cc/courts/fl/fort-lauderdale/park-on-sw-112th-ter | name: Park on SW 112th Ter | courts: 2 | outdoor | access: none | cost: none | website: www.coopercityfl.org/
+28. https://www.pickleballcourts.cc/courts/fl/fort-myers/brooks-community-park | name: Brooks Community Park | courts: 12 | outdoor | access: none | cost: none | website: www.leegov.com/parks/parks/brooks
+29. https://www.pickleballcourts.cc/courts/fl/fort-myers/greens-edge-at-province-park | name: Greens Edge at Province Park | courts: 6 | outdoor | access: none | cost: none | website: greensedge.com/
+30. https://www.pickleballcourts.cc/courts/fl/fort-myers/lions-park | name: Lions Park | courts: 2 | outdoor | access: none | cost: none | website: www.cityftmyers.com/Facilities/Facility/Details/Lions-Park-25
+31. https://www.pickleballcourts.cc/courts/fl/fort-myers/three-oaks-park | name: Three Oaks Park | courts: 6 | outdoor | access: none | cost: none | website: www.leegov.com/parks/parks/threeoaks
+32. https://www.pickleballcourts.cc/courts/fl/fort-myers/wa-ke-hatchee-outdoor-courts | name: Wa-Ke Hatchee Outdoor Courts | courts: 4 | outdoor | access: none | cost: none | website: www.leegov.com/parks/centers/wake
+33. https://www.pickleballcourts.cc/courts/fl/fort-pierce/jaycee-park | name: Jaycee Park | courts: 4 | outdoor | access: none | cost: none | website: www.cityoffortpierce.com/Facilities/Facility/Details/Jaycee-Park-12
+34. https://www.pickleballcourts.cc/courts/fl/fort-pierce/lakewood-park-regional-park | name: Lakewood Park Regional Park | courts: 4 | outdoor | access: none | cost: none | website: www.stlucieco.gov/departments-and-services/parks-recreation-department
+35. https://www.pickleballcourts.cc/courts/fl/fort-pierce/maravilla-park | name: Maravilla Park | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3

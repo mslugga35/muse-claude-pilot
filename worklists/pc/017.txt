@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/nm/las-cruces/meerscheidt-recreation-center-las-cruces-nm
-2. https://www.pickleballcourts.cc/courts/nm/las-cruces/nmsu-activity-center-las-cruces-nm
-3. https://www.pickleballcourts.cc/courts/nv/boulder-city/boulder-city-recreation-center-boulder-city-nv
-4. https://www.pickleballcourts.cc/courts/nv/las-vegas/paradise-recreation-and-community-services-center-las-vegas-nv
-5. https://www.pickleballcourts.cc/courts/nv/mesquite/city-of-mesquite-recreation-center-mesquite-nv
-6. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/neighborhood-recreation-center-north-las-vegas-nv
-7. https://www.pickleballcourts.cc/courts/nv/reno/evelyn-mount-northeast-community-center-reno-nv
-8. https://www.pickleballcourts.cc/courts/nv/reno/neil-rd-recreation-center-reno-nv
-9. https://www.pickleballcourts.cc/courts/ny/buffalo/larkin-center-buffalo-ny
-10. https://www.pickleballcourts.cc/courts/ny/churchville/churchville-park-churchville-ny
-11. https://www.pickleballcourts.cc/courts/ny/elizabethtown/elizabethtown-social-center-elizabethtown-ny
-12. https://www.pickleballcourts.cc/courts/ny/marietta/otisco-lake-community-center-marietta-ny
-13. https://www.pickleballcourts.cc/courts/ny/new-york/recreation-center-east-54-new-york-ny
-14. https://www.pickleballcourts.cc/courts/ny/syracuse/erie-canal-pickleball-center-3249667564
-15. https://www.pickleballcourts.cc/courts/ny/syracuse/magnarelli-community-center-at-mcchesney-park-syracuse-ny
-16. https://www.pickleballcourts.cc/courts/oh/akron/joy-park-community-center-akron-oh
-17. https://www.pickleballcourts.cc/courts/oh/blue-ash/blue-ash-recreation-center-blue-ash-oh
-18. https://www.pickleballcourts.cc/courts/oh/cincinnati-/mt-washington-rec-center-cincinnati-oh
-19. https://www.pickleballcourts.cc/courts/oh/cincinnati-/springdale-community-center-cincinnati-oh
-20. https://www.pickleballcourts.cc/courts/oh/cincinnati/pleasant-ridge-community-center-cincinnati-oh
-21. https://www.pickleballcourts.cc/courts/oh/cincinnati/sayler-park-recreation-center-cincinnati-oh
-22. https://www.pickleballcourts.cc/courts/oh/columbus-/lazelle-woods-community-rec-center-columbus-oh
-23. https://www.pickleballcourts.cc/courts/oh/dayton/lohrey-recreation-center-jim-nichols-tennis-complex-dayton-oh
-24. https://www.pickleballcourts.cc/courts/oh/dayton/ray-and-joan-kroc-center-dayton-oh
-25. https://www.pickleballcourts.cc/courts/oh/lowellville/community-literacy-workforce-and-cultural-center-clwcc-lowellville-oh
-26. https://www.pickleballcourts.cc/courts/ok/broken-arrow/abiding-harvest-united-church-broken-arrow-ok
-27. https://www.pickleballcourts.cc/courts/ok/broken-arrow/central-park-community-center-broken-arrow-ok
-28. https://www.pickleballcourts.cc/courts/ok/norman/first-baptist-of-norman-family-life-center-norman-ok
-29. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/quail-springs-baptist-church-oklahoma-city-ok
-30. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/st-paul-s-lutheran-church-oklahoma-city-ok
-31. https://www.pickleballcourts.cc/courts/ok/tulsa/life-senior-center-tulsa-ok
-32. https://www.pickleballcourts.cc/courts/ok/tulsa/o-brien-park-recreation-center-tulsa-ok
-33. https://www.pickleballcourts.cc/courts/ok/tulsa/parkview-baptist-church-tulsa-ok
-34. https://www.pickleballcourts.cc/courts/ok/tulsa/titan-sports-performance-center-tulsa-ok
-35. https://www.pickleballcourts.cc/courts/on/cambridge/ted-wake-centre-cambridge
+1. https://www.pickleballcourts.cc/courts/nm/las-cruces/meerscheidt-recreation-center-las-cruces-nm | name: Meerscheidt Recreation Center | courts: 6 | indoor | access: public | cost: Indoors, $1-$2 Depending On Age | website: none
+2. https://www.pickleballcourts.cc/courts/nm/las-cruces/nmsu-activity-center-las-cruces-nm | name: NMSU Activity Center | courts: 3 | indoor | access: public | cost: $30.00 a month for membership | website: none
+3. https://www.pickleballcourts.cc/courts/nv/boulder-city/boulder-city-recreation-center-boulder-city-nv | name: Boulder City Recreation Center | courts: 4 | indoor | access: public | cost: Tbd | website: none
+4. https://www.pickleballcourts.cc/courts/nv/las-vegas/paradise-recreation-and-community-services-center-las-vegas-nv | name: Paradise Recreation And Community Services Center | courts: 3 | indoor | access: public | cost: none | website: none
+5. https://www.pickleballcourts.cc/courts/nv/mesquite/city-of-mesquite-recreation-center-mesquite-nv | name: City Of Mesquite Recreation Center | courts: 3 | indoor | access: public | cost: Free If Member, $6.00 For Drop In (ages 18-55) $3.00 Over The Age Of 55 | website: none
+6. https://www.pickleballcourts.cc/courts/nv/north-las-vegas/neighborhood-recreation-center-north-las-vegas-nv | name: Neighborhood Recreation Center | courts: 1 | indoor | access: public | cost: none | website: none
+7. https://www.pickleballcourts.cc/courts/nv/reno/evelyn-mount-northeast-community-center-reno-nv | name: Evelyn Mount Northeast Community Center | courts: 7 | both | access: public | cost: $2..00 For Seniors | website: none
+8. https://www.pickleballcourts.cc/courts/nv/reno/neil-rd-recreation-center-reno-nv | name: Neil Rd Recreation Center | courts: 8 | both | access: public | cost: 2.00 For Seniors | website: none
+9. https://www.pickleballcourts.cc/courts/ny/buffalo/larkin-center-buffalo-ny | name: Larkin Center | courts: 2 | outdoor | access: public | cost: None | website: none
+10. https://www.pickleballcourts.cc/courts/ny/churchville/churchville-park-churchville-ny | name: Churchville Park | courts: 2 | outdoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/ny/elizabethtown/elizabethtown-social-center-elizabethtown-ny | name: Elizabethtown Social Center | courts: 2 | outdoor | access: private | cost: Donations Accepted | website: none
+12. https://www.pickleballcourts.cc/courts/ny/marietta/otisco-lake-community-center-marietta-ny | name: Otisco Lake Community Center | courts: 1 | outdoor | access: public | cost: unknown | website: none
+13. https://www.pickleballcourts.cc/courts/ny/new-york/recreation-center-east-54-new-york-ny | name: Recreation Center East 54 | courts: 1 | indoor | access: public | cost: Rec Center Membership--$25 A Year For Seniors | website: tinyurl.com/yaeavng7
+14. https://www.pickleballcourts.cc/courts/ny/syracuse/erie-canal-pickleball-center-3249667564 | name: Erie Canal Pickleball Center | courts: none | outdoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/ny/syracuse/magnarelli-community-center-at-mcchesney-park-syracuse-ny | name: Magnarelli Community Center At Mcchesney Park | courts: 5 | both | access: none | cost: No Charge (at This Time) | website: none
+16. https://www.pickleballcourts.cc/courts/oh/akron/joy-park-community-center-akron-oh | name: Joy Park Community Center | courts: 6 | none | access: public | cost: Free | website: none
+17. https://www.pickleballcourts.cc/courts/oh/blue-ash/blue-ash-recreation-center-blue-ash-oh | name: Blue Ash Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/oh/cincinnati-/mt-washington-rec-center-cincinnati-oh | name: Mt Washington Rec Center | courts: 4 | indoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/oh/cincinnati-/springdale-community-center-cincinnati-oh | name: Springdale Community Center | courts: 4 | both | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/oh/cincinnati/pleasant-ridge-community-center-cincinnati-oh | name: Pleasant Ridge Community Center | courts: 9 | both | access: public | cost: Seniors pay $10 annually for indoor and outdoor play, gives access to 23 CRC venues in Cin | website: none
+21. https://www.pickleballcourts.cc/courts/oh/cincinnati/sayler-park-recreation-center-cincinnati-oh | name: Sayler Park Recreation Center | courts: 3 | indoor | access: none | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/oh/columbus-/lazelle-woods-community-rec-center-columbus-oh | name: Lazelle Woods Community Rec Center | courts: 3 | indoor | access: public | cost: $10 per season (spring, summer, fall, winter) | website: none
+23. https://www.pickleballcourts.cc/courts/oh/dayton/lohrey-recreation-center-jim-nichols-tennis-complex-dayton-oh | name: Lohrey Recreation Center & Jim Nichols Tennis Complex | courts: 8 | both | access: public | cost: Indoors: $2 Drop-In Outdoors: Free | website: www.daytonohio.gov/Facilities/Facility/Details/Lohrey-Rec
+24. https://www.pickleballcourts.cc/courts/oh/dayton/ray-and-joan-kroc-center-dayton-oh | name: Ray And Joan Kroc Center | courts: 14 | indoor | access: public | cost: $3 If You Are Not A Member, Free To Members | website: kroc.salvationarmy.org/
+25. https://www.pickleballcourts.cc/courts/oh/lowellville/community-literacy-workforce-and-cultural-center-clwcc-lowellville-oh | name: Community, Literacy, Workforce and Cultural Center (CLWCC) | courts: 4 | indoor | access: public | cost: Membership Required (Call the Community Center for membership cost). Silver Sneakers accep | website: none
+26. https://www.pickleballcourts.cc/courts/ok/broken-arrow/abiding-harvest-united-church-broken-arrow-ok | name: Abiding Harvest United Church | courts: 3 | indoor | access: public | cost: Pay to play - $2.00/visit, weekly, monthly, annual rates available | website: none
+27. https://www.pickleballcourts.cc/courts/ok/broken-arrow/central-park-community-center-broken-arrow-ok | name: Central Park Community Center | courts: 4 | indoor | access: public | cost: Free | website: www.facebook.com/centralparkcommunitycenter/
+28. https://www.pickleballcourts.cc/courts/ok/norman/first-baptist-of-norman-family-life-center-norman-ok | name: First Baptist of Norman - Family Life Center | courts: 3 | indoor | access: public | cost: Minimal fee but free for church members | website: www.fbcnorman.org/family-life-center/
+29. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/quail-springs-baptist-church-oklahoma-city-ok | name: Quail Springs Baptist Church | courts: 3 | indoor | access: public | cost: Annual Membership For Rec Ctr $40 Per Person + $20 To Join Okc Pickleball Club, Visitors $ | website: greaterokcpickleballclub.wildapricot.org/
+30. https://www.pickleballcourts.cc/courts/ok/oklahoma-city/st-paul-s-lutheran-church-oklahoma-city-ok | name: St. Paul’s Lutheran Church | courts: 3 | indoor | access: public | cost: 5.00 | website: none
+31. https://www.pickleballcourts.cc/courts/ok/tulsa/life-senior-center-tulsa-ok | name: Life Senior Center | courts: 2 | indoor | access: public | cost: Membership For Center Is $40 Per Year for Seniors 50 and older. Out of town guests may pla | website: none
+32. https://www.pickleballcourts.cc/courts/ok/tulsa/o-brien-park-recreation-center-tulsa-ok | name: O'Brien Park Recreation Center | courts: 3 | indoor | access: public | cost: $1/person | website: none
+33. https://www.pickleballcourts.cc/courts/ok/tulsa/parkview-baptist-church-tulsa-ok | name: Parkview Baptist Church | courts: 3 | indoor | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/ok/tulsa/titan-sports-performance-center-tulsa-ok | name: Titan Sports & Performance Center | courts: 3 | indoor | access: public | cost: $20/hr court rental | website: none
+35. https://www.pickleballcourts.cc/courts/on/cambridge/ted-wake-centre-cambridge | name: Ted Wake Centre | courts: 2 | indoor | access: public | cost: $2.15 Drop In Fee | website: none

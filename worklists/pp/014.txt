@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/tampa/julian-b-lane-park-tampa-fl
-2. https://www.pickleballcourts.cc/courts/fl/tampa/julian-b-lane-riverfront-park
-3. https://www.pickleballcourts.cc/courts/fl/tampa/madison-street-park
-4. https://www.pickleballcourts.cc/courts/fl/tampa/northdale-park
-5. https://www.pickleballcourts.cc/courts/fl/tampa/rowlett-park
-6. https://www.pickleballcourts.cc/courts/fl/tampa/skyview-park
-7. https://www.pickleballcourts.cc/courts/fl/tampa/vila-brothers-park
-8. https://www.pickleballcourts.cc/courts/fl/tavares/golden-triangle-regional-park-east-campus
-9. https://www.pickleballcourts.cc/courts/fl/the-villages/seabreeze-courts
-10. https://www.pickleballcourts.cc/courts/fl/titusville/singleton-courts
-11. https://www.pickleballcourts.cc/courts/fl/united-states/beacon-woods-drive-and-clock-tower-parkway
-12. https://www.pickleballcourts.cc/courts/fl/united-states/dry-creek-court
-13. https://www.pickleballcourts.cc/courts/fl/united-states/tringali-park
-14. https://www.pickleballcourts.cc/courts/fl/valrico/bloomingdale-east-park
-15. https://www.pickleballcourts.cc/courts/fl/venice/foxworthy-park
-16. https://www.pickleballcourts.cc/courts/fl/venice/hecksher-park
-17. https://www.pickleballcourts.cc/courts/fl/venice/laurel-park-nokomis
-18. https://www.pickleballcourts.cc/courts/fl/venice/pinebrook-park
-19. https://www.pickleballcourts.cc/courts/fl/venice/pinebrook-wellfield-park-140783
-20. https://www.pickleballcourts.cc/courts/fl/venice/woodmere-park
-21. https://www.pickleballcourts.cc/courts/fl/vero-beach/charles-park
-22. https://www.pickleballcourts.cc/courts/fl/vero-beach/pocahontas-park
-23. https://www.pickleballcourts.cc/courts/fl/wellington/greenbriar-park
-24. https://www.pickleballcourts.cc/courts/fl/wellington/greenview-shores-park
-25. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/lake-lytal-park
-26. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/okeeheelee-park
-27. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/okeeheelee-park-west-palm-beach-fl
-28. https://www.pickleballcourts.cc/courts/fl/westchester/tamiami-park
-29. https://www.pickleballcourts.cc/courts/fl/weston/markham-park
-30. https://www.pickleballcourts.cc/courts/fl/weston/weston-regional-park
-31. https://www.pickleballcourts.cc/courts/fl/wewahitchka/tl-james-park
-32. https://www.pickleballcourts.cc/courts/fl/winter-garden/veterans-memorial-park
-33. https://www.pickleballcourts.cc/courts/fl/winter-park/phelps-park
-34. https://www.pickleballcourts.cc/courts/fl/winter-springs/trotwood-park
-35. https://www.pickleballcourts.cc/courts/fl/zephyrhills/betmar-acres-courts
+1. https://www.pickleballcourts.cc/courts/fl/tampa/julian-b-lane-park-tampa-fl | name: Julian B Lane Park | courts: 2 | outdoor | access: public | cost: free | website: none
+2. https://www.pickleballcourts.cc/courts/fl/tampa/julian-b-lane-riverfront-park | name: Julian B Lane Riverfront Park | courts: 6 | outdoor | access: none | cost: none | website: www.tampagov.net/parks-and-recreation/riverfrontpark
+3. https://www.pickleballcourts.cc/courts/fl/tampa/madison-street-park | name: Madison Street Park | courts: 1 | outdoor | access: none | cost: none | website: www.floridaescape.com/madison-street-park-in-tampa/
+4. https://www.pickleballcourts.cc/courts/fl/tampa/northdale-park | name: Northdale Park | courts: 4 | indoor | access: none | cost: none | website: www.hillsboroughcounty.org/en/locations/northdale-park-and-recreation-center
+5. https://www.pickleballcourts.cc/courts/fl/tampa/rowlett-park | name: Rowlett Park | courts: 8 | outdoor | access: none | cost: none | website: www.tampagov.net/
+6. https://www.pickleballcourts.cc/courts/fl/tampa/skyview-park | name: Skyview Park | courts: 2 | outdoor | access: none | cost: none | website: apps.tampagov.net/park_finder_webapp/parkdetail.aspx
+7. https://www.pickleballcourts.cc/courts/fl/tampa/vila-brothers-park | name: Vila Brothers Park | courts: 2 | outdoor | access: none | cost: none | website: armorygardens.org/vila-brothers-park
+8. https://www.pickleballcourts.cc/courts/fl/tavares/golden-triangle-regional-park-east-campus | name: Golden Triangle Regional Park - East Campus | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+9. https://www.pickleballcourts.cc/courts/fl/the-villages/seabreeze-courts | name: Seabreeze Courts | courts: 6 | outdoor | access: public | cost: none | website: apps.apple.com/app/apple-store/id6448714446
+10. https://www.pickleballcourts.cc/courts/fl/titusville/singleton-courts | name: Singleton Courts | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+11. https://www.pickleballcourts.cc/courts/fl/united-states/beacon-woods-drive-and-clock-tower-parkway | name: Beacon Woods Drive & Clock Tower Parkway | courts: 6 | outdoor | access: none | cost: none | website: beaconwoodsgolf.com/
+12. https://www.pickleballcourts.cc/courts/fl/united-states/dry-creek-court | name: Dry Creek Court | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+13. https://www.pickleballcourts.cc/courts/fl/united-states/tringali-park | name: Tringali Park | courts: 16 | outdoor | access: none | cost: none | website: www.charlottecountyfl.gov/departments/community-services/parks/all-parks/tringali-
+14. https://www.pickleballcourts.cc/courts/fl/valrico/bloomingdale-east-park | name: Bloomingdale East Park | courts: 6 | outdoor | access: none | cost: none | website: hcfl.gov/locations/bloomingdale-east-park
+15. https://www.pickleballcourts.cc/courts/fl/venice/foxworthy-park | name: Foxworthy Park | courts: 9 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+16. https://www.pickleballcourts.cc/courts/fl/venice/hecksher-park | name: Hecksher Park | courts: 5 | outdoor | access: none | cost: none | website: www.venicegov.com/Home/Components/FacilityDirectory/FacilityDirectory/45/225
+17. https://www.pickleballcourts.cc/courts/fl/venice/laurel-park-nokomis | name: Laurel park Nokomis | courts: 3 | indoor | access: none | cost: none | website: www.salvationarmyusa.org/usn/
+18. https://www.pickleballcourts.cc/courts/fl/venice/pinebrook-park | name: Pinebrook Park | courts: 2 | outdoor | access: none | cost: none | website: www.venicegov.com/Home/Components/FacilityDirectory/FacilityDirectory/72/225
+19. https://www.pickleballcourts.cc/courts/fl/venice/pinebrook-wellfield-park-140783 | name: Pinebrook/Wellfield Park | courts: 2 | outdoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/fl/venice/woodmere-park | name: Woodmere Park | courts: 6 | both | access: none | cost: none | website: www.scgov.net
+21. https://www.pickleballcourts.cc/courts/fl/vero-beach/charles-park | name: Charles Park | courts: 2 | outdoor | access: none | cost: none | website: www.covb.org/facilities/facility/details/Charles-Park-11
+22. https://www.pickleballcourts.cc/courts/fl/vero-beach/pocahontas-park | name: Pocahontas Park | courts: 12 | outdoor | access: none | cost: none | website: app.courtreserve.com/Online/Portal/Index/7719
+23. https://www.pickleballcourts.cc/courts/fl/wellington/greenbriar-park | name: Greenbriar Park | courts: 6 | outdoor | access: none | cost: none | website: www.wellingtonfl.gov/Facilities/Facility/Details/Greenbriar-Park-8
+24. https://www.pickleballcourts.cc/courts/fl/wellington/greenview-shores-park | name: Greenview Shores Park | courts: 6 | outdoor | access: none | cost: none | website: www.wellingtonfl.gov/
+25. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/lake-lytal-park | name: Lake Lytal Park | courts: 6 | outdoor | access: none | cost: none | website: discover.pbcgov.org/parks/Locations/Lake-Lytal.aspx
+26. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/okeeheelee-park | name: Okeeheelee Park | courts: 6 | outdoor | access: none | cost: none | website: discover.pbcgov.org/parks/Locations/Okeeheelee.aspx
+27. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/okeeheelee-park-west-palm-beach-fl | name: Okeeheelee Park | courts: 6 | outdoor | access: public | cost: None | website: none
+28. https://www.pickleballcourts.cc/courts/fl/westchester/tamiami-park | name: Tamiami Park | courts: 6 | outdoor | access: none | cost: none | website: none
+29. https://www.pickleballcourts.cc/courts/fl/weston/markham-park | name: Markham Park | courts: 4 | outdoor | access: none | cost: none | website: www.broward.org/
+30. https://www.pickleballcourts.cc/courts/fl/weston/weston-regional-park | name: Weston Regional Park | courts: 8 | outdoor | access: none | cost: none | website: www.westonfl.org/government/parks-and-recreation
+31. https://www.pickleballcourts.cc/courts/fl/wewahitchka/tl-james-park | name: TL James Park | courts: 1 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+32. https://www.pickleballcourts.cc/courts/fl/winter-garden/veterans-memorial-park | name: Veterans Memorial Park | courts: 10 | outdoor | access: none | cost: none | website: www.cwgdn.com/facilities/facility/details/veteransmemorialpark-14
+33. https://www.pickleballcourts.cc/courts/fl/winter-park/phelps-park | name: Phelps Park | courts: 2 | outdoor | access: none | cost: none | website: cityofwinterpark.org/departments/parks-recreation/parks-playgrounds/parks/phelps-p
+34. https://www.pickleballcourts.cc/courts/fl/winter-springs/trotwood-park | name: Trotwood Park | courts: 4 | outdoor | access: none | cost: none | website: www.winterspringsfl.org/parksrec/page/trotwood-park
+35. https://www.pickleballcourts.cc/courts/fl/zephyrhills/betmar-acres-courts | name: Betmar Acres Courts | courts: 8 | outdoor | access: none | cost: none | website: www.betmar.org/

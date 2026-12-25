@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/fl/miami/arcola-lakes-park
-2. https://www.pickleballcourts.cc/courts/fl/miami/carlow-park
-3. https://www.pickleballcourts.cc/courts/fl/miami/coral-gate-park
-4. https://www.pickleballcourts.cc/courts/fl/miami/corner-court
-5. https://www.pickleballcourts.cc/courts/fl/miami/jose-marti-park
-6. https://www.pickleballcourts.cc/courts/fl/miami/miller-drive-park
-7. https://www.pickleballcourts.cc/courts/fl/miami/polo-park
-8. https://www.pickleballcourts.cc/courts/fl/miami/suniland-park-miami-fl
-9. https://www.pickleballcourts.cc/courts/fl/miami/tropical-park
-10. https://www.pickleballcourts.cc/courts/fl/miami/tropical-park-miami-fl
-11. https://www.pickleballcourts.cc/courts/fl/miami/water-oaks-park
-12. https://www.pickleballcourts.cc/courts/fl/middleburg/foxmeadow-recreational-park
-13. https://www.pickleballcourts.cc/courts/fl/middleton/lake-harlow-park
-14. https://www.pickleballcourts.cc/courts/fl/miramar-beach-/legion-park-miramar-beach-near-destin-miramar-beach-fl
-15. https://www.pickleballcourts.cc/courts/fl/miramar-beach/legion-park-near-destin
-16. https://www.pickleballcourts.cc/courts/fl/monticello%2C-fl/jefferson-county-recreation-park-monticello-fl-fl
-17. https://www.pickleballcourts.cc/courts/fl/montverde/kirk-park-montverde
-18. https://www.pickleballcourts.cc/courts/fl/mount-dora/donnelly-park
-19. https://www.pickleballcourts.cc/courts/fl/mount-dora/summer-view-park
-20. https://www.pickleballcourts.cc/courts/fl/naples/creca-private-courts
-21. https://www.pickleballcourts.cc/courts/fl/naples/east-naples-community-park
-22. https://www.pickleballcourts.cc/courts/fl/naples/pelican-bay-community-park
-23. https://www.pickleballcourts.cc/courts/fl/naples/pelican-marsh-court-sports
-24. https://www.pickleballcourts.cc/courts/fl/naples/town-lake-park-586998
-25. https://www.pickleballcourts.cc/courts/fl/naples/town-lake-park-705370
-26. https://www.pickleballcourts.cc/courts/fl/naples/veterans-community-park
-27. https://www.pickleballcourts.cc/courts/fl/navarre/lenny-james-tolbert-memorial-park
-28. https://www.pickleballcourts.cc/courts/fl/neptune-beach/jarboe-park
-29. https://www.pickleballcourts.cc/courts/fl/new-smyrna-beach/pettis-park
-30. https://www.pickleballcourts.cc/courts/fl/niceville/meigs-park
-31. https://www.pickleballcourts.cc/courts/fl/nokomis/laurel-park
-32. https://www.pickleballcourts.cc/courts/fl/north-miami/benjamin-franklin-park
-33. https://www.pickleballcourts.cc/courts/fl/north-miami/keystone-park
-34. https://www.pickleballcourts.cc/courts/fl/north-miami/keystone-park-city-of-north-miami-beach-north-miami-fl
-35. https://www.pickleballcourts.cc/courts/fl/north-palm-beach/osborne-park
+1. https://www.pickleballcourts.cc/courts/fl/miami/arcola-lakes-park | name: Arcola Lakes Park | courts: 4 | outdoor | access: none | cost: none | website: www.miamidade.gov/parks/arcola-lakes.asp
+2. https://www.pickleballcourts.cc/courts/fl/miami/carlow-park | name: Carlow Park | courts: 10 | outdoor | access: none | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/fl/miami/coral-gate-park | name: Coral Gate Park | courts: 4 | outdoor | access: none | cost: none | website: www.miami.gov/Parks-Public-Places/Parks-Directory/Coral-Gate-Park
+4. https://www.pickleballcourts.cc/courts/fl/miami/corner-court | name: Corner Court | courts: 1 | indoor | access: none | cost: none | website: www.firstchurchmiami.org/rec-page
+5. https://www.pickleballcourts.cc/courts/fl/miami/jose-marti-park | name: Jose Marti Park | courts: 3 | indoor | access: none | cost: none | website: none
+6. https://www.pickleballcourts.cc/courts/fl/miami/miller-drive-park | name: Miller Drive Park | courts: 4 | outdoor | access: none | cost: none | website: www.miamidade.gov/parks
+7. https://www.pickleballcourts.cc/courts/fl/miami/polo-park | name: Polo Park | courts: 2 | outdoor | access: none | cost: none | website: www.miamibeachfl.gov/city-hall/parks-and-recreation/parks-facilities-directory/fac
+8. https://www.pickleballcourts.cc/courts/fl/miami/suniland-park-miami-fl | name: Suniland Park | courts: 4 | outdoor | access: public | cost: Free | website: none
+9. https://www.pickleballcourts.cc/courts/fl/miami/tropical-park | name: Tropical Park | courts: 12 | outdoor | access: none | cost: none | website: www.miamidade.gov/parks/tropical.asp
+10. https://www.pickleballcourts.cc/courts/fl/miami/tropical-park-miami-fl | name: Tropical Park | courts: 4 | none | access: public | cost: Free | website: none
+11. https://www.pickleballcourts.cc/courts/fl/miami/water-oaks-park | name: Water Oaks Park | courts: 8 | outdoor | access: none | cost: none | website: www.miamidade.gov/
+12. https://www.pickleballcourts.cc/courts/fl/middleburg/foxmeadow-recreational-park | name: Foxmeadow Recreational Park | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+13. https://www.pickleballcourts.cc/courts/fl/middleton/lake-harlow-park | name: Lake Harlow Park | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+14. https://www.pickleballcourts.cc/courts/fl/miramar-beach-/legion-park-miramar-beach-near-destin-miramar-beach-fl | name: Legion Park (Miramar Beach near Destin) | courts: 1 | none | access: public | cost: 0 | website: www.co.walton.fl.us/facilities/facility/details/Legion-P
+15. https://www.pickleballcourts.cc/courts/fl/miramar-beach/legion-park-near-destin | name: Legion Park (near Destin) | courts: 1 | outdoor | access: none | cost: none | website: www.mywaltonfl.gov/facilities/facility/details/Legion-Park-78
+16. https://www.pickleballcourts.cc/courts/fl/monticello%2C-fl/jefferson-county-recreation-park-monticello-fl-fl | name: Jefferson County Recreation Park | courts: 2 | outdoor | access: public | cost: 0 | website: none
+17. https://www.pickleballcourts.cc/courts/fl/montverde/kirk-park-montverde | name: Kirk Park Montverde | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+18. https://www.pickleballcourts.cc/courts/fl/mount-dora/donnelly-park | name: Donnelly Park | courts: 6 | outdoor | access: none | cost: none | website: ci.mount-dora.fl.us/facilities/facility/details/Donnelly-Park-Building-Deck-Pad-13
+19. https://www.pickleballcourts.cc/courts/fl/mount-dora/summer-view-park | name: Summer View Park | courts: 6 | outdoor | access: none | cost: none | website: www.facebook.com/CityOfMountDoraRecreation/
+20. https://www.pickleballcourts.cc/courts/fl/naples/creca-private-courts | name: CRECA Private Courts | courts: 4 | outdoor | access: none | cost: none | website: www.facebook.com/profile.php
+21. https://www.pickleballcourts.cc/courts/fl/naples/east-naples-community-park | name: East Naples Community Park | courts: 64 | outdoor | access: public | cost: Free | website: www.colliercountyfl.gov
+22. https://www.pickleballcourts.cc/courts/fl/naples/pelican-bay-community-park | name: Pelican Bay Community Park | courts: 10 | outdoor | access: public | cost: none | website: pelicanbaypickleball.com/
+23. https://www.pickleballcourts.cc/courts/fl/naples/pelican-marsh-court-sports | name: Pelican Marsh Court Sports | courts: 6 | outdoor | access: none | cost: none | website: pelicanmarsh.com/about-us
+24. https://www.pickleballcourts.cc/courts/fl/naples/town-lake-park-586998 | name: Town Lake Park | courts: none | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/fl/naples/town-lake-park-705370 | name: Town Lake Park | courts: none | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/fl/naples/veterans-community-park | name: Veterans Community Park | courts: 22 | outdoor | access: public | cost: none | website: www.collierparks.com/collier_park/veterans-community-park/
+27. https://www.pickleballcourts.cc/courts/fl/navarre/lenny-james-tolbert-memorial-park | name: Lenny James Tolbert Memorial Park | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+28. https://www.pickleballcourts.cc/courts/fl/neptune-beach/jarboe-park | name: Jarboe Park | courts: 8 | outdoor | access: none | cost: none | website: www.ci.neptune-beach.fl.us/
+29. https://www.pickleballcourts.cc/courts/fl/new-smyrna-beach/pettis-park | name: Pettis Park | courts: 3 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
+30. https://www.pickleballcourts.cc/courts/fl/niceville/meigs-park | name: Meigs Park | courts: 4 | outdoor | access: none | cost: none | website: cityofniceville.org/CivicAlerts.aspx
+31. https://www.pickleballcourts.cc/courts/fl/nokomis/laurel-park | name: Laurel Park | courts: 6 | both | access: none | cost: none | website: www.scgov.net/pickleball
+32. https://www.pickleballcourts.cc/courts/fl/north-miami/benjamin-franklin-park | name: Benjamin Franklin Park | courts: 2 | outdoor | access: none | cost: none | website: northmiamifl.gov/1066/Pickleball-Courts
+33. https://www.pickleballcourts.cc/courts/fl/north-miami/keystone-park | name: Keystone Park | courts: 2 | outdoor | access: none | cost: none | website: www.northmiamifl.gov/492/Keystone-Park-Playground-Resurfacing
+34. https://www.pickleballcourts.cc/courts/fl/north-miami/keystone-park-city-of-north-miami-beach-north-miami-fl | name: Keystone Park (City of North Miami Beach) | courts: 2 | outdoor | access: public | cost: Free (first come first serve) | website: none
+35. https://www.pickleballcourts.cc/courts/fl/north-palm-beach/osborne-park | name: Osborne Park | courts: 3 | outdoor | access: none | cost: none | website: www.village-npb.org/263/Pickleball

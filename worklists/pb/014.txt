@@ -1,25 +1,25 @@
-1. https://www.pickleballcourts.cc/courts/fl/miami/kirk-munroe-tennis-center
-2. https://www.pickleballcourts.cc/courts/fl/miami/life-time-miami-the-falls
-3. https://www.pickleballcourts.cc/courts/fl/miami/mdcc-kendall-racquet-sports-complex
-4. https://www.pickleballcourts.cc/courts/fl/miami/miami-dade-college-racquet-sports-complex
-5. https://www.pickleballcourts.cc/courts/fl/miami/michael-ann-russell-jcc
-6. https://www.pickleballcourts.cc/courts/fl/miami/one-indoor-club
-7. https://www.pickleballcourts.cc/courts/fl/miami/schoolyard-pickleball-academy
-8. https://www.pickleballcourts.cc/courts/fl/mims/seasons-in-the-sun-motorcoach-resort
-9. https://www.pickleballcourts.cc/courts/fl/miramar-beach/sandestin-golf-and-beach-resort
-10. https://www.pickleballcourts.cc/courts/fl/miramar-beach/sandestin-tennis-center
-11. https://www.pickleballcourts.cc/courts/fl/miramar-destin/hidden-dunes-beach-tennis-pickleball-resort-miramar-destin-fl
-12. https://www.pickleballcourts.cc/courts/fl/miramar/miramar-silverlakes-tennis-complex-miramar-pickleball-club
-13. https://www.pickleballcourts.cc/courts/fl/moore-haven-/north-lake-estates-rv-resort-moore-haven-fl
-14. https://www.pickleballcourts.cc/courts/fl/moore-haven/the-glades-rv-resort
-15. https://www.pickleballcourts.cc/courts/fl/naples/crystal-lake-rv-resort
-16. https://www.pickleballcourts.cc/courts/fl/naples/esplanade-golf-and-country-club-of-naples
-17. https://www.pickleballcourts.cc/courts/fl/naples/greater-naples-ymca-north-campus-232651
-18. https://www.pickleballcourts.cc/courts/fl/naples/heritage-bay-golf-and-country-club
-19. https://www.pickleballcourts.cc/courts/fl/naples/lake-san-marino-rv-resort
-20. https://www.pickleballcourts.cc/courts/fl/naples/lakewood-country-club-of-naples
-21. https://www.pickleballcourts.cc/courts/fl/naples/naples-pro-pickleball-club
-22. https://www.pickleballcourts.cc/courts/fl/naples/naples-rv-resort
-23. https://www.pickleballcourts.cc/courts/fl/naples/oasis-indoor-pickleball-696188
-24. https://www.pickleballcourts.cc/courts/fl/naples/park-shore-resort
-25. https://www.pickleballcourts.cc/courts/fl/naples/pelican-lake-motorcoach-resort
+1. https://www.pickleballcourts.cc/courts/fl/miami/kirk-munroe-tennis-center | name: Kirk Munroe Tennis Center | courts: 2 | outdoor | access: none | cost: none | website: www.miami.gov/Parks-Public-Places/Parks-Directory/Kirk-Munroe-Tennis-Center
+2. https://www.pickleballcourts.cc/courts/fl/miami/life-time-miami-the-falls | name: Life Time Miami The Falls | courts: 3 | indoor | access: none | cost: none | website: www.lifetime.life/life-time-locations/fl-miami.html
+3. https://www.pickleballcourts.cc/courts/fl/miami/mdcc-kendall-racquet-sports-complex | name: MDCC Kendall (Racquet Sports Complex) | courts: 14 | outdoor | access: none | cost: none | website: www.mdc.edu/racquet-sports/
+4. https://www.pickleballcourts.cc/courts/fl/miami/miami-dade-college-racquet-sports-complex | name: Miami Dade College - Racquet Sports Complex | courts: 14 | outdoor | access: none | cost: none | website: www.mdcracquet.com/
+5. https://www.pickleballcourts.cc/courts/fl/miami/michael-ann-russell-jcc | name: Michael-Ann Russell J.C.C. | courts: 4 | outdoor | access: none | cost: none | website: www.marjcc.org/
+6. https://www.pickleballcourts.cc/courts/fl/miami/one-indoor-club | name: One Indoor Club | courts: 3 | both | access: none | cost: none | website: playtomic.io/one-indoor-club/8afe0bfd-cc0b-418b-8cad-c6c10e04a276
+7. https://www.pickleballcourts.cc/courts/fl/miami/schoolyard-pickleball-academy | name: Schoolyard Pickleball Academy | courts: 6 | outdoor | access: none | cost: none | website: www.schoolyardtennis.com
+8. https://www.pickleballcourts.cc/courts/fl/mims/seasons-in-the-sun-motorcoach-resort | name: Seasons in the Sun Motorcoach Resort | courts: 4 | outdoor | access: none | cost: none | website: www.seasonsinthesunrv.com/our-amenities/
+9. https://www.pickleballcourts.cc/courts/fl/miramar-beach/sandestin-golf-and-beach-resort | name: Sandestin Golf and Beach Resort | courts: 6 | outdoor | access: none | cost: none | website: sandestin.com/tennis
+10. https://www.pickleballcourts.cc/courts/fl/miramar-beach/sandestin-tennis-center | name: Sandestin Tennis Center | courts: 6 | outdoor | access: none | cost: none | website: www.sandestin.com/tennis-club-of-sandestin
+11. https://www.pickleballcourts.cc/courts/fl/miramar-destin/hidden-dunes-beach-tennis-pickleball-resort-miramar-destin-fl | name: Hidden Dunes Beach , Tennis & Pickleball Resort | courts: 5 | both | access: private | cost: $8 per person | website: none
+12. https://www.pickleballcourts.cc/courts/fl/miramar/miramar-silverlakes-tennis-complex-miramar-pickleball-club | name: Miramar SilverLakes Tennis Complex (Miramar Pickleball Club) | courts: 4 | outdoor | access: none | cost: none | website: miramarpickleball.playbypoint.com/
+13. https://www.pickleballcourts.cc/courts/fl/moore-haven-/north-lake-estates-rv-resort-moore-haven-fl | name: North Lake Estates Rv Resort | courts: 1 | outdoor | access: private | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/fl/moore-haven/the-glades-rv-resort | name: The Glades RV Resort | courts: 6 | outdoor | access: none | cost: none | website: www.thegladesresort.com/
+15. https://www.pickleballcourts.cc/courts/fl/naples/crystal-lake-rv-resort | name: Crystal Lake RV Resort | courts: 6 | outdoor | access: none | cost: none | website: www.crystallakervresort.com/
+16. https://www.pickleballcourts.cc/courts/fl/naples/esplanade-golf-and-country-club-of-naples | name: Esplanade Golf & Country Club of Naples | courts: 4 | outdoor | access: none | cost: none | website: www.naplesesplanadegcc.com/
+17. https://www.pickleballcourts.cc/courts/fl/naples/greater-naples-ymca-north-campus-232651 | name: Greater Naples YMCA (North Campus) | courts: 4 | indoor | access: public | cost: none | website: ymcacollier.org/
+18. https://www.pickleballcourts.cc/courts/fl/naples/heritage-bay-golf-and-country-club | name: Heritage Bay Golf & Country Club | courts: 2 | outdoor | access: none | cost: none | website: www.golfheritagebay.com/
+19. https://www.pickleballcourts.cc/courts/fl/naples/lake-san-marino-rv-resort | name: Lake San Marino Rv Resort | courts: 2 | outdoor | access: none | cost: none | website: www.sunoutdoors.com/florida/lake-san-marino
+20. https://www.pickleballcourts.cc/courts/fl/naples/lakewood-country-club-of-naples | name: Lakewood Country Club of Naples | courts: 4 | outdoor | access: none | cost: none | website: www.lakewoodcountryclubofnaples.com/
+21. https://www.pickleballcourts.cc/courts/fl/naples/naples-pro-pickleball-club | name: Naples Pro Pickleball Club | courts: 1 | indoor | access: none | cost: none | website: chilldill.podplay.app/book/naples
+22. https://www.pickleballcourts.cc/courts/fl/naples/naples-rv-resort | name: Naples Rv Resort | courts: 2 | outdoor | access: none | cost: none | website: www.sunoutdoors.com/florida/naples-rv-resort
+23. https://www.pickleballcourts.cc/courts/fl/naples/oasis-indoor-pickleball-696188 | name: Oasis Indoor Pickleball | courts: none | indoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/fl/naples/park-shore-resort | name: Park Shore Resort | courts: 6 | outdoor | access: none | cost: none | website: www.parkshorefl.com/
+25. https://www.pickleballcourts.cc/courts/fl/naples/pelican-lake-motorcoach-resort | name: Pelican Lake Motorcoach Resort | courts: 4 | outdoor | access: none | cost: none | website: www.pelicanlake.com/

@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/tx/grand-prairie/dalworth-recreation-center-grand-prairie-tx
-2. https://www.pickleballcourts.cc/courts/tx/houston/houston-pickleball-center-1436741406
-3. https://www.pickleballcourts.cc/courts/tx/houston/nasa-jsc-gilruth-center-houston-tx
-4. https://www.pickleballcourts.cc/courts/tx/houston/river-oaks-community-center-pumpkin-park-houston-tx
-5. https://www.pickleballcourts.cc/courts/tx/irving/cimarron-recreation-center-irving-tx
-6. https://www.pickleballcourts.cc/courts/tx/lake-dallas/walnut-hill-recreation-center-lake-dallas-tx
-7. https://www.pickleballcourts.cc/courts/tx/lewisville/herring-recreation-center-lewisville-tx
-8. https://www.pickleballcourts.cc/courts/tx/mcallen/palm-view-community-center-mcallen-tx
-9. https://www.pickleballcourts.cc/courts/tx/mckinney/mckinney-senior-recreation-center-mckinney-tx
-10. https://www.pickleballcourts.cc/courts/tx/mckinney/old-settler-s-recreation-center-mckinney-tx
-11. https://www.pickleballcourts.cc/courts/tx/montgomery/lakeside-bible-church-montgomery-tx
-12. https://www.pickleballcourts.cc/courts/tx/montgomery/the-church-at-woodforest-montgomery-tx
-13. https://www.pickleballcourts.cc/courts/tx/orange/orange-recreation-center-orange-tx
-14. https://www.pickleballcourts.cc/courts/tx/pearland/pearland-recreation-center-pearland-tx
-15. https://www.pickleballcourts.cc/courts/tx/plano/carpenter-rec-ctr-plano-tx
-16. https://www.pickleballcourts.cc/courts/tx/plano/liberty-recreation-center-plano-tx
-17. https://www.pickleballcourts.cc/courts/tx/plano/oak-point-recreation-center-plano-tx
-18. https://www.pickleballcourts.cc/courts/tx/portland/portland-community-center-portland-tx
-19. https://www.pickleballcourts.cc/courts/tx/richardson/first-united-methodist-church-richardson-tx
-20. https://www.pickleballcourts.cc/courts/tx/richardson/heights-recreation-center-richardson-tx
-21. https://www.pickleballcourts.cc/courts/tx/richardson/huffines-rec-ctr-richardson-tx
-22. https://www.pickleballcourts.cc/courts/tx/round-rock/allen-r-baca-center-round-rock-tx
-23. https://www.pickleballcourts.cc/courts/tx/round-rock/brushy-creek-community-center-round-rock-tx
-24. https://www.pickleballcourts.cc/courts/tx/round-rock/clay-madsen-rec-center-round-rock-tx
-25. https://www.pickleballcourts.cc/courts/tx/san-antonio/lou-hamilton-community-center-san-antonio-tx
-26. https://www.pickleballcourts.cc/courts/tx/tyler/glass-recreation-center-tyler-tx
-27. https://www.pickleballcourts.cc/courts/tx/waco/thecenter-columbus-ave-baptist-church-waco-tx
-28. https://www.pickleballcourts.cc/courts/uk/cambridge/the-atrium-netherhall-sports-centre-cambridge
-29. https://www.pickleballcourts.cc/courts/uk/norwich/wensum-sports-centre-norwich
-30. https://www.pickleballcourts.cc/courts/ut/boulder/boulder-town-hall-boulder-ut
-31. https://www.pickleballcourts.cc/courts/ut/holladay/holladay-lions-recreation-center
-32. https://www.pickleballcourts.cc/courts/ut/orem/orem-recreation-center-orem-ut
-33. https://www.pickleballcourts.cc/courts/ut/provo/provo-recreation-center-provo-ut
-34. https://www.pickleballcourts.cc/courts/ut/salt-lake-city/i-j-jeanne-wagner-jewish-community-center-salt-lake-city-ut
-35. https://www.pickleballcourts.cc/courts/ut/west-jordan/gene-fulmer-rec-center-west-jordan-west-jordan-ut
+1. https://www.pickleballcourts.cc/courts/tx/grand-prairie/dalworth-recreation-center-grand-prairie-tx | name: Dalworth Recreation Center | courts: 2 | indoor | access: public | cost: $4 day pass or membership. Membership valid at Tony Shotwell Life Center, Charley Taylor R | website: grandfungp.com/dalworth/
+2. https://www.pickleballcourts.cc/courts/tx/houston/houston-pickleball-center-1436741406 | name: Houston Pickleball Center | courts: none | outdoor | access: public | cost: none | website: none
+3. https://www.pickleballcourts.cc/courts/tx/houston/nasa-jsc-gilruth-center-houston-tx | name: NASA JSC Gilruth Center | courts: 3 | none | access: none | cost: $25 - 35 per month | website: none
+4. https://www.pickleballcourts.cc/courts/tx/houston/river-oaks-community-center-pumpkin-park-houston-tx | name: River Oaks Community Center-Pumpkin Park | courts: 4 | indoor | access: public | cost: none | website: houstontx.gov/parks/communitycenters/cc-riveroaks.html
+5. https://www.pickleballcourts.cc/courts/tx/irving/cimarron-recreation-center-irving-tx | name: Cimarron Recreation Center | courts: 5 | both | access: public | cost: $10 Yearly For Residents, $30 Yearly Non-resident, $5.00 Each Visit For Non Members | website: none
+6. https://www.pickleballcourts.cc/courts/tx/lake-dallas/walnut-hill-recreation-center-lake-dallas-tx | name: Walnut Hill Recreation Center | courts: 3 | indoor | access: public | cost: Dallas Parks and Recreation Membership Requird - Drop in Fee $5:00 for non members | website: www.dallasparks.org/facilities/facility/details/Walnut-H
+7. https://www.pickleballcourts.cc/courts/tx/lewisville/herring-recreation-center-lewisville-tx | name: Herring Recreation Center | courts: 3 | indoor | access: public | cost: none | website: none
+8. https://www.pickleballcourts.cc/courts/tx/mcallen/palm-view-community-center-mcallen-tx | name: Palm View Community Center | courts: 3 | indoor | access: public | cost: $1.00 Per Player@ Front Desk | website: none
+9. https://www.pickleballcourts.cc/courts/tx/mckinney/mckinney-senior-recreation-center-mckinney-tx | name: McKinney Senior Recreation Center | courts: 1 | indoor | access: public | cost: Senior Center Membership $10 Residents $15 Non Residents | website: none
+10. https://www.pickleballcourts.cc/courts/tx/mckinney/old-settler-s-recreation-center-mckinney-tx | name: Old Settler's Recreation Center | courts: 4 | indoor | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/tx/montgomery/lakeside-bible-church-montgomery-tx | name: Lakeside Bible Church | courts: 3 | both | access: public | cost: none | website: none
+12. https://www.pickleballcourts.cc/courts/tx/montgomery/the-church-at-woodforest-montgomery-tx | name: The Church at Woodforest | courts: 2 | indoor | access: public | cost: For Tournaments Only | website: www.thewoodlandsumc.org/woodforest
+13. https://www.pickleballcourts.cc/courts/tx/orange/orange-recreation-center-orange-tx | name: Orange Recreation Center | courts: 2 | indoor | access: public | cost: 0 | website: none
+14. https://www.pickleballcourts.cc/courts/tx/pearland/pearland-recreation-center-pearland-tx | name: Pearland Recreation Center | courts: 3 | indoor | access: public | cost: Free guest pass the first visit | website: none
+15. https://www.pickleballcourts.cc/courts/tx/plano/carpenter-rec-ctr-plano-tx | name: Carpenter Rec Ctr | courts: 4 | indoor | access: public | cost: $6 Per Day Or $29 Per Month For Non-members; For Members, Pickleball Included) | website: www.plano.gov/931/Membership-Fees
+16. https://www.pickleballcourts.cc/courts/tx/plano/liberty-recreation-center-plano-tx | name: Liberty Recreation Center | courts: 3 | indoor | access: public | cost: Membership or $6.00 Drop in Fee | website: www.plano.gov/3251/Liberty-Recreation-Center
+17. https://www.pickleballcourts.cc/courts/tx/plano/oak-point-recreation-center-plano-tx | name: Oak Point Recreation Center | courts: 3 | indoor | access: public | cost: $6 Per Day Or $29 Per Month For Non-members; For Members, Pickleball Included) | website: www.plano.gov/931/Membership-Fees
+18. https://www.pickleballcourts.cc/courts/tx/portland/portland-community-center-portland-tx | name: Portland Community Center | courts: 2 | indoor | access: public | cost: $4 drop in and/or memberships available | website: none
+19. https://www.pickleballcourts.cc/courts/tx/richardson/first-united-methodist-church-richardson-tx | name: First United Methodist Church | courts: 3 | indoor | access: public | cost: Suggested Donation: $2 | website: none
+20. https://www.pickleballcourts.cc/courts/tx/richardson/heights-recreation-center-richardson-tx | name: Heights Recreation Center | courts: 3 | indoor | access: public | cost: Daily $2; Senior Center Membership Required (age 55+) | website: none
+21. https://www.pickleballcourts.cc/courts/tx/richardson/huffines-rec-ctr-richardson-tx | name: Huffines Rec Ctr | courts: 3 | indoor | access: public | cost: Daily $3; Senior Center Membership Required (age 55+) | website: none
+22. https://www.pickleballcourts.cc/courts/tx/round-rock/allen-r-baca-center-round-rock-tx | name: Allen R. Baca Center | courts: 1 | indoor | access: public | cost: Free For Baca Center Members Membership $30, Non-members Pay Walk-in Rate $1.00 | website: www.roundrocktexas.gov/departments/parks-and-recreation/f
+23. https://www.pickleballcourts.cc/courts/tx/round-rock/brushy-creek-community-center-round-rock-tx | name: Brushy Creek Community Center | courts: 3 | indoor | access: public | cost: $5 with a Member (limit of 3 guests per member), $10 resident Pass or $15 non-member guest | website: www.bcmud.org/community-Center
+24. https://www.pickleballcourts.cc/courts/tx/round-rock/clay-madsen-rec-center-round-rock-tx | name: Clay Madsen Rec Center | courts: 6 | both | access: public | cost: $5 non-members | website: none
+25. https://www.pickleballcourts.cc/courts/tx/san-antonio/lou-hamilton-community-center-san-antonio-tx | name: Lou Hamilton Community Center | courts: 3 | indoor | access: public | cost: No Fee | website: www.saparksandrec.com
+26. https://www.pickleballcourts.cc/courts/tx/tyler/glass-recreation-center-tyler-tx | name: Glass Recreation Center | courts: 3 | indoor | access: public | cost: Annual Membership is $30 for Tyler residents, $40 for non-residents. Daily drop-in fee is  | website: none
+27. https://www.pickleballcourts.cc/courts/tx/waco/thecenter-columbus-ave-baptist-church-waco-tx | name: theCENTER @ Columbus Ave. Baptist Church | courts: 2 | none | access: public | cost: $5 day pass or $10/monthly pickleball membership | website: cabcwaco.org/pickleball
+28. https://www.pickleballcourts.cc/courts/uk/cambridge/the-atrium-netherhall-sports-centre-cambridge | name: The Atrium Netherhall Sports Centre | courts: 2 | indoor | access: none | cost: £5.00 | website: none
+29. https://www.pickleballcourts.cc/courts/uk/norwich/wensum-sports-centre-norwich | name: Wensum Sports Centre | courts: 5 | indoor | access: public | cost: none | website: www.wensumsports.com/
+30. https://www.pickleballcourts.cc/courts/ut/boulder/boulder-town-hall-boulder-ut | name: Boulder Town Hall | courts: 1 | outdoor | access: public | cost: N/a | website: none
+31. https://www.pickleballcourts.cc/courts/ut/holladay/holladay-lions-recreation-center | name: Holladay Lions Recreation Center | courts: 6 | both | access: public | cost: none | website: www.saltlakecounty.gov/holladay-lions
+32. https://www.pickleballcourts.cc/courts/ut/orem/orem-recreation-center-orem-ut | name: Orem Recreation Center | courts: 8 | both | access: public | cost: $4.00 Indoors. No Charge For Outdoor. | website: rec.orem.org
+33. https://www.pickleballcourts.cc/courts/ut/provo/provo-recreation-center-provo-ut | name: Provo Recreation Center | courts: 11 | both | access: none | cost: $5.00 | website: www.provo.org/community/recreation-center
+34. https://www.pickleballcourts.cc/courts/ut/salt-lake-city/i-j-jeanne-wagner-jewish-community-center-salt-lake-city-ut | name: I.J. Jeanne Wagner Jewish Community Center | courts: 2 | indoor | access: public | cost: $16 for adults, $8 for children (under 18) and seniors (65+) without a member. $8 for adul | website: slcjcc.org/health-fitness/fitness-reservations
+35. https://www.pickleballcourts.cc/courts/ut/west-jordan/gene-fulmer-rec-center-west-jordan-west-jordan-ut | name: Gene Fulmer Rec Center - West Jordan | courts: 3 | indoor | access: public | cost: $7 for a day pass which is good for the use of the entire center | website: slco.org/gene-fullmer/pickleball/Pickleball/

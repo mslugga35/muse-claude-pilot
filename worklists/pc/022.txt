@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/wa/seattle/ravenna-eckstein-community-center-seattle-wa
-2. https://www.pickleballcourts.cc/courts/wa/seattle/van-asselt-community-center-seattle-wa
-3. https://www.pickleballcourts.cc/courts/wa/tacoma/eastside-community-center-tacoma-wa
-4. https://www.pickleballcourts.cc/courts/wa/tacoma/hope-shatz-center-tacoma-wa
-5. https://www.pickleballcourts.cc/courts/wa/tacoma/people-s-community-center-tacoma-wa
-6. https://www.pickleballcourts.cc/courts/wi/green-bay/kroc-center-salvation-army-green-bay-wi
-7. https://www.pickleballcourts.cc/courts/wi/green-bay/kroc-community-corps-center-green-bay-wi
-8. https://www.pickleballcourts.cc/courts/wi/hartford/hartford-recreation-center-hartford-wi
-9. https://www.pickleballcourts.cc/courts/wi/racine/tyler-domer-community-center-racine-wi
-10. https://www.pickleballcourts.cc/courts/wi/west-allis/west-allis-west-milwaukee-recreation-and-community-center-west-allis-wi
-11. https://www.pickleballcourts.cc/courts/wv/charleston/roosevelt-neighborhood-center-charleston-wv
-12. https://www.pickleballcourts.cc/courts/wv/gilbert/larry-joe-harless-community-center-gilbert-wv
-13. https://www.pickleballcourts.cc/courts/wy/dayton/tongue-river-valley-community-center-dayton-wy
-14. https://www.pickleballcourts.cc/courts/wy/ranchester/tongue-river-valley-community-center-ranchester-wy
-15. https://www.pickleballcourts.cc/courts/ab/canmore/canmore-alberta-pickleball-location-larch-park-canmore
-16. https://www.pickleballcourts.cc/courts/ab/sherwood-park/village-on-the-lake-sports-park-sherwood-park
-17. https://www.pickleballcourts.cc/courts/al/oxford-/oxford-alabama-pickleball-oxford-al
-18. https://www.pickleballcourts.cc/courts/ar/bella-vista-/branchwood-pickleball-bella-vista-ar
-19. https://www.pickleballcourts.cc/courts/ar/little-rock/rowdy-hog-pickleball-little-rock-ar
-20. https://www.pickleballcourts.cc/courts/az/camp-verde/verde-ranch-estates-camp-verde-az
-21. https://www.pickleballcourts.cc/courts/az/chandler/pickleball-kingdom-11057905233
-22. https://www.pickleballcourts.cc/courts/az/gilbert/morrison-ranch-pickleball-and-tennis-courts-gilbert-az
-23. https://www.pickleballcourts.cc/courts/az/glendale/the-pickleball-space-glendale-az
-24. https://www.pickleballcourts.cc/courts/az/mesa/augusta-ranch-park-172612
-25. https://www.pickleballcourts.cc/courts/az/mesa/dobson-ranch-park-172612
-26. https://www.pickleballcourts.cc/courts/az/mesa/pickleball-backyard-172612
-27. https://www.pickleballcourts.cc/courts/az/phoenix/midtown-garden-hotel-phoenix-az
-28. https://www.pickleballcourts.cc/courts/az/phoenix/roadrunner-park-pickleball-phoenix-az
-29. https://www.pickleballcourts.cc/courts/az/scottsdale/espire-sports-pickleball-court-255775
-30. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-158999
-31. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-549343
-32. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-607764
-33. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-836892
-34. https://www.pickleballcourts.cc/courts/az/scottsdale/pickleball-with-a-view-158999
-35. https://www.pickleballcourts.cc/courts/az/scottsdale/scottsdale-ranch-park
+1. https://www.pickleballcourts.cc/courts/wa/seattle/ravenna-eckstein-community-center-seattle-wa | name: Ravenna-eckstein Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
+2. https://www.pickleballcourts.cc/courts/wa/seattle/van-asselt-community-center-seattle-wa | name: Van Asselt Community Center | courts: 3 | indoor | access: public | cost: Free | website: www.seattle.gov/parks/find/centers/van-asselt-community-center
+3. https://www.pickleballcourts.cc/courts/wa/tacoma/eastside-community-center-tacoma-wa | name: Eastside Community Center | courts: 3 | indoor | access: public | cost: $3 non-members/ FREE for members | website: www.metroparkstacoma.org/activities-and-sports/category/
+4. https://www.pickleballcourts.cc/courts/wa/tacoma/hope-shatz-center-tacoma-wa | name: Hope/Shatz Center | courts: 3 | indoor | access: public | cost: $3 for non-members/ Free for members | website: www.metroparkstacoma.org/activities-and-sports/category/
+5. https://www.pickleballcourts.cc/courts/wa/tacoma/people-s-community-center-tacoma-wa | name: People's Community Center | courts: 3 | indoor | access: public | cost: $3 non-members/Free for Members | website: www.metroparkstacoma.org/activities-and-sports/category/
+6. https://www.pickleballcourts.cc/courts/wi/green-bay/kroc-center-salvation-army-green-bay-wi | name: Kroc Center--salvation Army | courts: 6 | indoor | access: public | cost: No Fee For Members, $15 For Day Pass--access All Of The Kroc Services, Eligible For Silver | website: www.gbkroccenter.org/
+7. https://www.pickleballcourts.cc/courts/wi/green-bay/kroc-community-corps-center-green-bay-wi | name: KROC Community Corps Center | courts: 3 | indoor | access: public | cost: Yes | website: gbkroccenter.org
+8. https://www.pickleballcourts.cc/courts/wi/hartford/hartford-recreation-center-hartford-wi | name: Hartford Recreation Center | courts: 3 | indoor | access: public | cost: Resident: $3. Non-resident: $4 | website: www.kmpc.pickleballwi.com/play/
+9. https://www.pickleballcourts.cc/courts/wi/racine/tyler-domer-community-center-racine-wi | name: Tyler-domer Community Center | courts: 2 | indoor | access: none | cost: Free (gladly Accept Donations Used For Supplies) | website: none
+10. https://www.pickleballcourts.cc/courts/wi/west-allis/west-allis-west-milwaukee-recreation-and-community-center-west-allis-wi | name: West Allis-West Milwaukee Recreation and Community Center | courts: 3 | indoor | access: public | cost: $40 Resident ; $60 Nonresident | website: www.wawmrec.com/
+11. https://www.pickleballcourts.cc/courts/wv/charleston/roosevelt-neighborhood-center-charleston-wv | name: Roosevelt Neighborhood Center | courts: 2 | none | access: public | cost: Free | website: www.charlestonwv.gov/government/city-departments/parks-r
+12. https://www.pickleballcourts.cc/courts/wv/gilbert/larry-joe-harless-community-center-gilbert-wv | name: Larry Joe Harless Community Center | courts: 4 | indoor | access: public | cost: N/a | website: none
+13. https://www.pickleballcourts.cc/courts/wy/dayton/tongue-river-valley-community-center-dayton-wy | name: Tongue River Valley Community Center | courts: 3 | indoor | access: public | cost: none | website: none
+14. https://www.pickleballcourts.cc/courts/wy/ranchester/tongue-river-valley-community-center-ranchester-wy | name: Tongue River Valley Community Center | courts: 2 | outdoor | access: public | cost: none | website: trvcc.org/
+15. https://www.pickleballcourts.cc/courts/ab/canmore/canmore-alberta-pickleball-location-larch-park-canmore | name: Canmore Alberta Pickleball Location... Larch Park | courts: 5 | outdoor | access: public | cost: Free during Covid 19 restrictions | website: none
+16. https://www.pickleballcourts.cc/courts/ab/sherwood-park/village-on-the-lake-sports-park-sherwood-park | name: Village on the Lake Sports Park | courts: 6 | outdoor | access: none | cost: Free | website: www.strathcona.ca/departments/recreation-parks-and-culture/parks-trails-sports-venu
+17. https://www.pickleballcourts.cc/courts/al/oxford-/oxford-alabama-pickleball-oxford-al | name: Oxford Alabama Pickleball | courts: 10 | both | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/ar/bella-vista-/branchwood-pickleball-bella-vista-ar | name: Branchwood Pickleball | courts: 6 | none | access: private | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/ar/little-rock/rowdy-hog-pickleball-little-rock-ar | name: Rowdy Hog Pickleball | courts: 4 | indoor | access: public | cost: 12.50 - 15 hr open play $25-$45 court rentals | website: none
+20. https://www.pickleballcourts.cc/courts/az/camp-verde/verde-ranch-estates-camp-verde-az | name: Verde Ranch Estates | courts: 3 | none | access: private | cost: none | website: www.crrlifestyle.com/verde-ranch-estates/
+21. https://www.pickleballcourts.cc/courts/az/chandler/pickleball-kingdom-11057905233 | name: Pickleball Kingdom | courts: none | outdoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/az/gilbert/morrison-ranch-pickleball-and-tennis-courts-gilbert-az | name: Morrison Ranch Pickleball and Tennis courts | courts: 2 | outdoor | access: private | cost: none | website: none
+23. https://www.pickleballcourts.cc/courts/az/glendale/the-pickleball-space-glendale-az | name: The Pickleball Space | courts: 10 | outdoor | access: private | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/az/mesa/augusta-ranch-park-172612 | name: Augusta Ranch Park | courts: none | outdoor | access: public | cost: none | website: none
+25. https://www.pickleballcourts.cc/courts/az/mesa/dobson-ranch-park-172612 | name: Dobson Ranch Park | courts: none | outdoor | access: public | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/az/mesa/pickleball-backyard-172612 | name: Pickleball Backyard | courts: 6 | outdoor | access: public | cost: none | website: none
+27. https://www.pickleballcourts.cc/courts/az/phoenix/midtown-garden-hotel-phoenix-az | name: Midtown Garden Hotel | courts: 4 | outdoor | access: private | cost: No Charge | website: none
+28. https://www.pickleballcourts.cc/courts/az/phoenix/roadrunner-park-pickleball-phoenix-az | name: Roadrunner Park Pickleball | courts: 4 | outdoor | access: public | cost: Free | website: none
+29. https://www.pickleballcourts.cc/courts/az/scottsdale/espire-sports-pickleball-court-255775 | name: Espire Sports Pickleball Court | courts: 19 | both | access: public | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-158999 | name: Pickle and Social Scottsdale | courts: none | both | access: public | cost: none | website: none
+31. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-549343 | name: Pickle and Social Scottsdale | courts: 12 | both | access: public | cost: none | website: none
+32. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-607764 | name: Pickle and Social Scottsdale | courts: 12 | both | access: public | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/az/scottsdale/pickle-and-social-scottsdale-836892 | name: Pickle and Social Scottsdale | courts: 12 | both | access: public | cost: none | website: none
+34. https://www.pickleballcourts.cc/courts/az/scottsdale/pickleball-with-a-view-158999 | name: Pickleball With A View | courts: none | outdoor | access: public | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/az/scottsdale/scottsdale-ranch-park | name: Scottsdale Ranch Park | courts: 8 | outdoor | access: public | cost: Free | website: none

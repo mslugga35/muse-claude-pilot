@@ -1,35 +1,35 @@
-1. https://www.pickleballcourts.cc/courts/al/millbrook/17-springs-millbrook-al
-2. https://www.pickleballcourts.cc/courts/al/mobile/surge-entertainment-by-drew-brees-mobile-al
-3. https://www.pickleballcourts.cc/courts/ar/clarksville/marvin-l-vinson-multi-purpose-building-clarksville-ar
-4. https://www.pickleballcourts.cc/courts/ar/fayetteville/pb-jj-s-fayetteville-ar
-5. https://www.pickleballcourts.cc/courts/ar/lowell/the-grove-lowell-ar
-6. https://www.pickleballcourts.cc/courts/az/casa-grande/mission-royale-casa-grande-az
-7. https://www.pickleballcourts.cc/courts/az/chandler/solera-chandler-chandler-az
-8. https://www.pickleballcourts.cc/courts/az/el-mirage/pueblo-el-mirage-el-mirage-az
-9. https://www.pickleballcourts.cc/courts/az/gilbert/gilbert-regional-gilbert-az
-10. https://www.pickleballcourts.cc/courts/az/mesa/elite-sports-172612
-11. https://www.pickleballcourts.cc/courts/az/mesa/the-picklr-mesa-172612
-12. https://www.pickleballcourts.cc/courts/az/peoria/trilogy-at-vistancia-peoria-az
-13. https://www.pickleballcourts.cc/courts/az/sahuarita/wrightson-ridge-sahuarita-az
-14. https://www.pickleballcourts.cc/courts/az/scottsdale/adero-scottsdale-158999
-15. https://www.pickleballcourts.cc/courts/az/scottsdale/adero-scottsdale-607763
-16. https://www.pickleballcourts.cc/courts/az/scottsdale/arizona-desert-oasis-158999
-17. https://www.pickleballcourts.cc/courts/az/scottsdale/private-backyard-entertainers-oasis-158999
-18. https://www.pickleballcourts.cc/courts/az/scottsdale/sanctuary-camelback-mountain-255775
-19. https://www.pickleballcourts.cc/courts/az/scottsdale/sanctuary-camelback-mountain-607763
-20. https://www.pickleballcourts.cc/courts/az/scottsdale/scottsdale-paradise-valley-family-ymc-scottsdale-az
-21. https://www.pickleballcourts.cc/courts/az/scottsdale/the-orchard-jigsaw-health-158999
-22. https://www.pickleballcourts.cc/courts/az/scottsdale/the-phoenician-836892
-23. https://www.pickleballcourts.cc/courts/az/scottsdale/the-picklr-255775
-24. https://www.pickleballcourts.cc/courts/az/scottsdale/the-picklr-scottsdale-north-talking-stick-836892
-25. https://www.pickleballcourts.cc/courts/az/sun-city-west/corte-bella-sun-city-west-az
-26. https://www.pickleballcourts.cc/courts/az/tucson/saddlebrooke-tucson-az
-27. https://www.pickleballcourts.cc/courts/az/tucson/sunflower-tucson-az
-28. https://www.pickleballcourts.cc/courts/bc/golden/mount-7-rec-plex-golden
-29. https://www.pickleballcourts.cc/courts/ca/beaumont/4-seasons-beaumont-beaumont-ca
-30. https://www.pickleballcourts.cc/courts/ca/costa-mesa/the-westin-south-coast-plaza-costa-mesa-ca
-31. https://www.pickleballcourts.cc/courts/ca/elk-grove/sacramento-asian-sports-foundation-sasf-elk-grove-ca
-32. https://www.pickleballcourts.cc/courts/ca/long-beach/helen-long-beach-ca
-33. https://www.pickleballcourts.cc/courts/ca/los-angeles/xisle-sports-los-angeles-ca
-34. https://www.pickleballcourts.cc/courts/ca/menifee/the-oasis-menifee-ca
-35. https://www.pickleballcourts.cc/courts/ca/rio-vista/trilogy-rio-vista-rio-vista-ca
+1. https://www.pickleballcourts.cc/courts/al/millbrook/17-springs-millbrook-al | name: 17 Springs | courts: 12 | none | access: public | cost: Free to play | website: none
+2. https://www.pickleballcourts.cc/courts/al/mobile/surge-entertainment-by-drew-brees-mobile-al | name: Surge Entertainment by Drew Brees | courts: 5 | indoor | access: public | cost: Fee vares depending on day and time. Court rental fee starts at $10 per court. | website: surgefun.com/locations/mobile-al/
+3. https://www.pickleballcourts.cc/courts/ar/clarksville/marvin-l-vinson-multi-purpose-building-clarksville-ar | name: Marvin L Vinson - Multi Purpose Building | courts: 5 | none | access: public | cost: Free | website: none
+4. https://www.pickleballcourts.cc/courts/ar/fayetteville/pb-jj-s-fayetteville-ar | name: PB&JJ's | courts: 4 | none | access: public | cost: none | website: pbjjs.com
+5. https://www.pickleballcourts.cc/courts/ar/lowell/the-grove-lowell-ar | name: The Grove | courts: 2 | outdoor | access: public | cost: none | website: grovecomedy.com
+6. https://www.pickleballcourts.cc/courts/az/casa-grande/mission-royale-casa-grande-az | name: Mission Royale | courts: 6 | outdoor | access: private | cost: none | website: missionroyalepickleballclub.blogspot.com/
+7. https://www.pickleballcourts.cc/courts/az/chandler/solera-chandler-chandler-az | name: Solera Chandler | courts: 8 | outdoor | access: private | cost: None | website: none
+8. https://www.pickleballcourts.cc/courts/az/el-mirage/pueblo-el-mirage-el-mirage-az | name: Pueblo El Mirage | courts: 26 | outdoor | access: private | cost: $50 Annual fee for residents of the resort | website: none
+9. https://www.pickleballcourts.cc/courts/az/gilbert/gilbert-regional-gilbert-az | name: Gilbert Regional | courts: 16 | outdoor | access: public | cost: Free | website: none
+10. https://www.pickleballcourts.cc/courts/az/mesa/elite-sports-172612 | name: Elite Sports | courts: 53 | both | access: public | cost: none | website: none
+11. https://www.pickleballcourts.cc/courts/az/mesa/the-picklr-mesa-172612 | name: The Picklr Mesa | courts: 9 | indoor | access: public | cost: none | website: thepicklr.com/
+12. https://www.pickleballcourts.cc/courts/az/peoria/trilogy-at-vistancia-peoria-az | name: Trilogy At Vistancia | courts: 4 | outdoor | access: private | cost: $26.50 (membership) | website: none
+13. https://www.pickleballcourts.cc/courts/az/sahuarita/wrightson-ridge-sahuarita-az | name: Wrightson Ridge | courts: 3 | none | access: public | cost: 0 | website: none
+14. https://www.pickleballcourts.cc/courts/az/scottsdale/adero-scottsdale-158999 | name: Adero Scottsdale | courts: 6 | outdoor | access: public | cost: none | website: none
+15. https://www.pickleballcourts.cc/courts/az/scottsdale/adero-scottsdale-607763 | name: Adero Scottsdale | courts: 6 | outdoor | access: public | cost: none | website: none
+16. https://www.pickleballcourts.cc/courts/az/scottsdale/arizona-desert-oasis-158999 | name: Arizona Desert Oasis | courts: none | outdoor | access: public | cost: none | website: none
+17. https://www.pickleballcourts.cc/courts/az/scottsdale/private-backyard-entertainers-oasis-158999 | name: Private Backyard Entertainers Oasis | courts: none | outdoor | access: public | cost: none | website: none
+18. https://www.pickleballcourts.cc/courts/az/scottsdale/sanctuary-camelback-mountain-255775 | name: Sanctuary Camelback Mountain | courts: none | outdoor | access: public | cost: none | website: none
+19. https://www.pickleballcourts.cc/courts/az/scottsdale/sanctuary-camelback-mountain-607763 | name: Sanctuary Camelback Mountain | courts: none | outdoor | access: public | cost: none | website: none
+20. https://www.pickleballcourts.cc/courts/az/scottsdale/scottsdale-paradise-valley-family-ymc-scottsdale-az | name: Scottsdale Paradise Valley Family YMC | courts: 2 | indoor | access: none | cost: none | website: valleyymca.org/
+21. https://www.pickleballcourts.cc/courts/az/scottsdale/the-orchard-jigsaw-health-158999 | name: The Orchard @ Jigsaw Health | courts: none | indoor | access: public | cost: none | website: none
+22. https://www.pickleballcourts.cc/courts/az/scottsdale/the-phoenician-836892 | name: The Phoenician | courts: 2 | outdoor | access: public | cost: none | website: Unknown
+23. https://www.pickleballcourts.cc/courts/az/scottsdale/the-picklr-255775 | name: The Picklr | courts: 12 | indoor | access: public | cost: none | website: none
+24. https://www.pickleballcourts.cc/courts/az/scottsdale/the-picklr-scottsdale-north-talking-stick-836892 | name: The Picklr (Scottsdale North – Talking Stick) | courts: 12 | indoor | access: public | cost: none | website: Unknown
+25. https://www.pickleballcourts.cc/courts/az/sun-city-west/corte-bella-sun-city-west-az | name: Corte Bella | courts: 4 | outdoor | access: private | cost: none | website: none
+26. https://www.pickleballcourts.cc/courts/az/tucson/saddlebrooke-tucson-az | name: Saddlebrooke | courts: 6 | outdoor | access: private | cost: none | website: spa.clubexpress.com
+27. https://www.pickleballcourts.cc/courts/az/tucson/sunflower-tucson-az | name: Sunflower | courts: 2 | outdoor | access: private | cost: none | website: none
+28. https://www.pickleballcourts.cc/courts/bc/golden/mount-7-rec-plex-golden | name: Mount 7 Rec Plex | courts: 7 | both | access: public | cost: none | website: www.golden.ca/
+29. https://www.pickleballcourts.cc/courts/ca/beaumont/4-seasons-beaumont-beaumont-ca | name: 4 Seasons Beaumont | courts: 8 | outdoor | access: private | cost: none | website: none
+30. https://www.pickleballcourts.cc/courts/ca/costa-mesa/the-westin-south-coast-plaza-costa-mesa-ca | name: The Westin South Coast Plaza | courts: 4 | outdoor | access: public | cost: $25 for 90 minutes of play | website: www.resortpass.com/hotels/the-westin-south-coast-plaza-c
+31. https://www.pickleballcourts.cc/courts/ca/elk-grove/sacramento-asian-sports-foundation-sasf-elk-grove-ca | name: Sacramento Asian Sports Foundation (SASF) | courts: 6 | indoor | access: public | cost: $6 Drop-in. Membership rates also available. See Comments. | website: www.sasfquest.org
+32. https://www.pickleballcourts.cc/courts/ca/long-beach/helen-long-beach-ca | name: Helen | courts: 2 | none | access: private | cost: none | website: none
+33. https://www.pickleballcourts.cc/courts/ca/los-angeles/xisle-sports-los-angeles-ca | name: Xisle Sports | courts: 1 | both | access: private | cost: $12-15/hour | website: none
+34. https://www.pickleballcourts.cc/courts/ca/menifee/the-oasis-menifee-ca | name: The Oasis | courts: 4 | outdoor | access: private | cost: none | website: none
+35. https://www.pickleballcourts.cc/courts/ca/rio-vista/trilogy-rio-vista-rio-vista-ca | name: Trilogy Rio Vista | courts: 4 | outdoor | access: public | cost: $20 Annual Membership Fee For Residents | website: www.trvpc.com
