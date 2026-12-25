@@ -112,6 +112,7 @@ export function childEnv({ work, token, parentEnv = process.env, gitBashPath, co
 
 /** The environment of every git call: allowlist only, no system or global git config, an empty private HOME. */
 export function gitEnv({ home, tmp, config, parentEnv = process.env }) {
+  if (!config) throw new Error('git env without a config file'); // never fall back to a config found in HOME
   const root = parentEnv.SystemRoot || SYS;
   return { SystemRoot: root, windir: root, SystemDrive: 'C:', ComSpec: path.join(root, 'System32', 'cmd.exe'), PATHEXT: '.COM;.EXE;.BAT;.CMD', PATH: parentEnv.PATH || '',
     TEMP: tmp, TMP: tmp, HOME: home, USERPROFILE: home, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config, GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0' };
@@ -205,11 +206,14 @@ const gitRunner = (env) => (cwd, args) => new Promise((resolve, reject) => {
   execFile('git', [...SAFE, '-c', 'core.autocrlf=false', ...AUTHOR, '-C', cwd, ...args], { env, timeout: 120000, windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024 }, (e, out) => (e ? reject(new Error('git failed')) : resolve(String(out))));
 });
 
+/** A name Windows can open as a git folder: any case, a short name (git~1), trailing dots or spaces, a stream suffix. */
+export const gitFolderName = (name) => /^(\.git|git~\d+)$/i.test(String(name).split(':')[0].replace(/[. ]+$/, ''));
+
 /** Copies the work tree into the private repo folder through checked reads; the AI's own .git, helper folders and links never come along. */
 function copyChecked(from, to, t, top = true) {
   fs.mkdirSync(to, { recursive: true });
   for (const e of fs.readdirSync(from, { withFileTypes: true })) {
-    if (e.name === '.git' || (top && skipTop(e.name))) continue;
+    if (gitFolderName(e.name) || (top && skipTop(e.name))) continue;
     const p = path.join(from, e.name); const q = path.join(to, e.name); let st; try { st = fs.lstatSync(p); } catch { continue; }
     if (st.isDirectory() && !st.isSymbolicLink()) copyChecked(p, q, t, false);
     else if (st.isFile()) { const b = readChecked(p); if (b) fs.writeFileSync(q, b); else t.changed += 1; } else t.links += 1;
@@ -220,13 +224,15 @@ function copyChecked(from, to, t, top = true) {
  * M4: the patch is built from a FRESH git repo (private folder, our own .git) holding the original in\<id>\src, with the swept work tree laid over it.
  * Nothing of the AI-writable .git is read. Returns { patch|null, drop } where drop is a fixed phrase for reason, or ''.
  */
-export async function makePatch({ src, work, priv, run, tally }) {
+export async function makePatch({ src, work, priv, run: git, tally }) {
   const repo = path.join(priv, 'repo');
+  // The git folder lies OUTSIDE the tree the run's files are copied into: no file name can reach its config, hooks or attributes.
+  const run = (cwd, args) => git(cwd, [`--git-dir=${path.join(priv, 'gitdir')}`, `--work-tree=${repo}`, ...args]);
   copyPlain(src, repo);
   await run(repo, ['init', '--quiet', '-b', 'main']);
   await run(repo, ['add', '--all']);
   await run(repo, ['commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'initial']);
-  for (const e of fs.readdirSync(repo)) if (e !== '.git' && !skipTop(e)) fs.rmSync(path.join(repo, e), { recursive: true, force: true }); // skipped names stay as in src: no diff
+  for (const e of fs.readdirSync(repo)) if (!skipTop(e)) fs.rmSync(path.join(repo, e), { recursive: true, force: true }); // skipped names stay as in src: no diff
   copyChecked(work, repo, tally);
   await run(repo, ['add', '--all']);
   const names = (await run(repo, ['diff', '--cached', '--name-only', '-z', '--no-renames'])).split('\0').filter(Boolean);

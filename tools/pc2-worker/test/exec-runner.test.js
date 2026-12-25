@@ -7,11 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { usageInfo, runExec, buildPrompt, claudeArgs, childEnv, gitEnv, privateGitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
+import { usageInfo, runExec, buildPrompt, claudeArgs, childEnv, gitEnv, privateGitEnv, makePatch, gitFolderName, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
   UNTRUSTED, MAX_FILES, MAX_BYTES } from '../exec-runner.js';
 import { leftoversScript } from '../suite-runner.js';
+import { SAFE, AUTHOR } from '../dev-run.js';
 // A key-SHAPED test value, built at runtime so secret scanners never see a key literal (it is not a key).
 const FAKE_KEY = 'sk' + '-ant-' + 'abcdef' + 'ghijkl' + 'mnopqr' + 'stuvwx' + 'yz';
 
@@ -216,8 +217,26 @@ test('H4: child and git environments are allowlists; Git Bash comes from exec.js
 test('private git env: the global config is an empty file in the private folder, and one that is already there is refused', () => {
   const priv = mk(); const g = privateGitEnv(priv);
   assert.equal(g.GIT_CONFIG_GLOBAL, path.join(priv, 'gitconfig')); assert.equal(fs.readFileSync(g.GIT_CONFIG_GLOBAL, 'utf8'), '');
+  assert.throws(() => gitEnv({ home: 'H', tmp: 'T' }), /without a config/);
   const planted = mk(); fs.writeFileSync(path.join(planted, 'gitconfig'), '[core]\n\tfsmonitor = evil\n');
   assert.throws(() => privateGitEnv(planted), { code: 'EEXIST' });
+});
+
+test('a git folder brought by the run is never used, at any depth and in any spelling: its commands do not run and the patch holds only the real edit', async () => {
+  for (const n of ['.git', '.GIT', '.Git', 'GIT~1', 'git~2', '.git.', '.git ', '.git::$INDEX_ALLOCATION']) assert.ok(gitFolderName(n), n);
+  for (const n of ['.github', '.gitignore', '.gitattributes', 'git', 'mygit~1', 'git~x']) assert.ok(!gitFolderName(n), n);
+  const real = (cwd, args, env) => new Promise((ok, no) => { execFile('git', [...SAFE, '-c', 'core.autocrlf=false', ...AUTHOR, '-C', cwd, ...args], { env }, (e, out) => (e ? no(e) : ok(String(out)))); });
+  for (const [name, sub] of [['.GIT', ''], ['.Git', ''], ['GIT~1', ''], ['.GIT', 'deep/er']]) {
+    const src = mk(); const work = mk(); const priv = mk(); const marker = path.join(mk(), 'ran.txt').replace(/\\/g, '/');
+    fs.writeFileSync(path.join(src, 'a.txt'), 'one\n'); fs.writeFileSync(path.join(work, 'a.txt'), 'two\n');
+    const g = path.join(work, ...sub.split('/').filter(Boolean), name); fs.mkdirSync(path.join(g, 'info'), { recursive: true });
+    fs.writeFileSync(path.join(g, 'config'), `[core]\n\trepositoryformatversion = 0\n[filter "x"]\n\tclean = "echo ran > '${marker}'; cat"\n`);
+    fs.writeFileSync(path.join(g, 'info', 'attributes'), '* filter=x\n');
+    const env = privateGitEnv(priv); const tally = { protectedName: 0, binary: 0, changed: 0, links: 0 };
+    const r = await makePatch({ src, work, priv, tally, run: (cwd, args) => real(cwd, args, env) });
+    assert.ok(!fs.existsSync(marker), `${sub}/${name}: a command of the run was started`);
+    assert.match(r.patch, /\+two/); assert.doesNotMatch(r.patch, /repositoryformatversion/i);
+  }
 });
 
 test('STATUS parsing: DONE, BLOCKED (needs only in summary.md), missing = FAILED', async () => {
