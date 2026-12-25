@@ -22,14 +22,14 @@ function rig({ busy = false, fail = false, seed = {} } = {}) {
   return { step, posts, calls, state, o, home };
 }
 
-test('silent for 10 minutes, then one post that names the reasons, then again only after 3 hours', async () => {
+test('silent for 10 minutes, then one post that names the reasons, then again every 30 minutes', async () => {
   const r = rig();
   assert.equal(await r.step(0), 'COUNTING'); assert.equal(await r.step(9), 'COUNTING'); assert.equal(r.calls.length, 0);
   assert.equal(await r.step(10), 'POSTED');
-  for (const m of [13, 60, 189]) assert.equal(await r.step(m), 'SAID');
+  for (const m of [13, 25, 39]) assert.equal(await r.step(m), 'SAID');
   assert.equal(r.posts.length, 1);
   assert.match(r.posts[0].brief, /^\[ROUTE PC2\] QUEUE EMPTY for 10 minutes: .*2 BOARD_BLOCKED, 1 BLOCKED_OWNER.*1 NEEDS_EXEC/);
-  assert.equal(await r.step(190), 'POSTED'); assert.equal(r.posts.length, 2);
+  assert.equal(await r.step(40), 'POSTED'); assert.equal(r.posts.length, 2);
   assert.notEqual(r.posts[0].idempotency_key, r.posts[1].idempotency_key);
 });
 
