@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { usageInfo, runExec, buildPrompt, claudeArgs, childEnv, gitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
+import { usageInfo, runExec, buildPrompt, claudeArgs, childEnv, gitEnv, privateGitEnv, parseStatus, collectOut, tokenNeedles, tokenHit, sweep, readChecked, rootOk, viaJob, runClaude, countsReason, startGate, answerGate, rmQuiet, writeLast, proofMatches,
   UNTRUSTED, MAX_FILES, MAX_BYTES } from '../exec-runner.js';
 import { leftoversScript } from '../suite-runner.js';
 // A key-SHAPED test value, built at runtime so secret scanners never see a key literal (it is not a key).
@@ -206,11 +206,18 @@ test('H4: child and git environments are allowlists; Git Bash comes from exec.js
     assert.ok(!('NODE_OPTIONS' in env) && !('CROSSWALK_X' in env) && !('LEAK_ME' in env));
     assert.equal(env.CLAUDE_CODE_GIT_BASH_PATH, 'C:\\good\\bash.exe');
     assert.ok(!('CLAUDE_CODE_GIT_BASH_PATH' in childEnv({ work: 'W:\\w', token: TOKEN, parentEnv: { PATH: 'C:\\m', CLAUDE_CODE_GIT_BASH_PATH: 'C:\\attacker\\bash.exe' } })));
-    const g = gitEnv({ home: 'H:\\home', tmp: 'H:\\tmp', parentEnv: { SystemRoot: 'C:\\Windows', PATH: 'C:\\m', LEAK_ME: 'yes', GIT_DIR: 'x' } });
-    assert.equal(g.GIT_CONFIG_NOSYSTEM, '1'); assert.equal(g.GIT_CONFIG_GLOBAL, 'NUL'); assert.equal(g.GIT_NO_REPLACE_OBJECTS, '1');
+    const g = gitEnv({ home: 'H:\\home', tmp: 'H:\\tmp', config: 'H:\\gitconfig', parentEnv: { SystemRoot: 'C:\\Windows', PATH: 'C:\\m', LEAK_ME: 'yes', GIT_DIR: 'x' } });
+    assert.equal(g.GIT_CONFIG_NOSYSTEM, '1'); assert.equal(g.GIT_CONFIG_GLOBAL, 'H:\\gitconfig'); assert.equal(g.GIT_NO_REPLACE_OBJECTS, '1');
     assert.equal(g.HOME, 'H:\\home'); assert.equal(g.TEMP, 'H:\\tmp'); assert.equal(g.PATH, 'C:\\m');
     assert.ok(!('LEAK_ME' in g) && !('GIT_DIR' in g) && !('NODE_OPTIONS' in g) && !('CLAUDE_CODE_OAUTH_TOKEN' in g));
   } finally { delete process.env.LEAK_ME; delete process.env.NODE_OPTIONS; }
+});
+
+test('private git env: the global config is an empty file in the private folder, and one that is already there is refused', () => {
+  const priv = mk(); const g = privateGitEnv(priv);
+  assert.equal(g.GIT_CONFIG_GLOBAL, path.join(priv, 'gitconfig')); assert.equal(fs.readFileSync(g.GIT_CONFIG_GLOBAL, 'utf8'), '');
+  const planted = mk(); fs.writeFileSync(path.join(planted, 'gitconfig'), '[core]\n\tfsmonitor = evil\n');
+  assert.throws(() => privateGitEnv(planted), { code: 'EEXIST' });
 });
 
 test('STATUS parsing: DONE, BLOCKED (needs only in summary.md), missing = FAILED', async () => {

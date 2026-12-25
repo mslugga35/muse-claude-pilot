@@ -111,10 +111,20 @@ export function childEnv({ work, token, parentEnv = process.env, gitBashPath, co
 }
 
 /** The environment of every git call: allowlist only, no system or global git config, an empty private HOME. */
-export function gitEnv({ home, tmp, parentEnv = process.env }) {
+export function gitEnv({ home, tmp, config, parentEnv = process.env }) {
   const root = parentEnv.SystemRoot || SYS;
   return { SystemRoot: root, windir: root, SystemDrive: 'C:', ComSpec: path.join(root, 'System32', 'cmd.exe'), PATHEXT: '.COM;.EXE;.BAT;.CMD', PATH: parentEnv.PATH || '',
-    TEMP: tmp, TMP: tmp, HOME: home, USERPROFILE: home, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: 'NUL', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0' };
+    TEMP: tmp, TMP: tmp, HOME: home, USERPROFILE: home, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config, GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0' };
+}
+/**
+ * gitEnv with a private HOME, TEMP and an EMPTY global config file, all made here in the fresh private folder after the run has ended; 'wx' refuses a file
+ * that is already there. Not 'NUL': git 2.53.0.windows.2 (ARM) answers "unable to access 'NUL'" to every command, and PC2 lost every patch (2026-12-25).
+ */
+export function privateGitEnv(priv, parentEnv = process.env) {
+  const home = path.join(priv, 'home'); const tmp = path.join(priv, 'tmp'); const config = path.join(priv, 'gitconfig');
+  fs.mkdirSync(home, { recursive: true }); fs.mkdirSync(tmp, { recursive: true });
+  fs.writeFileSync(config, '', { flag: 'wx' });
+  return gitEnv({ home, tmp, config, parentEnv });
 }
 
 /** DPAPI (CurrentUser) decrypt of this account's own token file (base64 of the protected blob). The path goes by environment, not into the script. */
@@ -409,8 +419,7 @@ export async function executeJob({ base, job, cfg, readToken = readTokenDpapi, s
     let hasPatch = false; const extra = [];
     if (hasSrc) {
       try {
-        fs.mkdirSync(path.join(priv, 'home'), { recursive: true }); fs.mkdirSync(path.join(priv, 'tmp'), { recursive: true });
-        const run2 = gitRun || gitRunner(gitEnv({ home: path.join(priv, 'home'), tmp: path.join(priv, 'tmp') }));
+        const run2 = gitRun || gitRunner(privateGitEnv(priv));
         const p = await makePatch({ src, work, priv, run: run2, tally });
         if (p.patch && tokenHit(p.patch, needles)) return result('ERROR', 'token found in output');
         if (p.patch && looksSecret(p.patch.split('\n').filter((l) => l.startsWith('+')).join('\n'), {})) extra.push('patch dropped: looks secret');
