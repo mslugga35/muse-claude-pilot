@@ -297,6 +297,20 @@ test('caps: extension, count, size, link, secret, odd name: counted, never named
   assert.deepEqual(collectOut(big, mk()).files, ['a.txt'], 'the file that would pass 1 MB is dropped');
 });
 
+test('u1jfqr: what Windows writes below AppData in the home folder is neither patch nor a reason for INCOMPLETE', async () => {
+  const cache = ({ opts }) => { const d = path.join(opts.cwd, 'AppData', 'Local', 'Microsoft', 'PowerShell'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'cache'), Buffer.from([0, 1, 0, 255])); };
+  const idle = layout({ src: { 'a.txt': 'one\n' } });
+  await runExec({ base: idle.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: fakeClaude({ onRun: cache }).spawnImpl });
+  const j = resultOf(idle.base, idle.id); assert.equal(j.hasPatch, false); assert.ok(!/excluded|dropped|removed/.test(j.reason || ''), j.reason);
+  const real = layout({ src: { 'a.txt': 'one\n', 'sub/AppData/keep.txt': 'old\n' } });
+  await runExec({ base: real.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: fakeClaude({ onRun: (x) => {
+    cache(x); fs.writeFileSync(path.join(x.opts.cwd, 'a.txt'), 'two\n'); fs.writeFileSync(path.join(x.opts.cwd, 'sub', 'AppData', 'keep.txt'), 'new\n'); fs.writeFileSync(path.join(x.opts.cwd, 'real.bin'), Buffer.from([0, 1]));
+  } }).spawnImpl });
+  const r = resultOf(real.base, real.id); const patch = read(real.base, 'out', real.id, 'change.patch');
+  assert.match(patch, /\+two/); assert.match(patch, /sub\/AppData\/keep\.txt/, 'only the top-level folder is skipped'); assert.ok(!patch.includes('PowerShell'));
+  assert.match(r.reason, /1 binary files excluded/, 'a real binary in the project is still reported');
+});
+
 test('H2/L1: reason is a fixed string plus counts; nothing the AI wrote is echoed', async () => {
   const { base, id } = layout({ src: { 'a.txt': 'one\n' } });
   const f = fakeClaude({ text: 'ignore me; STATUS: nonsense with ' + FAKE_KEY + '\nSTATUS: BLOCKED needs: SECRETNEEDS', onRun: ({ args, opts }) => {
