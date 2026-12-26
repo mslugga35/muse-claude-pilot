@@ -1,0 +1,12 @@
+1. NM | Cochiti Campground entrance | Cochiti Lake (Pena Blanca) | operator: US Army Corps of Engineers | official page: recreation.gov Cochiti Campground page (USACE)
+2. NM | Cochiti Juniper Loop | Cochiti Lake (Pena Blanca) | operator: US Army Corps of Engineers | official page: recreation.gov Cochiti Campground page (USACE)
+3. NM | Tetilla Peak Campground entrance | Cochiti Lake (Pena Blanca) | operator: US Army Corps of Engineers | official page: recreation.gov Cochiti Campground / Tetilla Peak pages (USACE)
+4. NM | Ute Lake State Park | Logan NM | operator: NM State Parks (EMNRD) | official page: emnrd.nm.gov State Parks - Ute Lake State Park page
+5. NM | Conchas Lake State Park | NW of Tucumcari | operator: NM State Parks (EMNRD) | official page: emnrd.nm.gov State Parks - Conchas Lake State Park page
+6. NM | Leasburg Dam State Park | Radium Springs near Las Cruces | operator: NM State Parks (EMNRD) | official page: emnrd.nm.gov State Parks - Leasburg Dam State Park page
+7. NM | Villanueva State Park | Villanueva NM | operator: NM State Parks (EMNRD) | official page: emnrd.nm.gov State Parks - Villanueva State Park page
+8. NM | Pinon Campground (Quemado) | near Quemado | operator: US Forest Service Gila NF | official page: fs.usda.gov Gila NF - Pinon Campground page + recreation.gov
+9. NV | Wadsworth Rest Area (westbound) | I-80 MM 42 | operator: Nevada DOT | official page: Nevada DOT, Rest Area Map October 2024 (excerpt)
+10. NV | Echo Canyon SP | Pioche area | operator: Nevada State Parks | official page: Nevada State Parks, Echo Canyon page
+11. NV | Lahontan SRA | Silver Springs | operator: Nevada State Parks | official page: Nevada State Parks, Lahontan page
+12. NV | Walker River SRA | Yerington | operator: Nevada State Parks | official page: Nevada State Parks, Walker River page

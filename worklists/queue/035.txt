@@ -1,0 +1,12 @@
+1. TX | Plowman Creek Park (Lake Whitney) | Whitney | operator: USACE Fort Worth District | official page: swf-wc.usace.army.mil - Whitney Lake Corps parks page
+2. UT | Quail Creek State Park | Hurricane | operator: Utah State Parks | official page: stateparks.utah.gov Quail Creek State Park page
+3. UT | Payson City Wastewater Treatment Plant RV dump | Payson | operator: Payson City | official page: paysonutah.org RV Dump Station page
+4. UT | All UDOT rest areas (statewide) | statewide | operator: UDOT | official page: connect.udot.utah.gov Rest Areas page
+5. VA | Goose Point Park (Philpott Lake) | Bassett | operator: US Army Corps of Engineers | official page: recreation.gov Goose Point (USACE)
+6. VA | Bear Creek Lake State Park campground | Cumberland | operator: Virginia DCR State Parks | official page: dcr.virginia.gov/state-parks/bear-creek-lake
+7. VA | James River State Park campground | Gladstone | operator: Virginia DCR State Parks | official page: dcr.virginia.gov/state-parks/james-river
+8. VA | Twin Lakes State Park campground | Green Bay | operator: Virginia DCR State Parks | official page: dcr.virginia.gov/state-parks/twin-lakes
+9. VA | Smith Mountain Lake State Park campground | Huddleston | operator: Virginia DCR State Parks | official page: dcr.virginia.gov/state-parks/smith-mountain-lake
+10. VA | Belle Isle State Park campground | Lancaster County | operator: Virginia DCR State Parks | official page: dcr.virginia.gov/state-parks/belle-isle
+11. VA | Grayson Highlands State Park campground | Mouth of Wilson | operator: Virginia DCR State Parks | official page: dcr.virginia.gov/state-parks/grayson-highlands
+12. VA | Loft Mountain Campground | Skyline Drive, Loft Mountain | operator: National Park Service (Shenandoah NP) | official page: recreation.gov Loft Mountain Campground (NPS)

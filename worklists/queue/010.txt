@@ -1,0 +1,12 @@
+1. KS | Glen Elder State Park Dump Station | Glen Elder KS (Waconda Lake) | operator: Kansas Dept of Wildlife and Parks | official page: ksoutdoors.gov Glen Elder State Park - Dump Station page
+2. KS | Safety rest area I-135 1 mi N of Sedgwick Co line (both directions) | I-135 county-log mi 1 (Harvey Co) | operator: KDOT | official page: KDOT Rest_Areas map service record 52512/52513
+3. KS | Safety rest area I-70 near Solomon (both directions) | I-70 1.2 mi W of Solomon county-log mi 29 | operator: KDOT | official page: KDOT Rest_Areas map service record 21513/21514
+4. KS | Safety rest area I-70 Colby (EB and WB) | I-70 county-log mi 13 Colby | operator: KDOT | official page: KDOT Rest_Areas map service record 32511/32512
+5. KS | Safety rest area I-70 25 mi W of Topeka (both directions) | I-70 county-log mi 15 (Wabaunsee Co area) | operator: KDOT | official page: KDOT Rest_Areas map service record 15506/15507
+6. KS | Safety rest area I-70 E of WaKeeney (EB and WB) | I-70 county-log mi 18 near WaKeeney | operator: KDOT | official page: KDOT Rest_Areas map service record 33511/33512
+7. KS | Safety rest area I-70 2 mi W of US-156 (both directions) | I-70 county-log mi 19-20 (Ellsworth Co area) | operator: KDOT | official page: KDOT Rest_Areas map service record 24506/24507
+8. KS | Safety rest area I-70 4 mi W of K-177 (both directions) | I-70 county-log mi 21 Geary Co (near Junction City) | operator: KDOT | official page: KDOT Rest_Areas map service (kanplan.ksdot.gov) record 21511/21512
+9. KS | Safety rest area I-70 E of Grainfield (EB and WB) | I-70 county-log mi 21 near Grainfield | operator: KDOT | official page: KDOT Rest_Areas map service record 34507/34508
+10. KS | Kanopolis State Park Horsethief Sewer Dump Station | Kanopolis KS | operator: Kansas Dept of Wildlife and Parks | official page: ksoutdoors.gov Kanopolis State Park - Horsethief Sewer Dump Station page
+11. KS | Kanopolis State Park Mulberry Sewer Dump Station | Kanopolis KS Langley Point | operator: Kansas Dept of Wildlife and Parks | official page: ksoutdoors.gov Kanopolis State Park - Mulberry Sewer Dump Station page
+12. KS | Kanopolis State Park Yucca Sewer Dump Station | Kanopolis KS Langley Point | operator: Kansas Dept of Wildlife and Parks | official page: ksoutdoors.gov Kanopolis State Park - Yucca Sewer Dump Station page

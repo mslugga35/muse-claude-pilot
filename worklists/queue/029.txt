@@ -1,0 +1,12 @@
+1. PA | Poe Valley State Park | Milroy, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+2. PA | Little Buffalo State Park | Newport, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+3. PA | Colonel Denning State Park | Newville, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+4. PA | Fowlers Hollow State Park | Newville, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+5. PA | Ohiopyle State Park | Ohiopyle, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+6. PA | Black Moshannon State Park | Philipsburg, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+7. PA | Kettle Creek State Park | Renovo, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+8. PA | Little Pine State Park | Waterville, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+9. PA | Hills Creek State Park | Wellsboro, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+10. PA | Leonard Harrison State Park | Wellsboro, PA | operator: PA DCNR | official page: PA DCNR State Park Amenities GIS layer (StateParkAmenitiesMASTER)
+11. SC | Springfield Campground (Hartwell Lake) | Anderson | operator: US Army Corps of Engineers | official page: recreation.gov - Springfield Campground
+12. SC | Lee State Park | Bishopville | operator: SC Parks, Recreation & Tourism (state park) | official page: southcarolinaparks.com - Lee State Park camping page

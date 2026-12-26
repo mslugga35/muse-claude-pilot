@@ -1,0 +1,12 @@
+1. KS | Venango Park (Kanopolis Lake) | Kanopolis Lake | operator: US Army Corps of Engineers | official page: recreation.gov Venango Park page (USACE) + corpslakes status page
+2. KS | Prairie Dog State Park Branded Cedar RV Dump Station | Norton KS | operator: Kansas Dept of Wildlife and Parks | official page: ksoutdoors.gov Prairie Dog State Park - Branded Cedar RV Dump Station page
+3. KS | Prairie Dog State Park East RV Dump Station | Norton KS | operator: Kansas Dept of Wildlife and Parks | official page: ksoutdoors.gov Prairie Dog State Park - East RV Dump Station page
+4. KS | Safety rest area US-169 at US-400 6 mi N of Cherryvale | US-169 county-log mi 27 | operator: KDOT | official page: KDOT Rest_Areas map service record 43506
+5. KS | Safety rest area US-81 N of Saline Co line (both directions) | US-81 north of Saline County line | operator: KDOT | official page: KDOT Rest_Areas map service record 24509/24510
+6. KS | Sylvan Park (Wilson Lake) | Wilson Lake (Sylvan Grove) | operator: US Army Corps of Engineers | official page: recreation.gov Sylvan campground page (USACE)
+7. KS | Safety rest area 7 mi SW of Ottawa (both directions) | route field reads I-350; county-log mi 7 near Ottawa | operator: KDOT | official page: KDOT Rest_Areas map service record 42507/42508
+8. KY | General Butler State Resort Park campground | Carrollton, Carroll Co. | operator: KY State Parks | official page: Kentucky State Parks (parks.ky.gov) - General Butler State Resort Park
+9. KY | Zilpo Campground, Daniel Boone National Forest | Cave Run Lake, Bath Co. | operator: USDA Forest Service | official page: USDA Forest Service - Zilpo Campground
+10. KY | Cave Creek Campground, Rough River Lake | Falls of Rough, Grayson Co. | operator: US Army Corps of Engineers | official page: Recreation.gov - Cave Creek
+11. KY | Kentucky Dam Village State Resort Park campground | Gilbertsville, Marshall Co. | operator: KY State Parks | official page: Kentucky State Parks reservation site (ReserveAmerica) - Campground Details Kentucky Dam Village
+12. KY | Energy Lake Campground, Land Between the Lakes | Golden Pond, Trigg Co. | operator: USDA Forest Service | official page: Land Between the Lakes - Energy Lake

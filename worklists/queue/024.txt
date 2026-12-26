@@ -1,0 +1,12 @@
+1. NY | Brown Tract Pond Campground | DEC Region/office: Region 5 Indian Lake | operator: NYS DEC | official page: NYS DEC dil_campgrounds MapServer Amenities layer
+2. NY | Golden Beach Campground | DEC Region/office: Region 5 Indian Lake | operator: NYS DEC | official page: NYS DEC dil_campgrounds MapServer Amenities layer
+3. NY | Northampton Beach Campground | DEC Region/office: Region 5 Northville | operator: NYS DEC | official page: NYS DEC dil_campgrounds MapServer Amenities layer
+4. NY | Scaroon Manor Campground | DEC Region/office: Region 5 Warrensburg | operator: NYS DEC | official page: NYS DEC dil_campgrounds MapServer Amenities layer
+5. NY | Cranberry Lake Campground | DEC Region/office: Region 6 Potsdam | operator: NYS DEC | official page: NYS DEC dil_campgrounds MapServer Amenities layer
+6. OH | Salt Fork State Park campground | Cambridge (Guernsey County) | operator: Ohio DNR | official page: ohiodnr.gov - Salt Fork State Park Campground and Winter Camping page
+7. OH | Hueston Woods State Park campground | College Corner/Oxford (Butler/Preble County) | operator: Ohio DNR | official page: ohiodnr.gov - Winter Camping at Ohio State Parks
+8. OH | Mosquito Creek Lake campground (Mosquito Lake State Park) | Cortland (Trumbull County) | operator: US Army Corps of Engineers / Ohio DNR | official page: USACE Great Lakes and Ohio River Division - Mosquito Creek Lake
+9. OH | Rocky Fork State Park campground | Hillsboro (Highland County) | operator: Ohio DNR | official page: ohiodnr.gov - Rocky Fork State Park Campground
+10. OH | Vermilion Valley service plaza RV lot (EB) | I-80/90 Turnpike MP 139.5 EB Lorain County | operator: Ohio Turnpike Commission | official page: ohioturnpike.org - Overnight Parking for RVs and Travel Trailers
+11. OH | Middle Ridge service plaza RV lot (WB) | I-80/90 Turnpike MP 139.5 WB Lorain County | operator: Ohio Turnpike Commission | official page: ohioturnpike.org - Overnight Parking for RVs and Travel Trailers
+12. OH | Brady's Leap service plaza RV lot (EB) | I-80/90 Turnpike MP 197.0 EB Portage County | operator: Ohio Turnpike Commission | official page: ohioturnpike.org - Overnight Parking for RVs and Travel Trailers

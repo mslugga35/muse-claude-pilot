@@ -1,0 +1,12 @@
+1. AR | Lake Ouachita State Park (sanitary dump station) | Mountain Pine | operator: Arkansas State Parks | official page: Arkansas State Parks - Lake Ouachita Park Information Brochure
+2. AR | Vine Prairie | Ozark Lake | operator: Ozark Lake (Corps list) | official page: CorpsLakes (Corps of Engineers) - Ozark Lake project page
+3. AZ | Lost Dutchman State Park | Apache Junction | operator: Arizona State Parks | official page: azstateparks.com - Lost Dutchman facility information
+4. AZ | Kartchner Caverns State Park | Benson | operator: Arizona State Parks | official page: azstateparks.com - Kartchner Caverns facility information
+5. AZ | Cattail Cove State Park | Lake Havasu City (Havasu Lake) | operator: Arizona State Parks | official page: azstateparks.com - Cattail Cove facility information
+6. AZ | Lyman Lake State Park | Saint Johns | operator: Arizona State Parks | official page: azstateparks.com - Lyman Lake facility information
+7. AZ | Twin Peaks Campground, Organ Pipe Cactus NM | Why / Ajo area | operator: National Park Service | official page: nps.gov - Organ Pipe Cactus camping page
+8. AZ | Homolovi State Park | Winslow | operator: Arizona State Parks | official page: azstateparks.com - Homolovi RV and tent camping page
+9. CA | Willows Rest Areas (N and S) | I-5, Glenn Co | operator: Caltrans | official page: Caltrans Safety Roadside Rest Areas / Caltrans GIS Rest_Areas layer
+10. CA | Tejon Pass Rest Areas (N and S) | I-5, Kern Co, PM 0.73-1.08 | operator: Caltrans | official page: Caltrans Safety Roadside Rest Areas / Caltrans GIS Rest_Areas layer
+11. CA | Westley Rest Areas (N and S) | I-5, Stanislaus Co | operator: Caltrans | official page: Caltrans Safety Roadside Rest Areas / Caltrans GIS Rest_Areas layer
+12. CA | Sunbeam Rest Areas (E and W) | I-8, Imperial Co | operator: Caltrans | official page: Caltrans Safety Roadside Rest Areas / Caltrans GIS Rest_Areas layer
