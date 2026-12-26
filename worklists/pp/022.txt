@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/oh/seven-hills-/meijer-park-formally-valleywood-park-seven-hills-oh | name: Meijer Park (formally Valleywood Park) | courts: 2 | none | access: public | cost: Free | website: www.sevenhillsohio.org/city-parks
 2. https://www.pickleballcourts.cc/courts/oh/willowick/manry-park-willowick-oh | name: Manry Park | courts: 2 | none | access: public | cost: 0 | website: www.cityofwillowick.com/parksrec
 3. https://www.pickleballcourts.cc/courts/oh/wilmington/thousand-trails-campground-wilmington-oh | name: Thousand Trails Campground | courts: 1 | outdoor | access: none | cost: Campground Fees | website: none

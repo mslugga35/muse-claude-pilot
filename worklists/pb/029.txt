@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/nj/west-atlantic-city/oh-st-joseph-resort-hotel-west-atlantic-city-nj | name: Oh St Joseph Resort Hotel | courts: 2 | none | access: public | cost: none | website: www.ohstjosephresorthotel.com/
 2. https://www.pickleballcourts.cc/courts/nj/west-orange/jcc-metrowest-west-orange-nj | name: Jcc Metrowest | courts: 1 | indoor | access: none | cost: No Fee To Members | website: none
 3. https://www.pickleballcourts.cc/courts/nm/albuquerque/the-canyon-club-at-four-hills-albuquerque-nm | name: The Canyon Club at Four Hills | courts: 5 | outdoor | access: public | cost: $8 | website: none

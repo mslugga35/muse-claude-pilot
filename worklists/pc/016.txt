@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/nc/concord/hartsell-recreation-center-concord-nc | name: Hartsell Recreation Center | courts: 5 | both | access: public | cost: None | website: www.concordnc.gov/Departments/Parks-Recreation/Facilitie
 2. https://www.pickleballcourts.cc/courts/nc/concord/logan-multi-purpose-center-concord-nc | name: Logan Multi-purpose Center | courts: 2 | indoor | access: public | cost: None | website: none
 3. https://www.pickleballcourts.cc/courts/nc/denver/east-lincoln-community-center-denver-nc | name: East Lincoln Community Center | courts: 2 | indoor | access: public | cost: No Fee | website: none

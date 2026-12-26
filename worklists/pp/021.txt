@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/nv/sparks/pah-rah-park-sparks-nv | name: Pah Rah Park | courts: 2 | outdoor | access: public | cost: Free | website: none
 2. https://www.pickleballcourts.cc/courts/nv/sparks/the-hive-at-lazy-5-park-sparks-nv | name: The Hive at Lazy 5 Park | courts: 2 | indoor | access: public | cost: Free - donations accepted | website: none
 3. https://www.pickleballcourts.cc/courts/ny/brooklyn/brooklyn-bridge-park-pier-3 | name: Brooklyn Bridge Park Pier 3 | courts: 6 | outdoor | access: public | cost: none | website: none

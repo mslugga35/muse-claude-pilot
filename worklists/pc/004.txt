@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/ca/san-diego/scripps-ranch-recreation-center-197925 | name: Scripps Ranch Recreation Center | courts: 4 | outdoor | access: public | cost: none | website: none
 2. https://www.pickleballcourts.cc/courts/ca/san-diego/the-salvation-army-kroc-center-197925 | name: The Salvation Army Kroc Center | courts: 6 | indoor | access: public | cost: none | website: none
 3. https://www.pickleballcourts.cc/courts/ca/san-francisco-/eureka-valley-rec-center-san-francisco-ca | name: Eureka Valley Rec Center | courts: 3 | both | access: public | cost: no fee | website: pickleballsf.com/eureka-valley-recreation-center/

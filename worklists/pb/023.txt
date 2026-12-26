@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/il/springfield/kerasotes-ymca-springfield-il | name: Kerasotes YMCA | courts: 4 | indoor | access: public | cost: free for members, $10 non members | website: none
 2. https://www.pickleballcourts.cc/courts/in/carmel/carmel-racquet-club-carmel-in | name: Carmel Racquet Club | courts: 8 | indoor | access: public | cost: $5 per 1.5 hours and $50 annual membership (Seasonal pass available at $75 which can be pr | website: www.carmelracquetclub.com/pickleball/
 3. https://www.pickleballcourts.cc/courts/in/carmel/the-dink-house-carmel-in | name: The Dink House | courts: 8 | indoor | access: private | cost: $20 drop in | website: none

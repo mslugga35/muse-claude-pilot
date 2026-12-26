@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/tx/lubbock/davis-park-lubbock-tx | name: Davis Park | courts: 4 | outdoor | access: public | cost: Free | website: none
 2. https://www.pickleballcourts.cc/courts/tx/lubbock/urbanovsky-park-lubbock-tx | name: Urbanovsky Park | courts: 6 | outdoor | access: public | cost: 0 | website: none
 3. https://www.pickleballcourts.cc/courts/tx/mcallen%2C-/mcallen-sports-park-pavilion-mcallen-tx | name: McAllen Sports Park Pavilion | courts: 6 | none | access: public | cost: $1.00 | website: none

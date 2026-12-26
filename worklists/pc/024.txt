@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/ca/south-pasadena/ipickle-us-south-pasadena-ca | name: iPickle.us | courts: 4 | outdoor | access: private | cost: Membership dues of $40 monthly for individuals; $50 for families. League play available fo | website: none
 2. https://www.pickleballcourts.cc/courts/ca/temecula/temecula-valley-pickleball-temecula-ca | name: Temecula Valley Pickleball | courts: 17 | outdoor | access: public | cost: Free | website: none
 3. https://www.pickleballcourts.cc/courts/ca/thousand-oaks/rancho-conejo-playfields-thousand-oaks-ca | name: Rancho Conejo Playfields | courts: 6 | outdoor | access: public | cost: Free | website: www.crpd.org

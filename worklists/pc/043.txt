@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/ma/norfolk/fore-kicks-norfolk-ma | name: Fore Kicks | courts: 3 | indoor | access: public | cost: $7 drop in or 10 play pass | website: www.forekicks.com/norfolk/index.cfm
 2. https://www.pickleballcourts.cc/courts/ma/westford/mill-works-westford-ma | name: Mill Works | courts: 9 | none | access: private | cost: 8 | website: www.millworkswestford.com/pickleball/
 3. https://www.pickleballcourts.cc/courts/md/baltimore/highlandtown-215-baltimore-md | name: Highlandtown #215 | courts: 1 | indoor | access: private | cost: none | website: none

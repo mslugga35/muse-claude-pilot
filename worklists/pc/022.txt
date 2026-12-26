@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/wa/seattle/ravenna-eckstein-community-center-seattle-wa | name: Ravenna-eckstein Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
 2. https://www.pickleballcourts.cc/courts/wa/seattle/van-asselt-community-center-seattle-wa | name: Van Asselt Community Center | courts: 3 | indoor | access: public | cost: Free | website: www.seattle.gov/parks/find/centers/van-asselt-community-center
 3. https://www.pickleballcourts.cc/courts/wa/tacoma/eastside-community-center-tacoma-wa | name: Eastside Community Center | courts: 3 | indoor | access: public | cost: $3 non-members/ FREE for members | website: www.metroparkstacoma.org/activities-and-sports/category/

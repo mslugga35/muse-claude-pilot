@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/id/boise/peppermint-park-boise-id | name: Peppermint Park | courts: 2 | outdoor | access: public | cost: Free | website: none
 2. https://www.pickleballcourts.cc/courts/id/boise/terry-day-park-boise-id | name: Terry Day Park | courts: 2 | outdoor | access: public | cost: Free | website: none
 3. https://www.pickleballcourts.cc/courts/id/meridian/city-of-meridian-homecourt-meridian-id | name: City of Meridian Homecourt | courts: 14 | indoor | access: public | cost: $2 Meridian Resident Youth/Senior - $3 Meridian Resident Adult - $4 All Non Meridian Resid | website: none

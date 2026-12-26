@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/mi/clarkston/independence-township-clintonwood-park-clarkston-mi | name: Independence Township Clintonwood Park | courts: 8 | outdoor | access: public | cost: $3 drop-in fee or punch cards are available | website: www.indtwp.com/
 2. https://www.pickleballcourts.cc/courts/mi/detroit/campau-park-detroit-mi | name: Campau Park | courts: 2 | outdoor | access: public | cost: Free | website: none
 3. https://www.pickleballcourts.cc/courts/mi/detroit/court4-detroit-detroit-mi | name: Court4 Detroit | courts: 8 | indoor | access: private | cost: $40 | website: none

@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/ca/menifee/spirit-park-menifee-ca | name: Spirit Park | courts: 8 | outdoor | access: public | cost: 0 | website: none
 2. https://www.pickleballcourts.cc/courts/ca/modesto/beyer-park-modesto-ca | name: Beyer Park | courts: 10 | outdoor | access: public | cost: $1. per day or $10/month | website: www.facebook.com/groups/349042712134957/
 3. https://www.pickleballcourts.cc/courts/ca/modesto/graceada-park-modesto-ca | name: Graceada Park | courts: 12 | outdoor | access: public | cost: $1 drop in fee | website: none

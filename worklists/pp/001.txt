@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/ab/grande-prairie/muskoseepi-park-grande-prairie | name: Muskoseepi Park | courts: 3 | outdoor | access: none | cost: No Charge. | website: none
 2. https://www.pickleballcourts.cc/courts/ab/red-deer/pines-community-courts-red-deer | name: Pines Community Courts | courts: 9 | outdoor | access: public | cost: Free To Club Members; $5 Drop In Non-members | website: none
 3. https://www.pickleballcourts.cc/courts/ak/anchorage-/fish-creek-park-anchorage-ak | name: Fish Creek Park | courts: 4 | outdoor | access: public | cost: None | website: none

@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/ca/san-diego-/allied-gardens-recreation-centet-san-diego-ca | name: Allied Gardens Recreation Centet | courts: 5 | both | access: public | cost: none | website: www.sandiego.gov/sites/default/files/alliedgardens.pdf
 2. https://www.pickleballcourts.cc/courts/ca/santa-ana/mcfadden-institute-of-technology-mit-santa-ana-ca | name: McFadden Institute of Technology (MIT) | courts: 8 | none | access: public | cost: none | website: none
 3. https://www.pickleballcourts.cc/courts/ca/santa-ana/ocsa-santa-ana-ca | name: OCSA | courts: none | none | access: none | cost: none | website: none

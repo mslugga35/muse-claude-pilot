@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/on/tillsonburg/glendale-public-school-tillsonburg | name: Glendale Public School | courts: none | none | access: none | cost: Season Pass Send Email | website: none
 2. https://www.pickleballcourts.cc/courts/or/eugene/cal-young-middle-school-eugene-or | name: Cal Young Middle School | courts: 3 | indoor | access: public | cost: 6.00 | website: www.teamsideline.com/sites/eugene/home
 3. https://www.pickleballcourts.cc/courts/or/eugene/churchill-high-school-tennis-courts-eugene-or | name: Churchill High School Tennis Courts | courts: 4 | outdoor | access: public | cost: Free | website: none

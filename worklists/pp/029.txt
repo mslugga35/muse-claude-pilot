@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/mn/buffalo/bison-activity-center-buffalo-high-school-buffalo-mn | name: Bison Activity Center Buffalo High School | courts: 6 | indoor | access: public | cost: $5.00 Per Person $10.00 Family | website: www.bhmschools.org/open-swim-gym-and-indoor-walking
 2. https://www.pickleballcourts.cc/courts/mn/minneapolis/el-colegio-high-school-minneapolis-mn | name: El Colegio High School | courts: none | none | access: private | cost: none | website: none
 3. https://www.pickleballcourts.cc/courts/mn/saint-paul/brimhall-elementary-saint-paul-mn | name: Brimhall Elementary | courts: 6 | indoor | access: public | cost: $4-$5 | website: www.cityofroseville.com/3591/Pickleball

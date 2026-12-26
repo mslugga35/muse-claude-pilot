@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/ia/columbus-junction/columbus-community-high-school-columbus-junction-ia | name: Columbus Community High School | courts: 4 | indoor | access: private | cost: None | website: none
 2. https://www.pickleballcourts.cc/courts/ia/fairfield/maharishi-school-fairfield-ia | name: Maharishi School | courts: 6 | indoor | access: private | cost: 0 | website: none
 3. https://www.pickleballcourts.cc/courts/id/boise/frank-church-school-boise-id | name: Frank Church School | courts: 2 | indoor | access: public | cost: Call Staff | website: none

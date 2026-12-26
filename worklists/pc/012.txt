@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/west-palm-beach/westgate-recreation-center | name: Westgate Recreation Center | courts: 3 | indoor | access: none | cost: none | website: discover.pbcgov.org/parks/Locations/Westgate.aspx
 2. https://www.pickleballcourts.cc/courts/fl/wildwood/clarendon-recreation-center | name: Clarendon Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: www.thevillages.com/recreation/clarendon/
 3. https://www.pickleballcourts.cc/courts/fl/wildwood/riverbend-recreation-center | name: Riverbend Recreation Center | courts: 6 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3

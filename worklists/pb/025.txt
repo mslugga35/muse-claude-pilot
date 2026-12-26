@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/md/cambridge-/bay-county-racquet-club-cambridge-md | name: Bay County Racquet Club | courts: 4 | indoor | access: public | cost: $8.00 non-members buy 10 get 1 free or $5.00 members buy 10 get 1 free | website: www.bcrctennis.com/
 2. https://www.pickleballcourts.cc/courts/md/catonsville/40-west-racquet-club-catonsville-md | name: 40 West Racquet Club | courts: 10 | indoor | access: none | cost: $10 Pp Members And Non-members | website: www.40westracquetclub.com/
 3. https://www.pickleballcourts.cc/courts/md/ellicott-city/dancel-ymca-ellicott-city-md | name: Dancel YMCA | courts: 6 | indoor | access: public | cost: No fee for members, 5 day guest pass available, $10 guest fee | website: ymaryland.org/locations/dancely

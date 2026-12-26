@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/pa/mechanicsburg/traditions-of-america-silver-spring-mechanicsburg-pa | name: Traditions of America, Silver Spring | courts: 4 | outdoor | access: private | cost: No charge for residents | website: none
 2. https://www.pickleballcourts.cc/courts/pa/philadelphia/phield-house-philadelphia-pa | name: Phield House | courts: none | indoor | access: public | cost: $5 | website: none
 3. https://www.pickleballcourts.cc/courts/pa/philadelphia/ralph-r-rizzo-rink-philadelphia | name: Ralph R. Rizzo Rink | courts: 3 | indoor | access: public | cost: 0 | website: none

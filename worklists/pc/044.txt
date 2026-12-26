@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/nj/beach-haven/beach-haven-beach-haven-nj | name: Beach Haven | courts: 6 | outdoor | access: public | cost: Beach Haven Will Issue A Season Pass ($60) A Daily Drop In Fee Of $3.00 | website: none
 2. https://www.pickleballcourts.cc/courts/nj/hillsborough/iron-peak-sports-events-hillsborough-nj | name: Iron Peak Sports & Events | courts: 4 | indoor | access: none | cost: Comment | website: ironpeakse.com/pickleball-at-iron-peak/
 3. https://www.pickleballcourts.cc/courts/nj/jersey-city/kotofit-jersey-city-nj | name: Kotofit | courts: 2 | indoor | access: private | cost: Starting 8/hr per person | website: none

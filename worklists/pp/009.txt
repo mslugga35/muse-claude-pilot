@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/jacksonville/william-f-sheffield-regional-park-jacksonville-fl | name: William F. Sheffield Regional Park | courts: none | outdoor | access: public | cost: none | website: none
 2. https://www.pickleballcourts.cc/courts/fl/jacksonville/william-sheffield-regional-park | name: William Sheffield Regional Park | courts: 6 | outdoor | access: none | cost: none | website: www.jacksonville.gov/departments/parks-and-recreation/recreation-and-community-pro
 3. https://www.pickleballcourts.cc/courts/fl/jupiter/abacoa-community-park | name: Abacoa Community Park | courts: 5 | outdoor | access: none | cost: none | website: jupiter.fl.us

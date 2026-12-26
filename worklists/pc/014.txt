@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/la/port-allen/west-baton-rouge-community-center-port-allen-la | name: West Baton Rouge Community Center | courts: 3 | indoor | access: public | cost: Free | website: none
 2. https://www.pickleballcourts.cc/courts/la/shreveport/christ-united-methodist-church-shreveport-la | name: Christ United Methodist Church | courts: 3 | indoor | access: public | cost: $1 | website: none
 3. https://www.pickleballcourts.cc/courts/la/shreveport/noel-methodist-church-shreveport-la | name: Noel Methodist Church | courts: 3 | none | access: public | cost: none | website: none

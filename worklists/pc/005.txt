@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/co/denver/johnson-recreation-center-denver-co | name: Johnson Recreation Center | courts: 1 | none | access: public | cost: Free With A Silversneakers Or Denver Parks And Recreation Membership Or Pay A Day Pass Fee | website: none
 2. https://www.pickleballcourts.cc/courts/co/denver/la-familia-recreation-center-denver-co | name: La Familia Recreation Center | courts: none | none | access: public | cost: Drop in class FREE with membership | website: none
 3. https://www.pickleballcourts.cc/courts/co/denver/martin-luther-king-jr-recreation-center-denver-co | name: Martin Luther King Jr. Recreation Center | courts: 7 | both | access: public | cost: Free With A Denver Parks And Recreation Or Sivlersneakers Membership. Can Purchase Day Pas | website: none

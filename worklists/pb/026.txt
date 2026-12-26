@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/mi/royal-oak/south-oakland-family-ymca-royal-oak-mi | name: South Oakland Family YMCA | courts: 6 | both | access: none | cost: Membership required, $15 day pass fee, league fee vary | website: none
 2. https://www.pickleballcourts.cc/courts/mn/blue-earth-/faribault-county-fitness-center-blue-earth-mn | name: Faribault County Fitness Center | courts: 2 | indoor | access: none | cost: Membership Silver&fit Or Silver Sneakers | website: none
 3. https://www.pickleballcourts.cc/courts/mn/detroit-lakes/fair-hills-resort-detroit-lakes-mn | name: Fair Hills Resort | courts: 6 | outdoor | access: private | cost: none | website: fairhillsresort.com/

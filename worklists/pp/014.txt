@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/tampa/julian-b-lane-park-tampa-fl | name: Julian B Lane Park | courts: 2 | outdoor | access: public | cost: free | website: none
 2. https://www.pickleballcourts.cc/courts/fl/tampa/julian-b-lane-riverfront-park | name: Julian B Lane Riverfront Park | courts: 6 | outdoor | access: none | cost: none | website: www.tampagov.net/parks-and-recreation/riverfrontpark
 3. https://www.pickleballcourts.cc/courts/fl/tampa/madison-street-park | name: Madison Street Park | courts: 1 | outdoor | access: none | cost: none | website: www.floridaescape.com/madison-street-park-in-tampa/

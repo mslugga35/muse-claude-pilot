@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/north-port/mckibben-park | name: Mckibben Park | courts: 1 | outdoor | access: none | cost: none | website: www.cityofnorthport.com/Home/Components/FacilityDirectory/FacilityDirectory/29/334
 2. https://www.pickleballcourts.cc/courts/fl/north-redington-beach/harold-radcliffe-park | name: Harold Radcliffe Park | courts: 2 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
 3. https://www.pickleballcourts.cc/courts/fl/oakland-park/easterlin-park | name: Easterlin Park | courts: 1 | outdoor | access: none | cost: none | website: www.broward.org

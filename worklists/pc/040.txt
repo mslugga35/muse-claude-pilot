@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/ruskin/little-harbor-residents | name: Little Harbor Residents | courts: 4 | outdoor | access: none | cost: none | website: app.termly.io/notify/45f79a76-a8e6-4d92-a4b2-fc5cc465abc3
 2. https://www.pickleballcourts.cc/courts/fl/ruskin/riverside-marina | name: Riverside Marina | courts: 6 | outdoor | access: none | cost: none | website: www.suncommunities.com/community/riverside-club
 3. https://www.pickleballcourts.cc/courts/fl/san-mateo/san-mateo-san-mateo-fl | name: San Mateo | courts: 2 | outdoor | access: public | cost: None although a jar is used for donations towards equipment | website: none

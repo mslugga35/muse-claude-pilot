@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/bc/richmond/henry-anderson-elementary-school-richmond | name: Henry Anderson Elementary School | courts: 3 | indoor | access: none | cost: none | website: www.richmond.ca/book-folder/index.html
 2. https://www.pickleballcourts.cc/courts/ca/concord/private-el-dorado-middle-school-concord-ca | name: Private -El Dorado Middle School | courts: 2 | none | access: private | cost: none | website: none
 3. https://www.pickleballcourts.cc/courts/ca/fresno/sunnyside-high-school-fresno-ca | name: Sunnyside High School | courts: 14 | outdoor | access: public | cost: No fee | website: www.sunnyside.fresnounified.org

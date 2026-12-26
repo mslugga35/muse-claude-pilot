@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/bonita-springs/sports-challenge-america | name: Sports Challenge America | courts: 12 | outdoor | access: none | cost: none | website: sportschallengeamerica.com/
 2. https://www.pickleballcourts.cc/courts/fl/boynton-beach/ezell-hester-jr-community-center | name: Ezell Hester Jr. Community Center | courts: 4 | indoor | access: none | cost: none | website: www.boynton-beach.org/residents/recreation-centers
 3. https://www.pickleballcourts.cc/courts/fl/brandon/brandon-sports-and-aquatic-center | name: Brandon Sports and Aquatic Center | courts: 10 | outdoor | access: none | cost: none | website: www.tampabaysports.org/facilities/brandonaquaticsfacility/brandonswim

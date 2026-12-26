@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/il/peoria/owen-s-center-peoria-il | name: Owen's Center | courts: 4 | indoor | access: public | cost: $5 drop in fee, or $40 for punch card | website: www.facebook.com/search/top/
 2. https://www.pickleballcourts.cc/courts/il/streamwood/park-place-family-recreation-center-streamwood-il | name: Park Place Family Recreation Center | courts: 4 | indoor | access: public | cost: $5.00 per person | website: streamwoodparks.org/
 3. https://www.pickleballcourts.cc/courts/il/warrenville/warrenville-park-district-recreation-center-warrenville-il | name: Warrenville Park District Recreation Center | courts: 4 | both | access: public | cost: Monday and Fridays- $5/Tuesdays and Thursdays- $5 resident/ $6 non resident (free for Fitn | website: none

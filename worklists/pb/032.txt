@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/or/cottage-grove/coiner-park-outdoor-season-riverside-church-indoor-season-cottage-grove-or | name: Coiner Park outdoor season Riverside Church indoor season | courts: 9 | both | access: public | cost: none | website: none
 2. https://www.pickleballcourts.cc/courts/or/eugene/arts-technology-academy-middle-school-eugene-or | name: Arts & Technology Academy Middle School | courts: 6 | indoor | access: public | cost: 6.00 | website: none
 3. https://www.pickleballcourts.cc/courts/or/eugene/eugene-ymca-eugene-or | name: Eugene Ymca | courts: 7 | indoor | access: public | cost: Day Pass $10.00, $8.00 For Seniors (60) Y Members Free. | website: none

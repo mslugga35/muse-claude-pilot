@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/zephyrhills/zephyr-park | name: Zephyr Park | courts: 1 | outdoor | access: none | cost: none | website: www.ci.zephyrhills.fl.us/facilities/facility/details/Zephyr-Park-8
 2. https://www.pickleballcourts.cc/courts/ga/atlanta-/lake-claire-park-atlanta-ga | name: Lake Claire park | courts: 3 | outdoor | access: public | cost: no fee. public court | website: none
 3. https://www.pickleballcourts.cc/courts/ga/atlanta/mcclatchey-park-atlanta-ga | name: McClatchey Park | courts: 4 | outdoor | access: public | cost: none | website: none

@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/nm/las-cruces/meerscheidt-recreation-center-las-cruces-nm | name: Meerscheidt Recreation Center | courts: 6 | indoor | access: public | cost: Indoors, $1-$2 Depending On Age | website: none
 2. https://www.pickleballcourts.cc/courts/nm/las-cruces/nmsu-activity-center-las-cruces-nm | name: NMSU Activity Center | courts: 3 | indoor | access: public | cost: $30.00 a month for membership | website: none
 3. https://www.pickleballcourts.cc/courts/nv/boulder-city/boulder-city-recreation-center-boulder-city-nv | name: Boulder City Recreation Center | courts: 4 | indoor | access: public | cost: Tbd | website: none

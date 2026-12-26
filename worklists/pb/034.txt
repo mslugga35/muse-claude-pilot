@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/tx/amarillo/amarillo-netplex-pickleball-club-amarillo-tx | name: Amarillo Netplex Pickleball Club | courts: 10 | indoor | access: public | cost: $20 for non-member walk-in. Members can join for monthly: $49 regular, $30 seniors, and fa | website: none
 2. https://www.pickleballcourts.cc/courts/tx/amarillo/tascosa-golf-club-amarillo-tx | name: Tascosa Golf Club | courts: 10 | both | access: public | cost: $20 for non-member and $5 for member. | website: www.tascosagolfclub.com
 3. https://www.pickleballcourts.cc/courts/tx/austin/east-communities-ymca-austin-tx | name: East Communities YMCA | courts: 2 | none | access: public | cost: $15 nonmembers, members are free | website: www.austinymca.org/branches/east-communities-ymca

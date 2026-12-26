@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/naples/port-royal-club | name: Port Royal Club | courts: 4 | outdoor | access: none | cost: none | website: www.portroyalclub.org/
 2. https://www.pickleballcourts.cc/courts/fl/naples/silver-lakes-rv-and-golf-resort | name: Silver Lakes Rv And Golf Resort | courts: 6 | outdoor | access: none | cost: none | website: www.silverlakesrvresort.com/
 3. https://www.pickleballcourts.cc/courts/fl/naples/south-campus-marco-ymca-696188 | name: South Campus (Marco YMCA) | courts: 14 | both | access: public | cost: none | website: none

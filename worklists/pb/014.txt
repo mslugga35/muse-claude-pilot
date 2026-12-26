@@ -1,3 +1,7 @@
+NOTE FOR THE CHECKER: after each address you find what OUR page shows today (name, courts, indoor or outdoor, access, cost, website; "none" = we show nothing).
+Copy these facts into the we_say column. Do not write "name and town only". Compare them with the official facts: different = wrong, same = correct, we show none but the official page has it = missing_info.
+Try the website given here first; it may be dead or wrong, note that too.
+
 1. https://www.pickleballcourts.cc/courts/fl/miami/kirk-munroe-tennis-center | name: Kirk Munroe Tennis Center | courts: 2 | outdoor | access: none | cost: none | website: www.miami.gov/Parks-Public-Places/Parks-Directory/Kirk-Munroe-Tennis-Center
 2. https://www.pickleballcourts.cc/courts/fl/miami/life-time-miami-the-falls | name: Life Time Miami The Falls | courts: 3 | indoor | access: none | cost: none | website: www.lifetime.life/life-time-locations/fl-miami.html
 3. https://www.pickleballcourts.cc/courts/fl/miami/mdcc-kendall-racquet-sports-complex | name: MDCC Kendall (Racquet Sports Complex) | courts: 14 | outdoor | access: none | cost: none | website: www.mdc.edu/racquet-sports/
