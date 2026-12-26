@@ -1,0 +1,26 @@
+slug | station | address | town | state
+arrowhead-area-lake-eufaula-state-park-canadian-ok | Arrowhead Area, Lake Eufaula State Park | 3995 Main Park Rd | Canadian | Oklahoma
+alabaster-caverns-state-park-freedom-ok | Alabaster Caverns State Park | 217036 SH 50A | Freedom | Oklahoma
+great-plains-state-park-mountain-park-ok | Great Plains State Park | 22487 E 1566 Rd | Mountain Park | Oklahoma
+jordan-lake-sra-crosswinds-apex-nc | Jordan Lake SRA - Crosswinds | 389 Farrington Road | Apex | North Carolina
+grahams-island-state-park-devils-lake-nd | Grahams Island State Park | 152 S. Duncan Road | Devils Lake | North Dakota
+lake-sakakawea-state-park-pick-city-nd | Lake Sakakawea State Park | 720 Park Ave | Pick City | North Dakota
+bandy-creek-campground-oneida-tn | Bandy Creek Campground | 4564 Leatherwood Road | Oneida | Tennessee
+plowman-creek-park-whitney-tx | Plowman Creek Park | FM 56, about 1 mile south of Kopperl, TX, west side of lake | Whitney | Texas
+brown-tract-pond-campground-raquette-lake-ny | Brown Tract Pond Campground | Uncas Road | Raquette Lake | New York
+cranberry-lake-campground-cranberry-lake-ny | Cranberry Lake Campground | 243 Lone Pine Road | Cranberry Lake | New York
+rocky-fork-state-park-campground-hillsboro-oh | Rocky Fork State Park campground | 9800 North Shore Drive | Hillsboro | Ohio
+andrew-jackson-state-park-lancaster-sc | Andrew Jackson State Park | 196 Andrew Jackson Park RD | Lancaster | South Carolina
+modoc-campground-modoc-sc | Modoc Campground | 296 Modoc Camp Road | Modoc | South Carolina
+dreher-island-state-park-prosperity-sc | Dreher Island State Park | 3677 State Park RD | Prosperity | South Carolina
+seven-points-campground-hermitage-tn | Seven Points Campground | 1810 Stewarts Ferry Pike | Hermitage | Tennessee
+mounds-state-park-anderson-in | Mounds State Park | 4306 Mounds Road | Anderson | Indiana
+obannon-woods-state-park-corydon-in | O'Bannon Woods State Park | 7234 Old Forest Road SW | Corydon | Indiana
+lincoln-state-park-lincoln-city-in | Lincoln State Park | 15476 County 300 E | Lincoln City | Indiana
+hardy-lake-scottsburg-in | Hardy Lake | 5620 N. Hardy Lake Road | Scottsburg | Indiana
+lake-wister-state-park-wister-ok | Lake Wister State Park | 25679 US Hwy 270 | Wister | Oklahoma
+wallace-state-park-cameron-mo | Wallace State Park | 10621 NE Highway 121 | Cameron | Missouri
+wakonda-state-park-la-grange-mo | Wakonda State Park | 32836 State Park Road | La Grange | Missouri
+big-spring-campground-van-buren-mo | Big Spring Campground | end of State Route 103, 4 miles south of Van Buren | Van Buren | Missouri
+sparrowfoot-campground-clinton-mo | Sparrowfoot Campground | 150 SE 450 Rd | Clinton | Missouri
+lake-lincoln-state-park-wesson-ms | Lake Lincoln State Park | 2573 Sunset Road NE | Wesson | Mississippi

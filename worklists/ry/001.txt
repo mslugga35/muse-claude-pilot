@@ -1,0 +1,26 @@
+slug | station | address | town | state
+indian-meadow-service-plaza-rv-lot-west-unity-oh | Indian Meadow service plaza RV lot | I-80/90 Ohio Turnpike MP 20.2 westbound | West Unity | Ohio
+supply-park-fort-supply-ok | Supply Park | 31293 S County Road 193 | Fort Supply | Oklahoma
+lake-texoma-state-park-kingston-ok | Lake Texoma State Park | 11500 Park Office Rd | Kingston | Oklahoma
+buckhorn-campground-dump-station-sulphur-ok | Buckhorn Campground dump station | Buckhorn Road outside campground | Sulphur | Oklahoma
+icelandic-state-park-cavalier-nd | Icelandic State Park | 13571 Highway 5 | Cavalier | North Dakota
+fort-abraham-lincoln-state-park-mandan-nd | Fort Abraham Lincoln State Park | 4480 Ft. Lincoln Road | Mandan | North Dakota
+nebraska-tailwaters-crofton-ne | Nebraska Tailwaters | 55291 Hwy 121 | Crofton | Nebraska
+mccown-valley-park-whitney-tx | McCown Valley Park | off FM 1713 Spur, east side of lake | Whitney | Texas
+chaco-culture-gallo-campground-nageezi-nm | Chaco Culture Gallo Campground | campground 1 mile east of visitor center | Nageezi | New Mexico
+scaroon-manor-campground-pottersville-ny | Scaroon Manor Campground | 8728 State Route 9 | Pottersville | New York
+mosquito-lake-state-park-campground-cortland-oh | Mosquito Lake State Park campground | 1439 State Route 305 | Cortland | Ohio
+edisto-beach-state-park-edisto-island-sc | Edisto Beach State Park | 8377 State Cabin Rd | Edisto Island | South Carolina
+hickory-knob-state-resort-park-mccormick-sc | Hickory Knob State Resort Park | 1591 Resort DR | McCormick | South Carolina
+table-rock-state-park-pickens-sc | Table Rock State Park | 158 Ellison Ln | Pickens | South Carolina
+angostura-recreation-area-hot-springs-sd | Angostura Recreation Area | 13157 N. Angostura Road | Hot Springs | South Dakota
+table-rock-state-park-branson-mo | Table Rock State Park | 5272 State Highway 165 | Branson | Missouri
+deam-lake-sra-borden-in | Deam Lake SRA | 1217 Deam Lake Road | Borden | Indiana
+whitewater-memorial-state-park-liberty-in | Whitewater Memorial State Park | 1418 S. State Road 101 | Liberty | Indiana
+raccoon-sra-rockville-in | Raccoon SRA | 1588 S. Raccoon Parkway | Rockville | Indiana
+sequoyah-bay-state-park-wagoner-ok | Sequoyah Bay State Park | 6237 E 100th St N | Wagoner | Oklahoma
+lee-state-park-bishopville-sc | Lee State Park | 487 Loop Road | Bishopville | South Carolina
+thousand-hills-state-park-kirksville-mo | Thousand Hills State Park | 20431 State Highway 157 | Kirksville | Missouri
+stockton-state-park-dadeville-mo | Stockton State Park | 19100 S. Highway 215 | Dadeville | Missouri
+osage-bluff-campground-warsaw-mo | Osage Bluff Campground | 17671 Osage Bluff Rd | Warsaw | Missouri
+roosevelt-state-park-morton-ms | Roosevelt State Park | 2149 MS-13 | Morton | Mississippi

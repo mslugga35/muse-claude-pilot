@@ -1,0 +1,25 @@
+slug | station | address | town | state
+clayton-lake-state-park-clayton-ok | Clayton Lake State Park | 170591 US Hwy 271 | Clayton | Oklahoma
+kiamichi-park-hugo-ok | Kiamichi Park | Highway 70 east of Hugo, 5 miles, follow signs | Hugo | Oklahoma
+hawthorn-bluff-oologah-ok | Hawthorn Bluff | 8377 E. Hwy 88 | Oologah | Oklahoma
+falls-lake-sra-rolling-view-durham-nc | Falls Lake SRA - Rolling View | 4201 Baptist Road | Durham | North Carolina
+fort-stevenson-state-park-garrison-nd | Fort Stevenson State Park | 1252A 41st Avenue NW | Garrison | North Dakota
+downstream-campground-riverdale-nd | Downstream Campground | Tow Road below Garrison Dam | Riverdale | North Dakota
+mott-park-ennis-tx | Mott Park | paved road connecting to FM 985, west side of lake | Ennis | Texas
+safety-rest-area-i-70-near-solomon-solomon-ks | Safety Rest Area I-70 near Solomon | I-70, 1.2 and 1.5 mi west of Solomon | Solomon | Kansas
+golden-beach-campground-raquette-lake-ny | Golden Beach Campground | Route 28 | Raquette Lake | New York
+salt-fork-state-park-campground-lore-city-oh | Salt Fork State Park campground | 14755 Cadiz Road | Lore City | Ohio
+calhoun-falls-state-park-calhoun-falls-sc | Calhoun Falls State Park | 46 Maintenance Shop RD | Calhoun Falls | South Carolina
+baker-creek-state-park-mccormick-sc | Baker Creek State Park | 863 Baker Creek RD | McCormick | South Carolina
+huntington-beach-state-park-murrells-inlet-sc | Huntington Beach State Park | 16148 Ocean HWY | Murrells Inlet | South Carolina
+givhans-ferry-state-park-ridgeville-sc | Givhans Ferry State Park | 746 Givhans Ferry RD | Ridgeville | South Carolina
+kentwood-rest-area-visitors-center-kentwood-la | Kentwood Rest Area & Visitor's Center | I-55 MM 65 Tangipahoa Parish | Kentwood | Louisiana
+salamonie-lake-lost-bridge-west-sra-andrews-in | Salamonie Lake - Lost Bridge West SRA | 9214 W. Lost Bridge West | Andrews | Indiana
+clark-state-forest-henryville-in | Clark State Forest | 2 Service Road | Henryville | Indiana
+spring-mill-state-park-mitchell-in | Spring Mill State Park | 3333 State Road 60 E. | Mitchell | Indiana
+versailles-state-park-versailles-in | Versailles State Park | 1387 U.S. 50 East | Versailles | Indiana
+boiling-springs-state-park-woodward-ok | Boiling Springs State Park | 207745 Boiling Springs Rd | Woodward | Oklahoma
+roaring-river-state-park-cassville-mo | Roaring River State Park | 12716 Farm Road 2239 | Cassville | Missouri
+pershing-state-park-laclede-mo | Pershing State Park | 29277 Highway 130 | Laclede | Missouri
+berry-bend-campground-warsaw-mo | Berry Bend Campground | 33134 Berry Bend Ave | Warsaw | Missouri
+thibaut-point-campground-warsaw-mo | Thibaut Point Campground | 26773 Georgetown Ave | Warsaw | Missouri

@@ -1,0 +1,25 @@
+slug | station | address | town | state
+natural-falls-state-park-colcord-ok | Natural Falls State Park | 19225 E 578 Rd | Colcord | Oklahoma
+salt-plains-state-park-jet-ok | Salt Plains State Park | 23280 S Spillway Dr | Jet | Oklahoma
+keystone-state-park-sand-springs-ok | Keystone State Park | 1926 S Hwy 151 | Sand Springs | Oklahoma
+falls-lake-sra-holly-point-wake-forest-nc | Falls Lake SRA - Holly Point | 14424 New Light Road | Wake Forest | North Carolina
+little-missouri-state-park-killdeer-nd | Little Missouri State Park | 910 103rd Ave NW | Killdeer | North Dakota
+rough-rider-state-park-medora-nd | Rough Rider State Park | 1465 36th St | Medora | North Dakota
+lofers-bend-east-whitney-tx | Lofers Bend East | East end of Whitney Dam, off State Highway 22 | Whitney | Texas
+safety-rest-area-i-70-e-of-grainfield-grainfield-ks | Safety Rest Area I-70 E of Grainfield | I-70, 2 mi east of Grainfield | Grainfield | Kansas
+northampton-beach-campground-mayfield-ny | Northampton Beach Campground | 328 Houseman Street | Mayfield | New York
+hueston-woods-state-park-campground-college-corner-oh | Hueston Woods State Park campground | 6301 Park Office Road | College Corner | Ohio
+little-pee-dee-state-park-dillon-sc | Little Pee Dee State Park | 1298 State Park RD | Dillon | South Carolina
+hawe-creek-campground-mccormick-sc | Hawe Creek Campground | 1505 Chamberlains Ferry Rd | McCormick | South Carolina
+twin-lakes-pendleton-sc | Twin Lakes | 140 Winnebago Trail | Pendleton | South Carolina
+lake-wateree-state-park-winnsboro-sc | Lake Wateree State Park | 881 State Park RD | Winnsboro | South Carolina
+water-reclamation-plant-rochester-mn | Water Reclamation Plant | far south end of Water Reclamation Plant property along 37th Street NW outside the secured gate | Rochester | Minnesota
+pokagon-state-park-angola-in | Pokagon State Park | 450 Lane 100 Lake James | Angola | Indiana
+shakamak-state-park-jasonville-in | Shakamak State Park | 6265 W. State Road 48 | Jasonville | Indiana
+harmonie-state-park-new-harmony-in | Harmonie State Park | 3451 Harmonie State Park Road | New Harmony | Indiana
+tenkiller-state-park-vian-ok | Tenkiller State Park | 448159 E 979 Rd | Vian | Oklahoma
+silver-falls-state-park-sublimity-or | Silver Falls State Park | 20024 Silver Falls Hwy SE | Sublimity | Oregon
+pomme-de-terre-state-park-pittsburg-mo | Pomme de Terre State Park | 23451 Park Entrance Road | Pittsburg | Missouri
+onondaga-cave-state-park-leasburg-mo | Onondaga Cave State Park | 7556 Highway H | Leasburg | Missouri
+bucksaw-campground-clinton-mo | Bucksaw Campground | 673 SE 803 Rd | Clinton | Missouri
+lefleurs-bluff-state-park-jackson-ms | LeFleur's Bluff State Park | 3315 Lakeland Terrace | Jackson | Mississippi
