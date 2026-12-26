@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+calhoun-falls-state-park-calhoun-falls-sc | Calhoun Falls State Park | Calhoun Falls | South Carolina | southcarolinaparks.com/calhoun-falls/camping
+little-pee-dee-state-park-dillon-sc | Little Pee Dee State Park | Dillon | South Carolina | southcarolinaparks.com/little-pee-dee/camping
+edisto-beach-state-park-edisto-island-sc | Edisto Beach State Park | Edisto Island | South Carolina | southcarolinaparks.com/edisto-beach/camping
+andrew-jackson-state-park-lancaster-sc | Andrew Jackson State Park | Lancaster | South Carolina | southcarolinaparks.com/andrew-jackson/camping
+baker-creek-state-park-mccormick-sc | Baker Creek State Park | McCormick | South Carolina | southcarolinaparks.com/baker-creek/camping
+hawe-creek-campground-mccormick-sc | Hawe Creek Campground | McCormick | South Carolina | recreation.gov
+hickory-knob-state-resort-park-mccormick-sc | Hickory Knob State Resort Park | McCormick | South Carolina | southcarolinaparks.com/hickory-knob/camping
+modoc-campground-modoc-sc | Modoc Campground | Modoc | South Carolina | recreation.gov
+huntington-beach-state-park-murrells-inlet-sc | Huntington Beach State Park | Murrells Inlet | South Carolina | southcarolinaparks.com/huntington-beach/camping
+twin-lakes-pendleton-sc | Twin Lakes | Pendleton | South Carolina | recreation.gov
+table-rock-state-park-pickens-sc | Table Rock State Park | Pickens | South Carolina | southcarolinaparks.com/table-rock/camping
+dreher-island-state-park-prosperity-sc | Dreher Island State Park | Prosperity | South Carolina | southcarolinaparks.com/dreher-island/camping
+givhans-ferry-state-park-ridgeville-sc | Givhans Ferry State Park | Ridgeville | South Carolina | southcarolinaparks.com/givhans-ferry/camping
+lake-wateree-state-park-winnsboro-sc | Lake Wateree State Park | Winnsboro | South Carolina | southcarolinaparks.com/lake-wateree/camping
+richmond-lake-recreation-area-aberdeen-sd | Richmond Lake Recreation Area | Aberdeen | South Dakota | gfp.sd.gov/parks/detail/richmond-lake-recreation-area
+union-grove-state-park-beresford-sd | Union Grove State Park | Beresford | South Dakota | gfp.sd.gov/parks/detail/union-grove-state-park
+oakwood-lakes-state-park-bruce-sd | Oakwood Lakes State Park | Bruce | South Dakota | gfp.sd.gov/parks/detail/oakwood-lakes-state-park
+palisades-state-park-garretson-sd | Palisades State Park | Garretson | South Dakota | gfp.sd.gov/parks/detail/palisades-state-park

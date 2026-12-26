@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+lee-state-park-bishopville-sc | Lee State Park | Bishopville | South Carolina | southcarolinaparks.com
+wallace-state-park-cameron-mo | Wallace State Park | Cameron | Missouri | mostateparks.com
+roaring-river-state-park-cassville-mo | Roaring River State Park | Cassville | Missouri | mostateparks.com
+pomme-de-terre-state-park-pittsburg-mo | Pomme de Terre State Park | Pittsburg | Missouri | mostateparks.com
+thousand-hills-state-park-kirksville-mo | Thousand Hills State Park | Kirksville | Missouri | mostateparks.com
+wakonda-state-park-la-grange-mo | Wakonda State Park | La Grange | Missouri | mostateparks.com
+pershing-state-park-laclede-mo | Pershing State Park | Laclede | Missouri | mostateparks.com
+onondaga-cave-state-park-leasburg-mo | Onondaga Cave State Park | Leasburg | Missouri | mostateparks.com
+stockton-state-park-dadeville-mo | Stockton State Park | Dadeville | Missouri | mostateparks.com
+big-spring-campground-van-buren-mo | Big Spring Campground | Van Buren | Missouri | nps.gov
+berry-bend-campground-warsaw-mo | Berry Bend Campground | Warsaw | Missouri | recreation.gov
+bucksaw-campground-clinton-mo | Bucksaw Campground | Clinton | Missouri | recreation.gov
+osage-bluff-campground-warsaw-mo | Osage Bluff Campground | Warsaw | Missouri | recreation.gov
+sparrowfoot-campground-clinton-mo | Sparrowfoot Campground | Clinton | Missouri | recreation.gov
+thibaut-point-campground-warsaw-mo | Thibaut Point Campground | Warsaw | Missouri | recreation.gov
+lefleurs-bluff-state-park-jackson-ms | LeFleur's Bluff State Park | Jackson | Mississippi | mdwfp.com
+roosevelt-state-park-morton-ms | Roosevelt State Park | Morton | Mississippi | mdwfp.com
+lake-lincoln-state-park-wesson-ms | Lake Lincoln State Park | Wesson | Mississippi | mdwfp.com

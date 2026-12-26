@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+castle-rocks-state-park-smoky-mountain-campground-almo-id | Castle Rocks State Park, Smoky Mountain Campground | Almo | Idaho | parksandrecreation.idaho.gov
+kentwood-rest-area-visitors-center-kentwood-la | Kentwood Rest Area & Visitor's Center | Kentwood | Louisiana | dotd.la.gov
+water-reclamation-plant-rochester-mn | Water Reclamation Plant | Rochester | Minnesota | rochestermn.gov
+table-rock-state-park-branson-mo | Table Rock State Park | Branson | Missouri | mostateparks.com
+massacre-rocks-state-park-american-falls-id | Massacre Rocks State Park | American Falls | Idaho | parksandrecreation.idaho.gov/state-park/massacre-rocks-state-park/
+farragut-state-park-athol-id | Farragut State Park | Athol | Idaho | parksandrecreation.idaho.gov/state-park/farragut-state-park/
+three-island-crossing-state-park-glenns-ferry-id | Three Island Crossing State Park | Glenns Ferry | Idaho | parksandrecreation.idaho.gov/state-park/three-island-crossing-state-park/
+bruneau-dunes-state-park-mountain-home-id | Bruneau Dunes State Park | Mountain Home | Idaho | parksandrecreation.idaho.gov/state-park/bruneau-dunes-state-park/
+winchester-lake-state-park-winchester-id | Winchester Lake State Park | Winchester | Idaho | parksandrecreation.idaho.gov/state-park/winchester-lake-state-park/
+mounds-state-park-anderson-in | Mounds State Park | Anderson | Indiana | www.in.gov/dnr/state-parks/parks-lakes/mounds-state-park/
+salamonie-lake-lost-bridge-west-sra-andrews-in | Salamonie Lake - Lost Bridge West SRA | Andrews | Indiana | www.in.gov/dnr/state-parks/parks-lakes/salamonie-lake/
+pokagon-state-park-angola-in | Pokagon State Park | Angola | Indiana | www.in.gov/dnr/state-parks/parks-lakes/pokagon-state-parktrine-state-recreation-area/
+deam-lake-sra-borden-in | Deam Lake SRA | Borden | Indiana | www.in.gov/dnr/state-parks/parks-lakes/deam-lake-sra/
+obannon-woods-state-park-corydon-in | O'Bannon Woods State Park | Corydon | Indiana | www.in.gov/dnr/state-parks/parks-lakes/obannon-woods-state-park/
+clark-state-forest-henryville-in | Clark State Forest | Henryville | Indiana | www.in.gov/dnr/forestry/properties/clark-state-forest/
+shakamak-state-park-jasonville-in | Shakamak State Park | Jasonville | Indiana | www.in.gov/dnr/state-parks/parks-lakes/shakamak-state-park/
+whitewater-memorial-state-park-liberty-in | Whitewater Memorial State Park | Liberty | Indiana | www.in.gov/dnr/state-parks/parks-lakes/whitewater-memorial-state-park/
+lincoln-state-park-lincoln-city-in | Lincoln State Park | Lincoln City | Indiana | www.in.gov/dnr/state-parks/parks-lakes/lincoln-state-park/

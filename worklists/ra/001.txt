@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+indian-meadow-service-plaza-rv-lot-west-unity-oh | Indian Meadow service plaza RV lot | West Unity | Ohio | ohioturnpike.org
+arrowhead-area-lake-eufaula-state-park-canadian-ok | Arrowhead Area, Lake Eufaula State Park | Canadian | Oklahoma | travelok.com
+clayton-lake-state-park-clayton-ok | Clayton Lake State Park | Clayton | Oklahoma | travelok.com
+natural-falls-state-park-colcord-ok | Natural Falls State Park | Colcord | Oklahoma | travelok.com
+supply-park-fort-supply-ok | Supply Park | Fort Supply | Oklahoma | recreation.gov
+alabaster-caverns-state-park-freedom-ok | Alabaster Caverns State Park | Freedom | Oklahoma | travelok.com
+kiamichi-park-hugo-ok | Kiamichi Park | Hugo | Oklahoma | recreation.gov
+salt-plains-state-park-jet-ok | Salt Plains State Park | Jet | Oklahoma | travelok.com
+lake-texoma-state-park-kingston-ok | Lake Texoma State Park | Kingston | Oklahoma | travelok.com
+great-plains-state-park-mountain-park-ok | Great Plains State Park | Mountain Park | Oklahoma | travelok.com
+hawthorn-bluff-oologah-ok | Hawthorn Bluff | Oologah | Oklahoma | recreation.gov
+keystone-state-park-sand-springs-ok | Keystone State Park | Sand Springs | Oklahoma | travelok.com
+buckhorn-campground-dump-station-sulphur-ok | Buckhorn Campground dump station | Sulphur | Oklahoma | nps.gov
+tongue-river-reservoir-state-park-decker-mt | Tongue River Reservoir State Park | Decker | Montana | fwp.mt.gov/stateparks/tongue-river-reservoir
+jordan-lake-sra-crosswinds-apex-nc | Jordan Lake SRA - Crosswinds | Apex | North Carolina | ncparks.gov/state-parks/jordan-lake-state-recreation-area/camping
+falls-lake-sra-rolling-view-durham-nc | Falls Lake SRA - Rolling View | Durham | North Carolina | ncparks.gov/state-parks/falls-lake-state-recreation-area/camping
+falls-lake-sra-holly-point-wake-forest-nc | Falls Lake SRA - Holly Point | Wake Forest | North Carolina | ncparks.gov/state-parks/falls-lake-state-recreation-area/camping
+icelandic-state-park-cavalier-nd | Icelandic State Park | Cavalier | North Dakota | parkrec.nd.gov/icelandic-state-park

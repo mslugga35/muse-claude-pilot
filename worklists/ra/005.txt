@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+hartford-beach-state-park-corona-sd | Hartford Beach State Park | Corona | South Dakota | gfp.sd.gov/parks/detail/hartford-beach-state-park
+angostura-recreation-area-hot-springs-sd | Angostura Recreation Area | Hot Springs | South Dakota | gfp.sd.gov/parks/detail/angostura-recreation-area
+sheps-canyon-recreation-area-hot-springs-sd | Sheps Canyon Recreation Area | Hot Springs | South Dakota | gfp.sd.gov/parks/detail/sheps-canyon-recreation-area
+roy-lake-state-park-lake-city-sd | Roy Lake State Park | Lake City | South Dakota | gfp.sd.gov/parks/detail/roy-lake-state-park
+shadehill-recreation-area-shadehill-sd | Shadehill Recreation Area | Shadehill | South Dakota | gfp.sd.gov/parks/detail/shadehill-recreation-area
+lake-herman-state-park-madison-sd | Lake Herman State Park | Madison | South Dakota | gfp.sd.gov/parks/detail/lake-herman-state-park
+farm-island-recreation-area-pierre-sd | Farm Island Recreation Area | Pierre | South Dakota | gfp.sd.gov/parks/detail/farm-island-recreation-area
+seven-points-campground-hermitage-tn | Seven Points Campground | Hermitage | Tennessee | recreation.gov
+ridgway-state-park-ridgway-co | Ridgway State Park | Ridgway | Colorado | cpw.state.co.us
+lake-anita-state-park-anita-ia | Lake Anita State Park | Anita | Iowa | iowadnr.gov/lakeanita
+lake-darling-state-park-brighton-ia | Lake Darling State Park | Brighton | Iowa | iowadnr.gov/lakedarling
+nine-eagles-state-park-davis-city-ia | Nine Eagles State Park | Davis City | Iowa | iowadnr.gov/nineeagles
+beeds-lake-state-park-hampton-ia | Beeds Lake State Park | Hampton | Iowa | iowadnr.gov/beedslake
+lacey-keosauqua-state-park-keosauqua-ia | Lacey-Keosauqua State Park | Keosauqua | Iowa | iowadnr.gov/laceykeosauqua
+dolliver-memorial-state-park-lehigh-ia | Dolliver Memorial State Park | Lehigh | Iowa | iowadnr.gov/dolliver
+pleasant-creek-state-recreation-area-palo-ia | Pleasant Creek State Recreation Area | Palo | Iowa | iowadnr.gov/pleasantcreek
+viking-lake-state-park-stanton-ia | Viking Lake State Park | Stanton | Iowa | iowadnr.gov/vikinglake
+walnut-woods-state-park-west-des-moines-ia | Walnut Woods State Park | West Des Moines | Iowa | iowadnr.gov/walnutwoods

@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+spring-mill-state-park-mitchell-in | Spring Mill State Park | Mitchell | Indiana | www.in.gov/dnr/state-parks/parks-lakes/spring-mill-state-park/
+harmonie-state-park-new-harmony-in | Harmonie State Park | New Harmony | Indiana | www.in.gov/dnr/state-parks/parks-lakes/harmonie-state-park/
+raccoon-sra-rockville-in | Raccoon SRA | Rockville | Indiana | www.in.gov/dnr/state-parks/parks-lakes/cecil-m-harden-lake-raccoon-sra/
+hardy-lake-scottsburg-in | Hardy Lake | Scottsburg | Indiana | www.in.gov/dnr/state-parks/parks-lakes/hardy-lake/
+versailles-state-park-versailles-in | Versailles State Park | Versailles | Indiana | www.in.gov/dnr/state-parks/parks-lakes/versailles-state-park/
+fairy-stone-state-park-campground-stuart-va | Fairy Stone State Park campground | Stuart | Virginia | dcr.virginia.gov
+chippokes-plantation-state-park-campground-surry-va | Chippokes Plantation State Park campground | Surry | Virginia | dcr.virginia.gov
+rasar-state-park-concrete-wa | Rasar State Park | Concrete | Washington | parks.wa.gov
+lewis-and-clark-trail-state-park-dayton-wa | Lewis and Clark Trail State Park | Dayton | Washington | parks.wa.gov
+moran-state-park-olga-wa | Moran State Park | Olga | Washington | parks.wa.gov
+spencer-spit-state-park-lopez-island-wa | Spencer Spit State Park | Lopez Island | Washington | parks.wa.gov
+pearrygin-lake-state-park-winthrop-wa | Pearrygin Lake State Park | Winthrop | Washington | parks.wa.gov
+tenkiller-state-park-vian-ok | Tenkiller State Park | Vian | Oklahoma | travelok.com
+sequoyah-bay-state-park-wagoner-ok | Sequoyah Bay State Park | Wagoner | Oklahoma | travelok.com
+lake-wister-state-park-wister-ok | Lake Wister State Park | Wister | Oklahoma | travelok.com
+boiling-springs-state-park-woodward-ok | Boiling Springs State Park | Woodward | Oklahoma | travelok.com
+silver-falls-state-park-sublimity-or | Silver Falls State Park | Sublimity | Oregon | stateparks.oregon.gov
+keystone-state-park-derry-pa | Keystone State Park | Derry | Pennsylvania | find it

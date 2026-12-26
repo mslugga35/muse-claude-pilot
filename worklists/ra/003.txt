@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+smith-mountain-lake-state-park-campground-huddleston-va | Smith Mountain Lake State Park campground | Huddleston | Virginia | dcr.virginia.gov
+belle-isle-state-park-campground-lancaster-va | Belle Isle State Park campground | Lancaster | Virginia | dcr.virginia.gov
+grayson-highlands-state-park-campground-mouth-of-wilson-va | Grayson Highlands State Park campground | Mouth of Wilson | Virginia | dcr.virginia.gov
+safety-rest-area-i-70-near-solomon-solomon-ks | Safety Rest Area I-70 near Solomon | Solomon | Kansas | find it
+safety-rest-area-i-70-e-of-grainfield-grainfield-ks | Safety Rest Area I-70 E of Grainfield | Grainfield | Kansas | find it
+safety-rest-area-us-169-at-us-400-6-mi-n-of-cherryvale-cherryvale-ks | Safety Rest Area US-169 at US-400, 6 mi N of Cherryvale | Cherryvale | Kansas | find it
+chaco-culture-gallo-campground-nageezi-nm | Chaco Culture Gallo Campground | Nageezi | New Mexico | nps.gov
+lahontan-state-recreation-area-silver-springs-nv | Lahontan State Recreation Area | Silver Springs | Nevada | parks.nv.gov
+walker-river-state-recreation-area-yerington-nv | Walker River State Recreation Area | Yerington | Nevada | parks.nv.gov
+brown-tract-pond-campground-raquette-lake-ny | Brown Tract Pond Campground | Raquette Lake | New York | dec.ny.gov
+golden-beach-campground-raquette-lake-ny | Golden Beach Campground | Raquette Lake | New York | dec.ny.gov
+northampton-beach-campground-mayfield-ny | Northampton Beach Campground | Mayfield | New York | dec.ny.gov
+scaroon-manor-campground-pottersville-ny | Scaroon Manor Campground | Pottersville | New York | dec.ny.gov
+cranberry-lake-campground-cranberry-lake-ny | Cranberry Lake Campground | Cranberry Lake | New York | dec.ny.gov
+salt-fork-state-park-campground-lore-city-oh | Salt Fork State Park campground | Lore City | Ohio | ohiodnr.gov
+hueston-woods-state-park-campground-college-corner-oh | Hueston Woods State Park campground | College Corner | Ohio | ohiodnr.gov
+mosquito-lake-state-park-campground-cortland-oh | Mosquito Lake State Park campground | Cortland | Ohio | ohiodnr.gov
+rocky-fork-state-park-campground-hillsboro-oh | Rocky Fork State Park campground | Hillsboro | Ohio | ohiodnr.gov

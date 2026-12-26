@@ -1,0 +1,19 @@
+slug | station | town | state | operator site if known
+grahams-island-state-park-devils-lake-nd | Grahams Island State Park | Devils Lake | North Dakota | parkrec.nd.gov/grahams-island-state-park
+fort-stevenson-state-park-garrison-nd | Fort Stevenson State Park | Garrison | North Dakota | parkrec.nd.gov/fort-stevenson-state-park
+little-missouri-state-park-killdeer-nd | Little Missouri State Park | Killdeer | North Dakota | parkrec.nd.gov
+fort-abraham-lincoln-state-park-mandan-nd | Fort Abraham Lincoln State Park | Mandan | North Dakota | parkrec.nd.gov
+lake-sakakawea-state-park-pick-city-nd | Lake Sakakawea State Park | Pick City | North Dakota | parkrec.nd.gov
+downstream-campground-riverdale-nd | Downstream Campground | Riverdale | North Dakota | recreation.gov
+rough-rider-state-park-medora-nd | Rough Rider State Park | Medora | North Dakota | parkrec.nd.gov
+nebraska-tailwaters-crofton-ne | Nebraska Tailwaters | Crofton | Nebraska | recreation.gov
+bandy-creek-campground-oneida-tn | Bandy Creek Campground | Oneida | Tennessee | nps.gov
+mott-park-ennis-tx | Mott Park | Ennis | Texas | swf-wc.usace.army.mil
+lake-mineral-wells-state-park-trailway-mineral-wells-tx | Lake Mineral Wells State Park & Trailway | Mineral Wells | Texas | tpwd.texas.gov
+lofers-bend-east-whitney-tx | Lofers Bend East | Whitney | Texas | swf-wc.usace.army.mil
+mccown-valley-park-whitney-tx | McCown Valley Park | Whitney | Texas | swf-wc.usace.army.mil
+plowman-creek-park-whitney-tx | Plowman Creek Park | Whitney | Texas | swf-wc.usace.army.mil
+quail-creek-state-park-hurricane-ut | Quail Creek State Park | Hurricane | Utah | stateparks.utah.gov
+bear-creek-lake-state-park-campground-cumberland-va | Bear Creek Lake State Park campground | Cumberland | Virginia | dcr.virginia.gov
+james-river-state-park-campground-gladstone-va | James River State Park campground | Gladstone | Virginia | dcr.virginia.gov
+twin-lakes-state-park-campground-green-bay-va | Twin Lakes State Park campground | Green Bay | Virginia | dcr.virginia.gov
