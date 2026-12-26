@@ -105,6 +105,8 @@ export function childEnv({ work, token, parentEnv = process.env, gitBashPath, co
   if (gitBashPath) env.CLAUDE_CODE_GIT_BASH_PATH = gitBashPath; // from exec.json only, never inherited
   env.PSModulePath = path.join(parentEnv.SystemRoot || SYS, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules');
   env.POWERSHELL_TELEMETRY_OPTOUT = '1'; // else pwsh writes AppData\Local\Microsoft\PowerShell\telemetry.uuid into the work copy, and so into the patch
+  // The home folder has no AppData\Local, so Windows PowerShell would write Microsoft\Windows\PowerShell\ModuleAnalysisCache (binary) into the work copy (u1jfqr).
+  env.PSModuleAnalysisCachePath = path.join(env.TEMP, 'ps-module-cache');
   env.CLAUDE_CONFIG_DIR = configDir;
   env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1'; // tools (Bash...) never see the token
   env.CLAUDE_CODE_OAUTH_TOKEN = token;

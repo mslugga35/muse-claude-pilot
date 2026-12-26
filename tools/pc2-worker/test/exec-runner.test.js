@@ -193,7 +193,7 @@ test('the token is only in the child env: never in args, files, results', async 
   const { base } = layout({ src: { 'a.txt': 'x' } }); const f = fakeClaude({ onRun: ({ opts }) => fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'changed') });
   await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
   const c = f.calls[0];
-  assert.equal(c.opts.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN); assert.equal(c.opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1'); assert.equal(c.opts.env.POWERSHELL_TELEMETRY_OPTOUT, '1');
+  assert.equal(c.opts.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN); assert.equal(c.opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1'); assert.equal(c.opts.env.POWERSHELL_TELEMETRY_OPTOUT, '1'); assert.equal(c.opts.env.PSModuleAnalysisCachePath, path.join(c.opts.cwd, '.exec', 'tmp', 'ps-module-cache'), 'u1jfqr: never in the project copy');
   assert.equal(c.opts.env.CLAUDE_CONFIG_DIR, path.join(base, 'work', 'abc123-cfg'), 'M2: outside the copied work tree');
   assert.ok(!JSON.stringify(c.args).includes(TOKEN));
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
