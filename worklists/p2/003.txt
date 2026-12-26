@@ -1,0 +1,20 @@
+1. centennial-recreation-center-morgan-hill-ca | Centennial Recreation Center | Morgan Hill, CA | site: morganhill.ca.gov
+2. palm-desert-civic-center-park | Palm Desert Civic Center Park | Palm Desert, CA | site: palmdesert.gov
+3. palm-desert-community-center-palm-desert-ca | Palm Desert Community Center | Palm Desert, CA | site: palmdesert.gov
+4. black-mountain-multipurpose-center-197925 | Black Mountain Multipurpose Center | San Diego, CA | site: sandiego.gov
+5. carmel-valley-rec-center-san-diego-ca | Carmel Valley Rec Center | San Diego, CA | site: sandiego.gov
+6. nobel-recreation-center-san-diego-ca | Nobel Recreation Center | San Diego, CA | site: sandiego.gov
+7. ocean-air-recreation-center-197925 | Ocean Air Recreation Center | San Diego, CA | site: sandiego.gov
+8. pacific-beach-rec-center-san-diego-ca | Pacific Beach Rec. Center | San Diego, CA | site: sandiego.gov
+9. pacific-beach-recreation-center-197925 | Pacific Beach Recreation Center | San Diego, CA | site: sandiego.gov
+10. pacific-highlands-ranch-rec-center-outdoor-san-diego-ca | Pacific Highlands Ranch Rec Center Outdoor | San Diego, CA | site: sandiego.gov
+11. scripps-ranch-recreation-center-197925 | Scripps Ranch Recreation Center | San Diego, CA | site: sandiego.gov
+12. hamilton-rec-center-san-francisco-ca | Hamilton Rec Center | San Francisco, CA | site: sfrecpark.org
+13. municipal-tennis-and-pickleball-center-1274768237 | Municipal Tennis and Pickleball Center | Santa Barbara, CA | site: sbparksandrec.santabarbaraca.gov
+14. irvington-community-center-fremont-ca | Irvington Community Center | Fremont, CA | site: City of Fremont - Sports (Irvington Community Center)
+15. susan-m-dunca-family-ymca-arvada-co | Susan M. Dunca Family Ymca | Arvada, CO | site: denverymca.org (YMCA of Metro Denver) Pickleball page
+16. pueblo-tennis-center-pueblo-co | Pueblo Tennis Center | Pueblo, CO | site: pueblotennis.com
+17. apex-simms-street-center-arvada-co | Apex Simms Street Center | Arvada, CO | site: apexprd.org
+18. moorehead-rec-center-aurora-co | Moorehead Rec Center | Aurora, CO | site: auroragov.org
+19. east-boulder-rec-center-boulder-co | East Boulder Rec Center | Boulder, CO | site: bouldercolorado.gov
+20. north-boulder-recreation-center-boulder-co | North Boulder Recreation Center | Boulder, CO | site: bouldercolorado.gov
