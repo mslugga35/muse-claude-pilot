@@ -193,7 +193,7 @@ test('the token is only in the child env: never in args, files, results', async 
   const { base } = layout({ src: { 'a.txt': 'x' } }); const f = fakeClaude({ onRun: ({ opts }) => fs.writeFileSync(path.join(opts.cwd, 'a.txt'), 'changed') });
   await runExec({ base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: f.spawnImpl });
   const c = f.calls[0];
-  assert.equal(c.opts.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN); assert.equal(c.opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1'); assert.equal(c.opts.env.POWERSHELL_TELEMETRY_OPTOUT, '1');
+  assert.equal(c.opts.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN); assert.equal(c.opts.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1'); assert.equal(c.opts.env.POWERSHELL_TELEMETRY_OPTOUT, '1'); assert.equal(c.opts.env.PSModuleAnalysisCachePath, path.join(c.opts.cwd, '.exec', 'tmp', 'ps-module-cache'), 'u1jfqr: never in the project copy');
   assert.equal(c.opts.env.CLAUDE_CONFIG_DIR, path.join(base, 'work', 'abc123-cfg'), 'M2: outside the copied work tree');
   assert.ok(!JSON.stringify(c.args).includes(TOKEN));
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
@@ -295,20 +295,6 @@ test('caps: extension, count, size, link, secret, odd name: counted, never named
   const cm = collectOut(many, mk()); assert.equal(cm.files.length, MAX_FILES); assert.equal(cm.tally.cap, 5);
   const big = mk(); fs.writeFileSync(path.join(big, 'a.txt'), 'a'.repeat(MAX_BYTES - 10)); fs.writeFileSync(path.join(big, 'b.txt'), 'b'.repeat(100));
   assert.deepEqual(collectOut(big, mk()).files, ['a.txt'], 'the file that would pass 1 MB is dropped');
-});
-
-test('u1jfqr: what Windows writes below AppData in the home folder is neither patch nor a reason for INCOMPLETE', async () => {
-  const cache = ({ opts }) => { const d = path.join(opts.cwd, 'AppData', 'Local', 'Microsoft', 'PowerShell'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'cache'), Buffer.from([0, 1, 0, 255])); };
-  const idle = layout({ src: { 'a.txt': 'one\n' } });
-  await runExec({ base: idle.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: fakeClaude({ onRun: cache }).spawnImpl });
-  const j = resultOf(idle.base, idle.id); assert.equal(j.hasPatch, false); assert.ok(!/excluded|dropped|removed/.test(j.reason || ''), j.reason);
-  const real = layout({ src: { 'a.txt': 'one\n', 'sub/AppData/keep.txt': 'old\n' } });
-  await runExec({ base: real.base, cfg, task: 'MuseOps-PC1Exec', ...common, spawnImpl: fakeClaude({ onRun: (x) => {
-    cache(x); fs.writeFileSync(path.join(x.opts.cwd, 'a.txt'), 'two\n'); fs.writeFileSync(path.join(x.opts.cwd, 'sub', 'AppData', 'keep.txt'), 'new\n'); fs.writeFileSync(path.join(x.opts.cwd, 'real.bin'), Buffer.from([0, 1]));
-  } }).spawnImpl });
-  const r = resultOf(real.base, real.id); const patch = read(real.base, 'out', real.id, 'change.patch');
-  assert.match(patch, /\+two/); assert.match(patch, /sub\/AppData\/keep\.txt/, 'only the top-level folder is skipped'); assert.ok(!patch.includes('PowerShell'));
-  assert.match(r.reason, /1 binary files excluded/, 'a real binary in the project is still reported');
 });
 
 test('H2/L1: reason is a fixed string plus counts; nothing the AI wrote is echoed', async () => {
