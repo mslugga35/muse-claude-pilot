@@ -1,0 +1,15 @@
+live_slug | latitude | longitude | park it may belong to | town | state | operator site
+rv-dump-station-alfalfa-county-ok-12426934264 | 36.7522674 | -98.1304321 | Salt Plains State Park | Jet | OK | travelok.com
+rv-dump-station-akra-township-nd-5923435343 | 48.7808849 | -97.7566991 | Icelandic State Park (seasonal closure line) | Cavalier | ND | parkrec.nd.gov/icelandic-state-park
+rv-dump-station-san-juan-county-nm-13141707453 | 36.035075 | -107.8922724 | Chaco Culture Gallo Campground | Nageezi (mailing town) | NM | nps.gov
+rv-dump-station-colleton-county-sc-4100439140 | 32.5137754 | -80.2992994 | Edisto Beach State Park | Edisto Island | SC | southcarolinaparks.com/edisto-beach/camping
+rv-dump-station-newberry-county-sc-10281867026 | 34.079033 | -81.3994813 | Dreher Island State Park | Prosperity | SC | southcarolinaparks.com/dreher-island/camping
+rv-dump-station-prairie-village-sd-4848576209 | 43.9910045 | -97.1683329 | Lake Herman State Park | Madison | SD | gfp.sd.gov/parks/detail/lake-herman-state-park
+rv-dump-station-bayview-id-1198471753 | 47.9604295 | -116.5787582 | Farragut State Park | Athol | ID | parksandrecreation.idaho.gov/state-park/farragut-state-park/
+rv-dump-station-jamestown-in-9010373802 | 41.7139271 | -85.0279516 | Pokagon State Park (Trine SRA has no camping) | Angola | IN | www.in.gov/dnr/state-parks/parks-lakes/pokagon-state-parktrine-state-recreation-area/
+rv-dump-station-highgate-va-11971630447 | 37.1434834 | -76.7454175 | Chippokes Plantation State Park campground | Surry | VA | dcr.virginia.gov
+rv-dump-station-port-stanley-wa-12953415237 | 48.5350538 | -122.861478 | Spencer Spit State Park | Lopez Island | WA | parks.wa.gov
+rv-dump-station-todd-township-pa-10963760231 | 40.312174 | -78.1307869 | Trough Creek State Park | James Creek | PA | pa.gov
+rv-dump-station-hartley-township-pa-12862444380 | 40.9951697 | -77.1888204 | Raymond B. Winter State Park | Mifflinburg | PA | pa.gov
+rv-dump-station-toboyne-township-pa-12687080496 | 40.2703256 | -77.5835538 | Fowlers Hollow State Park | Blain | PA | pa.gov
+rv-dump-station-barry-county-mo-12042337696 | 36.5786934 | -93.8302938 | Roaring River State Park | Cassville | MO | mostateparks.com

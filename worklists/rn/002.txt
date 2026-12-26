@@ -1,0 +1,15 @@
+live_slug | latitude | longitude | park it may belong to | town | state | operator site
+rv-dump-station-tulsa-ok-1451215121 | 36.1406309 | -96.2660872 | Keystone State Park | Sand Springs | OK | travelok.com
+rv-dump-station-kopperl-tx-11837721165 | 32.062297 | -97.4971971 | Plowman Creek Park (Lake Whitney) | Whitney (near Kopperl) | TX | swf-wc.usace.army.mil
+rv-dump-station-bazetta-township-oh-9674961212 | 41.3168717 | -80.772954 | Mosquito Lake State Park campground (Mosquito Creek Lake) | Cortland | OH | ohiodnr.gov (dam.assets.ohio.gov)
+rv-dump-station-georgetown-county-sc-11729296306 | 33.5004969 | -79.0685386 | Huntington Beach State Park | Murrells Inlet | SC | southcarolinaparks.com/huntington-beach/camping
+rv-dump-emmet-township-sd-9951211508 | 42.920204 | -96.7837219 | Union Grove State Park | Beresford | SD | gfp.sd.gov/parks/detail/union-grove-state-park
+rv-dump-station-hughes-county-sd-4941368808 | 44.3449778 | -100.2773529 | Farm Island Recreation Area | Pierre | SD | gfp.sd.gov/parks/detail/farm-island-recreation-area
+rv-dump-station-wabash-county-in-12783928630 | 40.7760082 | -85.6422734 | Salamonie Lake - Lost Bridge West SRA | Andrews | IN | www.in.gov/dnr/state-parks/parks-lakes/salamonie-lake/
+rv-dump-station-greene-county-in-13577928603 | 39.1631418 | -87.2313387 | Shakamak State Park | Jasonville | IN | www.in.gov/dnr/state-parks/parks-lakes/shakamak-state-park/
+rv-dump-station-skagit-county-wa-7895762120 | 48.5173199 | -121.9021526 | Rasar State Park | Concrete | WA | parks.wa.gov
+rv-dump-station-okanogan-county-wa-11923687288 | 48.4926917 | -120.1521851 | Pearrygin Lake State Park | Winthrop | WA | parks.wa.gov
+rv-dump-station-warrington-township-pa-7903707387 | 40.0601199 | -76.9004496 | Gifford Pinchot State Park | Lewisberry | PA | pa.gov
+rv-dump-station-penn-township-pa-4318447912 | 40.8218886 | -77.4678884 | Poe Valley State Park | Coburn | PA | pa.gov
+rv-dump-station-shippen-township-pa-7906515464 | 41.6979596 | -77.4507205 | Leonard Harrison State Park | Wellsboro | PA | pa.gov
+rv-dump-station-crawford-county-mo-9646431429 | 38.0560731 | -91.2339277 | Onondaga Cave State Park | Leasburg | MO | mostateparks.com
