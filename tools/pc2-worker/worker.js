@@ -464,11 +464,11 @@ export async function probeBilling({ home, state, cfg, now, every, reason, probe
  * decideRun applies first); the board read is complete; the sandbox is installed and healthy; at least AUTO_PLAN.minGapMinutes since the last plan
  * (AUTO_PLAN.retryMinutes after a failed try); no open auto-plan of this PC; a readable ledger (no count per day); an input
  * exists (none = IDLE_NO_SPLIT_INPUT, logged at most once an hour). Also (t9ksot): no two tasks that failed for the same lane cause (reported as
- * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a child that is blocked or at its attempt limit waits for someone else, so it does not count),
+ * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a child that is blocked, at its attempt limit, or in `held` waits for someone else, so it does not count; held = the ids EXEC_DONE_HOLD keeps from running because their run already ended),
  * and the sandbox is not busy. A billing reading that is only stale or unknown is refreshed by `probe` (one billing probe, at most one
  * per plan window), and only when every other gate already holds: a parent ready to be split is work waiting. Without `probe` it stops. Never throws, never changes the check's outcome. Returns a fixed word for tests.
  */
-export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, probe = null, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
+export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, held = [], probe = null, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
   try {
     const st = loadState(home);
     const ap = { ...(st.autoPlan || {}) };
@@ -481,7 +481,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     const billing = usageGate(st.limits, now, cfg);
     if (billing && !(probe && BILLING_WAIT.has(billing.reason))) return stop('USAGE_GATE');
     if (!Array.isArray(rows) || rows.truncated) return stop('BOARD_PARTIAL');
-    if (rows.some((t) => looksLikeAutoPlan(t, cfg))) return stop('PLAN_OPEN');
+    if (rows.some((t) => !held.includes(t?.id) && looksLikeAutoPlan(t, cfg))) return stop('PLAN_OPEN');
     const since = (iso) => (iso ? (+now - Date.parse(iso)) / 60000 : Infinity);
     const trouble = laneTrouble(rows, st, now, cfg);
     if (Object.keys(trouble).length) {
@@ -494,7 +494,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
       if (since(ap.gateAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_LEDGER_GATE', { why: gate.why }); ap.gateAt = now.toISOString(); }
       return stop('LEDGER_GATE');
     }
-    if (rows.some((t) => t?.status === 'open' && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan' && !(attemptOf(st, t.id)?.count >= cfg.maxAttemptsPerTask))) return stop('CHILDREN_OPEN');
+    if (rows.some((t) => t?.status === 'open' && !held.includes(t.id) && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan' && !(attemptOf(st, t.id)?.count >= cfg.maxAttemptsPerTask))) return stop('CHILDREN_OPEN');
     const input = selectSplitInput(rows, cfg, gate.ledger);
     if (!input) {
       if (since(ap.noInputAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_NO_SPLIT_INPUT', { open: rows.length }); ap.noInputAt = now.toISOString(); }
@@ -511,6 +511,8 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
   } catch (e) { try { say('IDLE_PLAN_ERROR', { error: String(e?.message).slice(0, 80) }); } catch { /* reporting only */ } return 'ERROR'; }
 }
 
+/** Answers of autoPlanStep that mean the refill cannot go on until someone changes something. */
+const REFILL_HELD = ['CHILDREN_OPEN', 'PLAN_OPEN', 'LANE_TROUBLE', 'LEDGER_GATE'];
 /**
  * Tells Muse that this worker has had nothing it may run for EMPTY_QUEUE.afterMinutes, and why (P0-1218: on Dec 24, 2026 both workers were idle
  * for about 23 of 24 hours and only their own logs knew). Reuses the routing post, so it adds no new kind of board write. Reporting only: it
@@ -536,7 +538,9 @@ export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused 
     const waiting = Object.values(d.waiting || {}).map(String);
     const parked = Object.entries(d.parked || {}); // open tasks that only wait for a retry: without them the message read as if there were none (gb4fi4)
     const parkedText = parked.length ? ` Waiting for a retry: ${parked.slice(0, 5).map(([id, t]) => `${id} ${t ? `from ${easternTime(t)}` : 'not without a change on the board'}`).join(', ')}${parked.length > 5 ? ` and ${parked.length - 5} more` : ''}.` : '';
-    const why = `Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}.${parkedText}`;
+    // Said in the first line, which is what gets read: a held refill never frees itself by waiting (CHILDREN_OPEN, 42 hours, Dec 26 to 28).
+    const refill = REFILL_HELD.includes(plan) ? `OWN REFILL HELD (${plan}): someone must look. ` : plan === 'NO_INPUT' ? 'Own refill: no NEEDS-SPLIT task left. ' : '';
+    const why = `${refill}Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}.${parkedText}`;
     const brief = `[ROUTE ${m}] QUEUE EMPTY for ${minutes} minutes: ` + (h?.ok ? `this worker is healthy and has nothing it may run${plan === 'BOARD_PARTIAL' ? ' in the part of the board it could read' : ''}. ${why} Please file work it can run now.` : `and the sandbox is NOT ready, so new tasks would not run. It needs a technical check first. ${why}`);
     const body = [`Posted by the worker itself (fixed text, no AI). Idle since ${q.since}. Refill step: ${plan}. Sandbox: ${h?.ok ? 'ready' : 'NOT ready, new tasks would not run'}.`,
       `What it can run: a task for "${NAMES.machines[m]?.preferred || m}" titled "[EXEC] ...", finished with public web pages and the task text alone (no private repository, no sign-in). Runs take 1 to 10 minutes, so file several, each with 30 or more items, and include checks of finished drafts.`,
@@ -544,7 +548,7 @@ export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused 
     const key = `route-${m}-${createHash('sha256').update(`empty ${q.since} ${q.saidAt || ''}`).digest('hex').slice(0, 16)}`;
     let ok = false;
     try { ok = await (await board()).postRoute({ machine: m, brief, body, key }); } catch { /* tried again after retryMinutes */ }
-    say(ok ? 'EMPTY_QUEUE_POSTED' : 'EMPTY_QUEUE_POST_FAILED', { minutes, waiting: waiting.length, refused: refused.length });
+    say(ok ? 'EMPTY_QUEUE_POSTED' : 'EMPTY_QUEUE_POST_FAILED', { minutes, refill: plan, waiting: waiting.length, refused: refused.length });
     if (ok) { q.saidAt = q.lastAt = now.toISOString(); delete q.triedAt; } else q.triedAt = now.toISOString();
     return save(ok ? 'POSTED' : 'POST_FAILED');
   } catch (e) { try { say('EMPTY_QUEUE_ERROR', { error: String(e?.message).slice(0, 80) }); } catch { /* reporting only */ } return 'ERROR'; }
@@ -644,6 +648,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // N1 (security review round 2): hold ONLY a run whose board entry was never written. A written entry is delivered by the outbox
     // (pendingOutbox covers the gap), so a task Muse later unblocks and re-addresses runs again as the recovery path intends.
     // N2: the held entry is re-written every check with fixed words and the published links, so the result always reaches the board.
+    let doneHeld = []; // also told to the refill step: such a task never runs again by itself, so it is not work in progress (shvwbd, Dec 26)
     if (cfg.exec) {
       const undelivered = (state.runs || []).filter((r) => r.role === 'exec' && r.execOutbox && !r.outboxWritten);
       let fixed = false;
@@ -667,8 +672,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         const rowsFor = lastStatus.get(id) === 'DONE' ? (boardRows || []).filter(redo) : (boardRows || []);
         const sig = unparkSignalAt(t, rowsFor, now, cfg); return !(sig && +sig > end);
       }).map(([id]) => id));
-      const held = openRows.filter((t) => finished.has(t?.id) && isExecTask(t, cfg)).map((t) => t.id);
-      if (held.length) { openRows = openRows.filter((t) => !held.includes(t?.id)); log(home, 'EXEC_DONE_HOLD', { tasks: held }); }
+      doneHeld = openRows.filter((t) => finished.has(t?.id) && isExecTask(t, cfg)).map((t) => t.id);
+      if (doneHeld.length) { openRows = openRows.filter((t) => !doneHeld.includes(t?.id)); log(home, 'EXEC_DONE_HOLD', { tasks: doneHeld }); }
     }
     if (cfg.reviewOnly && openRows.length) {
       boardIds = openRows.map((t) => String(t?.id || '')); // all of them, also the reviews hidden below
@@ -718,7 +723,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           await probeBilling({ home, state: st, cfg, now, every: Math.max(AUTO_PLAN.probeMinutes, gate.untrusted ? cfg.untrustedProbeMinutes ?? WORKER_DEFAULTS.untrustedProbeMinutes : 0), reason: gate.reason, probeImpl, clockNow });
         };
         if (cfg.reviewOnly && !dryRun) {
-          const plan = await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, probe, clock: clockNow });
+          const plan = await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, held: doneHeld, paused, ex, board: execBoard, probe, clock: clockNow });
           await emptyQueueStep({ home, now, cfg, profile, d, plan, paused, refused, ex, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }) });
         }
       }
