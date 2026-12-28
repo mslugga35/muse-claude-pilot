@@ -171,6 +171,13 @@ test('a child this check holds back as already finished does not hold the refill
   assert.equal(await run([a], []), 'CHILDREN_OPEN');
 });
 
+test('an earlier plan of this worker that already ran and was unblocked does not hold the refill; one that can run does', async () => {
+  const plan = task('apl900', { via: VIA, title: '[EXEC] [PLAN] split old001' }); const ledger = { apl900: { kind: 'plan', parent: 'old001', at: ago(3000), machine: 'PC2' } };
+  const run = async (held) => (await rig({ rows: [parent(), plan], ledger }).twice({ held }))[1];
+  assert.equal(await run(['apl900']), 'PLAN_FILED');
+  assert.equal(await run([]), 'PLAN_OPEN');
+});
+
 test('whole check: a child unblocked after its run ended is held back, and the refill still files the next plan', async () => {
   const kid = task('kid001', { via: VIA }); const rows = [parent(), blocked('blk001'), kid]; // a real board always has blocked tasks; an empty one gets the daily idle check
   const ended = { ...ok('kid001', 2900), role: 'exec', execStatus: 'BLOCKED', execOutbox: 'BLOCKED', outboxWritten: true };

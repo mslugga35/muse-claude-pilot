@@ -477,7 +477,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
     const billing = usageGate(st.limits, now, cfg);
     if (billing && !(probe && BILLING_WAIT.has(billing.reason))) return stop('USAGE_GATE');
     if (!Array.isArray(rows) || rows.truncated) return stop('BOARD_PARTIAL');
-    if (rows.some((t) => looksLikeAutoPlan(t, cfg))) return stop('PLAN_OPEN');
+    if (rows.some((t) => !held.includes(t?.id) && looksLikeAutoPlan(t, cfg))) return stop('PLAN_OPEN');
     const since = (iso) => (iso ? (+now - Date.parse(iso)) / 60000 : Infinity);
     const trouble = laneTrouble(rows, st, now, cfg);
     if (Object.keys(trouble).length) {
