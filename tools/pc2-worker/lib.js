@@ -1127,7 +1127,9 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     // waiting for the budget, and new work is not what is missing.
     const far = (ms) => ms - +now > AUTO_PLAN.parkedMinutes * MIN;
     const allParked = !hold && tasks.every((t) => far(readyAt(t))) && skipped.every(([id, why]) => far(waitEndsAt(trusted.find((t) => t.id === id), why, state, now, cfg)));
-    return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: blockedAll, ...(allParked ? { allParked } : {}) };
+    // Which open tasks wait, and from when they may run (null = not without a change on the board): for the log and the empty-queue message.
+    const parked = Object.fromEntries(tasks.slice(0, 20).map((t) => { const ms = readyAt(t); return [t.id, Number.isFinite(ms) ? new Date(ms).toISOString() : null]; }));
+    return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: blockedAll, ...(tasks.length ? { parked } : {}), ...(allParked ? { allParked } : {}) };
   }
   // PROBE_WAIT with a task ready to start: only the usage reading is missing (after the weekly reset the stored one no longer counts). The worker
   // may take one trusted reading now (at most every billingProbeMinMinutes) and decide again; without a new reading the hold stays. Dec 23: PC2

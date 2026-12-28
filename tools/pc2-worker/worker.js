@@ -37,8 +37,12 @@ function log(home, event, data = {}) {
  * exists. A reused number only makes this say "not certain", so it can never start a second run beside a live one. Without a number
  * (a sandbox run, or the worker died before Claude started) the PC must have restarted since, by a margin wider than an ordinary clock
  * correction. 2 minutes: with 10, a run started 9 minutes before the 2026-12-22 crash held PC1's lock for 85 minutes (lrejmo).
+ * claiming = the worker was still claiming the task on the board: nothing that could outlive it was started, so there is no process to wait
+ * for (2026-12-27: PC2's worker died there, and its lock kept the PC idle for 85 minutes). Whether the worker itself is gone is asked first,
+ * by acquireLock.
  */
 export function runGone(run, now = new Date(), uptime = os.uptime) {
+  if (run?.claiming === true) return true;
   if (run?.pid !== undefined) return Number.isSafeInteger(run.pid) && ownerDead(`${run.pid}-`);
   return Date.parse(run?.startedAt) < +now - uptime() * 1000 - 2 * 60000;
 }
@@ -512,6 +516,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
  * for about 23 of 24 hours and only their own logs knew). Reuses the routing post, so it adds no new kind of board write. Reporting only: it
  * reads the finished decision, changes no task and never throws. A stretch ends with any other decision, a filed plan or a finished run.
  */
+const easternTime = (iso) => `${new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false })} ET`;
 export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused = false, refused = [], ex, board, log: say = (e, x) => log(home, e, x) }) {
   try {
     const st = loadState(home);
@@ -529,7 +534,9 @@ export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused 
     const count = (list) => Object.entries(list.reduce((m, w) => ({ ...m, [w]: (m[w] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${n} ${w}`).join(', ') || 'none';
     const m = profile.machine;
     const waiting = Object.values(d.waiting || {}).map(String);
-    const why = `Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}.`;
+    const parked = Object.entries(d.parked || {}); // open tasks that only wait for a retry: without them the message read as if there were none (gb4fi4)
+    const parkedText = parked.length ? ` Waiting for a retry: ${parked.slice(0, 5).map(([id, t]) => `${id} ${t ? `from ${easternTime(t)}` : 'not without a change on the board'}`).join(', ')}${parked.length > 5 ? ` and ${parked.length - 5} more` : ''}.` : '';
+    const why = `Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}.${parkedText}`;
     const brief = `[ROUTE ${m}] QUEUE EMPTY for ${minutes} minutes: ` + (h?.ok ? `this worker is healthy and has nothing it may run${plan === 'BOARD_PARTIAL' ? ' in the part of the board it could read' : ''}. ${why} Please file work it can run now.` : `and the sandbox is NOT ready, so new tasks would not run. It needs a technical check first. ${why}`);
     const body = [`Posted by the worker itself (fixed text, no AI). Idle since ${q.since}. Refill step: ${plan}. Sandbox: ${h?.ok ? 'ready' : 'NOT ready, new tasks would not run'}.`,
       `What it can run: a task for "${NAMES.machines[m]?.preferred || m}" titled "[EXEC] ...", finished with public web pages and the task text alone (no private repository, no sign-in). Runs take 1 to 10 minutes, so file several, each with 30 or more items, and include checks of finished drafts.`,
@@ -595,7 +602,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     } catch (e) { log(home, 'AUTH_HEALTH', { outcome: 'CHECK_FAILED', error: String(e.message).slice(0, 80) }); }
     const state = loadState(home);
     const open = state.runs?.at(-1);
-    if (!running && !dryRun && open && !open.endedAt && !open.dead && runGone(open, now, uptimeImpl)) { open.dead = true; saveState(home, state); log(home, 'RUN_LOST', { taskId: open.taskId, startedAt: open.startedAt }); }
+    if (!running && !dryRun && open && !open.endedAt && !open.dead && runGone(open, now, uptimeImpl)) { open.dead = true; saveState(home, state); log(home, 'RUN_LOST', { taskId: open.taskId, startedAt: open.startedAt, ...(open.claiming ? { while: 'claiming' } : {}) }); }
     let usage = null;
     try { usage = writeUsage(home, now, cfg); } catch { /* reporting must never block work */ }
     // A dedicated identity posts its own numbers once a day for the owner's report (no AI). A failure is tried again next check.
@@ -691,7 +698,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
-      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, allParked: d.allParked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
+      log(home, 'CHECK', { outcome: d.reason, open: d.open, waiting: d.waiting, freeMemoryMB: d.freeMemoryMB, until: d.until, window: d.window, utilization: d.utilization, target: d.target, estimate: d.estimate, blocked: d.blocked, parked: d.parked, allParked: d.allParked, refused: refused.length ? refused : undefined, elsewhere: elsewhere.length ? elsewhere : undefined });
       if (cfg.reviewOnly && !dryRun) await routeVerdict({ home, now, profile, refused, openRows, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }) });
       if (!running) {
         try {
@@ -745,10 +752,12 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     let claimToken = ''; let held = false; // the harness's own claim: held = it succeeded; the token (claimed_at) when the board shows one
     const row = openRows.find((t) => t?.id === d.taskId);
     const scope = isExec ? { kind: 'exec' } : cfg.reviewOnly && row ? taskScope(row, cfg.repos) : null;
+    const claiming = (on) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId !== d.taskId) return; if (on) l.claiming = true; else delete l.claiming; saveState(home, s); };
     const roleBoard = isExec ? execBoard : () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
     if (cfg.reviewOnly && row) {
       try {
         // Claimed here, by code, before any AI run: of two workers only one gets it. The lease outlasts the run and the saving after it.
+        claiming(true);
         const cw = await roleBoard();
         if (!(await cw.claimTask(d.taskId, (isExec ? cfg.exec.limitMinutes : cfg.runTimeoutMinutes) + 45))) throw new Error(LOST);
         held = true;
@@ -758,6 +767,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         claimToken = validClaimToken(task?.claimed_at);
         if (!task) throw new Error('task unreadable after the claim'); // no record to check a result against: no run (released below when unassigned)
         writeClaim(home, d.taskId, { claimToken, for: String(task.for ?? row.for ?? ''), startedAt: now.toISOString() }); // the worker's own record: the run's result file is checked against it, never against what the run says
+        claiming(false); // BEFORE anything is started: from here on only a gone process, or a restart, proves that the run is over
+        log(home, 'CLAIMED', { taskId: d.taskId });
         if (dev) {
           const details = `${dev.title}\n\n${task?.details || ''}`;
           if (mentionsEmployer(details)) throw new Error(ISOLATED);
@@ -1167,7 +1178,9 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const home = workerHome();
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
+  let ended = false; // Node also ends, with code 0, when a promise can no longer settle: that must not look like a finished check
+  process.on('exit', (code) => { if (!ended) log(home, 'CRASH', { error: `ended in the middle of a check, code ${Number(code)}` }); });
   checkOnce({ home, dryRun: process.argv.includes('--dry-run') })
-    .then((r) => { process.exitCode = 0; console.log(r.outcome); })
-    .catch((e) => { log(home, 'CRASH', { error: String(e.message).slice(0, 160) }); process.exitCode = 1; });
+    .then((r) => { ended = true; process.exitCode = 0; console.log(r.outcome); })
+    .catch((e) => { ended = true; log(home, 'CRASH', { error: String(e.message).slice(0, 160) }); process.exitCode = 1; });
 }

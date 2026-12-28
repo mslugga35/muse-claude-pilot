@@ -61,7 +61,10 @@ try {
   $a = @((Join-Path $PSScriptRoot 'pc2-worker\worker.js'))
   if ($DryRun) { $a += '--dry-run' }
   & $node @a
-  exit $LASTEXITCODE
+  $code = $LASTEXITCODE
+  # Task Scheduler never sees this code (conhost reports 0), so a node that was killed or crashed left no trace (2026-12-27).
+  if ($code -ne 0) { Add-Content -Path (Join-Path $home_ 'worker.log') -Value (@{ ts = (Get-Date).ToUniversalTime().ToString('o'); event = 'NODE_EXIT'; code = $code } | ConvertTo-Json -Compress) }
+  exit $code
 } catch {
   $line = @{ ts = (Get-Date).ToUniversalTime().ToString('o'); event = 'RUNNER_ERROR'; error = $_.Exception.GetType().Name } | ConvertTo-Json -Compress
   New-Item -ItemType Directory -Force -Path $home_ | Out-Null
