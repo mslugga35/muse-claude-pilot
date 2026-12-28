@@ -160,6 +160,31 @@ test('no plan while a child of an earlier plan is open; a blocked or closed chil
   assert.equal(await run(task('oth001', { via: 'Claude Code PC1', for: 'Claude Code PC1' })), 'PLAN_FILED');
 });
 
+// Dec 26 to 28, 2026 (shvwbd, PC1): a child's run ended BLOCKED, later someone cleared the block on the board. The worker never runs such a task
+// again (EXEC_DONE_HOLD), but this gate still saw an open child: the refill stopped with CHILDREN_OPEN, without a log line, for 42 hours.
+test('a child this check holds back as already finished does not hold the refill; one that is not held still does', async () => {
+  const ledger = { kid001: { planId: 'pln001', at: ago(200), machine: 'PC2', parent: 'old001' }, kid002: { planId: 'pln001', at: ago(200), machine: 'PC2', parent: 'old001' } };
+  const run = async (rows, held) => { const r = rig({ rows: [parent(), ...rows], ledger }); return (await r.twice({ held }))[1]; };
+  const [a, b] = [task('kid001', { via: VIA }), task('kid002', { via: VIA })];
+  assert.equal(await run([a], ['kid001']), 'PLAN_FILED');
+  assert.equal(await run([a, b], ['kid001']), 'CHILDREN_OPEN', 'its sister can still run');
+  assert.equal(await run([a], []), 'CHILDREN_OPEN');
+});
+
+test('whole check: a child unblocked after its run ended is held back, and the refill still files the next plan', async () => {
+  const kid = task('kid001', { via: VIA }); const rows = [parent(), blocked('blk001'), kid]; // a real board always has blocked tasks; an empty one gets the daily idle check
+  const ended = { ...ok('kid001', 2900), role: 'exec', execStatus: 'BLOCKED', execOutbox: 'BLOCKED', outboxWritten: true };
+  const r = rig({ rows, ledger: { kid001: { planId: 'pln001', at: ago(3000), machine: 'PC2', parent: 'old001' } }, state: { runs: [ended], attempts: tried('kid001', 2900), limits: week(NOW) } });
+  fs.mkdirSync(path.join(r.home, 'runs')); fs.writeFileSync(path.join(r.home, 'repos.json'), '["x"]'); fs.writeFileSync(path.join(r.home, 'worker-prompt.md'), 'x');
+  fs.writeFileSync(path.join(r.home, 'config.json'), JSON.stringify({ exec: CFG.exec }));
+  const claims = []; const board = async () => ({ ...r.cw, claimTask: async (id) => { claims.push(id); return false; }, boardRows: async () => [], blockTask: async () => {}, releaseTask: async () => {} });
+  Object.assign(process.env, { CROSSWALK_WORKER_KEY: 'dummy', MUSE_WORKER_CONFIG_DIR: r.home });
+  try { for (const m of [0, 3]) await checkOnce({ home: r.home, now: new Date(+NOW + m * 60000), env: { CROSSWALK_POLLER_KEY: 'k' }, profile: resolveProfile('PC2'), freeMemImpl: () => 8e9, cpuImpl: async () => 1, canSee: async () => true, postDaily: async () => true, fetchImpl: async () => { throw new Error('no network'); },
+    spawnImpl: () => { throw new Error('nothing may start'); }, claudeConfigDir: r.home, probeImpl: async () => { throw new Error('no probe is due'); }, readTasks: async () => ({ open: rows, rows: [] }), execImpl: { health: async () => ({ ok: true }), tool: async () => '' }, devImpl: { board } });
+  } finally { delete process.env.CROSSWALK_WORKER_KEY; delete process.env.MUSE_WORKER_CONFIG_DIR; }
+  assert.deepEqual([claims, r.added], [[], ['par001']], 'the ended job is not run twice, and new work is filed');
+});
+
 test('a busy sandbox hides its tasks from the check, so it is not idle: no plan', async () => {
   const r = rig({ health: { ok: true, busy: true } }); assert.deepEqual(await r.twice(), ['IDLE_COUNTING', 'EXEC_BUSY']); assert.deepEqual(r.added, []);
 });

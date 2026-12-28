@@ -460,11 +460,11 @@ export async function probeBilling({ home, state, cfg, now, every, reason, probe
  * decideRun applies first); the board read is complete; the sandbox is installed and healthy; at least AUTO_PLAN.minGapMinutes since the last plan
  * (AUTO_PLAN.retryMinutes after a failed try); no open auto-plan of this PC; a readable ledger (no count per day); an input
  * exists (none = IDLE_NO_SPLIT_INPUT, logged at most once an hour). Also (t9ksot): no two tasks that failed for the same lane cause (reported as
- * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a child that is blocked or at its attempt limit waits for someone else, so it does not count),
+ * IDLE_LANE_TROUBLE, at most once an hour), no open child of an earlier plan (a child that is blocked, at its attempt limit, or in `held` waits for someone else, so it does not count; held = the ids EXEC_DONE_HOLD keeps from running because their run already ended),
  * and the sandbox is not busy. A billing reading that is only stale or unknown is refreshed by `probe` (one billing probe, at most one
  * per plan window), and only when every other gate already holds: a parent ready to be split is work waiting. Without `probe` it stops. Never throws, never changes the check's outcome. Returns a fixed word for tests.
  */
-export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, probe = null, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
+export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = false, ex, board, held = [], probe = null, clock = () => now, log: say = (e, x) => log(home, e, x) }) {
   try {
     const st = loadState(home);
     const ap = { ...(st.autoPlan || {}) };
@@ -490,7 +490,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
       if (since(ap.gateAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_LEDGER_GATE', { why: gate.why }); ap.gateAt = now.toISOString(); }
       return stop('LEDGER_GATE');
     }
-    if (rows.some((t) => t?.status === 'open' && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan' && !(attemptOf(st, t.id)?.count >= cfg.maxAttemptsPerTask))) return stop('CHILDREN_OPEN');
+    if (rows.some((t) => t?.status === 'open' && !held.includes(t.id) && !String(t.blocked || '').trim() && Object.hasOwn(gate.ledger, t.id) && gate.ledger[t.id].kind !== 'plan' && !(attemptOf(st, t.id)?.count >= cfg.maxAttemptsPerTask))) return stop('CHILDREN_OPEN');
     const input = selectSplitInput(rows, cfg, gate.ledger);
     if (!input) {
       if (since(ap.noInputAt) >= AUTO_PLAN.noInputLogMinutes) { say('IDLE_NO_SPLIT_INPUT', { open: rows.length }); ap.noInputAt = now.toISOString(); }
@@ -637,6 +637,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // N1 (security review round 2): hold ONLY a run whose board entry was never written. A written entry is delivered by the outbox
     // (pendingOutbox covers the gap), so a task Muse later unblocks and re-addresses runs again as the recovery path intends.
     // N2: the held entry is re-written every check with fixed words and the published links, so the result always reaches the board.
+    let doneHeld = []; // also told to the refill step: such a task never runs again by itself, so it is not work in progress (shvwbd, Dec 26)
     if (cfg.exec) {
       const undelivered = (state.runs || []).filter((r) => r.role === 'exec' && r.execOutbox && !r.outboxWritten);
       let fixed = false;
@@ -660,8 +661,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
         const rowsFor = lastStatus.get(id) === 'DONE' ? (boardRows || []).filter(redo) : (boardRows || []);
         const sig = unparkSignalAt(t, rowsFor, now, cfg); return !(sig && +sig > end);
       }).map(([id]) => id));
-      const held = openRows.filter((t) => finished.has(t?.id) && isExecTask(t, cfg)).map((t) => t.id);
-      if (held.length) { openRows = openRows.filter((t) => !held.includes(t?.id)); log(home, 'EXEC_DONE_HOLD', { tasks: held }); }
+      doneHeld = openRows.filter((t) => finished.has(t?.id) && isExecTask(t, cfg)).map((t) => t.id);
+      if (doneHeld.length) { openRows = openRows.filter((t) => !doneHeld.includes(t?.id)); log(home, 'EXEC_DONE_HOLD', { tasks: doneHeld }); }
     }
     if (cfg.reviewOnly && openRows.length) {
       boardIds = openRows.map((t) => String(t?.id || '')); // all of them, also the reviews hidden below
@@ -711,7 +712,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
           await probeBilling({ home, state: st, cfg, now, every: Math.max(AUTO_PLAN.probeMinutes, gate.untrusted ? cfg.untrustedProbeMinutes ?? WORKER_DEFAULTS.untrustedProbeMinutes : 0), reason: gate.reason, probeImpl, clockNow });
         };
         if (cfg.reviewOnly && !dryRun) {
-          const plan = await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, paused, ex, board: execBoard, probe, clock: clockNow });
+          const plan = await autoPlanStep({ home, now, cfg, profile, d, rows: allRows, held: doneHeld, paused, ex, board: execBoard, probe, clock: clockNow });
           await emptyQueueStep({ home, now, cfg, profile, d, plan, paused, refused, ex, board: () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }) });
         }
       }

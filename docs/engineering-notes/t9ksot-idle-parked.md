@@ -33,3 +33,9 @@ ALL_ATTEMPTED_RECENTLY, so it never filed a plan (29.9 idle hours of 54, Dec 20-
 ## Tests
 `test/idle-parked.test.js`, checked by mutation. Rollback: revert the commit; no state or ledger format changed (`autoPlan.laneAt` is ignored
 by older code).
+
+## Follow-up (branch fix/refill-held-child, Dec 28, 2026)
+- A child whose run already ended is kept from running again (EXEC_DONE_HOLD). If someone cleared its block on the board, it was open and
+  unblocked, so this step answered CHILDREN_OPEN on every check, without a log line. PC1's refill was off for 42 hours that way (shvwbd).
+  The step now gets the held ids and does not count them.
+- Limit: a refill still needs a NEEDS-SPLIT parent in stock. PC2 had no stuck child and answered NO_INPUT in the same hours.
