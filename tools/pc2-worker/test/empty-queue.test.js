@@ -39,6 +39,14 @@ test('the first line tells the truth: a sandbox that is not ready, or a board th
   const p = rig(); await p.step(0, { plan: 'BOARD_PARTIAL' }); await p.step(10, { plan: 'BOARD_PARTIAL' }); assert.match(p.posts[0].brief, /in the part of the board it could read/);
 });
 
+// Dec 26 to 28, 2026: PC1's refill stood still for 42 hours. Every post said so, in the body, under a first line that said "healthy".
+test('the first line and the log say when the worker\'s own refill is held, or has nothing to split', async () => {
+  const go = async (plan) => { const logs = []; const r = rig(); const x = { plan, log: (e, d) => logs.push([e, d]) }; await r.step(0, x); await r.step(10, x); return [r.posts[0].brief, logs.at(-1)[1].refill]; };
+  for (const word of ['CHILDREN_OPEN', 'PLAN_OPEN', 'LANE_TROUBLE', 'LEDGER_GATE']) { const [brief, refill] = await go(word); assert.match(brief, new RegExp(`OWN REFILL HELD \\(${word}\\)`)); assert.equal(refill, word); }
+  const [none] = await go('NO_INPUT'); assert.match(none, /Own refill: no NEEDS-SPLIT task left/); assert.doesNotMatch(none, /HELD/);
+  const [soon] = await go('TOO_SOON'); assert.doesNotMatch(soon, /refill/i);
+});
+
 test('a failed post is tried again after 15 minutes with the same key', async () => {
   const r = rig({ fail: true });
   await r.step(0); assert.equal(await r.step(10), 'POST_FAILED'); assert.equal(await r.step(20), 'SAID'); assert.equal(r.calls.length, 1);

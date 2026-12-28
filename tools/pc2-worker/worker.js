@@ -507,6 +507,8 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
   } catch (e) { try { say('IDLE_PLAN_ERROR', { error: String(e?.message).slice(0, 80) }); } catch { /* reporting only */ } return 'ERROR'; }
 }
 
+/** Answers of autoPlanStep that mean the refill cannot go on until someone changes something. */
+const REFILL_HELD = ['CHILDREN_OPEN', 'PLAN_OPEN', 'LANE_TROUBLE', 'LEDGER_GATE'];
 /**
  * Tells Muse that this worker has had nothing it may run for EMPTY_QUEUE.afterMinutes, and why (P0-1218: on Dec 24, 2026 both workers were idle
  * for about 23 of 24 hours and only their own logs knew). Reuses the routing post, so it adds no new kind of board write. Reporting only: it
@@ -529,7 +531,9 @@ export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused 
     const count = (list) => Object.entries(list.reduce((m, w) => ({ ...m, [w]: (m[w] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${n} ${w}`).join(', ') || 'none';
     const m = profile.machine;
     const waiting = Object.values(d.waiting || {}).map(String);
-    const why = `Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}.`;
+    // Said in the first line, which is what gets read: a held refill never frees itself by waiting (CHILDREN_OPEN, 42 hours, Dec 26 to 28).
+    const refill = REFILL_HELD.includes(plan) ? `OWN REFILL HELD (${plan}): someone must look. ` : plan === 'NO_INPUT' ? 'Own refill: no NEEDS-SPLIT task left. ' : '';
+    const why = `${refill}Waiting: ${count(waiting)}. Not taken: ${count(refused.map((r) => String(r.why)))}.`;
     const brief = `[ROUTE ${m}] QUEUE EMPTY for ${minutes} minutes: ` + (h?.ok ? `this worker is healthy and has nothing it may run${plan === 'BOARD_PARTIAL' ? ' in the part of the board it could read' : ''}. ${why} Please file work it can run now.` : `and the sandbox is NOT ready, so new tasks would not run. It needs a technical check first. ${why}`);
     const body = [`Posted by the worker itself (fixed text, no AI). Idle since ${q.since}. Refill step: ${plan}. Sandbox: ${h?.ok ? 'ready' : 'NOT ready, new tasks would not run'}.`,
       `What it can run: a task for "${NAMES.machines[m]?.preferred || m}" titled "[EXEC] ...", finished with public web pages and the task text alone (no private repository, no sign-in). Runs take 1 to 10 minutes, so file several, each with 30 or more items, and include checks of finished drafts.`,
@@ -537,7 +541,7 @@ export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused 
     const key = `route-${m}-${createHash('sha256').update(`empty ${q.since} ${q.saidAt || ''}`).digest('hex').slice(0, 16)}`;
     let ok = false;
     try { ok = await (await board()).postRoute({ machine: m, brief, body, key }); } catch { /* tried again after retryMinutes */ }
-    say(ok ? 'EMPTY_QUEUE_POSTED' : 'EMPTY_QUEUE_POST_FAILED', { minutes, waiting: waiting.length, refused: refused.length });
+    say(ok ? 'EMPTY_QUEUE_POSTED' : 'EMPTY_QUEUE_POST_FAILED', { minutes, refill: plan, waiting: waiting.length, refused: refused.length });
     if (ok) { q.saidAt = q.lastAt = now.toISOString(); delete q.triedAt; } else q.triedAt = now.toISOString();
     return save(ok ? 'POSTED' : 'POST_FAILED');
   } catch (e) { try { say('EMPTY_QUEUE_ERROR', { error: String(e?.message).slice(0, 80) }); } catch { /* reporting only */ } return 'ERROR'; }

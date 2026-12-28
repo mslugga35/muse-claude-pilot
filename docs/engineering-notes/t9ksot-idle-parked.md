@@ -38,4 +38,7 @@ by older code).
 - A child whose run already ended is kept from running again (EXEC_DONE_HOLD). If someone cleared its block on the board, it was open and
   unblocked, so this step answered CHILDREN_OPEN on every check, without a log line. PC1's refill was off for 42 hours that way (shvwbd).
   The step now gets the held ids and does not count them.
+- The same for an ended plan of this worker whose block was cleared (PLAN_OPEN, found in the security review).
+- Why nobody saw it: the queue-empty post named the step in its body only, and its first line said "healthy". The first line and the log entry
+  (`refill`) now say it.
 - Limit: a refill still needs a NEEDS-SPLIT parent in stock. PC2 had no stuck child and answered NO_INPUT in the same hours.
