@@ -665,7 +665,7 @@ export async function runExec({ home, base, exec, machine, workDir, taskId, task
   if (FAIL.has(status) && !triage) {
     // First failure: retried once by a later check (decideRun backoff). An assigned task keeps its claim until the lease ends.
     try { if (unassigned) await (await board()).releaseTask(taskId); } catch { /* the lease runs out by itself */ }
-    log('EXEC_RETRY_LATER', { taskId, status, released: unassigned });
+    log('EXEC_RETRY_LATER', { taskId, status, why: plainWords(String(reason || note || 'unknown'), 120), released: unassigned }); // gb4fi4: the reason was kept nowhere
   }
   step(`ended ${status}`);
   // Not started: no Claude ran, so its missing usage says nothing about billing (the next task needs no probe).
