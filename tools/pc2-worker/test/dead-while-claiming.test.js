@@ -71,6 +71,14 @@ test('claiming ends before anything is started, and only the exact mark counts',
   for (const claiming of ['true', 1, {}, false, null]) assert.equal(runGone({ startedAt: T0.toISOString(), claiming }, new Date(+T0 + 60000), () => 86400), false, JSON.stringify(claiming));
 });
 
+test('an unreadable state file while claiming: nothing is started, and a recorded process number beats the mark', async () => {
+  const home = newHome(); let started = false; const file = path.join(home, 'state.json');
+  const board = { claimTask: async () => true, postNotice: async () => true, getTask: async () => { fs.writeFileSync(file, '{"runs":['); return { id: 'abc123', status: 'open' }; }, releaseTask: async () => {}, blockTask: async () => {} };
+  const r = await withEnv(home, () => checkOnce({ ...common, home, now: T0, readTasks: async () => [ROW], profile: resolveProfile('PC1'), devImpl: { board: async () => board }, spawnImpl: () => { started = true; throw new Error('must not start'); } }));
+  assert.equal(started, false); assert.equal(r.outcome, 'DEV_PREPARE_FAILED');
+  assert.equal(runGone({ startedAt: T0.toISOString(), claiming: true, pid: process.pid }, new Date(+T0 + 60000), () => 86400), false, 'its process lives');
+});
+
 test('a check that ends while it still waits for something leaves a CRASH line', () => {
   const home = newHome();
   // The real program, with a board address nobody answers: preloaded code makes fetch wait for ever, so Node has nothing left to do and ends.
@@ -85,5 +93,5 @@ test('QUEUE EMPTY names the tasks that only wait for a retry', async () => {
   const d = { action: 'SKIP', reason: 'ALL_ATTEMPTED_RECENTLY', allParked: true, open: 2, parked: { gb4fi4: '2026-12-28T06:29:53.000Z', zzz999: null } };
   const step = (min) => emptyQueueStep({ home, now: new Date(Date.parse('2026-12-28T01:00:00Z') + min * 60000), cfg: { exec: { base: 'x', task: 'y' } }, profile: { machine: 'PC1' }, d, plan: 'NO_INPUT', ex: { health: () => ({ ok: true }) }, board: async () => ({ postRoute: async (p) => { posts.push(p); return true; } }), log: () => {} });
   await step(0); assert.equal(await step(10), 'POSTED');
-  assert.match(posts[0].brief, /Waiting for a retry: gb4fi4 from 01:29 ET, zzz999 not without a change on the board\./);
+  assert.match(posts[0].brief, /Waiting for a retry: gb4fi4 from Dec 28, 01:29 ET, zzz999 not without a change on the board\./);
 });

@@ -42,7 +42,7 @@ function log(home, event, data = {}) {
  * by acquireLock.
  */
 export function runGone(run, now = new Date(), uptime = os.uptime) {
-  if (run?.claiming === true) return true;
+  if (run?.pid === undefined && run?.claiming === true) return true; // a recorded process number always wins over the mark
   if (run?.pid !== undefined) return Number.isSafeInteger(run.pid) && ownerDead(`${run.pid}-`);
   return Date.parse(run?.startedAt) < +now - uptime() * 1000 - 2 * 60000;
 }
@@ -516,7 +516,7 @@ export async function autoPlanStep({ home, now, cfg, profile, d, rows, paused = 
  * for about 23 of 24 hours and only their own logs knew). Reuses the routing post, so it adds no new kind of board write. Reporting only: it
  * reads the finished decision, changes no task and never throws. A stretch ends with any other decision, a filed plan or a finished run.
  */
-const easternTime = (iso) => `${new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false })} ET`;
+const easternTime = (iso) => `${new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} ET`;
 export async function emptyQueueStep({ home, now, cfg, profile, d, plan, paused = false, refused = [], ex, board, log: say = (e, x) => log(home, e, x) }) {
   try {
     const st = loadState(home);
@@ -752,7 +752,14 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     let claimToken = ''; let held = false; // the harness's own claim: held = it succeeded; the token (claimed_at) when the board shows one
     const row = openRows.find((t) => t?.id === d.taskId);
     const scope = isExec ? { kind: 'exec' } : cfg.reviewOnly && row ? taskScope(row, cfg.repos) : null;
-    const claiming = (on) => { const s = loadState(home); const l = s.runs.at(-1); if (l?.taskId !== d.taskId) return; if (on) l.claiming = true; else delete l.claiming; saveState(home, s); };
+    // Reads the file itself, not loadState: that turns an unreadable file into an empty state, the mark would stay, and the next check could
+    // take the lock from a live run (review 12-28). It throws instead: then nothing is started.
+    const claiming = (on) => {
+      const s = JSON.parse(fs.readFileSync(path.join(home, 'state.json'), 'utf8')); const l = s.runs?.at(-1);
+      if (l?.taskId !== d.taskId) throw new Error('run record not found');
+      if (on) l.claiming = true; else delete l.claiming;
+      saveState(home, s);
+    };
     const roleBoard = isExec ? execBoard : () => devImpl.board({ key: env.CROSSWALK_POLLER_KEY, fetchImpl });
     if (cfg.reviewOnly && row) {
       try {
@@ -1178,6 +1185,7 @@ function runClaude({ home, cfg, taskId, unknownName = false, spawnImpl, freeMemI
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const home = workerHome();
   fs.mkdirSync(path.join(home, 'runs'), { recursive: true });
+  process.on('uncaughtExceptionMonitor', (e) => log(home, 'CRASH', { error: String(e?.message).slice(0, 160) }));
   let ended = false; // Node also ends, with code 0, when a promise can no longer settle: that must not look like a finished check
   process.on('exit', (code) => { if (!ended) log(home, 'CRASH', { error: `ended in the middle of a check, code ${Number(code)}` }); });
   checkOnce({ home, dryRun: process.argv.includes('--dry-run') })
