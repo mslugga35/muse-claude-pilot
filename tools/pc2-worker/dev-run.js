@@ -80,6 +80,19 @@ function changesGit(home) {
   return [...SAFE, '-c', `core.sshCommand=ssh -F none -i "${p('changes-key')}" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=${p('known_hosts')}"`];
 }
 
+/** True when a file of the copy holds a known key shape, or is an env or key file by name. Links are not followed; an unreadable or huge file counts as a hit. */
+export function holdsSecret(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === '.git' && e.isDirectory()) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (holdsSecret(p)) return true; continue; }
+    if (!e.isFile()) continue;
+    if (/^\.env(\..+)?$|\.(pem|p12|pfx|key)$/i.test(e.name) && !/\.(example|sample|template)$/i.test(e.name)) return true;
+    try { if (fs.statSync(p).size > 50 * 1024 * 1024 || SECRET.test(fs.readFileSync(p, 'latin1'))) return true; } catch { return true; }
+  }
+  return false;
+}
+
 /** Throws unless GitHub lets this worker's own key WRITE to worker-changes. A dry run: GitHub checks the right to push, nothing is sent. */
 export async function changesWritable({ home, run = tool }) {
   const dir = path.join(home, 'push-check');
@@ -91,8 +104,17 @@ export async function changesWritable({ home, run = tool }) {
   await run('git', [...changesGit(home), '-C', dir, 'push', '--dry-run', '--quiet', `git@github.com:${CHANGES}.git`, 'HEAD:refs/heads/push-check']);
 }
 
-/** A fresh copy of the project, with the task text where only this run can read it. Returns what publish() needs. */
-export async function prepare({ home, workDir, taskId, repo, details = '', machine = 'PC1', run = tool }) {
+/** No sign-in at all: only a public project can be cloned, whatever this account's git has stored. */
+const ANONYMOUS = ['-c', 'credential.helper=', '-c', 'credential.https://github.com.helper='];
+/** The sign-in of this one git command, through gh. No key in an argument, in the address or in the copy's .git\config (`git -c` is not saved). */
+const SIGNED_IN = [...ANONYMOUS, '-c', 'credential.https://github.com.helper=!gh auth git-credential'];
+
+/**
+ * A fresh copy of the project, with the task text where only this run can read it. Returns what publish() needs.
+ * privateOk (P0-1218): true only from the [DEV] caller, for a project in config.json "privateDev". A [DEV] run has no shell and no web. The [EXEC]
+ * sandbox has both, and exec-broker.js uses this function too, so it never passes privateOk: without it the clone is anonymous.
+ */
+export async function prepare({ home, workDir, taskId, repo, details = '', machine = 'PC1', run = tool, privateOk = false }) {
   if (!repoOk(repo) || !/^PC[12]$/.test(machine) || !/^\w{2,20}$/.test(taskId)) throw new Error('repo not allowed');
   const head = `${machine.toLowerCase()}/${taskId}`;
   const dir = path.join(workDir, 'dev', taskId);
@@ -102,10 +124,12 @@ export async function prepare({ home, workDir, taskId, repo, details = '', machi
   if (taken.trim()) throw new Error(ALREADY);
   for (const d of [dir, `${dir}-out`]) fs.rmSync(d, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(dir), { recursive: true });
-  await run('git', [...SAFE, 'clone', '--quiet', '--depth', '1', '--no-recurse-submodules', `https://github.com/mslugga35/${repo}.git`, dir]);
+  await run('git', [...SAFE, ...(privateOk === true ? SIGNED_IN : ANONYMOUS), 'clone', '--quiet', '--depth', '1', '--no-recurse-submodules', `https://github.com/mslugga35/${repo}.git`, dir]);
+  // A key that is committed in a private project would be read by the AI run: such a project is not worked on until it is cleaned.
+  if (privateOk === true && holdsSecret(dir)) { fs.rmSync(dir, { recursive: true, force: true }); throw new Error('a committed file looks like a secret'); }
   const base = (await run('git', [...SAFE, '-C', dir, 'rev-parse', 'HEAD'])).trim();
   fs.writeFileSync(path.join(dir, '.git', 'TASK.md'), String(details).slice(0, 20000));
-  return { home, dir, base, head, config: fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') };
+  return { home, dir, base, head, ...(privateOk === true ? { private: true } : {}), config: fs.readFileSync(path.join(dir, '.git', 'config'), 'utf8') };
 }
 
 const clean = (s, n) => String(s || '').replace(/[@<>`]/g, '').replace(/[^\x20-\x7E]/g, ' ').slice(0, n).trim();
