@@ -1,0 +1,38 @@
+{
+  "schema": "museops.policy/1",
+  "machine": "__MACHINE__",
+  "crosswalk": "museclaudepilot",
+  "approvers": [
+    { "identity": "PC1", "via": "^Claude Code PC1 session [0-9a-f]{8} \\(interactive\\)$" },
+    { "identity": "PC2", "via": "^Claude Code PC2 session [0-9a-f]{8} \\(interactive\\)$" },
+    { "identity": "Muse", "via": "^(Muse|lilSlug \\(Muse\\))$" },
+    { "identity": "Codex", "verdict_agent": "Codex" }
+  ],
+  "owner": { "via": ["crosswalk.to/me"], "proof": "tap", "keys": {} },
+  "required": {
+    "routine": { "agents": 2, "owner": 0 },
+    "privileged": { "agents": 2, "owner": 1 },
+    "credential": { "agents": 2, "owner": 1 },
+    "security-boundary": { "agents": 2, "owner": 1 },
+    "updater": { "agents": 2, "owner": 1 }
+  },
+  "max_approval_age_days": 14,
+  "allowed_repos": ["mslugga35/muse-claude-pilot"],
+  "trusted_interpreters": [],
+  "secrets": {},
+  "interpreters": {},
+  "sources": [
+    { "type": "dir", "path": "__DATA__\\jobs" },
+    { "type": "board", "prefix": "maint/__MACHINE__/" }
+  ],
+  "data_dir": "__DATA__\\state",
+  "runs_dir": "__DATA__\\runs",
+  "script_executor": "endpoint",
+  "verdict_dir": "__DATA__\\verdicts",
+  "secret_store": "__DATA__\\store\\broker",
+  "system_secret_store": "__DATA__\\secure\\store-system",
+  "job_secret_store": "__DATA__\\secure\\store-jobs",
+  "secret_store_type": "dpapi",
+  "privileged_adapter": "jea",
+  "report_results": false
+}
