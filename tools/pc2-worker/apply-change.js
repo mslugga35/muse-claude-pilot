@@ -14,15 +14,20 @@
 //     3. eligible() passes: read-only default token that cannot approve pull requests; no Actions secrets or environments; no webhooks; no
 //        self-hosted runners; no deployments; no vercel.json, netlify.toml, wrangler.toml, wrangler.jsonc or .vercel at the root; and on the
 //        default-branch HEAD no commit statuses and only github-actions check runs (host Git integrations such as Vercel, Cloudflare or Netlify
-//        build a preview of ANY pushed branch). A check that cannot run (403, odd answer) means NOT eligible and is tried again next run;
+//        build a preview of ANY pushed branch); and (U8-1 a) the default branch is covered by an ACTIVE ruleset with a pull_request rule
+//        and no bypass actors. A check that cannot run (403, odd answer) means NOT eligible and is tried again next run;
 //     4. its workflows (checked again in the copy) use only GitHub-hosted runners in plain `runs-on: <label>` form, no write rights, no
 //        pull_request_target / workflow_run, and no reusable workflow from another repository;
-//     5. a branch worker/<id> that already exists on the project has exactly the same tree as the change (else refused).
+//     5. a branch worker/<id> that already exists on the project has exactly the same tree as the change (else refused);
+//     6. (U8-1 b) the change touches no file of another CI system, git hook manager or host config (autoPathProblem), on top of
+//        forbiddenPath's .github/**, .husky, .git ...;
+//     7. (U8-1 c) the trial is running: at most 2 projects in the list and approvers.json "trialUntil" (ISO-8601 with a zone) not passed
+//        and at most 30 days ahead; otherwise the whole run refuses to start. The pull request text names the approving poster and time.
 //     A task may be applied again once (version 2, branch worker/<id>-v2) only if the new sha has its own APPROVE. Never more than 2 versions.
 //     Every refusal is printed (apply.log), none is silent.
 // approvers.json (next to the list, owner-only folder): { "allowedNumbers": ["<review worker or Muse poster number>", ...],
 //   "writerNumbers": { "pc1": "<number of the PC1 worker>", "pc2": "<number of the PC2 worker>" },
-//   "postsFile": "C:\\ProgramData\\MuseOps\\<PC>-apply\\board-posts.json", "maxAgeMinutes": 30 }.
+//   "postsFile": "C:\\ProgramData\\MuseOps\\<PC>-apply\\board-posts.json", "maxAgeMinutes": 30, "trialUntil": "<ISO-8601 with zone, <= 30 days ahead>" }.
 //   The board export is written by the broker (folder: broker write, owner read, Administrators/SYSTEM full, nobody else) as
 //   { "exportedAt": "<ISO-8601 with zone>", "posts": [ { "via_number": "...", "when": "<ISO-8601 with zone>", "text": "..." } ] }.
 //   THE EXPORT MUST INCLUDE two kinds of post: (1) every post from an allowed number whose text mentions APPROVE or REVISION REQUIRED, and
@@ -90,13 +95,14 @@ export function approvalFor(posts, { sha, taskId, allowedNumbers, writerNumbers,
   const times = mine.map((p) => isoMs(p.when ?? p.created_at));
   const ordered = times.every((t) => Number.isFinite(t));
   const seq = mine.map((p, i) => ({ p, i, t: times[i] })); if (ordered) seq.sort((x, y) => x.t - y.t || x.i - y.i);
-  let approved = false; let revised = false;
+  let approved = false; let revised = false; let by = null;
   for (const { p, t } of seq) {
     const text = textOf(p);
-    if (approve.test(text)) { if (Number.isFinite(t)) approved = true; } else { approved = false; revised = true; }
+    if (approve.test(text)) { if (Number.isFinite(t)) { approved = true; by = p; } } else { approved = false; revised = true; by = null; }
   }
   if (revised && !ordered) return { approved: false, reason: 'a REVISION REQUIRED is recorded and the post order is unknown' };
-  return approved ? { approved: true, reason: '' } : { approved: false, reason: revised ? 'revision required after the approval' : 'no recorded APPROVE for this exact sha' };
+  // U8-1: who approved and when goes into the pull request text, so the owner sees the approval the runner relied on.
+  return approved ? { approved: true, reason: '', approver: by.via_number.trim(), approvedAt: String(by.when ?? by.created_at) } : { approved: false, reason: revised ? 'revision required after the approval' : 'no recorded APPROVE for this exact sha' };
 }
 
 /**
@@ -171,6 +177,20 @@ export async function eligible(repo, run = tool) {
     if (tree.tree.some((e) => typeof e?.path !== 'string')) throw new Problem('cannot check root files: unexpected answer');
     const host = tree.tree.find((e) => /^(vercel\.json|netlify\.toml|wrangler\.toml|wrangler\.jsonc|\.vercel)$/i.test(e.path));
     if (host) return `has ${host.path} (a host integration)`;
+    // U8-1 (a): the default branch must be guarded by an ACTIVE ruleset that requires a pull request and that nobody may bypass. The token
+    // acts as the owner, so a bypass entry for the owner or an admin role would let it push the default branch after all.
+    const rules = await get(`rules/branches/${ref}`);
+    if (!Array.isArray(rules) || rules.some((r) => typeof r?.type !== 'string')) throw new Problem('cannot check branch rules: unexpected answer');
+    const prRules = rules.filter((r) => r.type === 'pull_request');
+    if (!prRules.length) return 'default branch has no active ruleset that requires a pull request';
+    let strict = false;
+    for (const id of [...new Set(prRules.map((r) => r.ruleset_id))]) {
+      if (!Number.isInteger(id) || id <= 0) throw new Problem('cannot check branch rules: unexpected answer');
+      const rs = await get(`rulesets/${id}`);
+      if (!Array.isArray(rs.bypass_actors) || rs.enforcement !== 'active') throw new Problem('cannot check ruleset bypass: unexpected answer');
+      if (!rs.bypass_actors.length) strict = true;
+    }
+    if (!strict) return 'the ruleset that requires a pull request can be bypassed';
     const st = await get(`commits/${ref}/status?per_page=100`);
     if (!Array.isArray(st.statuses)) throw new Problem('cannot check commit statuses: unexpected answer');
     if (st.statuses.length || (Number.isInteger(st.total_count) && st.total_count)) return 'has commit status contexts (an outside integration)';
@@ -209,6 +229,40 @@ export function workflowProblem(text) {
   return '';
 }
 
+/**
+ * U8-1 (b): files an automatic change may never touch, on top of forbiddenPath (which already covers .github/**, .husky, .git, .claude,
+ * .gitattributes, .npmrc, .env ...): other CI systems, git hook managers and hosting configs, anywhere in the tree. '' = fine, else the path.
+ */
+const AUTO_DENY_DIR = /^(\.githooks|\.circleci|\.buildkite|\.gitlab|\.azure-pipelines|\.woodpecker|\.drone|\.vercel|\.netlify|\.wrangler)$/;
+const AUTO_DENY_FILE = /^(\.gitlab-ci\.ya?ml|azure-pipelines\.ya?ml|bitbucket-pipelines\.ya?ml|jenkinsfile|\.travis\.ya?ml|appveyor\.ya?ml|cloudbuild\.ya?ml|\.drone\.ya?ml|\.woodpecker\.ya?ml|\.pre-commit-config\.ya?ml|\.pre-commit-hooks\.ya?ml|\.?lefthook(-local)?\.(ya?ml|json|toml)|\.huskyrc(\..+)?|\.lintstagedrc(\..+)?|lint-staged\.config\..+|\.simple-git-hooks(\..+)?|simple-git-hooks\..+|vercel\.json|netlify\.toml|wrangler\.(toml|json|jsonc)|render\.ya?ml|railway\.(json|toml)|fly\.toml|app\.ya?ml|procfile)$/;
+export function autoPathProblem(files) {
+  for (const f of files) {
+    const parts = String(f).replace(/\\/g, '/').toLowerCase().split('/').map((p) => p.replace(/[ .]+$/, '')); // as forbiddenPath: Windows drops trailing dots/spaces
+    if (parts.slice(0, -1).some((p) => AUTO_DENY_DIR.test(p)) || AUTO_DENY_DIR.test(parts[parts.length - 1]) || AUTO_DENY_FILE.test(parts[parts.length - 1])) return String(f);
+  }
+  return '';
+}
+
+/**
+ * U8-1 (c): the trial's limits, checked before every pass. At most 2 projects in the list, and approvers.json must carry trialUntil
+ * (ISO-8601 with a zone) that has not passed and is at most 30 days ahead, so the trial ends by itself unless the owner renews it.
+ */
+export const TRIAL_MAX_REPOS = 2; export const TRIAL_MAX_DAYS = 30;
+export function trialProblem({ list, trialUntil, now = Date.now() } = {}) {
+  if (!Array.isArray(list) || list.length > TRIAL_MAX_REPOS) return `the automatic list has more than ${TRIAL_MAX_REPOS} projects`;
+  const end = isoMs(trialUntil);
+  if (!Number.isFinite(end)) return 'trialUntil is missing or not ISO-8601 with a zone';
+  if (end <= now) return `the trial ended (${trialUntil})`;
+  if (end - now > TRIAL_MAX_DAYS * 86400000) return `trialUntil is more than ${TRIAL_MAX_DAYS} days ahead`;
+  return '';
+}
+
+/** The pull request's approval sentence: the board poster number and time of the APPROVE the runner relied on (numbers and ISO times only). */
+export function approvalLine(approval, sha, taskId) {
+  if (!approval?.approved || !/^\d{1,20}$/.test(String(approval.approver)) || !Number.isFinite(isoMs(approval.approvedAt))) return '';
+  return ` Approved on the board by poster ${approval.approver} at ${approval.approvedAt} ("Position APPROVE ${sha} ${taskId}").`;
+}
+
 /** Writes the state in one step (tmp + rename), so a stopped run never leaves half a file. */
 function writeAtomic(file, text) { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file); }
 /** One pass at a time: a lock file made with 'wx'. A lock older than 30 minutes is a dead run's and is taken over. */
@@ -225,8 +279,8 @@ function takeLock(file) {
 }
 
 /** One pass over the saved changes. Each saved version is handled once; a check that could not run is tried again next time. */
-export async function applyAll({ list, stateFile, run = tool, log = console.log, readPosts, allowedNumbers = [], writerNumbers = {} }) {
-  const bad = approversProblem({ allowedNumbers, writerNumbers });
+export async function applyAll({ list, stateFile, run = tool, log = console.log, readPosts, allowedNumbers = [], writerNumbers = {}, trialUntil, now = Date.now() }) {
+  const bad = approversProblem({ allowedNumbers, writerNumbers }) || trialProblem({ list, trialUntil, now });
   if (bad) { log(`refused to run: ${bad}`); return; }
   const release = takeLock(`${stateFile}.lock`);
   if (!release) { log('another pass is running, nothing done'); return; }
@@ -271,7 +325,7 @@ async function pass({ list, stateFile, run, log, readPosts, allowedNumbers, writ
       const version = applied + 1; const branch = version > 1 ? `worker/${taskId}-v${version}` : `worker/${taskId}`;
       if (why) result = `needs owner apply: ${why}`;
       else if (JSON.parse(await run('gh', ['pr', 'list', '-R', `mslugga35/${repo}`, '--head', branch, '--state', 'all', '--json', 'number'])).length) result = 'already has a pull request';
-      else { result = (await applyChange({ repo, sha, taskId, push: true, auto: true, run, version })).pr; pr = true; }
+      else { result = (await applyChange({ repo, sha, taskId, push: true, auto: true, run, version, approval: ap })).pr; pr = true; }
     } catch (e) {
       if (!/^(refused|not exactly)/.test(e.message)) { log(`${taskId} try again later: ${e.message}`); continue; }
       result = e.message;
@@ -280,18 +334,18 @@ async function pass({ list, stateFile, run, log, readPosts, allowedNumbers, writ
   }
 }
 
-export async function applyChange({ repo, sha, taskId, push = false, auto = false, run = tool, version = 1 }) {
+export async function applyChange({ repo, sha, taskId, push = false, auto = false, run = tool, version = 1, approval = null }) {
   if (!repoOk(repo) || !/^[0-9a-f]{40}$/.test(sha || '') || !/^[a-z0-9]{6}$/.test(taskId || '')) throw new Error('usage: apply-change.js <repo> <full 40-character sha> <task id> [--push]');
   const patch = await run('gh', ['api', '--method', 'GET', '-H', 'Accept: application/vnd.github.raw+json', `repos/${CHANGES}/contents/${repo}.patch?ref=${sha}`]);
   if ((patch.match(/^From /gm) || []).length !== 1 || !patch.includes(`(${taskId})`)) throw new Error('not exactly one change for this task');
   const top = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-change-')); const dir = path.join(top, 'copy'); const file = path.join(top, 'change.patch');
   fs.writeFileSync(file, patch);
   try {
-    return await applyIn({ repo, sha, taskId, push, auto, run, dir, file, version });
+    return await applyIn({ repo, sha, taskId, push, auto, run, dir, file, version, approval });
   } finally { if (push) fs.rmSync(top, { recursive: true, force: true, maxRetries: 3 }); }
 }
 
-async function applyIn({ repo, sha, taskId, push, auto, run, dir, file, version }) {
+async function applyIn({ repo, sha, taskId, push, auto, run, dir, file, version, approval }) {
   const url = `https://github.com/mslugga35/${repo}.git`;
   // Line endings stay exactly as committed, so the patch fits and nothing else changes.
   // Sign-in only through gh, so with GH_TOKEN set git can never fall back to the owner's own stored login.
@@ -310,6 +364,10 @@ async function applyIn({ repo, sha, taskId, push, auto, run, dir, file, version 
   try { await git('apply', '--index', '--whitespace=nowarn', file); } catch { throw new Error('refused: the patch does not fit the project'); }
   const bad = await changeProblem(git);
   if (bad) throw new Error(`refused: ${bad}`);
+  if (auto) {
+    const deny = autoPathProblem((await git('diff', '--cached', '--name-only', '-z', '--no-renames')).split('\0').filter(Boolean));
+    if (deny) throw new Error(`refused: needs owner apply, ${deny} is a CI, git hook or hosting file`);
+  }
   await git(...AUTHOR, 'commit', '--quiet', '--no-verify', '-m', `Worker change ${taskId}`);
   const files = (await git('show', '--stat', '--format=', 'HEAD')).trim();
   if (!push) return { dir, files };
@@ -321,7 +379,7 @@ async function applyIn({ repo, sha, taskId, push, auto, run, dir, file, version 
     if (!theirs || theirs !== (await git('rev-parse', 'HEAD^{tree}')).trim()) throw new Error(`refused: branch ${branch} already exists on the project with different content`);
   } else await git('push', '--quiet', url, `HEAD:refs/heads/${branch}`);
   const pr = (await run('gh', ['pr', 'create', '--draft', '-R', `mslugga35/${repo}`, '--head', branch, '--base', base, '--title', `Worker change ${taskId}${version > 1 ? ` (version ${version})` : ''}`,
-    '--body', `Written by an automated worker for board task ${taskId}, from ${CHANGES}@${sha}. Merge only after an independent review and passing checks.`])).trim();
+    '--body', `Written by an automated worker for board task ${taskId}, from ${CHANGES}@${sha}.${approvalLine(approval, sha, taskId)} Merge only after an independent review and passing checks.`])).trim();
   return { dir, files, pr };
 }
 
@@ -333,6 +391,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const dir = path.dirname(sha);
     const cfg = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'approvers.json'), 'utf8')); } catch { return {}; } })();
     const readPosts = async () => loadExport(String(cfg.postsFile || ''), { copyTo: path.join(dir, 'board-posts.copy.json'), maxAgeMinutes: Number(cfg.maxAgeMinutes) || 30 });
-    applyAll({ list: JSON.parse(fs.readFileSync(sha, 'utf8')), stateFile: `${sha}.state`, readPosts, allowedNumbers: cfg.allowedNumbers || [], writerNumbers: cfg.writerNumbers || {} }).catch((e) => { console.error(e.message); process.exitCode = 1; });
+    applyAll({ list: JSON.parse(fs.readFileSync(sha, 'utf8')), stateFile: `${sha}.state`, readPosts, allowedNumbers: cfg.allowedNumbers || [], writerNumbers: cfg.writerNumbers || {}, trialUntil: cfg.trialUntil }).catch((e) => { console.error(e.message); process.exitCode = 1; });
   } else applyChange({ repo, sha, taskId, push: flag === '--push' }).then((r) => console.log(`${r.files}\n${r.pr || `Checked, nothing pushed. Copy: ${r.dir}`}`), (e) => { console.error(e.message); process.exitCode = 1; });
 }
