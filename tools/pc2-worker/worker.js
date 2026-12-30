@@ -204,7 +204,9 @@ export async function readMoreTasks(cw, open) {
   for (let page = 0; page < MAX_TASK_PAGES; page += 1) {
     let out;
     try { out = await cw.taskPage(POLLER.crosswalk, cursor); } catch { return open; }
-    if (!out || !Array.isArray(out.open)) return open;
+    // The board leaves out an empty list: a later page may hold only for_you or waiting (2026-12-30: the whole queue looked empty)
+    const lists = ['for_you', 'open', 'waiting'].map((k) => out?.[k]).filter((v) => v !== undefined);
+    if (!lists.length || !lists.every(Array.isArray)) return open;
     for (const t of boardOpenRows(out)) if (!seen.has(t.id)) { seen.add(t.id); open.push(t); }
     if (out.next_cursor === undefined || out.next_cursor === null) { delete open.truncated; return open; }
     cursor = String(out.next_cursor);
