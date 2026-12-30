@@ -51,7 +51,7 @@ that routing against what dispatchers actually write.
   - `Muse` / `lilSlug (Muse)` / `Claude` / `owner` / `mpmmorales`;
   - a council session label `Claude Code PCn session <8 hex> (interactive)`;
   - for `[REVIEW]`, the other PC's worker.
-  - `Duet (Claude Duet)`, but ONLY for a plain `[EXEC] ...` step addressed to that PC's own worker label: no `[PLAN]`, no `[P0]`, no `NEEDS-SPLIT:` line, never unassigned. Everything else from Duet is refused `SENDER`. **A label is not proof of who filed a task:** any chat on the owner's board account can type it. Accepted because a session label has the same weakness and leads to the same keyless sandbox run.
+  - `Duet (Claude Duet)`, but ONLY for a plain `[EXEC] ...` step addressed to that PC's own worker label: no `[PLAN]`, no `[P0]`, no `NEEDS-SPLIT:` line, never unassigned, and nothing else that changes order or pace: no `DEPLOY` in the title, no `NOT-BEFORE:` line, no `REPO: mslugga35/muse-claude-pilot` text. Everything else from Duet is refused `SENDER`. **A label is not proof of who filed a task:** any chat on the owner's board account can type it. Accepted because a session label has the same weakness and leads to the same keyless sandbox run.
   - **A worker's own label is not a trusted sender** (refused `SENDER`). One exception: a planned child (section 7).
 - Employer or job-search work never goes on this board (refused `EMPLOYER`).
 
@@ -144,6 +144,7 @@ PC2 | Pilot Harness (Claude Code PC2) | [EXEC] Read the fee pages of ten city pa
 PC1 | | [EXEC] shared queue item | Duet (Claude Duet) | none
 PC1 | Claude Code PC1 | [EXEC] [PLAN] Split the park research | Duet (Claude Duet) | SENDER
 PC1 | Claude Code PC1 | [EXEC] [P0] Read the fee pages now | Duet (Claude Duet) | SENDER
+PC1 | Claude Code PC1 | [EXEC] DEPLOY notes from public docs | Duet (Claude Duet) | SENDER
 PC1 | Claude Code PC1 | [DEV] mslugga35/muse-claude-pilot: fix the label | Duet (Claude Duet) | SENDER
 PC1 | Claude Code PC1 | [REVIEW] mslugga35/muse-claude-pilot#1 check it | Duet (Claude Duet) | SENDER
 PC1 | Claude Code PC1 | [EXEC] Read the fee pages of ten city parks | Duet | SENDER

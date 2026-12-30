@@ -84,11 +84,13 @@ test('Duet files plain [EXEC] steps for one named PC, and nothing else (design m
     const step = { id: 'ab1234', status: 'open', by: 'you', via: 'Duet (Claude Duet)', for: label[pc], title: '[EXEC] Read ten fee pages', details: 'Acceptance: ten rows', created_at: '2026-12-29T10:00:00Z' };
     const taken = (change) => harnessTasks([{ ...step, ...change }], CFG[pc]).length;
     assert.equal(taken({}), 1, `${pc}: a plain step runs`);
+    assert.equal(taken({ title: '[EXEC] How cities deploy dump stations' }), 1, 'the ordinary word deploy is fine');
     assert.equal(taken({ details: 'Step 1 of 12 of: Fee pages\n\nAcceptance: ten rows' }), 1, 'the line the board adds to a chain step does not matter');
     const no = {
       'another account': { by: 'someone' }, 'another spelling of the account': { by: 'You' }, 'no account': { by: undefined },
       'Duet alone': { via: 'Duet' }, 'a check-in routine': { via: 'Duet check-in (Claude routine)' }, 'Claude Duet': { via: 'Claude Duet' }, 'more text in the label': { via: 'Duet (Claude Duet) x' },
       'a plan': { title: '[EXEC] [PLAN] split this' }, 'a plan, lower case': { title: '[EXEC] read [plan] pages' }, urgent: { title: '[EXEC] [P0] now' },
+      'the word DEPLOY': { title: '[EXEC] DEPLOY notes' }, 'a past NOT-BEFORE': { details: 'work\nNOT-BEFORE: 2026-12-01T10:00:00-05:00' }, 'NOT-BEFORE, indented and lower case': { details: '  not-before: 2027-01-01T10:00:00-05:00' }, 'the priority repository': { details: 'REPO: mslugga35/muse-claude-pilot' },
       'no kind tag': { title: 'Read ten fee pages' }, 'a tag in the middle': { title: 'x [EXEC] read' }, 'a lower case tag': { title: '[exec] read' }, 'no title': { title: undefined },
       'a split line': { details: 'work\nNEEDS-SPLIT: ten parts' }, unassigned: { for: undefined }, 'an empty assignee': { for: ' ' }, 'the other PC': { for: label[other] }, 'the exec name': { for: `Exec Worker ${pc}` },
     };

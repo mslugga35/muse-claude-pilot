@@ -339,17 +339,19 @@ export function isSessionTask(t) {
 }
 /**
  * A plain [EXEC] step filed by Duet (step 4 of the refill plan; design m00qvs, security review piqscu, 2026-12-29). All must hold: the owner's
- * account (by is exactly "you"); the label exactly "Duet (Claude Duet)"; a title that starts "[EXEC] " and holds no [PLAN] and no [P0]; no
- * NEEDS-SPLIT line; and THIS PC's own worker label as the assignee (never unassigned).
+ * account (by is exactly "you"); the label exactly "Duet (Claude Duet)"; a title that starts "[EXEC] " and holds no [PLAN] and no [P0]; nothing
+ * else that jumps the queue or the pace (JUMPS_QUEUE; review hrian8); no NEEDS-SPLIT line; and THIS PC's own worker label as the assignee (never unassigned).
  * A LABEL IS NOT PROOF OF WHO FILED THIS: any chat on the owner's board account can type it. Accepted because a session label has the same
  * weakness and leads to the same keyless sandbox run. That is also why Duet is NOT in trustedVia: it must never reach a review, a [DEV]
  * patch, a plan or an automatic split. Used by execTasks and refusalReason only.
  */
 export const DUET_VIA = 'duet (claude duet)';
+// Words that change order or pace in decideCore (lane, dueCheckpoint): refused from Duet for the same reason as [P0]. A new such word belongs here too.
+const JUMPS_QUEUE = (t) => /\bDEPLOY\b/.test(t.title) || /REPO:\s*mslugga35\/muse-claude-pilot/.test(String(t.details || '')) || /^[ \t]*NOT-BEFORE:/im.test(String(t.details || ''));
 export function isDuetStep(t, cfg = WORKER_DEFAULTS) {
   if (!t || t.by !== 'you' || String(t.via || '').trim().toLowerCase() !== DUET_VIA) return false;
   if (typeof t.title !== 'string' || !t.title.startsWith('[EXEC] ') || /\[(PLAN|P0)\]/i.test(t.title)) return false;
-  if (SPLIT_MARKER.test(String(t.details || ''))) return false;
+  if (SPLIT_MARKER.test(String(t.details || '')) || JUMPS_QUEUE(t)) return false;
   return typeof t.for === 'string' && t.for.trim().toLowerCase() === WORKER_VIA[cfg.machine];
 }
 /**
