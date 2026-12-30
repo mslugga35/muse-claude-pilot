@@ -51,7 +51,8 @@ that routing against what dispatchers actually write.
   - `Muse` / `lilSlug (Muse)` / `Claude` / `owner` / `mpmmorales`;
   - a council session label `Claude Code PCn session <8 hex> (interactive)`;
   - for `[REVIEW]`, the other PC's worker.
-  - **Duet and a worker's own label are not trusted senders** (refused `SENDER`). One exception: a planned child (section 7).
+  - `Duet (Claude Duet)`, but ONLY for a plain `[EXEC] ...` step addressed to that PC's own worker label: no `[PLAN]`, no `[P0]`, no `NEEDS-SPLIT:` line, never unassigned. Everything else from Duet is refused `SENDER`. **A label is not proof of who filed a task:** any chat on the owner's board account can type it. Accepted because a session label has the same weakness and leads to the same keyless sandbox run.
+  - **A worker's own label is not a trusted sender** (refused `SENDER`). One exception: a planned child (section 7).
 - Employer or job-search work never goes on this board (refused `EMPLOYER`).
 
 ## 4. Eligible = the worker's own verdict
@@ -82,7 +83,7 @@ A task that was claimed and failed is blocked with a `needs:` note on the task i
 Before creating:
 1. Pick the class from section 3 by what the work NEEDS: access, credentials, LAN, production. Not by what it is about. Work that is already delivered goes to `[REVIEW]` or gets closed, never re-run.
 2. Write the title in the exact shape of section 2 and the `for` exactly as in section 1. Never `Exec Worker PCn`.
-3. Create it under a trusted label (Muse or a council session), never Duet's.
+3. Create it under a trusted label (Muse or a council session). Duet may file only plain `[EXEC]` steps, addressed to one PC's worker (section 3).
 4. Check it against the examples at the end of this file: same shape, same verdict. A new shape is added there first (CI-tested) before it is used.
    With a shell: `node tools/pc2-worker/task-check.js draft.json` gives the verdict of the real selection code plus warnings (hints from the wording; it does not judge a `NEEDS-SPLIT:` parent). It knows the private repositories only on a PC with a worker installed. Without one, read the draft for the wordings that stopped every task of the night of 2026-12-21:
    - `[EXEC]` and `[DEV]`: never "claim this task", "post a result" or "mark this task done". The worker does all three; a run that is asked to and cannot ends BLOCKED although its work is finished.
@@ -138,7 +139,15 @@ PC1 | Claude Code PC1 | [EXEC] [P0] Diagnose the overnight failure from public d
 PC1 | Exec Worker PC1 | [EXEC] anything | Muse | EXEC_ROUTE
 PC2 | Exec Worker PC2 | [EXEC] anything | Muse | EXEC_ROUTE
 PC1 | Claude Code PC1 | Comprehensive inventory, no kind tag | Muse | NEEDS_EXEC
-PC1 | Claude Code PC1 | [EXEC] Investigate council-executor | Duet (Claude Duet) | SENDER
+PC1 | Claude Code PC1 | [EXEC] Read the fee pages of ten city parks | Duet (Claude Duet) | exec
+PC2 | Pilot Harness (Claude Code PC2) | [EXEC] Read the fee pages of ten city parks | Duet (Claude Duet) | exec
+PC1 | | [EXEC] shared queue item | Duet (Claude Duet) | none
+PC1 | Claude Code PC1 | [EXEC] [PLAN] Split the park research | Duet (Claude Duet) | SENDER
+PC1 | Claude Code PC1 | [EXEC] [P0] Read the fee pages now | Duet (Claude Duet) | SENDER
+PC1 | Claude Code PC1 | [DEV] mslugga35/muse-claude-pilot: fix the label | Duet (Claude Duet) | SENDER
+PC1 | Claude Code PC1 | [REVIEW] mslugga35/muse-claude-pilot#1 check it | Duet (Claude Duet) | SENDER
+PC1 | Claude Code PC1 | [EXEC] Read the fee pages of ten city parks | Duet | SENDER
+PC1 | Claude Code PC1 | [EXEC] update the sharepoint list | Duet (Claude Duet) | EMPLOYER
 PC1 | Claude Code PC1 | [EXEC] INTERACTIVE SESSION ONLY: needs the owner's profile | Muse | INTERACTIVE_ONLY
 PC1 | Claude Code PC1 | [DEV] mslugga35/muse-claude-pilot: fix the label | Muse | dev
 PC2 | Pilot Harness (Claude Code PC2) | [DEV] mslugga35/muse-claude-pilot: fix the label | Muse | dev

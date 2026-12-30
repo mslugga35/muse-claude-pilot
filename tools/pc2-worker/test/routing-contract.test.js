@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, execTasks, refusedTasks, isExecTask } from '../lib.js';
+import { MACHINE_PROFILES, WORKER_DEFAULTS as D, harnessTasks, execTasks, refusedTasks, isExecTask, reviewTasks, splitCandidate, isDuetStep } from '../lib.js';
 import { taskScope } from '../isolation.js';
 
 const DOC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'docs', 'architecture', 'ROUTING-CONTRACT.md');
@@ -75,4 +75,36 @@ test('with a separate exec key (not installed today), the exec name is the route
     assert.equal(execTasks([row(pc === 'PC1' ? 'Claude Code PC1' : 'Pilot Harness (Claude Code PC2)')], cfg).length, 0, pc);
     assert.equal(refusedTasks([row(pc === 'PC1' ? 'Claude Code PC1' : 'Pilot Harness (Claude Code PC2)')], cfg)[0].why, 'EXEC_ROUTE');
   }
+});
+
+test('Duet files plain [EXEC] steps for one named PC, and nothing else (design m00qvs)', () => {
+  const label = { PC1: 'Claude Code PC1', PC2: 'Pilot Harness (Claude Code PC2)' };
+  for (const pc of ['PC1', 'PC2']) {
+    const other = pc === 'PC1' ? 'PC2' : 'PC1';
+    const step = { id: 'ab1234', status: 'open', by: 'you', via: 'Duet (Claude Duet)', for: label[pc], title: '[EXEC] Read ten fee pages', details: 'Acceptance: ten rows', created_at: '2026-12-29T10:00:00Z' };
+    const taken = (change) => harnessTasks([{ ...step, ...change }], CFG[pc]).length;
+    assert.equal(taken({}), 1, `${pc}: a plain step runs`);
+    assert.equal(taken({ details: 'Step 1 of 12 of: Fee pages\n\nAcceptance: ten rows' }), 1, 'the line the board adds to a chain step does not matter');
+    const no = {
+      'another account': { by: 'someone' }, 'another spelling of the account': { by: 'You' }, 'no account': { by: undefined },
+      'Duet alone': { via: 'Duet' }, 'a check-in routine': { via: 'Duet check-in (Claude routine)' }, 'Claude Duet': { via: 'Claude Duet' }, 'more text in the label': { via: 'Duet (Claude Duet) x' },
+      'a plan': { title: '[EXEC] [PLAN] split this' }, 'a plan, lower case': { title: '[EXEC] read [plan] pages' }, urgent: { title: '[EXEC] [P0] now' },
+      'no kind tag': { title: 'Read ten fee pages' }, 'a tag in the middle': { title: 'x [EXEC] read' }, 'a lower case tag': { title: '[exec] read' }, 'no title': { title: undefined },
+      'a split line': { details: 'work\nNEEDS-SPLIT: ten parts' }, unassigned: { for: undefined }, 'an empty assignee': { for: ' ' }, 'the other PC': { for: label[other] }, 'the exec name': { for: `Exec Worker ${pc}` },
+    };
+    for (const [why, change] of Object.entries(no)) {
+      assert.equal(isDuetStep({ ...step, ...change }, CFG[pc]), false, `${pc}: ${why}`);
+      assert.equal(taken(change), 0, `${pc}: not taken: ${why}`);
+    }
+    for (const title of ['[REVIEW] mslugga35/muse-claude-pilot#1 check it', '[DEV] mslugga35/muse-claude-pilot: fix it']) {
+      assert.equal(reviewTasks([{ ...step, title }], CFG[pc]).length, 0, title);
+      assert.equal(refusedTasks([{ ...step, title }], CFG[pc])[0].why, 'SENDER');
+    }
+    assert.equal(reviewTasks([step], CFG[pc]).length, 0, 'the review role never takes a Duet step');
+    assert.equal(splitCandidate({ ...step, details: 'NEEDS-SPLIT: ten parts' }, CFG[pc]), false, 'a Duet task is never split');
+    assert.equal(taken({ title: '[EXEC] update the sharepoint list' }), 0, 'employer isolation still applies');
+    assert.equal(taken({ title: '[EXEC] INTERACTIVE SESSION ONLY: x' }), 0, 'the interactive marker still applies');
+    assert.equal(refusedTasks([{ ...step, title: '[EXEC] INTERACTIVE SESSION ONLY: x' }], CFG[pc])[0].why, 'INTERACTIVE_ONLY', 'the refusal names the real reason, not SENDER');
+  }
+  assert.ok(!D.trustedVia.some((v) => /duet/.test(v)), 'Duet is not a trusted label');
 });
