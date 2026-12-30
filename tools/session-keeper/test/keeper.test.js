@@ -13,15 +13,17 @@ const list = (...ids) => ({ status: 0, stdout: JSON.stringify(ids.map((sessionId
 const YES = { status: 0, stdout: `backgrounded · ${ID.slice(0, 8)} · My session\n` }
 
 /** A pretend claude program. `up` says whether the session runs; `answer` is what a resume prints. */
-function setup(t, { up = false, answer = YES, comesBack = true } = {}) {
+function setup(t, { up = false, answer = YES, comesBack = true, starts = null, breaks = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keeper-'))
   t.after(() => fs.rmSync(dir, { recursive: true }))
   const w = { dir, up, answer, listing: null, resumes: [], state: path.join(dir, 'state.json') }
   w.config = { sessionId: ID, dir, claude: path.join(dir, 'claude'), cwd: dir, prompt: 'Read the handoff file and carry on.' }
   w.run = (args) => {
-    if (args[0] === 'agents') { assert.deepEqual(args, ['agents', '--json']); return w.listing ?? list(OTHER, ...(w.up ? [ID] : [])) }
+    if (args[0] === 'agents') { assert.deepEqual(args, ['agents', '--json']); return w.listing ?? list(OTHER, ...(w.up ? [ID] : []), ...(w.copies ?? [])) }
     w.resumes.push({ args, at: w.now, saved: JSON.parse(fs.readFileSync(w.state, 'utf8')).attempts })
     if (comesBack) w.up = true
+    if (starts) w.copies = [starts]
+    if (breaks) w.listing = { status: 1, stdout: '' }
     return w.answer
   }
   w.at = (minutes) => { w.now = T0 + minutes * MIN; return check(w.config, { run: w.run, now: w.now })[0] }
@@ -70,7 +72,7 @@ test('two checks at almost the same moment count as one', (t) => {
 })
 
 test('gone for 24 hours: four commands, at least an hour apart; a fifth only after a day', (t) => {
-  const w = setup(t, { comesBack: false })
+  const w = setup(t, { answer: { status: 1, stdout: '' }, comesBack: false })
   for (let m = 0; m < 24 * 60; m += 15) w.at(m)
   assert.equal(w.resumes.length, 4)
   w.resumes.slice(1).forEach((r, i) => assert.ok(r.at - w.resumes[i].at >= HOUR))
@@ -113,23 +115,44 @@ test('a damaged state file stops the run and stays as it is', (t) => {
   }
 })
 
-test('a copy, a refusal and a session that does not come back are reported and count for the hour', (t) => {
-  for (const [answer, comesBack, result] of [
-    [{ status: 0, stdout: `backgrounded · ${OTHER.slice(0, 8)}\n` }, false, 'copy'],
-    [{ status: 1, stdout: '' }, false, 'failed'],
-    [{ status: 0, stdout: 'something new' }, true, 'failed'],
-    [YES, false, 'failed'],
+test('it may have started a second session: paused until a person looks, so never a second command', (t) => {
+  const copy = OTHER.replace('9999', '8888')
+  for (const [name, answer, opts] of [
+    ['a copy in the words of today', { status: 0, stdout: `backgrounded · ${copy.slice(0, 8)}\n` }, { starts: copy }],
+    ['a copy in other words', { status: 0, stdout: `Started session ${copy}` }, { starts: copy }],
+    ['a copy in color', { status: 0, stdout: `backgrounded · \u001b[36m${copy.slice(0, 8)}\u001b[0m` }, { starts: copy }],
+    ['a copy and an error', { status: 1, stdout: '' }, { starts: copy }],
+    ['a copy next to the session itself', { status: 0, stdout: `backgrounded · ${copy.slice(0, 8)}\n` }, { starts: copy, comesBack: true }],
+    ['said yes, but it is not there', YES, {}],
+    ['the list can not be read afterwards', { status: 1, stdout: '' }, { breaks: true }],
   ]) {
-    const w = setup(t, { answer, comesBack })
-    w.at(0); assert.equal(w.at(15), result); w.up = false
-    const later = [30, 45, 60].map(w.at)
-    if (result === 'copy') assert.deepEqual(later, ['paused', 'paused', 'paused'])
-    assert.equal(w.resumes.length, 1)
+    const w = setup(t, { answer, comesBack: false, ...opts })
+    w.at(0)
+    assert.equal(w.at(15), 'look', name)
+    for (let m = 30; m < 24 * 60; m += 15) assert.equal(w.at(m), 'look', name)
+    assert.equal(w.resumes.length, 1, name)
   }
 })
 
+test('a clear refusal is reported and tried again after an hour', (t) => {
+  const w = setup(t, { answer: { status: 1, stdout: '' }, comesBack: false })
+  assert.deepEqual([0, 15, 30, 45, 60, 75].map(w.at), ['gone', 'failed', 'limit', 'limit', 'limit', 'failed'])
+  assert.equal(w.resumes.length, 2)
+})
+
+test('it came back: other words or a slow start do not matter', (t) => {
+  const w = setup(t, { answer: { status: 0, stdout: 'Welcome back!' } })
+  assert.deepEqual([0, 15, 30].map(w.at), ['gone', 'resumed', 'running'])
+  const slow = setup(t, { comesBack: false })
+  slow.at(0)
+  let waits = 0
+  const [result] = check(slow.config, { run: slow.run, now: T0 + 15 * MIN, wait: () => { if (++waits === 3) slow.up = true } })
+  assert.equal(result, 'resumed')
+  assert.equal(waits, 3)
+})
+
 test('a clock set back does not forget an attempt', (t) => {
-  const w = setup(t, { comesBack: false })
+  const w = setup(t, { answer: { status: 1, stdout: '' }, comesBack: false })
   w.at(0); w.at(15)
   for (const m of [-600, -585, -570]) assert.notEqual(w.at(m), 'resumed')
   assert.equal(w.resumes.length, 1)

@@ -12,7 +12,8 @@ One run is one check: `node keeper.js <config.json>`, started every 10 to 15 min
 | List can't be read, or looks different than expected | Nothing |
 | State file damaged, or can't be saved | Nothing; it stops with an error |
 | Already tried within the hour, or 4 times in 24 hours | Nothing |
-| A copy was started instead | It writes the file `PAUSE` and does nothing more until a person deletes it |
+| Resumed, but the session is not in the list, or a new one is | It writes the file `PAUSE` and says `look` at every check until a person deletes it |
+| The resume command failed and started nothing | Reported; tried again after an hour |
 
 It never stops a process, changes a permission or passes an option.
 
