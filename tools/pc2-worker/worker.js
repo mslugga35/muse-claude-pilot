@@ -204,7 +204,9 @@ export async function readMoreTasks(cw, open) {
   for (let page = 0; page < MAX_TASK_PAGES; page += 1) {
     let out;
     try { out = await cw.taskPage(POLLER.crosswalk, cursor); } catch { return open; }
-    if (!out || !Array.isArray(out.open)) return open;
+    // The board leaves out an empty list: a later page may hold only for_you or waiting (2026-12-30: the whole queue looked empty)
+    const lists = ['for_you', 'open', 'waiting'].map((k) => out?.[k]).filter((v) => v !== undefined);
+    if (!lists.length || !lists.every(Array.isArray)) return open;
     for (const t of boardOpenRows(out)) if (!seen.has(t.id)) { seen.add(t.id); open.push(t); }
     if (out.next_cursor === undefined || out.next_cursor === null) { delete open.truncated; return open; }
     cursor = String(out.next_cursor);
@@ -841,7 +843,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff). A limited exec run is taken back the same way.
     if ((res.outcome === 'EXEC_BUSY' || res.outcome === 'EXEC_LIMITED') && last && last.taskId === d.taskId) s2.runs.pop();
     if (isExec && res.outbox && !res.outboxWritten) log(home, 'EXEC_UNDELIVERED', { taskId: d.taskId, status: res.outbox, note: 'result published but its board entry could not be written; the task is held, never re-run' });
-    // Weekly utilization before/after this one run (same window only): feeds the pace governor's per-run cost estimate.
+    // Weekly utilization before/after this one run (same window only): a measurement for the reports, it decides nothing.
     const u7 = (l) => (l && l.windows && l.windows.seven_day && Number.isFinite(l.windows.seven_day.utilization) ? l.windows.seven_day : null);
     const before = u7(s2.limits); const after = u7(reading);
     if (last && before && after && toMs(before.resetsAt) === toMs(after.resetsAt)) Object.assign(last, { utilBefore: before.utilization, utilAfter: after.utilization });

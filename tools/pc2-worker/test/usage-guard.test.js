@@ -64,15 +64,16 @@ test('usageGate fails closed: null and unknown = BILLING_UNKNOWN, on = OVERAGE_G
   assert.equal(usageGate(off, at(100), { ...D, billingMaxAgeMinutes: 120 }), null, 'cfg.billingMaxAgeMinutes');
 });
 
-test('decideRun: LIMIT_PAUSE and USAGE_CEILING win over a stale or unknown billing state (no probe while waiting for a reset)', () => {
+test('decideRun: LIMIT_PAUSE wins over a stale or unknown billing state (no probe while waiting for a reset)', () => {
   const refused = readingFromStream(ev({ ...OFF_INFO, status: 'rejected', resetsAt: (+T0 + 3 * H) / 1000, unifiedWindows: { five_hour: { utilization: 1, resetsAt: (+T0 + 3 * H) / 1000, status: 'rejected' } } }), T0);
   const d = decideRun({ now: at(90), openRows: [task('a1')], state: { ...empty(), limits: refused } });
   assert.deepEqual([d.reason, d.until, d.probe], ['LIMIT_PAUSE', iso(+T0 + 3 * H), undefined]);
   const unknownRefused = { ...refused, billing: 'unknown', billingOffAt: undefined };
   assert.equal(decideRun({ now: at(10), openRows: [task('a1')], state: { ...empty(), limits: unknownRefused } }).reason, 'LIMIT_PAUSE');
+  // A high percentage is no refusal: only the age of the billing reading counts, so the probe is due as usual.
   const hot = readingFromStream(ev({ ...OFF_INFO, unifiedWindows: { five_hour: { utilization: 0.95, resetsAt: (+T0 + 2 * H) / 1000, status: 'allowed' } } }), T0);
   const c = decideRun({ now: at(90), openRows: [task('a1')], state: { ...empty(), limits: hot } });
-  assert.deepEqual([c.reason, c.probe], ['USAGE_CEILING', undefined]);
+  assert.deepEqual([c.reason, c.probe], ['BILLING_STALE', true]);
   // After the reset: the old "off" is stale, so a probe first.
   const after = decideRun({ now: at(181), openRows: [task('a1')], state: { ...empty(), limits: refused } });
   assert.deepEqual([after.action, after.reason, after.probe], ['SKIP', 'BILLING_STALE', true]);

@@ -80,12 +80,10 @@ test('the daily ceiling of one task counts to the next Eastern day', () => {
   assert.equal(at('2026-12-23T04:30:00Z').allParked, undefined, '23:30 ET: 30 min to go');
 });
 
-test('under a budget hold nothing is parked: a ready task may be waiting for the budget', () => {
-  const d = decide([task('p0a001', { title: '[EXEC] [P0] urgent' }), task('new001')], { attempts: tried('p0a001', 10), runs: [{ ...ok('p0a001', 10), utilBefore: 0.5, utilAfter: 0.8 }], limits: week(NOW, 0.8) });
-  assert.deepEqual([d.action, d.reason, d.allParked, isIdleDecision(d)], ['SKIP', 'ALL_ATTEMPTED_RECENTLY', undefined, false], 'only the P0 task was a candidate; new001 is ready and held');
-  const over = { attempts: tried('p0a001', 10), runs: [{ ...ok('p0a001', 10), utilBefore: 0.5, utilAfter: 0.8 }] }; const alone = [task('p0a001', { title: '[EXEC] [P0] urgent' })];
-  assert.equal(decide(alone, { ...over, limits: week(NOW, 0.8) }).allParked, undefined, 'over the weekly line no new work is planned, also with nothing ready');
-  assert.equal(decide(alone, over).allParked, true, 'the same board under the line');
+test('high weekly use parks nothing and holds nothing: the ready task runs, and with nothing ready the planner may work', () => {
+  const p0 = task('p0a001', { title: '[EXEC] [P0] urgent' }); const over = { attempts: tried('p0a001', 10), runs: [ok('p0a001', 10)], limits: week(NOW, 0.8) };
+  assert.equal(decide([p0, task('new001')], over).taskId, 'new001');
+  assert.equal(decide([p0], over).allParked, true);
 });
 
 // ---------- B. the pick did not change ----------
@@ -244,7 +242,7 @@ test('end to end: parked checks file one plan and start nothing; with a ready ta
   for (const billing of ['on', 'api']) assert.deepEqual(await count([0, 3, 6], { ...stale, billing }), [[], 0], `billing ${billing}: never a probe`);
   assert.deepEqual(await count([0, 3, 6], { ...stale, status: 'rejected', resetsAt: +NOW + 3600000 }), [[], 0], 'a limit pause: never a probe');
   const full = { ...stale, windows: { seven_day: { status: 'allowed', utilization: 0.999, resetsAt: +NOW + 86400000 } } };
-  assert.deepEqual(await count([0, 3, 6], full), [[], 0], 'at the usage ceiling: never a probe');
+  assert.deepEqual(await count([0, 3, 6], full), [[], 1], 'a high percentage is no refusal: the probe is due as usual');
   assert.deepEqual(await count([0, 3, 6], stale, { env: { ANTHROPIC_API_KEY: 'x' } }), [[], 0], 'settings that would bill the API: never a probe');
 });
 

@@ -58,7 +58,7 @@ test('a finished run, another decision, a pause or a filed plan ends the stretch
   const ran = rig(); await ran.step(0);
   fs.writeFileSync(path.join(ran.home, 'state.json'), JSON.stringify({ ...ran.state(), runs: [{ taskId: 'abc123', startedAt: at(3).toISOString(), endedAt: at(6).toISOString() }] }));
   assert.equal(await ran.step(10), 'COUNTING'); assert.equal(await ran.step(19), 'COUNTING'); assert.equal(await ran.step(20), 'POSTED');
-  for (const x of [{ d: { action: 'SKIP', reason: 'MIN_GAP' } }, { d: { action: 'SKIP', reason: 'USAGE_CEILING' } }, { d: { action: 'RUN', taskId: 'abc123' } }, { paused: true }, { plan: 'PLAN_FILED' }, { plan: 'NOT_ENABLED' }]) {
+  for (const x of [{ d: { action: 'SKIP', reason: 'MIN_GAP' } }, { d: { action: 'SKIP', reason: 'LIMIT_PAUSE' } }, { d: { action: 'RUN', taskId: 'abc123' } }, { paused: true }, { plan: 'PLAN_FILED' }, { plan: 'NOT_ENABLED' }]) {
     const r = rig(); await r.step(0); assert.equal(await r.step(9, x), 'NOT_IDLE'); assert.equal(await r.step(12), 'COUNTING'); assert.equal(r.calls.length, 0, JSON.stringify(x));
   }
 });
