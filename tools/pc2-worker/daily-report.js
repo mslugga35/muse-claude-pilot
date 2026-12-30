@@ -9,6 +9,7 @@
 const DAY_MIN = 24 * 60;
 // Why a check did not start a run. "idle" = nothing eligible to do; "held" = deliberately waiting (pace / owner budget);
 // everything else is "blocked" (a fault or a guard that stopped work that existed).
+// AHEAD_OF_BUDGET and PROBE_WAIT exist only in logs from before s1en79 (2026-12-30).
 // LOW_MEMORY / CPU_BUSY / PAUSED are the worker making room for the owner, not faults, so they count as held.
 const IDLE = new Set(['NO_HARNESS_TASKS', 'ALL_ATTEMPTED_RECENTLY', 'ALL_WAITING_ON_OTHERS', 'MIN_GAP', 'OUT_OF_WINDOW', 'RUN_IN_PROGRESS']);
 const HELD = new Set(['AHEAD_OF_BUDGET', 'PROBE_WAIT', 'LOW_MEMORY', 'CPU_BUSY', 'PAUSED']);

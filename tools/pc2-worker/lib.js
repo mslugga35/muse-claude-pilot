@@ -41,28 +41,21 @@ export const WORKER_DEFAULTS = Object.freeze({
   // limit i hit the limit"). No fixed daily cap. When the subscription refuses calls, the worker pauses until the reset
   // time Claude Code reports, then resumes on its own. It never runs while paid extra usage is on (OVERAGE_GUARD).
   // No count of runs per day (owner 2026-12-23, pp1pj1: the temporary 60/day backstop of 2026-12-03 is removed, not replaced). A loop is
-  // stopped per task (attempts, backoff, hardMaxRunsPerTaskPerDay, consecutive failures), by the circuit breaker, by the gap between runs
-  // and by the usage ceiling, pace and billing gates below.
+  // stopped per task (attempts, backoff, hardMaxRunsPerTaskPerDay, consecutive failures), by the circuit breaker, by the gap after a failed
+  // run and by the billing and subscription-limit gates below.
   checkIntervalMinutes: 3, // how often the scheduled task checks; each skipped check credits this much to inactivity
-  // Usage ceiling: stop STARTING runs while ANY subscription window in the latest reading (five_hour, seven_day, and model-specific
-  // ones such as seven_day_opus / seven_day_sonnet) is at or above its ceiling, until that window resets. A window without its own
-  // entry uses `default`. Fed by the previous run's rate_limit_event (no extra calls). An empty map disables it.
-  // seven_day 0.85 = the owner's 85% weekly use with a 15% reserve (2026-12-03): a hard stop for every run, P0 and the
-  // worker reserve included.
-  usageCeiling: Object.freeze({ five_hour: 0.9, seven_day: 0.85, default: 0.9 }),
-  // Weekly pace governor (owner 2026-12-03). The weekly reset is Wed 12:00 ET (week start = seven_day.resetsAt - 7 days).
-  // targets = cumulative seven_day utilization wanted by the END of each day after the reset (Wed ... Tue); linear in between,
-  // held at the last value after Tue 23:59. A run starts only while utilization + estimated run cost <= target(now) + slack.
-  // enabled:false restores the pre-governor behaviour.
-  // workerReserve (owner 2026-12-04): interactive sessions must not starve the worker. Even when the ACCOUNT is ahead of the
-  // line, the worker may still run while its OWN consumption this week (sum of its runs' utilAfter - utilBefore, which also
-  // counts any concurrent interactive use, so it over-counts = conservative) + the run estimate stays within
-  // workerReserve x target(now). The usage ceilings still apply on top. Per machine: split it when PC1's worker runs too.
-  weeklyPace: Object.freeze({ enabled: true, targets: Object.freeze([0.12, 0.24, 0.36, 0.49, 0.61, 0.73, 0.85]), slack: 0.02, defaultRunCost: 0.005, behindMargin: 0.05, workerReserve: 0.3 }),
+  // No percentage of the allowance stops or delays a start (owner 2026-12-23, vfkpvr; s1en79). What stops work is a real refusal by the
+  // subscription (LIMIT_PAUSE, until its reset) and the billing guards. From this seven_day use on, only the ORDER changes: urgent and
+  // delivery work first, audits and repeated research last. With nothing better waiting, those run too.
+  preferHighValueAt: 0.8,
+  // Weekly line, for the daily report ONLY: it never holds, delays or orders a run (test/no-pace-hold.test.js). The weekly reset is Wed 12:00 ET
+  // (week start = seven_day.resetsAt - 7 days). targets = cumulative seven_day use by the END of each day after the reset (Wed ... Tue);
+  // linear in between, held at the last value after Tue 23:59.
+  weeklyPace: Object.freeze({ targets: Object.freeze([0.12, 0.24, 0.36, 0.49, 0.61, 0.73, 0.85]) }),
   idleCheckPerDay: true, // with no open harness task: at most ONE short run per day (QUEUE EMPTY + next known item)
-  minGapMinutes: 10, // between run starts after a failed, killed or unfinished run (or near the usage ceiling)
+  minGapMinutes: 10, // between run starts after a failed, killed or unfinished run
   // After a clean run (EXITED_OK, ended) the next one may start this soon after it ENDED: 12-03 accounting showed the flat
-  // 10-min gap idled PC2 ~3.3 h/day with ~3-min runs and tasks waiting. Budget is still guarded by usageCeiling + weeklyPace.
+  // 10-min gap idled PC2 ~3.3 h/day with ~3-min runs and tasks waiting.
   // 0 since 12-24 (P0-1218): while PC1 worked alone in the week before, PC2 spent 48% of that time in this gap with tasks waiting.
   // The scheduled task looks every 3 minutes, so a pause of up to 3 minutes remains without it.
   minGapAfterOkMinutes: 0,
@@ -598,6 +591,7 @@ export function alertsFor(state, date, cfg = WORKER_DEFAULTS) {
   const lowMem = (state.periods || []).filter((p) => p.reason === 'LOW_MEMORY' && wallClock(new Date(p.from), cfg.timeZone).date === date)
     .map((p) => Math.round((Date.parse(p.to) - Date.parse(p.from)) / MIN) + cfg.checkIntervalMinutes);
   return {
+    // usageCeilingHit and aheadOfBudgetMinutes: a worker from before s1en79 (or the day of its update) can still have them in its log.
     usageCeilingHit: hit('USAGE_CEILING'), circuitOpened: hit('CIRCUIT_OPEN'), taskDailyCeilingHit: hit('TASK_DAILY_CEILING'),
     overageGuardHit: hit('OVERAGE_GUARD'), apiBillingHit: hit('API_BILLING'), billingUnknownHit: hit('BILLING_UNKNOWN'), billingStaleHit: hit('BILLING_STALE'), limitPauseHit: hit('LIMIT_PAUSE'),
     aheadOfBudgetMinutes: inactivitySummary(state, date, cfg).minutesByReason.AHEAD_OF_BUDGET || 0,
@@ -748,8 +742,8 @@ export const BILLING_WAIT = new Set(['BILLING_UNKNOWN', 'BILLING_STALE']);
  * or a skip { reason, until?, untrusted? }, in this order:
  *  BILLING_UNKNOWN (no reading at all); API_BILLING / OVERAGE_GUARD from a TRUSTED reading: billed by the API, or paid extra usage on.
  *  LIMIT_PAUSE: the subscription refused calls; resume automatically after the reported reset time.
- *  USAGE_CEILING: a window (five_hour / seven_day) is at or above cfg.usageCeiling; hold new runs until it resets.
- *  (Both hold a future reset, so they come before the ones below: no billing probe is spent while waiting for a reset.)
+ *  (It holds a future reset, so it comes before the ones below: no billing probe is spent while waiting for a reset.)
+ *  A high percentage alone never stops a run (owner 2026-12-23).
  *  BILLING_UNKNOWN: the reading does not say extra usage is off (untrusted: true when only the sandbox made it unknown: probe at most every untrustedProbeMinutes). BILLING_STALE: the last trusted "off" is older than billingMaxAgeMinutes.
  */
 export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
@@ -761,15 +755,6 @@ export function usageGate(reading, now, cfg = WORKER_DEFAULTS) {
   for (const w of refusals) {
     const at = toMs(w && w.resetsAt);
     if (rejected(w && w.status) && at && now < at) return { reason: 'LIMIT_PAUSE', until: new Date(at).toISOString() };
-  }
-  // Usage ceiling (before the subscription refuses): any window at or above its threshold holds new runs until it resets.
-  // A reading whose window already reset is stale and ignored (the next run refreshes it).
-  for (const [name, w] of Object.entries(reading.windows || {})) {
-    const limit = ceilingFor(name, cfg);
-    const at = w && toMs(w.resetsAt);
-    if (limit !== undefined && w && Number.isFinite(w.utilization) && w.utilization >= limit && at && now < at) {
-      return { reason: 'USAGE_CEILING', window: name, utilization: w.utilization, until: new Date(at).toISOString() };
-    }
   }
   if (reading.billing !== 'off') return { reason: 'BILLING_UNKNOWN', ...(reading.billingSource === 'exec' ? { untrusted: true } : {}) };
   const off = typeof reading.billingOffAt === 'string' ? Date.parse(reading.billingOffAt) : NaN;
@@ -831,12 +816,6 @@ export function stickyFields(u) {
     u.overageEnabled === true && 'overageEnabled', typeof u.apiKeySource === 'string' && u.apiKeySource !== 'none' && 'apiKeySource'].filter(Boolean);
 }
 
-/** Ceiling for any window name: its own entry, else cfg.usageCeiling.default (undefined = no ceiling). */
-function ceilingFor(name, cfg) {
-  const c = cfg.usageCeiling || {};
-  return c[name] !== undefined ? c[name] : c.default;
-}
-
 /** Reset times arrive as epoch seconds or milliseconds: always return ms (or null). */
 export function toMs(v) {
   const n = Number(v);
@@ -844,7 +823,7 @@ export function toMs(v) {
   return n < 1e11 ? n * 1000 : n;
 }
 
-/** Cumulative seven_day utilization wanted at `now` for a window that resets at resetsAtMs (see weeklyPace). */
+/** Report only. Cumulative seven_day utilization wanted at `now` for a window that resets at resetsAtMs (see weeklyPace). */
 export function paceTarget(resetsAtMs, now, wp = WORKER_DEFAULTS.weeklyPace) {
   const h = (+now - (resetsAtMs - 7 * 24 * 3600000)) / 3600000; // hours since the weekly reset
   // Day k ends 12 h + 24 h x k after Wed 12:00 (Wed is a half day), so the points are [0h,0], [12h,t0], [36h,t1] ...
@@ -856,61 +835,12 @@ export function paceTarget(resetsAtMs, now, wp = WORKER_DEFAULTS.weeklyPace) {
   return pts[pts.length - 1][1];
 }
 
-/** Median of the positive seven_day utilization jumps measured across one worker run each, last 7 days; default when none. */
-export function estRunCost(state, now, cfg = WORKER_DEFAULTS) {
-  const since = +now - 7 * 24 * 3600000;
-  const d = (state.runs || []).filter((r) => Date.parse(r.startedAt) >= since && Number.isFinite(r.utilBefore) && Number.isFinite(r.utilAfter) && r.utilAfter > r.utilBefore)
-    .map((r) => r.utilAfter - r.utilBefore).sort((a, b) => a - b);
-  if (!d.length) return cfg.weeklyPace.defaultRunCost;
-  return d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2;
-}
-
-/** { utilization, target } from a fresh seven_day reading, or null when there is none (missing, or its window has reset). */
+/** Report only. { utilization, target } from a fresh seven_day reading, or null when there is none (missing, or its window has reset). */
 export function currentPace(state, now, cfg = WORKER_DEFAULTS) {
   const w = state.limits && state.limits.windows && state.limits.windows.seven_day;
   const at = w && toMs(w.resetsAt);
   if (!w || !Number.isFinite(w.utilization) || !at || +now >= at || !cfg.weeklyPace) return null;
   return { utilization: w.utilization, target: paceTarget(at, now, cfg.weeklyPace) };
-}
-
-/**
- * Weekly pace governor. null = go; AHEAD_OF_BUDGET when utilization + estimated run cost > target + slack; PROBE_WAIT when
- * there is no usable reading (none, or its window reset) and a run already started within the last hour: one probe an hour
- * refreshes the reading without letting a missing reading mean "unlimited".
- */
-export function paceGate(state, now, cfg = WORKER_DEFAULTS) {
-  const wp = cfg.weeklyPace;
-  if (!wp || !wp.enabled) return null;
-  const p = currentPace(state, now, cfg);
-  if (!p) {
-    const last = (state.runs || []).reduce((m, r) => Math.max(m, Date.parse(r.startedAt) || 0), 0);
-    return last && +now - last < 3600000 ? { reason: 'PROBE_WAIT' } : null;
-  }
-  const estimate = estRunCost(state, now, cfg);
-  if (p.utilization + estimate <= p.target + wp.slack) return null;
-  const own = workerWeekUse(state, now, cfg);
-  if (wp.workerReserve > 0 && own !== null && own + estimate <= wp.workerReserve * p.target) return null; // worker's own share
-  const r3 = (x) => Math.round(x * 1000) / 1000;
-  return { reason: 'AHEAD_OF_BUDGET', utilization: r3(p.utilization), target: r3(p.target), estimate: r3(estimate), workerUse: own === null ? null : r3(own) };
-}
-
-/**
- * This worker's own seven_day consumption since the current week's reset: the sum of its runs' positive
- * utilAfter - utilBefore. null without a fresh seven_day reading. A run with no measured delta counts the default run cost
- * (never zero: an unmeasured run must not make the reserve look unused).
- */
-export function workerWeekUse(state, now, cfg = WORKER_DEFAULTS) {
-  const w = state.limits && state.limits.windows && state.limits.windows.seven_day;
-  const at = w && toMs(w.resetsAt);
-  if (!at || +now >= at) return null;
-  const weekStart = at - 7 * 24 * 3600000;
-  let sum = 0;
-  for (const r of state.runs || []) {
-    if (!(Date.parse(r.startedAt) >= weekStart)) continue;
-    const d = Number.isFinite(r.utilBefore) && Number.isFinite(r.utilAfter) ? r.utilAfter - r.utilBefore : null;
-    sum += d === null ? cfg.weeklyPace.defaultRunCost : Math.max(0, d);
-  }
-  return sum;
 }
 
 // ---- Inactivity accounting (for the daily report) ----
@@ -974,29 +904,31 @@ export function inactivitySummary(state, date, cfg = WORKER_DEFAULTS) {
 }
 
 /**
- * Required gap (ms) between run starts. Short (minGapAfterOkMinutes, counted from when the last run ENDED) only when
- * the last run finished EXITED_OK and no usage window is within 0.1 of its ceiling; otherwise the full minGapMinutes
- * from its start (failed/killed/unfinished runs, or close to the limit, keep the conservative pace).
+ * Required gap (ms) between run starts. After a clean run (EXITED_OK, ended): minGapAfterOkMinutes from when it ENDED. After a failed, killed or
+ * unfinished run: the full minGapMinutes from its start. How much of the allowance is used plays no part: until 2026-12-30 a clean run also
+ * waited 10 minutes unless use was well under the weekly line, which right after each weekly reset it cannot be (s1en79).
  */
 export function gapMs(state, cfg = WORKER_DEFAULTS, now = new Date()) {
-  const runs = state.runs || [];
-  const last = runs.reduce((m, r) => (!m || Date.parse(r.startedAt) > Date.parse(m.startedAt) ? r : m), null);
-  if (!last) return cfg.minGapMinutes * MIN;
-  const windows = (state.limits && state.limits.windows) || {};
-  const nearCeiling = Object.entries(windows).some(([name, w]) => {
-    const limit = ceilingFor(name, cfg);
-    const at = w && toMs(w.resetsAt); // a window that already reset is stale: ignore it, as the ceiling gate does
-    return limit !== undefined && w && Number.isFinite(w.utilization) && at && +now < at && w.utilization >= limit - 0.1;
-  });
+  const last = (state.runs || []).reduce((m, r) => (!m || Date.parse(r.startedAt) > Date.parse(m.startedAt) ? r : m), null);
   const okGap = cfg.minGapAfterOkMinutes;
-  if (last.outcome !== 'EXITED_OK' || !last.endedAt || nearCeiling || !Number.isFinite(okGap)) return cfg.minGapMinutes * MIN;
-  // With the pace governor on, the short gap is only for catching up: more than behindMargin under the target line.
-  if (cfg.weeklyPace && cfg.weeklyPace.enabled) {
-    const t = currentPace(state, now, cfg);
-    if (!t || t.target - t.utilization <= cfg.weeklyPace.behindMargin) return cfg.minGapMinutes * MIN;
-  }
+  // An end later than now (the clock was set back) says nothing: the plain gap, never a wait until that time comes round again.
+  if (!last || last.outcome !== 'EXITED_OK' || !(Date.parse(last.endedAt) <= +now) || !Number.isFinite(okGap)) return cfg.minGapMinutes * MIN;
   // Measured from the start, so add the run's own length: start + duration + short gap.
   return Math.max(0, Date.parse(last.endedAt) - Date.parse(last.startedAt)) + okGap * MIN;
+}
+
+/** True from cfg.preferHighValueAt seven_day use on (a live reading only): the order of the queue changes, nothing is held. */
+export function preferHighValue(state, now, cfg = WORKER_DEFAULTS) {
+  const w = state.limits?.windows?.seven_day;
+  const at = w && toMs(w.resetsAt);
+  return !!at && +now < at && Number.isFinite(w.utilization) && w.utilization >= cfg.preferHighValueAt;
+}
+/** Value of a task by its title, used only while preferHighValue is true: 0 urgent or deploy, 1 review or development, 2 normal, 3 audits and repeated research. */
+export function valueRank(t) {
+  const title = String(t.title || '');
+  if (isP0(t) || /\bDEPLOY\b/.test(title)) return 0;
+  if (/\[(REVIEW|DEV)\]/i.test(title)) return 1;
+  return /\b(re-?)?(audit|research|dedupe?|duplicates?|sample|survey|inventory)\b/i.test(title) ? 3 : 2;
 }
 
 /** Runs started on the same Eastern date as now. */
@@ -1044,10 +976,7 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     // owner's day. Everything else about an empty queue is Muse's discovery job.
     const today = wallClock(now, cfg.timeZone);
     const idleToday = (state.runs || []).some((r) => r.taskId === 'IDLE' && wallClock(new Date(r.startedAt), cfg.timeZone).date === today.date);
-    if (cfg.idleCheckPerDay && !idleToday && today.minutes >= 8 * 60) {
-      const hold = paceGate(state, now, cfg); // the once-a-day idle check is exempt from AHEAD_OF_BUDGET (not from PROBE_WAIT)
-      return hold && hold.reason !== 'AHEAD_OF_BUDGET' ? { action: 'SKIP', ...hold } : { action: 'RUN', taskId: 'IDLE', title: 'idle check', open: 0 };
-    }
+    if (cfg.idleCheckPerDay && !idleToday && today.minutes >= 8 * 60) return { action: 'RUN', taskId: 'IDLE', title: 'idle check', open: 0 };
     return { action: 'SKIP', reason: 'NO_HARNESS_TASKS' };
   }
   const attempts = state.attempts || {};
@@ -1083,16 +1012,12 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
     const fb = lastFeedbackAt(t, boardRows, now);
     return fb && +fb > at ? 1 : 2;
   };
-  // Ahead of the weekly pace line only P0 tasks (title starts with "[P0]") and due scheduled checkpoints still run; the usage
-  // ceilings (five_hour, weekly 0.85) apply to them too, they were checked above. PROBE_WAIT holds everything.
-  const hold = paceGate(state, now, cfg);
-  const exempt = (t) => isP0(t) || dueCheckpoint(t, attemptAt(attemptOf(state, t.id)), now);
-  const pool = hold && hold.reason === 'AHEAD_OF_BUDGET' ? tasks.filter(exempt) : tasks;
+  // Late in the weekly allowance the more valuable task goes first. A due checkpoint has a fixed time, so it never counts as low.
+  const thrifty = preferHighValue(state, now, cfg);
+  const value = (t) => (!thrifty ? 0 : dueCheckpoint(t, attemptAt(attemptOf(state, t.id)), now) ? Math.min(2, valueRank(t)) : valueRank(t));
   // G1 blocks are computed for EVERY candidate up front so they are reported on RUN as well as SKIP decisions.
   for (const t of tasks) if (runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay) blocked[t.id] = { failures: 0, reason: 'RUNS_PER_DAY' };
-  const blockedOut = Object.keys(blocked).length ? blocked : undefined;
-  if (hold && !pool.length) return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedOut };
-  const ordered = [...pool].sort((x, y) => over(x) - over(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
+  const ordered = [...tasks].sort((x, y) => over(x) - over(y) || value(x) - value(y) || lane(x) - lane(y) || fresh(x) - fresh(y) || lastAt(x) - lastAt(y));
   // When this task may start: a time in ms. READY = now, NEVER = not without a change on the board. The pick and allParked (below) both use
   // it, so "how long until the next retry" can never disagree with what really starts.
   const READY = -Infinity; const NEVER = Infinity;
@@ -1140,18 +1065,13 @@ function decideCore({ now, openRows, state, running, paused, boardRows = null, f
   const blockedAll = Object.keys(blocked).length ? blocked : undefined;
   if (!pick) {
     const ceiling = tasks.length && tasks.every((t) => runsTodayFor(t.id) >= cfg.hardMaxRunsPerTaskPerDay);
-    // Every open task, the waiting ones too, is out for longer than AUTO_PLAN.parkedMinutes. Never under a budget hold: then ready tasks may be
-    // waiting for the budget, and new work is not what is missing.
+    // Every open task, the waiting ones too, is out for longer than AUTO_PLAN.parkedMinutes.
     const far = (ms) => ms - +now > AUTO_PLAN.parkedMinutes * MIN;
-    const allParked = !hold && tasks.every((t) => far(readyAt(t))) && skipped.every(([id, why]) => far(waitEndsAt(trusted.find((t) => t.id === id), why, state, now, cfg)));
+    const allParked = tasks.every((t) => far(readyAt(t))) && skipped.every(([id, why]) => far(waitEndsAt(trusted.find((t) => t.id === id), why, state, now, cfg)));
     // Which open tasks wait, and from when they may run (null = not without a change on the board): for the log and the empty-queue message.
-    const parked = Object.fromEntries(tasks.map((t) => [t.id, readyAt(t)]).filter(([, ms]) => ms > +now).slice(0, 20).map(([id, ms]) => [id, Number.isFinite(ms) ? new Date(ms).toISOString() : null])); // a ready task under a budget hold is not parked
+    const parked = Object.fromEntries(tasks.map((t) => [t.id, readyAt(t)]).filter(([, ms]) => ms > +now).slice(0, 20).map(([id, ms]) => [id, Number.isFinite(ms) ? new Date(ms).toISOString() : null]));
     return { action: 'SKIP', reason: ceiling ? 'TASK_DAILY_CEILING' : 'ALL_ATTEMPTED_RECENTLY', open: tasks.length, blocked: blockedAll, ...(Object.keys(parked).length ? { parked } : {}), ...(allParked ? { allParked } : {}) };
   }
-  // PROBE_WAIT with a task ready to start: only the usage reading is missing (after the weekly reset the stored one no longer counts). The worker
-  // may take one trusted reading now (at most every billingProbeMinMinutes) and decide again; without a new reading the hold stays. Dec 23: PC2
-  // stood still for an hour after the reset, because the hold also kept the reading that would have ended it from being taken.
-  if (hold && hold.reason !== 'AHEAD_OF_BUDGET') return { action: 'SKIP', ...hold, open: tasks.length, blocked: blockedAll, ...(freeMemoryMB >= cfg.minFreeMemoryMB ? { probe: true, probeMinMinutes: cfg.billingProbeMinMinutes } : {}) };
   if (!(freeMemoryMB >= cfg.minFreeMemoryMB)) return { action: 'SKIP', reason: 'LOW_MEMORY', freeMemoryMB: Math.round(freeMemoryMB), blocked: blockedAll };
   // Which assignee names are in use (logged). An unassigned shared-queue task has no name to report.
   const match = isUnassigned(pick) || isExecName(pick.for, cfg) ? 'exact' : matchName(pick.for, cfg);
@@ -1187,7 +1107,7 @@ export function recordClaimLost(state, before, taskId, now, cfg = WORKER_DEFAULT
   return { ...state, runs, attempts, claimLost: { ...Object.fromEntries(recent), [taskId]: now.toISOString() } };
 }
 
-/** Runs kept in state: a full week for workerWeekUse, even at one run per 3-minute check (480 a day x 7 = 3360). */
+/** Runs kept in state: a full week, even at one run per 3-minute check (480 a day x 7 = 3360). */
 export const RUN_HISTORY = 3500;
 
 /** Record a run start in state (pure: returns a new state). */
