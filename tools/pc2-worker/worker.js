@@ -115,6 +115,28 @@ export function trackBlocked(state, blocked, now, home) {
 }
 
 /**
+ * What a chat on this PC may know about the board without a key or a network call (s1en79, 2026-12-30): its stop and idle hooks read this one
+ * small file. Only open tasks for one named chat ("... session <8 hex>") from a trusted account; no title, details, note or link, so it holds
+ * nothing that could steer or leak. Fails closed: pause is 'none' only when the PAUSE file is absent and the usage gate has just said go; a
+ * failed board read writes nothing, so the old file ages out. Only where <PC>-board already exists beside the config folder: creating that
+ * folder and its rights is the owner's step, and without it nothing happens. dir '' = off.
+ */
+export function boardSnapshot({ rows, at, paused, gate, cfg = WORKER_DEFAULTS }) {
+  const time = (v) => (Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : 'invalid');
+  const tasks = (paused ? [] : rows || []).filter((t) => /^[a-z0-9]{6}$/.test(t?.id || '') && t.status === 'open' && cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())
+    && /^Claude Code PC[12] session [0-9a-f]{8}( \(interactive\))?$/.test(t.for || ''))
+    .map((t) => ({ id: t.id, for: t.for, status: 'open', blocked: Boolean(t.blocked), waiting: Boolean(t.waiting) || (Array.isArray(t.after) && t.after.length > 0),
+      ...(t.claimed_at ? { claimed_at: String(t.claimed_at).slice(0, 40) } : {}), ...(t.lease_until ? { lease_until: time(t.lease_until) } : {}) }));
+  return { at: new Date(at).toISOString(), pause: paused ? 'PAUSE' : gate ? gate.reason : 'none', tasks };
+}
+export function writeSnapshot(dir, snapshot) {
+  if (!dir || !fs.existsSync(dir)) return false;
+  const file = path.join(dir, 'board-snapshot.json'); const tmp = `${file}.${process.pid}.tmp`;
+  try { writeFlushed(tmp, JSON.stringify(snapshot)); fs.renameSync(tmp, file); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* not there */ } throw e; }
+  return true;
+}
+
+/**
  * Every open task row in a board tasks read. The board files tasks addressed to the reading key's own agent under
  * for_you, NOT under open (2026-12-04: the PC1 worker's key saw all 9 'Claude Code PC1' tasks there and logged
  * NO_HARNESS_TASKS because only open was read). The trust and name filters in harnessTasks still decide what is worked.
@@ -573,6 +595,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // apply's folder is the sibling of the read-only config folder (C:\ProgramData\MuseOps\<PC> -> <PC>-apply); none without a dedicated identity,
     // so a test or an owner-run worker never writes the real file.
     applyDir: process.env.MUSE_WORKER_CONFIG_DIR ? path.join(path.dirname(process.env.MUSE_WORKER_CONFIG_DIR), `${profile.machine}-apply`) : '', ...execImpl };
+  const boardDir = process.env.MUSE_WORKER_CONFIG_DIR ? path.join(path.dirname(process.env.MUSE_WORKER_CONFIG_DIR), `${profile.machine}-board`) : '';
+  let boardAt = clockNow(); // when the board was read, not when the file is written
   // The exec role's board key: the worker's own (owner scope), or an optional separate exec key when one is installed.
   const execBoard = () => devImpl.board({ key: env.CROSSWALK_EXEC_KEY || env.CROSSWALK_POLLER_KEY, fetchImpl });
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -601,7 +625,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try { const r = await readTasks({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }); if (Array.isArray(r)) openRows = r; else { openRows = r.open; boardRows = r.rows; } } catch (e) {
         log(home, 'CHECK', { outcome: 'BOARD_READ_FAILED', error: String(e.message).slice(0, 120) }); return { outcome: 'BOARD_READ_FAILED' }; // nothing is delivered while the board cannot be read
       }
-      allRows = openRows;
+      allRows = openRows; boardAt = clockNow();
       await deliver(openRows);
       if (openRows && openRows.truncated) log(home, 'BOARD_LIST_TRUNCATED', { rows: openRows.length, cap: BOARD_ROW_CAP, note: 'newer tasks may be hidden; board needs closing of finished/stale tasks' });
       // A watch failure is logged and never blocks task work.
@@ -710,6 +734,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (d.probe && !running && !paused && !dryRun) {
       if (await probeBilling({ home, state, cfg, now, every: d.probeMinMinutes ?? cfg.billingProbeMinMinutes, reason: d.reason, probeImpl, clockNow })) d = decideRun(decideArgs);
     }
+    // For the chats' hooks; never blocks task work. A pause is written also while another check runs: it must count at once.
+    if (!dryRun && (paused || !running)) try {
+      writeSnapshot(boardDir, boardSnapshot({ rows: allRows, at: boardAt, paused, gate: usageGate(state.limits, clockNow(), cfg), cfg }));
+    } catch (e) { log(home, 'SNAPSHOT_FAILED', { error: String(e?.code || 'write failed') }); }
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
