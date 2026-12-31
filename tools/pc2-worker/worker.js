@@ -10,7 +10,7 @@ import path from 'node:path';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { Crosswalk, acquireLock, ownerDead } from '../wake-poller/poller.js';
+import { Crosswalk, acquireLock, ownerDead, writeFlushed } from '../wake-poller/poller.js';
 import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget, outboxBlock, parseOutbox, OUTBOX_MAX_BYTES, BOARD_TOOLS } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
@@ -46,6 +46,14 @@ export function runGone(run, now = new Date(), uptime = os.uptime) {
   if (run?.pid !== undefined) return Number.isSafeInteger(run.pid) && ownerDead(`${run.pid}-`);
   return Date.parse(run?.startedAt) < +now - uptime() * 1000 - 2 * 60000;
 }
+/**
+ * Certain that the check that made this lock is gone. A lock without a readable owner (power loss: owner.json all zeros, PC1 2026-12-30)
+ * counts only when it is older than the last start of Windows, with the same 2 minutes as runGone. A lock is renamed into place with
+ * its owner file, so a new one is never without it.
+ */
+export function lockDead(token, at, now = new Date(), uptime = os.uptime) {
+  return token ? ownerDead(token) : +at < +now - uptime() * 1000 - 2 * 60000;
+}
 /** Certain that no run is open: no state file yet, or a readable one whose last run has ended or is gone. Anything unreadable = not certain. */
 export function noOpenRun(home, now = new Date(), uptime = os.uptime) {
   let raw;
@@ -58,7 +66,7 @@ function loadState(home) {
 }
 function saveState(home, s) {
   const f = path.join(home, 'state.json');
-  fs.writeFileSync(`${f}.tmp`, JSON.stringify(s, null, 2)); fs.renameSync(`${f}.tmp`, f);
+  writeFlushed(`${f}.tmp`, JSON.stringify(s, null, 2)); fs.renameSync(`${f}.tmp`, f);
 }
 /** Machine profile written by install-worker.ps1 (profile.json beside this file). Missing = PC2 (the original install); unreadable or unknown = error. */
 export function readProfile(dir = path.dirname(fileURLToPath(import.meta.url))) {
@@ -574,7 +582,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // A check that died (crash, power, Task Scheduler) leaves its lock behind. If its process is gone AND no task run was open, take
   // over at once (12-12: one dead check silenced PC1). A run recorded as started but not ended may still have a live Claude
   // child, so that case keeps waiting for the full limit unless runGone proves that child is gone.
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home, now, uptimeImpl) });
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home, now, uptimeImpl), isDead: (token, at) => lockDead(token, at, now, uptimeImpl) });
   const running = !lock;
   // Sign of life in Drive, next to the work and never in its way. During a long run the timer keeps it going: no other check runs then.
   const beat = (busy) => Promise.resolve().then(() => devImpl.heartbeat?.({ home, configDir: configDir(home), machine: profile.machine, busy })).catch(() => log(home, 'HEARTBEAT', { outcome: 'FAILED' }));
