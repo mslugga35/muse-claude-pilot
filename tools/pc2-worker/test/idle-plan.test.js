@@ -74,7 +74,7 @@ test('a check that is not idle ends the streak; both idle outcomes count, and th
   assert.equal(await r.step({ d: { action: 'SKIP', reason: 'MIN_GAP' } }), 'NOT_IDLE'); assert.equal(r.state().autoPlan.idle, 0);
   assert.equal(await r.step(), 'IDLE_COUNTING'); assert.deepEqual(r.added, []);
   assert.equal(await r.step({ d: WAITING }), 'PLAN_FILED', 'ALL_WAITING_ON_OTHERS counts as idle too');
-  for (const reason of ['PAUSED', 'OUT_OF_WINDOW', 'RUN_IN_PROGRESS', 'MIN_GAP', 'LOW_MEMORY', 'ALL_ATTEMPTED_RECENTLY', 'USAGE_CEILING', 'BILLING_UNKNOWN']) {
+  for (const reason of ['PAUSED', 'OUT_OF_WINDOW', 'RUN_IN_PROGRESS', 'MIN_GAP', 'LOW_MEMORY', 'ALL_ATTEMPTED_RECENTLY', 'LIMIT_PAUSE', 'BILLING_UNKNOWN']) {
     const o = rig(); await o.step(); await o.step({ d: { action: 'SKIP', reason } }); await o.step();
     assert.deepEqual(o.added, [], reason);
   }
@@ -87,7 +87,7 @@ test('every gate has its own negative: nothing is filed, and the gate is named',
     ['billing reading too old', { limits: offReading(NOW - 3 * 3600000) }, 'USAGE_GATE'],
     ['no usage reading at all', { limits: null }, 'USAGE_GATE'],
     ['paid extra usage on', { limits: { ...offReading(NOW), billing: 'on', overageEnabled: true } }, 'USAGE_GATE'],
-    ['a usage window at its ceiling', { limits: { ...offReading(NOW), windows: { five_hour: { utilization: 0.95, resetsAt: +NOW + 3600000, status: 'allowed' } } } }, 'USAGE_GATE'],
+    ['a usage window that refuses', { limits: { ...offReading(NOW), windows: { five_hour: { utilization: 1, resetsAt: +NOW + 3600000, status: 'rejected' } } } }, 'USAGE_GATE'],
     ['a refusal waiting for its reset', { limits: { ...offReading(NOW), status: 'rejected', resetsAt: +NOW + 3600000 } }, 'USAGE_GATE'],
     ['an open auto-plan of this PC', { rows: [parent(), { id: 'old001', status: 'open', by: 'you', via: PC1_VIA, for: PC1_VIA, title: '[EXEC] [PLAN] split zzz999', details: 'x' }] }, 'PLAN_OPEN'],
     ['the board list is cut', { rows: Object.assign([parent()], { truncated: true }) }, 'BOARD_PARTIAL'],

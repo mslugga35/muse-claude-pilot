@@ -10,7 +10,7 @@ import path from 'node:path';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { Crosswalk, acquireLock, ownerDead } from '../wake-poller/poller.js';
+import { Crosswalk, acquireLock, ownerDead, writeFlushed } from '../wake-poller/poller.js';
 import { reviewReaderPath, reviewRepo, parseDevTask, readRepos, mentionsEmployer, taskScope, replyTarget, outboxBlock, parseOutbox, OUTBOX_MAX_BYTES, BOARD_TOOLS } from './isolation.js';
 import { dailyPost } from './daily-report.js';
 import { prepare, publish, ensureKey, ALREADY, tool as gitTool } from './dev-run.js';
@@ -46,6 +46,14 @@ export function runGone(run, now = new Date(), uptime = os.uptime) {
   if (run?.pid !== undefined) return Number.isSafeInteger(run.pid) && ownerDead(`${run.pid}-`);
   return Date.parse(run?.startedAt) < +now - uptime() * 1000 - 2 * 60000;
 }
+/**
+ * Certain that the check that made this lock is gone. A lock without a readable owner (power loss: owner.json all zeros, PC1 2026-12-30)
+ * counts only when it is older than the last start of Windows, with the same 2 minutes as runGone. A lock is renamed into place with
+ * its owner file, so a new one is never without it.
+ */
+export function lockDead(token, at, now = new Date(), uptime = os.uptime) {
+  return token ? ownerDead(token) : +at < +now - uptime() * 1000 - 2 * 60000;
+}
 /** Certain that no run is open: no state file yet, or a readable one whose last run has ended or is gone. Anything unreadable = not certain. */
 export function noOpenRun(home, now = new Date(), uptime = os.uptime) {
   let raw;
@@ -58,7 +66,7 @@ function loadState(home) {
 }
 function saveState(home, s) {
   const f = path.join(home, 'state.json');
-  fs.writeFileSync(`${f}.tmp`, JSON.stringify(s, null, 2)); fs.renameSync(`${f}.tmp`, f);
+  writeFlushed(`${f}.tmp`, JSON.stringify(s, null, 2)); fs.renameSync(`${f}.tmp`, f);
 }
 /** Machine profile written by install-worker.ps1 (profile.json beside this file). Missing = PC2 (the original install); unreadable or unknown = error. */
 export function readProfile(dir = path.dirname(fileURLToPath(import.meta.url))) {
@@ -104,6 +112,28 @@ export function trackBlocked(state, blocked, now, home) {
     }
   }
   return { ...state, blocked: next };
+}
+
+/**
+ * What a chat on this PC may know about the board without a key or a network call (s1en79, 2026-12-30): its stop and idle hooks read this one
+ * small file. Only open tasks for one named chat ("... session <8 hex>") from a trusted account; no title, details, note or link, so it holds
+ * nothing that could steer or leak. Fails closed: pause is 'none' only when the PAUSE file is absent and the usage gate has just said go; a
+ * failed board read writes nothing, so the old file ages out. Only where <PC>-board already exists beside the config folder: creating that
+ * folder and its rights is the owner's step, and without it nothing happens. dir '' = off.
+ */
+export function boardSnapshot({ rows, at, paused, gate, cfg = WORKER_DEFAULTS }) {
+  const time = (v) => (Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : 'invalid');
+  const tasks = (paused ? [] : rows || []).filter((t) => /^[a-z0-9]{6}$/.test(t?.id || '') && t.status === 'open' && cfg.trustedBy.includes(String(t.by || '').trim().toLowerCase())
+    && /^Claude Code PC[12] session [0-9a-f]{8}( \(interactive\))?$/.test(t.for || ''))
+    .map((t) => ({ id: t.id, for: t.for, status: 'open', blocked: Boolean(t.blocked), waiting: Boolean(t.waiting) || (Array.isArray(t.after) && t.after.length > 0),
+      ...(t.claimed_at ? { claimed_at: String(t.claimed_at).slice(0, 40) } : {}), ...(t.lease_until ? { lease_until: time(t.lease_until) } : {}) }));
+  return { at: new Date(at).toISOString(), pause: paused ? 'PAUSE' : gate ? gate.reason : 'none', tasks };
+}
+export function writeSnapshot(dir, snapshot) {
+  if (!dir || !fs.existsSync(dir)) return false;
+  const file = path.join(dir, 'board-snapshot.json'); const tmp = `${file}.${process.pid}.tmp`;
+  try { writeFlushed(tmp, JSON.stringify(snapshot)); fs.renameSync(tmp, file); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* not there */ } throw e; }
+  return true;
 }
 
 /**
@@ -204,7 +234,9 @@ export async function readMoreTasks(cw, open) {
   for (let page = 0; page < MAX_TASK_PAGES; page += 1) {
     let out;
     try { out = await cw.taskPage(POLLER.crosswalk, cursor); } catch { return open; }
-    if (!out || !Array.isArray(out.open)) return open;
+    // The board leaves out an empty list: a later page may hold only for_you or waiting (2026-12-30: the whole queue looked empty)
+    const lists = ['for_you', 'open', 'waiting'].map((k) => out?.[k]).filter((v) => v !== undefined);
+    if (!lists.length || !lists.every(Array.isArray)) return open;
     for (const t of boardOpenRows(out)) if (!seen.has(t.id)) { seen.add(t.id); open.push(t); }
     if (out.next_cursor === undefined || out.next_cursor === null) { delete open.truncated; return open; }
     cursor = String(out.next_cursor);
@@ -563,6 +595,8 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // apply's folder is the sibling of the read-only config folder (C:\ProgramData\MuseOps\<PC> -> <PC>-apply); none without a dedicated identity,
     // so a test or an owner-run worker never writes the real file.
     applyDir: process.env.MUSE_WORKER_CONFIG_DIR ? path.join(path.dirname(process.env.MUSE_WORKER_CONFIG_DIR), `${profile.machine}-apply`) : '', ...execImpl };
+  const boardDir = process.env.MUSE_WORKER_CONFIG_DIR ? path.join(path.dirname(process.env.MUSE_WORKER_CONFIG_DIR), `${profile.machine}-board`) : '';
+  let boardAt = clockNow(); // when the board was read, not when the file is written
   // The exec role's board key: the worker's own (owner scope), or an optional separate exec key when one is installed.
   const execBoard = () => devImpl.board({ key: env.CROSSWALK_EXEC_KEY || env.CROSSWALK_POLLER_KEY, fetchImpl });
   const paused = fs.existsSync(path.join(home, 'PAUSE'));
@@ -572,7 +606,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
   // A check that died (crash, power, Task Scheduler) leaves its lock behind. If its process is gone AND no task run was open, take
   // over at once (12-12: one dead check silenced PC1). A run recorded as started but not ended may still have a live Claude
   // child, so that case keeps waiting for the full limit unless runGone proves that child is gone.
-  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home, now, uptimeImpl) });
+  const lock = acquireLock(home, now, (Math.max(cfg.runTimeoutMinutes, cfg.taskTimeLimitMinutes || 0) + 10) * 60 * 1000, { takeOverDead: () => noOpenRun(home, now, uptimeImpl), isDead: (token, at) => lockDead(token, at, now, uptimeImpl) });
   const running = !lock;
   // Sign of life in Drive, next to the work and never in its way. During a long run the timer keeps it going: no other check runs then.
   const beat = (busy) => Promise.resolve().then(() => devImpl.heartbeat?.({ home, configDir: configDir(home), machine: profile.machine, busy })).catch(() => log(home, 'HEARTBEAT', { outcome: 'FAILED' }));
@@ -591,7 +625,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
       try { const r = await readTasks({ key: env.CROSSWALK_POLLER_KEY, fetchImpl }); if (Array.isArray(r)) openRows = r; else { openRows = r.open; boardRows = r.rows; } } catch (e) {
         log(home, 'CHECK', { outcome: 'BOARD_READ_FAILED', error: String(e.message).slice(0, 120) }); return { outcome: 'BOARD_READ_FAILED' }; // nothing is delivered while the board cannot be read
       }
-      allRows = openRows;
+      allRows = openRows; boardAt = clockNow();
       await deliver(openRows);
       if (openRows && openRows.truncated) log(home, 'BOARD_LIST_TRUNCATED', { rows: openRows.length, cap: BOARD_ROW_CAP, note: 'newer tasks may be hidden; board needs closing of finished/stale tasks' });
       // A watch failure is logged and never blocks task work.
@@ -700,6 +734,10 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     if (d.probe && !running && !paused && !dryRun) {
       if (await probeBilling({ home, state, cfg, now, every: d.probeMinMinutes ?? cfg.billingProbeMinMinutes, reason: d.reason, probeImpl, clockNow })) d = decideRun(decideArgs);
     }
+    // For the chats' hooks; never blocks task work. A pause is written also while another check runs: it must count at once.
+    if (!dryRun && (paused || !running)) try {
+      writeSnapshot(boardDir, boardSnapshot({ rows: allRows, at: boardAt, paused, gate: usageGate(state.limits, clockNow(), cfg), cfg }));
+    } catch (e) { log(home, 'SNAPSHOT_FAILED', { error: String(e?.code || 'write failed') }); }
     if (d.action !== 'RUN') {
       const refused = refusedTasks(openRows, cfg);
       const elsewhere = elsewhereTasks(openRows, cfg);
@@ -841,7 +879,7 @@ export async function checkOnce({ home = workerHome(), now = new Date(), env = p
     // M4: a busy sandbox ran nothing: that try is not a run (no failure streak, no backoff). A limited exec run is taken back the same way.
     if ((res.outcome === 'EXEC_BUSY' || res.outcome === 'EXEC_LIMITED') && last && last.taskId === d.taskId) s2.runs.pop();
     if (isExec && res.outbox && !res.outboxWritten) log(home, 'EXEC_UNDELIVERED', { taskId: d.taskId, status: res.outbox, note: 'result published but its board entry could not be written; the task is held, never re-run' });
-    // Weekly utilization before/after this one run (same window only): feeds the pace governor's per-run cost estimate.
+    // Weekly utilization before/after this one run (same window only): a measurement for the reports, it decides nothing.
     const u7 = (l) => (l && l.windows && l.windows.seven_day && Number.isFinite(l.windows.seven_day.utilization) ? l.windows.seven_day : null);
     const before = u7(s2.limits); const after = u7(reading);
     if (last && before && after && toMs(before.resetsAt) === toMs(after.resetsAt)) Object.assign(last, { utilBefore: before.utilization, utilAfter: after.utilization });

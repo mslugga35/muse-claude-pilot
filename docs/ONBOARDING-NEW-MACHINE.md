@@ -110,5 +110,5 @@ the installed worker, what it does not show. "Committed", "installed" and "verif
 - A busy machine fails the WSL port scan (timeouts). Stop test suites and dev servers first; run a read-only pre-flight of all listeners right before the install.
 - `-Update` and `-NoDenyList` do not check the deny list against the token. Check the token as the worker separately: 3 private repos outside the list must answer 404, one allowed repo 200, and `gh auth status` must show one account.
 - An idle check must count CLAIM_LOST and RUN_LEFT_OPEN as the end of a run, not only RUN_END.
-- Turning the weekly pace off does not remove the minimum gap between runs (MIN_GAP); leave 10 minutes after the last run before a timed test.
+- After a failed or unfinished run the next start waits 10 minutes (MIN_GAP); after a clean run it does not. Leave 10 minutes after a failed run before a timed test.
 - `worker.js` hashes differ between machines by line endings (CRLF vs LF); compare against the local checkout.

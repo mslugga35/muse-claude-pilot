@@ -37,10 +37,16 @@ export function loadState(home) {
   return { version: 1, tasks: {}, classified: {}, wakes: [], ...s };
 }
 
+/** Writes a file and waits until it is on the disk. A rename alone is not enough: after a power loss the renamed file can be all zeros (PC1, 2026-12-30). */
+export function writeFlushed(file, text) {
+  const fd = fs.openSync(file, 'w');
+  try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+
 export function saveState(home, state) {
   const file = path.join(home, 'state.json');
   const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  writeFlushed(tmp, JSON.stringify(state, null, 2));
   fs.renameSync(tmp, file); // atomic replace: a crash never leaves half a history
 }
 
@@ -76,6 +82,7 @@ function moved(from, to) {
 }
 
 /**
+ * isDead: (token, at) => boolean; at = the lock's own time, or the folder's when the owner file is unreadable.
  * takeOverDead: () => boolean, asked only after the owner was read. A lock whose owner process no longer exists is then taken over
  * at once instead of after staleMs.
  *  - The lock folder is prepared under a private name and renamed into place, so it never exists without its owner file.
@@ -90,7 +97,7 @@ export function acquireLock(home, now = new Date(), staleMs = 10 * 60 * 1000, { 
   const drop = (d) => { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* cleaned up another time */ } };
   try {
     fs.mkdirSync(mine);
-    fs.writeFileSync(path.join(mine, 'owner.json'), JSON.stringify({ token, at: now.toISOString() }));
+    writeFlushed(path.join(mine, 'owner.json'), JSON.stringify({ token, at: now.toISOString() }));
     for (let i = 0; i < 2; i += 1) {
       if (!fs.existsSync(dir) && moved(mine, dir)) {
         dropOldGraves(home, drop);
@@ -100,7 +107,7 @@ export function acquireLock(home, now = new Date(), staleMs = 10 * 60 * 1000, { 
       let at = new Date(seen.at);
       if (!seen.at || Number.isNaN(at.getTime())) { try { at = fs.statSync(dir).mtime; } catch { continue; } }
       const stale = now - at >= staleMs;
-      if (!stale && !(isDead(seen.token) && takeOverDead())) return null; // live (or just created): back off
+      if (!stale && !(isDead(seen.token, at) && takeOverDead())) return null; // live (or just created): back off
       const grave = `${dir}.stale-${/^[\w-]{1,60}$/.test(seen.token || '') ? seen.token : `unknown-${Math.trunc(at.getTime())}`}`;
       if (fs.existsSync(grave) || !moved(dir, grave)) return null; // another check won the takeover
       // The owner let go and a new check took the lock between our read and our move: put the new one back, back off.

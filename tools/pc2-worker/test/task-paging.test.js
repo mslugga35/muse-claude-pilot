@@ -36,6 +36,20 @@ test('a task on page 3 of a capped board is found and worked; the list is no lon
   assert.ok(lists.every((c) => c.action === 'list' && c.status === 'open'), 'list only, never a write');
 });
 
+// 2026-12-30: with 222 open tasks the board left the empty "open" list out of page 2, and the worker dropped the page and stopped paging.
+test('a later page without an "open" list is read, and so are the pages after it', async () => {
+  const pc2 = { title: '[EXEC] towns 1 to 9', for: 'Pilot Harness (Claude Code PC2)' };
+  const b = board({
+    start: { open: first, next_cursor: '100' },
+    100: { waiting: [row('w00001', pc2)], next_cursor: '200' },
+    200: { for_you: [row('zzzzz8', pc2)], waiting: [row('w00002', pc2)] },
+  });
+  const { open } = await readOpenTasks({ key: 'k', fetchImpl: b.fetchImpl });
+  assert.deepEqual(b.calls.filter((c) => c.tool === 'tasks').map((c) => c.cursor), [undefined, '100', '200']);
+  assert.deepEqual(open.slice(BOARD_ROW_CAP).map((t) => t.id), ['zzzzz8'], 'the open task is found, the waiting ones are not taken');
+  assert.equal(open.truncated, undefined);
+});
+
 test('paged rows still go through every trust filter', async () => {
   const bad = { title: '[REVIEW] mslugga35/muse-claude-pilot#1 @abcdef1', for: 'Claude Code PC1' };
   const b = board({ start: { open: [row('bad001', { ...bad, by: 'stranger' }), row('bad002', { ...bad, via: 'Random Bot' })] } });
@@ -55,7 +69,7 @@ test('a failed, malformed, looping or endless listing keeps the rows read and st
   let n = 0;
   const failed = await run(async () => { n += 1; if (n === 2) throw new Error('network'); return { open: [row('b00001')], next_cursor: '100' }; });
   assert.equal(failed.length, BOARD_ROW_CAP + 1); assert.equal(failed.truncated, true);
-  for (const out of [null, {}, { open: 'x' }]) assert.equal((await run(async () => out)).truncated, true);
+  for (const out of [null, {}, { open: 'x' }, { for_you: [], open: 'x' }, { waiting: 3 }, { error: 'busy' }]) assert.equal((await run(async () => out)).truncated, true);
   let loops = 0;
   assert.equal((await run(async () => { loops += 1; return { open: [], next_cursor: '100' }; })).truncated, true);
   assert.equal(loops, 2);

@@ -83,8 +83,10 @@ write a board block with the failure note (no more local-only parking) and add o
 (b) needs owner credentials or production → `(interactive)`/owner, (c) obsolete → owner-approved closure process.
 
 ## 7. Usage pool
-All workers share one subscription. Ceilings by role: exec 0.70, review 0.80, interactive takes the rest. `AHEAD_OF_BUDGET` hold time is reported separately
-in the completion metric, so "held by policy" never reads as "failed".
+All workers and the owner's own sessions share one subscription. No percentage of it stops, delays or spaces out a start (owner 2026-12-23, task
+vfkpvr; the old ceilings per role, the weekly pace line and its reserve are removed, s1en79). From 80% weekly use on only the order changes: urgent
+and delivery work first, audits and repeated research last. What stops work: a real refusal by the subscription (LIMIT_PAUSE, until its reset, then
+it goes on by itself) and the billing guards (never paid extra usage, never API billing). The weekly line is a number in the daily report only.
 
 ## 8. Monitoring (output, not liveness)
 A fixed-code canary (no AI): every 6 h the broker runs a fixed command in the sandbox (`networkClosed` + `node -e` echo) and publishes the
